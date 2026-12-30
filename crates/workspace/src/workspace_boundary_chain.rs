@@ -2,11 +2,12 @@
 //! The boundary that one click selects: edges of a body, or curves of a sketch (#4432).
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
-use oblikovati_sketch::{DocumentSketchId, SketchEntityId};
 use std::collections::BTreeSet;
 
 /// The text before the key of an edge.
 const EDGE: &str = "edge:";
+/// The text before the number of a sketch.
+const SKETCH: &str = "sketch:";
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Add to each edge and to each sketch curve of `items` the ones that continue it. An edge has
@@ -33,42 +34,28 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(chain)
     }
 
+    /// Whether `item` is a sketch curve that goes through the area of a boundary, thus a boundary
+    /// cannot use it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.crosses_a_boundary("sketch:1/entity/2"), "no part is open");
+    /// ```
+    pub fn crosses_a_boundary(&self, item: &str) -> bool {
+        let part = self.active_document().and_then(|active| active.as_part());
+        part.is_some_and(|part| part.document().crosses_a_boundary(item))
+    }
+
     fn continued_item(&mut self, item: &String) -> Result<Vec<String>, WorkspaceError> {
         if item.starts_with(EDGE) {
             return self.edge_group(std::slice::from_ref(item), "Chain", [0.0; 3]);
         }
-        match sketch_curve(item) {
-            Some((sketch, curve)) => self.continued_curve(sketch, curve),
-            None => Ok(vec![item.clone()]),
+        if !item.starts_with(SKETCH) {
+            return Ok(vec![item.clone()]);
         }
-    }
-
-    fn continued_curve(
-        &self,
-        sketch: DocumentSketchId,
-        curve: SketchEntityId,
-    ) -> Result<Vec<String>, WorkspaceError> {
         let part = self.state.require_part(self.picked_part()?)?.document();
-        let placed = part.sketches().get(sketch);
-        let placed = placed.map_err(crate::workspace_sketch_commit::sketch_error)?;
-        let curves = placed.geometry().connected_curves(curve).into_iter();
-        Ok(curves.map(|curve| curve_item(sketch, curve)).collect())
+        Ok(part.sketch_curve_chain(item)?)
     }
 }
-
-/// The sketch and the curve of `sketch:2/entity/5`.
-fn sketch_curve(item: &str) -> Option<(DocumentSketchId, SketchEntityId)> {
-    let (sketch, curve) = item.strip_prefix("sketch:")?.split_once("/entity/")?;
-    Some((
-        DocumentSketchId(sketch.parse().ok()?),
-        SketchEntityId(curve.parse().ok()?),
-    ))
-}
-
-fn curve_item(sketch: DocumentSketchId, curve: SketchEntityId) -> String {
-    format!("sketch:{}/entity/{}", sketch.0, curve.0)
-}
-
-#[cfg(test)]
-#[path = "workspace_boundary_chain_tests.rs"]
-mod tests;

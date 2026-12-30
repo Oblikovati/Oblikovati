@@ -18,7 +18,7 @@ const OPTIMIZE_SINGLE: &str = "optimize_single_selection";
 #[derive(Clone)]
 pub(super) struct SelectorField {
     pub(super) id: String,
-    label: String,
+    pub(super) label: String,
     pub(super) kind: SelectorKind,
     least: usize,
     pub(super) most: Option<usize>,

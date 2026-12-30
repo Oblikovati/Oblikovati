@@ -22,6 +22,7 @@ use crate::{
         wire_surfacing_refs::{
             AdjacentSurface, collect_refs, eval_length_expr_or, finalize_with_eval_options,
             finalize_with_refs, resolve_curve_input, resolve_edge_curve_and_surface,
+            resolve_sketch_item,
         },
     },
     surfacing::{
@@ -225,6 +226,9 @@ fn resolve_key_curve(
     key: &str,
     label: &str,
 ) -> Result<crate::features::wire_surfacing_refs::ResolvedCurveInput, DomainError> {
+    if let Some(curve) = resolve_sketch_item(doc, key.trim(), label) {
+        return curve;
+    }
     let sel = SurfacingEntityRef {
         reference_key: key.trim().to_owned(),
         ..Default::default()

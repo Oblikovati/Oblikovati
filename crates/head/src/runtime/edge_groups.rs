@@ -76,12 +76,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             SelectorKind::Edge if self.edge_chain_is_on() => {
                 self.workspace.edge_group(&items, "Chain", [0.0; 3])
             }
-            SelectorKind::AnyEntity if self.is_checked(BOUNDARY_CHAIN) => {
+            SelectorKind::AnyEntity if self.shown_control(BOUNDARY_CHAIN).is_some() => {
+                self.refuse_inner_curves(field, &items)?;
+                if !self.is_checked(BOUNDARY_CHAIN) {
+                    return Ok(items);
+                }
                 self.workspace.boundary_chain(&items)
             }
             _ => return Ok(items),
         };
         chain.map_err(|cause| cause.to_string())
+    }
+
+    fn refuse_inner_curves(&self, field: &SelectorField, items: &[String]) -> Result<(), String> {
+        let mut items = items.iter();
+        match items.find(|item| self.workspace.crosses_a_boundary(item)) {
+            Some(item) => Err(format!(
+                "{}: {item} is inside the boundary. Select a curve of the boundary.",
+                field.label
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Add the faces that continue `items` according to the active panel's face-chain rule.

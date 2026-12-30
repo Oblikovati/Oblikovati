@@ -16,6 +16,7 @@ use crate::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use serde_json::json;
 
 fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
     match part.last() {
@@ -156,14 +157,59 @@ fn a_boundary_patch_without_the_chain_needs_all_curves_of_the_loop() {
     assert_eq!(patch_edges(&part), 4);
 }
 
+/// Two sides that meet hold a patch; its third side is free (boundary-patch-05, #4432).
 #[test]
-fn the_chain_of_a_boundary_leaves_out_a_chord() {
+fn two_sides_that_meet_hold_an_open_boundary_patch() {
+    let mut part = fixture();
+    let sides = rectangle(&mut part, true);
+    let single = |edges: [&String; 2]| {
+        let chain = PanelValue::Toggle(false);
+        [
+            ("edges", selected(edges.map(String::as_str))),
+            ("automaticEdgeChain", chain),
+        ]
+    };
+    let apart = single([&sides[0], &sides[2]]);
+    part.assert_panel_refused(Kind::BoundaryPatch, &apart, "two curves that meet");
+    part.panel(Kind::BoundaryPatch, &single([&sides[0], &sides[1]]));
+    let SurfacingOperation::Square { c0, c1, .. } = surfacing(&part).operation() else {
+        panic!("{:?}", part.last());
+    };
+    let shared = [c0.eval(1.0), c1.eval(1.0)];
+    assert!(
+        shared
+            .iter()
+            .all(|end| (end[0] - 7.0).abs() < 1e-9 && end[1].abs() < 1e-9)
+    );
+}
+
+/// The panel of a patch from the API shows its condition and its weight (boundary-patch-04, #4432).
+#[test]
+fn the_panel_shows_a_boundary_patch_of_a_profile_with_a_condition() {
+    let mut part = fixture();
+    let args = json!({ "sketchIndex": 0, "profileIndex": 0, "condition": "tangent",
+        "tangentWeight": 0.7 });
+    part.add("boundaryPatch", args);
+    part.assert_panel_shows_all_inputs();
+    assert_eq!(part.shown("condition"), chosen("G1"));
+    assert_eq!(part.shown("weight"), typed("0.7"));
+}
+
+#[test]
+fn the_chain_of_a_boundary_stops_at_a_chord() {
     let mut part = fixture();
     let sides = rectangle(&mut part, true);
     let chain = |item: &String| part.doc.sketch_curve_chain(item).unwrap();
-    assert!(!chain(&sides[0]).contains(&sides[4]));
-    assert_eq!(chain(&sides[0]).len(), 4);
+    assert_eq!(chain(&sides[0]), sides[..2]);
     assert_eq!(chain(&sides[4]), [sides[4].clone()]);
+    let crosses = |item: &String| part.doc.crosses_a_boundary(item);
+    assert_eq!(
+        sides
+            .iter()
+            .filter(|item| crosses(item))
+            .collect::<Vec<_>>(),
+        [&sides[4]]
+    );
 }
 
 #[test]

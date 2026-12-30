@@ -183,6 +183,47 @@ pub(crate) fn resolve_sketch_curve_input(
     })
 }
 
+/// The curve of the text `sketch:<id>/entity/<n>`, as a panel selects it; `None` for other text.
+pub(crate) fn resolve_sketch_item(
+    doc: &PartDocument,
+    item: &str,
+    label: &str,
+) -> Option<Result<ResolvedCurveInput, DomainError>> {
+    let (sketch, entity) = item.strip_prefix("sketch:")?.split_once("/entity/")?;
+    let id = crate::document_sketch::DocumentSketchId(sketch.parse().ok()?);
+    let entity: u64 = entity.parse().ok()?;
+    Some(sketch_entity_curve(doc, id, entity, label))
+}
+
+fn sketch_entity_curve(
+    doc: &PartDocument,
+    id: crate::document_sketch::DocumentSketchId,
+    entity: u64,
+    label: &str,
+) -> Result<ResolvedCurveInput, DomainError> {
+    let placed = doc.sketches().get(id).map_err(|e| wire_err(label, e))?;
+    let curves = sketch2d_curves(placed.geometry(), SketchPlane::xy());
+    let curves = curves.map_err(|e| wire_err(label, e))?;
+    let number = curves.iter().position(|(curve, _)| curve.0 == entity);
+    let number = number.ok_or_else(|| {
+        wire_err(
+            label,
+            format!("a curve of sketch {}, got entity {entity}", id.0),
+        )
+    })?;
+    let geom_ref = SurfacingGeometryRef::SketchCurve {
+        sketch: placed.name().to_owned(),
+        sketch_id: Some(id),
+        entity_index: Some(number),
+        reference_key: Some(format!("entity/{entity}")),
+    };
+    let curve = resolve_curve_ref(&doc.to_eval_snapshot(), &geom_ref);
+    Ok(ResolvedCurveInput {
+        curve: curve.map_err(|e| wire_err(label, e))?,
+        geom_ref: Some(geom_ref),
+    })
+}
+
 /// The entity of a 2D curve number. A 3D sketch has only the number.
 fn stable_curve_key(
     doc: &PartDocument,
