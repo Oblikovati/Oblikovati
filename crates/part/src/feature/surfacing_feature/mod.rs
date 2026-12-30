@@ -61,7 +61,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use freeform_grid::grid_cage;
+pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
 pub use inputs::resolve_surface_body_ref;
@@ -80,6 +80,7 @@ pub(crate) use network::join_profile;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
+pub(crate) use resolve_mesh_subd::CageTuple;
 pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
