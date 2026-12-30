@@ -11,8 +11,8 @@ use crate::{
 };
 use oblikovati_api::types::SKETCH3_D_ENTITY_EQUATION_CURVE;
 
-/// Places along the curve, away from its ends and from its middle, where the steps click.
-const BODY_PARTS: [f64; 6] = [0.1, 0.2, 0.3, 0.7, 0.8, 0.9];
+/// Places along the curve, away from its end points and from its middle, where the steps click.
+const BODY_PARTS: [f64; 8] = [0.05, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 0.95];
 
 /// The two ends of the equation curve, in centimeters. The curve of the scenarios is straight.
 ///

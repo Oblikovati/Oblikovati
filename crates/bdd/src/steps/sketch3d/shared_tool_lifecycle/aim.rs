@@ -19,9 +19,13 @@ use oblikovati_api::wire::SketchArgs;
 
 const TARGET: Space = [1.0, 1.0, 1.0];
 /// So near that the menu of a click covers only a part of a line.
-const EYE: Space = [5.0, -6.5, 8.0];
+const NEAR_EYE: Space = [3.7, -4.0, 5.7];
+/// The view for an arc or a planar sketch, which goes over the edge of the near view.
+const FAR_EYE: Space = [5.0, -6.5, 8.0];
 /// A pixel below the items of each scenario, away from the panels.
 const EMPTY: [i16; 2] = [300, 200];
+/// Half of the width and of the height of the free part of the view, in pixels.
+const FREE_HALF: [i16; 2] = [450, 320];
 /// The distance from the eye to the crossing, in centimeters.
 const SIGHT: f64 = 25.0;
 /// The text of the length dimension that the scenarios add.
@@ -215,13 +219,43 @@ fn left_edge(world: &BddWorld) -> Space {
 fn frame(world: &mut BddWorld) {
     let camera = world.client().expect("wire client").view().camera();
     let eye = camera.expect("view.getCamera").eye;
-    let there = [eye.x, eye.y, eye.z]
-        .iter()
-        .zip(EYE)
-        .all(|(now, wanted)| (now - wanted).abs() < 1e-6);
-    if !there {
-        set_camera_view(world, EYE, TARGET, "aim-oblique");
+    let eye = [eye.x, eye.y, eye.z];
+    if is_same(eye, NEAR_EYE) || is_same(eye, FAR_EYE) {
+        return;
     }
+    set_camera_view(world, NEAR_EYE, TARGET, "aim-oblique");
+    if !has_only_lines(world) || !shows_all_lines(world) {
+        set_camera_view(world, FAR_EYE, TARGET, "aim-oblique");
+    }
+}
+
+/// Each line of the 3D sketch is in the free part of the view, away from the panels.
+fn shows_all_lines(world: &BddWorld) -> bool {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    let count = rows.iter().filter(|row| row.kind == "line").count();
+    let middle = viewport_offset(world, 0, 0);
+    let is_free = |[x, y]: [i16; 2]| {
+        (x - middle[0]).abs() < FREE_HALF[0] && (y - middle[1]).abs() < FREE_HALF[1]
+    };
+    let mut places = (0..count).flat_map(|nth| ends(world, nth));
+    places.all(|at| is_free(pixel_of(world, at)))
+}
+
+fn is_same(one: Space, other: Space) -> bool {
+    one.iter()
+        .zip(other)
+        .all(|(one, other)| (one - other).abs() < 1e-6)
+}
+
+/// The document has no planar sketch, and the 3D sketch has only lines and their points.
+fn has_only_lines(world: &BddWorld) -> bool {
+    let planar = world.client().expect("wire client").sketch().list();
+    let planar = planar.expect("sketch.list").sketches.unwrap_or_default();
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    planar.is_empty()
+        && rows
+            .iter()
+            .all(|row| ["line", "point"].contains(&row.kind.as_str()))
 }
 
 fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
@@ -306,7 +340,12 @@ fn part_way(from: [i16; 2], way: [i16; 2], part: f64) -> [i16; 2] {
 
 #[cfg(test)]
 mod tests {
-    use super::{half, part_way};
+    use super::{FAR_EYE, NEAR_EYE, half, is_same, part_way};
+
+    #[test]
+    fn each_view_is_known_again() {
+        assert!(is_same(NEAR_EYE, NEAR_EYE) && !is_same(NEAR_EYE, FAR_EYE));
+    }
 
     #[test]
     fn the_dimension_line_goes_on_beside_its_text() {
