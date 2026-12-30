@@ -5,7 +5,10 @@ use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
-use crate::kernel::body_queries::hex_key;
+use crate::{
+    feature::{part::PartFeatureDefinition, work_geometry::DatumLength},
+    kernel::body_queries::hex_key,
+};
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode};
 use serde_json::json;
 
@@ -105,6 +108,21 @@ fn to_next_ends_at_the_selected_terminator() {
     let mut part = part.clone_of();
     let refused = part.try_panel(Kind::Extrude, &away).unwrap_err();
     assert!(refused.contains("in the direction"), "{refused}");
+}
+
+#[test]
+fn an_edit_of_only_the_taper_keeps_the_depth() {
+    let mut part = fixture();
+    let args = json!({ "sketchIndex": 0, "distance": 2.0, "taper": 0.1 });
+    part.add("extrude", args);
+    part.edit_last(json!({ "scalars": [{ "index": 1, "value": "5" }] }))
+        .unwrap();
+    let PartFeatureDefinition::SketchPrism(prism) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(prism.displacement()[2], DatumLength::Constant(2.0));
+    let taper = prism.taper().unwrap().resolve(part.doc.parameters());
+    assert!((taper.unwrap().to_degrees() - 5.0).abs() < 1e-9); // tol:angular
 }
 
 #[test]

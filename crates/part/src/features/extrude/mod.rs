@@ -230,14 +230,25 @@ fn apply_edit(
     let PartFeatureDefinition::SketchPrism(d) = def else {
         return Err(wire_err("edit extrude", "SketchPrism definition"));
     };
-    let mut recipe = d.recipe();
-    let val = first_scalar_f64(req)?;
-    let unit = unit_displacement(d, doc.parameters());
-    recipe.displacement = unit.map(|c| DatumLength::Constant(c * val));
-    let base =
-        SketchPrismDefinition::from_recipe(&recipe).map_err(|e| wire_err("edit extrude", e))?;
-    let updated = apply_optional_taper(base, scalar_f64_at(req, 1))?;
+    let (depth, taper) = (scalar_f64_at(req, 0), scalar_f64_at(req, 1));
+    let mut prism = d.as_ref().clone();
+    // An edit of only the taper keeps the depth and its expression (#4432).
+    if depth.is_some() || taper.is_none() {
+        prism = with_depth(d, doc.parameters(), first_scalar_f64(req)?)?;
+    }
+    let updated = apply_optional_taper(prism, taper)?;
     Ok(PartFeatureDefinition::SketchPrism(Box::new(updated)))
+}
+
+fn with_depth(
+    prism: &SketchPrismDefinition,
+    params: &ParameterSheet,
+    depth: f64,
+) -> Result<SketchPrismDefinition, DomainError> {
+    let mut recipe = prism.recipe();
+    let unit = unit_displacement(prism, params);
+    recipe.displacement = unit.map(|c| DatumLength::Constant(c * depth));
+    SketchPrismDefinition::from_recipe(&recipe).map_err(|e| wire_err("edit extrude", e))
 }
 
 fn apply_optional_taper(
