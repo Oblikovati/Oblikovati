@@ -38,5 +38,6 @@ mod sketch_visibility;
 mod snap_to_grid_a;
 mod snap_to_grid_b;
 mod snap_to_grid_c;
+pub(super) mod snap_tool;
 
 pub(crate) use precise_tool::typed_point_returned;
