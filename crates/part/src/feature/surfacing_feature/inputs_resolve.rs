@@ -2,9 +2,11 @@
 //! Rename-resilient geometry/surface/work-plane resolvers for associative Class-A surfacing
 //! features (Section 1 / S14; #4248, #4251, #4252, #4253, #4261).
 
+use super::OutputRole;
 use super::analytic_promote::promote_feature_face_by_ref;
 use super::inputs::SurfacingGeometryRef;
 use super::inputs_face_key::{resolve_body_face_index, validate_single_patch_ref_key};
+use super::replacement_chain::{ChainEnd, follow_surfacing_chain};
 use super::sketch_curves::{
     extract_sketch2d_entity_curve, extract_spatial_sketch_curves, sketch2d_curves,
 };
@@ -36,16 +38,7 @@ pub(crate) fn resolve_curve_ref_before(
     if let Some(known) = try_resolve_known_curve(snap, r, before) {
         return known;
     }
-    let SurfacingGeometryRef::ModelEdge {
-        feature,
-        feature_id,
-        edge_index,
-        ..
-    } = r
-    else {
-        return Err(format!("expected a sketchCurve or modelEdge, got {r:?}"));
-    };
-    resolve_model_edge(snap, feature, *feature_id, *edge_index, before)
+    resolve_model_edge(snap, r, before)
 }
 
 /// The curve of a sketch, or the evaluated curve that the reader `before` follows.
@@ -107,8 +100,8 @@ pub(crate) fn resolve_surface_body_ref_before(
     let idx = find_feature_index(slice, t.name, t.feature_id)
         .ok_or_else(|| format!("referenced surface feature {:?} not found", t.name))?;
     let init = &slice[idx];
-    if let Some((rec, def)) = follow_surfacing_chain(slice, idx) {
-        return resolve_surfacing_chain_face(snapshot, (rec.id(), init.id()), rec.name(), def, &t);
+    if let Some(end) = follow_surfacing_chain(slice, idx, OutputRole::of_reference(r)) {
+        return resolve_surfacing_chain_face(snapshot, &end, init.id(), &t);
     }
     let id = Some(init.id());
     promote_feature_face_by_ref(snapshot, init, t.face_index, t.reference_key, id)
@@ -133,14 +126,12 @@ fn unpack_surface_body_ref(r: &SurfacingGeometryRef) -> Result<SurfaceBodyTarget
 
 fn resolve_surfacing_chain_face(
     snapshot: &DocumentSnapshot,
-    owners: (FeatureId, FeatureId),
-    name: &str,
-    def: &super::SurfacingFeatureDefinition,
+    end: &ChainEnd<'_>,
+    root: FeatureId,
     target: &SurfaceBodyTarget<'_>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let resolved = def
-        .resolve_full_with_snapshot(snapshot, Some(owners.0))
-        .unwrap_or_else(|_| def.resolve());
+    let (owners, name) = ((end.record.id(), root), end.record.name());
+    let resolved = surface_inputs(snapshot, end)?;
     let eval_opts = resolved.eval_options();
     if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
         validate_single_patch_ref_key(name, target.reference_key, owners)?;
@@ -150,6 +141,22 @@ fn resolve_surfacing_chain_face(
         .operation
         .build_body_model_with_options(&eval_opts)?;
     extract_body_face_patch(name, body, target, owners)
+}
+
+fn surface_inputs(
+    snapshot: &DocumentSnapshot,
+    end: &ChainEnd<'_>,
+) -> Result<super::ResolvedSurfacingFeature, String> {
+    if let Some(role) = end.role {
+        let name = end.record.name();
+        return Err(format!(
+            "{name:?}: body {role:?} is a curve, expected a surface"
+        ));
+    }
+    let resolved = end
+        .definition
+        .resolve_full_with_snapshot(snapshot, Some(end.record.id()));
+    Ok(resolved.unwrap_or_else(|_| end.definition.resolve()))
 }
 
 fn extract_body_face_patch(
@@ -263,52 +270,6 @@ fn find_feature_index(
     slice.iter().position(|f| f.name() == name)
 }
 
-type SurfacingChainHit<'a> = (
-    &'a AuthoredFeature<WorkGeometryDefinition>,
-    &'a super::SurfacingFeatureDefinition,
-);
-
-pub(super) fn follow_surfacing_chain(
-    slice: &[AuthoredFeature<WorkGeometryDefinition>],
-    start_idx: usize,
-) -> Option<SurfacingChainHit<'_>> {
-    let init = &slice[start_idx];
-    let mut cur_rec = init;
-    let mut cur_def = surfacing_def(init);
-    let (root_id, root_name) = (init.id(), init.name());
-    for later in &slice[(start_idx + 1)..] {
-        if let Some(def) = surfacing_def(later)
-            && def.can_replace(init.definition())
-            && targets_chain(def, (cur_rec.id(), root_id), (cur_rec.name(), root_name))
-        {
-            (cur_rec, cur_def) = (later, Some(def));
-        }
-    }
-    cur_def.map(|def| (cur_rec, def))
-}
-
-fn surfacing_def(
-    feature: &AuthoredFeature<WorkGeometryDefinition>,
-) -> Option<&super::SurfacingFeatureDefinition> {
-    match feature.definition() {
-        WorkGeometryDefinition::Surfacing(def) => Some(def.as_ref()),
-        _ => None,
-    }
-}
-
-fn targets_chain(
-    def: &super::SurfacingFeatureDefinition,
-    (current_id, root_id): (FeatureId, FeatureId),
-    (current_name, root_name): (&str, &str),
-) -> bool {
-    match def.in_place_target_feature_id() {
-        Some(tid) => tid == current_id || tid == root_id,
-        None => def
-            .in_place_target_feature_name()
-            .is_some_and(|t| t == current_name || t == root_name),
-    }
-}
-
 /// The entity in `entity/<n>`. It selects the same curve after the sketch changes; a position
 /// does not.
 fn entity_of(reference_key: Option<&str>) -> Option<SketchEntityId> {
@@ -407,41 +368,71 @@ fn nth_2d_sketch_curve(
 
 fn resolve_model_edge(
     snapshot: &DocumentSnapshot,
-    feature_name: &str,
-    feature_id: Option<FeatureId>,
-    edge_index: usize,
+    edge: &SurfacingGeometryRef,
     before_feature: Option<FeatureId>,
 ) -> Result<NurbsCurve3D, String> {
-    if let Some(curve) = resolve_curve3d_feature(snapshot, feature_name, feature_id, before_feature)
-    {
-        return Ok(curve);
+    match resolve_curve3d_feature(snapshot, edge, before_feature) {
+        Some(curve) => curve,
+        None => resolve_patch_edge(snapshot, edge, before_feature),
     }
-    let body_ref = SurfacingGeometryRef::SurfaceBody {
-        feature: feature_name.to_string(),
+}
+
+fn first_face_ref(feature: &str, feature_id: Option<FeatureId>) -> SurfacingGeometryRef {
+    SurfacingGeometryRef::SurfaceBody {
+        feature: feature.to_owned(),
         feature_id,
         face_index: 0,
         reference_key: None,
-    };
-    let (patch, _) = resolve_surface_body_ref_before(snapshot, &body_ref, before_feature)?;
-    sample_patch_boundary_edge(&patch, edge_index)
+    }
 }
 
+fn resolve_patch_edge(
+    snapshot: &DocumentSnapshot,
+    edge: &SurfacingGeometryRef,
+    before_feature: Option<FeatureId>,
+) -> Result<NurbsCurve3D, String> {
+    let SurfacingGeometryRef::ModelEdge {
+        feature,
+        feature_id,
+        edge_index,
+        ..
+    } = edge
+    else {
+        return Err(format!("expected a sketchCurve or modelEdge, got {edge:?}"));
+    };
+    let body_ref = first_face_ref(feature, *feature_id);
+    let (patch, _) = resolve_surface_body_ref_before(snapshot, &body_ref, before_feature)?;
+    sample_patch_boundary_edge(&patch, *edge_index)
+}
+
+/// The curve of a curve feature, or nothing when the feature makes no curve.
 fn resolve_curve3d_feature(
     snapshot: &DocumentSnapshot,
-    feature_name: &str,
-    feature_id: Option<FeatureId>,
+    edge: &SurfacingGeometryRef,
     before_feature: Option<FeatureId>,
-) -> Option<NurbsCurve3D> {
+) -> Option<Result<NurbsCurve3D, String>> {
     let slice = feature_prefix_slice(snapshot, before_feature);
-    let idx = find_feature_index(slice, feature_name, feature_id)?;
-    let (latest_rec, latest_def) = follow_surfacing_chain(slice, idx)?;
-    let op = latest_def
-        .resolve_with_snapshot(snapshot, Some(latest_rec.id()))
-        .unwrap_or_else(|_| latest_def.operation().clone());
-    match op {
-        super::SurfacingOperation::Curve3D { curve, .. } => Some(curve),
-        _ => None,
+    let start = find_feature_index(slice, edge.body_feature_name()?, edge.bound_feature_id())?;
+    let end = follow_surfacing_chain(slice, start, OutputRole::of_reference(edge))?;
+    match body_operation(snapshot, &end) {
+        Ok(super::SurfacingOperation::Curve3D { curve, .. }) => Some(Ok(curve)),
+        Ok(_) => None,
+        Err(cause) => Some(Err(format!("{:?}: {cause}", end.record.name()))),
     }
+}
+
+/// The current operation of the body that a chain of edits ends with.
+fn body_operation(
+    snapshot: &DocumentSnapshot,
+    end: &ChainEnd<'_>,
+) -> Result<super::SurfacingOperation, String> {
+    let made_by = Some(end.record.id());
+    if let Some(role) = end.role {
+        let side = end.definition.side_output(role, snapshot, made_by)?;
+        return Ok(side.operation);
+    }
+    let current = end.definition.resolve_with_snapshot(snapshot, made_by);
+    Ok(current.unwrap_or_else(|_| end.definition.operation().clone()))
 }
 
 fn sample_patch_boundary_edge(

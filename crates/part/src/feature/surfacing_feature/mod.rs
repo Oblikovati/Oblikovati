@@ -25,6 +25,7 @@ mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
 mod network;
+mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
 mod resolve_curve_tools;
@@ -32,6 +33,7 @@ mod resolve_curves;
 mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
+mod side_outputs;
 mod sketch_curves;
 #[cfg(test)]
 mod tests;
@@ -70,6 +72,7 @@ pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::offset_operation;
+pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::sketch2d_curves;
 
 use crate::feature::non_parametric_base::BrepBodyModel;

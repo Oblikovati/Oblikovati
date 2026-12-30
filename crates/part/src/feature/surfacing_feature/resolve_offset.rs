@@ -4,9 +4,8 @@
 use super::{
     SurfacingGeometryRef, SurfacingOperation,
     inputs_face_key::resolve_body_face_index,
-    inputs_resolve::{
-        feature_prefix_slice, follow_surfacing_chain, resolve_surface_body_ref_before,
-    },
+    inputs_resolve::{feature_prefix_slice, resolve_surface_body_ref_before},
+    replacement_chain::follow_surfacing_chain,
     resolve::ResolveCtx,
 };
 use crate::{
@@ -110,7 +109,7 @@ fn surfacing_owners<'a>(
         Some(id) => f.id() == id,
         None => f.name() == name,
     })?;
-    let (latest, _) = follow_surfacing_chain(slice, first)?;
+    let latest = follow_surfacing_chain(slice, first, None)?.record;
     Some((latest.name(), (latest.id(), slice[first].id())))
 }
 

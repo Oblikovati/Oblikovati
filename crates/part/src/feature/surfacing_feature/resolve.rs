@@ -76,7 +76,7 @@ impl SurfacingFeatureDefinition {
         let mut recipe = (*self.recipe).clone();
         recipe.input_refs.bind_ids(snapshot);
         if let Some(opts) = recipe.boundary_options.as_mut() {
-            super::resolve_boundary::bind_boundary_option_ids(opts, snapshot);
+            opts.bind_ids(snapshot);
         }
         Self {
             recipe: std::sync::Arc::new(recipe),
@@ -94,11 +94,16 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
+        self.replaced_source()
+            .and_then(SurfacingGeometryRef::bound_feature_id)
+    }
+
+    /// The reference to the body that the first body of this feature replaces.
+    pub(crate) fn replaced_source(&self) -> Option<&SurfacingGeometryRef> {
         if self.recipe.keeps_source || !self.operation().is_in_place_edit() {
             return None;
         }
         self.in_place_target_ref()
-            .and_then(SurfacingGeometryRef::bound_feature_id)
     }
 
     /// Return the referenced upstream feature name whose body this feature replaces in place,
@@ -112,16 +117,8 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
-        if self.recipe.keeps_source || !self.operation().is_in_place_edit() {
-            return None;
-        }
-        match self.in_place_target_ref()? {
-            SurfacingGeometryRef::SurfaceBody { feature, .. }
-            | SurfacingGeometryRef::ModelEdge { feature, .. } => Some(feature.as_str()),
-            SurfacingGeometryRef::SketchCurve { .. } | SurfacingGeometryRef::WorkPlane { .. } => {
-                None
-            }
-        }
+        self.replaced_source()
+            .and_then(SurfacingGeometryRef::body_feature_name)
     }
 
     fn in_place_target_ref(&self) -> Option<&SurfacingGeometryRef> {

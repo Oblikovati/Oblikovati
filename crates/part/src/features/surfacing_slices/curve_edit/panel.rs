@@ -153,7 +153,7 @@ fn shown_sizes(recipe: Option<&CurveEditRecipe>) -> InitialPanelValues {
         Some(CurveEditRecipe::Offset { distance }) => {
             panel_map([("distance", expr_val(*distance, "cm"))])
         }
-        Some(CurveEditRecipe::Fillet { radius }) => {
+        Some(CurveEditRecipe::Fillet { radius, .. }) => {
             panel_map([("radius", expr_val(*radius, "cm"))])
         }
         _ => InitialPanelValues::new(),

@@ -105,6 +105,14 @@ impl SurfacingGeometryRef {
         }
     }
 
+    /// Return the name of the feature that has the referenced body.
+    pub(crate) fn body_feature_name(&self) -> Option<&str> {
+        match self {
+            Self::SurfaceBody { feature, .. } | Self::ModelEdge { feature, .. } => Some(feature),
+            Self::SketchCurve { .. } | Self::WorkPlane { .. } => None,
+        }
+    }
+
     /// Return the bound `FeatureId`, if any.
     pub fn bound_feature_id(&self) -> Option<FeatureId> {
         match self {

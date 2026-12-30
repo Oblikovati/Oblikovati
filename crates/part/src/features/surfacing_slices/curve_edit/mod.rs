@@ -103,7 +103,7 @@ fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar
     let recipe = edited_curve(def).and_then(SurfacingFeatureDefinition::curve_edit_recipe);
     let values = match recipe {
         Some(CurveEditRecipe::Offset { distance }) => [Some(*distance), None],
-        Some(CurveEditRecipe::Fillet { radius }) => [None, Some(*radius)],
+        Some(CurveEditRecipe::Fillet { radius, .. }) => [None, Some(*radius)],
         _ => [None, None],
     };
     scalar_list(&SCALARS, values)

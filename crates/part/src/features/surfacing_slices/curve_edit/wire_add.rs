@@ -116,7 +116,10 @@ fn fillet_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, D
     let radius = source.length(doc, "radius")?;
     Ok((
         SurfacingCurveKind::CurveFillet,
-        Some(CurveEditRecipe::Fillet { radius }),
+        Some(CurveEditRecipe::Fillet {
+            radius,
+            trim: false,
+        }),
     ))
 }
 

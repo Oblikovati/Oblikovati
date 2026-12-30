@@ -43,23 +43,6 @@ struct ReplaySnap<'a> {
     self_id: Option<FeatureId>,
 }
 
-pub(super) fn bind_boundary_option_ids(
-    opts: &mut SquareBoundaryOptions,
-    snapshot: &DocumentSnapshot,
-) {
-    for c in &mut opts.constraints {
-        if let Some(r) = c.master_ref.as_mut() {
-            r.bind_ids(snapshot);
-        }
-    }
-    for r in &mut opts.guide_rail_refs {
-        r.bind_ids(snapshot);
-    }
-    for seg in &mut opts.side_curve_refs {
-        seg.curve_ref.bind_ids(snapshot);
-    }
-}
-
 impl SurfacingFeatureDefinition {
     /// Re-resolve both the `SurfacingOperation` and persisted `SquareBoundaryOptions`
     /// (`master_surface` constraints, `side_curve_refs`, and `guide_rails`) against `snapshot`
@@ -79,19 +62,26 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<ResolvedSurfacingFeature, String> {
         let part = snapshot.to_part_eval_snapshot();
-        let ctx = ReplaySnap {
-            snapshot: &part,
-            self_id,
-        };
-        let mut op = self.resolve_with_snapshot(&part, self_id)?;
-        let closers_synthetic = has_synthetic_two_edge_closers(self.operation());
-        let boundary_options =
-            refresh_and_sync_boundary(self.boundary_options(), &mut op, closers_synthetic, &ctx)?;
+        let mut operation = self.resolve_with_snapshot(&part, self_id)?;
+        let boundary_options = self.resolve_boundary(&mut operation, &part, self_id)?;
         Ok(ResolvedSurfacingFeature {
-            operation: op,
+            operation,
             mesh_options: self.mesh_options(),
             boundary_options,
+            sides: self.side_outputs(&part, self_id)?,
+            role: None,
         })
+    }
+
+    fn resolve_boundary(
+        &self,
+        operation: &mut SurfacingOperation,
+        snapshot: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<Option<SquareBoundaryOptions>, String> {
+        let ctx = ReplaySnap { snapshot, self_id };
+        let synthetic = has_synthetic_two_edge_closers(self.operation());
+        refresh_and_sync_boundary(self.boundary_options(), operation, synthetic, &ctx)
     }
 }
 

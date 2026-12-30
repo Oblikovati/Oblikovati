@@ -57,18 +57,18 @@ pub(super) fn refresh_curve_fillet(
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    let Some(CurveEditRecipe::Fillet { radius }) = ctx.curve_edit_recipe else {
+    let Some(CurveEditRecipe::Fillet { radius, .. }) = ctx.curve_edit_recipe else {
         return Ok(());
     };
-    let sources = ctx.resolve_curves()?;
-    let [first, second] = sources.as_slice() else {
-        return Err(format!(
-            "curve fillet has {} curves: expected 2",
-            sources.len()
-        ));
-    };
-    *curve = curve_fillet(first, second, *radius, false)?.fillet_arc;
+    let [first, second] = fillet_sources(ctx.resolve_curves()?)?;
+    *curve = curve_fillet(&first, &second, *radius, false)?.fillet_arc;
     Ok(())
+}
+
+pub(super) fn fillet_sources(sources: Vec<NurbsCurve3D>) -> Result<[NurbsCurve3D; 2], String> {
+    let count = sources.len();
+    let pair = sources.try_into();
+    pair.map_err(|_| format!("curve fillet has {count} curves: expected 2"))
 }
 
 pub(super) fn refresh_projected_curve(

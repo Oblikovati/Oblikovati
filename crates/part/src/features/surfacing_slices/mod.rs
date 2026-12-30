@@ -31,6 +31,8 @@ mod primary;
 mod primary_panels;
 mod primary_values;
 mod refine_panels;
+#[cfg(test)]
+mod several_bodies_tests;
 mod shape_panels;
 mod sketch_loop;
 mod source_args;

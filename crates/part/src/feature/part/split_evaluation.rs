@@ -15,7 +15,6 @@ use crate::{
     history::DocumentSnapshot,
     sketch::{SketchEntityId, SketchPlane},
 };
-use std::collections::BTreeSet;
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_split(
@@ -52,28 +51,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             let key = definition.body();
             return self.verify_and_commit_replaced(backend, slot, feature, key, body);
         }
-        self.commit_two_split_bodies(slot, feature, results)
-    }
-
-    fn commit_two_split_bodies(
-        &mut self,
-        slot: BodySlot,
-        feature: FeatureId,
-        results: Vec<crate::kernel::NamedSolid>,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let slots: Vec<_> = (0..results.len())
-            .map(|i| BodySlot {
-                feature,
-                output: i as u32,
-            })
-            .collect();
-        let slot_set: BTreeSet<_> = slots.iter().copied().collect();
-        self.body_lineage
-            .replace_with_outputs(slot, feature, slot_set)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.remove(&slot);
-        self.bodies.extend(slots.into_iter().zip(results));
-        Ok(())
+        self.commit_split_replaced_body(slot, feature, results)
     }
 
     fn resolve_split_tool(

@@ -181,7 +181,10 @@ impl BodyLineageIndex {
             }
         }
     }
-    pub(super) fn candidates(&self, source: FeatureId) -> impl Iterator<Item = BodySlot> + '_ {
+    pub(super) fn candidates(
+        &self,
+        source: FeatureId,
+    ) -> impl Iterator<Item = BodySlot> + Clone + '_ {
         let (single, multi) = match self.owners.get(&source).map(|o| &o.slots) {
             Some(OutputSlots::Single(slot)) => (Some(*slot), None),
             Some(OutputSlots::Multiple(set)) => (None, Some(set.iter().copied())),
@@ -205,39 +208,6 @@ impl BodyLineageIndex {
             if owners.slots.remove(&current) {
                 owners.slots.insert(BodySlot::from(next));
             }
-        }
-        Ok(())
-    }
-    pub(super) fn replace_with_outputs(
-        &mut self,
-        current: BodySlot,
-        next: FeatureId,
-        slots: BTreeSet<BodySlot>,
-    ) -> Result<(), String> {
-        self.validate_replace_outputs(current, next, &slots)?;
-        self.register_outputs(next, slots.clone())?;
-        let grouped = slots.len() > 1;
-        for (owner, outputs) in std::sync::Arc::make_mut(&mut self.owners) {
-            if *owner != next && outputs.slots.remove(&current) {
-                outputs.slots.extend_from_set(&slots);
-                outputs.grouped |= grouped || outputs.slots.len() > 1;
-            }
-        }
-        Ok(())
-    }
-
-    fn validate_replace_outputs(
-        &self,
-        current: BodySlot,
-        next: FeatureId,
-        slots: &BTreeSet<BodySlot>,
-    ) -> Result<(), String> {
-        if self.validate_new_outputs(next, slots).is_err()
-            || !self.owners.values().any(|o| o.slots.contains(&current))
-        {
-            return Err(format!(
-                "body replacement {current:?} -> {next:?} ({slots:?}): expected a live source and unused multi-output target"
-            ));
         }
         Ok(())
     }
