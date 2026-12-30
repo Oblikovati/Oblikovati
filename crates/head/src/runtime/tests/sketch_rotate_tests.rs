@@ -9,7 +9,7 @@ use super::{
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
-use oblikovati_gui::PropertyPanelEvent;
+use oblikovati_gui::{GuiPrecisePoint, GuiShellAction, PropertyPanelEvent};
 use oblikovati_viewport::ViewportPhysicalKey as Key;
 use serde_json::json;
 
@@ -203,4 +203,42 @@ fn the_menu_of_the_angle_opens_before_the_geometry() {
     let status = rt.status_message();
     assert!(status.contains("dimension"), "{status}");
     assert_eq!(angle(&rt).as_deref(), Some(""));
+}
+
+/// Rotate-22: the angle waits while the user is in the Precise Input window.
+#[test]
+fn the_angle_after_a_typed_center_starts_when_the_window_closes() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started(ROTATE);
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    switch(&mut rt, "precise", true);
+    (0..3).for_each(|_| frame(&mut rt));
+    rt.handle_shell_action(&GuiShellAction::EnterPrecisePoint(GuiPrecisePoint {
+        at: [0.0, 0.0],
+        from_triad: false,
+    }));
+    (0..3).for_each(|_| frame(&mut rt));
+    assert_eq!(rt.workspace.sketch_tool_places(), [[0.0, 0.0]]);
+    assert_eq!(angle(&rt).as_deref(), Some(""));
+    let missing = panel(&rt).validate();
+    let codes: Vec<_> = missing.iter().map(|it| it.code.to_string()).collect();
+    assert_eq!(codes, ["P003"], "Apply waits for an angle");
+    assert!(rt.sketch_triad().is_some_and(|triad| triad.is_last));
+    rt.shell.request_action(GuiShellAction::ClosePreciseInput);
+    (0..3).for_each(|_| frame(&mut rt));
+    assert_eq!(angle(&rt).as_deref(), Some("0"));
+    let ready = panel(&rt);
+    assert!(ready.actions.can_apply, "{:?}", ready.validate());
+    assert!(ready.is_valid(), "{:?}", ready.validate());
+}
+
+/// Rotate-10: the answer to the question ends the input of the center, thus the angle starts.
+#[test]
+fn the_angle_starts_after_the_question_about_a_typed_center() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = at_question();
+    rt.hold_rotation_angle();
+    rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+    assert_eq!(angle(&rt).as_deref(), Some("0"));
 }

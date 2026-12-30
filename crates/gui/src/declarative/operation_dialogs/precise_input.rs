@@ -36,6 +36,10 @@ pub(crate) struct PreciseInputUi {
     /// The step of the tool in the last frame.
     triad_step: Option<u64>,
     values: [String; 2],
+    /// The text of the last position that the user entered.
+    given: [String; 2],
+    /// The tool took this position as its last one.
+    is_last: bool,
     /// The first field takes the keys in the next frame.
     focus: bool,
     is_shown: bool,
@@ -55,6 +59,8 @@ impl Default for PreciseInputUi {
             from_triad: true,
             triad_step: None,
             values: Default::default(),
+            given: Default::default(),
+            is_last: false,
             focus: false,
             is_shown: false,
             options: ToolbarOptions::default(),
@@ -123,6 +129,19 @@ impl PreciseInputUi {
         if last.is_some() && step.is_some() && last != step {
             self.from_triad = true;
         }
+        self.show_last_position(triad.is_some_and(|triad| triad.is_last));
+    }
+
+    /// A tool that needs no more positions leaves the last one in the fields, and the next use of
+    /// the tool starts with empty fields (rotate-22).
+    fn show_last_position(&mut self, is_last: bool) {
+        if std::mem::replace(&mut self.is_last, is_last) == is_last {
+            return;
+        }
+        let given = std::mem::take(&mut self.given);
+        self.values = if is_last { given } else { Default::default() };
+        // A field with the keys would show its own text, and the keys now go to the tool.
+        self.focus = !is_last;
     }
 
     fn draw_window(
@@ -262,7 +281,7 @@ impl PreciseInputUi {
         drop(disabled);
         if let Some(point) = point.filter(|_| clicked || submitted) {
             actions.push(GuiShellAction::EnterPrecisePoint(point));
-            self.values = Default::default();
+            self.given = std::mem::take(&mut self.values);
         }
         self.focus = clicked || submitted;
     }
