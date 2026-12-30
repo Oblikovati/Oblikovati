@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
+mod primitives;
+
 use super::{CommandAvailability, CommandCatalog, CommandDescriptor, search_breadcrumbs};
 use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
 use oblikovati_api::{
@@ -79,6 +81,7 @@ fn canonical_default_descriptors() -> Vec<CommandDescriptor> {
         .entries()
         .iter()
         .map(descriptor_from_spec)
+        .chain(primitives::descriptors())
         .collect()
 }
 

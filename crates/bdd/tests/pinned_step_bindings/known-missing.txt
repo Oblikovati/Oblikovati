@@ -1,10 +1,8 @@
 Given Extrusion1 is being edited
 Given Fillet1 is on a long top edge with radius driven by the extrusion distance minus 18 mm
 Given Loft1 is expanded in the Model browser
-Given Sketch1 contains one finished open line segment
 Given Sketch3 is attached to the top planar face
 Given Work Plane1 at Z=10 mm is available as the parallel To reference
-Given a copy of `fixtures/cad/extrusion/extrusion-base-circle.opd` is open with the circular profile selected in a 10 mm Extrude preview
 Given a disposable copy of `fixtures/cad/loft/three-section-constrained.opd` is open with its three closed 2D sections visible
 Given a fresh copy of `fixtures/cad/extrusion/curved-planar-target-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/curved-termination-candidate.opd` is open
@@ -13,13 +11,11 @@ Given a fresh copy of `fixtures/cad/extrusion/extrusion-rect-20mm.opd` is open w
 Given a fresh copy of `fixtures/cad/extrusion/face-extension-candidate.opd` is open
 Given a fresh copy of `fixtures/cad/extrusion/open-profile-midplane-candidate.opd` is open
 Given a new empty metric part document
-Given a writable copy of `fixtures/cad/split/short-line.opd` is open
 Given fresh writable copies of `fixtures/cad/extrusion/assembly-extrusion-candidate.oad` and its adjacent `extrusion-rect-8mm.opd` component are in the same directory
 Given its finished 3D Sketch1 contains two spatially separated closed line loops
 Given its open line lies inside the block's mid-plane section with endpoints extendable to opposite boundary edges
 Given red freedom arrows are visible and Ready reports 4 dimensions needed
 Given the 3D rail sketch is unshared
-Given the Primitives panel is visible
 Given the assembly copy is open with Sketch1 visible and its rectangular profile selected
 Given the block's Z=0 face is laterally offset from the projected profile
 Given the extrusion direction is +X, perpendicular to the cylinder axis, so the profile crosses its wall twice
@@ -51,21 +47,18 @@ Then Alternate Solution is hidden
 Then Automatic Mapping is checked
 Then Closed Loop and Merge Tangent Faces are unchecked
 Then Cut is available and surface output is unavailable
-Then ExtrusionSrf1 and Surface Bodies(1) appear beside Solid Bodies(1)
 Then Join, Intersect and To Next are unavailable
 Then Match Shape is available
 Then Unshare replaces Share Sketch and Visibility is checked
 Then a mating reference is added for an eligible circular boundary of the extrusion
 Then a separate entry for the 3D sketch appears before Loft1 in the browser
 Then a solid preview spans the three profiles and OK is enabled
-Then a surface body is present and no solid body is added
 Then all 35 replayed extrude, cut, mirror, and revolve features report healthy
 Then all three section entries and both rail entries remain listed
 Then any feature failure or per-feature volume delta regression fails the scenario
 Then both selected loops are highlighted in the viewport
 Then each displayed row shows an angle of 90 degrees and a weight of 0
 Then every feature's volume delta matches its recorded baseline in demo/motor/scripts/piston_volume_baseline.json (see demo/motor/piston-volume-regression.feature)
-Then input shows 1 Curve and Body Name shows Srf1
 Then it offers Edit 3D Sketch, Share Sketch and Visibility
 Then it offers Edit Feature, Show Dimensions, Suppress Features, Relationships, Expand All Children and Collapse All Children
 Then its children include the three section sketches and one entry for the 3D rail sketch
@@ -86,7 +79,6 @@ Then the complete profile terminates on the plane of that face
 Then the cut preview terminates at that reference
 Then the expanded loft still has a child entry for that sketch
 Then the expanded update details list Fillet1 and Sketch3 problems
-Then the extrusion Properties panel offers solid output and distance controls
 Then the face boundary supplies the profile
 Then the final part volume is within 1 percent of 128.189 cm^3 (126.91 to 129.47 cm^3)
 Then the loft definition opens with three section rows and two rail rows
@@ -95,7 +87,6 @@ Then the loft dialog closes and the developed part is visible
 Then the loft row is selected and the solid's edges are highlighted in the viewport
 Then the lower preview displays a 6 mm dimension
 Then the option to extend the face is active
-Then the panel reports one curve and offers a surface body name
 Then the preview can use the extended face as its boundary
 Then the preview follows the selected side of the profile to the solid boundary
 Then the preview is not clipped to the original face boundary
@@ -108,17 +99,13 @@ Then the preview uses the region closed by the profile and intersected part edge
 Then the separate 3D sketch entry disappears and its loft child remains
 Then the solid loft recomputes with a visibly narrower middle section
 Then the solid preview remains visible and OK is enabled
-Then the surface disappears then returns
-Then the surface output control is unavailable
 Then the two spatial curves and their points are visible on the solid
 Then the viewport displays the resulting solid
 Then the viewport shows the section outlines and the loft preview
 Then two section condition rows use the same 3D sketch name
 When Asymmetric is selected with distances 8 mm and 4 mm and OK is clicked
 When Cancel is clicked in the error dialog
-When the output-type icon is clicked
 When the reference piston is replayed from demo/motor/scripts/sw_dump.json and demo/motor/scripts/sw_endrefs.json without depth search or volume calibration via demo/motor/scripts/build_piston.py --check
-When the user accepts the feature
 When the user activates the Rails selector and selects each spline
 When the user cancels Loft
 When the user cancels the loft edit
@@ -149,12 +136,8 @@ When the user selects that face and starts Extrude
 When the user selects the Conditions tab
 When the user selects the From face and the To plane
 When the user selects the Transition tab
-When the user selects the curve and specifies a valid distance
 When the user selects the cylinder face as To and enables Alternate Solution
 When the user selects the face as To and enables face extension
 When the user selects the open profile for solid extrusion
-When the user starts Box and defines the rectangular footprint on an origin plane
-When the user starts Cylinder and defines the circular footprint on an origin plane
-When the user starts Extrude and enables Surface output from the breadcrumb row
 When the user starts Extrude at assembly level
 When the user turns off face extension
