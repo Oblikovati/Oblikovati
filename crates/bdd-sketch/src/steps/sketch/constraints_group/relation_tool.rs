@@ -244,3 +244,26 @@ pub(super) fn circle_centers(world: &BddWorld) -> Vec<[f64; 2]> {
 fn mark(tool: &str) -> String {
     format!("{tool} constraint")
 }
+
+/// The scenario state has the row that a step found in the open menu.
+const OFFERED_ROW: &str = "offered_menu_row";
+
+/// Remember the row of the open menu that the next step calls "it" or "that command".
+///
+/// # Example
+/// `relation_tool::note_offered_row(world, "Delete Coincident Constraint")`
+pub(super) fn note_offered_row(world: &mut BddWorld, row: &str) {
+    world.sketch.kv.insert(OFFERED_ROW.into(), row.into());
+}
+
+/// Click the row that the last step found in the open menu.
+///
+/// # Example
+/// `relation_tool::choose_offered_row(world)`
+pub(super) fn choose_offered_row(world: &mut BddWorld) {
+    let row = world.sketch.kv.remove(OFFERED_ROW);
+    common::click_ui(
+        world,
+        &row.expect("menu: expected an earlier step that finds the row"),
+    );
+}
