@@ -212,9 +212,9 @@ fn choose_revolved_face_and_select_outer_surface(world: &mut BddWorld) {
 /// Click the round face with `radius` (cm), accept, and keep its axis as the expected result.
 fn pick_cylinder(world: &mut BddWorld, radius: f64) {
     let (face, [place, axis]) = cylinder_face(world, radius);
-    panel::press(world, "Revolved Face", "button");
+    panel::press(world, "Face", "button");
     solid_pick::click_face(world, 0, &face);
-    panel::field_holds(world, "Revolved Face", "1/1");
+    panel::field_holds(world, "Face", "1/1");
     panel::accept(world, TITLE);
     expect_item(world, place, axis);
 }
@@ -231,7 +231,7 @@ fn choose_through_revolved_face(world: &mut BddWorld) {
 
 #[when("the user clicks Hole1 in the browser")]
 fn click_hole1_in_browser(world: &mut BddWorld) {
-    panel::pick_row(world, "Revolved Face", "Hole1");
+    panel::pick_row(world, "Face", "Hole1");
 }
 
 #[when("the user selects the curved surface inside the hole")]
@@ -271,7 +271,7 @@ fn prompts_to_define_axis(world: &mut BddWorld) {
 #[then("the MCAD Software continues to prompt for a cylindrical or revolved surface")]
 fn continues_prompting_for_revolved_surface(world: &mut BddWorld) {
     expect::panel_open(world, &[TITLE], true);
-    panel::field_holds(world, "Revolved Face", "0/1");
+    panel::field_holds(world, "Face", "0/1");
     seven_axes(world);
 }
 

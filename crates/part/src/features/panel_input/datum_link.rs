@@ -5,7 +5,7 @@
 //! `face:`, `edge:`, or `vertex:` with its key.
 use super::PanelInput;
 use crate::{
-    features::datum_refs::{edge_key_link, vertex_key_link},
+    features::datum_refs::{edge_key_link, surface_link, vertex_key_link},
     identity::ReferenceEnvelope,
     kernel::{body_queries::hex_key, prism::AnalyticEdgeAxisKind},
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
@@ -83,6 +83,15 @@ impl PanelInput<'_> {
             Some(axis) => Ok(axis.kind == AnalyticEdgeAxisKind::Straight),
             None => Err(refuse("a straight or a round edge".into())),
         }
+    }
+
+    /// True for a sphere or a torus.
+    pub(crate) fn has_center(&self, id: &str, face: &str) -> Result<bool, DomainError> {
+        let face = surface_link(face)?.face;
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let mut bodies = self.part.evaluation().ordered_bodies();
+        let found = bodies.find_map(|body| body.has_center(scope, guid, face.key()).ok());
+        found.ok_or_else(|| self.refuse(id, "a face that the part has now"))
     }
 
     /// An optional point: a vertex keeps its name, and other points give their coordinates.

@@ -199,7 +199,7 @@ fn then_sol2_selected(world: &mut BddWorld) {
 
 #[then("the replacement work plane is highlighted as the third reference")]
 fn then_wp2_third_ref(world: &mut BddWorld) {
-    wait_for_widget(world, "Work Plane 2");
+    wait_for_widget(world, "Work Plane2");
     wait_for_widget(world, "3: Work Plane");
     assert_widget_enabled(world, "OK", true);
 }

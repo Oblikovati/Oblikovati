@@ -4,7 +4,11 @@ use super::WIRE;
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{part::PartFeatureDefinition, work_axis::WorkAxisConstruction as Axis},
+    feature::{
+        part::PartFeatureDefinition,
+        work_axis::WorkAxisConstruction as Axis,
+        work_plane::{WorkPlaneReference, WorkPlaneSurfaceReference},
+    },
     features::{
         datum_refs::{
             SelectorRefs, edge_key_link, edge_text, edited_refs, line_link, line_selection,
@@ -29,14 +33,14 @@ use oblikovati_foundation::DomainError;
 use serde_json::json;
 
 const EXPECTED: &str = "two planes, a plane and a point, an axis or an edge with a point or a plane, \
-                        one edge, or one revolved face";
+                        one edge, one revolved face, or a face and a point";
 
 const FIELDS: &[FieldBlueprint] = &[
     picks("planes", "Planes", SelectorKind::WorkPlane, 0, Some(2)),
     picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
     picks("edge", "Edge", SelectorKind::Edge, 0, Some(1)),
     picks("point", "Point", SelectorKind::Vertex, 0, Some(1)),
-    picks("face", "Revolved Face", SelectorKind::Face, 0, Some(1)),
+    picks("face", "Face", SelectorKind::Face, 0, Some(1)),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
@@ -55,7 +59,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "AXISGEOM",
         aliases: &[],
         syntax: "AXISGEOM (planes, axis, edge, point, or face)",
-        prompt: "Select two planes, a plane and a point, a line and a point or a plane, an edge, or a round face",
+        prompt: "Select two planes, a plane and a point, a line and a point or a plane, an edge, a round face, or a face and a point",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -77,20 +81,25 @@ fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError
     lines.extend(input.edge_links("edge")?);
     let (planes, points) = (input.plane_links("planes")?, input.point_links("point")?);
     let faces = input.face_links("face")?;
-    let sel = [&planes[..], &lines[..], &points[..], &faces[..]];
-    let (kind, refs) = match sel {
+    let (kind, refs) = selected_axis([&planes, &lines, &points, &faces])?;
+    Ok(PanelRequest::call(
+        METHOD_WORK_AXES_CREATE,
+        json!({ "kind": kind.0, "refs": refs }),
+    ))
+}
+
+/// The axis that the selected planes, lines, points, and faces make.
+fn selected_axis(sel: [&[String]; 4]) -> Result<(WorkAxisKind, Vec<&String>), DomainError> {
+    Ok(match sel {
         [[a, b], [], [], []] => (WORK_AXIS_PLANE_INTERSECTION, vec![a, b]),
         [[p], [l], [], []] => (WORK_AXIS_LINE_AND_PLANE, vec![l, p]),
         [[p], [], [pt], []] => (WORK_AXIS_POINT_AND_PLANE, vec![pt, p]),
         [[], [l], [pt], []] => (WORK_AXIS_LINE_AND_POINT, vec![l, pt]),
         [[], [e], [], []] => (WORK_AXIS_ANALYTIC_EDGE, vec![e]),
         [[], [], [], [f]] => (WORK_AXIS_REVOLVED_FACE, vec![f]),
+        [[], [], [pt], [f]] => (WORK_AXIS_POINT_AND_PLANE, vec![pt, f]),
         _ => return Err(wire_err(format!("WorkAxis.FromGeometry {sel:?}"), EXPECTED)),
-    };
-    Ok(PanelRequest::call(
-        METHOD_WORK_AXES_CREATE,
-        json!({ "kind": kind.0, "refs": refs }),
-    ))
+    })
 }
 
 /// Read the references of `kind`, or nothing when it is not a kind with references of this slice.
@@ -118,15 +127,24 @@ fn parse_pair(kind: &str, first: &str, second: &str) -> Result<Option<Axis>, Dom
         k if k == WORK_AXIS_PLANE_INTERSECTION.0 => {
             Axis::TwoPlanes([plane_link(first)?, plane_link(second)?])
         }
-        k if k == WORK_AXIS_POINT_AND_PLANE.0 => Axis::NormalToPlane {
-            point: vertex_link(first)?,
-            plane: plane_link(second)?,
-        },
+        k if k == WORK_AXIS_POINT_AND_PLANE.0 => normal_axis(first, second)?,
         k if k == WORK_AXIS_TWO_POINTS.0 => {
             Axis::TwoPoints([vertex_link(first)?, vertex_link(second)?])
         }
         _ => return parse_from_line(kind, first, second),
     }))
+}
+
+/// The normal of a plane or a face. A round face has another normal at each point.
+fn normal_axis(point: &str, plane: &str) -> Result<Axis, DomainError> {
+    let point = vertex_link(point)?;
+    Ok(match plane_link(plane)? {
+        WorkPlaneReference::Face(face) => Axis::NormalToSurface {
+            surface: WorkPlaneSurfaceReference { face },
+            point,
+        },
+        plane => Axis::NormalToPlane { plane, point },
+    })
 }
 
 /// An axis that a line gives the direction.
@@ -179,26 +197,31 @@ fn described_pair(axis: &Axis) -> (WorkAxisKind, SelectorRefs) {
             let refs = [line_selection(line), plane(base)];
             (WORK_AXIS_LINE_AND_PLANE, refs)
         }
+        Axis::TwoPoints(points) => {
+            let points = points.each_ref();
+            let refs = points.map(|point| ("points", vertex_text(point)));
+            (WORK_AXIS_TWO_POINTS, refs)
+        }
         other => return described_through_point(other),
     };
     (kind, refs.into())
 }
 
 fn described_through_point(axis: &Axis) -> (WorkAxisKind, SelectorRefs) {
+    let through = |point, other| vec![("point", vertex_text(point)), other];
     match axis {
         Axis::NormalToPlane { plane, point } => {
             let plane = ("planes", format_plane_ref(plane));
-            let refs = vec![("point", vertex_text(point)), plane];
-            (WORK_AXIS_POINT_AND_PLANE, refs)
+            (WORK_AXIS_POINT_AND_PLANE, through(point, plane))
         }
-        Axis::ParallelToLine { line, point } => {
-            let refs = vec![line_selection(line), ("point", vertex_text(point))];
-            (WORK_AXIS_LINE_AND_POINT, refs)
+        Axis::NormalToSurface { surface, point } => {
+            let face = ("face", surface_text(surface));
+            (WORK_AXIS_POINT_AND_PLANE, through(point, face))
         }
-        Axis::TwoPoints(points) => {
-            let points = points.iter().map(|point| ("points", vertex_text(point)));
-            (WORK_AXIS_TWO_POINTS, points.collect())
-        }
+        Axis::ParallelToLine { line, point } => (
+            WORK_AXIS_LINE_AND_POINT,
+            vec![line_selection(line), ("point", vertex_text(point))],
+        ),
         _ => (WORK_AXIS_LINE_BY_ENTITY, Vec::new()),
     }
 }
