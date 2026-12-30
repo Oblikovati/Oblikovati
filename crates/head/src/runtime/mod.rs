@@ -56,6 +56,7 @@ mod escape;
 mod events;
 mod express_producer;
 mod feature_preview;
+mod finish_history;
 mod frame_events;
 mod frame_state;
 mod free_move;

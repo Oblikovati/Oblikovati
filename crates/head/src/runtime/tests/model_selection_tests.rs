@@ -184,6 +184,28 @@ fn a_click_on_the_model_selects_a_face_and_an_empty_place_clears() {
 }
 
 #[test]
+fn a_new_sketch_starts_on_the_selected_plane_and_on_no_other_item() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "5 mm"});
+    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane)["ref"].clone();
+    let plane = plane.as_str().unwrap().trim_start_matches("plane/");
+    let plane = plane.parse().unwrap();
+    let extrusion = solid(&mut rt);
+    choose_feature(&mut rt, extrusion);
+    rt.handle_shell_action(&GuiShellAction::ChooseSketchPlane);
+    assert_eq!(rt.active_sketch(), None, "the window asks for a plane");
+    choose_feature(&mut rt, plane);
+    rt.handle_shell_action(&GuiShellAction::ChooseSketchPlane);
+    assert!(rt.active_sketch().is_some(), "{}", rt.status_message);
+    assert!(rt.selected_model_items().is_empty());
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
+    choose(&mut rt, GuiBrowserChoice::Origin(OriginItem::YzPlane));
+    rt.handle_shell_action(&GuiShellAction::ChooseSketchPlane);
+    assert_eq!(rt.status_message, "Started sketch on YZ");
+}
+
+#[test]
 fn a_panel_takes_an_origin_row_and_a_work_plane_row_and_refuses_a_wrong_row() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();

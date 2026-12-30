@@ -89,6 +89,25 @@ fn new_documents_have_their_kind_units_and_an_unused_name() {
 }
 
 #[test]
+fn the_name_of_a_closed_document_is_not_used_again() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    let template = GuiDocumentTemplate {
+        kind: GuiTemplateKind::Part,
+        units: GuiTemplateUnits::Metric,
+    };
+    for name in ["Part1", "Part2"] {
+        rt.handle_shell_action(&GuiShellAction::CreateDocument(template));
+        let front = rt.workspace.active_document().expect("a new part");
+        assert_eq!(front.display_name(), name);
+        let id = front.id();
+        rt.workspace
+            .close_document(id, true)
+            .expect("close the part");
+    }
+}
+
+#[test]
 fn undo_and_redo_buttons_change_the_history() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
