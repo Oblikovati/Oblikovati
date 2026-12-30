@@ -72,7 +72,7 @@ impl<'a> RepresentationRows<'a> {
         self.new_model_state_submenu(states, active_name, actions);
         let free = !self.state.transaction_open;
         if crate::accessibility::menu_item_enabled(self.ui, "Edit Table", free) {
-            self.ui_state.table.open(self.state, states);
+            self.ui_state.table.open(states);
         }
         if self.ui.menu_row("Expand All Children") {
             self.ui_state.model_state_expansion = Some(true);

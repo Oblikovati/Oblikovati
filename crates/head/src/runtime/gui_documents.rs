@@ -81,7 +81,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.style_editor = self.shown_style_editor();
         commands.table_editor = self.shown_table_editor();
         commands.table_source_folder = self.table_source_folder();
+        self.apply_editor_windows(commands);
+    }
+
+    /// The windows that edit one item of the document.
+    fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
         commands.appearance.clone_from(&self.frame.appearance.shown);
+        commands.model_state_table = self.shown_state_table();
     }
 
     fn apply_frame_document_and_sketch(&self, commands: &mut GuiCommandState) {

@@ -277,7 +277,7 @@ fn bodies() -> Vec<GuiShellAction> {
             },
             GuiShellAction::ModelStateTable {
                 document,
-                request: crate::GuiModelStateTableRequest::Verify(Box::default()),
+                request: crate::GuiModelStateTableRequest::Open,
             },
             GuiShellAction::OpenClearBodyAppearance { document },
             GuiShellAction::SetBodyAppearance {

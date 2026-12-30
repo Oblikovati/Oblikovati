@@ -14,6 +14,7 @@ use oblikovati_api::wire::{
 
 const EXTRUSION: ColumnKey = ColumnKey::Suppression(1);
 const D0: ColumnKey = ColumnKey::Parameter(5);
+const NO_PART: &str = "model state table: expected an open part";
 
 fn member(id: u64) -> ModelStateTableRowRef {
     ModelStateTableRowRef {
@@ -123,12 +124,16 @@ fn the_first_row_of_a_double_name_stays() {
     assert_eq!(names(&draft), ["Primary", "Capture State"]);
 }
 
-/// The host of the table in these tests: it takes the requests, and refuses the equation "abc".
+/// The host of the table in these tests: it takes the requests, and refuses the equation "abc". A
+/// host without a table tells why.
 struct FakeTableHost {
     context: crate::test_context::TestContext,
     window: ModelStateTableUi,
     state: GuiCommandState,
     applied: Vec<SetModelStateTableArgs>,
+    table: Option<ModelStateTableView>,
+    /// The refusal of the next applied table; empty accepts it.
+    refusal: String,
 }
 
 impl FakeTableHost {
@@ -139,18 +144,18 @@ impl FakeTableHost {
         let keys = imgui::ConfigFlags::NAV_ENABLE_KEYBOARD;
         context.io_mut().config_flags.insert(keys);
         context.fonts().build_rgba32_texture();
-        let table = table.map(|view| GuiModelStateTable { view, check: None });
         let mut host = Self {
             context,
             window: ModelStateTableUi::default(),
             state: GuiCommandState {
                 document: Some(7),
-                model_state_table: table.map(Into::into),
                 ..Default::default()
             },
             applied: Vec::new(),
+            table,
+            refusal: String::new(),
         };
-        host.window.open(&host.state, &states());
+        host.window.open(&states());
         host
     }
 
@@ -178,9 +183,35 @@ impl FakeTableHost {
             panic!("expected a request of the table for document 7, got {action:?}");
         };
         match request {
-            GuiModelStateTableRequest::Apply(table) => self.applied.push(*table),
+            GuiModelStateTableRequest::Open => self.state.model_state_table = Some(self.shown()),
+            GuiModelStateTableRequest::Close => self.state.model_state_table = None,
+            GuiModelStateTableRequest::Apply(table) => self.apply(*table),
             GuiModelStateTableRequest::Verify(table) => self.verify(&table),
         }
+    }
+
+    fn shown(&self) -> std::sync::Arc<GuiModelStateTable> {
+        let is_missing = self.table.is_none();
+        let refusal = is_missing.then(|| NO_PART.to_owned());
+        std::sync::Arc::new(GuiModelStateTable {
+            view: self.table.clone().unwrap_or_default(),
+            check: None,
+            refusal: refusal.unwrap_or_default(),
+        })
+    }
+
+    fn apply(&mut self, table: SetModelStateTableArgs) {
+        let refusal = std::mem::take(&mut self.refusal);
+        if refusal.is_empty() {
+            self.applied.push(table);
+            self.state.model_state_table = None;
+            return;
+        }
+        let refused = GuiModelStateTable {
+            refusal,
+            ..(*self.shown()).clone()
+        };
+        self.state.model_state_table = Some(refused.into());
     }
 
     fn verify(&mut self, asked: &SetModelStateTableArgs) {
@@ -319,6 +350,28 @@ fn the_cell_of_a_feature_offers_its_two_states() {
     );
     host.click(Role::Button, "Cancel");
     assert_eq!(host.applied, []);
+    assert!(host.state.model_state_table.is_none() && !host.window.is_open());
+}
+
+#[test]
+fn a_table_that_the_host_refuses_stays_open_with_the_edits_and_the_cause() {
+    let mut host = FakeTableHost::new(Some(view()));
+    host.add("Parameters", "d0");
+    host.write("Copy State d0: 1 in", "2 in");
+    host.refusal = "generation 9: expected 10".into();
+    host.click(Role::Button, "OK");
+    let widgets = host.rest();
+    let tells = |it: &GuiAccessibleWidget| it.label.contains("generation 9: expected 10");
+    let shown: Vec<_> = widgets.iter().map(|it| (it.role, &it.label)).collect();
+    assert!(widgets.iter().any(tells), "{shown:?}");
+    assert!(host.window.is_open());
+    host.click(Role::Button, "OK");
+    assert_eq!(host.applied, [], "the first OK closes the message only");
+    assert!(host.find(Role::ListItem, "Copy State d0: 2 in").is_some());
+    host.click(Role::Button, "OK");
+    assert_eq!(host.applied.len(), 1);
+    host.rest();
+    assert!(!host.window.is_open());
 }
 
 #[test]
@@ -404,9 +457,10 @@ fn a_property_of_a_member_goes_to_the_host() {
 }
 
 #[test]
-fn without_a_table_of_the_host_the_dialog_does_not_take_a_change() {
+fn without_a_table_of_the_host_the_dialog_tells_why_and_does_not_take_a_change() {
     let mut host = FakeTableHost::new(None);
     assert!(host.find(Role::StaticText, NO_TABLE).is_some());
+    assert!(host.find(Role::StaticText, NO_PART).is_some());
     for name in ["OK", "Verify"] {
         assert!(!host.widget(Role::Button, name).enabled, "{name}");
     }

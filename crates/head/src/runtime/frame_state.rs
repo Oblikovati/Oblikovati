@@ -107,6 +107,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) appearance: super::appearance_windows::AppearanceSession,
+    pub(super) state_table: Option<shell_actions::model_state_table::OpenStateTable>,
     /// The dimension whose Properties window is open.
     pub(super) dimension_properties: Option<oblikovati_gui::GuiDimensionProperties>,
     pub(super) relationship: Option<super::relationships::RelationshipWindow>,

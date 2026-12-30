@@ -29,17 +29,20 @@ const DIALOG_SIZE: [f32; 2] = [760., 480.];
 const DIALOG_BUTTON: [f32; 2] = [80., 0.];
 const NO_TABLE: &str = "The features and parameters of the model states are not available.";
 
-/// The table that the host shows, and its answer to the last [`GuiModelStateTableRequest::Verify`].
+/// The table that the host shows while the window is open, and its answer to the last request.
 ///
 /// # Example
 /// ```
 /// let table = oblikovati_gui::GuiModelStateTable::default();
-/// assert!(table.check.is_none());
+/// assert!(table.check.is_none() && table.refusal.is_empty());
 /// ```
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiModelStateTable {
     pub view: ModelStateTableView,
+    /// The answer to the last [`GuiModelStateTableRequest::Verify`].
     pub check: Option<ModelStateTableVerification>,
+    /// Why the host refused the last request; empty without a refusal.
+    pub refusal: String,
 }
 
 /// What the table asks from the host.
@@ -47,14 +50,18 @@ pub struct GuiModelStateTable {
 /// # Example
 /// ```
 /// use oblikovati_gui::GuiModelStateTableRequest;
-/// let ask = GuiModelStateTableRequest::Verify(Box::default());
-/// assert_ne!(ask, GuiModelStateTableRequest::Apply(Box::default()));
+/// assert_ne!(GuiModelStateTableRequest::Open, GuiModelStateTableRequest::Close);
 /// ```
 #[derive(Clone, Debug, PartialEq)]
 pub enum GuiModelStateTableRequest {
+    /// The window is open and needs the table of the document.
+    Open,
+    /// The window closed without a change.
+    Close,
     /// Examine the edited table; the document does not change.
     Verify(Box<SetModelStateTableArgs>),
-    /// Adopt the edited table as one change.
+    /// Adopt the edited table as one change. The window waits: the host takes the table away when
+    /// the document has the change, or it tells its refusal.
     Apply(Box<SetModelStateTableArgs>),
 }
 
@@ -80,6 +87,12 @@ enum TableTab {
 #[derive(Clone, Debug, Default, PartialEq)]
 struct OpenTable {
     is_new: bool,
+    /// The host did not get the request for the table yet.
+    asks_table: bool,
+    /// The user accepted the table, and its window is not in front now.
+    is_closed: bool,
+    /// The next frame has the answer of the host to a request.
+    awaits_answer: bool,
     /// The host sent the table, thus a change can go to the document.
     has_document_rows: bool,
     tab: TableTab,
@@ -89,6 +102,8 @@ struct OpenTable {
     chosen: Option<ColumnKey>,
     editing: Option<CellEdit>,
     message: Option<Message>,
+    /// The message is new, thus its dialog must open.
+    has_new_message: bool,
     /// A menu took the last Escape key, thus the key does not close the dialog.
     had_menu: bool,
     /// An edit since the last frame needs the check of the host.
@@ -106,16 +121,12 @@ impl ModelStateTableUi {
         self.open.is_some()
     }
 
-    pub(crate) fn open(&mut self, state: &GuiCommandState, states: &GuiModelStateMembers) {
-        let shared = state.model_state_table.as_deref();
-        let view = match shared {
-            Some(table) => table.view.clone(),
-            None => names_of(states),
-        };
+    /// Open with the names of the members; the table of the host comes with one of the next frames.
+    pub(crate) fn open(&mut self, states: &GuiModelStateMembers) {
         self.open = Some(OpenTable {
             is_new: true,
-            has_document_rows: shared.is_some(),
-            draft: TableDraft::new(view),
+            asks_table: true,
+            draft: TableDraft::new(names_of(states)),
             ..Default::default()
         });
     }
@@ -130,41 +141,83 @@ impl ModelStateTableUi {
             return;
         };
         let shared = state.model_state_table.as_deref();
-        let check = shared.and_then(|table| table.check.as_ref());
-        let is_accepted = open.draw(ui, check);
-        let request = open.request(is_accepted);
-        let document = state.document.filter(|_| open.has_document_rows);
-        let action = |(document, request)| GuiShellAction::ModelStateTable { document, request };
-        actions.extend(document.zip(request).map(action));
-        if is_accepted.is_some() {
-            self.open = None;
+        let mut is_accepted = Some(false);
+        if open.follow(shared) {
+            is_accepted = open.draw(ui, shared);
+            let request = state.document.zip(open.request(is_accepted));
+            actions.extend(request.map(table_action));
+        } else {
+            open.leave(ui);
         }
+        self.open.take_if(|_| is_accepted == Some(false));
     }
 }
 
 impl OpenTable {
+    /// Take the table and the answer of the host. False when the host has the change, thus the
+    /// window is complete.
+    fn follow(&mut self, shared: Option<&GuiModelStateTable>) -> bool {
+        // A table from before the request belongs to an earlier window.
+        if self.asks_table {
+            return true;
+        }
+        let Some(table) = shared else {
+            return !self.has_document_rows;
+        };
+        if !self.has_document_rows && table.view.rows.is_some() {
+            self.has_document_rows = true;
+            self.draft = TableDraft::new(table.view.clone());
+        }
+        if std::mem::take(&mut self.awaits_answer) && !table.refusal.is_empty() {
+            self.is_new = std::mem::take(&mut self.is_closed);
+            self.tell(Message::Error(table.refusal.clone()));
+        }
+        true
+    }
+
+    /// Close the window; an answer of its body closes it in the toolkit too.
+    fn leave(&self, ui: &Ui) {
+        let frame = ModalFrame {
+            title: TITLE,
+            size: DIALOG_SIZE,
+            is_new: false,
+        };
+        frame.draw(ui, || Some(()));
+    }
+
+    fn tell(&mut self, message: Message) {
+        self.message = Some(message);
+        self.has_new_message = true;
+    }
+
     /// True when the user accepts the table, and false when the user cancels it.
-    fn draw(&mut self, ui: &Ui, check: Option<&ModelStateTableVerification>) -> Option<bool> {
+    fn draw(&mut self, ui: &Ui, shared: Option<&GuiModelStateTable>) -> Option<bool> {
         let frame = ModalFrame {
             title: TITLE,
             size: DIALOG_SIZE,
             is_new: std::mem::take(&mut self.is_new),
         };
-        frame.draw(ui, || self.body(ui, check))
+        // An answer closes the frame. A refusal of the host opens it again.
+        let answer = frame.draw(ui, || self.body(ui, shared));
+        self.is_closed = answer.is_some();
+        answer
     }
 
-    fn body(&mut self, ui: &Ui, check: Option<&ModelStateTableVerification>) -> Option<bool> {
+    fn body(&mut self, ui: &Ui, shared: Option<&GuiModelStateTable>) -> Option<bool> {
+        let check = shared.and_then(|table| table.check.as_ref());
         let had_menu = std::mem::take(&mut self.had_menu);
         if self.has_document_rows {
             self.panes(ui);
         } else {
             ui.muted_text(NO_TABLE);
+            ui.muted_text(shared.map_or("", |table| &table.refusal));
         }
         ui.separator();
         self.grid(ui, check);
         ui.separator();
-        let answer = self.message_answer(ui);
-        answer.or(self.footer(ui, check, had_menu))
+        let answer = self.footer(ui, check, had_menu);
+        // The message is in front, thus its buttons come last for a user of the accessible names.
+        self.message_answer(ui).or(answer)
     }
 
     fn footer(
@@ -179,7 +232,7 @@ impl OpenTable {
         }
         ui.same_line();
         if self.host_button(ui, "OK") {
-            return self.accept(ui, check);
+            return self.accept(check);
         }
         ui.same_line();
         let is_cancel = crate::widget_abi::button(ui, "Cancel", DIALOG_BUTTON);
@@ -194,17 +247,19 @@ impl OpenTable {
     }
 
     /// A table with a fault stays open with a message.
-    fn accept(&mut self, ui: &Ui, check: Option<&ModelStateTableVerification>) -> Option<bool> {
+    fn accept(&mut self, check: Option<&ModelStateTableVerification>) -> Option<bool> {
         self.commit_edit();
-        self.message = messages::first_fault(&self.draft, check);
-        if self.message.is_none() {
+        let Some(fault) = messages::first_fault(&self.draft, check) else {
             return Some(true);
-        }
-        ui.open_popup(messages::TITLE);
+        };
+        self.tell(fault);
         None
     }
 
     fn message_answer(&mut self, ui: &Ui) -> Option<bool> {
+        if std::mem::take(&mut self.has_new_message) {
+            ui.open_popup(messages::TITLE);
+        }
         let answer = messages::draw(ui, self.message.as_ref()?)?;
         self.message = None;
         (answer == MessageAnswer::DeleteDuplicates).then(|| {
@@ -215,13 +270,18 @@ impl OpenTable {
 
     /// The table as the host must see it after this frame.
     fn request(&mut self, is_accepted: Option<bool>) -> Option<GuiModelStateTableRequest> {
-        let needs_check = std::mem::take(&mut self.needs_check);
+        use GuiModelStateTableRequest as Ask;
+        let needs_check = std::mem::take(&mut self.needs_check) && self.has_document_rows;
+        let is_first = std::mem::take(&mut self.asks_table);
         let table = || Box::new(self.draft.request());
-        match is_accepted {
-            Some(true) => Some(GuiModelStateTableRequest::Apply(table())),
-            Some(false) => None,
-            None => needs_check.then(|| GuiModelStateTableRequest::Verify(table())),
-        }
+        let request = match is_accepted {
+            Some(true) => Some(Ask::Apply(table())),
+            Some(false) => Some(Ask::Close),
+            None if needs_check => Some(Ask::Verify(table())),
+            None => is_first.then_some(Ask::Open),
+        };
+        self.awaits_answer |= matches!(request, Some(Ask::Apply(_) | Ask::Verify(_)));
+        request
     }
 
     fn start_edit(&mut self, row: &ModelStateTableRowRef, column: Option<ColumnKey>, text: &str) {
@@ -244,6 +304,10 @@ impl OpenTable {
         }
         self.needs_check |= matches!(edit.column, Some(ColumnKey::Parameter(_)));
     }
+}
+
+fn table_action((document, request): (u64, GuiModelStateTableRequest)) -> GuiShellAction {
+    GuiShellAction::ModelStateTable { document, request }
 }
 
 /// The names of the members, for a dialog without the table of the host.

@@ -14,6 +14,7 @@ mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
 pub(in crate::runtime) mod model_measure;
+pub(in crate::runtime) mod model_state_table;
 mod panels;
 pub(super) mod parameters;
 mod part_analysis;
@@ -171,6 +172,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
             GuiShellAction::OpenProject(file) => self.open_project(file),
+            GuiShellAction::ModelStateTable { document, request } => {
+                self.model_state_table_action(*document, request)
+            }
             _ => self.run_file_action(action),
         }
     }
