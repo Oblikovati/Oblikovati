@@ -15,6 +15,7 @@ mod length_dimension;
 mod lifecycle_and_nav;
 mod navigation;
 mod planar_cross_selection;
+mod shown_line;
 mod solid_and_cross_sketch;
 mod standalone_points;
 mod state;

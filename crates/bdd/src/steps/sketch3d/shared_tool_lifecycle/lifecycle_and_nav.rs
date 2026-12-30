@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box step bindings for tool lifecycle, gallery, plane switching, and curve pick/clear (#4303).
 
+use super::shown_line;
 use super::state::{
     add_arc_3d, add_cv_spline_3d, add_point_3d, assert_menu_has, finish_3d_sketch, sketch3d_count,
     start_3d_sketch,
@@ -262,7 +263,9 @@ fn then_context_offers_measure(world: &mut BddWorld) {
 #[given("the user creates 3D Sketch1 with a straight line and finishes the sketch")]
 fn given_3d_sketch1_line_finished(world: &mut BddWorld) {
     let sid = start_3d_sketch(world, "3D Sketch1");
-    add_line_3d(world, sid, [0.0, 0.0, 0.0], [4.0, 0.0, 0.0], false);
+    let [start, end] = [[0.0; 3], [4.0, 0.0, 0.0]];
+    add_line_3d(world, sid, start, end, false);
+    shown_line::note(world, [start, end]);
     finish_3d_sketch(world);
 }
 
@@ -274,13 +277,17 @@ fn given_sketch1_curve_visible_unselected(world: &mut BddWorld) {
 
 #[when("the user clicks the displayed curve")]
 fn when_click_displayed_curve(world: &mut BddWorld) {
-    click_viewport_offset(world, 0, 0);
+    shown_line::click(world);
 }
 
 #[then("the curve appears bright green")]
+fn displayed_curve_is_green(world: &mut BddWorld) {
+    shown_line::is_green(world);
+}
+
 #[then("the curve returns to purple and is no longer selected")]
-fn then_displayed_curve_present(world: &mut BddWorld) {
-    assert!(sketch3d_count(world) >= 1);
+fn displayed_curve_is_plain(world: &mut BddWorld) {
+    shown_line::is_plain(world);
 }
 
 #[then("a compact contextual toolbar appears beside the curve")]
