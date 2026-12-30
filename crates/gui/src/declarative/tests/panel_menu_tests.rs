@@ -36,11 +36,17 @@ fn the_menu_of_a_quantity_offers_the_accepted_values_again() {
     let value = PanelValue::Expression("45 mm".into());
     panel.edit_field("distance", value.clone());
     let rows = click(&mut panel, &mut ctx, "Distance menu");
-    assert!(!rows.iter().any(|it| it.label == "45 mm"));
+    assert!(
+        !rows
+            .iter()
+            .any(|it| it.label == "45 mm" || it.label == "Recent")
+    );
     click(&mut panel, &mut ctx, "Distance menu");
     click_events(&mut panel, &mut ctx, "OK");
     panel.open(full_test_panel_spec());
     click(&mut panel, &mut ctx, "Distance menu");
+    let rows = draw_once(&mut panel, &mut ctx);
+    assert!(rows.iter().any(|it| it.label == "Recent"));
     let events = click_events(&mut panel, &mut ctx, "45 mm");
     let field_id = "distance".into();
     assert_eq!(

@@ -2,11 +2,13 @@
 //! Focused unit tests for declarative `oblikovati-command-core` GUI modules.
 
 mod action_rules;
+mod alias_notice_tests;
 mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;
 mod asset_panel_tests;
 mod bom_window_tests;
+mod browser_layers_tests;
 mod browser_representations_tests;
 mod browser_rows_tests;
 mod chrome_tests;
@@ -27,6 +29,7 @@ mod panel_section_tests;
 mod panel_table_tests;
 mod panel_tests;
 mod part_panels_tests;
+mod precise_input_window_tests;
 mod preset_store_tests;
 mod prompt_prefs_tests;
 mod relationship_window_tests;

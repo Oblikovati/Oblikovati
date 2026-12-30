@@ -132,6 +132,7 @@ fn typed_input(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::OpenPreciseInput => {
             is_open && (!state.sketch_at_ready || state.sketch_move.is_some())
         }
+        Action::ClosePreciseInput => state.active_sketch.is_some(),
         Action::Line(_) | Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
         Action::EditDimensionValue(_) => {
             (state.sketch_at_ready || state.dimension_tool_active) && idle
