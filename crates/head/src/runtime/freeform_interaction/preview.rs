@@ -9,12 +9,9 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN};
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::DocumentId;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot, WorkspaceFaceMesh};
+use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::json;
-use std::collections::BTreeMap;
 
-/// The linear color of the faces that the change makes, as for the panel of a part feature.
-const CHANGED_RGBA: [f32; 4] = [0.30, 0.72, 0.42, 1.0];
 /// The panels whose OK changes the shape of a body.
 const CHANGES_SHAPE: [&str; 5] = [
     "Freeform.Subdivide",
@@ -95,7 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let changed = changed.and_then(|_| self.present_snapshot());
         self.call_freeform_wire(METHOD_TRANSACTION_ABORT, &json!({}))?;
         let mut changed = changed?;
-        match tint_changes(&before.faces, &mut changed.faces) {
+        match changed.tint_added_faces(&before) {
             0 => Err("the change gives no new face".into()),
             _ => Ok(changed),
         }
@@ -106,17 +103,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = shown.map_err(|cause| cause.to_string())?;
         shown.ok_or_else(|| "expected an open document".into())
     }
-}
-
-/// Give a color to each face that the model does not have in this form, and count these faces.
-fn tint_changes(before: &[WorkspaceFaceMesh], after: &mut [WorkspaceFaceMesh]) -> usize {
-    let known = before.iter().map(|face| (&face.face_key, &face.triangles));
-    let known: BTreeMap<_, _> = known.collect();
-    let is_new = |face: &&mut WorkspaceFaceMesh| {
-        !face.is_overlay && known.get(&face.face_key) != Some(&&face.triangles)
-    };
-    let new = after.iter_mut().filter(is_new);
-    new.map(|face| face.color = Some(CHANGED_RGBA)).count()
 }
 
 #[cfg(test)]

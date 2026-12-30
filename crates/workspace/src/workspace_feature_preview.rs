@@ -24,6 +24,22 @@ const ADDED_RGBA: [f32; 4] = [0.30, 0.72, 0.42, 1.0];
 /// The same for a feature that takes material away.
 const REMOVED_RGBA: [f32; 4] = [0.80, 0.30, 0.28, 1.0];
 
+impl WorkspaceDisplaySnapshot {
+    /// The linear color of the faces that an open panel makes or changes.
+    pub const ADDED_RGBA: [f32; 4] = ADDED_RGBA;
+
+    /// Give [`Self::ADDED_RGBA`] to each face that `before` does not have in this form, and count
+    /// these faces. A panel that is not a part feature draws its preview with it.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let is_changed = changed.tint_added_faces(&before) > 0;
+    /// ```
+    pub fn tint_added_faces(&mut self, before: &Self) -> usize {
+        tint_changes(&before.faces, &mut self.faces, ADDED_RGBA)
+    }
+}
+
 /// One preview: the document, the way to make the feature, and its values.
 struct PreviewRequest {
     document: DocumentId,
@@ -345,15 +361,19 @@ fn tint_faces_of(feature: u64, faces: &mut [WorkspaceFaceMesh], color: [f32; 4])
     }
 }
 
-/// Give a color to each face that the part does not have in this form.
-fn tint_changes(before: &[WorkspaceFaceMesh], after: &mut [WorkspaceFaceMesh], color: [f32; 4]) {
+/// Give a color to each face that the part does not have in this form, and count these faces.
+fn tint_changes(
+    before: &[WorkspaceFaceMesh],
+    after: &mut [WorkspaceFaceMesh],
+    color: [f32; 4],
+) -> usize {
     let known: BTreeMap<_, _> = before
         .iter()
         .map(|face| (&face.face_key, &face.triangles))
         .collect();
-    for face in after.iter_mut().filter(|face| !face.is_overlay) {
-        if known.get(&face.face_key) != Some(&&face.triangles) {
-            face.color = Some(color);
-        }
-    }
+    let is_new = |face: &&mut WorkspaceFaceMesh| {
+        !face.is_overlay && known.get(&face.face_key) != Some(&&face.triangles)
+    };
+    let new = after.iter_mut().filter(is_new);
+    new.map(|face| face.color = Some(color)).count()
 }
