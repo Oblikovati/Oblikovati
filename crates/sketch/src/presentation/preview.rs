@@ -30,6 +30,14 @@ const MARKER: Rgba = Rgba {
     b: 0.0,
     a: 1.0,
 };
+/// The color of the item below the pointer: a bright green, which is different from the selection
+/// and from the usual color of each curve.
+const HOVER_COLOR: Rgba = Rgba {
+    r: 0.15,
+    g: 0.9,
+    b: 0.3,
+    a: 1.0,
+};
 /// The color of the boundary of a pattern.
 const FILL: Rgba = Rgba {
     r: 0.16,
@@ -52,6 +60,10 @@ pub(crate) struct SketchClickStrokes {
     pub markers: Vec<[f64; 2]>,
     /// The sketch now, and the entities that the tool uses.
     pub used: (Sketch2D, Vec<SketchEntityId>),
+    /// The entity below the pointer, when it is not selected or used already.
+    pub hovered: Vec<SketchEntityId>,
+    /// The axis of the ellipse below the pointer that a relation command takes.
+    pub hovered_axis: Option<[[f64; 2]; 2]>,
     pub selected: Vec<SketchEntityId>,
     /// The ellipse axes that the selected relations hold, and the selected parts of splines.
     pub lines: Vec<[[f64; 2]; 2]>,
@@ -84,8 +96,12 @@ impl SketchClickStrokes {
         let markers = self.markers.iter().map(|at| self.base_marker(*at));
         batch.items.extend(markers);
         let marks = self.selected_marks();
-        let marks = marks.map(|mark| self.selected_mark(mark, palette));
+        let marks = marks.map(|mark| self.mark(mark, &palette.selected));
         batch.items.extend(marks);
+        let axis = self.hovered_axis.iter();
+        let axis = axis.map(|line| SketchDisplayPrimitive::Curve(line.to_vec()));
+        let axis = axis.map(|line| dashed(self.mark(line, &HOVER_COLOR)));
+        batch.items.extend(axis);
     }
 
     fn base_marker(&self, at: [f64; 2]) -> SketchRenderItem {
@@ -136,22 +152,18 @@ impl SketchClickStrokes {
         let now = [
             (geometry, &self.selected, &palette.selected),
             (geometry, used, &palette.candidate),
+            (geometry, &self.hovered, &HOVER_COLOR),
         ];
         let result = self.result.iter().map(|(g, m)| (g, m, &palette.preview));
         for (geometry, members, color) in result.chain(now) {
             let sampled = sample_sketch_preview_members(geometry, members, options)?;
-            batch
-                .items
-                .extend(sampled.iter().map(|m| self.item(m, color)));
+            let items = sampled.iter().map(|member| self.item(member, color));
+            batch.items.extend(items);
         }
         Ok(())
     }
 
-    fn selected_mark(
-        &self,
-        primitive: SketchDisplayPrimitive,
-        palette: &SketchOverlayPalette,
-    ) -> SketchRenderItem {
+    fn mark(&self, primitive: SketchDisplayPrimitive, color: &Rgba) -> SketchRenderItem {
         let member = PlacementPreviewMember {
             member_index: 0,
             primitive,
@@ -159,7 +171,7 @@ impl SketchClickStrokes {
             centerline: false,
             center_point: false,
         };
-        self.item(&member, &palette.selected)
+        self.item(&member, color)
     }
 
     fn item(&self, member: &PlacementPreviewMember, color: &Rgba) -> SketchRenderItem {

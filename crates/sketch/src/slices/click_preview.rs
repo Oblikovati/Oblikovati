@@ -3,7 +3,8 @@
 //! What the next click of a 2D sketch command does, before the user clicks (#4308).
 
 use super::{
-    SketchToolKind, SketchToolSlice, SketchWireSession,
+    SketchConstraintKind, SketchToolKind, SketchToolSlice, SketchWireSession,
+    constraint_meta::constraint_meta,
     equation_shape::equation_preview,
     line_inference::LineInference,
     pattern_region::fill_lines,
@@ -17,7 +18,7 @@ use super::{
     transform_stage::has_center,
 };
 use crate::{
-    annotation::held_axis,
+    annotation::{half_axis, held_axis},
     kernel::{SketchKernelService, planar_curve::sketch::placement_geometry},
     presentation::SketchClickStrokes,
     sketch::{Sketch2D, SketchEntityId, SketchPlacementRecipe},
@@ -34,6 +35,14 @@ use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 /// selected.
 type SelectedItems<'a> = (&'a [u64], &'a [u64], &'a [(SketchEntityId, usize)]);
 type PanelValues = BTreeMap<String, PanelValue>;
+/// The relations that turn or align the major axis of an ellipse.
+const AXIS_RELATIONS: [SketchConstraintKind; 5] = [
+    SketchConstraintKind::Horizontal,
+    SketchConstraintKind::Vertical,
+    SketchConstraintKind::Parallel,
+    SketchConstraintKind::Perpendicular,
+    SketchConstraintKind::Collinear,
+];
 type Shape = (Sketch2D, Vec<SketchEntityId>);
 
 impl SketchKernelService {
@@ -65,15 +74,32 @@ impl SketchKernelService {
         let mut strokes = pattern_strokes(command, (sketch, plane), parameters);
         let own = || preview_result(command, pick, sketch, parameters, session, sketch_id);
         let result = strokes.result.take().or_else(own);
-        Arc::new(SketchClickStrokes {
+        let strokes = SketchClickStrokes {
             result,
-            used: used_preview_entities(command, pick, sketch),
+            used: used_preview_entities(command, sketch),
             selected: selected.iter().copied().map(SketchEntityId).collect(),
             lines: selected_lines(sketch, relations, parts),
             handle_ends: handle_ends(sketch, parts),
             ..strokes
-        })
+        };
+        Arc::new(with_pointer(strokes, command, pick))
     }
+}
+
+/// Add the entity below the pointer, and the axis that the relation command takes from it. A
+/// selected entity keeps its color.
+fn with_pointer(
+    mut strokes: SketchClickStrokes,
+    command: Option<(&str, &PanelValues)>,
+    pick: Option<&ToolPick>,
+) -> SketchClickStrokes {
+    let (sketch, used) = &strokes.used;
+    let below = pick.and_then(|pick| entity_below(pick, sketch));
+    let axis = below.and_then(|id| taken_axis(command, id, sketch));
+    let is_free = |id: &SketchEntityId| !used.contains(id) && !strokes.selected.contains(id);
+    let hovered = below.filter(is_free).into_iter().collect();
+    (strokes.hovered, strokes.hovered_axis) = (hovered, axis);
+    strokes
 }
 
 /// Only the parts of the strokes that belong to patterns.
@@ -90,6 +116,8 @@ fn pattern_strokes(
         fill: pattern.regions.iter().flat_map(fill_lines).collect(),
         markers: pattern.markers,
         used: Default::default(),
+        hovered: Default::default(),
+        hovered_axis: None,
         selected: Default::default(),
         lines: Default::default(),
         handle_ends: Default::default(),
@@ -191,11 +219,32 @@ fn repeats_spline_point(
     points.is_ok_and(|points| matches!(&points[..], [.., last, now] if last.at == now.at))
 }
 
-/// The picked entities and the one at the cursor, with their sketch. An edited pattern makes its
-/// copies again, thus the old ones are not there.
+/// The entity of the pick at the cursor; a free place has none.
+fn entity_below(pick: &ToolPick, sketch: &Sketch2D) -> Option<SketchEntityId> {
+    let ToolPick::Entity { id, .. } = pick else {
+        return None;
+    };
+    picked_entity(id).filter(|id| sketch.read_index().entity_ids().contains(id))
+}
+
+/// The complete major axis of the ellipse `id`, when the relation command takes a direction from
+/// it. The user must see which line the relation turns (vertical-10, horizontal-10).
+fn taken_axis(
+    command: Option<(&str, &PanelValues)>,
+    id: SketchEntityId,
+    sketch: &Sketch2D,
+) -> Option<[[f64; 2]; 2]> {
+    let (command, _) = command?;
+    let mut kinds = AXIS_RELATIONS.iter();
+    kinds.find(|kind| constraint_meta(**kind).command_id == command)?;
+    let [center, end] = half_axis(sketch, id, true)?;
+    Some([[0, 1].map(|axis| 2.0 * center[axis] - end[axis]), end])
+}
+
+/// The picked entities, with their sketch. An edited pattern makes its copies again, thus the old
+/// ones are not there.
 fn used_preview_entities(
     command: Option<(&str, &PanelValues)>,
-    pick: Option<&ToolPick>,
     sketch: &Sketch2D,
 ) -> (Sketch2D, Vec<SketchEntityId>) {
     let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
@@ -203,9 +252,6 @@ fn used_preview_entities(
         SketchToolSlice::new(kind).without_edited_pattern(values, sketch)
     });
     let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
-    if let Some(ToolPick::Entity { id, .. }) = pick {
-        used.extend(picked_entity(id));
-    }
     used.retain(|id| sketch.read_index().entity_ids().contains(id));
     used.sort_unstable_by_key(|id| id.0);
     used.dedup();
