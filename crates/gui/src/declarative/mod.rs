@@ -32,6 +32,7 @@ pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;
 pub mod command_window;
+mod constraint_settings_panel;
 mod detached_drawing;
 pub(crate) mod disabled_reason;
 mod display_options;
@@ -91,6 +92,10 @@ pub use browser_scans::GuiBrowserScan;
 pub use catalog_chrome::{QatEntry, qat_key_tip_for_index};
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
+pub use constraint_settings_panel::{
+    ConstraintSettings, fill_constraint_settings, follow_constraint_settings_edit,
+    read_constraint_settings,
+};
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
 pub use document_settings_panel::{
     GuiDocumentSettings, document_settings_pages, read_document_settings,

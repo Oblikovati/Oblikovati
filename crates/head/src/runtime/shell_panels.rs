@@ -31,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match kind {
             ShellPanelKind::Projects => self.fill_projects_panel(),
             ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
+            ShellPanelKind::ConstraintSettings => self.fill_constraint_settings_panel(),
             ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
             ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
             ShellPanelKind::DocumentSettings => self.fill_document_settings_panel(),
@@ -142,6 +143,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.shell.active_shell_panel() {
             Some(ShellPanelKind::DocumentSettings) => self.fill_document_settings_panel(),
             Some(ShellPanelKind::SketchOptions) => self.fill_sketch_options_panel(),
+            Some(ShellPanelKind::ConstraintSettings) => self.fill_constraint_settings_panel(),
             _ => {}
         }
     }
@@ -155,12 +157,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
-        let settings = [
-            ShellPanelKind::DocumentSettings,
-            ShellPanelKind::SketchOptions,
-        ];
+        self.follow_settings_edit(field_id);
+    }
+
+    fn follow_settings_edit(&mut self, field_id: &str) {
+        use ShellPanelKind as K;
         let kind = self.shell.active_shell_panel();
-        if kind.is_some_and(|kind| settings.contains(&kind)) {
+        if kind == Some(K::ConstraintSettings) {
+            self.follow_constraint_settings_edit(field_id);
+        }
+        if let Some(K::DocumentSettings | K::SketchOptions | K::ConstraintSettings) = kind {
             self.offer_changed_settings();
         }
     }

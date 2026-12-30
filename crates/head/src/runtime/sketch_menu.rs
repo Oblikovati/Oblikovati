@@ -183,6 +183,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.push(snap_row(self.workspace.sketch_options()));
         let panel = ShellPanelKind::SketchOptions.command_id();
         rows.push(row("Sketch Options...", GuiShellAction::Command(panel)));
+        let panel = ShellPanelKind::ConstraintSettings.command_id();
+        rows.push(row(
+            "Constraint Settings...",
+            GuiShellAction::Command(panel),
+        ));
         rows.push(row("Finish 2D Sketch", GuiShellAction::FinishSketch));
         rows
     }

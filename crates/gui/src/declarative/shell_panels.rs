@@ -19,6 +19,7 @@ pub enum ShellPanelKind {
     SketchOptions,
     AttachPointCloud,
     ImportBodies,
+    ConstraintSettings,
 }
 
 const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
@@ -106,6 +107,12 @@ const SHELL_PANEL_META: &[(ShellPanelKind, &str, &str, &str)] = &[
         "Import",
         "Type the path of a STEP or STL file; its bodies go into the active part",
     ),
+    (
+        ShellPanelKind::ConstraintSettings,
+        "Shell.ConstraintSettings",
+        "Constraint Settings",
+        "Configure new dimensions, constraint inference, and Relax Mode",
+    ),
 ];
 
 const _: () = assert!(SHELL_PANEL_META.len() == ShellPanelKind::ALL.len());
@@ -127,6 +134,7 @@ impl ShellPanelKind {
         Self::SketchOptions,
         Self::AttachPointCloud,
         Self::ImportBodies,
+        Self::ConstraintSettings,
     ];
 
     /// The action of a button that opens this panel; the runtime starts it as a command.
