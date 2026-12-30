@@ -39,7 +39,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             enabled: self.selection_can_be_deleted(),
             ..row("Delete", GuiShellAction::DeleteSketchSelection)
         }];
-        rows.push(row("Copy", GuiShellAction::Command(COPY)));
+        // A relation has no geometry to copy.
+        let has_geometry = !self.workspace.selected_sketch_entities().is_empty();
+        rows.extend(has_geometry.then(|| row("Copy", GuiShellAction::Command(COPY))));
         rows.extend(self.edit_equation_row());
         rows.extend(self.format_rows());
         rows.extend(self.curvature_rows());
