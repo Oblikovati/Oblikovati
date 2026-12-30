@@ -245,6 +245,38 @@ fn a_click_finds_the_nearest_curve_of_the_edited_sketch() {
     assert_eq!(closed.spatial_curve_at(view(2., 2.), near(2., 2.)), None);
 }
 
+/// Two lines from (0, 0, 5): the line 10 of the common sketch, and the newer line 20.
+fn document_with_a_joint() -> DocumentSketches {
+    let base = sketch();
+    let newer = SpatialSketchLine {
+        id: Id(20),
+        endpoints: [Id(4), Id(1)],
+        construction: false,
+    };
+    let lines = [base.lines(), &[newer]].concat();
+    let mut recipe = base.recipe();
+    recipe.lines = lines;
+    let joined = SpatialSketch::from_recipe(&recipe).expect("joint");
+    let mut sketches = DocumentSketches::default();
+    let joined = joined.with_editing(true);
+    sketches.add_spatial(joined).expect("3D sketch");
+    sketches
+}
+
+#[test]
+fn the_newest_curve_at_a_common_end_comes_first() {
+    let sketches = document_with_a_joint();
+    let ids = |at: [f64; 3], side: [f64; 3]| -> Vec<u64> {
+        let hits = sketches.spatial_curves_at([at, side], |place| {
+            let away = gap(place, [0., 0., 5.]);
+            Some(away).filter(|away| *away < 0.1)
+        });
+        hits.into_iter().map(|hit| hit.0).collect()
+    };
+    let from_line = ids([4., 0., 5.02], [-1., 0., 0.]);
+    assert_eq!(from_line, [20, 10]);
+}
+
 #[test]
 fn a_curve_path_is_for_an_entity_of_the_edited_sketch() {
     let sketches = document(true);

@@ -44,7 +44,8 @@ impl DocumentSketches {
         nearest(hits)
     }
 
-    /// All curves of the edited 3D sketch within `near`, sorted nearest-first and deduplicated.
+    /// All curves of the edited 3D sketch within `near`: first the curves that end there, the
+    /// newest one first, and then the other ones, the nearest one first.
     ///
     /// # Example
     /// ```
@@ -61,12 +62,12 @@ impl DocumentSketches {
         let Some(sketch) = self.spatial_sketches().iter().find(|it| it.editing()) else {
             return Vec::new();
         };
-        let mut best: std::collections::BTreeMap<u64, (f64, [f64; 3])> = Default::default();
-        for (entity, stroke) in SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION) {
-            let Ok(path) = stroke else { continue };
-            record_nearest_curve_hit(&mut best, entity.0, &path, line, &near);
-        }
-        sorted_hits(best)
+        let strokes = SpatialStrokes::capture(sketch).strokes(PICK_DEFLECTION);
+        let drawn = strokes
+            .into_iter()
+            .filter_map(|(id, path)| Some((id.0, path.ok()?)));
+        let hits = drawn.filter_map(|(id, path)| curve_hit(id, &path, line, &near));
+        in_pick_order(hits.collect())
     }
 
     /// The dotted axis segment of a helical curve in the edited 3D sketch nearest to `line`.
@@ -347,30 +348,41 @@ fn nearest(hits: Vec<(f64, SpatialHit)>) -> Option<SpatialHit> {
     first.map(|(_, hit)| hit)
 }
 
-fn record_nearest_curve_hit(
-    best: &mut std::collections::BTreeMap<u64, (f64, [f64; 3])>,
+struct CurveHit {
+    distance: f64,
+    hit: SpatialHit,
+    ends_here: bool,
+}
+
+fn curve_hit(
     id: u64,
     path: &[[f64; 3]],
     line: [[f64; 3]; 2],
     near: &impl Fn([f64; 3]) -> Option<f64>,
-) {
-    for pair in path.windows(2) {
-        let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
-        if let Some(dist) = near(at)
-            && best.get(&id).is_none_or(|(prev, _)| dist < *prev)
-        {
-            best.insert(id, (dist, at));
-        }
-    }
+) -> Option<CurveHit> {
+    let places = path
+        .windows(2)
+        .map(|pair| SketchKernelService::nearest_on_segment(line, pair[0], pair[1]));
+    let hits = places.filter_map(|at| Some((near(at)?, at)));
+    let (distance, at) = hits.min_by(|a, b| a.0.total_cmp(&b.0))?;
+    let ends = [path.first(), path.last()];
+    let ends_here = ends.into_iter().flatten().any(|end| near(*end).is_some());
+    Some(CurveHit {
+        distance,
+        hit: (id, at),
+        ends_here,
+    })
 }
 
-fn sorted_hits(best: std::collections::BTreeMap<u64, (f64, [f64; 3])>) -> Vec<SpatialHit> {
-    let mut ordered: Vec<(f64, SpatialHit)> = best
-        .into_iter()
-        .map(|(id, (dist, at))| (dist, (id, at)))
-        .collect();
-    ordered.sort_by(|a, b| a.0.total_cmp(&b.0));
-    ordered.into_iter().map(|(_, hit)| hit).collect()
+/// At a common end, the distances of the curves differ only by a part of a pixel, thus they tell
+/// nothing.
+fn in_pick_order(mut hits: Vec<CurveHit>) -> Vec<SpatialHit> {
+    hits.sort_by(|a, b| match (a.ends_here, b.ends_here) {
+        (true, true) => b.hit.0.cmp(&a.hit.0),
+        (false, false) => a.distance.total_cmp(&b.distance),
+        (first, second) => second.cmp(&first),
+    });
+    hits.into_iter().map(|row| row.hit).collect()
 }
 
 fn push_segment_hits(
