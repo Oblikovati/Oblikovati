@@ -36,6 +36,9 @@ const ORIENTATION_VARIANTS: [(&str, &str); 7] = [
     ("Normal to Curve at Point", "Work.Plane.NormalToCurve"),
     ("Midplane of Torus", "Work.Plane.MidplaneTorus"),
 ];
+/// The selected items decide the construction.
+const GENERAL: (&str, GuiShellAction) = ("Plane", GuiShellAction::Command("Work.Plane"));
+const OFFSET: (&str, GuiShellAction) = ("Offset from Plane", GuiShellAction::OpenOffsetPlane);
 pub(super) const COMMAND_COUNT: usize = REFERENCE_VARIANTS.len() + ORIENTATION_VARIANTS.len() + 2;
 
 pub(super) fn draw(
@@ -62,10 +65,10 @@ fn draw_ungrouped_planes(
     actions: &mut Vec<GuiShellAction>,
     (origin, size, expanded): ([f32; 2], [f32; 2], bool),
 ) {
-    draw_offset_button(ui, state, icons, actions, "Plane", size);
+    draw_plane_button(ui, state, icons, actions, GENERAL, size);
     let (position, offset_size) = variant_cell(icons, 1, expanded);
     icons.cursor(ui, origin, position);
-    draw_offset_button(ui, state, icons, actions, "Offset from Plane", offset_size);
+    draw_plane_button(ui, state, icons, actions, OFFSET, offset_size);
     draw_individual_variants(ui, state, icons, actions, origin, expanded);
 }
 
@@ -78,7 +81,7 @@ fn draw_grouped_plane_split(
 ) {
     let host = [size[0] + trigger_column_extra(icons), size[1]];
     let primary = crate::ribbon_split::primary_size(host);
-    draw_offset_button(ui, state, icons, actions, "Plane", primary);
+    draw_plane_button(ui, state, icons, actions, GENERAL, primary);
     if crate::ribbon_split::trigger(ui, icons, "##plane-variants", host[1]) {
         ui.open_popup("##plane-variant-menu");
     }
@@ -94,22 +97,17 @@ pub(super) fn trigger_column_extra(icons: &GuiRibbonIcons) -> f32 {
     }
 }
 
-fn draw_offset_button(
+fn draw_plane_button(
     ui: &Ui,
     state: &GuiCommandState,
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
-    label: &str,
+    (label, action): (&str, GuiShellAction),
     size: [f32; 2],
 ) {
-    crate::chrome::command_control(
-        ui,
-        label,
-        GuiShellAction::OpenOffsetPlane,
-        state,
-        actions,
-        || icons.button(ui, label, IconGlyph::WorkPlane, size),
-    );
+    crate::chrome::command_control(ui, label, action, state, actions, || {
+        icons.button(ui, label, IconGlyph::WorkPlane, size)
+    });
 }
 
 fn draw_variants_popup(
@@ -138,10 +136,9 @@ fn draw_primary_plane_popup_items(
     icons: &GuiRibbonIcons,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let plane = GuiShellAction::Command("Work.Plane");
-    draw_popup_action(ui, state, icons, "Plane", plane, actions);
-    let offset = GuiShellAction::OpenOffsetPlane;
-    draw_popup_action(ui, state, icons, "Offset from Plane", offset, actions);
+    for (name, action) in [GENERAL, OFFSET] {
+        draw_popup_action(ui, state, icons, name, action, actions);
+    }
 }
 
 fn draw_variant_group(

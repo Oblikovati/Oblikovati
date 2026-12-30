@@ -5,6 +5,7 @@ use super::datum_check::{
     ORIGIN, asks_for, circle, near_corners, own_points, pick_corners, point_is_at, row_is_selected,
     select_row,
 };
+use super::work_menu;
 use crate::{
     steps::{
         expect,
@@ -19,7 +20,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const COORDINATES: &str = "Work Point";
+const COORDINATES: &str = "Grounded Work Point";
+const GENERAL: &str = "Work Point from Geometry";
 const REFERENCE: &str = "Work Point at Reference";
 const INTERSECTION: &str = "Work Point at Intersection";
 const VERTEX: &str = "Point or Vertex";
@@ -169,12 +171,27 @@ fn prompts_to_select_sphere(world: &mut BddWorld) {
 
 #[when("the user chooses Point from the Point menu")]
 fn choose_general_point_from_menu(world: &mut BddWorld) {
-    open_reference(world);
+    work_menu::choose(world, "Point", "Point");
 }
 
 #[then("the MCAD Software prompts me to define the work point by selecting geometry")]
 fn prompts_to_define_work_point_geometry(world: &mut BddWorld) {
-    prompts_for_vertex_point_or_midpoint(world);
+    const EMPTY: [(&str, &str); 5] = [
+        (VERTEX, "0/1"),
+        ("Planes", "0/3"),
+        ("Axes", "0/2"),
+        (EDGE, "0 (min 0)"),
+        ("Round Face", "0/1"),
+    ];
+    let words = (
+        GENERAL,
+        "Define the work point: select a point, planes, axes",
+    );
+    work_menu::asks_for_geometry(world, words, &EMPTY);
+    work_menu::give_row(world, "XY Plane", ("Planes", "1/3"));
+    work_menu::give_row(world, "Z Axis", ("Axes", "1/2"));
+    panel::accept(world, GENERAL);
+    point_is_at(world, ORIGIN);
 }
 
 #[given("a writable copy of `fixtures/cad/work-point/six-points.opd` is open")]

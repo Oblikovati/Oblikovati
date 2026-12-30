@@ -3,6 +3,7 @@
 use super::{NOT_PORTED, PanelDraw, muted, repair_panels, sketch3d};
 use crate::GuiShellAction;
 use crate::ribbon_panels::{RibbonPanel, RibbonPanelOwners};
+use crate::ribbon_work_split::{self, AXIS, POINT};
 
 pub(super) fn draw_command_cells(d: &mut PanelDraw<'_, '_>, entries: &[(&str, &'static str)]) {
     for (idx, &(label, cmd)) in entries.iter().enumerate() {
@@ -130,13 +131,10 @@ fn draw_work_features(d: &mut PanelDraw<'_, '_>) {
 fn draw_work_axis_and_point(d: &mut PanelDraw<'_, '_>) {
     let (axis_pos, axis_size) = plane_neighbor(d.owners, d.state, 0);
     d.owners.icons.cursor(d.ui, d.origin, axis_pos);
-    crate::ribbon_axis_group::draw(d.ui, d.state, d.owners.icons, d.actions, axis_size);
+    ribbon_work_split::draw(&AXIS, d.ui, d.state, d.owners.icons, d.actions, axis_size);
     let (pt_pos, pt_size) = plane_neighbor(d.owners, d.state, 1);
     d.owners.icons.cursor(d.ui, d.origin, pt_pos);
-    let action = GuiShellAction::Command("Work.Point");
-    d.owners
-        .icons
-        .command_button(d.ui, "Point", action, d.state, pt_size, d.actions);
+    ribbon_work_split::draw(&POINT, d.ui, d.state, d.owners.icons, d.actions, pt_size);
 }
 
 fn plane_neighbor(

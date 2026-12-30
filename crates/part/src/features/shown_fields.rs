@@ -16,7 +16,7 @@ use super::{
         attach, curve_fillet, detach, freeform_edits, freeform_face, freeform_mirror,
         freeform_thicken, planarize,
     },
-    sweep, thicken_offset,
+    sweep, thicken_offset, work_plane,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_parameters::ParameterSheet;
@@ -91,6 +91,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         thicken_offset::COMMAND => thicken_shows(field, shown),
         loft::COMMAND => loft_shows(field, shown),
         "Part.Simplify" => simplify_shows(field, shown),
+        work_plane::general::COMMAND => work_plane::general::is_shown(field, shown.0),
         _ => freeform_shows(command, field, shown),
     }
 }
@@ -246,6 +247,14 @@ fn pattern_shows(field: &str, shown: Shown<'_>) -> bool {
         "members2" | "member_distance2" => shown.has_steps("irregular2"),
         "occurrence_base" => shown.choice("inclusion", "") == BY_POINT,
         _ => true,
+    }
+}
+
+/// The number of items that a selector has.
+pub(crate) fn selected_count(field: &str, values: &InitialPanelValues) -> usize {
+    match values.get(field) {
+        Some(PanelValue::Selection(items)) => items.len(),
+        _ => 0,
     }
 }
 

@@ -26,7 +26,7 @@ fn with_plane() -> (Runtime, GuiBrowserFeature) {
     rt.handle_shell_action(&GuiShellAction::Command("Work.Plane"));
     assert!(rt.active_part_panel().is_some(), "{}", rt.status_message());
     let base = PanelValue::Selection(vec!["origin/plane/yz".into()]);
-    change(&mut rt, "base_plane", base);
+    change(&mut rt, "planes", base);
     change(&mut rt, "distance", PanelValue::Expression("45 mm".into()));
     rt.commit_part_panel(false).expect("a work plane");
     frame(&mut rt);

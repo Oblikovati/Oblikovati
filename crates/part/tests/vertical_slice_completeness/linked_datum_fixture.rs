@@ -17,7 +17,7 @@ impl PartFixture {
     pub(crate) fn linked_datum_create(&mut self, kind: PartFeatureKind) -> u64 {
         let top = format!("face:{}", self.top_face_hex());
         let (method, kind, refs) = match kind {
-            PartFeatureKind::WorkPlaneMidplane => {
+            PartFeatureKind::WorkPlaneMidplane | PartFeatureKind::WorkPlaneFromGeometry => {
                 (METHOD_WORK_PLANES_CREATE, "two-planes", json!([XY, top]))
             }
             PartFeatureKind::WorkPlaneTangent => {
@@ -38,7 +38,7 @@ impl PartFixture {
                 "plane-intersection",
                 json!([YZ, top]),
             ),
-            PartFeatureKind::WorkPointIntersection => (
+            PartFeatureKind::WorkPointIntersection | PartFeatureKind::WorkPointFromGeometry => (
                 METHOD_WORK_POINTS_CREATE,
                 "three-planes",
                 json!([XZ, YZ, top]),
@@ -50,14 +50,18 @@ impl PartFixture {
 
     pub(crate) fn linked_datum_edit(&self, kind: PartFeatureKind) -> Option<Value> {
         let refs = match kind {
-            PartFeatureKind::WorkPlaneMidplane => json!([YZ, XY]),
+            PartFeatureKind::WorkPlaneMidplane | PartFeatureKind::WorkPlaneFromGeometry => {
+                json!([YZ, XY])
+            }
             PartFeatureKind::WorkPlaneTangent => json!([XY, self.round_face]),
             PartFeatureKind::WorkPlaneTwoEdges => json!(["origin/axis/x", "origin/axis/y"]),
             PartFeatureKind::WorkPlaneNormalToEdge => {
                 json!(["origin/axis/x", "origin/point/center"])
             }
             PartFeatureKind::WorkAxisFromGeometry => json!([XZ, XY]),
-            PartFeatureKind::WorkPointIntersection => json!([XZ, YZ, XY]),
+            PartFeatureKind::WorkPointIntersection | PartFeatureKind::WorkPointFromGeometry => {
+                json!([XZ, YZ, XY])
+            }
             _ => return None,
         };
         Some(json!({ "refs": refs }))

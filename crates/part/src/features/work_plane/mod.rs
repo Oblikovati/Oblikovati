@@ -3,6 +3,7 @@
 
 pub(crate) mod direction;
 pub(crate) mod edges;
+pub(crate) mod general;
 mod hydrate;
 #[cfg(test)]
 mod life_tests;

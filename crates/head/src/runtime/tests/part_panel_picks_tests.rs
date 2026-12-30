@@ -179,7 +179,8 @@ fn type_expression(rt: &mut Runtime, field: &str, text: &str) {
 fn a_work_plane_is_in_the_view_before_ok_and_goes_away_with_the_panel() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    start(&mut rt, "WorkPlane.Offset");
+    rt.start_command("WorkPlane.Offset").unwrap();
+    frame(&mut rt);
     let empty = rt.take_work_overlay().expect("first overlay");
     assert!(empty.planes.is_empty(), "no base plane yet: {empty:?}");
     click_at(&mut rt, [1.0, 0.5]);

@@ -131,6 +131,15 @@ fn parameter_sources(doc: &oblikovati_part::PartDocument) -> Vec<String> {
     states.map(|state| state.source.clone()).collect()
 }
 
+/// The kind whose panel changes the feature that the fixture of `kind` makes.
+fn edit_panel_of(kind: PartFeatureKind) -> PartFeatureKind {
+    match kind {
+        PartFeatureKind::WorkPlaneFromGeometry => PartFeatureKind::WorkPlaneMidplane,
+        PartFeatureKind::WorkPointFromGeometry => PartFeatureKind::WorkPointIntersection,
+        other => other,
+    }
+}
+
 #[test]
 fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edit() {
     for &kind in PartFeatureKind::ALL {
@@ -215,7 +224,10 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
 
         let panel_rc = right_click_tool.panel_spec();
         assert_eq!(panel_rc, double_click_tool.panel_spec());
-        assert_eq!(panel_rc.command_id, kind.command_id());
+        // A general command makes a feature with the panel of its own construction.
+        let edit_kind = PartFeatureKind::from_definition(&after_state.0);
+        assert_eq!(panel_rc.command_id, edit_panel_of(kind).command_id());
+        assert_eq!(edit_kind, Some(edit_panel_of(kind)));
         assert!(panel_rc.title.starts_with("Edit "));
         // These features do not keep their input: points of the API, a file, or a source body.
         let without_input = [

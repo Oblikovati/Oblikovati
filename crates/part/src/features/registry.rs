@@ -416,6 +416,14 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &freeform_edits::make_uniform::SPEC,
     ),
     (PartFeatureKind::Attach, &attach::ATTACH_SPEC),
+    (
+        PartFeatureKind::WorkPlaneFromGeometry,
+        &work_plane::general::SPEC,
+    ),
+    (
+        PartFeatureKind::WorkPointFromGeometry,
+        &work_point::general::SPEC,
+    ),
 ];
 
 const _: () = {

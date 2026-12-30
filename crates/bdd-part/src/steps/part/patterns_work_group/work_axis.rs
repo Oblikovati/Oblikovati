@@ -2,9 +2,10 @@
 //! Black-box Cucumber steps for Work Axis creation (#4305, #4432).
 
 use super::datum_check::{
-    ORIGIN, X, Z, asks_for, axis_is_correct, axis_is_highlighted, circle, cylinder_face,
-    expect_item, minus, near_corners, own_axes, pick_corners, select_row, straight_edge,
+    ORIGIN, X, Z, axis_is_correct, axis_is_highlighted, circle, cylinder_face, expect_item, minus,
+    near_corners, own_axes, pick_corners, select_row, straight_edge,
 };
+use super::work_menu;
 use crate::{
     steps::{
         expect,
@@ -179,7 +180,8 @@ fn choose_normal_to_plane_and_select(world: &mut BddWorld) {
 /// Select a corner of the block, and accept an axis along Z through it.
 fn accept_with_corner(world: &mut BddWorld) {
     let [corner, ..] = near_corners(world);
-    pick_corners(world, "Point", &[corner]);
+    solid_pick::click_space(world, corner);
+    panel::field_holds(world, "Points", "1/2");
     panel::accept(world, TITLE);
     expect_item(world, corner, Z);
 }
@@ -221,7 +223,7 @@ fn pick_cylinder(world: &mut BddWorld, radius: f64) {
 
 #[when("the user chooses Axis from the Axis menu")]
 fn choose_general_axis_from_menu(world: &mut BddWorld) {
-    open_panel(world);
+    work_menu::choose(world, "Axis", "Axis");
 }
 
 #[when("the user chooses Through Revolved Face or Feature")]
@@ -265,7 +267,20 @@ fn returns_to_ready_and_displays_axis(world: &mut BddWorld) {
 
 #[then("the MCAD Software prompts me to define the axis by selecting geometry")]
 fn prompts_to_define_axis(world: &mut BddWorld) {
-    asks_for(world, TITLE, "Select two planes, a plane and a point");
+    const EMPTY: [(&str, &str); 5] = [
+        ("Planes", "0/2"),
+        ("Points", "0/2"),
+        ("Axis", "0/1"),
+        ("Edge", "0/1"),
+        ("Face", "0/1"),
+    ];
+    let words = (TITLE, "Define the work axis: select planes, points");
+    work_menu::asks_for_geometry(world, words, &EMPTY);
+    work_menu::give_row(world, "XY Plane", ("Planes", "1/2"));
+    work_menu::give_row(world, "XZ Plane", ("Planes", "2/2"));
+    panel::accept(world, TITLE);
+    expect_item(world, ORIGIN, X);
+    axis_is_correct(world);
 }
 
 #[then("the MCAD Software continues to prompt for a cylindrical or revolved surface")]

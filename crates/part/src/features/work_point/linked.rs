@@ -88,23 +88,36 @@ pub(crate) const INTERSECTION_SPEC: PartSliceSpec = PartSliceSpec {
 };
 
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let (planes, axes) = (input.plane_links("planes")?, input.axis_links("axis")?);
-    let (edges, faces) = (input.edge_links("edge")?, input.face_links("face")?);
     let near = input.points(NEAR)?.pop();
-    let is_curved =
-        matches!(&edges[..], [edge] if !input.is_straight("edge", edge).unwrap_or(false));
-    let sel = [planes, faces, [axes, edges].concat()];
+    meeting_request(input, near)
+}
+
+/// The point where the selected planes, axes, edges, and face of a panel meet.
+pub(super) fn meeting_request(
+    input: &mut PanelInput<'_>,
+    near: Option<[f64; 3]>,
+) -> Result<PanelRequest, DomainError> {
+    let (sel, is_curved) = meeting_items(input)?;
     let kind = meeting_kind(&sel, is_curved, near)?;
     let [planes, faces, lines] = sel;
-    let refs = match kind == WORK_POINT_CURVE_AND_ENTITY {
-        true => [lines, planes, faces],
-        false => [planes, lines, faces],
-    };
+    let mut refs = [planes, lines, faces];
+    if kind == WORK_POINT_CURVE_AND_ENTITY {
+        refs.swap(0, 1);
+    }
     let mut body = json!({ "kind": kind.0, "refs": refs.concat() });
     if let Some(near) = near {
         body["proximity"] = json!(near);
     }
     Ok(PanelRequest::call(METHOD_WORK_POINTS_CREATE, body))
+}
+
+/// The planes, the faces, and the lines, and whether the one line is a curve.
+fn meeting_items(input: &mut PanelInput<'_>) -> Result<([Vec<String>; 3], bool), DomainError> {
+    let (planes, axes) = (input.plane_links("planes")?, input.axis_links("axis")?);
+    let (edges, faces) = (input.edge_links("edge")?, input.face_links("face")?);
+    let is_curved =
+        matches!(&edges[..], [edge] if !input.is_straight("edge", edge).unwrap_or(false));
+    Ok(([planes, faces, [axes, edges].concat()], is_curved))
 }
 
 /// The point that the selected planes, faces, and lines make.

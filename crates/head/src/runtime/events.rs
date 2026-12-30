@@ -286,6 +286,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .set_active_selector(selector);
         let sketch3d_open = self.sketch3d_panels.active_panel().is_some();
         self.frame.sketch3d_selector_explicit = sketch3d_open;
+        self.frame.datum_field_chosen = true;
         self.hold_view_for(field_id);
     }
 

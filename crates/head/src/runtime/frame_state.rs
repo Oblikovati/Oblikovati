@@ -53,6 +53,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) accessible_widgets: Vec<oblikovati_gui::GuiAccessibleWidget>,
     pub(super) close_prompt: Option<oblikovati_gui::GuiClosePrompt>,
     pub(super) sketch3d_selector_explicit: bool,
+    /// The user selected a field of a work feature panel, thus an item goes there when it can.
+    pub(super) datum_field_chosen: bool,
     /// The coordinate system of the last equation curve in this session.
     pub(super) equation_system: Option<String>,
     /// The running relation command of the 3D sketch.
@@ -241,6 +243,7 @@ impl RuntimeFrameState {
         self.spatial_edit = None;
         self.spatial_marks.end_choice();
         self.sketch3d_selector_explicit = false;
+        self.datum_field_chosen = false;
     }
 
     pub(super) fn from_env() -> Self {

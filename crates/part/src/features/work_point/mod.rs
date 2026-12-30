@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+pub(crate) mod general;
 pub(crate) mod linked;
 #[cfg(test)]
 mod meeting_tests;
@@ -100,7 +101,7 @@ const REF_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPoint.Coordinates",
-        label: "Work Point",
+        label: "Grounded Work Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPT",
