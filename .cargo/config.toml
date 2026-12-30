@@ -25,4 +25,4 @@ rustflags = [
 # kache switches incremental compilation off for each crate that it can store. A change in one step
 # then compiled all 30,000 bindings again: 270 s, against 50 s with incremental compilation (#4429).
 [env]
-KACHE_INCREMENTAL_CRATES = "oblikovati_bdd"
+KACHE_INCREMENTAL_CRATES = "oblikovati_bdd,oblikovati_bdd_core,oblikovati_bdd_application,oblikovati_bdd_assembly,oblikovati_bdd_drawing,oblikovati_bdd_part,oblikovati_bdd_sketch,oblikovati_bdd_sketch3d,oblikovati_bdd_surface"

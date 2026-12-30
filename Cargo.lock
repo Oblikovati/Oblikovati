@@ -2990,6 +2990,47 @@ dependencies = [
  "base64 0.23.1",
  "cucumber",
  "ed25519-dalek",
+ "oblikovati-api",
+ "oblikovati-bdd-application",
+ "oblikovati-bdd-assembly",
+ "oblikovati-bdd-core",
+ "oblikovati-bdd-drawing",
+ "oblikovati-bdd-part",
+ "oblikovati-bdd-sketch",
+ "oblikovati-bdd-sketch3d",
+ "oblikovati-bdd-surface",
+ "png",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
+name = "oblikovati-bdd-application"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "serde_json",
+ "x11rb",
+]
+
+[[package]]
+name = "oblikovati-bdd-assembly"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "x11rb",
+]
+
+[[package]]
+name = "oblikovati-bdd-core"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
  "futures",
  "oblikovati-api",
  "png",
@@ -2999,6 +3040,60 @@ dependencies = [
  "tempfile",
  "x11rb",
  "zip",
+]
+
+[[package]]
+name = "oblikovati-bdd-drawing"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+]
+
+[[package]]
+name = "oblikovati-bdd-part"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "png",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "oblikovati-bdd-sketch"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "oblikovati-bdd-sketch3d"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "serde_json",
+]
+
+[[package]]
+name = "oblikovati-bdd-surface"
+version = "0.1.0"
+dependencies = [
+ "cucumber",
+ "oblikovati-api",
+ "oblikovati-bdd-core",
+ "png",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

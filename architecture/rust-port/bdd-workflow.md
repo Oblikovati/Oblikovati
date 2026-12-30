@@ -262,6 +262,25 @@ cargo xtask bdd steps --area sketch --feature pattern-rectangular
 cargo xtask bdd steps --area application
 ```
 
+## Where to write a step
+
+| Crate | Contents |
+| --- | --- |
+| `crates/bdd-<area>` | The steps of one area: `application`, `assembly`, `drawing`, `part`, `sketch`, `sketch3d`, `surface` |
+| `crates/bdd-core` | The driver of the application, and the checks and actions that more than one area uses |
+| `crates/bdd` | The runner: it links all areas and has the test programs |
+
+An area must not depend on another area; `archguard` refuses it. When a second
+area needs a function of an area, move the function to the same module path in
+`crates/bdd-core`. A changed step then compiles only its own crate and the test
+program, but a change in `bdd-core` compiles all areas: keep it small.
+
+A new area needs its crate, a line in `tools/build/src/bdd_crates.rs` and in
+`archguard/rules.rs`, a link in `crates/bdd/src/lib.rs`, and its name in
+`KACHE_INCREMENTAL_CRATES` in `.cargo/config.toml`.
+
+## Find steps without a binding
+
 The test `each_pinned_step_has_one_binding` in `crates/bdd` fails for a pinned
 step without a binding or with two. The list
 `crates/bdd/tests/pinned_step_bindings/known-missing.txt` has the steps that had

@@ -380,12 +380,10 @@ fn live_repository_passes_hardened_archguard_with_all_ratchets() {
             "{rel} must remain deleted (#4308)"
         );
     }
-    let bdd =
-        crate::archguard::bdd_reachability::count_compiled_crate(&repo_root.join("crates/bdd"))
-            .unwrap();
+    let bdd = crate::archguard::bdd_reachability::count_bdd_crates(&repo_root).unwrap();
     assert!(
         bdd.steps.bindings >= ratchets::MIN_BDD_STEP_BINDINGS,
-        "crates/bdd bindings ({}) dropped below {}",
+        "crates/bdd* bindings ({}) dropped below {}",
         bdd.steps.bindings,
         ratchets::MIN_BDD_STEP_BINDINGS
     );

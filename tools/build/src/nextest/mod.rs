@@ -2,6 +2,7 @@
 //! Nextest discovery, sharded CI coverage, and tier-aware headless/display/BDD execution.
 
 use crate::{
+    bdd_crates::bdd_packages,
     display_broker::{self, BrokerPlan, DisplayCommand},
     process::{BuildResult, Runner},
 };
@@ -208,7 +209,7 @@ pub(crate) fn run_display_coverage(
     display_broker::stream_with_display(runner, broker, &cmd)
 }
 
-/// Stage 3: run the pinned `oblikovati-bdd` crate under managed window-manager display.
+/// Stage 3: run the pinned scenarios and the unit tests of the BDD crates under managed window-manager display.
 pub(crate) fn run_bdd_suite(
     root: &Path,
     runner: &dyn Runner,
@@ -289,13 +290,9 @@ fn bdd_package_args(use_nextest: bool) -> Vec<String> {
     } else {
         vec!["test".into()]
     };
-    args.extend([
-        "--locked".into(),
-        "-p".into(),
-        "oblikovati-bdd".into(),
-        "--all-targets".into(),
-        "--all-features".into(),
-    ]);
+    args.push("--locked".into());
+    args.extend(bdd_packages().flat_map(|name| ["-p".to_owned(), name.to_owned()]));
+    args.extend(["--all-targets".into(), "--all-features".into()]);
     args
 }
 
@@ -358,7 +355,7 @@ fn build_coverage_args(
     let mut args = llvm_cov_prefix(use_nextest);
     args.extend(["--locked".to_owned(), "--workspace".to_owned()]);
     if exclude_bdd {
-        args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+        args.extend(bdd_packages().flat_map(|name| ["--exclude".to_owned(), name.to_owned()]));
     }
     append_coverage_tail(&mut args, report, partition, lcov, use_nextest);
     args

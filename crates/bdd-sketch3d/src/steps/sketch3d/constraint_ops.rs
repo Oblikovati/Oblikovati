@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Shared black-box helpers for 3D Sketch constraint & surface-curve BDD step modules (#4303),
+//! delegating core sketch/a11y/input operations to [`super::shared_live`].
+
+use super::click_target::nth_entity_click_target;
+pub(super) use super::shared_live::status_text;
+use super::shared_live::{
+    add_constraint_3d_live, add_entity_3d, assert_accessible_absent, assert_accessible_contains,
+    create_and_edit_sketch3d, ensure_active_sketch3d, viewport_offset,
+};
+use crate::world::BddWorld;
+use cucumber as _;
+use oblikovati_api::{
+    json::EmptyObject,
+    types::{SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_LINE},
+    wire::{BodyInfo, Constraint3DInfo, Sketch3DArgs, Sketch3DEntityInfo},
+};
+pub(crate) use oblikovati_bdd_core::steps::sketch3d::constraint_ops::{
+    aim_and_click_3d_point, current_sketch3d, entities3d, ids_of_kind, set_camera_view,
+    tap_key_live,
+};
+
+pub(super) fn active_sketch3d(world: &mut BddWorld) -> i64 {
+    ensure_active_sketch3d(world, None)
+}
+
+pub(super) fn create_named_sketch3d(world: &mut BddWorld, name: &str) -> i64 {
+    create_and_edit_sketch3d(world, name)
+}
+
+pub(super) fn create_sketch_with_entity(world: &mut BddWorld, kind: &str, pts: Vec<Vec<f64>>) {
+    let sid = create_named_sketch3d(world, "");
+    let _ = add_entity3d(world, sid, kind, pts);
+    world.sketch.entity_count += 1;
+}
+
+pub(super) fn add_entity3d(world: &BddWorld, sid: i64, kind: &str, pts: Vec<Vec<f64>>) -> u64 {
+    let wrapped = Some(pts.into_iter().map(Some).collect());
+    add_entity_3d(world, sid, kind, wrapped, false).entity_id
+}
+
+pub(super) fn add_line3d(world: &BddWorld, sid: i64, p0: [f64; 3], p1: [f64; 3]) -> u64 {
+    add_entity3d(
+        world,
+        sid,
+        SKETCH3_D_ENTITY_LINE.0.as_ref(),
+        vec![p0.to_vec(), p1.to_vec()],
+    )
+}
+
+pub(super) fn add_arc3d(
+    world: &BddWorld,
+    sid: i64,
+    p0: [f64; 3],
+    p1: [f64; 3],
+    p2: [f64; 3],
+) -> u64 {
+    let pts = vec![p0.to_vec(), p1.to_vec(), p2.to_vec()];
+    add_entity3d(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref(), pts)
+}
+
+pub(super) fn add_constraint3d(world: &BddWorld, sid: i64, kind: &str, entities: Vec<u64>) {
+    add_constraint_3d_live(world, sid, kind, entities);
+}
+
+pub(super) fn first_entity_of_kind(world: &BddWorld, sid: i64, kind: &str) -> Sketch3DEntityInfo {
+    entities3d(world, sid)
+        .into_iter()
+        .find(|e| e.kind == kind)
+        .unwrap_or_else(|| panic!("expected {kind:?} entity in 3D sketch {sid}"))
+}
+
+pub(super) fn first_line_endpoints(world: &BddWorld, sid: i64) -> ([f64; 3], [f64; 3]) {
+    let line = first_entity_of_kind(world, sid, SKETCH3_D_ENTITY_LINE.0.as_ref());
+    let pts = line.points.as_deref().expect("line endpoints");
+    let a = pts[0].as_deref().expect("start");
+    let b = pts[1].as_deref().expect("end");
+    ([a[0], a[1], a[2]], [b[0], b[1], b[2]])
+}
+
+pub(super) fn constraints3d(world: &BddWorld, sid: i64) -> Vec<Constraint3DInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .sketch3_d()
+        .constraints(&Sketch3DArgs { sketch_index: sid })
+        .expect("sketch3d.constraints")
+        .constraints
+        .unwrap_or_default()
+}
+
+pub(super) fn has_constraint(world: &BddWorld, sid: i64, kind: &str) -> bool {
+    constraints3d(world, sid).iter().any(|c| c.kind == kind)
+}
+
+pub(super) fn assert_has_constraint(world: &BddWorld, sid: i64, kind: &str) {
+    let found = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        has_constraint(world, sid, kind).then_some(())
+    });
+    if found.is_none() {
+        let constraints = constraints3d(world, sid);
+        let status = status_text(world);
+        panic!(
+            "expected 3D constraint {kind:?} on sketch {sid}, got {constraints:?} (status={status:?})"
+        );
+    }
+}
+
+pub(super) fn assert_status_contains(world: &BddWorld, needle: &str) {
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        status_text(world).contains(needle).then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected status containing {needle:?}, got {:?}",
+        status_text(world)
+    );
+}
+
+/// Status-bar prompts a running 3D Sketch constraint command shows. The host exposes no
+/// active-command name on the wire for 3D sketch tools, so the prompt is the observable proof
+/// that `command` (and not only "some command") is running.
+fn command_status_prompts(command: &str) -> &'static [&'static str] {
+    match command {
+        "Parallel" | "Perpendicular" | "Colinear" => &["Select line", "Select line, plane or axis"],
+        "X Parallel" | "Y Parallel" | "Z Parallel" => &["Select line"],
+        "XY Parallel" | "XZ Parallel" | "YZ Parallel" => &["Select line, arc or spline"],
+        other => panic!(
+            "no status prompts known for 3D Sketch command {other:?} (expected Parallel, \
+             Perpendicular, Colinear, or an X/Y/Z/XY/XZ/YZ Parallel command)"
+        ),
+    }
+}
+
+pub(super) fn assert_command_active(world: &BddWorld, expected: &str) {
+    let prompts = command_status_prompts(expected);
+    let matched = crate::wait::wait_for(std::time::Duration::from_millis(600), || {
+        let status = status_text(world);
+        prompts
+            .iter()
+            .any(|p| status.eq_ignore_ascii_case(p))
+            .then_some(())
+    });
+    assert!(
+        matched.is_some(),
+        "expected {expected:?} active (status one of {prompts:?}), got status {:?}",
+        status_text(world)
+    );
+}
+
+pub(super) fn search_commands(world: &mut BddWorld, query: &str) {
+    super::command_search::search(world, query);
+}
+
+/// The points of a line come before a free point that the step made after it.
+pub(super) fn aim_and_click_last_point(world: &mut BddWorld) {
+    let sid = current_sketch3d(world);
+    let points = ids_of_kind(
+        world,
+        sid,
+        oblikovati_api::types::SKETCH3_D_ENTITY_POINT.0.as_ref(),
+    );
+    let last = points
+        .len()
+        .checked_sub(1)
+        .expect("a point in the 3D sketch");
+    aim_and_click_nth_entity(world, "point", last);
+}
+
+/// The help below the pointer, which is on the button `query`, in small letters.
+pub(super) fn command_tooltip(world: &BddWorld, query: &str) -> String {
+    let is_help = |node: &crate::a11y::A11yNode| node.name.contains('\n');
+    let help = crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        let nodes = world.query_widgets().expect("accessible widgets");
+        nodes.into_iter().find(is_help)
+    });
+    let help = help.unwrap_or_else(|| panic!("help of {query:?}: expected it below the pointer"));
+    help.name.to_ascii_lowercase()
+}
+
+pub(super) fn assert_tooltip_any(world: &BddWorld, query: &str, needles: &[&str]) {
+    let tip = command_tooltip(world, query);
+    assert!(
+        needles.iter().any(|n| tip.contains(n)),
+        "expected tooltip for {query:?} to match one of {needles:?}, got {tip:?}"
+    );
+}
+
+#[cucumber::then(regex = r#"^the tooltip is titled "(Parallel with [XYZ]+ (?:Axis|Plane))"$"#)]
+fn the_help_has_the_title(world: &mut BddWorld, title: String) {
+    let help = command_tooltip(world, &title);
+    let shown = help.lines().next().unwrap_or_default().to_owned();
+    assert_eq!(shown, title.to_ascii_lowercase(), "title of the help");
+}
+
+pub(super) fn assert_ui_contains(world: &BddWorld, needles: &[&str]) {
+    for needle in needles {
+        assert_accessible_contains(world, needle);
+    }
+}
+
+pub(super) fn assert_ui_absent(world: &BddWorld, needle: &str) {
+    assert_accessible_absent(world, needle);
+}
+
+pub(super) fn start_tool(world: &mut BddWorld, widget: &str, _dialog: &str) {
+    world
+        .click_widget(widget)
+        .unwrap_or_else(|e| panic!("click {widget:?}: {e}"));
+}
+
+/// Expand collapsed ribbon `panel` when `button` is not yet visible, then click exact `button`.
+pub(super) fn click_panel_button(world: &mut BddWorld, panel: &str, button: &str) {
+    ensure_panel_button_visible(world, panel, button);
+    world
+        .click_widget_with_role(button, "button")
+        .unwrap_or_else(|e| panic!("click {button:?} in {panel:?} panel: {e}"));
+}
+
+/// Expand collapsed ribbon `panel` when `button` is not yet visible, then hover `button`.
+pub(super) fn hover_panel_button(world: &mut BddWorld, panel: &str, button: &str) {
+    ensure_panel_button_visible(world, panel, button);
+    world
+        .hover_widget(button)
+        .unwrap_or_else(|e| panic!("hover {button:?} in {panel:?} panel: {e}"));
+}
+
+fn ensure_panel_button_visible(world: &mut BddWorld, panel: &str, button: &str) {
+    let visible = world.query_widgets().is_ok_and(|nodes| {
+        nodes
+            .iter()
+            .any(|n| n.role == "button" && n.name.eq_ignore_ascii_case(button))
+    });
+    if !visible {
+        world
+            .click_widget_with_role(panel, "button")
+            .or_else(|_| world.click_widget(panel))
+            .unwrap_or_else(|e| panic!("expand {panel:?} ribbon panel: {e}"));
+    }
+}
+
+pub(super) fn aim_and_right_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
+    let eye = [target[0], target[1], target[2] + 15.0];
+    set_camera_view(world, eye, target, "aim-3d-target");
+    super::pick_colour::note(world);
+    super::shared_live::right_click_viewport_offset(world, 0, 0);
+}
+
+/// Aim the camera at the `nth` live entity of `kind` and click it; fails when the sketch
+/// has no such entity instead of clicking an arbitrary spot.
+pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    let target = nth_entity_click_target(world, kind, nth);
+    aim_and_click_3d_point(world, target);
+}
+
+/// Aim the camera at the `nth` live entity of `kind` and right-click it.
+pub(super) fn aim_and_right_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    let target = nth_entity_click_target(world, kind, nth);
+    aim_and_right_click_3d_point(world, target);
+}
+
+/// Return `(center, start, end)` for the `nth` arc in the active 3D sketch.
+pub(super) fn arc_points_3d(world: &BddWorld, nth: usize) -> ([f64; 3], [f64; 3], [f64; 3]) {
+    let sid = current_sketch3d(world);
+    let arc = entities3d(world, sid)
+        .into_iter()
+        .filter(|e| e.kind == SKETCH3_D_ENTITY_ARC.0.as_ref())
+        .nth(nth)
+        .unwrap_or_else(|| panic!("expected arc at index {nth} in 3D sketch {sid}"));
+    let pts = arc.points.as_deref().expect("arc points");
+    let to_arr = |i: usize| {
+        let p = pts[i].as_deref().expect("arc point");
+        [p[0], p[1], p[2]]
+    };
+    (to_arr(0), to_arr(1), to_arr(2))
+}
+
+pub(super) fn bodies_list(world: &BddWorld) -> Vec<BodyInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .body()
+        .list(&EmptyObject {})
+        .expect("body.list")
+        .bodies
+        .unwrap_or_default()
+}
+
+pub(super) fn drag_viewport(world: &mut BddWorld) {
+    let [cx, cy] = viewport_offset(world, 0, 0);
+    world
+        .drag_between([cx, cy], [cx.saturating_add(40), cy.saturating_add(20)], 4)
+        .expect("drag in viewport");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::command_status_prompts;
+
+    #[test]
+    fn command_status_prompts_name_each_command_family() {
+        assert!(command_status_prompts("Parallel").contains(&"Select line"));
+        assert_eq!(command_status_prompts("Z Parallel"), &["Select line"]);
+        assert_eq!(
+            command_status_prompts("XZ Parallel"),
+            &["Select line, arc or spline"]
+        );
+        let unknown = std::panic::catch_unwind(|| command_status_prompts("Bogus"));
+        assert!(unknown.is_err());
+    }
+}

@@ -8,6 +8,7 @@ use crate::{
             check_step_ratchets, count_steps,
         },
     },
+    bdd_crates::bdd_crate_dirs,
     tree::tests::FixtureTree,
 };
 
@@ -123,15 +124,17 @@ fn a_control_with_the_name_of_an_action_is_counted() {
 /// Two copies of `assert_model_healthy` examined different values (#4406).
 #[test]
 fn each_general_assertion_of_the_live_suite_has_one_definition() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/bdd");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut names = Vec::new();
-    visit_compiled_crate(&root, &mut |file| {
-        names.extend(file.items.iter().filter_map(|item| match item {
-            syn::Item::Fn(function) => Some(function.sig.ident.to_string()),
-            _ => None,
-        }));
-    })
-    .unwrap();
+    for folder in bdd_crate_dirs(&root) {
+        visit_compiled_crate(&folder, &mut |file| {
+            names.extend(file.items.iter().filter_map(|item| match item {
+                syn::Item::Fn(function) => Some(function.sig.ident.to_string()),
+                _ => None,
+            }));
+        })
+        .unwrap();
+    }
     assert!(!names.is_empty(), "{root:?}: expected functions");
     for check in GENERAL_CHECKS.iter().filter(|it| it.starts_with("assert_")) {
         let count = names.iter().filter(|name| name == check).count();

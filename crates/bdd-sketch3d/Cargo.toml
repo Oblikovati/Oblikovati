@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: GPL-2.0-only
+[package]
+name = "oblikovati-bdd-sketch3d"
+description = "Steps of the live 3D sketch scenarios"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints.rust]
+unsafe_code = "forbid"
+unused_crate_dependencies = "deny"
+
+[lints.clippy]
+all = "warn"
+
+[dependencies]
+cucumber = { version = "=0.23.0", features = ["output-json", "output-junit"] }
+oblikovati-api.workspace = true
+oblikovati-bdd-core.workspace = true
+serde_json = "1"

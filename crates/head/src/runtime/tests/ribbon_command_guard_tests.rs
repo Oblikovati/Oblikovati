@@ -135,11 +135,22 @@ fn a_command_with_a_choice_opens_its_panel_with_the_choice() {
     }
 }
 
+/// The command names in the steps of all areas; each area has its own crate (#4429).
+fn step_command_names() -> BTreeSet<String> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folders = std::fs::read_dir(crates).unwrap();
+    let folders = folders.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let areas = folders.filter(|name| name.starts_with("bdd-"));
+    areas
+        .flat_map(|area| command_names(&format!("../{area}/src/steps"), &FAMILIES))
+        .collect()
+}
+
 /// A scenario with a wrong command name must fail here, and not in the live run (#4395).
 #[test]
 fn each_command_name_of_a_scenario_step_starts_work_or_is_listed_as_missing() {
     let _guard = lock_gui_runtime();
-    let names = command_names("../bdd/src/steps", &FAMILIES);
+    let names = step_command_names();
     assert!(names.len() > 80, "found only {} names", names.len());
     let missing = names_without_work(&names);
     assert_eq!(missing, STEP_COMMANDS_WITHOUT_WORK, "commands without work");

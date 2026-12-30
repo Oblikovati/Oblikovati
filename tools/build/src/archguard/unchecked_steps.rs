@@ -7,7 +7,7 @@ use super::{
 };
 use crate::process::BuildResult;
 use regex::Regex;
-use std::{collections::BTreeSet, path::Path};
+use std::{collections::BTreeSet, path::PathBuf};
 use syn::{
     Attribute, Expr, ExprLit, ItemFn, Lit, LitStr, MetaNameValue,
     visit::{self, Visit},
@@ -21,15 +21,17 @@ pub(crate) struct UncheckedSteps {
 }
 
 impl UncheckedSteps {
-    /// Read the bindings of the BDD crate at `crate_dir`.
+    /// Read the bindings of the BDD crates at `crate_dirs`.
     ///
     /// # Example
     /// ```ignore
-    /// let steps = UncheckedSteps::read(&root.join("crates/bdd"))?;
+    /// let steps = UncheckedSteps::read(&bdd_crate_dirs(root))?;
     /// ```
-    pub(crate) fn read(crate_dir: &Path) -> BuildResult<Self> {
+    pub(crate) fn read(crate_dirs: &[PathBuf]) -> BuildResult<Self> {
         let mut found = UncheckedAttributes::default();
-        visit_compiled_crate(crate_dir, &mut |file| found.visit_file(file))?;
+        for folder in crate_dirs {
+            visit_compiled_crate(folder, &mut |file| found.visit_file(file))?;
+        }
         let mut steps = Self::default();
         for attribute in &found.0 {
             steps.add(attribute)?;

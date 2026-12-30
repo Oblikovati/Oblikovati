@@ -112,7 +112,8 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
   `drawing`, `workspace`, `solve`, `script`, `addin-host`, `cli`, `viewport`,
   `web`, `updater`, `thumbnailer`, declarative `gui/src/declarative/`, thin
-  `head/src/runtime/`, and black-box `bdd`). `#4308` deleted the legacy crates
+  `head/src/runtime/`, and the black-box scenarios: the runner `bdd`, the driver
+  `bdd-core`, and one `bdd-<area>` crate for the steps of each area). `#4308` deleted the legacy crates
   `model`, `session`, `automation`, `persistence`, `martensite`, and
   `bdd-legacy`.
 - `architecture/rust-port/`: the port plan, milestones, status, feature
@@ -142,8 +143,8 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 - **3-tier testing & fail-closed coverage:** Tier 1 in-crate unit tests,
   Tier 2 crate `tests/` integration suites (both proving uniform, fail-closed
   `>80%` per-crate production line coverage across every non-BDD crate,
-  excluding `crates/bdd`), and Tier 3 live black-box UI acceptance in
-  `crates/bdd`.
+  excluding `crates/bdd*`), and Tier 3 live black-box UI acceptance in
+  `crates/bdd*`.
 
 ## Work and verification
 

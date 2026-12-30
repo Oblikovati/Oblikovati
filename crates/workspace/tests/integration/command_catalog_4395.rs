@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Regression guard (#4395): every canonical command ID referenced by #4395 and every
-//! active command executed by `crates/bdd/src/steps/` exists in the live `CommandCatalog`.
+//! active command executed by `crates/bdd-*/src/steps/` exists in the live `CommandCatalog`.
 
 use crate::wire_ext_views_styles::part_workspace;
 use oblikovati_api::{
@@ -8,7 +8,10 @@ use oblikovati_api::{
     wire::{METHOD_COMMANDS_EXECUTE, METHOD_COMMANDS_LIST},
 };
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, path::Path};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 /// Canonical `CommandCatalog` IDs covering all implemented commands audited in #4395.
 const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
@@ -89,9 +92,12 @@ const COMMAND_FAMILIES: &[&str] = &[
 ];
 
 fn collect_bdd_command_ids() -> BTreeSet<String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bdd/src/steps");
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folders = std::fs::read_dir(crates).expect("read the crates");
+    let folders = folders.map(|entry| entry.expect("a crate").path().join("src/steps"));
     let mut ids = BTreeSet::new();
-    let mut dirs = vec![root];
+    let is_area = |path: &PathBuf| path.to_string_lossy().contains("bdd-");
+    let mut dirs: Vec<PathBuf> = folders.filter(is_area).collect();
     while let Some(dir) = dirs.pop() {
         for entry in std::fs::read_dir(dir).expect("read bdd steps dir") {
             let path = entry.expect("dir entry").path();
