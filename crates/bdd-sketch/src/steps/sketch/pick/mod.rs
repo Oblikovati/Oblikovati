@@ -23,11 +23,11 @@ pub(crate) use chooser::{
 };
 pub(super) use framing::{
     from_view, look_above_menu, look_at_area, look_at_curves, look_at_scale, look_at_sketch,
-    to_view,
+    look_beside_menu, look_closer, to_view,
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
-    click_same_glyph, hide_glyph, right_click_glyph,
+    click_same_glyph, hide_glyph, right_click_glyph, right_click_glyph_near,
 };
 pub(super) use ink::{
     has_selection_color, newest_point_is_cross, pixel_is_selected, point_is_cross,

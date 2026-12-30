@@ -118,7 +118,7 @@ fn build_add_dimension_args(
 ///
 /// # Example
 /// `warn_of_over_constraint(world)`
-pub(super) fn warn_of_over_constraint(world: &BddWorld) {
+pub(in crate::steps::sketch) fn warn_of_over_constraint(world: &BddWorld) {
     let client = world.client().expect("wire client");
     // The document 0 is the active one.
     let read = client
@@ -154,7 +154,7 @@ pub(super) fn assert_dimension_matches(world: &BddWorld, needle: &str) {
 
 /// # Example
 /// `fetch_active_dimensions(world).len()`
-pub(super) fn fetch_active_dimensions(
+pub(in crate::steps::sketch) fn fetch_active_dimensions(
     world: &BddWorld,
 ) -> Vec<oblikovati_api::wire::DimensionInfo> {
     let args = SketchArgs {
