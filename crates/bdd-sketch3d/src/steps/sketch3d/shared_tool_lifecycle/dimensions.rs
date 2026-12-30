@@ -40,7 +40,6 @@ fn given_fixture_two_connected_segs(world: &mut BddWorld) {
 )]
 #[given("each segment has a visible axis-marked geometric constraint glyph")]
 #[given("the first segment's constraint displays a long reference line when selected")]
-#[given("the second segment has another visible geometric constraint glyph")]
 #[given("each segment has a different visible axis-marked geometric constraint glyph")]
 fn given_axis_and_dim_visible(world: &mut BddWorld) {
     let sid = active_sketch3d_index(world);

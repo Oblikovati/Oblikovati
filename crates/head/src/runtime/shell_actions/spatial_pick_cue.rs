@@ -4,13 +4,20 @@
 
 use super::spatial_dimensions::SPATIAL_DIMENSION;
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
-use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_gui::{GuiPickCueChoice, GuiSketchPickCue, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 
 #[path = "spatial_pick_panel_cues.rs"]
 mod panel_cues;
+
+#[path = "spatial_candidates.rs"]
+mod candidates;
+use candidates::Row;
+
+#[path = "spatial_solids.rs"]
+mod solids;
+use solids::SolidBelow;
 
 #[path = "spatial_hover.rs"]
 mod hover;
@@ -32,6 +39,7 @@ pub(in crate::runtime) struct SpatialPick {
     items: Vec<(SpatialItem, String)>,
     active: usize,
     list_open: bool,
+    solid: SolidBelow,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -41,39 +49,51 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
         mode: ClickMode,
     ) -> Result<bool, String> {
-        if self.open_spatial_sketch().is_none() || self.panel_takes_items() {
+        if self.panel_takes_items() {
             return Ok(false);
         }
-        let items = self.spatial_items_at(pixel)?;
+        if self.open_spatial_sketch().is_none() {
+            return self.note_part_items(pixel, mode);
+        }
+        let (items, solid) = self.open_sketch_rows_at(pixel)?;
         let kept = self.selected_spatial_item_index(&items);
         if self.keeps_spatial_selection(mode, kept.is_none(), !items.is_empty()) {
             return Ok(true);
         }
         let active = kept.filter(|_| mode == ClickMode::Keep).unwrap_or(0);
+        Ok(self.choose_spatial_row(pixel, mode, (items, solid), active))
+    }
+
+    /// Select the row `active` and keep all rows for the cue; false when there is no row.
+    fn choose_spatial_row(
+        &mut self,
+        pixel: [i32; 2],
+        mode: ClickMode,
+        (items, solid): (Vec<Row>, SolidBelow),
+        active: usize,
+    ) -> bool {
         let Some((item, _)) = items.get(active).cloned() else {
             self.clear_empty_spatial_pick(mode);
-            return Ok(false);
+            return false;
         };
-        Ok(self.apply_spatial_pick(pixel, items, active, item, mode))
+        self.choose_spatial_item(item, mode);
+        self.store_spatial_pick(pixel, items, active);
+        self.note_solid_below(solid);
+        true
+    }
+
+    /// The items of the open 3D sketch, and then the edge of the solid behind them.
+    fn open_sketch_rows_at(&mut self, pixel: [i32; 2]) -> Result<(Vec<Row>, SolidBelow), String> {
+        let mut items = self.spatial_items_at(pixel)?;
+        let solid = self.solid_below(pixel, !items.is_empty())?;
+        items.extend(solid.edge_row());
+        Ok((items, solid))
     }
 
     fn selected_spatial_item_index(&self, items: &[(SpatialItem, String)]) -> Option<usize> {
         items
             .iter()
             .position(|(item, _)| self.is_selected_item(item))
-    }
-
-    fn apply_spatial_pick(
-        &mut self,
-        pixel: [i32; 2],
-        items: Vec<(SpatialItem, String)>,
-        active: usize,
-        item: SpatialItem,
-        mode: ClickMode,
-    ) -> bool {
-        self.choose_spatial_item(item, mode);
-        self.store_spatial_pick(pixel, items, active);
-        true
     }
 
     fn keeps_spatial_selection(&self, mode: ClickMode, miss: bool, hit_item: bool) -> bool {
@@ -102,24 +122,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items: Vec<(SpatialItem, String)>,
         active: usize,
     ) {
-        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
+        // A cue without an item shows nothing.
+        let state = self.document_state().filter(|_| !items.is_empty());
+        self.frame.spatial_pick = state.map(|state| SpatialPick {
             state,
             pixel,
             items,
             active,
             list_open: false,
+            solid: SolidBelow::default(),
         });
     }
 
     /// The cue names the face picked by an active 3D Sketch panel (e.g. `"1. Face"`).
     pub(in crate::runtime) fn note_panel_face_pick(&mut self, kind: Sketch3DPanelKind) {
-        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
-            state,
-            pixel: [400, 300],
-            items: vec![(SpatialItem::PanelPick(kind), "Face".to_owned())],
-            active: 0,
-            list_open: false,
-        });
+        let item = (SpatialItem::PanelPick(kind), "Face".to_owned());
+        self.store_spatial_pick([400, 300], vec![item], 0);
     }
 
     /// Select an included curve and show its `"1. Curve (3D Sketch*)"` cue after exiting Include Geometry.
@@ -133,13 +151,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let key = format!("point:{id}");
         self.click_model_item(key.clone(), ClickMode::Replace);
         let label = format!("Point ({})", self.spatial_sketch_name());
-        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
-            state,
-            pixel: [400, 300],
-            items: vec![(SpatialItem::Entity(key), label)],
-            active: 0,
-            list_open: false,
-        });
+        self.store_spatial_pick([400, 300], vec![(SpatialItem::Entity(key), label)], 0);
     }
 
     /// The cue names the item that the running relation command took.
@@ -155,13 +167,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let item = SpatialItem::Entity(format!("{prefix}:{id}"));
         let label = format!("{word} ({})", self.spatial_sketch_name());
-        self.frame.spatial_pick = self.document_state().map(|state| SpatialPick {
-            state,
-            pixel,
-            items: vec![(item, label)],
-            active: 0,
-            list_open: false,
-        });
+        self.store_spatial_pick(pixel, vec![(item, label)], 0);
     }
 
     /// The cue names the constraints that Show Constraints found at `pixel`.
@@ -174,129 +180,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .map(|&id| (SpatialItem::Mark(id), CONSTRAINT.to_owned()))
             .collect();
-        self.frame.spatial_pick = (!items.is_empty())
-            .then(|| self.document_state())
-            .flatten()
-            .map(|state| SpatialPick {
-                state,
-                pixel,
-                items,
-                active: 0,
-                list_open: false,
-            });
-    }
-
-    /// The text of a dimension is in front of the geometry. Its extension lines start at the
-    /// geometry, thus they come last.
-    fn spatial_items_at(&mut self, pixel: [i32; 2]) -> Result<Vec<(SpatialItem, String)>, String> {
-        let sketch = self.spatial_sketch_name();
-        let point = self.own_spatial_item(SelectorKind::Vertex, "point:", pixel)?;
-        let dimensions = self.spatial_dimensions_at(pixel);
-        let mut items: Vec<_> = dimensions.texts.into_iter().map(dimension_item).collect();
-        items.extend(
-            self.spatial_marks_at(pixel, point)
-                .into_iter()
-                .map(|id| (SpatialItem::Mark(id), CONSTRAINT.to_owned())),
-        );
-        items.extend(point.map(|id| entity_item("point:", "Point", &sketch, id)));
-        self.append_spatial_curves(pixel, &sketch, &mut items)?;
-        self.append_planar_items(pixel, &mut items);
-        items.extend(dimensions.lines.into_iter().map(dimension_item));
-        Ok(items)
-    }
-
-    fn append_spatial_curves(
-        &mut self,
-        pixel: [i32; 2],
-        sketch: &str,
-        items: &mut Vec<(SpatialItem, String)>,
-    ) -> Result<(), String> {
-        for id in self.spatial_curves_at(pixel)? {
-            items.push(entity_item("entity:", "Curve", sketch, id));
-        }
-        self.append_spatial_aux_curves(pixel, sketch, items)
-    }
-
-    fn append_spatial_aux_curves(
-        &mut self,
-        pixel: [i32; 2],
-        sketch: &str,
-        items: &mut Vec<(SpatialItem, String)>,
-    ) -> Result<(), String> {
-        let hits = [
-            self.spatial_helix_axis_at(pixel)?,
-            self.spatial_spline_polygon_at(pixel)?,
-            self.spatial_spline_handle_at(pixel)?,
-        ];
-        items.extend(
-            AUX_CURVE_KEYS
-                .into_iter()
-                .zip(hits)
-                .filter_map(|(k, id)| Some(entity_item(k, "Curve", sketch, id?))),
-        );
-        Ok(())
-    }
-
-    fn spatial_curves_at(&mut self, pixel: [i32; 2]) -> Result<Vec<u64>, String> {
-        let ((ray, _), aperture) = self.pick_sight(pixel)?;
-        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
-            return Ok(Vec::new());
-        };
-        let line = [ray.origin, ray.direction];
-        let hits = part
-            .document()
-            .sketches()
-            .spatial_curves_at(line, |pt| ray_near(line, aperture, pt));
-        Ok(hits.into_iter().map(|(id, _)| id).collect())
-    }
-
-    fn spatial_helix_axis_at(&mut self, pixel: [i32; 2]) -> Result<Option<u64>, String> {
-        let ((ray, _), aperture) = self.pick_sight(pixel)?;
-        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
-            return Ok(None);
-        };
-        let line = [ray.origin, ray.direction];
-        let hit = part
-            .document()
-            .sketches()
-            .spatial_helix_axis_at(line, |pt| ray_near(line, aperture, pt));
-        Ok(hit.map(|(id, _)| id))
-    }
-
-    fn spatial_spline_polygon_at(&mut self, pixel: [i32; 2]) -> Result<Option<u64>, String> {
-        let ((ray, _), aperture) = self.pick_sight(pixel)?;
-        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
-            return Ok(None);
-        };
-        let line = [ray.origin, ray.direction];
-        let hit = part
-            .document()
-            .sketches()
-            .spatial_spline_polygon_at(line, |pt| ray_near(line, aperture, pt));
-        Ok(hit.map(|(id, _)| id))
-    }
-
-    fn spatial_spline_handle_at(&mut self, pixel: [i32; 2]) -> Result<Option<u64>, String> {
-        let ((ray, _), aperture) = self.pick_sight(pixel)?;
-        let Some(part) = self.workspace.active_document().and_then(|it| it.as_part()) else {
-            return Ok(None);
-        };
-        let line = [ray.origin, ray.direction];
-        let hit = part
-            .document()
-            .sketches()
-            .spatial_spline_handle_at(line, |pt| ray_near(line, aperture, pt));
-        Ok(hit.map(|(id, _)| id))
-    }
-
-    fn append_planar_items(&mut self, pixel: [i32; 2], items: &mut Vec<(SpatialItem, String)>) {
-        let Ok(((ray, _), aperture)) = self.pick_sight(pixel) else {
-            return;
-        };
-        let line = [ray.origin, ray.direction];
-        let found = self.workspace.pick_visible_planar_items(line, aperture);
-        let found = found.into_iter();
-        items.extend(found.map(|(item, name)| (SpatialItem::Entity(item), name)));
+        self.store_spatial_pick(pixel, items, 0);
     }
 
     fn spatial_sketch_name(&self) -> String {
@@ -388,6 +272,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         choice: GuiPickCueChoice,
     ) -> Option<Result<(), String>> {
+        if matches!(choice, GuiPickCueChoice::ShowList(_))
+            && let Err(cause) = self.offer_items_beside_face()
+        {
+            return Some(Err(cause));
+        }
         let count = self.shown_spatial_pick()?.items.len();
         let pick = self.frame.spatial_pick.as_mut()?;
         let index = match choice {
@@ -443,37 +332,3 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 /// The list calls a dimension a constraint also, as it calls a relation.
 const CONSTRAINT: &str = "Constraint";
-
-const AUX_CURVE_KEYS: [&str; 3] = [
-    "occurrence:helix_axis:",
-    "occurrence:spline_polygon:",
-    "occurrence:spline_handle:",
-];
-
-fn dimension_item(item: String) -> (SpatialItem, String) {
-    (SpatialItem::Entity(item), CONSTRAINT.to_owned())
-}
-
-fn entity_item(prefix: &str, word: &str, sketch: &str, id: u64) -> (SpatialItem, String) {
-    (
-        SpatialItem::Entity(format!("{prefix}{id}")),
-        format!("{word} ({sketch})"),
-    )
-}
-
-fn ray_near(line: [[f64; 3]; 2], aperture: [f64; 2], pt: [f64; 3]) -> Option<f64> {
-    let [origin, dir] = line;
-    let rel = [pt[0] - origin[0], pt[1] - origin[1], pt[2] - origin[2]];
-    let t = rel[0] * dir[0] + rel[1] * dir[1] + rel[2] * dir[2];
-    if t < 0.0 {
-        return None;
-    }
-    let perp = [
-        rel[0] - t * dir[0],
-        rel[1] - t * dir[1],
-        rel[2] - t * dir[2],
-    ];
-    let dist = (perp[0] * perp[0] + perp[1] * perp[1] + perp[2] * perp[2]).sqrt();
-    let radius = aperture[0] + t * aperture[1];
-    (dist <= radius).then_some(dist)
-}

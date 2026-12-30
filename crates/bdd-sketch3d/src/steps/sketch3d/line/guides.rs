@@ -25,7 +25,7 @@ const VISIBLE: usize = 20;
 /// A plane marker fills at least a square with this side, a line does not.
 const FILLED: usize = 6;
 /// The names of the kept pictures in the state of the scenario.
-const WITHOUT: &str = "view before Line";
+const WITHOUT: &str = "view before the command";
 const INITIAL: &str = "view with the initial guides";
 const BEFORE_KEY: &str = "view before the key";
 
@@ -33,7 +33,7 @@ const BEFORE_KEY: &str = "view before the key";
 ///
 /// # Example
 /// `guides::note_without(world)`
-pub(super) fn note_without(world: &mut BddWorld) {
+pub(in crate::steps::sketch3d) fn note_without(world: &mut BddWorld) {
     note(world, WITHOUT);
 }
 
@@ -76,11 +76,11 @@ pub(super) fn plane_markers_are_drawn(world: &mut BddWorld) {
 ///
 /// # Example
 /// `guides::are_away(world)`
-pub(super) fn are_away(world: &mut BddWorld) {
+pub(in crate::steps::sketch3d) fn are_away(world: &mut BddWorld) {
     let drawn = count(&differences(&kept(world, WITHOUT), &kept(world, INITIAL)));
     assert!(
         drawn >= VISIBLE,
-        "triad: expected it during Line, got {drawn} drawn pixels"
+        "triad: expected it during the command, got {drawn} drawn pixels"
     );
     settles(world, WITHOUT, "no triad", |changed| {
         count(changed) < VISIBLE

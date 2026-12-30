@@ -16,6 +16,7 @@ mod lifecycle_and_nav;
 mod navigation;
 mod planar_cross_selection;
 mod shown_line;
+mod solid_aim;
 mod solid_and_cross_sketch;
 mod standalone_points;
 mod state;
