@@ -6,7 +6,7 @@ use crate::steps::shell::open_pinned_in_live_window;
 use crate::steps::sketch3d::shared_live::{
     active_sketch3d_index, add_constraint_3d_live, add_entity_3d, add_line_3d,
     assert_accessible_contains, create_and_edit_sketch3d, ensure_active_sketch3d, list_sketches3d,
-    right_click_viewport_offset as shared_rclick, sketch3d_entities,
+    sketch3d_entities,
 };
 use crate::world::BddWorld;
 use oblikovati_api::types::{
@@ -198,10 +198,6 @@ pub(super) fn toggle_constraints_key(world: &mut BddWorld, show: bool) {
     world
         .tap_key(key)
         .unwrap_or_else(|e| panic!("tap {key}: {e}"));
-}
-
-pub(super) fn right_click_viewport_offset(world: &mut BddWorld, dx: i16, dy: i16) {
-    shared_rclick(world, dx, dy);
 }
 
 pub(super) fn assert_menu_has(world: &BddWorld, item: &str) {

@@ -2,7 +2,7 @@
 //! Black-box Model Browser Cucumber steps: `line_properties` (#4307).
 
 use super::ops;
-use crate::steps::{expect, shell::live_controls, shell::verify};
+use crate::steps::{expect, shell::live_controls};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -22,12 +22,14 @@ fn open_dialog(world: &mut BddWorld) {
 
 #[then("the geometry properties dialog shows line color, line type and line weight controls")]
 fn controls(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    for name in ["Line Color", "Line Type", "Line Weight"] {
+        let _ = live_controls::await_control(world, "list item", name);
+    }
 }
 
 #[then("the line type field displays Default")]
 fn type_default(world: &mut BddWorld) {
-    expect::text_shown(world, &["Default"]);
+    expect::field_value(world, "Line Type", "Default");
 }
 
 #[then("Apply is disabled")]
@@ -46,7 +48,7 @@ fn choose_dashed(world: &mut BddWorld) {
 
 #[then("the line type field displays Dashed and Apply is enabled")]
 fn type_dashed(world: &mut BddWorld) {
-    expect::text_shown(world, &["Dashed"]);
+    expect::field_value(world, "Line Type", "Dashed");
     expect::widget_enabled(world, &["Apply"], true);
 }
 
@@ -60,7 +62,8 @@ fn cancel_reopen(world: &mut BddWorld) {
 #[then("the properties dialog closes")]
 #[then("the geometry properties dialog closes")]
 fn dialog_closed(world: &mut BddWorld) {
-    ops::assert_ui_absent(world, "Properties", "dialog_closed");
+    live_controls::await_absent(world, "list item", "Line Color");
+    expect::dialog_open(world, false);
 }
 
 #[when("I open the Line Color list")]
@@ -92,19 +95,19 @@ fn choose_red(world: &mut BddWorld) {
 
 #[then("the Line Color field displays Red and Apply is enabled")]
 fn color_red(world: &mut BddWorld) {
-    expect::text_shown(world, &["Red"]);
+    expect::field_value(world, "Line Color", "Red");
     expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[then("the Line Color field displays Default and Apply is disabled")]
 fn color_default(world: &mut BddWorld) {
-    expect::text_shown(world, &["Default"]);
+    expect::field_value(world, "Line Color", "Default");
     expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the geometry properties dialog shows Default line color")]
 fn color_default_2(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::field_value(world, "Line Color", "Default");
 }
 
 #[when("I choose Select from the Line Color list")]
@@ -115,7 +118,10 @@ fn choose_select(world: &mut BddWorld) {
 
 #[then("a color dialog opens with basic color swatches and custom color slots")]
 fn color_dialog(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::text_shown(
+        world,
+        &["Basic colors", "Custom colors", "Define Custom Colors"],
+    );
 }
 
 #[when("I choose Define Custom Colors")]
@@ -131,8 +137,10 @@ fn expanded(world: &mut BddWorld) {
 
 #[then("it shows hue, saturation, luminance and red, green and blue fields")]
 fn number_fields(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    expect::text_shown(
+        world,
+        &["Hue", "Saturation", "Luminance", "Red", "Green", "Blue"],
+    );
 }
 
 #[then("it offers Add to Custom Colors")]
@@ -167,8 +175,9 @@ fn open_weights(world: &mut BddWorld) {
 
 #[then("the list shows Default and numeric millimeter weights with line samples")]
 fn weights(world: &mut BddWorld) {
-    verify::interaction_idle(world);
-    let _ = verify::active_doc(world);
+    for name in ["Default", "0.25 mm", "0.5 mm"] {
+        let _ = live_controls::await_menu_row(world, name);
+    }
 }
 
 #[then("0.25 mm is available")]
@@ -184,20 +193,21 @@ fn choose_quarter(world: &mut BddWorld) {
 
 #[then("the Line Weight field displays 0.25 mm and Apply is enabled")]
 fn weight_quarter(world: &mut BddWorld) {
-    expect::text_shown(world, &["0.25 mm"]);
+    expect::field_value(world, "Line Weight", "0.25 mm");
     expect::widget_enabled(world, &["Apply"], true);
 }
 
 #[then("the Line Weight field displays Default and Apply is disabled")]
 fn weight_default(world: &mut BddWorld) {
-    expect::text_shown(world, &["Default"]);
+    expect::field_value(world, "Line Weight", "Default");
     expect::widget_enabled(world, &["Apply"], false);
 }
 
 #[then("the scale value is shown as 1.00 and its field is disabled")]
 #[then("the scale field is disabled and still shows 1.00")]
 fn scale_off(world: &mut BddWorld) {
-    expect::text_shown(world, &["1.00"]);
+    expect::field_value(world, "Scale value", "1.00");
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[when("I check Scale")]
@@ -210,5 +220,6 @@ fn toggle_scale(world: &mut BddWorld) {
 
 #[then("the scale field is enabled and shows 1.00")]
 fn scale_on(world: &mut BddWorld) {
-    expect::text_shown(world, &["1.00"]);
+    expect::field_value(world, "Scale value", "1.00");
+    expect::field_enabled(world, "Scale value", true);
 }

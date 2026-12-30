@@ -3,8 +3,6 @@
 
 #[cfg(not(target_os = "macos"))]
 use crate::KEYSYM_ALT_L;
-#[cfg(target_os = "macos")]
-use crate::KEYSYM_SUPER_L;
 use crate::{
     steps::assembly::external_window_focus::wait_for_external_window_focus,
     steps::assembly::helpers::{
@@ -15,6 +13,8 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+#[cfg(target_os = "macos")]
+use oblikovati_bdd_core::KEYSYM_SUPER_L;
 use std::time::Duration;
 
 #[cfg(not(target_os = "macos"))]

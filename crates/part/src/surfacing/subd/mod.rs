@@ -4,8 +4,10 @@
 
 pub mod cage;
 pub mod catmull_clark;
+mod flatten;
 mod patch_points;
 pub mod primitives_ext;
+mod thicken;
 pub(crate) mod to_nurbs;
 
 #[cfg(test)]
@@ -20,6 +22,7 @@ pub use catmull_clark::catmull_clark_subdivide;
 pub use primitives_ext::{
     CageSweep, subd_revolve, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage,
 };
+pub use thicken::ThickenBorder;
 pub use to_nurbs::subd_to_nurbs_patches;
 
 use super::primary_surfaces::PrimarySurfaceError;

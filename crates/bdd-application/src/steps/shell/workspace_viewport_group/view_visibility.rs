@@ -2,9 +2,11 @@
 //! Black-box Application / Shell Cucumber steps for `view_visibility` (#4307).
 
 use super::common::*;
-use crate::steps::expect;
+use crate::steps::{expect, shell::view_pictures};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+const WITHOUT_BANDS: &str = "view without bands";
 
 #[given(
     "a disposable copy of `fixtures/cad/docking-visible-solid-current.opd` is open in a fresh MCAD Software session"
@@ -30,7 +32,9 @@ fn then_steps_visibility_panel_command(world: &mut BddWorld) {
             "Object Visibility",
             "Center of Gravity",
             "Analysis",
+            "Mate Glyphs",
             "Slice Graphics",
+            "Section View",
         ],
     );
 }
@@ -43,19 +47,19 @@ fn then_steps_slice_graphics_disabled(world: &mut BddWorld) {
 #[given("no physical-property update has been requested for this document instance")]
 fn given_steps_no_physical_update_reque(world: &mut BddWorld) {
     ensure_live_part(world);
-    assert_display_mode_valid(world);
+    expect::text_absent(world, &["Center of Gravity Triad"]);
 }
 
 #[given("the center-of-gravity update prompt is configured to always show")]
 fn given_steps_cog_prompt_always_show(world: &mut BddWorld) {
     ensure_live_part(world);
-    assert_display_mode_valid(world);
+    expect::text_absent(world, &["Center of Gravity Triad"]);
 }
 
 #[given("the part center of gravity is out of date")]
 fn given_steps_cog_out_of_date(world: &mut BddWorld) {
     ensure_live_part(world);
-    assert_display_mode_valid(world);
+    expect::text_absent(world, &["Center of Gravity Triad"]);
 }
 
 #[when("I activate Center of Gravity")]
@@ -75,7 +79,7 @@ fn then_steps_cog_modal_shown(world: &mut BddWorld) {
 
 #[then("it offers OK and Cancel and a message preference selector")]
 fn then_steps_cog_modal_controls(world: &mut BddWorld) {
-    expect::text_shown(world, &["OK", "Cancel"]);
+    expect::text_shown(world, &["OK", "Cancel", "Always show this message"]);
 }
 
 #[then("a colored center-of-gravity triad is displayed on the model")]
@@ -95,31 +99,24 @@ fn then_steps_cog_triad_hidden(world: &mut BddWorld) {
 fn given_steps_create_zebra_analysis_vi(world: &mut BddWorld) {
     ensure_live_part(world);
     click_control(world, "Inspect");
-    if world.find_widget("Zebra").is_ok() {
-        click_control(world, "Zebra");
-        if world.find_widget("OK").is_ok() {
-            click_control(world, "OK");
-        }
-    }
-    assert_display_mode_valid(world);
+    // The scenario marks the dialog as superseded: diagnostic shading starts without one.
+    click_control(world, "Zebra");
+    expect::browser_rows(world, &["Zebra (On)"], true);
 }
 
 #[given(
     "the user selects the View ribbon and activates Analysis to turn the new analysis display off"
 )]
 fn given_steps_select_view_and_turn_ana(world: &mut BddWorld) {
-    ensure_live_part(world);
     click_control(world, "View");
-    if world.find_widget("Analysis").is_ok() {
-        click_control(world, "Analysis");
-    }
-    assert_display_mode_valid(world);
+    expect::widget_checked(world, &["Analysis"], true);
+    click_control(world, "Analysis");
 }
 
 #[given("a zebra analysis is available and its display is off")]
 fn given_steps_zebra_available_and_off(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_display_mode_valid(world);
+    expect::browser_rows(world, &["Zebra (Off)"], true);
+    view_pictures::keep(world, WITHOUT_BANDS);
 }
 
 #[when("I activate Analysis")]
@@ -135,6 +132,7 @@ fn when_steps_activate_analysis(world: &mut BddWorld) {
 fn then_steps_solid_displays_zebra_ban(world: &mut BddWorld) {
     expect::solid_visible(world);
     expect::widget_checked(world, &["Analysis"], true);
+    view_pictures::expect_as_kept(world, WITHOUT_BANDS, false);
 }
 
 #[then("the browser marks that analysis On")]
@@ -145,6 +143,7 @@ fn then_steps_browser_marks_analysis_o(world: &mut BddWorld) {
 #[then("the bands disappear")]
 fn then_steps_zebra_bands_disappear(world: &mut BddWorld) {
     expect::widget_checked(world, &["Analysis"], false);
+    view_pictures::expect_as_kept(world, WITHOUT_BANDS, true);
 }
 
 #[then("the browser marks that analysis Off")]
@@ -154,8 +153,7 @@ fn then_steps_browser_marks_analysis_o_2(world: &mut BddWorld) {
 
 #[given("the part has no visible mate glyphs")]
 fn given_steps_no_visible_mate_glyphs(world: &mut BddWorld) {
-    ensure_live_part(world);
-    assert_display_mode_valid(world);
+    then_steps_no_mate_glyph_appears(world);
 }
 
 #[when("I activate mate glyph visibility")]

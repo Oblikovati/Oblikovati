@@ -61,7 +61,48 @@ impl DocumentSketches {
         let Some(sketch) = self.spatial_sketches().iter().find(|it| it.editing()) else {
             return Vec::new();
         };
-        in_pick_order(curve_hits(sketch, line, &near))
+        let hits = sorted_hits(curve_hits(sketch, line, &near));
+        hits.into_iter().map(|row| row.hit).collect()
+    }
+
+    /// The curves of the visible 3D sketches that are not edited, within `near`: the sketch, the
+    /// curve, and true when the curve ends there. The oldest sketch is the first one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// let line = [[0.0, 0.0, 9.0], [0.0, 0.0, -1.0]];
+    /// assert!(sketches.closed_spatial_curves_at(line, |_| Some(0.0)).is_empty());
+    /// ```
+    pub fn closed_spatial_curves_at(
+        &self,
+        line: [[f64; 3]; 2],
+        near: impl Fn([f64; 3]) -> Option<f64>,
+    ) -> Vec<(DocumentSketchId, u64, bool)> {
+        let all = self.spatial_sketches().iter();
+        let shown = all.filter(|sketch| sketch.visible() && !sketch.editing());
+        let hits = shown.flat_map(|sketch| {
+            let hits = sorted_hits(curve_hits(sketch, line, &near)).into_iter();
+            hits.map(|row| (sketch.id(), row.hit.0, row.ends_here))
+        });
+        hits.collect()
+    }
+
+    /// The 3D sketch that has the point or the curve `id`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::DocumentSketches;
+    /// assert!(DocumentSketches::default().spatial_item_owner(1).is_none());
+    /// ```
+    pub fn spatial_item_owner(&self, id: u64) -> Option<DocumentSketchId> {
+        let mut all = self.spatial_sketches().iter();
+        let owner = all.find(|sketch| {
+            let is_point = sketch.points().iter().any(|point| point.id.0 == id);
+            is_point || sketch.curve_path(id, 1.0).is_some()
+        });
+        owner.map(SpatialSketch::id)
     }
 
     /// The dotted axis segment of a helical curve in the edited 3D sketch nearest to `line`.
@@ -175,7 +216,8 @@ impl DocumentSketches {
     }
 
     /// The point of a visible 3D sketch that is nearest to a view line; `near` is as in
-    /// [`Self::spatial_curve_at`].
+    /// [`Self::spatial_curve_at`]. When sketches have a point at the same place, the edited sketch
+    /// comes first, and then the newest one.
     ///
     /// # Example
     /// ```
@@ -183,8 +225,11 @@ impl DocumentSketches {
     /// assert!(DocumentSketches::default().spatial_point_at(|_| Some(0.0)).is_none());
     /// ```
     pub fn spatial_point_at(&self, near: impl Fn([f64; 3]) -> Option<f64>) -> Option<SpatialHit> {
-        let shown = self.spatial_sketches().iter().filter(|it| it.visible());
-        let points = shown.flat_map(|sketch| {
+        let shown = self.spatial_sketches().iter().rev();
+        let shown = shown.filter(|it| it.visible());
+        // The first one of the points at one distance wins.
+        let (edited, closed): (Vec<_>, Vec<_>) = shown.partition(|it| it.editing());
+        let points = edited.into_iter().chain(closed).flat_map(|sketch| {
             sketch
                 .points()
                 .iter()
@@ -245,13 +290,13 @@ fn curve_hit(
 
 /// At a common end, the distances of the curves differ only by a part of a pixel, thus they tell
 /// nothing.
-fn in_pick_order(mut hits: Vec<CurveHit>) -> Vec<SpatialHit> {
+fn sorted_hits(mut hits: Vec<CurveHit>) -> Vec<CurveHit> {
     hits.sort_by(|a, b| match (a.ends_here, b.ends_here) {
         (true, true) => b.hit.0.cmp(&a.hit.0),
         (false, false) => a.distance.total_cmp(&b.distance),
         (first, second) => second.cmp(&first),
     });
-    hits.into_iter().map(|row| row.hit).collect()
+    hits
 }
 
 fn push_segment_hits(

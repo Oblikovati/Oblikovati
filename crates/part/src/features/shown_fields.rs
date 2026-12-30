@@ -12,7 +12,7 @@ use super::{
     revolve, simplify,
     source_files::derive_panel,
     spec::InitialPanelValues,
-    surfacing_slices::{curve_fillet, detach, planarize},
+    surfacing_slices::{attach, curve_fillet, detach, freeform_thicken, planarize},
     sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
@@ -86,6 +86,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
                 || shown.choice("orientation", "Identical") == "Reference Face"
         }
         thicken_offset::COMMAND => thicken_shows(field, shown),
+        freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         loft::COMMAND => loft_shows(field, shown),
         "Part.Simplify" => simplify_shows(field, shown),
         _ => true,
@@ -270,6 +271,7 @@ pub(crate) fn disabled_fields(
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
+        attach::COMMAND => attach::disabled(values),
         _ => &[],
     }
 }
@@ -300,6 +302,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         "Surface.RuledSurface" => ruled_refusal(field, values),
         planarize::COMMAND => planarize::refusal(field, values),
         detach::COMMAND => detach::refusal(field, values),
+        attach::COMMAND => attach::refusal(field, values),
         _ => None,
     }
 }

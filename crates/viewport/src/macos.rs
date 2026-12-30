@@ -7,7 +7,7 @@ use crate::{
 use martensite_tkernel::{standard::Handle, tcollection::AsciiString};
 use martensite_tkservice::{aspect::AspectWindow, cocoa::CocoaWindow};
 use objc2::{MainThreadMarker, Message, rc::Retained, runtime::ProtocolObject};
-use objc2_app_kit::{NSApplication, NSEventMask, NSView, NSWindow};
+use objc2_app_kit::{NSApplication, NSEvent, NSEventMask, NSView, NSWindow};
 use objc2_foundation::{NSDate, NSDefaultRunLoopMode, NSSize};
 use std::{
     cell::{Cell, RefCell},

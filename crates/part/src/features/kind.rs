@@ -105,6 +105,8 @@ pub enum PartFeatureKind {
     CurveFillet,
     SubdivRevolve,
     Detach,
+    FreeformThicken,
+    Attach,
 }
 
 impl PartFeatureKind {
@@ -207,6 +209,8 @@ impl PartFeatureKind {
         Self::CurveFillet,
         Self::SubdivRevolve,
         Self::Detach,
+        Self::FreeformThicken,
+        Self::Attach,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

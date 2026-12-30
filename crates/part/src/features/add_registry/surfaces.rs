@@ -4,8 +4,9 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
-        keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
+        freeform_thicken, keypoint_curve, planarize, subdiv_revolve, surface_primitive,
+        surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -237,10 +238,22 @@ pub(super) const KINDS: &[AddKind] = &[
         detach::add_detach,
     ),
     kind(
+        attach::KIND_ATTACH,
+        "Join two curves or two surfaces into one body.",
+        &attach::ATTACH_ARGS,
+        attach::add_attach,
+    ),
+    kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,
         "Turn a profile curve about an axis into a subdivision body.",
         &subdiv_revolve::SUBDIV_REVOLVE_ARGS,
         subdiv_revolve::add_revolved_cage,
+    ),
+    kind(
+        freeform_thicken::KIND_FREEFORM_THICKEN,
+        "Give a subdivision sheet a thickness; the result stays a subdivision body.",
+        &freeform_thicken::FREEFORM_THICKEN_ARGS,
+        freeform_thicken::add_thick_cage,
     ),
     kind(
         keypoint_curve::KIND_KEYPOINT_CURVE,

@@ -3,7 +3,7 @@
 
 use super::circular_preview::{self, Look};
 use super::circular_tool::Seed;
-use super::{circular_tool, ops};
+use super::{circular_tool, ops, pattern_panel, rectangular_tool};
 use crate::steps::expect;
 use crate::steps::sketch::{panel_checks, shared, trace, view_colors};
 use crate::world::BddWorld;
@@ -95,6 +95,9 @@ fn click_dashed_occurrence(world: &mut BddWorld) {
 
 #[then("its preview becomes continuous")]
 fn preview_becomes_continuous(world: &mut BddWorld) {
+    if pattern_panel::title(world) == pattern_panel::RECTANGULAR {
+        return rectangular_tool::looks(world, [0.0; 2], &[[1.0, 0.0]], Look::Copy);
+    }
     lower_end_looks(world, Look::Copy);
 }
 

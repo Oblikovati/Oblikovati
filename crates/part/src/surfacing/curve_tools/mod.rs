@@ -10,8 +10,9 @@ mod math;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use edit::plane_with_locked_ends;
 pub(crate) use math::{
-    GEOM_EPS, build_rational_arc, orthonormal_basis, plane_through, validate_point,
+    GEOM_EPS, best_fit_plane, build_rational_arc, orthonormal_basis, plane_through, validate_point,
 };
 
 pub use edit::{planarize_curve, planarize_with_locked_ends, reverse_curve};

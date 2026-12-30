@@ -61,22 +61,41 @@ impl SketchKernelService {
         parameters: &ParameterSheet,
         (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
-        let (pattern, skipped) = open_pattern(command, sketch, parameters);
-        let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
+        let mut strokes = pattern_strokes(command, (sketch, plane), parameters);
+        let own = || preview_result(command, pick, sketch, parameters, session, sketch_id);
+        let result = strokes.result.take().or_else(own);
         Arc::new(SketchClickStrokes {
-            plane,
-            result: pattern.copies.or(result),
-            skipped,
-            fill: pattern.region.as_ref().map_or_else(Vec::new, fill_lines),
+            result,
             used: used_preview_entities(command, pick, sketch),
             selected: selected.iter().copied().map(SketchEntityId).collect(),
             lines: selected_lines(sketch, relations, parts),
             handle_ends: handle_ends(sketch, parts),
+            ..strokes
         })
     }
 }
 
-/// The preview of the open Circular Pattern, and the copies that all patterns leave out.
+/// Only the parts of the strokes that belong to patterns.
+fn pattern_strokes(
+    command: Option<(&str, &PanelValues)>,
+    (sketch, plane): (&Sketch2D, SketchRenderPlane),
+    parameters: &ParameterSheet,
+) -> SketchClickStrokes {
+    let (pattern, skipped) = open_pattern(command, sketch, parameters);
+    SketchClickStrokes {
+        plane,
+        result: pattern.copies,
+        skipped,
+        fill: pattern.regions.iter().flat_map(fill_lines).collect(),
+        markers: pattern.markers,
+        used: Default::default(),
+        selected: Default::default(),
+        lines: Default::default(),
+        handle_ends: Default::default(),
+    }
+}
+
+/// The preview of the open pattern tool, and the copies that all patterns leave out.
 fn open_pattern(
     command: Option<(&str, &PanelValues)>,
     sketch: &Sketch2D,

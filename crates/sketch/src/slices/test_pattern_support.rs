@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The sketch of the tests of Circular Pattern.
+//! The sketch of the tests of the pattern tools.
 
 use super::SketchToolKind;
 use crate::sketch::{Sketch2D, SketchEntityId};
@@ -24,7 +24,7 @@ const PLACES: [[f64; 2]; 6] = [
 
 /// A rectangle with the corners (-4, -3) and (4, 3) and the lines 11 to 14, a point 5 at (1, 0),
 /// and a construction circle 7 with its center 6 at (4, 0) and the radius 0.5.
-pub(super) fn sketch() -> Sketch2D {
+pub(crate) fn sketch() -> Sketch2D {
     let mut sketch = Sketch2D::default();
     for (id, at) in (1..).map(SketchEntityId).zip(PLACES) {
         sketch.add_defining_point(id, at).unwrap();
@@ -41,11 +41,22 @@ pub(super) fn sketch() -> Sketch2D {
 
 /// The values of a pattern of the circle about the origin, with these other fields.
 pub(super) fn values(fields: &[(&str, &str)]) -> PanelValues {
-    let selection = |pick: &str| PanelValue::Selection(vec![pick.into()]);
-    let mut values =
-        super::tool_recipe::SketchToolRecipe::new(SketchToolKind::CircularPattern).to_values();
-    values.insert("entities".into(), selection("7"));
-    values.insert("points".into(), selection("0 cm,0 cm"));
+    let mut values = seeded(SketchToolKind::CircularPattern, fields);
+    let axis = PanelValue::Selection(vec!["0 cm,0 cm".into()]);
+    values.insert("points".into(), axis);
+    values
+}
+
+/// The values of a pattern of the circle to the right, with these other fields.
+pub(super) fn grid_values(fields: &[(&str, &str)]) -> PanelValues {
+    let mut all = vec![("direction1", "1,0")];
+    all.extend(fields);
+    seeded(SketchToolKind::RectangularPattern, &all)
+}
+
+fn seeded(kind: SketchToolKind, fields: &[(&str, &str)]) -> PanelValues {
+    let mut values = super::tool_recipe::SketchToolRecipe::new(kind).to_values();
+    values.insert("entities".into(), PanelValue::Selection(vec!["7".into()]));
     let fields = fields.iter();
     values.extend(fields.map(|(id, text)| ((*id).into(), PanelValue::Text((*text).into()))));
     values

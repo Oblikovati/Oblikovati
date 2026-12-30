@@ -28,10 +28,18 @@ mod circular_frame;
 mod circular_pattern;
 mod circular_projection;
 pub use circular_pattern::SketchCircularPattern;
-pub(crate) use circular_pattern::{
-    SketchCircularPatternDefinition, SketchPatternBoundary, SketchPatternBoundaryMode,
-    SketchPatternBoundaryRegion, rotate_point,
+pub(crate) use circular_pattern::SketchCircularPatternDefinition;
+mod pattern_boundary;
+pub(crate) use pattern_boundary::{
+    SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion, rotate_point,
+    seed_centroid,
 };
+mod earlier_pattern;
+pub(crate) use earlier_pattern::{EARLIER_PATTERN_VERSIONS, EarlierRectangularPattern};
+mod pattern_record;
+pub use pattern_record::SketchPattern;
+pub(crate) use pattern_record::SketchPatternMember;
+pub(crate) use pattern_record::{PatternDefinition, PatternPlace};
 mod compile;
 mod constraint;
 mod construction;
@@ -339,9 +347,10 @@ pub(crate) use relation_shape::relation_shape;
 mod line_endpoint;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;
-pub use rectangular_pattern::{SketchRectangularPattern, axis_factor};
-mod rectangular_pattern_layout;
-pub use rectangular_pattern_layout::SketchRectangularPatternLayout;
+pub use rectangular_pattern::SketchRectangularPattern;
+pub(crate) use rectangular_pattern::{
+    SketchPatternDirection, SketchRectangularPatternDefinition, length_of,
+};
 mod pattern_radius_link;
 pub use pattern_radius_link::SketchPatternRadiusLink;
 mod pattern_offset;
@@ -414,8 +423,6 @@ pub(crate) use inference::{SketchEndpointInference, SketchLinePlacementInference
 pub(crate) use line_split::SketchLineSplitReport;
 #[cfg(test)]
 pub(crate) use placement_recipe::SketchCircularPlacementCheck;
-#[cfg(test)]
-pub(crate) use rectangular_pattern::SketchRectangularPatternDefinition;
 #[cfg(test)]
 pub(crate) use selection_copy::{SketchCopyOperation, SketchCopyReport};
 #[cfg(test)]

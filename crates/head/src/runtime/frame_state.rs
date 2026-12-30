@@ -3,7 +3,7 @@
 
 use super::{
     client_graphics, document_projection, edited_sketch, marking_menu, model_selection, navigation,
-    section_view_modals, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
+    section_view_planes, selection_presentation, shell_actions, sketch_marks, sketch_overlay,
     sketch_preview, sketch_tool_input, viewport_pick, work_overlay,
 };
 use oblikovati_foundation::{Defect, DocumentId};
@@ -83,10 +83,12 @@ pub(super) struct RuntimeFrameState {
     pub(super) in_freeform: bool,
     /// Display toggles shown on the contextual Freeform ribbon.
     pub(super) freeform_display: oblikovati_gui::GuiFreeformDisplay,
-    /// Whether a contextual Freeform panel preview tint is currently displayed.
-    pub(super) freeform_preview_drawn: bool,
+    /// The previewed input of the open Freeform panel.
+    pub(super) freeform_preview: super::freeform_interaction::preview::FreeformPreviewState,
     /// Pre-selected entity references captured from `model.select` before a Freeform panel opens.
     pub(super) pending_freeform_refs: Vec<String>,
+    /// The document of the Freeform panel that took these refs. They end with their panel.
+    pub(super) freeform_refs_document: Option<oblikovati_foundation::DocumentId>,
     /// The user is inside the contextual Shape Generator (Analysis) environment.
     pub(super) in_shape_generator: bool,
     /// Whether the Shape Generator triangular mesh overlay is toggled on.
@@ -110,7 +112,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) edge_clicks: super::edge_groups::EdgeClicks,
     pub(super) face_clicks: super::edge_groups::EdgeClicks,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,
-    pub(super) section_planes: [section_view_modals::SectionPlaneDraft; 2],
+    pub(super) section_planes: [section_view_planes::SectionPlaneDraft; 2],
     pub(super) component_creation: super::component_creation::ComponentCreation,
     pub(super) component_properties: Option<super::component_properties::OpenComponent>,
     pub(super) appearance: super::appearance_windows::AppearanceSession,
@@ -127,8 +129,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) analysis: Option<super::relationships::ConflictAnalysis>,
     /// Last active surface diagnostic shading mode remembered across View.Analysis off/on toggles.
     pub(super) last_analysis_mode: Option<String>,
-    /// Whether Center of Gravity has been updated for the active document.
-    pub(super) cog_updated: bool,
+    /// The last center of gravity that the user asked for.
+    pub(super) center_of_gravity: Option<shell_actions::CenterOfGravity>,
     /// Whether the Center of Gravity triad overlay is currently visible.
     pub(super) cog_visible: bool,
     /// Projects loaded at startup so the Projects dialog lists both active and inactive entries.

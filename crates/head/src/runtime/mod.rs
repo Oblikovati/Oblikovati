@@ -95,6 +95,8 @@ pub mod scene_upload;
 mod script_run;
 mod section_view_modals;
 mod section_view_picking;
+mod section_view_planes;
+mod section_view_preview;
 mod selected_item_menu;
 mod selection_presentation;
 mod shape_primitives;

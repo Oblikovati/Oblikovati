@@ -7,7 +7,7 @@ use super::live::{
     ensure_active_sketch3d, entities, record_entity_baseline, right_click_viewport,
     tap_key_checked,
 };
-use crate::world::BddWorld;
+use crate::{steps::sketch3d::line::guides, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::SKETCH3_D_ENTITY_ARC;
 
@@ -58,6 +58,7 @@ fn set_dynamic_dimension_state(world: &mut BddWorld, enabled: bool) {
 #[when("the user clicks the Arc flyout arrow in the 3D Sketch ribbon's Draw panel")]
 fn click_arc_flyout(world: &mut BddWorld) {
     ensure_active_sketch3d(world);
+    guides::note_without(world);
     click_control(world, "Arc");
     assert_widget_visible(world, "3D Arc");
 }
@@ -128,7 +129,7 @@ fn press_escape_arc(world: &mut BddWorld) {
 
 #[then("the coordinate triad disappears")]
 fn coordinate_triad_disappears(world: &mut BddWorld) {
-    assert_widget_absent(world, "3D Coordinate Triad");
+    guides::are_away(world);
 }
 
 #[then("no arc is created")]

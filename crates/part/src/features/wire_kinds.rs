@@ -4,8 +4,9 @@ use crate::features::{
     PartFeatureKind, copy_object, decal, finish, fit_mesh_face, imate, mark, repair_body, slot,
     source_files,
     surfacing_slices::{
-        curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
-        keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
+        freeform_thicken, keypoint_curve, planarize, subdiv_revolve, surface_primitive,
+        surface_repair,
     },
     ucs,
 };
@@ -217,6 +218,11 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         subdiv_revolve::KIND_SUBDIV_REVOLVE,
     ),
     (PartFeatureKind::Detach, detach::KIND_DETACH),
+    (
+        PartFeatureKind::FreeformThicken,
+        freeform_thicken::KIND_FREEFORM_THICKEN,
+    ),
+    (PartFeatureKind::Attach, attach::KIND_ATTACH),
 ];
 
 const _: () = {

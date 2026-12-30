@@ -56,7 +56,16 @@ fn active_sketch_empty(world: &mut BddWorld) {
 
 #[given("no command is active")]
 fn no_command_active(world: &mut BddWorld) {
-    tap_key_checked(world, "Escape");
+    // As the first step of a feature, it comes before the start of the application.
+    if world.process.is_none() {
+        return;
+    }
+    // Escape also clears the selection, which can be the row of a finished sketch.
+    let sketches = crate::steps::sketch3d::shared_live::list_sketches3d(world);
+    if sketches.iter().any(|sketch| sketch.editing) {
+        tap_key_checked(world, "Escape");
+    }
+    crate::steps::sketch3d::shared_live::assert_command_idle(world);
 }
 
 #[when("the user clicks Bend in the 3D Sketch ribbon's Draw panel")]

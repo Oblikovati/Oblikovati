@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The preview of the Freeform panels (#4405).
+use super::{super::super::tests::call_wire, CHANGED_RGBA};
+use crate::runtime::{DesktopRuntime, tests::lock_gui_runtime};
+use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_MODEL_SELECT};
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::PropertyPanelEvent;
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::{Value, json};
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
+fn runtime_with(kind: &str, args: &Value) -> (Runtime, u64) {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let body = json!({ "kind": kind, "args": args });
+    let id = call_wire(&mut rt, METHOD_FEATURES_ADD, body)["id"].as_u64();
+    frame(&mut rt);
+    (rt, id.unwrap())
+}
+
+fn sheet() -> (Runtime, u64) {
+    let size = json!({ "sizeX": "4 cm", "sizeY": "4 cm", "level": 2 });
+    runtime_with("freeformPlane", &size)
+}
+
+fn frame(rt: &mut Runtime) {
+    rt.step_frame([1280, 800], [1.0; 2], 0.016).expect("frame");
+}
+
+fn select(rt: &mut Runtime, items: &[String]) {
+    call_wire(rt, METHOD_MODEL_SELECT, json!({ "refs": items }));
+    frame(rt);
+}
+
+fn shows_preview(rt: &Runtime) -> bool {
+    let green = |triangle: &oblikovati_viewport::ViewportTriangle| {
+        let close = |(a, b): (&f32, &f32)| (a - b).abs() < 1e-3;
+        triangle.color.iter().zip(&CHANGED_RGBA).take(3).all(close)
+    };
+    rt.current_scene.triangles.iter().any(green)
+}
+
+fn history(rt: &Runtime) -> (u64, bool) {
+    let document = rt.workspace().active_document().unwrap();
+    (document.generation(), document.can_undo())
+}
+
+#[test]
+fn thicken_shows_its_result_and_cancel_shows_the_sheet_again() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = sheet();
+    let before = (history(&rt), rt.current_scene.triangles.len());
+    rt.start_command("Freeform.Thicken").unwrap();
+    frame(&mut rt);
+    assert!(!shows_preview(&rt), "no body is selected");
+    select(&mut rt, &[format!("freeform/{id}")]);
+    assert!(shows_preview(&rt), "{}", rt.status_message());
+    let document = rt.workspace().active_document().unwrap();
+    let part = document.as_part().unwrap().document();
+    assert_eq!(
+        part.features().features().len(),
+        1,
+        "the preview adds nothing"
+    );
+    rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+    frame(&mut rt);
+    assert!(!shows_preview(&rt));
+    assert_eq!((history(&rt), rt.current_scene.triangles.len()), before);
+}
+
+#[test]
+fn a_changed_field_changes_the_preview_and_a_wrong_value_removes_it() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = sheet();
+    rt.start_command("Freeform.Thicken").unwrap();
+    select(&mut rt, &[format!("freeform/{id}")]);
+    let mut shown = |thickness: &str| {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: "thickness".into(),
+            value: PanelValue::Text(thickness.into()),
+        });
+        frame(&mut rt);
+        shows_preview(&rt).then(|| format!("{:?}", rt.current_scene.triangles))
+    };
+    let thin = shown("1 mm").expect("a preview");
+    assert_ne!(thin, shown("3 mm").expect("a preview"));
+    assert!(shown("wide").is_none());
+    assert!(rt.status_message().contains("No preview"));
+}
+
+#[test]
+fn the_accepted_change_is_shown_without_the_color_of_a_preview() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = sheet();
+    rt.start_command("Freeform.Crease").unwrap();
+    select(&mut rt, &[format!("freeform/{id}/edge/0")]);
+    let undone = history(&rt).0;
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
+    frame(&mut rt);
+    assert!(!rt.shell().property_panel().is_open());
+    assert!(!shows_preview(&rt));
+    assert!(history(&rt).0 > undone);
+}
+
+/// Flatten sends a request for each vertex, and all of them are in one preview.
+#[test]
+fn flatten_and_crease_show_the_changed_form() {
+    let _guard = lock_gui_runtime();
+    let size = json!({ "sizeX": "4 cm", "sizeY": "3 cm", "sizeZ": "2 cm", "level": 2 });
+    let (mut rt, id) = runtime_with("freeformBox", &size);
+    let corners = [0, 1, 2, 6].map(|vertex| format!("freeform/{id}/vertex/{vertex}"));
+    for (tool, items) in [
+        ("Freeform.Crease", &[format!("freeform/{id}/edge/0")][..]),
+        ("Freeform.Flatten", &corners[..]),
+    ] {
+        rt.start_command(tool).unwrap();
+        select(&mut rt, items);
+        assert!(shows_preview(&rt), "{tool}: {}", rt.status_message());
+        rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+        frame(&mut rt);
+        assert!(!shows_preview(&rt), "{tool}");
+    }
+}
+
+/// The cage of the default box has 9 vertices in the top plane and 8 at the half height.
+#[test]
+fn flatten_parallel_to_a_plane_shows_the_changed_form() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_with("freeformBox", &json!({}));
+    flatten_parallel_to_xy(&mut rt, id, [4, 5, 6, 20]);
+    assert!(shows_preview(&rt), "{}", rt.status_message());
+}
+
+/// Two corners go to the vertices between them and the other corners, and the body has no shape.
+#[test]
+fn a_change_that_gives_no_body_has_no_preview() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_with("freeformBox", &json!({}));
+    let before = rt.current_scene.triangles.len();
+    flatten_parallel_to_xy(&mut rt, id, [0, 1, 15, 17]);
+    let message = rt.status_message();
+    assert!(message.contains("No preview"), "{message}");
+    assert_eq!(rt.current_scene.triangles.len(), before);
+}
+
+fn flatten_parallel_to_xy(rt: &mut Runtime, id: u64, vertices: [usize; 4]) {
+    let items = vertices.map(|vertex| format!("freeform/{id}/vertex/{vertex}"));
+    rt.start_command("Freeform.Flatten").unwrap();
+    select(rt, &items);
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "direction".into(),
+        value: PanelValue::Choice("Parallel Plane".into()),
+    });
+    frame(rt);
+    assert!(!shows_preview(rt), "no plane is selected");
+    select(rt, &["origin/plane/xy".into()]);
+}

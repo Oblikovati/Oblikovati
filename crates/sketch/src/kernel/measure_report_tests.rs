@@ -107,6 +107,10 @@ fn two_items_report_their_angle_and_their_distances() {
     has([Curve(STEEP), Curve(FAR)], &["Angle 45.00 deg"]);
     let circles = ["Center Distance 50.000 mm", "Minimum Distance 25.000 mm"];
     has([Curve(CIRCLE), Curve(SMALL)], &circles);
+    // The circle has its center at 100 mm and a radius of 20 mm (pattern-rectangular-11).
+    let center = ["Center Distance 100.000 mm", "Minimum Distance 80.000 mm"];
+    has([Curve(CIRCLE), Point(SketchEntityId(10))], &center);
+    has([Point(SketchEntityId(10)), Curve(CIRCLE)], &center);
     let above = [
         "Minimum Distance 30.000 mm",
         "Delta (0.000, 30.000, 0.000) mm",

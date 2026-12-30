@@ -8,5 +8,7 @@ pub mod steps;
 
 use oblikovati_bdd_core::{
     BddArea, KEYSYM_CONTROL_L, a11y, ascii_to_keysym, input, input_actions, input_platform,
-    input_windows, interpolate_drag_points, mm_point, wait, world, world_widgets,
+    mm_point, wait, world, world_widgets,
 };
+#[cfg(target_os = "linux")]
+use oblikovati_bdd_core::{input_windows, interpolate_drag_points};
