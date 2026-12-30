@@ -2,32 +2,22 @@
 //! The typed fields of a property panel: a value, a refused value, or the value of an empty field.
 
 use super::PropertyPanelEvent;
-use super::{diagnostics::error_text, parameter_menu::draw_parameter_menu};
+use super::{
+    diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
+};
 use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-thread_local! {
-    static PENDING_FOCUS: RefCell<Option<String>> = const { RefCell::new(None) };
-}
-
-pub(super) fn set_pending_focus(id: Option<String>) {
-    PENDING_FOCUS.with(|cell| *cell.borrow_mut() = id);
-}
-
-fn take_focus_for(id: &str) -> bool {
-    PENDING_FOCUS.with(|cell| {
-        let mut slot = cell.borrow_mut();
-        if slot.as_deref() == Some(id) {
-            *slot = None;
-            true
-        } else {
-            false
-        }
-    })
+/// What the panel adds to the fields of its tool in one frame.
+#[derive(Clone, Copy, Default)]
+pub(super) struct PanelHints<'a> {
+    /// The values that the user accepted before in this panel.
+    pub(super) recent: Option<&'a FieldValues>,
+    /// The field that gets the keyboard in this frame.
+    pub(super) focus: Option<&'a str>,
 }
 
 /// What the owner of the panel says about its fields.
@@ -38,6 +28,7 @@ pub(super) struct FieldStates<'a> {
     live: &'a BTreeMap<String, String>,
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
+    pub(super) hints: PanelHints<'a>,
 }
 
 impl<'a> FieldStates<'a> {
@@ -49,6 +40,7 @@ impl<'a> FieldStates<'a> {
             live: &spec.live_values,
             parameters: &spec.parameters,
             lists: &spec.list_fields,
+            hints: PanelHints::default(),
         }
     }
 
@@ -94,7 +86,7 @@ fn render_text_input(
     let live = fields.live.get(id).map_or("", String::as_str);
     let name = format!("{label}{}##txt-{id}", if required { " *" } else { "" });
     let enabled = !fields.disabled.contains(id);
-    if take_focus_for(id) {
+    if fields.hints.focus == Some(id) {
         ui.set_keyboard_focus_here();
     }
     if text_field(ui, (&name, label), live, value, enabled) {
@@ -213,7 +205,7 @@ fn render_quantity_input(
     }
     push_confirm(ui, events);
     if parameter_menu {
-        draw_parameter_menu(ui, (id, label, dimension), fields.parameters, events);
+        draw_parameter_menu(ui, (id, label, dimension), fields, events);
     }
 }
 

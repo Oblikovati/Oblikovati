@@ -7,8 +7,8 @@ use crate::{
     workspace::{Workspace, WorkspaceError},
 };
 use oblikovati_api::wire::{
-    METHOD_MODEL_STATES_GET_TABLE, METHOD_MODEL_STATES_SET_TABLE, ModelStateTableView,
-    SetModelStateTableArgs,
+    METHOD_MODEL_STATES_GET_TABLE, METHOD_MODEL_STATES_SET_TABLE, ModelStateTableResult,
+    ModelStateTableView, SetModelStateTableArgs,
 };
 use oblikovati_storage::DocumentFiles;
 use serde::{Serialize, de::DeserializeOwned};
@@ -39,7 +39,8 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         table: &SetModelStateTableArgs,
     ) -> Result<ModelStateTableView, WorkspaceError> {
-        self.model_state_request(METHOD_MODEL_STATES_SET_TABLE, table)
+        let reply = self.model_state_request(METHOD_MODEL_STATES_SET_TABLE, table);
+        reply.map(|reply: ModelStateTableResult| reply.table)
     }
 
     fn model_state_request<R: DeserializeOwned>(

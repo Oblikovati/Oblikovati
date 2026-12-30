@@ -109,6 +109,8 @@ pub struct GuiCommandState {
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Appearance Browser, the Appearance Editor, or its Texture Editor is open.
     pub appearance: Option<std::sync::Arc<crate::GuiAppearanceWindows>>,
+    /// The Material Editor is open.
+    pub material_editor: Option<std::sync::Arc<crate::GuiMaterialEditor>>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
     /// Relationship Conflict Analysis is open.
@@ -165,6 +167,10 @@ pub struct GuiCommandState {
     pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
     /// The text of a note or of a caption that the user edits.
     pub text_editor: Option<crate::GuiTextEditor>,
+    /// The table of the model states of the part in front, with the last check of an edited table.
+    pub model_state_table: Option<std::sync::Arc<crate::GuiModelStateTable>>,
+    /// The format of that text when it is a text of a sketch; a note has none.
+    pub sketch_text: Option<crate::GuiSketchTextControls>,
     /// The panel of a base view waits for the file of its model.
     pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,

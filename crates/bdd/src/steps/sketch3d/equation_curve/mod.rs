@@ -4,3 +4,5 @@
 mod body;
 mod selection;
 mod steps;
+
+pub(super) use body::pixel_of;

@@ -41,33 +41,6 @@ fn gallery_views_metric_grouped(world: &mut BddWorld) {
     ops::select_template_folder(world, "Metric");
 }
 
-#[when("I choose Extra large icons in the template display menu")]
-#[when("the user chooses Extra large icons in the template display menu")]
-fn gallery_views_choose_extra_large(world: &mut BddWorld) {
-    ops::choose_template_display(world, "Extra Large Icons");
-}
-
-#[then("the template gallery displays extra-large tiles")]
-fn gallery_views_extra_large_tiles(world: &mut BddWorld) {
-    expect::text_shown(world, &["Standard"]);
-}
-
-#[when("I choose Small icons in the template display menu")]
-#[when("the user chooses Small icons in the template display menu")]
-fn gallery_views_choose_small(world: &mut BddWorld) {
-    ops::choose_template_display(world, "Small Icons");
-}
-
-#[then("the template gallery displays small icons")]
-fn gallery_views_small_tiles(world: &mut BddWorld) {
-    expect::text_shown(world, &["Standard"]);
-}
-
-#[then("the template gallery displays medium-sized icons")]
-fn gallery_views_medium_sized(world: &mut BddWorld) {
-    expect::text_shown(world, &["Standard"]);
-}
-
 #[when("I double-click the standard metric part template")]
 #[when("the user double-clicks the standard metric part template")]
 fn gallery_views_double_click_part(world: &mut BddWorld) {

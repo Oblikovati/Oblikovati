@@ -6,7 +6,8 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
 use crate::declarative::accessible_values::{
-    ShownValue, record_menu, record_modal, record_tip, record_value, record_value_checked,
+    ShownValue, record_last_value, record_menu, record_modal, record_tip, record_value,
+    record_value_checked,
 };
 use crate::widget_abi::window_draw_clip;
 use imgui::{
@@ -113,6 +114,7 @@ impl AccessibleControls for Ui {
             flags: SelectableFlags::empty(),
             size: [0., 0.],
             role: Role::ListItem,
+            spoken: None,
         }
     }
 
@@ -395,9 +397,17 @@ pub(crate) struct ChoiceRow<'ui> {
     flags: SelectableFlags,
     size: [f32; 2],
     role: Role,
+    spoken: Option<[String; 2]>,
 }
 
 impl ChoiceRow<'_> {
+    /// The name and the value for a screen reader, when the text of the row alone has no meaning,
+    /// as in the cell of a table.
+    pub(crate) fn spoken(mut self, name: &str, value: &str) -> Self {
+        self.spoken = Some([name, value].map(str::to_owned));
+        self
+    }
+
     pub(crate) fn selected(mut self, selected: bool) -> Self {
         self.selected = Some(selected);
         self
@@ -430,6 +440,10 @@ impl ChoiceRow<'_> {
         let chosen = self.selected.unwrap_or(false);
         let clicked = row.selected(chosen).size(self.size).build();
         let enabled = !self.flags.contains(SelectableFlags::DISABLED);
+        if let Some([name, value]) = &self.spoken {
+            record_last_value(self.ui, self.role, name, value, enabled);
+            return clicked;
+        }
         record_last_item_checked(self.ui, self.role, &self.label, enabled, self.selected);
         clicked
     }

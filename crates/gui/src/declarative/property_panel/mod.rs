@@ -11,12 +11,15 @@ mod layout_norm;
 mod pages;
 mod parameter_menu;
 mod preset_row;
+mod recent_values;
+mod renderer;
 mod table;
 mod triggers;
 mod values;
 
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
+pub use renderer::PropertyPanelRenderer;
 
 use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -55,6 +58,10 @@ pub enum PropertyPanelEvent {
 }
 
 impl PropertyPanelEvent {
+    fn accepts(&self) -> bool {
+        matches!(self, Self::Ok | Self::Apply | Self::Confirm)
+    }
+
     fn changed(field: &str, value: PanelValue) -> Self {
         Self::FieldChanged {
             field_id: field.to_owned(),
@@ -65,43 +72,6 @@ impl PropertyPanelEvent {
 
 /// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
-
-/// Stateless ImGui renderer for any [`PropertyPanelSpec`].
-pub struct PropertyPanelRenderer;
-
-impl PropertyPanelRenderer {
-    /// Render the interior controls, diagnostics, and lifecycle actions of `spec`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_command_core::PropertyPanelSpec;
-    /// # use oblikovati_gui::{PropertyPanelEvent, PropertyPanelRenderer};
-    /// # fn render(ui: &imgui::Ui) {
-    /// let mut spec = PropertyPanelSpec::new("Part.Extrude", "Extrude");
-    /// let mut active_selector = None;
-    /// let mut events: Vec<PropertyPanelEvent> = Vec::new();
-    /// PropertyPanelRenderer::draw_spec(ui, &mut spec, &mut active_selector, None, &mut events);
-    /// # }
-    /// ```
-    pub fn draw_spec(
-        ui: &Ui,
-        spec: &mut PropertyPanelSpec,
-        active_selector: &mut Option<String>,
-        custom_drawer: Option<CustomViewDrawer<'_>>,
-        events: &mut Vec<PropertyPanelEvent>,
-    ) {
-        let diagnostics = spec.validate();
-        let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
-        let footer = diagnostics::footer_height(ui, &faults);
-        crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
-            pages::draw_sections(ui, spec, active_selector, custom_drawer, events);
-            diagnostics::draw_diagnostics(ui, &hints);
-        });
-        diagnostics::draw_diagnostics(ui, &faults);
-        ui.separator();
-        controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
-    }
-}
 
 /// The distance of a new panel from the corner of the document area.
 const DOCUMENT_MARGIN: f32 = 8.0;
@@ -123,8 +93,12 @@ pub struct GenericPropertyPanel {
     toolbar_options: [bool; 2],
     /// When true, Enter applies a field edit without emitting `Confirm` to finish the command.
     disable_single_enter: bool,
+    /// The values that the user accepted before, for the menus of the fields.
+    recent: recent_values::RecentValues,
     /// Whether an inline table text cell was actively being edited in the last rendered frame.
     table_cell_active: bool,
+    /// The field that gets the keyboard in the next frame.
+    pending_focus: Option<String>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -474,17 +448,23 @@ impl GenericPropertyPanel {
         };
         table::reset_frame_cell_active();
         let sel = &mut self.active_selector;
-        PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
+        let focus = self.pending_focus.take();
+        let hints = inputs::PanelHints {
+            recent: self.recent.of(spec),
+            focus: focus.as_deref(),
+        };
+        renderer::draw_with_hints(ui, spec, sel, (custom_drawer, hints), events);
+        self.table_cell_active |= table::frame_cell_active();
+        self.finish_events(events);
+    }
+
+    fn finish_events(&mut self, events: &mut Vec<PropertyPanelEvent>) {
         if self.disable_single_enter {
             events.retain(|event| *event != PropertyPanelEvent::Confirm);
         }
-        inputs::set_pending_focus(None);
-        self.sync_table_cell_active(ui);
-    }
-
-    fn sync_table_cell_active(&mut self, _ui: &Ui) {
-        if table::frame_cell_active() {
-            self.table_cell_active = true;
+        let is_accepted = events.iter().any(PropertyPanelEvent::accepts);
+        if let Some(spec) = self.spec.as_ref().filter(|_| is_accepted) {
+            self.recent.keep(spec);
         }
     }
 }

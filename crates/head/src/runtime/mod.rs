@@ -278,6 +278,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn prepare_frame_inputs(&mut self) -> Result<Vec<oblikovati_gui::GuiInputEvent>, String> {
         let raw_events = events::take_frame_events(&mut self.frame.pending_events);
+        let raw_events = self.take_sketch_text_presses(raw_events);
         let gui_events = self.route_viewport_events(&raw_events);
         self.sync_panel_visibility_from_repl();
         self.note_option_input(&raw_events);
@@ -322,6 +323,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn refresh_shell_views(&mut self) {
         self.refresh_document_projection();
         self.refresh_appearance_windows();
+        self.refresh_material_editor();
         self.refresh_template_catalog();
         self.refresh_shown_sheets();
         self.refresh_theme();

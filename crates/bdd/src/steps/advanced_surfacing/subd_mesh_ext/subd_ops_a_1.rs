@@ -1,88 +1,177 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_a_1) (#4304).
+//! Alignment, bevel, cage visibility and check of a subdivision body. The application has the
+//! alignment only, with the name Match Edge (#4304, review of #4453).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_features_healthy_min, assert_freeform_cage_min_faces,
+use super::{
+    cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of},
+    meshes::{distance_to, triangles_of},
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
-};
-use crate::steps::expect;
 use crate::{
-    a11y::find_widget_by_name, steps::sketch3d::shared_live::viewport_offset, world::BddWorld,
+    a11y::find_widget_by_name,
+    steps::{
+        advanced_surfacing::{
+            audit::{
+                collections::add_level_patch,
+                notes::{recall, remember},
+            },
+            edit_panel::set_open_choice,
+            eval::blackbox::click_ui,
+            geometry_probe::{Point3, distance, edge_samples},
+            shared::{click_ui_widget, create_cv_curve},
+            tool_picks::{accept, begin, pick_at, pick_edge_near},
+            tool_windows::fill_field,
+        },
+        expect,
+        sketch3d::shared_live::viewport_offset,
+    },
+    world::BddWorld,
 };
 use cucumber::{given, then, when};
 
+const ALIGN_TO_CURVE: &str = "Subdiv Align to Curve";
+const ALIGN_TO_SURFACE: &str = "Freeform.MatchEdge";
+const BEVEL: &str = "Subdiv Bevel";
+const CHECK: &str = "Subdiv Check Model";
+const CURVE: &str = "TargetCurve";
+const PATCH: &str = "TargetPatch";
+/// The middle of the side of the sheet that a tool aligns. The sheet goes from -5 to 5 cm.
+const SIDE: Point3 = [5.0, 0.0, 0.0];
+
+/// A sheet of 4 x 4 faces has five CVs along each side. The curve is an arch beside one side.
 #[given(
     regex = r"^(?:a subdivision body and a free curve near one of its edge loops|a row of 5 cage CVs and a target curve)$"
 )]
 fn given_subd_and_target_curve(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_sheet(world, BODY, 4);
+    let arch = [
+        [6.0, -5.0, 0.0],
+        [6.5, -2.0, 0.6],
+        [6.5, 2.0, 0.6],
+        [6.0, 5.0, 0.0],
+    ];
+    create_cv_curve(world, CURVE, &arch);
 }
 
 #[when(regex = r"^I align (?:the edge loop's CVs to the curve|with Limit Surface)$")]
 fn when_align_subd_to_curve(world: &mut BddWorld) {
-    ensure_surface_patch(world, "SurfacingAction");
+    begin(world, ALIGN_TO_CURVE);
+    pick_edge_near(world, "Edges", SIDE);
+    pick_edge_near(world, "Curve", [6.5, 0.0, 0.5]);
+    accept(world);
 }
 
 #[then("the body's limit surface edge follows the curve")]
+#[then("the limit points of that row lie on the curve within 0.01 mm")]
 fn then_limit_edge_follows_curve(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    assert_limit_at(world, &edge_samples(world, CURVE, 0, 9));
 }
 
-#[then("the limit points of that row lie on the curve within 0.01 mm")]
-fn then_limit_points_within_0_01(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+/// The limit surface goes through `places`.
+fn assert_limit_at(world: &BddWorld, places: &[Point3]) {
+    let limit = triangles_of(world, BODY);
+    for at in places {
+        let gap = distance_to(&limit, *at);
+        assert!(gap <= 1e-3, "the limit surface is {gap} cm from {at:?}");
+    }
+}
+
+/// The patch is level, and it starts 5 mm to the side of the sheet and 3 mm above it.
+fn add_target_patch(world: &mut BddWorld) {
+    add_sheet(world, BODY, 4);
+    add_level_patch(world, PATCH, [[5.5, 15.5], [-5.0, 5.0]], 0.3);
+}
+
+fn match_edge(world: &mut BddWorld, continuity: &str) {
+    begin(world, ALIGN_TO_SURFACE);
+    pick_edge_near(world, "Freeform Edge", SIDE);
+    pick_edge_near(world, "Target", [5.5, 0.0, 0.3]);
+    set_open_choice(world, "Continuity", continuity);
+    accept(world);
 }
 
 #[given("a subdivision body next to a NURBS patch")]
 fn given_subd_next_to_nurbs_patch(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_target_patch(world);
 }
 
 #[when("I align the body's border edges to the patch edge with tangency")]
 fn when_align_border_to_patch_tangency(world: &mut BddWorld) {
-    ensure_surface_patch(world, "SurfacingAction");
+    match_edge(world, "Tangent");
 }
 
+/// The patch is level, thus the cage row beside the border has the height of the patch.
 #[then("the body's limit surface meets the patch edge tangentially")]
 fn then_limit_meets_patch_tangentially(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    assert_limit_at(world, &[-4.0, 0.0, 4.0].map(|y| [5.5, y, 0.3]));
+    let row = rows_from_side(&cage_of(world, BODY)).swap_remove(1);
+    let is_level = row.iter().all(|at| (at[2] - 0.3).abs() < 1e-3);
+    assert!(
+        is_level,
+        "expected the second row at z = 0.3 cm, got {row:?}"
+    );
+}
+
+/// The CV rows of a sheet of 4 x 4 faces, the row with the largest X first.
+fn rows_from_side(cage: &Cage) -> Vec<Vec<Point3>> {
+    let mut vertices = cage.vertices.clone();
+    vertices.sort_by(|a, b| b[0].total_cmp(&a[0]));
+    vertices.chunks(5).map(<[Point3]>::to_vec).collect()
 }
 
 #[given("a border row aligned to a surface with Cubic continuity")]
 fn given_border_row_cubic_continuity(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_target_patch(world);
+    let before = rows_from_side(&cage_of(world, BODY)).concat().concat();
+    remember(world, "cage-rows", &before);
+    match_edge(world, "Cubic");
 }
 
 #[then("the first two interior rows have moved")]
 fn then_first_two_interior_rows_moved(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    let before = recall(world, "cage-rows");
+    let (before, _) = before.as_chunks::<3>();
+    let after = rows_from_side(&cage_of(world, BODY)).concat();
+    let moved = |row: usize| (5 * row..5 * row + 5).any(|i| distance(before[i], after[i]) > 1e-4);
+    assert_eq!([1, 2].map(moved), [true, true], "interior rows that moved");
 }
 
 #[given("a subdivision cube")]
 fn given_subd_cube(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_cube_cage(world, BODY);
+}
+
+/// The edge of the cube at the top, on the side with the largest X.
+fn top_edge(cage: &Cage) -> Point3 {
+    cage.middle(cage.edge_near([50.0, 0.0, 50.0]))
 }
 
 #[when("I bevel one edge with an offset of 2 mm")]
 fn when_bevel_edge_2mm(world: &mut BddWorld) {
-    ensure_surface_patch(world, "SurfacingAction");
+    let edge = top_edge(&cage_of(world, BODY));
+    remember(world, "bevel-edge", &edge);
+    begin(world, BEVEL);
+    pick_edge_near(world, "Edges", edge);
+    fill_field(world, "Offset", "2 mm");
+    accept(world);
 }
 
 #[then("two new edge loops lie 2 mm either side of the edge and the edge looks tighter")]
 fn then_bevel_two_loops(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 6);
-    assert_bodies_finite(world, 1);
+    let edge = recall(world, "bevel-edge");
+    let cage = cage_of(world, BODY);
+    for at in [[edge[0] - 0.2, 0.0, edge[2]], [edge[0], 0.0, edge[2] - 0.2]] {
+        let near = cage.middle(cage.edge_near(at));
+        assert!(
+            distance(near, at) < 1e-3,
+            "expected an edge at {at:?} cm, got {near:?}"
+        );
+    }
 }
 
 #[given("Segments is 1")]
 fn given_segments_is_1(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    begin(world, BEVEL);
+    fill_field(world, "Segments", "1");
 }
 
 #[then("Crown is disabled")]
@@ -92,18 +181,7 @@ fn then_crown_disabled(world: &mut BddWorld) {
 
 #[given("a subdivision body with its cage displayed")]
 fn given_subd_cage_displayed(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
-}
-
-#[when("I hide the selected cage faces")]
-fn when_hide_selected_cage_faces(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("those cage elements are hidden and the limit surface is unchanged")]
-fn then_cage_hidden_limit_unchanged(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    add_cube_cage(world, BODY);
 }
 
 /// Accessible labels a real cage-visibility control would expose in the live UI.
@@ -111,7 +189,7 @@ const HIDE_CAGE_LABELS: &[&str] = &["Hide Cage", "Toggle Cage", "Cage Display"];
 
 #[given("a body with a hidden cage")]
 fn given_body_hidden_cage(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_cube_cage(world, BODY);
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let label = HIDE_CAGE_LABELS
         .iter()
@@ -156,23 +234,30 @@ fn then_no_cvs_picked(world: &mut BddWorld) {
     );
 }
 
+/// Five faces around one vertex, and one of the five has three corners.
 #[given("a subdivision body containing a five-valent vertex and a triangle")]
 fn given_subd_with_star_and_tri(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_cube_cage(world, BODY);
+    begin(world, "Subdiv Cut");
+    let top = top_edge(&cage_of(world, BODY));
+    pick_edge_near(world, "Cut Points", top);
+    pick_at(world, "Cut Points", [top[0] - 10.0, 5.0, top[2]]);
+    accept(world);
 }
 
 #[given("Star Points is ticked")]
 fn given_star_points_ticked(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    begin(world, CHECK);
+    click_ui_widget(world, "Star Points");
+    expect::widget_checked(world, &["Star Points"], true);
 }
 
 #[when("I run Subdiv Check Model")]
 fn when_run_subdiv_check_model(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
+    click_ui_widget(world, "Check");
 }
 
 #[then("the five-valent vertex and the triangle are highlighted")]
 fn then_star_and_tri_highlighted(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    expect::text_shown(world, &["Star Points: 1", "Triangles: 1"]);
 }

@@ -13,7 +13,10 @@ mod curvature_settings;
 mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
+pub(in crate::runtime) mod feature_dimensions;
+pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
+pub(in crate::runtime) mod model_state_table;
 mod panels;
 pub(super) mod parameters;
 mod part_analysis;
@@ -29,6 +32,7 @@ mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;
 pub(in crate::runtime) mod sketch_spline_menu;
+pub(in crate::runtime) mod sketch_text;
 pub(in crate::runtime) mod spatial_delete;
 pub(in crate::runtime) mod spatial_edit;
 mod spatial_mark_menu;
@@ -170,6 +174,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.require_active(*drawing)?;
                 self.frame.sheet_tool.point_at(*at);
                 Ok(())
+            }
+            GuiShellAction::Material(request) => self.material_action(request),
+            GuiShellAction::OpenProject(file) => self.open_project(file),
+            GuiShellAction::ModelStateTable { document, request } => {
+                self.model_state_table_action(*document, request)
             }
             _ => self.run_file_action(action),
         }

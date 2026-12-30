@@ -30,6 +30,11 @@ impl Picture {
         Self { pixels }
     }
 
+    /// The picture that an area of the screen shows now; example: `Picture::of(world, place)`.
+    pub(in crate::steps::shell) fn of(world: &mut BddWorld, place: [i16; 4]) -> Self {
+        Self::new(pictures_at(world, &[place], SIDE).remove(0))
+    }
+
     pub(super) fn at(&self, column: usize, row: usize) -> [f64; 3] {
         self.pixels[row * SIDE + column]
     }
@@ -57,7 +62,7 @@ impl Picture {
         sum / count
     }
 
-    pub(super) fn difference(&self, other: &Self) -> f64 {
+    pub(in crate::steps::shell) fn difference(&self, other: &Self) -> f64 {
         let pairs = self.pixels.iter().zip(&other.pixels);
         let apart = pairs.map(|(a, b)| distance(*a, *b)).sum::<f64>();
         apart / self.pixels.len() as f64
@@ -140,7 +145,7 @@ pub(super) fn now(world: &mut BddWorld, name: &str) -> Picture {
     let node = shown.iter().find(|node| node.name == name);
     let node = node.unwrap_or_else(|| panic!("picture {name:?}: expected it on the screen"));
     let place = node.bounds.expect("a picture on the screen has an area");
-    Picture::new(pictures_at(world, &[place], SIDE).remove(0))
+    Picture::of(world, place)
 }
 
 pub(super) fn before(world: &BddWorld, name: &str) -> Picture {

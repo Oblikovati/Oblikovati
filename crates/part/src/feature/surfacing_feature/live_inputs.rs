@@ -10,7 +10,9 @@ use super::{
 use crate::{
     feature::{
         FeatureId,
-        non_parametric_base::{BrepBodyModel, BrepFaceModel, BsplineCurveModel},
+        non_parametric_base::{
+            BrepBodyModel, BrepFaceModel, BrepLoopModel, BsplineCurve2dModel, BsplineCurveModel,
+        },
         part::PartFeatureDefinition,
     },
     history::DocumentEditHistory,
@@ -81,14 +83,20 @@ fn use_unit_parameters(face: &mut BrepFaceModel) {
     };
     let along = unit_scale(&mut surface.knots_u, surface.degree_u);
     let across = unit_scale(&mut surface.knots_v, surface.degree_v);
-    let loops = face.loops.iter_mut().flat_map(|trim| &mut trim.uses);
-    let trims = loops.filter_map(|side| side.pcurve.as_mut());
+    // Untrim gives an earlier boundary back, thus the earlier boundaries change with the face.
+    let earlier = face.trim_stages.iter_mut().map(|stage| &mut stage.loops);
+    let loops = std::iter::once(&mut face.loops).chain(earlier).flatten();
+    let trims = loops.flat_map(boundary_curves);
     for curve in trims.chain(&mut face.curves_on_surface) {
         for pole in &mut curve.poles {
             pole.x = (pole.x - along.0) / along.1;
             pole.y = (pole.y - across.0) / across.1;
         }
     }
+}
+
+fn boundary_curves(trim: &mut BrepLoopModel) -> impl Iterator<Item = &mut BsplineCurve2dModel> {
+    trim.uses.iter_mut().filter_map(|side| side.pcurve.as_mut())
 }
 
 /// Move the valid domain of `knots` to [0, 1], and give the old start and length.

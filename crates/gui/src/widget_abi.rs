@@ -31,7 +31,7 @@ pub(crate) use scalars::{
 #[path = "widget_window_abi.rs"]
 mod window;
 pub(crate) use window::{
-    input_waits, next_window_position, window_geometry, window_position,
+    ModalVeil, input_waits, next_window_position, window_geometry, window_position,
     window_position_with_pivot, window_size,
 };
 #[path = "widget_control_abi.rs"]
@@ -366,7 +366,7 @@ pub(crate) fn turned(_: &Ui, pivot: [f32; 2], clockwise_deg: f32, draw: impl FnO
 }
 fn draw_literal_text(_: &Ui, position: [f32; 2], color: [f32; 4], text: &str, background: bool) {
     let color: ImColor32 = color.into();
-    // The byte slice outlives AddText, which copies its glyph vertices into the current draw list.
+    // SAFETY: the byte slice outlives AddText, which copies its glyphs into the current draw list.
     unsafe {
         oblikovati_gui_literal_text(
             text.as_ptr(),
@@ -391,7 +391,7 @@ pub(crate) fn dummy(_: &Ui, size: [f32; 2]) {
 
 /// Keep a floating dialog inside the current content viewport while preserving valid user placement.
 pub(crate) fn window_is_docked(_: &Ui) -> bool {
-    // The Ui borrow keeps the active Dear ImGui window available.
+    // SAFETY: the Ui borrow keeps the active Dear ImGui window available.
     unsafe { oblikovati_gui_window_is_docked() }
 }
 
@@ -462,7 +462,7 @@ pub(crate) fn icon_button(ui: &Ui, label: &str, presentation: IconButtonPresenta
 /// Example: `let [_, top, _, bottom] = window_draw_clip(ui)` gives the visible rows of a list.
 pub(crate) fn window_draw_clip(_ui: &Ui) -> [f32; 4] {
     let [mut minimum, mut maximum] = [imgui::sys::ImVec2 { x: 0., y: 0. }; 2];
-    // The current window and its draw list remain live for the enclosing ImGui frame.
+    // SAFETY: the current window and its draw list remain live for the enclosing ImGui frame.
     unsafe {
         let list = imgui::sys::igGetWindowDrawList();
         imgui::sys::ImDrawList_GetClipRectMin(&mut minimum, list);

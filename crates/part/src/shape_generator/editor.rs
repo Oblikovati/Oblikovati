@@ -116,7 +116,7 @@ fn member_controls(s: &ShapeGeneratorSettings) -> [PanelControlSpec; 3] {
     let res = s.mesh_resolution_percent;
     [
         toggle(FIELD_MIN_MEMBER_ON, "Minimum Member Size", on),
-        num_input(FIELD_MIN_MEMBER_MM, "Member Size (mm)", mm),
+        text_input(FIELD_MIN_MEMBER_MM, "Member Size", &format_size(mm), false),
         num_input(FIELD_MESH_RES, "Mesh Resolution (%)", res),
     ]
 }
@@ -144,9 +144,17 @@ impl DocumentEditor for ShapeGeneratorEditor {
         let mut spec = PropertyPanelSpec::new(COMMAND, Self::NAME);
         spec.actions.can_apply = false;
         spec.sections = vec![self.study_section(), self.mesh_section()];
+        let settings = &self.study.settings;
+        let by_percent = settings.target_mode == MassTargetMode::ReduceByPercent;
+        spec.set_enabled(FIELD_REDUCTION, by_percent);
+        spec.set_enabled(FIELD_TARGET_MASS, !by_percent);
+        spec.set_enabled(FIELD_MIN_MEMBER_MM, settings.minimum_member_size_enabled);
         if let Err(reason) = validate_study_inputs(&self.study) {
-            spec.diagnostics
-                .push(Diagnostic::new(Severity::Error, "P008", reason));
+            let reason = Diagnostic::new(Severity::Error, "P008", reason);
+            match settings.minimum_member_size_invalid() {
+                true => spec.refuse_field(FIELD_MIN_MEMBER_MM, reason),
+                false => spec.diagnostics.push(reason),
+            }
         }
         spec
     }
@@ -210,6 +218,21 @@ fn format_number(value: f64) -> String {
         .trim_end_matches('0')
         .trim_end_matches('.')
         .to_owned()
+}
+
+fn format_size(millimetres: f64) -> String {
+    format!("{} mm", format_number(millimetres))
+}
+
+fn parse_size(value: &PanelValue) -> Result<f64, String> {
+    let bare = match value {
+        PanelValue::Text(text) => {
+            let text = text.trim();
+            PanelValue::Text(text.strip_suffix("mm").unwrap_or(text).to_owned())
+        }
+        other => other.clone(),
+    };
+    parse_number(FIELD_MIN_MEMBER_MM, &bare)
 }
 
 fn parse_number(field: &str, value: &PanelValue) -> Result<f64, String> {
@@ -281,20 +304,30 @@ fn apply_numeric_field(
     field: &str,
     value: &PanelValue,
 ) -> Result<(), String> {
-    let number = parse_number(field, value)?;
-    let (s, m) = (&mut study.settings, &mut study.mesh_settings);
-    match field {
-        FIELD_REDUCTION => s.target_reduction_percent = number,
-        FIELD_TARGET_MASS => s.target_mass_kg = number,
-        FIELD_MIN_MEMBER_MM => s.minimum_member_size_mm = number,
-        FIELD_MESH_RES => s.mesh_resolution_percent = number,
-        FIELD_AVG_ELEM => m.average_element_size = number,
-        FIELD_MIN_ELEM => m.minimum_element_size = number,
-        FIELD_GRADING => m.grading_factor = number,
-        FIELD_TURN_ANGLE => m.maximum_turn_angle_deg = number,
-        _ => return Err(format!("field {field:?}: unknown Shape Generator field")),
-    }
+    let number = match field {
+        FIELD_MIN_MEMBER_MM => parse_size(value)?,
+        _ => parse_number(field, value)?,
+    };
+    *numeric_field(study, field)? = number;
     Ok(())
+}
+
+fn numeric_field<'a>(
+    study: &'a mut ShapeGeneratorStudy,
+    field: &str,
+) -> Result<&'a mut f64, String> {
+    let (s, m) = (&mut study.settings, &mut study.mesh_settings);
+    Ok(match field {
+        FIELD_REDUCTION => &mut s.target_reduction_percent,
+        FIELD_TARGET_MASS => &mut s.target_mass_kg,
+        FIELD_MIN_MEMBER_MM => &mut s.minimum_member_size_mm,
+        FIELD_MESH_RES => &mut s.mesh_resolution_percent,
+        FIELD_AVG_ELEM => &mut m.average_element_size,
+        FIELD_MIN_ELEM => &mut m.minimum_element_size,
+        FIELD_GRADING => &mut m.grading_factor,
+        FIELD_TURN_ANGLE => &mut m.maximum_turn_angle_deg,
+        _ => return Err(format!("field {field:?}: unknown Shape Generator field")),
+    })
 }
 
 fn validate_study_inputs(study: &ShapeGeneratorStudy) -> Result<(), String> {
@@ -331,7 +364,10 @@ fn settings_values(name: &str, s: &ShapeGeneratorSettings) -> EditorValues {
         (FIELD_REDUCTION, num(s.target_reduction_percent)),
         (FIELD_TARGET_MASS, num(s.target_mass_kg)),
         (FIELD_MIN_MEMBER_ON, min_on),
-        (FIELD_MIN_MEMBER_MM, num(s.minimum_member_size_mm)),
+        (
+            FIELD_MIN_MEMBER_MM,
+            PanelValue::Text(format_size(s.minimum_member_size_mm)),
+        ),
         (FIELD_MESH_RES, num(s.mesh_resolution_percent)),
     ];
     pairs.into_iter().map(|(k, v)| (k.to_owned(), v)).collect()

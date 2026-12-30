@@ -1,43 +1,87 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Black-box Cucumber steps for SubD/mesh extended surfacing (subd_ops_c) (#4304).
+//! Thickness, welds, hole fill, and edge loops of subdivision bodies. The application has Thicken,
+//! Merge Edges, Insert Edge and Uncrease (#4304, review of #4453).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
-    assert_freeform_cage_min_faces,
+use super::{
+    cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of, cages, move_vertices},
+    meshes::{borders, distance_to, triangles_of},
+    subd_ops_a_2::{assert_edge_smooth, pick_crease_edge},
 };
-use crate::steps::advanced_surfacing::domain_checks::latest_freeform_cage_faces;
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_subd_body, ensure_surface_patch, rebuild_live_document,
+use crate::{
+    steps::{
+        advanced_surfacing::{
+            assertions::{assert_bodies_finite, assert_body_topology_min},
+            audit::notes::{recall, remember},
+            domain_checks::latest_freeform_cage_faces,
+            edit_panel::set_open_choice,
+            geometry_probe::Point3,
+            shared::{add_named_feature, click_ui_widget},
+            tool_picks::{accept, begin, pick_at, pick_edge_near},
+            tool_windows::fill_field,
+        },
+        expect,
+    },
+    world::BddWorld,
 };
-use crate::steps::expect;
-use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use serde_json::json;
+
+const THICKEN: &str = "Freeform.Thicken";
+const TO_MESH: &str = "Subdiv to Mesh";
+const UNCREASE: &str = "Freeform.Uncrease";
+const UNWELD: &str = "Subdiv Unweld Edges";
+const WELD: &str = "Freeform.MergeEdges";
+const FILL_HOLE: &str = "Subdiv Fill Hole";
+const INSERT_EDGE: &str = "Freeform.InsertEdge";
+const SECOND: &str = "SecondSubD";
 
 #[given(regex = r"^an open (?:subdivision panel|sheet)$")]
 fn given_open_subd_panel(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_sheet(world, BODY, 2);
+}
+
+fn thicken(world: &mut BddWorld, thickness: &str) {
+    begin(world, THICKEN);
+    pick_at(world, "Body", [1.0, 1.0, 0.0]);
+    set_open_choice(world, "Type", "Sharp");
+    fill_field(world, "Thickness", thickness);
+    accept(world);
 }
 
 #[when("I thicken it by 3 mm")]
 fn when_thicken_3mm(world: &mut BddWorld) {
-    ensure_subd_body(world, "ThickenedSubD");
+    thicken(world, "3 mm");
+}
+
+/// Lowest and highest Z in cm of all cages.
+fn heights(world: &BddWorld) -> [f64; 2] {
+    let vertices = cages(world).into_iter().flat_map(|cage| cage.vertices);
+    let wider = |[low, high]: [f64; 2], at: Point3| [low.min(at[2]), high.max(at[2])];
+    vertices.fold([f64::MAX, f64::MIN], wider)
 }
 
 #[then("a closed body 3 mm thick is created")]
 fn then_closed_body_3mm(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 6);
-    assert_bodies_finite(world, 1);
+    let [low, high] = heights(world);
+    assert!(
+        (high - low - 0.3).abs() < 1e-6,
+        "expected 0.3 cm, got {low} to {high}"
+    );
+    let is_closed = cages(world).iter().any(|cage| cage.borders().is_empty());
+    assert!(is_closed, "expected a cage without a border");
 }
 
 #[when("I thicken by -2 mm")]
 fn when_thicken_neg_2mm(world: &mut BddWorld) {
-    ensure_subd_body(world, "ThickenedNegSubD");
+    thicken(world, "-2 mm");
 }
 
+/// The normal of the sheet is +Z, thus the new shell is below it.
 #[then("the new shell lies on the opposite side of the normal")]
 fn then_shell_on_opposite_side(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    let [low, high] = heights(world);
+    let fits = (low + 0.2).abs() < 1e-6 && high.abs() < 1e-6;
+    assert!(fits, "expected -0.2 to 0 cm, got {low} to {high}");
 }
 
 #[then("a mesh approximating the limit surface is created")]
@@ -48,12 +92,16 @@ fn then_subd_mesh_created(world: &mut BddWorld) {
 
 #[given("a large subdivision body")]
 fn given_large_subd_body(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    let args = json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm", "level": 4 });
+    add_named_feature(world, "freeformBox", args, BODY);
 }
 
 #[when("I convert at level 6")]
 fn when_convert_at_level_6(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    begin(world, TO_MESH);
+    pick_at(world, "Body", [1.0, 1.0, 5.0]);
+    fill_field(world, "Level", "6");
+    click_ui_widget(world, "OK");
 }
 
 /// Each level divides a four-sided face into four, and a mesh has two triangles for each of them.
@@ -67,142 +115,247 @@ fn then_confirm_triangle_count(world: &mut BddWorld) {
 
 #[given("an uncreased edge")]
 fn given_uncreased_edge(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_cube_cage(world, BODY);
 }
 
 #[when("I uncrease it")]
 fn when_uncrease_edge(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
+    pick_crease_edge(world, UNCREASE, "Creased Edges");
+    accept(world);
 }
 
 #[then("the limit surface is smooth across the edge again")]
 fn then_limit_smooth_again(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    assert_edge_smooth(world);
 }
 
 #[then("nothing changes and it is counted as skipped")]
 fn then_uncrease_skipped(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    assert_edge_smooth(world);
+    expect::status(world, &["1", "skipped"]);
 }
 
+fn unweld(world: &mut BddWorld, edges: &[Point3]) {
+    begin(world, UNWELD);
+    for at in edges {
+        pick_edge_near(world, "Edges", *at);
+    }
+    accept(world);
+}
+
+/// Middles of the edges at y = 0 of a sheet of 4 x 4 faces.
+const LINE: [Point3; 4] = [
+    [-3.75, 0.0, 0.0],
+    [-1.25, 0.0, 0.0],
+    [1.25, 0.0, 0.0],
+    [3.75, 0.0, 0.0],
+];
+
 #[given("a subdivision body with an edge loop selected")]
-fn given_subd_edge_loop_selected(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+#[given("an open chain of 3 interior edges")]
+fn given_subd_with_interior_edges(world: &mut BddWorld) {
+    add_sheet(world, BODY, 4);
 }
 
 #[when("I unweld along the loop")]
 fn when_unweld_along_loop(world: &mut BddWorld) {
-    ensure_subd_body(world, "UnweldedPart2");
+    unweld(world, &LINE);
+}
+
+fn parts(world: &BddWorld) -> usize {
+    cages(world).iter().map(Cage::parts).sum()
 }
 
 #[then("the body is split into two open parts along the loop")]
 fn then_split_into_two_open_parts(world: &mut BddWorld) {
-    assert_bodies_finite(world, 2);
-}
-
-#[given("an open chain of 3 interior edges")]
-fn given_open_chain_3_edges(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    assert_eq!(parts(world), 2, "parts of the body");
 }
 
 #[when("I unweld it")]
 fn when_unweld_open_chain(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    unweld(world, &LINE[..3]);
 }
 
+/// A sheet of 4 x 4 faces has 16 border edges, and each edge of the slit adds two.
 #[then("the body stays one piece with a slit border")]
 fn then_body_stays_one_piece_slit(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    assert_eq!(parts(world), 1, "parts of the body");
+    assert_eq!(cage_of(world, BODY).borders().len(), 22, "border edges");
+}
+
+/// Two sheets with `gap` cm between the side of the first and the side of the second.
+fn add_two_sheets(world: &mut BddWorld, gap: f64) {
+    for name in [BODY, SECOND] {
+        add_sheet(world, name, 1);
+    }
+    let all: Vec<usize> = (0..cage_of(world, SECOND).vertices.len()).collect();
+    move_vertices(world, SECOND, &all, [10.0 + gap, 0.0, 0.0]);
+}
+
+fn merge_sides(world: &mut BddWorld, gap: f64, mode: &str) {
+    begin(world, WELD);
+    pick_edge_near(world, "Set 1", [5.0, 0.0, 0.0]);
+    pick_edge_near(world, "Set 2", [5.0 + gap, 0.0, 0.0]);
+    click_ui_widget(world, mode);
+    accept(world);
 }
 
 #[given("two subdivision bodies whose border edges nearly coincide")]
 fn given_two_subd_nearly_coincide(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_two_sheets(world, 0.01);
 }
 
 #[when("I weld one border edge to the other")]
 fn when_weld_border_to_other(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    merge_sides(world, 0.01, "To Edge");
 }
 
 #[then("the edges merge and the bodies become one")]
 fn then_edges_merge_one_body(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let all = cages(world);
+    assert_eq!(all.len(), 1, "freeform bodies");
+    assert_eq!(
+        (all[0].faces.len(), all[0].vertices.len()),
+        (2, 6),
+        "faces and vertices"
+    );
 }
 
 #[given("two border edges 2 mm apart")]
 fn given_two_border_edges_2mm_apart(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_two_sheets(world, 0.2);
 }
 
 #[when("I weld To Midpoint")]
 fn when_weld_to_midpoint(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    merge_sides(world, 0.2, "To Middle");
 }
 
+/// The first edge was at x = 5 cm, and the second one was at x = 5.2 cm.
 #[then("the merged edge lies 1 mm from each original")]
 fn then_merged_edge_1mm_from_each(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    then_edges_merge_one_body(world);
+    let cage = cages(world).remove(0);
+    for y in [-5.0, 5.0] {
+        assert!(
+            cage.has_vertex_at([5.1, y, 0.0]),
+            "expected x = 5.1 cm in {cage:?}"
+        );
+    }
+}
+
+/// Make a hole: delete the cage faces at these places.
+fn delete_faces(world: &mut BddWorld, faces: &[Point3]) {
+    begin(world, "Subdiv Delete");
+    for at in faces {
+        pick_at(world, "Faces", *at);
+    }
+    accept(world);
 }
 
 #[given("a subdivision body with a four-sided hole")]
 fn given_subd_four_sided_hole(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_sheet(world, BODY, 3);
+    delete_faces(world, &[[0.0; 3]]);
 }
 
+/// Only the outer border stays.
 #[then("the hole is closed by new faces")]
 fn then_subd_hole_closed(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    let loops = borders(&triangles_of(world, BODY));
+    assert_eq!(loops.len(), 1, "borders of the body");
+    assert!(
+        distance_to(&triangles_of(world, BODY), [0.0; 3]) < 1e-2,
+        "expected a face at 0"
+    );
 }
 
+/// Fill the hole at the middle of the sheet.
+///
+/// # Example
+/// `fill_cage_hole(world);`
+pub(crate) fn fill_cage_hole(world: &mut BddWorld) {
+    begin(world, FILL_HOLE);
+    pick_edge_near(world, "Edges", [0.0, 5.0 / 3.0, 0.0]);
+    accept(world);
+}
+
+/// Two faces side by side have six edges around them.
 #[given("a six-sided hole")]
 fn given_six_sided_hole(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    add_sheet(world, BODY, 4);
+    delete_faces(world, &[[-1.25, 1.25, 0.0], [1.25, 1.25, 0.0]]);
 }
 
 #[when("I fill with Single Face")]
 fn when_fill_single_face(world: &mut BddWorld) {
-    ensure_subd_body(world, "FilledHexFace");
+    begin(world, FILL_HOLE);
+    pick_edge_near(world, "Edges", [-1.25, 2.5, 0.0]);
+    click_ui_widget(world, "Single Face");
+    accept(world);
 }
 
 #[then("one hexagonal face closes it")]
 fn then_hexagonal_face_closes_it(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    let cage = cage_of(world, BODY);
+    let sizes: Vec<usize> = cage.faces.iter().map(Vec::len).collect();
+    let hexagons = sizes.iter().filter(|size| **size == 6).count();
+    assert_eq!(
+        (sizes.len(), hexagons),
+        (15, 1),
+        "faces, and faces with six sides"
+    );
 }
 
 #[given("a subdivision cylinder")]
+#[given("a curved body")]
 fn given_subd_cylinder(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    let args = json!({
+        "radius": "5 cm", "height": "10 cm", "facesAround": 8, "facesAlong": 1
+    });
+    add_named_feature(world, "freeformCylinder", args, BODY);
+    let faces = cage_of(world, BODY).faces.len() as f64;
+    remember(world, "faces-before", &[faces]);
+}
+
+fn insert_loop(world: &mut BddWorld) {
+    let cage = cage_of(world, BODY);
+    let upright = cage.middle(cage.edge_near([50.0, 0.0, 0.0]));
+    begin(world, INSERT_EDGE);
+    pick_edge_near(world, "Edges", upright);
+    fill_field(world, "Location", "0.5");
 }
 
 #[when("I insert an edge loop around its middle")]
 fn when_insert_edge_loop_middle(world: &mut BddWorld) {
-    ensure_subd_body(world, "InsertedEdgeLoop");
+    insert_loop(world);
+    accept(world);
 }
 
+/// Each of the eight faces around the cylinder becomes two.
 #[then("a new loop of edges circles the cylinder")]
 fn then_new_loop_circles_cylinder(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 6);
-    assert_bodies_finite(world, 1);
-}
-
-#[given("a curved body")]
-fn given_curved_subd_body(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
+    let before = recall(world, "faces-before")[0] as usize;
+    let cage = cage_of(world, BODY);
+    assert_eq!(cage.faces.len(), before + 8, "faces of the cage");
 }
 
 #[when("I insert an edge loop with Edge Flow")]
 fn when_insert_edge_loop_edge_flow(world: &mut BddWorld) {
-    ensure_subd_body(world, "EdgeFlowLoop");
+    let places: Vec<f64> = triangles_of(world, BODY).concat().concat();
+    remember(world, "limit-before", &places);
+    insert_loop(world);
+    click_ui_widget(world, "Edge Flow");
+    accept(world);
 }
 
 #[then("the limit surface deviation is under 0.01 mm")]
 fn then_limit_dev_under_0_01(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
-    assert_bodies_finite(world, 1);
+    then_new_loop_circles_cylinder(world);
+    let before = recall(world, "limit-before");
+    let (before, _) = before.as_chunks::<3>();
+    let limit = triangles_of(world, BODY);
+    let gaps = before.iter().step_by(5).map(|at| distance_to(&limit, *at));
+    let worst = gaps.fold(0.0, f64::max);
+    assert!(worst < 1e-3, "the limit surface moved {worst} cm");
 }

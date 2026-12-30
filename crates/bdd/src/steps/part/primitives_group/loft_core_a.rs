@@ -5,42 +5,32 @@ use super::loft_inputs::{self, SOLID, SURFACE, TITLE};
 use crate::{
     steps::{
         expect,
-        part::{
-            panel,
-            shared::{
-                assert_panel_closed, click_part_widget, ensure_live_sketch_rect,
-                ensure_live_solid_box, open_part_panel, select_first_body_edge,
-            },
-        },
+        part::{panel, shared::assert_panel_closed},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-#[given("a new empty Standard (mm) part")]
-fn open_empty_metric_part(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-}
-
-#[given("two visible circular sketches on separate parallel planes")]
-#[given("two circular sketches on separate parallel planes in a new part")]
-fn open_parallel_sections(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-}
+const MAPPING: &str = "Automatic Mapping";
 
 #[given("the part contains no visible sketches or solid bodies")]
 fn empty_part_has_no_loft_inputs(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
+    expect::solid_count(world, 0);
+    let client = world.client().expect("wire client");
+    let sketches = client.sketch().list().expect("sketch.list").sketches;
+    let visible = sketches.unwrap_or_default().into_iter();
+    let visible: Vec<_> = visible.filter(|sketch| sketch.visible).collect();
+    assert!(visible.is_empty(), "expected no sketch, got {visible:?}");
 }
 
 #[when("Loft is clicked")]
 fn open_loft(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+    panel::open(world, "Create.Loft", TITLE);
 }
 
 #[then("a tip says Loft requires a body or at least two visible sketches")]
 fn loft_geometry_tip(world: &mut BddWorld) {
-    expect::text_shown(world, &["Loft"]);
+    expect::text_shown(world, &["body", "two visible sketches"]);
 }
 
 #[then("the tip closes")]
@@ -50,18 +40,19 @@ fn loft_tip_is_dismissed(world: &mut BddWorld) {
 
 #[given("Loft is open and Sketch1 contains a visible circle and center point")]
 fn loft_is_open_on_the_parallel_circles(world: &mut BddWorld) {
-    let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Create.Loft", "Loft");
+    loft_inputs::sketches_visible(world, &["Sketch1"]);
+    panel::open(world, "Create.Loft", TITLE);
 }
 
 #[when("the center point and then the circle edge are clicked")]
 fn pick_center_then_circumference(world: &mut BddWorld) {
-    let _ = select_first_body_edge(world);
+    loft_inputs::pick_center_and_circle(world);
 }
 
 #[then("the Sections list contains Point Sketch1 and Sketch1 as separate entries")]
 fn loft_lists_both_sketch_entities(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch1"]);
+    expect::text_shown(world, &["Point Sketch1", "Sketch1"]);
+    loft_inputs::has_both_sections(world);
 }
 
 #[given("both circular sketches on separate parallel planes are visible")]
@@ -97,16 +88,25 @@ fn committed_loft_owns_one_solid(world: &mut BddWorld) {
 #[given(
     "Loft is open with the two circular sections selected and the Transition tab has Automatic Mapping selected"
 )]
-#[given("the Loft Transition tab has Automatic Mapping selected")]
 fn transition_uses_automatic_mapping(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
-    open_part_panel(world, "Create.Loft", "Loft");
+    loft_inputs::open_with_circles(world, 3.0);
+    panel::reveal(world, MAPPING);
+    expect::widget_checked(world, &[MAPPING], true);
 }
 
 #[when("Automatic Mapping is cleared")]
+fn clear_automatic_mapping(world: &mut BddWorld) {
+    set_mapping(world, false);
+}
+
 #[when("Automatic Mapping is selected again")]
-fn toggle_automatic_mapping(world: &mut BddWorld) {
-    click_part_widget(world, "Loft");
+fn select_automatic_mapping(world: &mut BddWorld) {
+    set_mapping(world, true);
+}
+
+fn set_mapping(world: &mut BddWorld, on: bool) {
+    panel::press(world, MAPPING, "check box");
+    expect::widget_checked(world, &[MAPPING], on);
 }
 
 #[then("the Point Set list offers Click to add")]
@@ -120,7 +120,6 @@ fn automatic_mapping_hides_point_sets(world: &mut BddWorld) {
 }
 
 #[given("the two circular sections and straight sketch between their centers are visible")]
-#[given("two circular sections on parallel planes and a straight sketch between their centers")]
 fn center_line_inputs_are_visible(world: &mut BddWorld) {
     loft_inputs::sketches_visible(world, &["Sketch1", "Sketch2", "Sketch3"]);
 }
@@ -152,11 +151,6 @@ fn guided_loft_replays_its_authored_line(world: &mut BddWorld) {
     expect::browser_rows(world, &[SOLID, "Solid Bodies(1)"], true);
     panel::healthy(world, SOLID);
     loft_inputs::is_frustum(world, 3.0);
-}
-
-#[given("a surface Loft made from two circular sections")]
-fn create_pinned_surface(world: &mut BddWorld) {
-    ensure_live_solid_box(world);
 }
 
 #[when("LoftSrf1 is opened for editing and the alternate first-section condition is selected")]

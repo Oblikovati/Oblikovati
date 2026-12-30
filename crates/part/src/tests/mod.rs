@@ -57,6 +57,7 @@ mod mirror_multibody_replay;
 mod mirror_replay;
 mod mirror_surface_body_replay;
 mod mirror_wire_validation;
+mod model_state_table_4432;
 mod offset_from_cone_extrude;
 mod pattern_mirror_sources_4367;
 mod primary_surfaces_m49;

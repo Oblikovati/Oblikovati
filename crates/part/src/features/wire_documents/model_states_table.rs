@@ -1,364 +1,273 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Table edit, verification, and view helpers for `modelStates.*` wire handlers.
+//! Apply a `modelStates.setTable` request to a part.
 
-use super::{decode_column, encode_column, row_ref};
+use super::decode_column;
 use crate::{
     document::PartDocument,
-    eval::PartEvaluationService,
-    features::{
-        wire_ext::{decode_json, encode_json},
-        wire_helpers::wire_err,
-    },
+    features::wire_helpers::wire_err,
     model_state::{
-        ModelStateMembers, ModelStateParameterBase, ModelStateParameterTable,
-        ModelStateParameterValue, ModelStateRowEdit,
+        ModelStateParameterBase, ModelStateParameterTable, ModelStateParameterValue,
+        ModelStatePropertyBase, ModelStatePropertyTable, ModelStatePropertyValue,
+        ModelStateRowEdit, ModelStateTableColumn,
     },
 };
-use oblikovati_api::wire::*;
-use oblikovati_foundation::DomainError;
+use oblikovati_api::{
+    types::{ModelStatePropertyKey, Variant},
+    wire::*,
+};
+use oblikovati_foundation::{DatumFeatureId, DomainError};
 use std::collections::BTreeMap;
 
-fn diag(
-    row: Option<ModelStateTableRowRef>,
-    message: impl Into<String>,
-) -> ModelStateTableDiagnostic {
-    ModelStateTableDiagnostic {
-        row: row.map(Box::new),
-        parameter_id: 0,
-        expression: String::new(),
-        message: message.into(),
-    }
-}
+const SUBJECT: &str = "modelStates.setTable";
 
-fn probe_members(
-    candidate: &PartDocument,
-    eval: &mut PartEvaluationService,
-) -> Vec<ModelStateTableDiagnostic> {
-    candidate
-        .model_states()
-        .list()
-        .iter()
-        .filter_map(|m| {
-            let mut probe = candidate.clone();
-            probe
-                .set_active_model_state(m.id)
-                .and_then(|()| eval.evaluate(&mut probe).map(|_| ()))
-                .err()
-                .map(|err| diag(Some(row_ref(m.id)), err.to_string()))
+/// The new members of a request, by the key that the client gave to the row.
+#[derive(Default)]
+pub(super) struct DraftRows(BTreeMap<String, u64>);
+
+impl DraftRows {
+    fn add(&mut self, key: &str, member: u64) -> Result<(), DomainError> {
+        if key.is_empty() || self.0.insert(key.to_owned(), member).is_some() {
+            let detail = format!("draft key {key:?}: expected a unique key that is not empty");
+            return Err(wire_err(SUBJECT, detail));
+        }
+        Ok(())
+    }
+
+    /// The member that a row reference names: one of the part, or a row above in this request.
+    fn member(&self, row: &ModelStateTableRowRef) -> Result<u64, DomainError> {
+        if row.member_id != 0 {
+            return Ok(row.member_id);
+        }
+        let key = &row.draft_key;
+        let found = self.0.get(key).copied();
+        found.ok_or_else(|| {
+            wire_err(
+                SUBJECT,
+                format!("row {key:?}: expected a member or a draft key"),
+            )
+        })
+    }
+
+    /// The member that each new row became, thus a client can find its own rows again.
+    pub(super) fn created_rows(&self) -> Vec<ModelStateTableCreatedRow> {
+        let rows = self.0.iter();
+        rows.map(|(key, member)| ModelStateTableCreatedRow {
+            draft_key: key.clone(),
+            member_id: *member,
         })
         .collect()
-}
+    }
 
-fn verify_candidate(
-    doc: &PartDocument,
-    eval: &mut PartEvaluationService,
-    req: &SetModelStateTableArgs,
-) -> ModelStateTableVerification {
-    let diags = if req.rows.as_deref().unwrap_or_default().is_empty() {
-        vec![diag(None, "model-state rows: expected at least Primary")]
-    } else {
-        let mut candidate = doc.clone();
-        match apply_table_edit(&mut candidate, req) {
-            Err(err) => vec![diag(None, err.to_string())],
-            Ok(()) => probe_members(&candidate, eval),
-        }
-    };
-    let diagnostics = (!diags.is_empty()).then_some(diags);
-    ModelStateTableVerification {
-        valid: diagnostics.is_none(),
-        diagnostics,
+    /// The reference by which the client knows a member.
+    pub(super) fn row_ref(&self, member: u64) -> ModelStateTableRowRef {
+        let draft = self.0.iter().find(|(_, id)| **id == member);
+        draft.map_or_else(
+            || super::row_ref(member),
+            |(key, _)| ModelStateTableRowRef {
+                member_id: 0,
+                draft_key: key.clone(),
+            },
+        )
     }
 }
 
-pub(super) fn handle_verify_table(
-    doc: &PartDocument,
-    eval: &mut PartEvaluationService,
-    json: &str,
-) -> Result<String, DomainError> {
-    let req: SetModelStateTableArgs = decode_json(METHOD_MODEL_STATES_VERIFY_TABLE, json)?;
-    if req.expected_generation != 0 && req.expected_generation != doc.generation() {
-        let msg = format!(
-            "generation {}, expected {}",
-            req.expected_generation,
-            doc.generation()
-        );
-        return Err(wire_err("modelStates.verifyTable", msg));
-    }
-    encode_json(&verify_candidate(doc, eval, &req))
-}
-
-fn row_edit_for(
-    doc: &mut PartDocument,
-    row: &ModelStateTableRow,
-    draft_ids: &mut BTreeMap<String, u64>,
-) -> Result<ModelStateRowEdit, DomainError> {
-    let id = allocate_or_keep_row_id(doc, &row.ref_, draft_ids)?;
-    let source = row
-        .source
-        .as_deref()
-        .and_then(|s| (s.member_id != 0).then_some(s.member_id));
-    Ok(ModelStateRowEdit {
-        id,
-        name: row.name.clone(),
-        source,
-    })
-}
-
-fn allocate_or_keep_row_id(
-    doc: &mut PartDocument,
-    row_ref: &ModelStateTableRowRef,
-    draft_ids: &mut BTreeMap<String, u64>,
-) -> Result<u64, DomainError> {
-    if row_ref.member_id != 0 {
-        return Ok(row_ref.member_id);
-    }
-    let new_id = doc.allocate_id_wire()?;
-    draft_ids.insert(row_ref.draft_key.clone(), new_id);
-    Ok(new_id)
-}
-
-fn collect_row_edits(
-    doc: &mut PartDocument,
-    rows: &[ModelStateTableRow],
-) -> Result<(Vec<ModelStateRowEdit>, BTreeMap<String, u64>), DomainError> {
-    let mut draft_ids = BTreeMap::new();
-    let edits = rows
-        .iter()
-        .map(|row| row_edit_for(doc, row, &mut draft_ids))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok((edits, draft_ids))
-}
-
+/// Replace the rows, the given cells and the visible columns. The answer names the new members.
 pub(super) fn apply_table_edit(
     doc: &mut PartDocument,
     req: &SetModelStateTableArgs,
-) -> Result<(), DomainError> {
-    let (edits, draft_ids) = collect_row_edits(doc, req.rows.as_deref().unwrap_or_default())?;
-    if !edits.is_empty() {
-        doc.model_states_mut()
-            .replace_rows(&edits)
-            .map_err(|e| wire_err("modelStates.setTable", e))?;
-    }
-    apply_table_cells(doc, req, &draft_ids)?;
-    let raw = req.columns.as_deref().unwrap_or_default();
-    let cols = raw.iter().filter_map(decode_column).collect();
-    doc.model_states_mut()
-        .set_table_columns(cols)
-        .map_err(|e| wire_err("modelStates.setTable", e))
+) -> Result<DraftRows, DomainError> {
+    doc.keep_live_properties()?;
+    let drafts = apply_rows(doc, req.rows.as_deref().unwrap_or_default())?;
+    let columns = req.columns.as_deref().unwrap_or_default().iter();
+    let columns: Vec<_> = columns.map(decode_column).collect::<Result<_, _>>()?;
+    let suppressions = req.suppressions.as_deref().unwrap_or_default();
+    apply_suppressions(doc, suppressions, &drafts)?;
+    apply_parameters(doc, (req, &columns), &drafts)?;
+    apply_properties(doc, (req, &columns), &drafts)?;
+    let adopted = doc.model_states_mut().set_table_columns(columns);
+    adopted.map_err(|cause| wire_err(SUBJECT, cause))?;
+    Ok(drafts)
 }
 
-fn resolve_row_id(r: &ModelStateTableRowRef, drafts: &BTreeMap<String, u64>) -> u64 {
-    if r.member_id != 0 {
-        r.member_id
-    } else {
-        drafts.get(&r.draft_key).copied().unwrap_or(0)
-    }
-}
-
-fn apply_suppression_cells(
+fn apply_rows(
     doc: &mut PartDocument,
-    cols: &[ModelStateTableSuppression],
-    drafts: &BTreeMap<String, u64>,
+    rows: &[ModelStateTableRow],
+) -> Result<DraftRows, DomainError> {
+    let mut drafts = DraftRows::default();
+    let mut edits = Vec::with_capacity(rows.len());
+    for row in rows {
+        edits.push(row_edit(doc, row, &mut drafts)?);
+    }
+    if !edits.is_empty() {
+        let replaced = doc.model_states_mut().replace_rows(&edits);
+        replaced.map_err(|cause| wire_err(SUBJECT, cause))?;
+    }
+    Ok(drafts)
+}
+
+fn row_edit(
+    doc: &mut PartDocument,
+    row: &ModelStateTableRow,
+    drafts: &mut DraftRows,
+) -> Result<ModelStateRowEdit, DomainError> {
+    // The source comes first: a new row cannot be its own source.
+    let source = row.source.as_deref().map(|source| drafts.member(source));
+    let source = source.transpose()?;
+    let mut id = row.ref_.member_id;
+    if id == 0 {
+        id = doc.allocate_id_wire()?;
+        drafts.add(&row.ref_.draft_key, id)?;
+    }
+    let name = row.name.clone();
+    Ok(ModelStateRowEdit { id, name, source })
+}
+
+fn apply_suppressions(
+    doc: &mut PartDocument,
+    columns: &[ModelStateTableSuppression],
+    drafts: &DraftRows,
 ) -> Result<(), DomainError> {
-    for col in cols {
-        for cell in col.cells.as_deref().unwrap_or_default() {
-            let member = resolve_row_id(&cell.row, drafts);
-            if let (true, Some(sup)) = (member != 0, cell.suppressed.as_deref().copied()) {
-                doc.model_states_mut()
-                    .set_suppressed_for(member, col.feature_id, col.base, sup)
-                    .map_err(|e| wire_err("modelStates.setTable", e))?;
-            }
+    for column in columns {
+        let authored = authored_suppression(doc, column.feature_id)?;
+        for cell in column.cells.as_deref().unwrap_or_default() {
+            let member = drafts.member(&cell.row)?;
+            // A cell without a value has the state of the feature, and then no override stays.
+            let suppressed = cell.suppressed.as_deref().copied().unwrap_or(authored);
+            doc.model_states_mut()
+                .set_suppressed_for(member, column.feature_id, authored, suppressed)
+                .map_err(|cause| wire_err(SUBJECT, cause))?;
         }
     }
     Ok(())
 }
 
-fn ensure_param_base(
-    doc: &PartDocument,
-    col: &ModelStateTableParameter,
-    bases: &mut Vec<ModelStateParameterBase>,
-) {
-    if bases.iter().any(|b| b.parameter == col.parameter_id) {
-        return;
-    }
-    let expression = param_base_expression(doc, col);
-    bases.push(ModelStateParameterBase {
-        parameter: col.parameter_id,
-        expression,
-    });
+fn authored_suppression(doc: &PartDocument, feature: u64) -> Result<bool, DomainError> {
+    let mut features = doc.features().features().iter();
+    let found = features.find(|own| own.id() == DatumFeatureId(feature));
+    let missing = || {
+        wire_err(
+            SUBJECT,
+            format!("feature {feature}: expected a feature of the part"),
+        )
+    };
+    Ok(found.ok_or_else(missing)?.suppressed())
 }
 
-fn param_base_expression(doc: &PartDocument, col: &ModelStateTableParameter) -> String {
-    if !col.base.is_empty() {
-        return col.base.clone();
-    }
-    doc.parameters()
-        .get(col.parameter_id)
-        .map(|p| p.source.clone())
-        .unwrap_or_default()
-}
+type TableRequest<'a> = (&'a SetModelStateTableArgs, &'a [ModelStateTableColumn]);
 
-fn apply_param_col(
-    doc: &PartDocument,
-    col: &ModelStateTableParameter,
-    drafts: &BTreeMap<String, u64>,
-    bases: &mut Vec<ModelStateParameterBase>,
-    values: &mut Vec<ModelStateParameterValue>,
-) {
-    ensure_param_base(doc, col, bases);
-    for cell in col.cells.as_deref().unwrap_or_default() {
-        let member = resolve_row_id(&cell.row, drafts);
-        if let (true, Some(expr)) = (member != 0, cell.expression.as_deref()) {
-            values.retain(|v| !(v.member == member && v.parameter == col.parameter_id));
-            values.push(ModelStateParameterValue {
-                member,
-                parameter: col.parameter_id,
-                expression: expr.clone(),
-            });
-        }
-    }
-}
-
-fn apply_table_cells(
+fn apply_parameters(
     doc: &mut PartDocument,
-    req: &SetModelStateTableArgs,
-    draft_ids: &BTreeMap<String, u64>,
+    (req, columns): TableRequest<'_>,
+    drafts: &DraftRows,
 ) -> Result<(), DomainError> {
-    let sups = req.suppressions.as_deref().unwrap_or_default();
-    apply_suppression_cells(doc, sups, draft_ids)?;
-    let param_cols = req.parameters.as_deref().unwrap_or_default();
-    if param_cols.is_empty() {
-        return Ok(());
+    let table = doc.model_states().parameter_table();
+    let (mut bases, mut values) = (table.bases().to_vec(), table.values().to_vec());
+    for column in req.parameters.as_deref().unwrap_or_default() {
+        add_parameter_base(doc, column.parameter_id, &column.base, &mut bases)?;
+        put_expressions(column, drafts, &mut values)?;
     }
-    let mut bases = doc.model_states().parameter_table().bases().to_vec();
-    let mut values = doc.model_states().parameter_table().values().to_vec();
-    for col in param_cols {
-        apply_param_col(doc, col, draft_ids, &mut bases, &mut values);
+    for column in columns {
+        if let ModelStateTableColumn::Parameter(id) = column {
+            add_parameter_base(doc, *id, "", &mut bases)?;
+        }
     }
     doc.model_states_mut()
         .set_parameter_table(ModelStateParameterTable::new(bases, values))
-        .map_err(|e| wire_err("modelStates.setTable", e))
+        .map_err(|cause| wire_err(SUBJECT, cause))
 }
 
-fn param_cells_for(
-    table: &ModelStateParameterTable,
-    parameter: u64,
-) -> Vec<ModelStateTableParameterCell> {
-    table
-        .values()
-        .iter()
-        .filter(|v| v.parameter == parameter)
-        .map(|v| ModelStateTableParameterCell {
-            row: row_ref(v.member),
-            expression: Some(Box::new(v.expression.clone())),
-        })
-        .collect()
-}
-
-fn table_parameters(members: &ModelStateMembers) -> Vec<ModelStateTableParameter> {
-    let table = members.parameter_table();
-    table
-        .bases()
-        .iter()
-        .map(|b| ModelStateTableParameter {
-            parameter_id: b.parameter,
-            base: b.expression.clone(),
-            cells: Some(param_cells_for(table, b.parameter)),
-        })
-        .collect()
-}
-
-fn suppression_cells_for(
-    members: &ModelStateMembers,
-    feature_id: u64,
-) -> Vec<ModelStateTableSuppressionCell> {
-    members
-        .list()
-        .iter()
-        .filter_map(|m| {
-            let sup = members.suppression_override(m.id, feature_id).ok()??;
-            Some(ModelStateTableSuppressionCell {
-                row: row_ref(m.id),
-                suppressed: Some(Box::new(sup)),
-            })
-        })
-        .collect()
-}
-
-fn table_suppressions(
+/// Keep the expression that the members without their own one use.
+fn add_parameter_base(
     doc: &PartDocument,
-    members: &ModelStateMembers,
-) -> Vec<ModelStateTableSuppression> {
-    doc.features()
-        .features()
-        .iter()
-        .filter_map(|f| {
-            let cells = suppression_cells_for(members, f.id().0);
-            (!cells.is_empty()).then_some(ModelStateTableSuppression {
-                feature_id: f.id().0,
-                base: f.suppressed(),
-                cells: Some(cells),
-            })
-        })
-        .collect()
-}
-
-fn available_features(doc: &PartDocument) -> Vec<ModelStateTableFeatureChoice> {
-    doc.features()
-        .features()
-        .iter()
-        .map(|f| ModelStateTableFeatureChoice {
-            id: f.id().0,
-            name: f.name().to_owned(),
-            base_suppressed: f.suppressed(),
-        })
-        .collect()
-}
-
-fn available_parameters(doc: &PartDocument) -> Vec<ModelStateTableParameterChoice> {
-    doc.parameters()
-        .ids()
-        .iter()
-        .filter_map(|&pid| doc.parameters().get(pid).map(|p| (pid, p)))
-        .map(|(id, p)| ModelStateTableParameterChoice {
-            id,
-            name: p.name.clone(),
-            feature_id: 0,
-            unit: p
-                .current_value()
-                .map(|q| doc.parameters().units().preferred_name(q.dimension).into())
-                .unwrap_or_default(),
-            base_expression: p.source.clone(),
-        })
-        .collect()
-}
-
-fn table_rows(members: &ModelStateMembers) -> Vec<ModelStateTableRow> {
-    members
-        .list()
-        .iter()
-        .map(|m| ModelStateTableRow {
-            ref_: row_ref(m.id),
-            name: m.name.clone(),
-            source: None,
-        })
-        .collect()
-}
-
-pub(super) fn build_table_view(doc: &PartDocument) -> ModelStateTableView {
-    let members = doc.model_states();
-    let columns = members.table_columns().iter().map(encode_column).collect();
-    ModelStateTableView {
-        generation: doc.generation(),
-        active_member_id: members.active().map(|m| m.id).unwrap_or(1),
-        rows: Some(table_rows(members)),
-        columns: Some(columns),
-        properties: Some(Vec::new()),
-        suppressions: Some(table_suppressions(doc, members)),
-        parameters: Some(table_parameters(members)),
-        available_properties: Some(Vec::new()),
-        available_features: Some(available_features(doc)),
-        available_parameters: Some(available_parameters(doc)),
-        evaluations: Some(Vec::new()),
+    parameter: u64,
+    given: &str,
+    bases: &mut Vec<ModelStateParameterBase>,
+) -> Result<(), DomainError> {
+    if bases.iter().any(|base| base.parameter == parameter) {
+        return Ok(());
     }
+    let missing = || format!("parameter {parameter}: expected a parameter of the part");
+    let own = doc.parameters().get(parameter);
+    let own = own.ok_or_else(|| wire_err(SUBJECT, missing()))?;
+    let expression = if given.is_empty() { &own.source } else { given };
+    bases.push(ModelStateParameterBase {
+        parameter,
+        expression: expression.to_owned(),
+    });
+    Ok(())
+}
+
+fn put_expressions(
+    column: &ModelStateTableParameter,
+    drafts: &DraftRows,
+    values: &mut Vec<ModelStateParameterValue>,
+) -> Result<(), DomainError> {
+    let parameter = column.parameter_id;
+    for cell in column.cells.as_deref().unwrap_or_default() {
+        let member = drafts.member(&cell.row)?;
+        values.retain(|value| value.member != member || value.parameter != parameter);
+        let expression = cell.expression.as_deref().cloned();
+        values.extend(expression.map(|expression| ModelStateParameterValue {
+            member,
+            parameter,
+            expression,
+        }));
+    }
+    Ok(())
+}
+
+fn apply_properties(
+    doc: &mut PartDocument,
+    (req, columns): TableRequest<'_>,
+    drafts: &DraftRows,
+) -> Result<(), DomainError> {
+    let table = doc.model_states().property_table();
+    let (mut bases, mut values) = (table.bases().to_vec(), table.values().to_vec());
+    for column in req.properties.as_deref().unwrap_or_default() {
+        add_property_base(doc, &column.property, column.base.as_deref(), &mut bases);
+        put_property_values(column, drafts, &mut values)?;
+    }
+    for column in columns {
+        if let ModelStateTableColumn::Property(key) = column {
+            add_property_base(doc, key, None, &mut bases);
+        }
+    }
+    let table = ModelStatePropertyTable::new(Vec::new(), values).with_bases(bases);
+    let kept = doc.model_states_mut().set_property_table(table);
+    kept.map_err(|cause| wire_err(SUBJECT, cause))
+}
+
+/// Keep the value that the members without their own one use.
+fn add_property_base(
+    doc: &PartDocument,
+    key: &ModelStatePropertyKey,
+    given: Option<&Variant>,
+    bases: &mut Vec<ModelStatePropertyBase>,
+) {
+    if bases.iter().any(|base| base.property == *key) {
+        return;
+    }
+    bases.push(ModelStatePropertyBase {
+        property: key.clone(),
+        value: given.cloned().or_else(|| doc.property_variant(key)),
+    });
+}
+
+fn put_property_values(
+    column: &ModelStateTableProperty,
+    drafts: &DraftRows,
+    values: &mut Vec<ModelStatePropertyValue>,
+) -> Result<(), DomainError> {
+    let property = &column.property;
+    for cell in column.cells.as_deref().unwrap_or_default() {
+        let member = drafts.member(&cell.row)?;
+        values.retain(|value| value.member != member || value.property != *property);
+        let value = cell.value.as_deref().cloned();
+        values.extend(value.map(|value| ModelStatePropertyValue {
+            member,
+            property: property.clone(),
+            value,
+        }));
+    }
+    Ok(())
 }

@@ -5,6 +5,7 @@ use super::windows::{self, EDITOR, TEXTURE};
 use crate::{
     a11y::A11yNode,
     steps::shell::live_controls::{click_node, eventually, nodes},
+    wait::wait_for,
     world::BddWorld,
 };
 use std::time::Duration;
@@ -67,19 +68,29 @@ pub(super) fn show(world: &mut BddWorld, label: &str) -> A11yNode {
     super::lists::dismiss(world);
     for notches in [1, -1] {
         for _ in 0..TURNS {
-            let node = field(world, label);
-            std::thread::sleep(REST);
-            // A new window can still move, thus a click needs two equal places.
-            if node.bounds.is_some() && node.bounds == field(world, label).bounds {
+            if let Some(node) = at_rest(world, label) {
                 return node;
             }
             let window = window_of(world, label);
             let [x, y] = windows::blank_place(world, window);
             world.scroll_at(x, y, notches).expect("scroll the form");
-            std::thread::sleep(REST);
         }
     }
     panic!("field {label:?}: expected it on the screen after {TURNS} turns of the wheel")
+}
+
+/// The field when it is on the screen. A new window or a turn of the wheel can still move it,
+/// thus a click needs two equal places one after the other. The two waits are separate: a field
+/// that comes on the screen late must not get one more turn of the wheel.
+fn at_rest(world: &BddWorld, label: &str) -> Option<A11yNode> {
+    let shown = || Some(field(world, label)).filter(|node| node.bounds.is_some());
+    let mut before = wait_for(REST * 3, shown)?.bounds;
+    wait_for(REST * 10, || {
+        let node = field(world, label);
+        let is_still = node.bounds.is_some() && before == node.bounds;
+        before = node.bounds;
+        is_still.then_some(node)
+    })
 }
 
 fn window_of(world: &BddWorld, label: &str) -> &'static str {

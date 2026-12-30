@@ -62,9 +62,10 @@ impl FrameStage<'_> {
             marking_menu_enabled: self.workspace.marking_menu_enabled,
             can_repeat_wheel: self.orientation.can_repeat_wheel(),
         };
-        self.surfaces
-            .operation_dialogs
-            .draw(self.ui, self.request, &look, &mut self.actions);
+        let is_open = self.surfaces.shows_materials();
+        let dialogs = &mut self.surfaces.operation_dialogs;
+        dialogs.show_materials(is_open);
+        dialogs.draw(self.ui, self.request, &look, &mut self.actions);
         if self.surfaces.operation_dialogs.take_repeat_wheel_request() {
             self.orientation.repeat_wheel();
         }

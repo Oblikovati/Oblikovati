@@ -69,7 +69,11 @@ pub(super) fn line_has_selection_color(world: &mut BddWorld, line: [Space; 2]) {
     colors_fit(world, line, true);
 }
 
-fn pixel_of(world: &BddWorld, at: Space) -> [i16; 2] {
+/// The pixel of a place in the model, in centimeters, for a click in the present view.
+///
+/// # Example
+/// `pixel_of(world, [3.0, 2.0, 0.0])`
+pub(in crate::steps::sketch3d) fn pixel_of(world: &BddWorld, at: Space) -> [i16; 2] {
     let window = world.window_bounds().expect("bounds of the window");
     let camera = world.client().expect("wire client").view().camera();
     let camera = ScreenCamera::new(&camera.expect("view.getCamera"), window);

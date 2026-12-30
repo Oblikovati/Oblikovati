@@ -9,10 +9,7 @@ use crate::{
             assert_body_count_at_least, body_count, face_keys, sketch_index_named, thicken_face,
             top_planar_face, work_surface_count,
         },
-        shared::{
-            add_feature_wire, assert_panel_closed, assert_text_visible, click_part_widget,
-            open_part_fixture,
-        },
+        shared::{add_feature_wire, assert_panel_closed, open_part_fixture},
         solid_pick,
     },
     world::BddWorld,
@@ -70,9 +67,9 @@ fn replace_face_is_opened(world: &mut BddWorld) {
 
 #[then("Existing Faces and New Faces selectors and Automatic Face Chain are displayed")]
 fn replace_face_selectors_and_chain_displayed(world: &mut BddWorld) {
-    assert_text_visible(world, "Existing Faces");
-    assert_text_visible(world, "New Faces");
-    assert_text_visible(world, "Automatic Face Chain");
+    expect::field_value(world, "Existing Faces", "0 (min 1)");
+    expect::field_value(world, "New Faces", "0 (min 1)");
+    expect::widget_checked(world, &["Automatic Face Chain"], true);
 }
 
 #[given("the user creates OffsetSrf1 by offsetting the top planar face outward by 1 mm")]
@@ -190,18 +187,20 @@ fn open_replace_face_with_torus_and_separate_surface(world: &mut BddWorld) {
 
 #[then("the MCAD Software reports that creation of the Replace Face feature failed")]
 fn reports_replace_face_creation_failed(world: &mut BddWorld) {
-    assert_text_visible(world, "failed");
+    panel::refused(world, "Replace Face");
+    expect::text_shown(world, &["Create Replace Face feature failed"]);
 }
 
 #[when("Edit is clicked")]
 fn edit_is_clicked(world: &mut BddWorld) {
-    panel::click_title(world);
+    panel::press(world, "Edit", "button");
 }
 
 #[then("the Replace Face dialog returns with selections visible")]
 fn replace_face_dialog_returns_with_selections(world: &mut BddWorld) {
     expect::panel_open(world, &["Replace Face"], true);
-    expect::text_shown(world, &["Existing Faces", "New Faces"]);
+    expect::field_value(world, "Existing Faces", "1 (min 1)");
+    expect::field_value(world, "New Faces", "1 (min 1)");
 }
 
 #[then("the Replace Face dialog closes.")]
@@ -211,10 +210,14 @@ fn replace_face_dialog_closes(world: &mut BddWorld) {
 
 #[when("Automatic Face Chain is checked")]
 fn automatic_face_chain_is_checked(world: &mut BddWorld) {
-    click_part_widget(world, "Automatic Face Chain");
+    let chain = "Automatic Face Chain";
+    // The panel opens with the chain on, thus the user must remove the check first.
+    panel::press(world, chain, "check box");
+    expect::widget_checked(world, &[chain], false);
+    panel::press(world, chain, "check box");
 }
 
 #[then("the checkbox is checked.")]
 fn automatic_face_chain_checkbox_is_checked(world: &mut BddWorld) {
-    assert_text_visible(world, "Automatic Face Chain");
+    expect::widget_checked(world, &["Automatic Face Chain"], true);
 }
