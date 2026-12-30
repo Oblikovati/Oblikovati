@@ -75,30 +75,31 @@ pub(crate) fn line(_: &Ui, [x1, y1]: [f32; 2], [x2, y2]: [f32; 2], color: [f32; 
 
 /// Draw a texture with default UVs, tint and border without passing ImGui vectors across the ABI.
 pub(crate) fn image(_: &Ui, texture: usize, size: [f32; 2]) {
-    // The UI frame owns the draw list and retains the texture ID in its draw commands.
+    // SAFETY: the UI frame owns the draw list and retains the texture ID in its draw commands.
     unsafe { oblikovati_gui_image(texture, size[0], size[1]) };
 }
 
 /// Reserve an interactive hit area without passing an ImGui vector across the ABI.
 pub(crate) fn invisible_button(_: &Ui, label: &std::ffi::CStr, size: [f32; 2]) {
-    // The label and live UI are borrowed for the whole native call.
+    // SAFETY: the label and live UI are borrowed for the whole native call.
     unsafe { oblikovati_gui_invisible_button(label.as_ptr(), size[0], size[1]) };
 }
 
 pub(crate) fn filled_rect(_: &Ui, [x1, y1]: [f32; 2], [x2, y2]: [f32; 2], color: ImColor32) {
-    // The borrowed UI retains the active window draw list for this call.
+    // SAFETY: the borrowed UI retains the active window draw list for this call.
     unsafe { oblikovati_gui_filled_rect(x1, y1, x2, y2, color.to_bits()) };
 }
 
 pub(crate) fn document_tab_underline(_: &Ui) {
-    // The current tab item and strip window stay live for the native draw call.
+    // SAFETY: the current tab item and strip window stay live for the native draw call.
     unsafe { oblikovati_gui_document_tab_underline() };
 }
 
 /// Fill adjacent quads without feathering their shared edges. The caller draws the outer stroke.
 pub(crate) fn fill_joined_quads(_: &Ui, quads: &[[[f32; 2]; 4]], color: [f32; 4]) {
     let color = ImColor32::from(color).to_bits();
-    // The active UI frame owns the draw list, and each call consumes its points synchronously.
+    // SAFETY: the active UI frame owns the draw list, and each call consumes its points
+    // synchronously.
     unsafe {
         let list = sys::igGetWindowDrawList();
         let flags = (*list).Flags;

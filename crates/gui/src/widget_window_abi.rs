@@ -24,14 +24,14 @@ pub(crate) fn window_position_with_pivot(
     condition: Condition,
 ) {
     if condition != Condition::Never {
-        // The live Ui owns this thread's context; only scalars cross into C++ (#3803).
+        // SAFETY: the live Ui owns this thread's context; only scalars cross into C++ (#3803).
         unsafe { oblikovati_gui_window_position(x, y, pivot_x, pivot_y, condition as i32) };
     }
 }
 /// Set just the size, for example `window_size(ui, [640., 480.], Condition::FirstUseEver)`.
 pub(crate) fn window_size(_: &Ui, [width, height]: [f32; 2], condition: Condition) {
     if condition != Condition::Never {
-        // The live Ui owns this thread's context; only scalars cross into C++ (#3803).
+        // SAFETY: the live Ui owns this thread's context; only scalars cross into C++ (#3803).
         unsafe { oblikovati_gui_window_size(width, height, condition as i32) };
     }
 }
@@ -43,7 +43,7 @@ pub(crate) fn next_window_position(ui: &Ui, position: [f32; 2]) {
 /// True while input that arrived for this frame waits for a later one: the library shows only one
 /// change of a button in each frame, thus clicks that arrive together take several frames.
 pub(crate) fn input_waits(_: &Ui) -> bool {
-    // The active UI frame owns the context, and this reads one number of it.
+    // SAFETY: the active UI frame owns the context, and this reads one number of it.
     let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
     context.is_some_and(|context| context.InputEventsQueue.Size > 0)
 }
@@ -74,7 +74,8 @@ impl ModalVeil {
 }
 
 fn set_veil([x, y, z, w]: [f32; 4]) {
-    // The caller has the frame of the active context, and this writes one color of its style.
+    // SAFETY: the caller has the frame of the active context, and this writes one color of its
+    // style.
     if let Some(style) = unsafe { imgui::sys::igGetStyle().as_mut() } {
         style.Colors[StyleColor::ModalWindowDimBg as usize] = imgui::sys::ImVec4 { x, y, z, w };
     }
