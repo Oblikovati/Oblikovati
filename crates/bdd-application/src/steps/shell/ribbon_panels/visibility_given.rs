@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The states of the ribbon that the feature "ribbon panel visibility" starts from.
 
+use super::claims::Claim;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 
@@ -20,7 +21,6 @@ use cucumber::{gherkin::Step, given};
 #[given("the 3D Model ribbon shows compact group buttons")]
 #[given("the Create and Modify panels are visible, with Create before Modify")]
 #[given("the Find and Tutorials panels are both visible")]
-#[given("the Find panel is visible")]
 #[given("the Layout panel is hidden")]
 #[given("the Modify additional command area is open")]
 #[given("the Modify additional command area is open and pinned")]
@@ -54,11 +54,20 @@ use cucumber::{gherkin::Step, given};
 #[given("the full Sketch ribbon displays the Pattern panel")]
 #[given("the full Sketch ribbon displays the Pattern panel and the Finish action")]
 #[given("the full Tools ribbon and its panel selector are open")]
-#[given("the full Tools ribbon is active")]
 #[given("the full top-docked 3D Model ribbon is visible")]
 #[given("the part is active with the full Tools ribbon visible")]
 #[given("the ribbon panel selector is open")]
 #[given("the top-docked ribbon is minimized to tabs with 3D Model active")]
 fn make_ribbon(world: &mut BddWorld, step: &Step) {
     super::setup::establish_step(world, step);
+}
+
+/// The recorded session of these two scenarios had Tutorials on the Tools ribbon (FUNCTIONAL.md of
+/// the feature). A new installation hides that panel, thus the user must show it first.
+#[given("the Find panel is visible")]
+#[given("the full Tools ribbon is active")]
+fn make_recorded_tools_ribbon(world: &mut BddWorld, step: &Step) {
+    super::setup::establish_step(world, step);
+    let recorded = vec![Claim::Tab("Tools", true), Claim::Panel("Tutorials", true)];
+    super::setup::establish_claims(world, recorded);
 }
