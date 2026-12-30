@@ -14,7 +14,7 @@ fn default_enabled() -> bool {
 pub struct A11yNode {
     pub name: String,
     pub role: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "crate::a11y_bounds::read")]
     pub bounds: Option<[i16; 4]>,
     #[serde(default = "default_enabled")]
     pub enabled: bool,
