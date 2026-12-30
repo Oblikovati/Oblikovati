@@ -350,7 +350,7 @@ fn is_point_only_ref(raw: &str) -> bool {
     is_pt || s == "center point" || s.starts_with("origin/point/")
 }
 
-fn named_direction_vec(raw: &str) -> Option<[f64; 3]> {
+pub(super) fn named_direction_vec(raw: &str) -> Option<[f64; 3]> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "x" | "+x" | "x axis" | "origin/axis/x" | "yz" | "yz plane" | "origin/plane/yz" => {
             Some([1.0, 0.0, 0.0])

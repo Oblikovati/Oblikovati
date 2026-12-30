@@ -3,3 +3,4 @@
 
 mod gizmo;
 mod toolbar;
+mod triad;

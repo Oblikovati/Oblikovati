@@ -113,6 +113,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(reference) = self.sketch3d_datum_reference(kind, feature) else {
             return false;
         };
+        if kind == Sketch3DPanelKind::Transform {
+            return self.take_transform_row(&reference);
+        }
         self.handle_sketch3d_viewport_pick(&reference, [0.0; 3]);
         true
     }
@@ -139,6 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 reference.starts_with("origin/axis/") || reference.starts_with("origin/plane/")
             }
             Sketch3DPanelKind::IncludeGeometry => true,
+            Sketch3DPanelKind::Transform => return self.take_transform_row(reference),
             _ => false,
         };
         if !accepted {
@@ -461,12 +465,17 @@ fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'s
     use Sketch3DPanelKind as K;
     match (kind, row_kind) {
         (
-            K::IntersectionCurve | K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry,
+            K::IntersectionCurve
+            | K::SilhouetteCurve
+            | K::ProjectToSurface
+            | K::IncludeGeometry
+            | K::Transform,
             "Work Plane",
         ) => Some("plane"),
-        (K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry, "Work Axis") => {
-            Some("axis")
-        }
+        (
+            K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry | K::Transform,
+            "Work Axis",
+        ) => Some("axis"),
         (K::IncludeGeometry, "Work Point") => Some("point"),
         _ => None,
     }
