@@ -318,6 +318,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn refresh_shell_views(&mut self) {
         self.refresh_document_projection();
         self.refresh_appearance_windows();
+        self.refresh_material_editor();
         self.refresh_template_catalog();
         self.refresh_shown_sheets();
         self.refresh_theme();

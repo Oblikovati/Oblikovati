@@ -87,6 +87,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The windows that edit one item of the document.
     fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
         commands.appearance.clone_from(&self.frame.appearance.shown);
+        let material = self.frame.material_editor.as_ref();
+        commands.material_editor = material.map(|open| open.shown.clone());
         commands.model_state_table = self.shown_state_table();
     }
 

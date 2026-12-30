@@ -13,6 +13,7 @@ mod curvature_settings;
 mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
+pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
 pub(in crate::runtime) mod model_state_table;
 mod panels;
@@ -171,6 +172,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sheet_tool.point_at(*at);
                 Ok(())
             }
+            GuiShellAction::Material(request) => self.material_action(request),
             GuiShellAction::OpenProject(file) => self.open_project(file),
             GuiShellAction::ModelStateTable { document, request } => {
                 self.model_state_table_action(*document, request)
