@@ -10,6 +10,7 @@ use crate::{
             assert_panel_closed, assert_text_visible, assert_widget_disabled,
             assert_widget_visible, click_part_widget, execute_part_command,
         },
+        solid_pick,
     },
     world::BddWorld,
 };
@@ -152,7 +153,10 @@ fn ff_align_form_given_vertex_mode_active(world: &mut BddWorld) {
 
 #[when("a freeform vertex is selected")]
 fn ff_align_form_when_freeform_vertex_selected(world: &mut BddWorld) {
-    panel::pick_row(world, "Geometry", "Form1");
+    form_shape::keep(world);
+    panel::press(world, "Geometry", "button");
+    solid_pick::click_body(world, 0);
+    expect::status(world, &["Geometry: ", " selected, 1"]);
 }
 
 #[then("Target Plane becomes active")]
