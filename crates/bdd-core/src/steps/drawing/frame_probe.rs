@@ -178,11 +178,19 @@ pub fn frame_rect(
 
 /// How many pixels in `rect` (`[x, y, w, h]`) are red, as the text of an invalid value.
 pub fn red_pixels(img: &RgbaImage, [x, y, w, h]: [i32; 4]) -> usize {
-    let is_red = |[r, g, b]: [u8; 3]| r > 150 && r / 2 > g && r / 2 > b;
     let rows = (y..y + h).flat_map(|row| (x..x + w).map(move |column| [column, row]));
     rows.filter_map(|[column, row]| rgb_at(img, column, row))
         .filter(|color| is_red(*color))
         .count()
+}
+
+/// The text color of an invalid value, also through the gray veil behind a modal window.
+///
+/// The veil makes each color part nearer to gray by the same share. It keeps the hue, but it made
+/// the light red of the dark theme miss a fixed ratio to green and blue (#4429).
+fn is_red([r, g, b]: [u8; 3]) -> bool {
+    let [low, middle, red] = [g.min(b), g.max(b), r].map(i32::from);
+    red - middle > 60 && 4 * (middle - low) < red - low
 }
 
 /// Capture the window and count the red pixels in the widget with the name `name`.
