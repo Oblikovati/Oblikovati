@@ -157,8 +157,9 @@ fn planar_display(
     blocks: Vec<ViewportSketchBlock>,
 ) -> ViewportSketchDisplay {
     let (plane, projected, wrapped_cylinder) = frame;
-    let display_data =
+    let mut display_data =
         planar_display_geometry(sketch.geometry(), parameters, file_name, &projected);
+    mark_projections(sketch, &mut display_data.2);
     assemble_planar_display(
         sketch,
         plane,
@@ -167,6 +168,24 @@ fn planar_display(
         blocks,
         display_data,
     )
+}
+
+/// A projection is always fully constrained, thus its link is what the color must tell. A conflict
+/// stays visible (#4430).
+fn mark_projections(
+    sketch: &PlacedSketch,
+    states: &mut std::collections::BTreeMap<
+        SketchEntityId,
+        crate::sketch::SketchEntityConstraintState,
+    >,
+) {
+    use crate::sketch::SketchEntityConstraintState as State;
+    let links = sketch.geometry_projections().iter();
+    for id in links.flat_map(|link| link.points.iter().chain([&link.entity])) {
+        if states.get(id) != Some(&State::OverConstrained) {
+            states.insert(*id, State::Projected);
+        }
+    }
 }
 
 fn assemble_planar_display(
