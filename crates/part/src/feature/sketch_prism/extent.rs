@@ -136,6 +136,7 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            surface: false,
             thin_feature: None,
         }
     }

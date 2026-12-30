@@ -229,6 +229,9 @@ impl PartKernelEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
         self.record_prism_evaluation();
+        if input.surface {
+            return self.evaluate_profile_sheet(feature, input);
+        }
         if input.neutral.is_some() {
             return self.evaluate_two_sided_tapered_prism(feature, input);
         }

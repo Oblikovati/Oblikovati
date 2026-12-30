@@ -7,6 +7,7 @@ mod extent;
 mod recipe;
 mod resolve;
 pub(crate) mod spatial_coplanar;
+mod surface_output;
 mod tapers;
 pub(crate) mod validation;
 mod wrapped;
@@ -63,6 +64,7 @@ pub struct SketchPrismDefinition {
     additional_boolean_targets: Vec<SketchPrismTarget>,
     auto_boolean: Option<PrismBoolean>,
     flip_side_to_cut: bool,
+    surface: bool,
     thin_feature: Option<ThinFeatureSpec>,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
@@ -111,6 +113,7 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            surface: false,
             thin_feature: None,
         }
     }
@@ -374,6 +377,7 @@ impl SketchPrismDefinition {
             && self.additional_boolean_targets == other.additional_boolean_targets
             && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
+            && self.surface == other.surface
             && self.thin_feature == other.thin_feature
             && self.same_scalars(other)
     }

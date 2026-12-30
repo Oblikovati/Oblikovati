@@ -5,6 +5,7 @@ mod boolean_target;
 mod direction;
 pub(crate) mod ends;
 mod extent;
+mod output;
 mod panel;
 mod wire_add;
 
@@ -18,7 +19,7 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        sketch_prism::SketchPrismDefinition,
+        sketch_prism::{SketchPrismDefinition, SketchPrismRecipe},
         work_geometry::{DatumAngle, DatumLength},
     },
     features::{
@@ -108,7 +109,9 @@ const OUTPUT_FIELDS: &[FieldBlueprint] = &[
     },
     picks("solids", "Solids", SelectorKind::Body, 0, None),
     toggle("flip_side", "Flip Side to Cut", false),
+    output::SURFACE_FIELD,
     note(body_name::FIELD, "Body Name"),
+    output::PRIMITIVE_FIELD,
 ];
 
 const ADVANCED_FIELDS: &[FieldBlueprint] = &[
@@ -185,12 +188,9 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let outputs = r.additional_outputs.iter().map(|output| &output.selection);
-    let profiles = std::iter::once(&r.selection).chain(outputs);
-    let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
     let second_taper = r.second_taper.as_ref().or(r.taper.as_ref());
     let mut values = panel_map([
-        ("profiles", sel_val(profiles.collect())),
+        ("profiles", sel_val(shown_profiles(&r, doc))),
         ("direction", choice_value(direction::shown(&r))),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("taper2", optional_angle_value(second_taper, doc)),
@@ -200,6 +200,18 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     values
 }
 
+fn shown_profiles(r: &SketchPrismRecipe, doc: &PartDocument) -> Vec<String> {
+    let outputs = r.additional_outputs.iter().map(|output| &output.selection);
+    let shown = |profile| {
+        profile_tag(doc, r.sketch, profile)
+            .or_else(|| output::open_chain_tag(doc, r.sketch, profile))
+    };
+    std::iter::once(&r.selection)
+        .chain(outputs)
+        .filter_map(shown)
+        .collect()
+}
+
 fn shown_boolean(prism: &SketchPrismDefinition) -> InitialPanelValues {
     let bodies = prism.all_boolean_targets().map(|target| target.key());
     panel_map([
@@ -207,6 +219,7 @@ fn shown_boolean(prism: &SketchPrismDefinition) -> InitialPanelValues {
         ("boolean", boolean_value(prism.boolean_operation())),
         ("solids", body_values(bodies)),
         ("flip_side", PanelValue::Toggle(prism.flip_side_to_cut())),
+        (output::SURFACE, PanelValue::Toggle(prism.is_surface())),
     ])
 }
 
@@ -279,5 +292,7 @@ fn unit_displacement(d: &SketchPrismDefinition, params: &ParameterSheet) -> [f64
 
 #[cfg(test)]
 mod extent_tests;
+#[cfg(test)]
+mod output_tests;
 #[cfg(test)]
 mod tests;

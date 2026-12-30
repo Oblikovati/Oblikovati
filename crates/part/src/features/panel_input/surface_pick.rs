@@ -44,6 +44,20 @@ impl PanelInput<'_> {
         Ok(json!({ "referenceKey": self.entity_key(id, item, "edge")? }))
     }
 
+    /// Edges as keys, and curves of a sketch as `sketch:<id>/entity/<n>`. A field without a
+    /// selection gives an empty list.
+    pub(crate) fn edge_or_curve_refs(
+        &mut self,
+        id: &'static str,
+    ) -> Result<Vec<String>, DomainError> {
+        let items = self.picks(id)?;
+        let reference = |item: &String| match item.starts_with("sketch:") {
+            true => self.curve_number(id, item).map(|_| item.clone()),
+            false => self.entity_key(id, item, "edge"),
+        };
+        items.iter().map(reference).collect()
+    }
+
     /// The sketch and the number of a curve, as the surface tools of the API count them.
     pub(crate) fn curve_number(
         &self,

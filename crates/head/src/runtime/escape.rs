@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn escape_command_line_with_cues(&mut self) {
         self.frame.replace_projection_target = None;
+        self.frame.primitive = None;
         let was_point_tool = self.active_sketch_tool().as_deref() == Some("Sketch.Point");
         let res = self.workspace.escape_command_line();
         self.restart_table_panel();
@@ -62,6 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_text()
             || self.cancel_viewport_pick()
             || self.cancel_base_plane()
+            || self.cancel_primitive_plane()
     }
 
     /// The result of the last command must not stay after the menu in the sketch closes (#4430).

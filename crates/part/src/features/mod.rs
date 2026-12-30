@@ -130,6 +130,8 @@ mod arg_schema_tests;
 #[cfg(test)]
 mod bend_pattern_ucs_tests;
 #[cfg(test)]
+mod crossed_profile_tests;
+#[cfg(test)]
 mod dressup_args_tests;
 #[cfg(test)]
 mod edge_curve_tests;

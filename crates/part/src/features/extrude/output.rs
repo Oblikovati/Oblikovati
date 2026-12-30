@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The body that the Extrude panel makes: a solid, or a surface of open curves (#4432).
+use crate::{
+    document::PartDocument,
+    eval::default_part_policy,
+    feature::sketch_prism::SketchPrismSelection,
+    features::{
+        field::{NEW_SOLID, toggle},
+        panel_input::{PanelInput, PickedSketch, SketchPick},
+        spec::{FieldBlueprint, InitialPanelValues},
+    },
+    kernel::sketch_prism::discover_open_sketch_chains,
+};
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::DomainError;
+use oblikovati_sketch::DocumentSketchId;
+use std::collections::BTreeSet;
+
+pub(super) const SURFACE: &str = "surface";
+const PRIMITIVE: &str = "primitive";
+
+pub(super) const SURFACE_FIELD: FieldBlueprint = toggle(SURFACE, "Surface Output", false);
+/// The panel never shows this. A primitive command sets it, and a primitive is always a solid.
+pub(super) const PRIMITIVE_FIELD: FieldBlueprint = toggle(PRIMITIVE, "Primitive", false);
+
+pub(super) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    let is_on = |toggle: &str| values.get(toggle) == Some(&PanelValue::Toggle(true));
+    let operation = match values.get("boolean") {
+        Some(PanelValue::Choice(operation)) => operation.as_str(),
+        _ => "",
+    };
+    match field {
+        SURFACE => !is_on(PRIMITIVE),
+        PRIMITIVE => false,
+        // A surface changes no solid.
+        "boolean" | "flip_side" | "solids" if is_on(SURFACE) => false,
+        "flip_side" => operation == "Cut",
+        "solids" => operation != NEW_SOLID,
+        _ => true,
+    }
+}
+
+/// The sketch and the numbers of its profiles. A surface can also have an open chain of curves,
+/// and one curve stands for all of its chain. The chains have the numbers after the profiles.
+pub(super) fn profiles(
+    input: &mut PanelInput<'_>,
+) -> Result<(PickedSketch, Vec<u64>), DomainError> {
+    input.not_applicable(&[PRIMITIVE]);
+    let is_curve = |item: &String| item.contains("/entity/");
+    if !input.toggle(SURFACE)? || !input.picks("profiles")?.iter().any(is_curve) {
+        return input.profiles("profiles");
+    }
+    let picks = input.sketch_picks("profiles")?;
+    let sketch = picks[0].sketch;
+    let number = |pick: &SketchPick| {
+        let is_same = pick.sketch == sketch;
+        let number = is_same.then(|| profile_number(input.doc, pick)).flatten();
+        number.ok_or_else(|| input.refuse("profiles", "profiles or open curves of one sketch"))
+    };
+    let numbers = picks.iter().map(number);
+    let numbers: BTreeSet<u64> = numbers.collect::<Result<_, _>>()?;
+    Ok((sketch, numbers.into_iter().collect()))
+}
+
+fn profile_number(doc: &PartDocument, pick: &SketchPick) -> Option<u64> {
+    let (kind, number) = pick.item.as_ref()?;
+    if kind == "profile" {
+        return Some(*number);
+    }
+    let has_curve = |chain: &SketchPrismSelection| {
+        let mut curves = chain.outer.iter();
+        curves.any(|member| member.curve.0 == *number)
+    };
+    let chain = open_chains(doc, pick.sketch.id)
+        .iter()
+        .position(has_curve)?;
+    let profiles = doc.discover_sketch_profiles(pick.sketch.id, default_part_policy());
+    u64::try_from(profiles.map_or(0, |profiles| profiles.len()) + chain).ok()
+}
+
+fn open_chains(doc: &PartDocument, sketch: DocumentSketchId) -> Vec<SketchPrismSelection> {
+    let placed = doc.sketches().get(sketch).ok();
+    placed.map_or_else(Vec::new, |placed| {
+        discover_open_sketch_chains(placed.geometry(), None)
+    })
+}
+
+/// The panel reference of an open chain: its first curve.
+pub(super) fn open_chain_tag(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    selection: &SketchPrismSelection,
+) -> Option<String> {
+    let chain = open_chains(doc, sketch).into_iter();
+    let chain = chain.into_iter().find(|chain| chain == selection)?;
+    let first = chain.outer.first()?;
+    Some(format!("sketch:{}/entity/{}", sketch.0, first.curve.0))
+}

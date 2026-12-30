@@ -170,6 +170,7 @@ fn commit_extrude(
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,

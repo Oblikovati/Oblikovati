@@ -376,7 +376,8 @@ fn parse_positive_thin_cm(doc: &PartDocument, raw: &str, key: &str) -> Result<f6
         .ok_or_else(|| wire_err(format!("{key} {given:?}"), "finite positive length"))
 }
 
-/// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361).
+/// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361). The chains
+/// have the numbers after the last closed profile, thus each of them has one (#4432).
 pub(crate) fn resolve_open_or_closed_profile(
     doc: &PartDocument,
     sk: oblikovati_sketch::DocumentSketchId,
@@ -391,7 +392,8 @@ pub(crate) fn resolve_open_or_closed_profile(
     if !allow_open {
         return Err(missing_closed_profile_err(regions, idx));
     }
-    resolve_open_sketch_chain(doc, sk, idx, exclude)
+    let closed = regions.as_ref().map_or(0, Vec::len);
+    resolve_open_sketch_chain(doc, sk, idx - closed, exclude)
 }
 
 fn resolve_open_sketch_chain(

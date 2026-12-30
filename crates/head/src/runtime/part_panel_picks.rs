@@ -328,7 +328,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn show_tool_panel(&mut self) {
+    pub(super) fn show_tool_panel(&mut self) {
         let tool = self.workspace.repl().active_tool();
         if let Some(spec) = tool.map(|tool| tool.panel_spec()) {
             self.shell.update_property_panel(spec);

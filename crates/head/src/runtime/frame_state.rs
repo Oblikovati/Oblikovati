@@ -105,6 +105,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).
     pub(super) pending_part_panel: Option<oblikovati_gui::PartPanelKind>,
+    /// Box, Cylinder, Sphere, or Torus while it waits for a plane or for the points of its shape.
+    pub(super) primitive: Option<super::shape_primitives::PrimitiveCommand>,
     pub(super) edge_clicks: super::edge_groups::EdgeClicks,
     pub(super) face_clicks: super::edge_groups::EdgeClicks,
     pub(super) section_view: oblikovati_gui::GuiSectionViewState,

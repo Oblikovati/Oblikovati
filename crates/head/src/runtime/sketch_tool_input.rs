@@ -322,6 +322,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         step: &CommandLineResult,
         again: Option<Vec<(String, PanelValue)>>,
     ) {
+        if self.advance_primitive(command, !step.awaiting) {
+            return;
+        }
         if !step.awaiting {
             self.shell.property_panel_mut().keep_recent_values();
             self.restart_sketch_tool(command, again);

@@ -4,12 +4,6 @@ mod placement;
 mod solid;
 mod solid_build;
 
-fn matches_selection(
-    region: &martensite_tkbo::profile_extrusion::PlanarRegion,
-    selection: &crate::feature::sketch_prism::SketchPrismSelection,
-) -> bool {
-    crate::kernel::sketch_prism::regions::matches_region_selection(region, selection)
-}
 use crate::kernel::{
     EvaluationEntity as Entity, EvaluationFailure, EvaluationFailureKind as Kind,
     EvaluationPhase as Phase,

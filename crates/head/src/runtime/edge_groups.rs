@@ -22,12 +22,17 @@ const CHAIN_CHOICE: &str = "edge_chain";
 const SINGLE_EDGES: &str = "Single";
 /// The toggle of Boundary Patch. Its field also takes the curves of a sketch.
 const BOUNDARY_CHAIN: &str = "automaticEdgeChain";
+/// The field of Boundary Patch that the chain is for. A guide rail is one curve, and it can go
+/// through the area of the boundary.
+const BOUNDARY_FIELD: &str = "edges";
 const FACE_CHAIN_TOGGLES: [&str; 4] = [
     "automatic_face_chain",
     "auto_face_chain",
     "auto_chain",
     "chain_faces",
 ];
+const EXTRUDE_COMMAND: &str = "Create.Extrude";
+const SURFACE_OUTPUT: &str = "surface";
 const SHELL_COMMAND: &str = "Modify.Shell";
 const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
 
@@ -46,7 +51,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         at: [i32; 2],
     ) -> Result<Option<Vec<String>>, String> {
         let Some(rule) = self.edge_group_rule(field) else {
-            let item = self.item_at(field.kind, at)?;
+            let item = self.item_for_field(field, at)?;
             return Ok(item.map(|item| vec![item]));
         };
         let Some(hit) = self.pick_surface_at(at)? else {
@@ -55,6 +60,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let face = format!("face:{}", hit.face_key);
         let group = self.workspace.edge_group(&[face], &rule, hit.point);
         group.map(Some).map_err(|cause| cause.to_string())
+    }
+
+    fn item_for_field(
+        &mut self,
+        field: &SelectorField,
+        at: [i32; 2],
+    ) -> Result<Option<String>, String> {
+        let item = self.item_at(field.kind, at);
+        if matches!(item, Ok(Some(_))) || !self.takes_open_curve(field) {
+            return item;
+        }
+        // A sketch with a free end has no certified profile, and the search for one then fails.
+        match self.item_at(SelectorKind::SketchEntity, at)? {
+            Some(curve) => Ok(Some(curve)),
+            None => item,
+        }
+    }
+
+    /// An extruded surface needs no closed profile (#4432).
+    fn takes_open_curve(&self, field: &SelectorField) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        field.kind == SelectorKind::Profile
+            && spec.is_some_and(|spec| spec.command_id == EXTRUDE_COMMAND)
+            && self.is_checked(SURFACE_OUTPUT)
     }
 
     /// "Loop", "Feature", or "Solid"; nothing when a click selects one item.
@@ -76,7 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             SelectorKind::Edge if self.edge_chain_is_on() => {
                 self.workspace.edge_group(&items, "Chain", [0.0; 3])
             }
-            SelectorKind::AnyEntity if self.shown_control(BOUNDARY_CHAIN).is_some() => {
+            SelectorKind::AnyEntity if self.has_boundary_chain(field) => {
                 self.refuse_inner_curves(field, &items)?;
                 if !self.is_checked(BOUNDARY_CHAIN) {
                     return Ok(items);
@@ -86,6 +115,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => return Ok(items),
         };
         chain.map_err(|cause| cause.to_string())
+    }
+
+    fn has_boundary_chain(&self, field: &SelectorField) -> bool {
+        field.id == BOUNDARY_FIELD && self.shown_control(BOUNDARY_CHAIN).is_some()
     }
 
     fn refuse_inner_curves(&self, field: &SelectorField, items: &[String]) -> Result<(), String> {

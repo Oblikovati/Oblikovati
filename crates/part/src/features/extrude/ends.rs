@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Where the extrusion of the panel starts, and where each of its sides ends (#4424, #4425).
 use super::direction::{self, ASYMMETRIC};
+use super::output;
 use crate::document::PartDocument;
 use crate::feature::sketch_prism::{
     ExtrudeEndCondition, SketchPrismDefinition, SketchPrismExtent, SketchPrismRecipe,
 };
 use crate::features::{
-    field::{NEW_SOLID, choice, picks, quantity, size, toggle},
+    field::{choice, picks, quantity, size, toggle},
     panel_input::{PanelInput, point_text},
     panel_values::{body_values, choice_value, length_value},
     shown_fields::missing_selection,
@@ -135,9 +136,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         "distance2" => is_asymmetric(values) && second == "Distance",
         "to_face2" => is_asymmetric(values) && second == "To Face",
         "to_body2" => is_asymmetric(values) && matches!(second, TO_BODY | TO_NEXT),
-        "flip_side" => chosen(values, "boolean", "") == "Cut",
-        "solids" => chosen(values, "boolean", "") != NEW_SOLID,
-        _ => true,
+        _ => output::is_shown(field, values),
     }
 }
 

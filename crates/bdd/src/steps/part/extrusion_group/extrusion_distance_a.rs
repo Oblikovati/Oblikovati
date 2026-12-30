@@ -14,9 +14,14 @@ use crate::{
             },
         },
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+/// How long the window of a control has to stop its move.
+const CONTROL_TIME: Duration = Duration::from_secs(10);
 
 /// Open the menu of Distance A and click one of its rows.
 pub(super) fn choose_in_menu(world: &mut BddWorld, row: &str) {
@@ -24,21 +29,27 @@ pub(super) fn choose_in_menu(world: &mut BddWorld, row: &str) {
     panel::pick_option(world, row);
 }
 
-/// Click a button of the window `title`; the Extrude panel has buttons with the same names.
+/// Click a button of the window `title`; the Extrude panel has buttons with the same names. The
+/// window can get a new size when its list closes, thus the button must first stay in one place.
 fn click_in_window(world: &mut BddWorld, title: &str, button: &str) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let window = nodes
-        .iter()
-        .find(|it| it.role == "dialog" && it.name == title);
-    let bounds = window.and_then(|it| it.bounds);
-    let [x, y, width, height] = bounds.unwrap_or_else(|| panic!("no window {title:?}"));
+    let mut last = None;
+    let place = wait_for(CONTROL_TIME, || {
+        let nodes = world.query_widgets().expect("query AccessKit widgets");
+        let now = place_in_window(&nodes, title, button);
+        (std::mem::replace(&mut last, now) == now).then_some(now)?
+    });
+    let place = place.unwrap_or_else(|| panic!("no {button:?} in the window {title:?}"));
+    world.click_at(place).expect("click the button");
+}
+
+fn place_in_window(nodes: &[A11yNode], title: &str, button: &str) -> Option<[i16; 2]> {
+    let is_window = |it: &&A11yNode| it.role == "dialog" && it.name == title;
+    let [x, y, width, height] = nodes.iter().find(is_window)?.bounds?;
     let is_in = |at: &[i16; 2]| (x..x + width).contains(&at[0]) && (y..y + height).contains(&at[1]);
     let buttons = nodes
         .iter()
         .filter(|it| it.role == "button" && it.name == button);
-    let place = buttons.filter_map(A11yNode::center).find(is_in);
-    let place = place.unwrap_or_else(|| panic!("no {button:?} in the window {title:?}"));
-    world.click_at(place).expect("click the button");
+    buttons.filter_map(A11yNode::center).find(is_in)
 }
 
 #[given("Edit Feature is open for an existing extrusion")]

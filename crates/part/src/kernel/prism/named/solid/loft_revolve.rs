@@ -140,6 +140,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
         Ok(NamedSolid::Derived(Box::new(topo)))
     }
 
+    pub(super) fn evaluate_profile_sheet(
+        &self,
+        feature: FeatureId,
+        input: ResolvedSketchPrism<'_>,
+    ) -> Result<NamedSolid, EvaluationFailure> {
+        let refused = |message| sheet_failure(feature, message);
+        let policy = self.resolution;
+        let policy = policy.ok_or_else(|| refused("expected a resolution policy".into()))?;
+        let sheet = crate::kernel::profile_sheet::build_profile_sheet(&input, policy);
+        let sheet = sheet.map_err(|cause| cause.for_feature(feature))?;
+        let sketch = input.sketch.sketch.id().0;
+        let (history, document) = (self.history, self.document);
+        BlendNamedTopology::from_profile_sheet(history, document, feature, sketch, sheet)
+            .map(|named| NamedSolid::Derived(Box::new(named)))
+            .map_err(refused)
+    }
+
     pub(super) fn evaluate_named_coil(
         &mut self,
         feature: FeatureId,
@@ -226,4 +243,14 @@ fn map_boolean_decline(
             msg,
         ),
     }
+}
+
+fn sheet_failure(feature: FeatureId, message: String) -> EvaluationFailure {
+    crate::kernel::EvaluationPhase::Naming
+        .refused(
+            crate::kernel::EvaluationFailureKind::InvalidReference,
+            crate::kernel::EvaluationEntity::Body,
+            format!("surface extrusion: {message}"),
+        )
+        .for_feature(feature)
 }

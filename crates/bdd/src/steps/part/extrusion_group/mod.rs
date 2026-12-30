@@ -30,6 +30,8 @@ mod finish;
 mod panel_keys;
 mod profile_selection_a;
 mod profile_selection_b;
+mod shape_primitives;
+mod surface_output;
 mod viewport_picking_a;
 mod viewport_picking_b;
 mod viewport_selection;

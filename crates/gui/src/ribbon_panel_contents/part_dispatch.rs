@@ -69,13 +69,15 @@ fn draw_sketch3d(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) -> bool {
 }
 
 fn draw_primitives(d: &mut PanelDraw<'_, '_>) {
-    let entries = [
-        ("Box", None),
-        ("Cylinder", None),
-        ("Sphere", None),
-        ("Torus", None),
-    ];
-    muted::muted_icon_commands(d.ui, d.origin, d.owners.icons, &entries, false);
+    draw_command_cells(
+        d,
+        &[
+            ("Box", "Create.Primitive.Box"),
+            ("Cylinder", "Create.Primitive.Cylinder"),
+            ("Sphere", "Create.Primitive.Sphere"),
+            ("Torus", "Create.Primitive.Torus"),
+        ],
+    );
 }
 
 fn draw_part_pattern(d: &mut PanelDraw<'_, '_>) {
