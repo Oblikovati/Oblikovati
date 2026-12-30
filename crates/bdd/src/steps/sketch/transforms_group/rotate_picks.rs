@@ -107,6 +107,23 @@ pub(super) fn circle_about_origin(world: &mut BddWorld) {
     rotate_tool::pick_center(world, ORIGIN);
 }
 
+/// Rotate the circle and undo that, thus the menu of Angle has a recent value and the sketch has no
+/// change.
+///
+/// # Example
+/// `rotate_picks::leave_recent_angle(world)`
+pub(super) fn leave_recent_angle(world: &mut BddWorld) {
+    rotate_tool::open(world);
+    circle_about_origin(world);
+    rotate_tool::enter_angle(world, &["9", "0"]);
+    rotate_tool::apply(world);
+    rotate_state::is_turned(world, 90.0);
+    rotate_tool::finish(world);
+    super::super::shared::undo(world);
+    rotate_state::is_at(world, 1);
+    rotate_state::note(world);
+}
+
 /// Apply a copy of the source line at 90 degrees around the sketch origin, and click Done.
 ///
 /// # Example

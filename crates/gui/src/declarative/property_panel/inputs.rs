@@ -216,6 +216,18 @@ pub(super) fn draw_quantity_input(
     true
 }
 
+fn draw_field_menu(
+    ui: &Ui,
+    (id, label, dimension): (&str, &str, Dimension),
+    has_value: bool,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    // An empty field waits for a step of the tool, and its menu already helps (rotate-12).
+    let _off = ui.begin_disabled(fields.disabled.contains(id) && has_value);
+    draw_parameter_menu(ui, (id, label, dimension), fields, events);
+}
+
 fn render_quantity_input(
     ui: &Ui,
     (id, label, dimension, parameter_menu): (&str, &str, Dimension, bool),
@@ -224,7 +236,22 @@ fn render_quantity_input(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let width = field_width(ui, label, if parameter_menu { fx_width(ui) } else { 0.0 });
+    edit_quantity(ui, (id, label, width), expression, fields, events);
+    if parameter_menu {
+        let has_value = !expression.is_empty();
+        draw_field_menu(ui, (id, label, dimension), has_value, fields, events);
+    }
+}
+
+fn edit_quantity(
+    ui: &Ui,
+    (id, label, width): (&str, &str, f32),
+    expression: &mut String,
+    fields: &FieldStates<'_>,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
     let enabled = !fields.disabled.contains(id);
+    let _off = ui.begin_disabled(!enabled);
     fields.hints.give_focus(ui, id);
     if quantity_field(ui, (id, label), width, expression, enabled) {
         let val = PanelValue::Expression(expression.clone());
@@ -232,9 +259,6 @@ fn render_quantity_input(
     }
     fields.hints.note(ui, id);
     push_confirm(ui, events);
-    if parameter_menu {
-        draw_parameter_menu(ui, (id, label, dimension), fields, events);
-    }
 }
 
 fn quantity_field(

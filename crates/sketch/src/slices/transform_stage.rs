@@ -172,7 +172,7 @@ pub(super) fn finish_staged_panel(recipe: &SketchToolRecipe, spec: &mut Property
 fn finish_rotate_panel(spec: &mut PropertyPanelSpec, has_angle: bool) {
     spec.set_enabled(ANGLE, has_angle);
     let policies = take_policies(spec);
-    if has_angle && let Some(inputs) = spec.sections.first_mut() {
+    if let Some(inputs) = spec.sections.first_mut() {
         inputs.controls.iter_mut().for_each(as_quantity);
     }
     spec.sections.push(PanelSection {
@@ -193,7 +193,7 @@ fn take_policies(spec: &mut PropertyPanelSpec) -> Vec<PanelControlSpec> {
     policies
 }
 
-/// An empty quantity is an error, thus the angle is a quantity only after the center.
+/// The angle is always a quantity, because its menu is available also before the center (rotate-12).
 fn as_quantity(control: &mut PanelControlSpec) {
     if let PanelControlSpec::TextInput {
         id, label, value, ..

@@ -120,3 +120,25 @@ fn a_panel_does_not_take_the_focus_that_another_panel_asked_for() {
     };
     assert_eq!(type_into(asking, &mut ctx), [typed]);
 }
+
+#[test]
+fn an_empty_size_is_a_fault_only_when_the_user_can_type_it() {
+    let mut spec = length_panel("");
+    spec.sections[0].controls = vec![PanelControlSpec::QuantityInput {
+        id: "primary".into(),
+        label: "Length".into(),
+        dimension: oblikovati_foundation::Dimension::Length,
+        expression: String::new(),
+        parameter_menu: true,
+    }];
+    let texts = |spec: PropertyPanelSpec| {
+        let widgets = rendered(spec).0.into_iter();
+        let labels = widgets.map(|widget| widget.label);
+        labels.collect::<Vec<_>>()
+    };
+    let has_fault = |texts: &[String]| texts.iter().any(|text| text.contains("non-empty"));
+    assert!(has_fault(&texts(spec.clone())));
+    spec.set_enabled("primary", false);
+    let waiting = texts(spec);
+    assert!(!has_fault(&waiting) && waiting.iter().any(|it| it == "Length menu"));
+}

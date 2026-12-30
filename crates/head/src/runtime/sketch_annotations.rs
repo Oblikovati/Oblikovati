@@ -100,6 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 pixel: shown.pixel,
                 text: shown.text,
                 parameter: label.parameter.clone(),
+                in_open_sketch: marks.open == Some(label.sketch),
             })
         });
         texts.collect()

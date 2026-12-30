@@ -50,8 +50,10 @@ pub enum PropertyPanelEvent {
         field_id: String,
         is_list: bool,
     },
-    /// Show the table with the parameters of the document.
-    OpenParameters,
+    /// Show the table with the parameters of the document for the quantity field `field_id`.
+    OpenParameters {
+        field_id: String,
+    },
     /// Give the quantity field `field_id` its value, or its tolerance, with a tool.
     QuantityTool {
         field_id: String,

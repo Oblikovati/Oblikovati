@@ -3,8 +3,22 @@
 
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{StyleColor, Ui};
-use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity};
+
+/// The problems of the fields that the user can change now. A disabled field waits for another
+/// step of the tool, thus an empty one is not a fault (rotate-12).
+pub(super) fn of_enabled_fields(spec: &PropertyPanelSpec) -> Vec<Diagnostic> {
+    if spec.disabled_fields.is_empty() {
+        return spec.validate();
+    }
+    let mut enabled = spec.clone();
+    for section in &mut enabled.sections {
+        let is_enabled = |control: &PanelControlSpec| !spec.disabled_fields.contains(control.id());
+        section.controls.retain(is_enabled);
+    }
+    enabled.validate()
+}
 
 /// The faults and the hints. A panel starts with a hint for each missing selection; in the fixed place
 /// below the fields these hid the last fields of the panel, thus they scroll with the fields.

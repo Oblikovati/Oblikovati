@@ -268,7 +268,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PropertyPanelEvent::Confirm => self.confirm_panel_tool(),
             PropertyPanelEvent::Apply => self.commit_panel_tool(true),
             PropertyPanelEvent::Cancel => self.escape_active_interaction(),
-            PropertyPanelEvent::OpenParameters => self.run_command_or_status("Manage.Parameters"),
+            PropertyPanelEvent::OpenParameters { field_id } => self.show_parameters_for(field_id),
             PropertyPanelEvent::QuantityTool { field_id, tool } => {
                 self.start_quantity_tool(field_id, *tool);
             }

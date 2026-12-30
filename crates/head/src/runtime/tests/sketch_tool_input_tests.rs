@@ -220,9 +220,10 @@ fn a_fillet_keeps_its_own_radius_switch_and_stays_with_the_parameters() {
     click(&mut rt, [0.0, 1.0]);
     click(&mut rt, [-2.0, 0.0]);
     assert_eq!(entities(&mut rt, "arc").len(), 1);
-    let open = oblikovati_gui::PropertyPanelEvent::OpenParameters;
+    let field_id = "primary".into();
+    let open = oblikovati_gui::PropertyPanelEvent::OpenParameters { field_id };
     rt.handle_property_panel_event(&open);
-    assert_eq!(rt.status_message(), "Parameters");
+    assert!(rt.status_message().contains("Select a dimension"));
     let tool = rt.workspace.repl().active_tool().expect("the fillet tool");
     let switch = tool.commit_values().remove("equal");
     let on = oblikovati_command_core::PanelValue::Text("on".into());

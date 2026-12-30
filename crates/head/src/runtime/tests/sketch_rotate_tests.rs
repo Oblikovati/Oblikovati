@@ -19,7 +19,7 @@ fn panel(rt: &Runtime) -> PropertyPanelSpec {
     rt.active_tool_panel_spec().expect("an open tool")
 }
 
-/// The angle in the panel; `None` before the center.
+/// The angle in the panel; it is empty before the center.
 fn angle(rt: &Runtime) -> Option<String> {
     let mut controls = crate::runtime::sketch_tool_input::panel_controls(panel(rt));
     controls.find_map(|control| match control {
@@ -44,7 +44,7 @@ fn at_angle() -> Runtime {
     switch(&mut rt, "optimize", true);
     click(&mut rt, [1.5, 1.0]);
     assert!(rt.status_message().contains("center"));
-    assert_eq!(angle(&rt), None);
+    assert_eq!(angle(&rt).as_deref(), Some(""));
     click(&mut rt, [0.0, 1.0]);
     assert_eq!(angle(&rt).as_deref(), Some("0"));
     rt
@@ -82,7 +82,8 @@ fn the_keys_give_the_angle_and_apply_starts_again() {
         "{}",
         rt.status_message()
     );
-    assert!(angle(&rt).is_none() && !panel(&rt).actions.can_apply);
+    assert_eq!(angle(&rt).as_deref(), Some(""));
+    assert!(!panel(&rt).actions.can_apply);
     press(&mut rt, &[Key::Escape]);
     assert_eq!(rt.status_message(), "Ready");
 }
@@ -184,4 +185,22 @@ fn the_policies_stay_for_the_next_rotation_and_copy_does_not() {
     assert!(text("dimensions").contains("If No Equation"));
     assert!(text("relations").contains("Always"));
     assert!(!text("copy").contains("true"), "{}", text("copy"));
+}
+
+/// Rotate-12: the menu of Angle opens before the selection, and Parameters waits for a dimension.
+#[test]
+fn the_menu_of_the_angle_opens_before_the_geometry() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started(ROTATE);
+    (0..3).for_each(|_| frame(&mut rt));
+    super::ribbon_area_tests::click_on(&mut rt, "Angle menu");
+    let widgets = rt.frame.accessible_widgets.iter();
+    let menus = widgets.filter(|it| it.role == oblikovati_gui::GuiAccessibleRole::Menu);
+    assert_eq!(menus.count(), 1);
+    let field_id = "primary".into();
+    rt.handle_property_panel_event(&PropertyPanelEvent::OpenParameters { field_id });
+    frame(&mut rt);
+    let status = rt.status_message();
+    assert!(status.contains("dimension"), "{status}");
+    assert_eq!(angle(&rt).as_deref(), Some(""));
 }

@@ -116,6 +116,8 @@ fn policies_restored_prompt_done(world: &mut BddWorld) {
 
 #[given("Rotate is open without selected geometry")]
 fn rotate_open_no_selection(world: &mut BddWorld) {
+    // The menu of Angle offers recent values only after a rotation in the same run.
+    rotate_picks::leave_recent_angle(world);
     rotate_tool::open(world);
     expect::selected(world, 0);
 }

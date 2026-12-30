@@ -112,6 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !waits {
             return self.select_in_sketch(position, extend);
         }
+        self.end_offered_dimension();
         if !self.give_triad_click(position) && !self.holds_last_corner(position) {
             self.give_sketch_click(position);
         }
