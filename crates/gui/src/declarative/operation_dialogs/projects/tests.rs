@@ -94,6 +94,13 @@ impl ProjectsUser {
         crate::accessibility::finish_frame_capture(guard, [1.; 2])
     }
 
+    /// The host did the request; a text is the refusal.
+    fn answer(&mut self, refusal: &str) {
+        self.state.project_reply.revision += 1;
+        self.state.project_reply.refusal = refusal.into();
+        self.frame(&[]);
+    }
+
     fn widgets(&mut self) -> Vec<GuiAccessibleWidget> {
         self.frame(&[]);
         self.frame(&[]);
@@ -144,10 +151,78 @@ fn a_button_that_the_host_cannot_serve_is_not_available() {
         assert!(!user.widget(Role::Button, name).enabled, "{name}");
     }
     user.click(Role::Button, "New");
-    for _ in 0..2 {
-        user.click(Role::Button, "Next");
-        assert!(!user.widget(Role::Button, "Finish").enabled);
-    }
+    assert!(!user.widget(Role::Button, "Finish").enabled);
+}
+
+#[test]
+fn finish_asks_for_the_project_and_waits_for_the_answer() {
+    let mut fixture = project("Fixture", true);
+    fixture.settings.libraries = vec!["/work/bearings".into(), "/work/screws".into()];
+    let mut user = ProjectsUser::new(vec![fixture]);
+    user.click(Role::Button, "New");
+    user.click(Role::Button, "Next");
+    user.click(Role::Button, "Next");
+    user.click(Role::ListItem, "/work/screws");
+    user.click(Role::Button, ">>");
+    user.click(Role::Button, "Finish");
+    let [GuiShellAction::CreateProject(draft)] = &user.actions[..] else {
+        panic!("expected one new project, got {:?}", user.actions);
+    };
+    assert_eq!(draft.name, "New Project 1");
+    assert_eq!(draft.settings.workspace, "/work/Fixture");
+    assert_eq!(draft.settings.libraries, ["/work/screws"]);
+    assert!(
+        !user.widget(Role::Button, "Finish").enabled,
+        "no answer yet"
+    );
+    user.answer("project file: expected a new file");
+    assert!(user.shows("project file: expected a new file"));
+    assert!(user.widget(Role::Button, "Finish").enabled);
+    user.click(Role::Button, "Finish");
+    user.answer("");
+    assert!(!user.shows("Project Wizard") && user.shows(PROJECTS_TITLE));
+}
+
+#[test]
+fn a_library_can_go_back_to_the_list_of_all_projects() {
+    let mut fixture = project("Fixture", true);
+    fixture.settings.libraries = vec!["/work/bearings".into()];
+    let mut user = ProjectsUser::new(vec![fixture]);
+    user.click(Role::Button, "New");
+    user.click(Role::Button, "Next");
+    user.click(Role::Button, "Next");
+    assert!(!user.widget(Role::Button, ">>").enabled);
+    user.click(Role::ListItem, "/work/bearings");
+    user.click(Role::Button, ">>");
+    user.click(Role::ListItem, "/work/bearings");
+    user.click(Role::Button, "<<");
+    user.click(Role::Button, "Finish");
+    let [GuiShellAction::CreateProject(draft)] = &user.actions[..] else {
+        panic!("expected one new project, got {:?}", user.actions);
+    };
+    assert!(draft.settings.libraries.is_empty());
+}
+
+#[test]
+fn save_asks_for_the_changed_folders_and_keeps_them_after_a_refusal() {
+    let mut user = ProjectsUser::new(vec![project("Fixture", true)]);
+    user.click(Role::TreeItem, "Folder Options");
+    user.dialog.expanded[0] = true;
+    user.click(Role::TextInput, "Templates");
+    user.frame(&[GuiInputEvent::Text("parts".into())]);
+    user.click(Role::Button, "Save");
+    let [GuiShellAction::SaveProject(draft)] = &user.actions[..] else {
+        panic!("expected one save, got {:?}", user.actions);
+    };
+    assert_eq!(draft.file, PathBuf::from("/work/Fixture/Fixture.opj"));
+    assert_eq!(draft.settings.templates, "parts");
+    user.answer("project file: expected a file that can be written");
+    assert!(user.shows("project file: expected a file that can be written"));
+    assert!(user.widget(Role::Button, "Save").enabled);
+    user.click(Role::Button, "Save");
+    user.state.projects[0].settings.templates = "/work/Fixture/parts".into();
+    user.answer("");
+    assert!(!user.widget(Role::Button, "Save").enabled);
 }
 
 #[test]

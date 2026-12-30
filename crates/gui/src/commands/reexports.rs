@@ -13,7 +13,8 @@ pub use super::feature_requests::GuiExtrudeProfilePick;
 pub use super::line_style::{GuiSketchEntityFormatState, GuiSketchLineStyle};
 pub use super::misc::GuiSelectionMode;
 pub use super::presentation::{
-    GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectGroup, GuiProjectSettings,
+    GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectDraft, GuiProjectGroup,
+    GuiProjectReply, GuiProjectSettings,
 };
 pub use super::state::{GuiAuthoringContext, GuiCommandState, GuiFreeformDisplay, GuiWindowChrome};
 #[cfg(test)]

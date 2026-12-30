@@ -61,6 +61,7 @@ pub struct GuiCommandState {
     pub drawing_documents: std::collections::BTreeMap<u64, GuiDrawingDocument>,
     /// The sheets that a window shows: of the active drawing and of each drawing in its own window.
     pub drawing_sheets: std::collections::BTreeMap<u64, crate::GuiDrawingSheet>,
+    pub project_reply: crate::GuiProjectReply,
     /// The drawing in front keeps its views as they are when its models change.
     pub drawing_updates_deferred: bool,
     pub prompts: oblikovati_command_core::PromptPreferences,

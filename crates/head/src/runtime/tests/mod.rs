@@ -74,6 +74,7 @@ mod part_panels_tests;
 mod place_component_tests;
 mod placement_guides_tests;
 mod point_cloud_tests;
+mod project_files_tests;
 mod prompt_modals_tests;
 mod relationship_motion_tests;
 mod relationship_window_tests;

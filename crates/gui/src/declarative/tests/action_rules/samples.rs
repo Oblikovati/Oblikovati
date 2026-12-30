@@ -152,6 +152,8 @@ fn files() -> Vec<GuiShellAction> {
         GuiShellAction::CreateDocument(Default::default()),
         GuiShellAction::CreateProjectTemplate(project_template()),
         GuiShellAction::OpenProject("/work/shop.opj".into()),
+        GuiShellAction::CreateProject(Default::default()),
+        GuiShellAction::SaveProject(Default::default()),
         GuiShellAction::ReadProjectTemplates,
         GuiShellAction::InspectFile("/work/a.opd".into()),
         GuiShellAction::KeepDocumentPicture {

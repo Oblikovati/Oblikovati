@@ -128,6 +128,8 @@ fn is_document_meta_action(action: &Action) -> bool {
             | Action::CreateDocument(_)
             | Action::CreateProjectTemplate(_)
             | Action::OpenProject(_)
+            | Action::CreateProject(_)
+            | Action::SaveProject(_)
             | Action::ReadProjectTemplates
             | Action::Recent(_)
     )

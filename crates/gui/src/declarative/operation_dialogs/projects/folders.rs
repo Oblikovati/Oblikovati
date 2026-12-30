@@ -82,7 +82,7 @@ impl FolderTree {
 
     fn row(&self, ui: &Ui, depth: usize, (name, path): (&str, &str)) -> Option<(usize, String)> {
         let label = format!("{name}##{depth}-{path}");
-        let is_chosen = keep_open_selectable(ui, &label, self.selected == path);
+        let is_chosen = keep_open_selectable(ui, &label, self.selected == path, 0.);
         record_item(ui, Role::TreeItem, name);
         let mut chosen = is_chosen.then(|| (depth, path.to_owned()));
         let Some(level) = self.open.get(depth).filter(|it| it.path == path) else {

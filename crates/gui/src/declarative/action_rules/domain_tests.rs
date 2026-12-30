@@ -44,6 +44,8 @@ fn assert_exhaustive(action: &Action) {
         | Action::CreateDocument(_)
         | Action::CreateProjectTemplate(_)
         | Action::OpenProject(_)
+        | Action::CreateProject(_)
+        | Action::SaveProject(_)
         | Action::ReadProjectTemplates
         | Action::Recent(_)
         | Action::Save

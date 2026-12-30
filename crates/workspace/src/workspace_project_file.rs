@@ -24,11 +24,23 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
     /// ```
     pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
-        let (canonical, bytes) = self.read_canonical(path)?;
-        let project = decode_project(&canonical, &bytes)?;
+        let project = self.read_project_file(path)?;
         let assets = self.assets_of_project(&project)?;
         self.activate_project(project, assets);
         Ok(())
+    }
+
+    /// Read a `.opj` project file. The active project does not change.
+    ///
+    /// # Example
+    /// ```no_run
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// let other = ws.read_project_file(std::path::Path::new("other.opj")).unwrap();
+    /// assert_eq!(other.name(), "Other");
+    /// ```
+    pub fn read_project_file(&mut self, path: &Path) -> Result<DesignProject, WorkspaceError> {
+        let (canonical, bytes) = self.read_canonical(path)?;
+        decode_project(&canonical, &bytes)
     }
 
     /// Write the file of a new project and return its full path. A file that is already there is
