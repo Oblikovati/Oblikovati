@@ -133,7 +133,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Keep the candidates of a click that selects `first`; true when it selects a corner instead.
     fn note_items_behind(&mut self, pixel: [i32; 2], first: String) -> Result<bool, String> {
         let corner = self.corner_at(pixel, &first)?;
-        let (items, solid) = self.part_rows_at(pixel, corner.as_deref())?;
+        let (mut items, solid) = self.part_rows_at(pixel, corner.as_deref())?;
+        items.retain(|(item, _)| self.is_offered(item));
         let first = corner.clone().unwrap_or(first);
         let is_kept = self.keep_part_items(pixel, first, items, solid);
         let Some(corner) = corner.filter(|_| is_kept) else {
@@ -141,6 +142,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.click_model_item(corner, ClickMode::Replace);
         Ok(true)
+    }
+
+    fn is_offered(&self, item: &SpatialItem) -> bool {
+        match item {
+            SpatialItem::Entity(item) => self.frame.pick_filter.offers(item),
+            SpatialItem::Mark(_) | SpatialItem::PanelPick(_) => true,
+        }
     }
 
     /// Keep the candidates with `first` in front. The answer is false when it is not one of them.
