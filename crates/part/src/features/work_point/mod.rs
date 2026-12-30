@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+pub(crate) mod general;
 pub(crate) mod linked;
 #[cfg(test)]
 mod meeting_tests;
@@ -45,7 +46,7 @@ const START_FIELD: &str = "start";
 const COORD_FIELDS: &[FieldBlueprint] = &[
     picks(
         START_FIELD,
-        "Start at Vertex",
+        "Move to Vertex",
         SelectorKind::Vertex,
         0,
         Some(1),
@@ -100,14 +101,14 @@ const REF_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPoint.Coordinates",
-        label: "Work Point",
+        label: "Grounded Work Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPT",
         primary_word: "WORKPOINT",
         aliases: &["WPOINT", "WPCOORD"],
         syntax: "WORKPOINT <x,y,z>",
-        prompt: "Enter work point coordinates",
+        prompt: "Select a vertex, drag the triad, or enter the coordinates of the work point",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,

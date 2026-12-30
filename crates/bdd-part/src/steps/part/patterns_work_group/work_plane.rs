@@ -106,7 +106,7 @@ fn given_choose_offset_from_plane(world: &mut BddWorld) {
 
 #[given("the command is waiting for a planar face")]
 fn command_waiting_for_planar_face(world: &mut BddWorld) {
-    asks_for(world, OFFSET, "Select reference plane");
+    asks_for(world, OFFSET, "Select base plane and enter offset distance");
     panel::field_holds(world, "Base Plane / Face", "0/1");
 }
 

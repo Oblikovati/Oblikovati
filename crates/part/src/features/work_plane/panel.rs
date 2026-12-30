@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the work planes as `workPlanes.create` arguments.
+use super::direction::opposite;
 use crate::features::{
     panel_input::{PanelInput, PanelRequest},
     wire_helpers::{plane_ref, wire_err},
@@ -32,7 +33,7 @@ fn base_plane(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
 }
 
 /// The other direction is the negative value. Its number does not follow a parameter later.
-fn directed(
+pub(super) fn directed(
     input: &mut PanelInput<'_>,
     value: &'static str,
     other_direction: &str,
@@ -40,7 +41,7 @@ fn directed(
     let text = input.expression(value)?;
     let is_reversed = input.choice("direction")? == other_direction;
     Ok(match is_reversed {
-        true => format!("-({text})"),
+        true => opposite(&text),
         false => text,
     })
 }
@@ -94,8 +95,12 @@ pub(super) fn normal_axis(input: &mut PanelInput<'_>) -> Request {
 }
 
 /// The order of the last two references sets the side of the normal.
-fn ordered(input: &mut PanelInput<'_>, mut refs: Vec<String>) -> Result<Value, DomainError> {
-    if input.choice("normal")? == "Flip" && refs.len() > 1 {
+pub(super) fn ordered(
+    input: &mut PanelInput<'_>,
+    side: &'static str,
+    mut refs: Vec<String>,
+) -> Result<Value, DomainError> {
+    if input.choice(side)? == "Flip" && refs.len() > 1 {
         let last = refs.len() - 1;
         refs.swap(last - 1, last);
     }
@@ -104,12 +109,12 @@ fn ordered(input: &mut PanelInput<'_>, mut refs: Vec<String>) -> Result<Value, D
 
 pub(super) fn three_points(input: &mut PanelInput<'_>) -> Request {
     let points = input.point_links("points")?;
-    let refs = ordered(input, points)?;
+    let refs = ordered(input, "normal", points)?;
     Ok(create(WORK_PLANE_THREE_POINTS.0.as_ref(), refs))
 }
 
 pub(super) fn two_axes(input: &mut PanelInput<'_>) -> Request {
     let axes = input.axis_links("axes")?;
-    let refs = ordered(input, axes)?;
+    let refs = ordered(input, "normal", axes)?;
     Ok(create(WORK_PLANE_TWO_LINES.0.as_ref(), refs))
 }

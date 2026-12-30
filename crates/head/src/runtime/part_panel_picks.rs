@@ -5,6 +5,7 @@
 //! cursor, and a click that finds nothing changes nothing.
 
 mod end_face;
+mod item_sort;
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, viewport_pick::ViewLine};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
@@ -74,6 +75,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_panel_field_click(&mut self, position: [i32; 2]) {
+        if let Ok(Some((field, item))) = self.sorted_item_at(position) {
+            self.status_message = self.toggle_item(&field, item);
+            return;
+        }
         let Some(field) = self.selector_for_click() else {
             let spec = self.shell.property_panel().active_spec();
             let title = spec.map_or("The panel", |spec| spec.title.as_str());
@@ -137,6 +142,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Put a browser row into the active selection field of the open panel.
     pub(super) fn offer_row_to_panel(&mut self, row: &str) -> Result<(), String> {
+        if let Some((field, item)) = self.sorted_row(row) {
+            self.status_message = self.toggle_item(&field, item);
+            return Ok(());
+        }
         let field = self
             .selector_for_click()
             .ok_or("the open panel has no selection field")?;
@@ -312,6 +321,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(edited.error);
         }
         let noted = self.note_curved_end(field);
+        let noted = noted.and(self.note_start_vertex(field));
         self.show_tool_panel();
         noted
     }

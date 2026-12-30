@@ -146,7 +146,7 @@ pub(crate) fn edit_angle_axis(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     if let PartFeatureDefinition::WorkPlaneExtended(plane) = def {
-        return edit_edge_angle(def, plane, req);
+        return edit_edge_angle(doc, def, plane, req);
     }
     let PartFeatureDefinition::AtAngleAboutAxis(plane) = def else {
         return Err(expected_plane_err("angle work plane", def));
@@ -183,21 +183,52 @@ fn turn_linked_angle(
     with_opposite_size(doc, FeatureId(req.id), parameter, &plane)
 }
 
-/// A plane that turns around an edge gets a new angle, or `refs` with a new edge and plane.
+/// A plane that turns around an edge gets a new angle or direction, or `refs` with a new edge and
+/// plane.
 fn edit_edge_angle(
+    doc: &mut PartDocument,
     def: &PartFeatureDefinition,
     plane: &WorkPlaneExtendedDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    if !has_nonempty_scalars(req) {
+    let (flip, has_scalar) = (angle_flip(req)?, has_nonempty_scalars(req));
+    if !has_scalar && flip.is_none() {
         return linked_from_slots(def, plane, &json_str_list(edit_args_obj(req)?, "refs")?);
     }
-    let WorkPlaneExtendedDefinition::AngleToPlaneAroundEdge { base, edge, .. } = plane else {
+    let WorkPlaneExtendedDefinition::AngleToPlaneAroundEdge { base, edge, angle } = plane else {
         return Err(expected_plane_err("angle work plane", def));
     };
-    let angle = DatumAngle::constant(first_scalar_f64(req)?.to_radians());
-    let angle = angle.map_err(|cause| wire_err("plane angle", cause))?;
+    if let Some(parameter) = turned_parameter(flip, has_scalar, angle.parameter_id()) {
+        return with_opposite_size(doc, FeatureId(req.id), parameter, def);
+    }
+    let angle = edited_edge_angle(doc, *angle, req, flip)?;
     linked::angle_around_edge(&line_text(edge), base.clone(), angle)
+}
+
+fn edited_edge_angle(
+    doc: &PartDocument,
+    current: DatumAngle,
+    req: &EditFeatureArgs,
+    flip: Option<bool>,
+) -> Result<DatumAngle, DomainError> {
+    let is_flipped = flip == Some(true);
+    let angle = match has_nonempty_scalars(req) {
+        true => first_scalar_f64(req)?.to_radians(),
+        false if !is_flipped => return Ok(current),
+        false => {
+            let angle = current.resolve(doc.parameters());
+            angle.map_err(|cause| wire_err("edit workPlane", cause))?
+        }
+    };
+    let angle = DatumAngle::constant(if is_flipped { -angle } else { angle });
+    angle.map_err(|cause| wire_err("plane angle", cause))
+}
+
+fn angle_flip(req: &EditFeatureArgs) -> Result<Option<bool>, DomainError> {
+    let args = req.args.0.as_ref().filter(|args| !args.is_null());
+    args.map_or(Ok(None), |args| {
+        parse_choice_flip(args, "direction", "CounterClockwise", "Clockwise")
+    })
 }
 
 fn apply_angle_args(
@@ -207,7 +238,7 @@ fn apply_angle_args(
     let Some(v) = req.args.0.as_ref().filter(|v| !v.is_null()) else {
         return Ok((false, None));
     };
-    let flip = parse_choice_flip(v, "direction", "CounterClockwise", "Clockwise")?;
+    let flip = angle_flip(req)?;
     let mut changed = false;
     if let Some(r) = json_selector_str(v, "axis")? {
         next.line = axis_ref(r)?;

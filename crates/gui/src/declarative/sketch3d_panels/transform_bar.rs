@@ -109,6 +109,8 @@ pub struct GuiTransformBar {
     pub preview: Vec<[[i32; 2]; 2]>,
     /// The help for the handle at the pointer.
     pub tip: Option<&'static str>,
+    /// A property panel has the values and the answers, thus the view shows only the triad.
+    pub in_panel: bool,
 }
 
 impl GuiTransformBar {
@@ -132,10 +134,10 @@ pub(crate) fn draw(
     let place = |pixel: [i32; 2]| [0, 1].map(|axis| pixel[axis] as f32 / scale[axis]);
     let mut answers = Vec::new();
     draw_triad(ui, bar, &place);
-    draw_toolbar(ui, bar, front, &mut answers);
-    if let Some(center) = bar.center {
-        draw_fields(ui, bar, place(center), &mut answers);
+    if !bar.in_panel {
+        draw_toolbar(ui, bar, front, &mut answers);
     }
+    draw_fields(ui, bar, &place, &mut answers);
     draw_tip(ui, bar);
     events.extend(answers.into_iter().map(DeclarativeGuiEvent::PropertyPanel));
 }
@@ -261,12 +263,13 @@ fn colored_button(ui: &Ui, label: &str, name: &str, color: [f32; 4]) -> bool {
 fn draw_fields(
     ui: &Ui,
     bar: &GuiTransformBar,
-    [x, y]: [f32; 2],
+    place: &impl Fn([i32; 2]) -> [f32; 2],
     answers: &mut Vec<PropertyPanelEvent>,
 ) {
-    if bar.fields.is_empty() {
+    let center = bar.center.filter(|_| !bar.fields.is_empty());
+    let Some([x, y]) = center.map(place) else {
         return;
-    }
+    };
     ui.window("##spatial-transform-fields")
         .position([x + FIELD_GAP, y + FIELD_GAP], Condition::Always)
         .flags(BAR_FLAGS)

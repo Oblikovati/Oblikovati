@@ -338,6 +338,7 @@ impl PartEvaluationService {
             checkpoints.result().clone(),
             stats,
         )
+        .with_names_of(doc)
     }
 
     fn make_stats(&self, total: usize, evaluated_features: usize) -> EvaluationStats {

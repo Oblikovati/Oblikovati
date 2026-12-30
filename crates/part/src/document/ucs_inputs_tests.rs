@@ -125,3 +125,25 @@ fn an_item_that_no_system_has_is_refused_by_name() {
     }
     assert_eq!(bench.doc.features().features().len(), 2, "no new feature");
 }
+
+/// The text of a sick feature gave the old name of the system (#4432).
+#[test]
+fn an_item_takes_the_new_name_of_its_system_and_keeps_a_name_of_the_user() {
+    let (mut bench, _, ucs) = Bench::with_system();
+    for item in ["plane/xy", "axis/z"] {
+        bench
+            .doc
+            .own_datum(&format!("ucs/{}/{item}", ucs.0))
+            .unwrap();
+    }
+    let named = |bench: &Bench, name: &str| {
+        let mut features = bench.doc.features().features().iter();
+        features.find(|it| it.name() == name).map(|it| it.id())
+    };
+    let axis = named(&bench, "UCS1: Z Axis").unwrap();
+    bench.doc.rename_feature(axis, "Spindle").unwrap();
+    bench.doc.rename_feature(ucs, "Fixture").unwrap();
+    assert!(named(&bench, "Fixture: XY Plane").is_some());
+    assert!(named(&bench, "UCS1: XY Plane").is_none());
+    assert_eq!(named(&bench, "Spindle"), Some(axis));
+}

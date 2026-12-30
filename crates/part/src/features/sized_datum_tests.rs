@@ -61,7 +61,8 @@ fn the_offset_of_a_plane_follows_a_parameter_through_each_edit() {
     set_width(&mut part, "6 cm");
     assert_eq!(height(&mut part), -3.0);
     edit(&mut part, "distance", "width * 2");
-    assert_eq!(height(&mut part), 12.0);
+    // The panel shows the direction, and a new distance does not change it.
+    assert_eq!(height(&mut part), -12.0);
     let id = newest(&part);
     let own = part.doc.size_parameters(id);
     let scalars = json!({"id": id.0, "scalars": [{"index": 0, "value": "width / 3"}]});

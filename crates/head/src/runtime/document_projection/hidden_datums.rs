@@ -44,6 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn read_plane_auto_resize(&self, browser: &mut GuiModelBrowser) {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let Some(part) = part else { return };
+        browser.fixed_origin_planes = Some(part.document().origin_fixed_sizes().clone());
         let features = part.document().features();
         let rows = browser.features.iter();
         let planes = rows.filter(|row| row.kind == "Work Plane");

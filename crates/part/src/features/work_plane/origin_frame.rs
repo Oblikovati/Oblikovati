@@ -13,7 +13,7 @@ use oblikovati_api::{
         WORK_AXIS_LINE, WORK_PLANE_FIXED, WORK_POINT_POSITION, WORK_REF_CENTER, WORK_REF_X_AXIS,
         WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS, WORK_REF_YZ_PLANE, WORK_REF_Z_AXIS,
     },
-    wire::{WorkAxisInfo, WorkPlaneInfo, WorkPointInfo},
+    wire::{RedefineWorkPlaneArgs, WorkAxisInfo, WorkPlaneInfo, WorkPointInfo},
 };
 use oblikovati_sketch::SketchPlane;
 
@@ -29,9 +29,37 @@ pub(in crate::features) fn planes(doc: &PartDocument) -> Vec<WorkPlaneInfo> {
     .map(|((item, reference, plane), place)| WorkPlaneInfo {
         index: place,
         visible: doc.origin_visibility().is_visible(item),
+        auto_resize: !doc.origin_fixed_sizes().contains(&item),
         ..plane_info(item, reference, &plane)
     })
     .collect()
+}
+
+const PLANES: [OriginItem; 3] = [
+    OriginItem::YzPlane,
+    OriginItem::XzPlane,
+    OriginItem::XyPlane,
+];
+
+/// Change the only setting of an origin plane that a user can change: Auto-Resize. Gives nothing
+/// for a plane of the user and for a request with a different change.
+pub(super) fn resized(
+    doc: &mut PartDocument,
+    req: &RedefineWorkPlaneArgs,
+) -> Option<WorkPlaneInfo> {
+    let place = usize::try_from(req.index).ok()?;
+    let item = *PLANES.get(place)?;
+    let automatic = **req.auto_resize.as_ref()?;
+    let only_resize = RedefineWorkPlaneArgs {
+        index: req.index,
+        auto_resize: req.auto_resize.clone(),
+        ..Default::default()
+    };
+    if *req != only_resize {
+        return None;
+    }
+    doc.set_origin_auto_resize(item, automatic);
+    planes(doc).into_iter().nth(place)
 }
 
 fn plane_info(item: OriginItem, reference: &str, plane: &SketchPlane) -> WorkPlaneInfo {

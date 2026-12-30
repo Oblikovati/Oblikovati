@@ -174,9 +174,12 @@ impl PartDocument {
             ));
         }
         self.require_unique_feature_name(id, trimmed)?;
-        self.features
-            .rename(id, trimmed)
-            .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        let members = self.members_to_rename(id, trimmed);
+        for (id, name) in [(id, trimmed.to_owned())].into_iter().chain(members) {
+            self.features
+                .rename(id, &name)
+                .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        }
         self.bump_generation();
         Ok(())
     }
@@ -281,6 +284,18 @@ impl PartDocument {
     pub fn set_origin_visible(&mut self, item: OriginItem, visible: bool) {
         self.extras.origin_visibility.set(item, visible);
         self.bump_generation();
+    }
+
+    /// Let an origin plane follow the size of the model in the view, or keep a constant size.
+    pub(crate) fn set_origin_auto_resize(&mut self, item: OriginItem, automatic: bool) {
+        let fixed = &mut self.extras.origin_fixed_sizes;
+        let changed = match automatic {
+            true => fixed.remove(&item),
+            false => fixed.insert(item),
+        };
+        if changed {
+            self.bump_generation();
+        }
     }
 
     /// Toggle visibility of a user-authored work plane, work axis, or work point.

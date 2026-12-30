@@ -33,6 +33,7 @@ mod sketch_driven_pattern;
 mod sketch_driven_pattern_2;
 mod ucs;
 mod work_axis;
+mod work_menu;
 mod work_plane;
 pub(in crate::steps::part) mod work_plane_2;
 mod work_point;

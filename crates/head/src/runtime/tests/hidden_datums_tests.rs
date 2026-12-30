@@ -108,3 +108,18 @@ fn a_work_plane_follows_the_model_after_auto_resize_and_stops_again() {
         assert_eq!(shown_width(&mut rt, feature) == fixed, !automatic);
     }
 }
+
+#[test]
+fn an_origin_plane_keeps_a_constant_size_in_the_document() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let item = oblikovati_command_core::OriginItem::XyPlane;
+    for automatic in [false, true] {
+        choose(
+            &mut rt,
+            GuiBrowserChoice::OriginAutoResize { item, automatic },
+        );
+        let fixed = browser(&mut rt).fixed_origin_planes.unwrap();
+        assert_eq!(fixed.contains(&item), !automatic, "{}", rt.status_message);
+    }
+}
