@@ -157,20 +157,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(())
     }
 
-    fn change_bodies(&mut self, change: Change) -> Result<(), String> {
-        let label = change.label();
+    /// Each body that `change` hides or shows, with its new state.
+    fn new_states(&mut self, change: Change) -> Result<Vec<(BodyInfo, bool)>, String> {
         let items = self.picked_items()?;
         let bodies = self.listed_bodies()?;
         if change.needs_pick() && !bodies.iter().any(|body| is_picked(body, &items)) {
             return Err(format!(
-                "{label}: expected a picked surface, solid or curve, got {items:?}"
+                "{}: expected a picked surface, solid or curve, got {items:?}",
+                change.label()
             ));
         }
-        let changes = bodies.iter().filter_map(|body| {
-            let new = change.new_state(body.visible, is_picked(body, &items))?;
+        let changes = bodies.into_iter().filter_map(|body| {
+            let new = change.new_state(body.visible, is_picked(&body, &items))?;
             Some((body, new))
         });
-        let changes: Vec<_> = changes.collect();
+        Ok(changes.collect())
+    }
+
+    fn change_bodies(&mut self, change: Change) -> Result<(), String> {
+        let label = change.label();
+        let changes = self.new_states(change)?;
         self.in_one_step(label, |rt| {
             let mut changes = changes.iter();
             changes.try_for_each(|(body, visible)| rt.set_body_state(body, *visible))
@@ -225,39 +231,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn states(change: Change) -> [Option<bool>; 4] {
-        let cases = [(true, true), (true, false), (false, true), (false, false)];
-        cases.map(|(visible, picked)| change.new_state(visible, picked))
-    }
-
-    #[test]
-    fn each_command_changes_only_its_bodies() {
-        assert_eq!(states(Change::HidePicked), [Some(false), None, None, None]);
-        assert_eq!(states(Change::HideOthers), [None, Some(false), None, None]);
-        let swapped = [Some(false), Some(false), Some(true), Some(true)];
-        assert_eq!(states(Change::Swap), swapped);
-        assert_eq!(states(Change::ShowPicked), [None, None, Some(true), None]);
-        let shown = [None, None, Some(true), Some(true)];
-        assert_eq!(states(Change::ShowAll), shown);
-    }
-
-    #[test]
-    fn a_face_an_edge_and_a_browser_row_pick_their_body() {
-        let body = BodyInfo {
-            index: 3,
-            feature_id: 7,
-            face_keys: Some(vec!["0a".into()]),
-            edge_keys: Some(vec!["0b".into()]),
-            ..Default::default()
-        };
-        for item in ["face:0a", "edge:0b", "body/3", "feature:7"] {
-            assert!(is_picked(&body, &[item.to_owned()]), "{item}");
-        }
-        for item in ["face:0b", "edge:0a", "body/7", "feature:3", "sketch:7"] {
-            assert!(!is_picked(&body, &[item.to_owned()]), "{item}");
-        }
-    }
-}
+mod tests;

@@ -30,30 +30,29 @@ pub(super) enum PickTarget {
     Templates,
 }
 
-fn change_request(document: u64, body: &BodyInfo, is_on: bool) -> Result<WireRequest, String> {
-    let (set, name) = (ATTRIBUTE_SET.to_owned(), ATTRIBUTE.to_owned());
-    let target = body.key.clone();
-    if !is_on {
-        let args = DeleteAttributeArgs {
-            document,
-            set,
-            name,
-            target,
-        };
-        return WireRequest::new(METHOD_ATTRIBUTES_DELETE, &args);
-    }
+fn set_request(document: u64, target: String) -> Result<WireRequest, String> {
     let value = Variant {
         value: VariantValue::Boolean(true),
         unit: String::new(),
     };
     let args = SetAttributeArgs {
         document,
-        set,
-        name,
+        set: ATTRIBUTE_SET.into(),
+        name: ATTRIBUTE.into(),
         value,
         target,
     };
     WireRequest::new(METHOD_ATTRIBUTES_SET, &args)
+}
+
+fn delete_request(document: u64, target: String) -> Result<WireRequest, String> {
+    let args = DeleteAttributeArgs {
+        document,
+        set: ATTRIBUTE_SET.into(),
+        name: ATTRIBUTE.into(),
+        target,
+    };
+    WireRequest::new(METHOD_ATTRIBUTES_DELETE, &args)
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -83,21 +82,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let templates = self.template_keys()?;
         let is_on = picked.iter().any(|body| !templates.contains(&body.key));
-        let mut changed = picked
-            .iter()
-            .filter(|it| templates.contains(&it.key) != is_on);
-        self.in_one_step("Template", |rt| {
-            changed.try_for_each(|body| {
-                let request = change_request(document.raw(), body, is_on)?;
-                rt.request_reply(&request).map(drop)
-            })
-        })?;
+        let keys = picked.iter().map(|body| body.key.clone());
+        let changed = keys.filter(|key| templates.contains(key) != is_on);
+        self.change_templates(document.raw(), changed.collect(), is_on)?;
         // The outline of a selected body hides the reference color.
         self.clear_picked_items()?;
         self.show_accepted_scene()?;
         let state = if is_on { "templates" } else { "normal" };
         self.status_message = format!("Template: {} objects are {state} now", picked.len());
         Ok(())
+    }
+
+    /// One undo takes back all changes.
+    fn change_templates(
+        &mut self,
+        document: u64,
+        keys: Vec<String>,
+        is_on: bool,
+    ) -> Result<(), String> {
+        let request = if is_on { set_request } else { delete_request };
+        self.in_one_step("Template", |rt| {
+            let mut keys = keys.into_iter();
+            keys.try_for_each(|key| rt.request_reply(&request(document, key)?).map(drop))
+        })
     }
 
     /// The keys of the bodies of the active document that are templates.

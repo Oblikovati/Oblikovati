@@ -21,14 +21,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.status_message = "Construction Surfaces visibility toggled".into();
             }
             "View.SketchVisibility" => self.toggle_all_sketches()?,
-            _ => {
-                return Ok(self.try_mirror_command(command)?
-                    || self.try_object_look_command(command)?
-                    || self.try_template_command(command)?
-                    || self.try_body_visibility_command(command)?);
-            }
+            _ => return self.try_model_view_command(command),
         }
         Ok(true)
+    }
+
+    fn try_model_view_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_mirror_command(command)?
+            || self.try_object_look_command(command)?
+            || self.try_template_command(command)?
+            || self.try_body_visibility_command(command)?)
     }
 
     fn toggle_command_window(&mut self) {

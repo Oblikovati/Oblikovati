@@ -157,16 +157,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.add_workspace_datums(&mut overlay, &palette, cross)?;
         }
         overlay.add_curves(&self.curve_outlines(), &key.lines);
-        overlay.add_lines(&key.lines.boxes, &CURVE_COLOR, BOX_WIDTH);
-        // The selection is the last one, thus its color wins on a common edge.
-        for (color, items) in &key.highlighted {
-            self.outline_items(&mut overlay, items, (color, cross));
-        }
-        self.outline_items(&mut overlay, &key.selected, (&palette.selected, cross));
+        self.outline_picks(&mut overlay, key, (&palette.selected, cross));
         if let Some(guides) = &key.guides {
             guides.add_to(&mut overlay, self.current_camera.scale);
         }
         Ok(key.mirror.overlay(overlay))
+    }
+
+    /// The selection is the last one, thus its color wins on a common edge.
+    fn outline_picks(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, style: (&Rgba, f64)) {
+        for (color, items) in &key.highlighted {
+            self.outline_items(overlay, items, (color, style.1));
+        }
+        self.outline_items(overlay, &key.selected, style);
     }
 
     fn add_workspace_datums(
@@ -302,6 +305,7 @@ impl WorkOverlay {
             };
             self.add_lines(lines, color, looks.curve_width);
         }
+        self.add_lines(&looks.boxes, &CURVE_COLOR, BOX_WIDTH);
     }
 
     fn add_lines(&mut self, lines: &[[[f64; 3]; 2]], color: &Rgba, width: f32) {

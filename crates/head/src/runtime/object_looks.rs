@@ -40,6 +40,21 @@ struct BoxedBodies {
     keys: BTreeSet<String>,
 }
 
+impl BoxedBodies {
+    /// The boxes of another document go away.
+    fn toggle(&mut self, document: Option<DocumentId>, picked: BTreeSet<String>) {
+        if self.document != document {
+            self.document = document;
+            self.keys.clear();
+        }
+        if picked.is_subset(&self.keys) {
+            self.keys.retain(|key| !picked.contains(key));
+        } else {
+            self.keys.extend(picked);
+        }
+    }
+}
+
 /// The lines of one body in the picture.
 #[derive(Clone, Debug, PartialEq)]
 struct DrawnItem {
@@ -240,18 +255,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("Bounding Box: expected a picked surface or solid, got none".into());
         }
         let document = self.workspace.active_document_id();
-        let boxed = &mut self.frame.object_looks.boxed;
-        if boxed.document != document {
-            *boxed = BoxedBodies {
-                document,
-                ..BoxedBodies::default()
-            };
-        }
-        if picked.is_subset(&boxed.keys) {
-            boxed.keys.retain(|key| !picked.contains(key));
-        } else {
-            boxed.keys.extend(picked);
-        }
+        self.frame.object_looks.boxed.toggle(document, picked);
         self.show_accepted_scene()?;
         self.status_message = format!(
             "Bounding Box: {} objects have a box",
@@ -416,43 +420,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_box_has_twelve_edges_and_a_flat_box_has_no_edge_without_a_length() {
-        let solid = box_edges([[0.0; 3], [1.0, 2.0, 3.0]]);
-        assert_eq!(solid.len(), 12);
-        assert!(solid.contains(&[[1.0, 0.0, 3.0], [1.0, 2.0, 3.0]]));
-        let flat = box_edges([[0.0; 3], [1.0, 2.0, 0.0]]);
-        assert_eq!(flat.len(), 8, "each edge of the outline is there two times");
-    }
-
-    #[test]
-    fn the_distance_to_a_line_ends_at_its_ends() {
-        let line = [[0, 0], [10, 0]];
-        assert_eq!(distance_to_line([5, 3], line), 3.0);
-        assert_eq!(distance_to_line([13, 4], line), 5.0);
-        assert_eq!(distance_to_line([3, 4], [[0, 0]; 2]), 5.0);
-    }
-
-    #[test]
-    fn a_number_outside_its_range_is_refused_with_its_value() {
-        let panel = |value: &str| looks_panel(TRANSPARENCY, "", &[(SURFACES, value.into())]);
-        assert_eq!(number_of(&panel("50"), SURFACES, [0.0, 100.0]), Ok(50.0));
-        let refused = number_of(&panel("101"), SURFACES, [0.0, 100.0]).unwrap_err();
-        assert!(refused.contains("Surfaces \"101\""), "{refused}");
-    }
-
-    #[test]
-    fn a_color_is_three_numbers_from_0_to_255() {
-        let panel = |value: &str| looks_panel(DRAW_STYLE, "", &[(COLOR, value.into())]);
-        let color = color_of(&panel("0 51 255"), COLOR).unwrap();
-        assert_eq!([color.r, color.g, color.b], [0.0, 0.2, 1.0]);
-        assert_eq!(color_text(&color), "0 51 255");
-        for wrong in ["0 0", "0 0 256", "blue"] {
-            let refused = color_of(&panel(wrong), COLOR).unwrap_err();
-            assert!(refused.contains(wrong), "{refused}");
-        }
-    }
-}
+mod tests;

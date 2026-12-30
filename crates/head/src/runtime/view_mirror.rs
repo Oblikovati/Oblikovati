@@ -35,6 +35,17 @@ enum MirrorPlane {
 }
 
 impl MirrorPlane {
+    /// The plane that a change of the panel asks for.
+    fn of_field(field: &str, value: &PanelValue) -> Option<Self> {
+        match value {
+            PanelValue::Choice(label) if field == AXIS => {
+                let mut planes = Self::ALL.into_iter();
+                planes.find(|plane| plane.label() == label)
+            }
+            _ => (field == RESET).then(Self::default),
+        }
+    }
+
     const ALL: [Self; 3] = [Self::Xz, Self::Xy, Self::Yz];
 
     const fn label(self) -> &'static str {
@@ -86,7 +97,7 @@ impl ViewMirror {
             positions: image(triangle.positions),
             normals: triangle.normals.map(image),
             face_index: triangle.face_index.filter(|_| self.shown == Shown::Image),
-            ..triangle.clone()
+            ..*triangle
         }
     }
 
@@ -156,8 +167,7 @@ impl ViewMirror {
     }
 }
 
-fn mirror_panel(plane: MirrorPlane) -> PropertyPanelSpec {
-    let mut panel = PropertyPanelSpec::new(FLIP, TITLE);
+fn mirror_controls(plane: MirrorPlane) -> Vec<PanelControlSpec> {
     let axis = PanelControlSpec::EnumChoice {
         id: AXIS.into(),
         label: "Axis".into(),
@@ -170,11 +180,16 @@ fn mirror_panel(plane: MirrorPlane) -> PropertyPanelSpec {
         label: "Reset".into(),
         enabled: true,
     };
+    vec![axis, reset]
+}
+
+fn mirror_panel(plane: MirrorPlane) -> PropertyPanelSpec {
+    let mut panel = PropertyPanelSpec::new(FLIP, TITLE);
     panel.sections.push(PanelSection {
         id: "main".into(),
         title: "Options".into(),
         collapsed: false,
-        controls: vec![axis, reset],
+        controls: mirror_controls(plane),
     });
     panel
 }
@@ -201,6 +216,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_active_part() {
             return Err(format!("{command}: expected an active part"));
         }
+        self.toggle_mirror(asked)?;
+        Ok(true)
+    }
+
+    fn toggle_mirror(&mut self, asked: Shown) -> Result<(), String> {
         let before = self.view_mirror();
         let is_on = before.shown == asked;
         let shown = if is_on { Shown::Model } else { asked };
@@ -211,7 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_on {
             self.shell.open_property_panel(mirror_panel(before.plane));
         }
-        Ok(true)
+        Ok(())
     }
 
     fn set_mirror(&mut self, mirror: ViewMirror) -> Result<(), String> {
@@ -232,19 +252,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.mirror_panel_is_open() {
             return false;
         }
-        let plane = match value {
-            PanelValue::Choice(label) if field == AXIS => {
-                let mut planes = MirrorPlane::ALL.into_iter();
-                planes.find(|plane| plane.label() == label)
-            }
-            _ if field == RESET => {
-                self.shell
-                    .update_property_panel(mirror_panel(MirrorPlane::default()));
-                Some(MirrorPlane::default())
-            }
-            _ => None,
-        };
-        if let Some(plane) = plane {
+        if field == RESET {
+            let panel = mirror_panel(MirrorPlane::default());
+            self.shell.update_property_panel(panel);
+        }
+        if let Some(plane) = MirrorPlane::of_field(field, value) {
             let mirror = self.view_mirror();
             self.report_mirror(ViewMirror { plane, ..mirror });
         }
@@ -278,57 +290,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn scene() -> ViewportScene {
-        ViewportScene {
-            background: [0.0; 3],
-            triangles: vec![ViewportTriangle {
-                positions: [[0.0, 1.0, 0.0], [2.0, 1.0, 0.0], [0.0, 3.0, 0.0]],
-                normals: Some([[0.0, 0.6, 0.8]; 3]),
-                color: [1.0; 4],
-                face_index: Some(4),
-            }],
-        }
-    }
-
-    fn across_xz(shown: Shown) -> ViewMirror {
-        ViewMirror {
-            shown,
-            plane: MirrorPlane::Xz,
-        }
-    }
-
-    #[test]
-    fn a_flipped_scene_has_only_the_image_and_keeps_its_front_sides() {
-        let flipped = across_xz(Shown::Image).scene(scene());
-        let [image] = flipped.triangles.as_slice() else {
-            panic!("expected one triangle, got {flipped:?}");
-        };
-        let corners = [[0.0, -3.0, 0.0], [2.0, -1.0, 0.0], [0.0, -1.0, 0.0]];
-        assert_eq!(image.positions, corners);
-        assert_eq!(image.normals, Some([[0.0, -0.6, 0.8]; 3]));
-        assert_eq!(image.face_index, Some(4));
-    }
-
-    #[test]
-    fn view_both_keeps_the_model_and_its_image_is_not_a_face() {
-        let both = across_xz(Shown::ModelAndImage).scene(scene());
-        let faces: Vec<_> = both.triangles.iter().map(|it| it.face_index).collect();
-        assert_eq!(faces, [Some(4), None]);
-    }
-
-    #[test]
-    fn a_click_in_a_flipped_view_goes_to_the_model_that_the_image_shows() {
-        let ray = ViewRay {
-            origin: [1.0, 2.0, 9.0],
-            direction: [0.0, 0.5, -1.0],
-        };
-        let seen = across_xz(Shown::Image).model_ray(ray);
-        assert_eq!(seen.origin, [1.0, -2.0, 9.0]);
-        assert_eq!(seen.direction, [0.0, -0.5, -1.0]);
-        let usual = across_xz(Shown::ModelAndImage).model_ray(ray);
-        assert_eq!(usual.origin, ray.origin);
-    }
-}
+mod tests;
