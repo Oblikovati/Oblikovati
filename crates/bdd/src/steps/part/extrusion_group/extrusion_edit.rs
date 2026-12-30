@@ -54,7 +54,8 @@ fn then_input_restored(world: &mut BddWorld) {
 #[then("Distance A is 20 mm and a body name is displayed")]
 fn then_output_restored(world: &mut BddWorld) {
     panel::field_holds(world, "Distance", "20 mm");
-    expect::field_value(world, "Body Name", "Solid1");
+    // The field is below the edge of a small panel until the panel scrolls to it.
+    panel::field_holds(world, "Body Name", "Solid1");
 }
 
 #[then("Match Shape is visible and disabled")]
