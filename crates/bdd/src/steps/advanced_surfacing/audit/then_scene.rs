@@ -139,7 +139,6 @@ fn then_audit_group_44(world: &mut BddWorld, step: &Step) {
     the scale pivot is at the origin|\
     the script of the result is the same script|\
     the seam handle of edge 1 is at one quarter of the edge length|\
-    the second curve is normal|\
     the second curve is unchanged\
     )$")]
 fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
@@ -178,7 +177,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the surface \"trim_b\" is hidden|\
     the surface from that face has the same outer boundary and the same hole|\
     the surface has a curvature evaluation in its construction history|\
-    the surface has the same geometry, name and layer as before|\
     the surface is a member of \"roof\"|\
     the surface is closed in U and open in V|\
     the surface is not a member of \"hood\"|\

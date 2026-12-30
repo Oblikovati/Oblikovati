@@ -142,7 +142,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the curve has no construction history|\
     the curve has the same shape as before the save|\
     the curve has the symmetry plane alignment in its history|\
-    the curve is drawn as reference and is still templated|\
     the curve is listed as the path and the surface is listed as an intersecting surface|\
     the curve is periodic with 12 spans and 12 different CVs\
     )$")]
@@ -204,7 +203,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first curve is open and the second is periodic|\
     the first curve is reshaped so that its end lies on the second curve|\
     the first curve is still hidden and the second is still part of the trim boundary|\
-    the first curve is templated|\
     the first curve reports Chord and the second reports Uniform knot spacing|\
     the first curve reports Relaxed and the second reports Tight|\
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\

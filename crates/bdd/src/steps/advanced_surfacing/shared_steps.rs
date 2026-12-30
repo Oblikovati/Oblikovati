@@ -16,7 +16,7 @@ use crate::{a11y::find_widget_by_name, world::BddWorld};
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
-    wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
+    wire::{FeatureRefArgs, SelectArgs, SetCameraArgs, SetDisplayModeArgs},
 };
 use serde_json::json;
 
@@ -96,19 +96,8 @@ fn given_subdivision_body(world: &mut BddWorld) {
 #[given("a templated surface")]
 pub(super) fn given_templated_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "TemplatedSrf1");
-    let keys = super::audit::collections::body_keys(world, &["TemplatedSrf1"]);
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: "TemplateRef".into(),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: true,
-            body_keys: Some(keys),
-        })
-        .expect("collections.create(TemplateRef)");
+    super::nav_pick::view_pick::pick_all(world, &["TemplatedSrf1"]);
+    start_named_tool(world, "Template");
 }
 
 #[given("a trimmed surface with a circular hole")]

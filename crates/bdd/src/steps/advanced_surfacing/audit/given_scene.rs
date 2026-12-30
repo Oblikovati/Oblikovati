@@ -180,7 +180,6 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a surface-to-surface locator between a patch and its rebuilt copy|\
     a surface-to-surface locator with Show Mean on and Show Comb off|\
     a template surface near a scan mesh|\
-    a templated curve and a normal curve|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
     a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
