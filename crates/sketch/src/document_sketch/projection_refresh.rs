@@ -60,7 +60,7 @@ fn sketch_entity_projections(all: &[SketchGeometryProjection]) -> Vec<SketchGeom
         .collect()
 }
 
-fn apply_updates_to_sketch(
+pub(super) fn apply_updates_to_sketch(
     dst_sketch: &mut super::PlacedSketch,
     updates: Vec<ProjectionUpdate>,
 ) -> Result<usize, SketchError> {
@@ -76,7 +76,7 @@ fn apply_updates_to_sketch(
     Ok(changed)
 }
 
-enum ProjectionUpdate {
+pub(super) enum ProjectionUpdate {
     Points {
         points: Vec<(SketchEntityId, [f64; 2])>,
         ground: Option<SketchConstraintId>,

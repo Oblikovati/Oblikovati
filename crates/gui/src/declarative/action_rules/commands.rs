@@ -41,6 +41,7 @@ fn is_sketch_edit_command(id: &str) -> bool {
         id,
         "Sketch.CreateBlock"
             | "Sketch.ProjectGeometry"
+            | "Sketch.ProjectCutEdges"
             | "Sketch.Move"
             | "Sketch.Copy"
             | "Sketch.Rotate"

@@ -50,6 +50,7 @@ pub(crate) mod sketch3d;
 mod sketch3d_face_curves;
 mod sketch3d_refs;
 mod sketch_brep_projection;
+pub(crate) use sketch_brep_projection::{ProjectionSources, projection_sources};
 mod sketch_corners;
 mod sketch_dimensions;
 mod sketch_drag;

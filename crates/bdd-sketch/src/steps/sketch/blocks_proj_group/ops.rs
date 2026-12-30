@@ -3,8 +3,7 @@
 
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
-    AddSketchBlockArgs, AddSketchImageArgs, CreateSketchArgs, ExplodeSketchBlockArgs,
-    ProjectCutEdgesArgs, ProjectGeometryArgs, SketchArgs,
+    AddSketchBlockArgs, AddSketchImageArgs, ExplodeSketchBlockArgs, ProjectGeometryArgs, SketchArgs,
 };
 
 pub(super) use super::super::shared::*;
@@ -109,16 +108,6 @@ fn other_sketch_curve_refs(world: &BddWorld, active_idx: i64) -> Vec<String> {
     out
 }
 
-pub(super) fn project_cut_edges(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .project_cut_edges(&ProjectCutEdgesArgs { sketch_index: idx })
-        .expect("sketch.projectCutEdges");
-}
-
 pub(super) fn add_image(world: &mut BddWorld, path: &str) {
     let idx = ensure_active_sketch(world);
     world
@@ -134,20 +123,6 @@ pub(super) fn add_image(world: &mut BddWorld, path: &str) {
             ..Default::default()
         })
         .expect("sketch.addImage");
-}
-
-pub(super) fn create_sketch_on_plane(world: &mut BddWorld, plane: &str) {
-    ensure_active_sketch(world);
-    let res = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .create(&CreateSketchArgs {
-            plane: plane.into(),
-            ..Default::default()
-        })
-        .expect("sketch.create");
-    world.sketch.active_sketch_index = Some(res.sketch_index);
 }
 
 pub(super) fn assert_block_definitions_present(world: &BddWorld) {

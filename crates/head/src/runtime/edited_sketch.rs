@@ -108,6 +108,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if std::mem::replace(known, environment) != environment {
             self.workspace.set_active_environment(environment);
         }
+        self.end_slice_after_sketch();
+    }
+
+    fn end_slice_after_sketch(&mut self) {
+        if self.frame.in_sketch {
+            return;
+        }
+        if let Err(cause) = self.end_slice_graphics() {
+            self.status_message = cause;
+        }
     }
 
     /// The window opens a new sketch. The host must know it too, because the tools ask the host.

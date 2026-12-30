@@ -24,8 +24,7 @@ pub(super) fn create(
     draw_secondary_tools(env, actions);
     let (pos, size) = icons.appearance.flyout_cell(8);
     icons.cursor(ui, origin, pos);
-    let cmd = GuiShellAction::Command("Sketch.ProjectGeometry");
-    icons.command_button(ui, "Project Geometry", cmd, state, size, actions);
+    crate::projection_flyout::projection_button(ui, state, size, icons, actions);
     for pair in [(7, Tool::Line), (9, Tool::Fillet), (10, Tool::Text)] {
         sketch_tool(env, actions, pair);
     }

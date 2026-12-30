@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)
+            || self.open_projection_menu(position)
     }
 
     fn select_sketch_menu_target(

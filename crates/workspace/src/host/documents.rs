@@ -387,7 +387,7 @@ fn evaluate_part_update(
     ws: &mut WorkspaceState,
     id: DocumentId,
 ) -> Result<Vec<FeatureError>, Error> {
-    let _ = ws.sync_part_cut_edges(id);
+    let _ = ws.sync_part_projections(id);
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let Some(part) = ws.document(id).and_then(OpenDocument::as_part) else {
         return Ok(Vec::new());

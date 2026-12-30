@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-cut-edges` (#4306).
 
-use super::{ops, projection_tool};
+use super::{cut_edges_tool, new_sketch_tool, ops, projection_tool};
 use crate::steps::expect;
 use crate::steps::sketch::model_checks;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+const DETAILS: &str = "Problems while building Sketch4";
+
 #[then("the flyout closes without committing a projection")]
 fn flyout_closed_without_projection(world: &mut BddWorld) {
-    expect::menu_open(world, false);
+    expect::text_absent(world, &["Project Cut Edges"]);
     trace::is_unchanged(world);
 }
 
@@ -22,7 +24,7 @@ fn failed_diagnostic_opens(world: &mut BddWorld) {
 
 #[when("the user expand its details")]
 fn expand_diagnostic_details(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    ops::click_ui(world, DETAILS);
 }
 
 #[then("it says Project Cut Edges did not produce any output geometry")]
@@ -35,17 +37,20 @@ fn diagnostic_says_no_output(world: &mut BddWorld) {
 
 #[then("it identifies problems while building Sketch4")]
 fn diagnostic_identifies_sketch4(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch4"]);
+    expect::text_shown(world, &[DETAILS]);
 }
 
 #[given("the user invokes Project Cut Edges and expands its no-output diagnostic")]
 fn invoke_and_expand_diagnostic(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    cut_edges_tool::invoke(world);
+    failed_diagnostic_opens(world);
+    expand_diagnostic_details(world);
 }
 
 #[given("the expanded no-output diagnostic is open")]
 fn expanded_diagnostic_is_open(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    failed_diagnostic_opens(world);
+    diagnostic_says_no_output(world);
 }
 
 #[then("the diagnostic closes and Sketch4 returns Ready")]
@@ -81,17 +86,22 @@ fn open_rectangular_section_10mm_sketch3(world: &mut BddWorld) {
 
 #[given("the native part contains a visible rectangular solid")]
 fn visible_rectangular_solid(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    model_checks::bodies_are_shown(world, true);
 }
 
 #[given("Sketch3 uses XZ Plane through that solid")]
 fn sketch3_uses_xz_plane(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list");
+    let rows = listed.sketches.unwrap_or_default();
+    let found = rows.iter().find(|row| row.name == "Sketch3");
+    let plane = found.map(|row| row.plane.to_uppercase());
+    assert!(plane.is_some_and(|plane| plane.contains("XZ")), "{rows:?}");
 }
 
 #[when("the user open Solid1 context menu and turn Visibility off")]
 fn hide_solid1(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    cut_edges_tool::hide_solid(world);
 }
 
 #[then("a yellow rectangular intersection remains")]
@@ -103,12 +113,14 @@ fn yellow_rectangular_contour_remains(world: &mut BddWorld) {
 
 #[given("the user invokes Project Cut Edges on Sketch3 while the rectangular solid is visible")]
 fn invoke_cut_edges_while_visible(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    model_checks::bodies_are_shown(world, true);
+    cut_edges_tool::invoke(world);
 }
 
 #[given("the cut-edge contour overlaps the visible solid")]
 fn contour_overlaps_visible_solid(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::sketch_has(world, "line", 4);
+    model_checks::bodies_are_shown(world, true);
 }
 
 #[then("the source body is hidden")]
@@ -118,5 +130,7 @@ fn source_body_is_hidden(world: &mut BddWorld) {
 
 #[given("the user invokes Project Cut Edges and finishes Sketch3")]
 fn invoke_cut_edges_and_finish(world: &mut BddWorld) {
-    ops::project_cut_edges(world);
+    cut_edges_tool::invoke(world);
+    expect::sketch_has(world, "line", 4);
+    new_sketch_tool::finish(world);
 }
