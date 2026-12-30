@@ -71,10 +71,7 @@ fn reopen_ab_and_select(world: &mut BddWorld) {
     canvas::note_picture(world);
 }
 
-#[when("the user right-clicks the glyph and choose Edit text")]
-#[when("the user chooses Edit text again")]
 /// A document that opens again can have another view, thus the text can be at another pixel.
-#[given("the user reopens the blue Text in Format Text")]
 #[when("the user reopens the blue Text editor and observe its settled state")]
 fn reopen_blue(world: &mut BddWorld) {
     let at = canvas::pixel_of_text(world, "in blue letters", |text| {
@@ -84,6 +81,9 @@ fn reopen_blue(world: &mut BddWorld) {
     editor::open_at(world, at);
 }
 
+#[when("the user right-clicks the glyph and choose Edit text")]
+#[when("the user chooses Edit text again")]
+#[given("the user reopens the blue Text in Format Text")]
 #[given("the user reopens the stacked fraction in Format Text")]
 fn reopen(world: &mut BddWorld) {
     editor::reopen(world);
