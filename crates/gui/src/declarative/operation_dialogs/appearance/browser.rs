@@ -100,6 +100,10 @@ impl AppearanceBrowserUi {
     ) {
         self.draw_search_row(ui);
         self.draw_action_row(ui, windows, asked);
+        // The editor shows the refusal when it is open.
+        if windows.editor.is_none() && !windows.refusal.is_empty() {
+            ui.plain_text_wrapped(&windows.refusal);
+        }
         let half = ui.content_region_avail()[1] / 2.;
         self.document_list(ui, browser, (half, target), asked);
         self.library_list(ui, browser, target, asked);
@@ -326,7 +330,7 @@ fn row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &mut Vec<A
     if ui.menu_row("Edit") {
         asked.push(Ask::Edit(item.id.clone()));
     }
-    let renames = draw_asset_actions(ui, item, target, true);
+    let renames = draw_asset_actions(ui, item, target, asked);
     creation_menu::duplicate_rows(ui, Some(&item.id), asked);
     renames
 }
@@ -336,7 +340,7 @@ fn library_row_menu(ui: &Ui, item: &AppearanceRow, target: Target<'_>, asked: &m
         return;
     };
     assign_menu_row(ui, item, target, asked);
-    draw_asset_actions(ui, item, target, false);
+    draw_asset_actions(ui, item, target, asked);
 }
 
 fn assign_menu_row(
@@ -356,19 +360,37 @@ fn assign_menu_row(
     false
 }
 
-/// The answer is `true` for a press on Rename. A library cannot change. No document can remove an
-/// appearance or take one from a library without an assignment, thus these rows are not available.
+/// The answer is `true` for a press on Rename. An appearance of a library has no Rename and no
+/// Delete, because other documents can use it.
 fn draw_asset_actions(
     ui: &Ui,
     item: &AppearanceRow,
     target: Target<'_>,
-    in_document: bool,
+    asked: &mut Vec<Ask>,
 ) -> bool {
-    let renames = ui.menu_row_config("Rename").enabled(in_document).build();
-    ui.menu_row_config("Delete").enabled(false).build();
+    let row = |name| ui.menu_row_config(name).enabled(item.in_document).build();
+    let renames = row("Rename");
+    if row("Delete") {
+        asked.push(Ask::Delete(item.id.clone()));
+    }
     draw_users(ui, item, target);
-    ui.menu_row_config("Add to").enabled(false).build();
+    draw_destination(ui, item, asked);
     renames
+}
+
+/// An appearance goes from a library into the document, or the other way.
+fn draw_destination(ui: &Ui, item: &AppearanceRow, asked: &mut Vec<Ask>) {
+    let Some(_places) = ui.sub_menu("Add to") else {
+        return;
+    };
+    let (place, ask): (_, fn(String) -> Ask) = if item.in_document {
+        ("Project Library", Ask::AddToProject)
+    } else {
+        ("Document", Ask::AddToDocument)
+    };
+    if ui.menu_row(place) {
+        asked.push(ask(item.id.clone()));
+    }
 }
 
 fn draw_users(ui: &Ui, item: &AppearanceRow, target: Target<'_>) {

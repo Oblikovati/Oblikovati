@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod assign;
 mod material_metadata;
+mod usage;
 use super::{AppearanceAsset, AssetAssignments, AssetCollection, MaterialAsset};
 pub use assign::{AppearanceAssignmentTarget, MaterialAssignmentTarget};
 pub use material_metadata::{MaterialMetadata, MaterialType};
@@ -44,9 +45,7 @@ impl DocumentAssets {
         if asset.source() == ASSET_BUILTIN {
             return Ok(false);
         }
-        let mut record = asset.info();
-        record.source = ASSET_DOCUMENT.0.into_owned();
-        self.appearances.insert(AppearanceAsset::from_info(record)?);
+        self.appearances.insert(asset.with_source(ASSET_DOCUMENT)?);
         Ok(true)
     }
     /// Borrow document physical definitions; example: `assets.materials().get(id)`.

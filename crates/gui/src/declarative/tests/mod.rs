@@ -3,6 +3,7 @@
 
 mod action_rules;
 mod alias_notice_tests;
+mod appearance_menu_tests;
 mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;

@@ -11,6 +11,7 @@ mod addin_notices;
 mod addin_panels;
 mod advanced_sketch_shapes;
 mod appearance_editing_4429;
+mod appearance_library_4429;
 mod application_options;
 mod assembly_export_host;
 mod assembly_face_sketch_4428;

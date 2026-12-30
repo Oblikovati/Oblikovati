@@ -6,6 +6,7 @@
 mod addin_events;
 mod addin_notices;
 mod appearance_editing;
+mod appearance_library;
 mod body_rows;
 mod chamfer_edge;
 mod client_graphics;
@@ -41,6 +42,7 @@ mod pattern_members;
 mod point_cloud_view;
 mod preferences;
 mod project;
+mod project_assets;
 mod project_file;
 mod propagation;
 mod saved_options;

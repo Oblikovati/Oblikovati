@@ -218,13 +218,10 @@ fn rename_asks_the_host_for_the_typed_name() {
 }
 
 #[test]
-fn where_used_names_the_body_and_the_rows_without_a_function_are_not_available() {
+fn where_used_names_the_body() {
     let _lease = crate::test_context::acquire();
     let mut probe = browser_over_part();
     probe.press("Ocean", GuiPointerButton::Right);
-    for name in ["Delete", "Add to"] {
-        assert!(!probe.find(name).enabled, "{name}");
-    }
     let before = probe.labels();
     probe.press("Where Used", LEFT);
     let after = probe.labels();

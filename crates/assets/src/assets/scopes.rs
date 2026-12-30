@@ -42,13 +42,18 @@ impl<T: AssetIdentity> AssetCollection<T> {
         }
         self.entries.insert(id, asset)
     }
+    /// Take an asset out of the scope; example: `scope.remove("steel")`.
+    pub fn remove(&mut self, id: &str) -> Option<T> {
+        self.insertion_ids.retain(|known| known != id);
+        self.entries.remove(id)
+    }
     /// Borrow one asset by exact identity; example: `scope.get("steel")`.
     pub fn get(&self, id: &str) -> Option<&T> {
         self.entries.get(id)
     }
     /// Keep category display order across replacement; example: `scope.insertion_order()`.
     pub fn insertion_order(&self) -> impl Iterator<Item = &T> {
-        // Only insert owns these IDs; entries cannot be removed or mutated through this interface.
+        // Insert and remove change both collections together, thus each ID has its entry.
         self.insertion_ids.iter().map(|id| &self.entries[id])
     }
     /// Read snapshots in stable ID order; example: `scope.ordered().collect::<Vec<_>>()`.

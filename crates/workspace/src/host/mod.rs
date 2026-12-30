@@ -214,6 +214,7 @@ fn dispatch_documents<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| params_assets::try_library_dispatch(ws, method, request))
         .or_else(|| file_imports::try_dispatch(ws, method, request))
         .or_else(|| derived_parts::try_dispatch(ws, method, request))
         .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
