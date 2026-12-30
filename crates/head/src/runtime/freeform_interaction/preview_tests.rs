@@ -161,3 +161,31 @@ fn flatten_parallel_to_xy(rt: &mut Runtime, id: u64, vertices: [usize; 4]) {
     assert!(!shows_preview(rt), "no plane is selected");
     select(rt, &["origin/plane/xy".into()]);
 }
+
+/// The command line owns the panel of Align Form, thus its selections are not in the shell.
+#[test]
+fn align_form_shows_the_moved_form_and_follows_flip() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, id) = runtime_with("freeformBox", &json!({}));
+    let before = history(&rt);
+    rt.start_command("Freeform.AlignForm").unwrap();
+    let mut shown = |field: &str, value: PanelValue| {
+        rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+            field_id: field.into(),
+            value,
+        });
+        frame(&mut rt);
+        assert_eq!(history(&rt).1, before.1, "the preview adds no undo step");
+        shows_preview(&rt).then(|| format!("{:?}", rt.current_scene.triangles))
+    };
+    let picked = |item: String| PanelValue::Selection(vec![item]);
+    let vertex = picked(format!("freeform/{id}/vertex/0"));
+    assert_eq!(shown("geometry", vertex), None, "no plane is selected");
+    let aligned = shown("target_plane", picked("origin/plane/yz".into()));
+    let flipped = shown("flip", PanelValue::Toggle(true));
+    assert_ne!(aligned.expect("a preview"), flipped.expect("a preview"));
+    rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
+    frame(&mut rt);
+    assert!(!shows_preview(&rt));
+    assert_eq!(history(&rt), before);
+}

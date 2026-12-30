@@ -7,20 +7,25 @@
 use super::is_freeform;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_TRANSACTION_ABORT, METHOD_TRANSACTION_BEGIN};
-use oblikovati_command_core::PropertyPanelSpec;
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::json;
+use std::collections::BTreeMap;
 
 /// The panels whose OK changes the shape of a body.
-const CHANGES_SHAPE: [&str; 6] = [
+const CHANGES_SHAPE: [&str; 7] = [
     "Freeform.Subdivide",
     "Freeform.Crease",
     "Freeform.Uncrease",
     "Freeform.Flatten",
     "Freeform.Thicken",
     "Freeform.MatchEdge",
+    ALIGN_FORM,
 ];
+
+/// This panel belongs to the command line, thus its selections are not in the shell.
+const ALIGN_FORM: &str = "Freeform.AlignForm";
 
 /// Everything that can change the preview.
 #[derive(Clone, Debug, PartialEq)]
@@ -29,6 +34,7 @@ struct PreviewKey {
     clipping: u64,
     panel: PropertyPanelSpec,
     items: Vec<String>,
+    values: BTreeMap<String, PanelValue>,
 }
 
 #[derive(Default)]
@@ -65,7 +71,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             clipping: self.workspace.live_clipping().1,
             panel: panel.clone(),
             items: self.frame.pending_freeform_refs.clone(),
+            values: self.command_line_values(),
         })
+    }
+
+    fn command_line_values(&self) -> BTreeMap<String, PanelValue> {
+        let tool = self.workspace.repl().active_tool();
+        tool.map(|tool| tool.commit_values()).unwrap_or_default()
+    }
+
+    /// Move the form as OK does. The caller has an open transaction, which takes it back.
+    fn preview_alignment(&mut self) -> Result<String, String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("Align Form: expected an open part")?;
+        let values = self.command_line_values();
+        let aligned = self.workspace.edit_part(document, "Preview", |part| {
+            part.adopt_editor(ALIGN_FORM, &values)
+        });
+        aligned.map_err(|cause| cause.to_string())?;
+        Ok("Aligned the form".into())
     }
 
     fn draw_freeform_preview(&mut self, panel: Option<PropertyPanelSpec>) -> Result<(), String> {
@@ -93,6 +117,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.call_freeform_wire(METHOD_TRANSACTION_BEGIN, &json!({ "label": "Preview" }))?;
         let changed = match panel.command_id.as_str() {
             "Freeform.MatchEdge" => self.preview_edge_match(panel),
+            ALIGN_FORM => self.preview_alignment(),
             _ => self.dispatch_freeform_commit(panel),
         };
         let changed = changed.and_then(|_| self.present_snapshot());
