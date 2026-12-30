@@ -133,7 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give a click in the view to the tool; false when no tool waits for a dimension.
     pub(super) fn try_route_dimension_click(&mut self, position: [i32; 2]) -> bool {
         let Some(pick) = self.frame.dimension_pick.clone() else {
-            return self.give_dimension_to_equation(position);
+            return false;
         };
         if self.panel_command().as_ref() != Some(&pick.command) {
             self.end_dimension_pick();
@@ -144,7 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// An equation curve takes the parameter of each clicked dimension, and the dimension gets the
     /// selection color.
-    fn give_dimension_to_equation(&mut self, position: [i32; 2]) -> bool {
+    pub(super) fn give_dimension_to_equation(&mut self, position: [i32; 2]) -> bool {
         let Some(text) = self.dimension_text_at(position) else {
             return false;
         };

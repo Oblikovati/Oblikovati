@@ -145,6 +145,23 @@ fn escape_in_the_options_of_the_panel_ends_the_command() {
     assert!(active_tool(&rt).is_none() && !rt.frame.popup_open);
 }
 
+/// The text of a dimension is also a mark that a click selects. The mark took the click from the
+/// equation.
+#[test]
+fn a_click_on_a_dimension_puts_its_name_into_the_equation() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = super::sketch_marks_tests::marked_line();
+    start(&mut rt);
+    choose(&mut rt, EQUATION_SYSTEM, "Polar");
+    for _ in 0..3 {
+        frame(&mut rt);
+    }
+    let dimension = rt.dimension_texts().remove(0);
+    super::ribbon_area_tests::click_on(&mut rt, dimension.text.trim());
+    assert_eq!(text(&rt, "text"), Some(dimension.parameter));
+    assert_eq!(active_tool(&rt).as_deref(), Some(EQUATION_CURVE));
+}
+
 fn options_row() -> GuiAccessibleWidget {
     GuiAccessibleWidget {
         role: GuiAccessibleRole::ListItem,

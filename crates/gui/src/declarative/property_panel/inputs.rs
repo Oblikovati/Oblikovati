@@ -40,6 +40,8 @@ impl<'a> PanelHints<'a> {
     /// Give the keyboard to the field that comes next, when it must have it.
     fn give_focus(&self, ui: &Ui, field: &str) {
         if self.focus == Some(field) {
+            // A field in edit keeps its own text, and writes it over a new value of the host.
+            crate::widget_abi::end_text_edit(ui);
             ui.set_keyboard_focus_here();
         }
     }
