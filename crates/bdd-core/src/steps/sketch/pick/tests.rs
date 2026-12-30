@@ -129,6 +129,17 @@ fn a_leader_ends_on_the_arc_below_its_text() {
     );
 }
 
+/// A leader at 45 degrees leaves a wide text below it, on the line to the center (#4430).
+#[test]
+fn a_leader_starts_on_the_line_from_its_text_to_the_center() {
+    let arc = entity("arc", &[[0.0, 0.0], [5.0, 0.0], [0.0, 5.0]], 5.0);
+    let shapes = ScreenSketch::new(&[arc], &right_view());
+    let [center, _] = shapes.arcs[0];
+    let text = [center[0] - 200.0, center[1] - 200.0];
+    let [x, y] = shapes.leader_start(text, [40.0, 10.0]).unwrap();
+    assert_near([x - text[0], y - text[1]], [10.0, 10.0]);
+}
+
 #[test]
 fn the_bottom_edge_is_the_lowest_side() {
     let shapes = ScreenSketch::new(&rectangle_and_line(), &right_view());

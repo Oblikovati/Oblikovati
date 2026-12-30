@@ -41,6 +41,7 @@ mod polygon_09;
 mod polygon_tool;
 mod rectangular_setups;
 mod rectangular_tool;
+mod viewport_checks;
 mod viewport_interaction_01;
 mod viewport_interaction_02;
 mod viewport_interaction_03;

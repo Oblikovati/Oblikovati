@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 10) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
@@ -41,13 +42,14 @@ fn open_horizontal_line_circle(world: &mut BddWorld) {
 
 #[given("the separate line has its Horizontal constraint glyph visible")]
 fn line_horizontal_glyph_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, true);
+    expect::text_shown(world, &[view::HORIZONTAL]);
 }
 
 #[given("the circle center is selected in blue")]
 #[given("no sketch command is active and the circle center is selected")]
 fn select_circle_center(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::select(world, Target::CircleCenter);
 }
 
 #[when("the user clicks the separate line's visible constraint glyph")]
@@ -57,23 +59,28 @@ fn click_separate_line_glyph(world: &mut BddWorld) {
 
 #[given("the line's geometric constraint glyph is selected")]
 fn given_line_glyph_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::click_glyph(world, view::HORIZONTAL, None);
+    expect::selected(world, 1);
 }
 
 #[then("the center marker remains blue")]
 #[then("the circle center remains blue")]
 fn center_marker_remains_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    view::selected(world, Target::CircleCenter);
 }
 
 #[then("the constrained line is blue and its selected glyph is red")]
 fn constrained_line_blue_glyph_red(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    view::selected(world, Target::Line);
+    view::marks_are(world, view::HORIZONTAL, true);
 }
 
 #[then("the menu closes while the center, line, and glyph retain their highlights")]
 fn menu_closes_highlights_retained(world: &mut BddWorld) {
     expect::menu_open(world, false);
+    view::selected(world, Target::CircleCenter);
+    view::selected(world, Target::Line);
+    view::marks_are(world, view::HORIZONTAL, true);
 }
 
 #[then(
@@ -81,6 +88,9 @@ fn menu_closes_highlights_retained(world: &mut BddWorld) {
 )]
 fn center_and_line_unselected(world: &mut BddWorld) {
     expect::selected(world, 0);
+    view::free(world, Target::CircleCenter);
+    view::free(world, Target::Line);
+    view::marks_are(world, view::HORIZONTAL, false);
 }
 
 #[then("the line, circle, and visible glyph remain in place")]
@@ -97,30 +107,34 @@ fn click_separate_circle_center(world: &mut BddWorld) {
 #[when("the user right-clicks the separate circle center")]
 #[when("the user right-clicks the circle center marker")]
 fn right_click_circle_center(world: &mut BddWorld) {
-    pick::right_click(world, Target::CircleCenter);
+    view::right_click(world, Target::CircleCenter);
 }
 
 #[then("the center marker is blue")]
 #[then("the circle center is highlighted blue")]
 fn center_marker_is_blue(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::selected(world, 1);
+    view::selected(world, Target::CircleCenter);
 }
 
 #[then("the line returns to its unselected color and its glyph loses its selection highlight")]
 fn line_unselected_glyph_not_red(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::free(world, Target::Line);
+    view::marks_are(world, view::HORIZONTAL, false);
 }
 
 #[given(
     "the user creates a Two Point Rectangle and a separate circle, then exits the creation command"
 )]
 fn create_rect_and_circle(world: &mut BddWorld) {
-    pick::seed_rectangle_and_circle(world);
+    pick::seed_parallel_rectangle(world);
+    pick::seed_circle(world);
 }
 
 #[given("the rectangle's parallel constraint glyphs are visible")]
 fn rect_parallel_glyphs_visible(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, true);
+    expect::text_shown(world, &[view::PARALLEL]);
 }
 
 #[given("the user selects a parallel glyph on a vertical rectangle edge")]
@@ -131,16 +145,18 @@ fn click_vertical_parallel_glyph(world: &mut BddWorld) {
 
 #[when("the user right-clicks a parallel glyph on a vertical rectangle edge")]
 fn right_click_vertical_parallel_glyph(world: &mut BddWorld) {
+    pick::look_above_menu(world);
     pick::right_click_glyph(world, "Parallel constraint", Some(Side::Left));
 }
 
 #[then("both vertical rectangle edges are blue and their parallel glyphs are red")]
 #[then("both vertical rectangle edges appear blue and their parallel glyphs appear red")]
 fn vertical_edges_blue_glyphs_red(world: &mut BddWorld) {
-    expect::constraint_glyphs(world, true);
+    view::sides(world, view::UPRIGHT, true);
+    view::marks_are(world, view::PARALLEL, true);
 }
 
 #[then("the vertical rectangle edges return to their unselected color")]
 fn vertical_edges_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::sides(world, view::UPRIGHT, false);
 }

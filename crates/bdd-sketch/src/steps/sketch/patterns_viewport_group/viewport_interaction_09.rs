@@ -2,9 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 9) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
-use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::pick::{self, Side, Target};
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -14,8 +15,7 @@ use cucumber::{given, then, when};
 #[given("the user chooses the Point entry at the junction")]
 #[given("the user chooses the shared junction Point from the candidate list")]
 fn select_junction_point_from_list(world: &mut BddWorld) {
-    pick::click(world, Target::Junction);
-    pick::choose_candidate(world, "Point", 0);
+    view::choose_at_junction(world, "Point");
 }
 
 #[given("the user clicks the junction and chooses its Constraint candidate")]
@@ -24,47 +24,56 @@ fn select_junction_point_from_list(world: &mut BddWorld) {
 )]
 #[given("the user chooses the Constraint entry at the junction")]
 fn select_junction_constraint_from_list(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::choose_at_junction(world, "Constraint");
 }
 
 #[then("the rectangle edge and branch line remain unselected")]
 fn junction_lines_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::free(world, Target::Edge(Side::Top));
+    view::free(world, Target::Line);
 }
 
 #[then("the marking menu displays Hide and a disabled Delete action")]
 fn menu_hide_and_delete(world: &mut BddWorld) {
     expect::menu_open(world, true);
+    expect::widget_enabled(world, &["Hide"], true);
+    expect::widget_enabled(world, &["Delete"], false);
 }
 
 #[then("the selected constraint is cleared from the selection")]
-#[then("the branch line is no longer selected")]
 #[then("the junction point is no longer selected")]
-#[then("the Coincident relation is no longer selected")]
 fn selection_cleared_item(world: &mut BddWorld) {
     expect::selected(world, 0);
 }
 
+#[then("the branch line is no longer selected")]
+fn branch_line_is_free(world: &mut BddWorld) {
+    view::second_branch_is(world, false);
+}
+
+/// The right-click selected the branch line in place of the relation.
+#[then("the Coincident relation is no longer selected")]
+fn relation_is_replaced_by_branch(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    view::second_branch_is(world, true);
+}
+
 #[given("the user selects the second branch line away from its endpoints")]
 fn select_second_branch_interior(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::select_second_branch(world);
 }
 
 #[given("the selected target is the shared junction point")]
 fn given_shared_junction_point_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
-    world.sketch.selected_entities = vec!["shared_junction_point".into()];
+    expect::selected(world, 1);
+    view::selected(world, Target::Junction);
 }
 
 #[then("the shared junction point remains selected")]
 #[then("the shared point is the only selected item")]
 fn shared_junction_point_selected(world: &mut BddWorld) {
-    ops::assert_entities_present(world);
-    assert_eq!(
-        world.sketch.selected_entities.as_slice(),
-        ["shared_junction_point"],
-        "expected shared junction point to be the sole selected item"
-    );
+    expect::selected(world, 1);
+    view::selected(world, Target::Junction);
 }
 
 #[then("context actions for the selected target are shown")]
@@ -82,11 +91,12 @@ fn context_actions_close(world: &mut BddWorld) {
 #[then("the second branch line is the only selected item and appears in the selection color")]
 fn second_branch_only_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    view::second_branch_is(world, true);
 }
 
 #[when("the user right-clicks the shared junction point")]
 fn right_click_shared_junction_point(world: &mut BddWorld) {
-    pick::right_click(world, Target::Junction);
+    view::right_click(world, Target::Junction);
 }
 
 #[given("an editable sketch contains a curve and a selectable point at the same screen location")]

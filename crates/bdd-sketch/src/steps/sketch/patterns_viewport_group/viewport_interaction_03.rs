@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 3) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -11,13 +11,14 @@ use cucumber::{given, then, when};
 #[then("the horizontal sides are blue and their relation glyphs are red")]
 #[then("both of its glyphs remain red and both related sides remain blue")]
 fn horizontal_sides_blue_glyphs_red(world: &mut BddWorld) {
-    assertions::assert_sketch_constraint_kind(world, "horizontal", 1);
+    view::sides(world, view::LEVEL, true);
+    view::marks_are(world, view::PARALLEL, true);
 }
 
 #[then("the vertical sides and their relation glyphs return to their unselected colors")]
 #[then("the vertical sides and their glyphs return to their unselected colors")]
 fn vertical_sides_and_glyphs_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::sides(world, view::UPRIGHT, false);
 }
 
 #[when("the user clicks the other glyph for the same horizontal-side relation")]
@@ -65,34 +66,39 @@ fn choose_second_crossing_curve(world: &mut BddWorld) {
 
 #[then("the chooser closes and the left rectangle edge is selected in blue along its full length")]
 fn left_rect_edge_selected_full(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    pick::chooser_closed(world);
+    expect::selected(world, 1);
+    view::selected(world, Target::Edge(Side::Left));
 }
 
 #[then("the left edge remains selected in blue")]
 fn left_rect_edge_selected_full_2(world: &mut BddWorld) {
     expect::selected(world, 1);
+    view::selected(world, Target::Edge(Side::Left));
 }
 
 #[then("the chooser closes and the horizontal line is selected in blue along its full length")]
 fn horizontal_crossing_selected_full(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    pick::chooser_closed(world);
+    expect::selected(world, 1);
+    view::selected(world, Target::Line);
 }
 
 #[then("the horizontal line is in its unselected color")]
 #[then("the horizontal line remains in its unselected color")]
 #[then("the crossing horizontal line remains in its unselected color")]
 fn crossing_line_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::free(world, Target::Line);
 }
 
 #[then("the left rectangle edge is in its unselected color")]
 fn left_rect_edge_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::free(world, Target::Edge(Side::Left));
 }
 
 #[given("no sketch command is active and the left rectangle edge is selected")]
 fn ready_left_rect_edge_selected(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::select(world, Target::Edge(Side::Left));
 }
 
 #[when("the user clicks that edge away from its endpoints and the crossing without a modifier")]
@@ -126,6 +132,8 @@ fn expanded_list_and_cue_close(world: &mut BddWorld) {
 #[then("both crossing curves appear in their unselected color")]
 fn both_crossing_curves_unselected(world: &mut BddWorld) {
     expect::selected(world, 0);
+    view::free(world, Target::Line);
+    view::free(world, Target::Edge(Side::Left));
 }
 
 #[given("the user creates a two-point rectangle and a linear dimension on its top edge")]
@@ -152,5 +160,5 @@ fn exit_dimension_ready(world: &mut BddWorld) {
 
 #[given("the user exits Dimension and hides geometric constraint glyphs with F9")]
 fn exit_dim_hide_glyphs(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::show_marks(world, false);
 }

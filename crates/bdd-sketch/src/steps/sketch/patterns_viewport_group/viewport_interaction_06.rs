@@ -2,8 +2,8 @@
 //! Black-box Cucumber steps for 2D Sketch Viewport Entity Interaction (part 6) (#4306).
 
 use super::ops;
+use super::viewport_checks as view;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Target};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -12,12 +12,14 @@ use cucumber::{given, then, when};
 #[then("the circle is selected instead of the ellipse's Horizontal relation")]
 #[then("the current selection contains the circle only")]
 fn circle_selected_only(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::selected(world, 1);
+    view::selected(world, Target::CirclePerimeter);
 }
 
 #[then("the complete circle is blue and the rectangle sides return to their unselected color")]
 fn circle_blue_rect_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::selected(world, Target::CirclePerimeter);
+    view::rectangle_is_free(world);
 }
 
 #[then("the circle context list offers Display Curvature")]
@@ -34,7 +36,7 @@ fn menu_closes_selection_empty(world: &mut BddWorld) {
 #[then("the circle and rectangle sides return to their unselected colors")]
 #[then("the rectangle sides return to their unselected colors")]
 fn circle_and_rect_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::rectangle_is_free(world);
 }
 
 #[then("the constraint glyphs remain visible")]
@@ -46,57 +48,66 @@ fn constraint_glyphs_remain_visible(world: &mut BddWorld) {
     "a native part fixture contains an editable 2D sketch with a circle and a separate ellipse"
 )]
 fn open_ellipse_circle_fixture(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_level_ellipse(world);
+    pick::seed_circle(world);
 }
 
 #[given(
     "a native part fixture contains an editable 2D sketch with an ellipse and a separate dimensioned arc"
 )]
 fn open_ellipse_arc_fixture(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::seed_level_ellipse(world);
+    pick::seed_dimensioned_arc_at(world, [70.0, 0.0]);
 }
 
 #[then("the ellipse's Horizontal relation is selected instead of the circle")]
 #[then("the ellipse relation is selected instead of the radius dimension")]
 fn ellipse_horizontal_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::selected(world, 1);
+    view::marks_are(world, view::HORIZONTAL, true);
 }
 
 #[then("the ellipse perimeter is blue and the circle returns to its unselected color")]
 fn ellipse_blue_circle_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::ellipse_is(world, true);
+    view::free(world, Target::CirclePerimeter);
 }
 
 #[then("the circle perimeter is blue and the ellipse returns to its unselected color")]
 fn circle_blue_ellipse_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::selected(world, Target::CirclePerimeter);
+    view::ellipse_is(world, false);
 }
 
 #[when("the user right-clicks the separate arc's radius dimension leader")]
 fn right_click_arc_radius_leader(world: &mut BddWorld) {
-    pick::right_click(world, Target::RadiusLeader);
+    view::right_click(world, Target::RadiusLeader);
 }
 
 #[then("the radius dimension is selected instead of the ellipse relation")]
 fn radius_selected_not_ellipse(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    expect::selected(world, 1);
+    view::selected(world, Target::RadiusLeader);
 }
 
 #[then("the dimension annotation is highlighted and the ellipse returns to its unselected color")]
 fn dim_highlighted_ellipse_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::selected(world, Target::RadiusLeader);
+    view::ellipse_is(world, false);
 }
 
 #[given("the arc's radius dimension is selected")]
 fn select_arc_radius_dim(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    view::select(world, Target::RadiusLeader);
 }
 
 #[then(
     "the relation glyph is red, the ellipse is blue, and the dimension returns to its ordinary color"
 )]
 fn ellipse_glyph_red_dim_unselected(world: &mut BddWorld) {
-    expect::selected(world, 0);
+    view::marks_are(world, view::HORIZONTAL, true);
+    view::ellipse_is(world, true);
+    view::free(world, Target::RadiusLeader);
 }
 
 #[given(
@@ -125,13 +136,14 @@ fn pointer_rests_over_line(world: &mut BddWorld) {
 #[then("the line appears bright green")]
 #[then("the line appears green under the pointer")]
 fn line_highlighted_green(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    pick::target_is_green(world, Target::Line);
 }
 
 #[given("the pointer is away from its isolated measured line")]
 #[given("the sketch status is Ready and the pointer is away from the measured line endpoint")]
 fn pointer_away_from_line(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
+    pick::hover(world, Target::Empty);
 }
 
 #[when("the pointer moves away from the line")]
@@ -141,7 +153,8 @@ fn pointer_moves_away(world: &mut BddWorld) {
 
 #[then("the line returns to its purple resting appearance")]
 fn line_returns_to_purple(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "line", 1);
+    expect::selected(world, 0);
+    view::free(world, Target::Line);
 }
 
 #[when("the pointer rests over the endpoint")]
