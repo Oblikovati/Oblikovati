@@ -89,6 +89,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_move_picked.clear();
         self.frame.sketch_move_base = None;
         self.frame.sketch_move_approved_geom = false;
+        self.frame.sketch_move_declined_geom = false;
         self.show_move_selection();
     }
 
