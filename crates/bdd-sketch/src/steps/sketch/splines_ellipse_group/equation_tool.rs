@@ -19,9 +19,6 @@ pub(super) const TOOL: &str = "Equation Curve";
 pub(super) const UNITS: &str = "Show units";
 pub(super) const TRANSFORM: &str = "Show transform";
 
-/// The one field of the panel for both equations of a parametric Cartesian curve.
-const PAIR: &str = "x(t); y(t)";
-
 // tol:test
 
 /// The form of the equation, the equations, and the range of the parameter.
@@ -60,6 +57,14 @@ pub(super) const LINKED: Equation = Equation {
         ("tmax", "1"),
     ],
 };
+
+/// The straight curve from the origin to (20, 20) mm.
+const DIAGONAL: [(&str, &str); 4] = [
+    ("x(t)", "20*t"),
+    ("y(t)", "20*t"),
+    ("tmin", "0"),
+    ("tmax", "1"),
+];
 
 /// Keep the equation curves as the newest state.
 ///
@@ -191,9 +196,10 @@ pub(super) fn create(world: &mut BddWorld, equation: &Equation) {
 /// `equation_tool::create_diagonal(world)`
 pub(super) fn create_diagonal(world: &mut BddWorld) {
     open(world);
-    enter_text(world, PAIR, "20*t; 20*t");
-    enter_text(world, "t min", "0");
-    enter_text(world, "t max", "1");
+    choose(world, &PARAMETRIC.form);
+    for (field, value) in DIAGONAL {
+        enter_text(world, field, value);
+    }
     accept(world);
     is_added(world);
     let ends = ends(world);

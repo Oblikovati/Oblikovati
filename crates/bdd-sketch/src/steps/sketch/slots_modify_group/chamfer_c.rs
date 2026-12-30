@@ -20,7 +20,7 @@ use cucumber::{given, then, when};
 #[when("the user reopen Chamfer and choose two-distance mode")]
 fn when_reopen_two_distance(world: &mut BddWorld) {
     chamfer_tool::open(world);
-    expect::text_shown(world, &[SECOND]);
+    chamfer_tool::choose_method(world, &[(SECOND, "2")]);
 }
 
 #[when("the user set Distance1 to 1 with Distance2 at 2 mm")]
@@ -43,14 +43,17 @@ fn then_corner_remains_square(world: &mut BddWorld) {
 
 #[then("two-distance mode and the values 1 and 2 are retained")]
 fn then_two_distance_1_2_retained(world: &mut BddWorld) {
+    expect::widget_checked(world, &[chamfer_tool::TWO_DISTANCES], true);
     panel_checks::number_is(world, "Distance", 1.0);
     panel_checks::number_is(world, "Second distance", 2.0);
 }
 
 #[given("Chamfer is open in two-distance mode with values 1 and 2 mm")]
 fn given_chamfer_two_distance_1_2(world: &mut BddWorld) {
+    let sizes = [(DISTANCE, "1"), (SECOND, "2")];
     chamfer_tool::open(world);
-    chamfer_tool::enter(world, &[(DISTANCE, "1"), (SECOND, "2")]);
+    chamfer_tool::choose_method(world, &sizes);
+    chamfer_tool::enter(world, &sizes);
 }
 
 #[when("the user select the top edge first and left edge second")]
@@ -118,7 +121,7 @@ fn then_upper_right_fillet_remains(world: &mut BddWorld) {
 #[when("the user open Chamfer and select the distance-and-angle method")]
 fn when_open_chamfer_distance_angle(world: &mut BddWorld) {
     chamfer_tool::open(world);
-    expect::text_shown(world, &[ANGLE]);
+    chamfer_tool::choose_method(world, &[(ANGLE, "30")]);
 }
 
 #[when("the user retain Distance 2 mm and enter Angle 30 one character at a time")]
@@ -145,12 +148,13 @@ fn then_chamfer_open_with_distance_and_angle(world: &mut BddWorld) {
 
 #[when("the user press Escape with the point chooser visible")]
 fn when_escape_with_point_chooser(world: &mut BddWorld) {
+    pick::chooser_open(world);
     common::tap_key_step(world, "Escape");
 }
 
 #[then("the chooser disappears and the Chamfer dialog remains visible")]
 fn then_chooser_gone_dialog_visible(world: &mut BddWorld) {
-    expect::text_absent(world, &["Show candidates"]);
+    pick::chooser_closed(world);
     expect::panel_open(world, &["Chamfer"], true);
 }
 

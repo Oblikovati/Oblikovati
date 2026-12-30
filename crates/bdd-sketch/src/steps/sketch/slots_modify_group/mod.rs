@@ -11,6 +11,7 @@ mod chamfer_tool;
 mod extend;
 mod fillet_a;
 mod fillet_b;
+mod fillet_tool;
 mod mirror_a;
 mod mirror_b;
 mod mirror_c;

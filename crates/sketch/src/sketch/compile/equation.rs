@@ -133,6 +133,8 @@ fn point_on_line_equation(
     match sketch.owned_relations.get(&constraint.id) {
         Some(owner) => Ok(PlanarEquation::CornerLine {
             trimmed_first: corner_trimmed_first(sketch, line, *owner)?,
+            // A chamfer can go past the far end of its line, but an arc must touch the line.
+            may_extend: sketch.line(*owner).is_ok(),
         }),
         None => Ok(PlanarEquation::PointOnLine),
     }
