@@ -5,8 +5,10 @@
 use super::eval_helpers::prism_failure_kind;
 use super::*;
 use crate::feature::{
-    FeatureId, non_parametric_base::NonParametricBaseOutputType, part::PartFeatureFailure,
-    surfacing_feature::ResolvedSurfacingFeature,
+    FeatureId,
+    non_parametric_base::NonParametricBaseOutputType,
+    part::PartFeatureFailure,
+    surfacing_feature::{OutputRole, ResolvedSurfacingFeature},
 };
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
@@ -104,10 +106,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let (shape, kind, has_faces) = build_certified_surfacing_shape(&input).map_err(invalid)?;
         let res = self.source_body_resolution(&shape).map_err(invalid)?;
         let (h, d) = (self.history, self.document);
-        let topo = BlendNamedTopology::from_non_parametric_base(
-            h, d, feature, kind, has_faces, shape, res,
-        )
-        .map_err(invalid)?;
-        Ok(NamedSolid::Derived(Box::new(topo)))
+        let topo = match input.role.map(OutputRole::tag) {
+            // An additional body has the name of its role in its keys (#4405).
+            Some(tag) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
+            None => BlendNamedTopology::from_non_parametric_base(
+                h, d, feature, kind, has_faces, shape, res,
+            ),
+        };
+        Ok(NamedSolid::Derived(Box::new(topo.map_err(invalid)?)))
     }
 }

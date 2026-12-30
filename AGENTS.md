@@ -155,6 +155,8 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `architecture/rust-port/kernel-host-rules.md` and the applicable ADRs.
 - Track application work and bugs in `Oblikovati/Oblikovati` issues. Track
   validated kernel gaps in `Oblikovati/Martensite` issues for the kernel agent.
+  File each kernel performance problem there too, with a reproduction and
+  measurements, also when the application has a workaround.
 - Follow the milestone queue. Treat a binding, a unit test, and a passed native
   scenario as separate evidence. Keep test sources and receipts revisioned.
 - Use `cargo xtask` / `make` exclusively for builds, tests, linting, coverage,

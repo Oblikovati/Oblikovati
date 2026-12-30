@@ -215,8 +215,7 @@ fn preview(kind: Kind, values: &Values, pick: ToolPick, sketch: &Sketch2D) -> Sk
     let id = command(kind);
     let session = SketchWireSession::default();
     let strokes = SketchKernelService::preview_click(
-        Some((id.as_str(), values)),
-        Some(&pick),
+        (Some((id.as_str(), values)), Some(&pick)),
         (&[], &[], &[]),
         (sketch, SketchRenderPlane::XY),
         &no_parameters(),
@@ -327,8 +326,7 @@ fn the_cursor_shows_the_entity_and_the_selection_without_a_command() {
         role: "curve".into(),
     };
     let strokes = SketchKernelService::preview_click(
-        None,
-        Some(&pick),
+        (None, Some(&pick)),
         (&[5], &[], &[]),
         (&sketch, SketchRenderPlane::XY),
         &no_parameters(),
@@ -359,8 +357,7 @@ fn a_selected_relation_of_an_ellipse_shows_its_axis() {
         .unwrap();
     for (chosen, expected) in [(vec![3], vec![vec![[1., 1.], [5., 1.]]]), (vec![], vec![])] {
         let strokes = SketchKernelService::preview_click(
-            None,
-            None,
+            (None, None),
             (&[], &chosen, &[]),
             (&sketch, SketchRenderPlane::XY),
             &no_parameters(),
@@ -388,8 +385,7 @@ fn a_selected_part_of_a_spline_shows_without_its_curve() {
         sketch.add_spline(spline).unwrap();
         let line = sketch.spline_part_line((Id(9), 0)).expect("a line");
         let strokes = SketchKernelService::preview_click(
-            None,
-            None,
+            (None, None),
             (&[], &[], &[(Id(9), 0)]),
             (&sketch, SketchRenderPlane::XY),
             &no_parameters(),

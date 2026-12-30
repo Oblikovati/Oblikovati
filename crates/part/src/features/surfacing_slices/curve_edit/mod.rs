@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit Curve: reverse, rebuild, fair, offset, fillet, or project a curve (#4395).
+//! Edit Curve: reverse, rebuild, fair, offset, or project a curve (#4395).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
 mod panel;
@@ -24,7 +24,7 @@ struct CurveTool {
     args: &'static [&'static str],
 }
 
-const TOOLS: [CurveTool; 6] = [
+const TOOLS: [CurveTool; 5] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
@@ -42,11 +42,6 @@ const TOOLS: [CurveTool; 6] = [
         &["curve", "operation", "plane", "distance"],
     ),
     tool(
-        "Fillet",
-        "fillet",
-        &["curve", "operation", "second", "radius"],
-    ),
-    tool(
         "Project",
         "project",
         &["curve", "operation", "surface", "plane"],
@@ -57,18 +52,11 @@ const fn tool(label: &'static str, name: &'static str, args: &'static [&'static 
     CurveTool { label, name, args }
 }
 
-const SCALARS: [ScalarArg; 2] = [
-    ScalarArg {
-        key: "distance",
-        label: "Distance",
-        unit: "cm",
-    },
-    ScalarArg {
-        key: "radius",
-        label: "Radius",
-        unit: "cm",
-    },
-];
+const SCALARS: [ScalarArg; 1] = [ScalarArg {
+    key: "distance",
+    label: "Distance",
+    unit: "cm",
+}];
 
 pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Surface.EditCurve",
@@ -78,7 +66,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Fillet|Project]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
@@ -101,12 +89,11 @@ fn edited_curve(def: &PartFeatureDefinition) -> Option<&SurfacingFeatureDefiniti
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let recipe = edited_curve(def).and_then(SurfacingFeatureDefinition::curve_edit_recipe);
-    let values = match recipe {
-        Some(CurveEditRecipe::Offset { distance }) => [Some(*distance), None],
-        Some(CurveEditRecipe::Fillet { radius }) => [None, Some(*radius)],
-        _ => [None, None],
+    let distance = match recipe {
+        Some(CurveEditRecipe::Offset { distance }) => Some(*distance),
+        _ => None,
     };
-    scalar_list(&SCALARS, values)
+    scalar_list(&SCALARS, [distance])
 }
 
 fn apply_edit(

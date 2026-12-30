@@ -5,6 +5,8 @@ use super::{
     SketchToolKind,
     block_stage::{finish_block_panel, pick_switches},
     fillet_memory::{OWN_RADIUS, has_own_radius},
+    pattern_stage::{finish_pattern_panel, is_pattern, pattern_controls},
+    polygon_shape::{SIDES, hides_field, mode_choice},
     tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
     tool_recipe::SketchToolRecipe,
@@ -28,6 +30,7 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
     }
     finish_staged_panel(recipe, &mut spec);
     finish_block_panel(recipe, &mut spec);
+    finish_pattern_panel(recipe, &mut spec);
     spec
 }
 
@@ -68,12 +71,16 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 }
 
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
+    if is_pattern(recipe.kind) {
+        return pattern_controls(recipe);
+    }
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
     if recipe.kind == SketchToolKind::CreateBlock {
         controls.extend(pick_switches(recipe));
     }
-    controls.extend(step_fields(recipe).map(|field| {
+    let shown = step_fields(recipe).filter(|field| !hides_field(recipe, field.id));
+    controls.extend(shown.map(|field| {
         let value = display_field_value(recipe, field);
         field_control(field, value)
     }));
@@ -116,7 +123,7 @@ fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelContro
 fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     use SketchToolKind as K;
     Some(match recipe.kind {
-        K::Polygon => toggle("circumscribed", "Circumscribed", recipe.circumscribed),
+        K::Polygon => mode_choice(recipe),
         K::Point => toggle("center_point", "Center Point", recipe.center_point),
         K::Move | K::Scale | K::Stretch => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
@@ -165,11 +172,13 @@ fn option_control(field: &ToolField, selected: String) -> PanelControlSpec {
 }
 
 /// An optional quantity is a text input, because an empty quantity input is an error.
-fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
+pub(super) fn field_control(field: &ToolField, value: String) -> PanelControlSpec {
     if !field.options.is_empty() {
         return option_control(field, value);
     }
-    let is_quantity = matches!(field.dimension, Dimension::Length | Dimension::Angle);
+    // A number of copies or sides can also be a parameter, thus its field has the menu for them.
+    let is_quantity =
+        matches!(field.dimension, Dimension::Length | Dimension::Angle) || field.id == SIDES;
     if is_quantity && field.is_required() {
         return quantity_control(field, value);
     }

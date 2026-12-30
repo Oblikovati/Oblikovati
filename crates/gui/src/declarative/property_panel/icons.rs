@@ -85,6 +85,19 @@ const DRILL_POINT: Icon = &[
     level(0.04, 0.85, 0.95),
 ];
 
+// The size circle and the shape in it, and the shape around the size circle.
+const INSCRIBED: Icon = &[
+    outline([0.05, 0.05, 0.95, 0.95]),
+    body([0.25, 0.25, 0.75, 0.75]),
+];
+const CIRCUMSCRIBED: Icon = &[
+    body([0.05, 0.05, 0.95, 0.2]),
+    body([0.05, 0.8, 0.95, 0.95]),
+    body([0.05, 0.05, 0.2, 0.95]),
+    body([0.8, 0.05, 0.95, 0.95]),
+    outline([0.3, 0.3, 0.7, 0.7]),
+];
+
 /// The icon of an option. An option without one makes the complete row a row of texts.
 pub(super) fn icon(option: &str) -> Option<Icon> {
     Some(match option {
@@ -99,6 +112,8 @@ pub(super) fn icon(option: &str) -> Option<Icon> {
         "Follow Path" => FOLLOW_PATH,
         "Fixed" => FIXED,
         "Guide" => GUIDE,
+        "Inscribed" => INSCRIBED,
+        "Circumscribed" => CIRCUMSCRIBED,
         _ => return hole_icon(option),
     })
 }

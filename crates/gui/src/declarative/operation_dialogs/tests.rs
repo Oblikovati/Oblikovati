@@ -176,32 +176,6 @@ fn notice(kind: Notice) -> GuiCommandState {
 }
 
 #[test]
-fn a_constraint_notice_closes_and_can_quiet_its_prompt() {
-    let mut fixture = DialogFixture::new(notice(Notice::AlreadyExists));
-    fixture.frame(&[], &mut Vec::new());
-    fixture.dialogs.constraint.staged_frequency = PromptFrequency::SuppressPermanently;
-    let found = fixture.click_all(WHOLE);
-    assert!(found.contains(&GuiShellAction::DismissConstraintDialog));
-    let prompt = ApplicationPrompt::DuplicateSketchConstraint;
-    let quiets = |action: &GuiShellAction| matches!(action, GuiShellAction::SetPromptFrequency { prompt: it, .. } if *it == prompt);
-    assert!(found.iter().any(quiets), "{found:?}");
-}
-
-#[test]
-fn a_notice_without_a_prompt_has_only_cancel() {
-    for kind in [
-        Notice::FixedOrReference,
-        Notice::FailedToCreate,
-        Notice::BlockNameUsed,
-    ] {
-        let mut fixture = DialogFixture::new(notice(kind));
-        let found = fixture.click_all(WHOLE);
-        let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;
-        assert!(!found.is_empty() && found.iter().all(dismiss), "{found:?}");
-    }
-}
-
-#[test]
 fn a_dimension_notice_names_the_kind_and_accept_makes_it_driven() {
     let over = Notice::OverConstrainedDimension(GuiNoticedDimension::Linear);
     let found = DialogFixture::new(notice(over)).click_all(WHOLE);
@@ -496,3 +470,6 @@ fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
 
 #[path = "sketch_move_tests.rs"]
 mod sketch_move_tests;
+
+#[path = "constraint_notice_tests.rs"]
+mod constraint_notice_tests;

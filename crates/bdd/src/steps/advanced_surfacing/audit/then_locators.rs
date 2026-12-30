@@ -30,7 +30,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
     no curve-on-surface is added to the patch|\
     no surface is created or changed|\
     one blend point is picked|\
-    one fillet curve is created|\
     one fillet surface is created|\
     one fillet surface is created along the edge|\
     one section is drawn for each of the 10 planes at its own point and normal|\

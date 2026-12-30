@@ -94,6 +94,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if key == self.frame.sketch_preview.key {
             return;
         }
+        self.hide_replaced_copies();
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
         // The triad needs the plane in each frame, also when a view without a preview shows it. A
         // plane that is not available is told by the next click.

@@ -4,6 +4,7 @@
 use super::{
     SketchToolKind, SketchToolSlice,
     click_preview::{picked_entity, recipe_after},
+    pattern_stage::is_pattern,
     tool_fields::fields_for,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
@@ -39,6 +40,11 @@ impl SketchToolSlice {
     ) -> SketchPickCheck {
         if self.kind() == SketchToolKind::SplineInsertPoint && !picks_spline(pick, sketch) {
             return SketchPickCheck::DrawsNothing;
+        }
+        // The pattern decides from the place of the click: the copies of an edited pattern are
+        // still in the sketch, but they are no picks.
+        if is_pattern(self.kind()) {
+            return SketchPickCheck::Fits;
         }
         let before = SketchToolRecipe::from_values(self.kind(), values);
         let after = recipe_after(self.kind(), values, pick);

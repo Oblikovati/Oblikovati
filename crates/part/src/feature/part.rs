@@ -12,6 +12,7 @@ mod bend_part_evaluation;
 mod blend_evaluation;
 mod body_dependencies;
 mod body_lineage;
+mod body_outputs;
 mod body_resolution;
 mod boundary_patch_evaluation;
 mod builders;

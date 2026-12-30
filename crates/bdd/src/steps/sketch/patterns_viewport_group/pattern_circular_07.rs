@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch Circular Pattern (part 7) (#4306).
 
+use super::circular_preview::{self, Look};
 use super::circular_tool::Seed;
 use super::{circular_tool, ops};
 use crate::steps::expect;
@@ -25,7 +26,11 @@ fn replace_angle_with_0(world: &mut BddWorld) {
 
 #[then("the field remains black and distributed preview circles are no longer distinct")]
 fn angle_zero_valid_not_distinct(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    // The unit without its last letter is a wrong value: wait until the panel has the full text.
+    panel_checks::number_is(world, "Angle", 0.0);
+    expect::widget_enabled(world, &["Apply"], true);
+    expect::normal_text(world, "Angle");
+    circular_preview::looks(world, [0.0; 2], &[45.0, 90.0, 135.0, 180.0], Look::Nothing);
 }
 
 #[then("the dialog closes without a validation message and the pattern entry remains")]
@@ -133,7 +138,10 @@ fn open_fixture_step(world: &mut BddWorld, relative: String, sketch_name: String
     "the user creates an associative fitted circular pattern of the construction circle about the origin, count 5, span 180 degrees, in the direction that first decreases Z, and accepts it in this session"
 )]
 fn create_measured_5_180_decreasing_z(world: &mut BddWorld) {
-    circular_tool::create_fitted(world, Seed::Circle, circular_tool::FIVE_ON_HALF);
+    circular_tool::open_about_origin(world, Seed::Circle);
+    circular_tool::set_spread(world, circular_tool::FIVE_ON_HALF);
+    set_option(world, "Reverse", true);
+    circular_tool::accept(world);
 }
 
 #[given("the fixture sketch retains a circular pattern with count 5 and span 180 degrees")]
@@ -152,19 +160,18 @@ fn select_browser_entry_and_open_measure(world: &mut BddWorld) {
 #[when("the user measure each of the five highlighted circle curves separately")]
 fn measure_each_of_five_circles(world: &mut BddWorld) {
     pick::look_at_sketch(world);
-    let circle_rim = ops::active_sketch_entities(world)
-        .into_iter()
-        .find(|e| e.kind == "circle")
-        .and_then(|c| {
-            let center = ops::entity_points_cm(&c).into_iter().next()?;
-            Some([center[0] + c.radius, center[1]])
-        });
-    if let Some(pt) = circle_rim {
-        measure_tool::select(world, &[Target::At(pt)]);
+    let rows = ops::active_sketch_entities(world);
+    let circles: Vec<_> = rows.iter().filter(|row| row.kind == "circle").collect();
+    assert_eq!(circles.len(), 5, "sketch: expected five circles");
+    for circle in circles {
+        let center = ops::entity_points_cm(circle)[0];
+        let rim = Target::At([center[0] + circle.radius, center[1]]);
+        measure_tool::select(world, &[rim]);
+        measure_tool::reports(world, &["Diameter 4.000 mm", "Radius 2.000 mm"]);
     }
 }
 
 #[then("each reports diameter 4.000 mm and radius 2.000 mm")]
 fn verify_diameters_and_radii(world: &mut BddWorld) {
-    expect::text_shown(world, &["diameter", "4.000 mm", "radius", "2.000 mm"]);
+    measure_tool::reports(world, &["Diameter 4.000 mm", "Radius 2.000 mm"]);
 }

@@ -5,7 +5,9 @@ use super::PropertyPanelEvent;
 use super::{
     diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
 };
-use crate::{GuiAccessibleRole, widget_abi::StyleColorGuard};
+use crate::{
+    GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
+};
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
@@ -272,7 +274,15 @@ fn quantity_field(
     let input = ui.input_text(format!("{label}##qty-{id}"), text);
     let changed = input.auto_select_all(true).build();
     crate::accessibility::record_input(ui, label, text, enabled);
+    if let Some(tip) = field_tip(label).filter(|_| ui.is_item_hovered()) {
+        ui.tip_text(tip);
+    }
     changed
+}
+
+/// The full name of a field with a short label.
+fn field_tip(label: &str) -> Option<&'static str> {
+    (label == "Sides").then_some("Number of Sides")
 }
 
 /// Enter in the field that was drawn last accepts the panel, after the change of the field.

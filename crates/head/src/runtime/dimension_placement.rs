@@ -4,6 +4,7 @@
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, SketchAnnotation, SketchDimensionLabel};
 use oblikovati_gui::GuiDimensionValueRequest;
+use oblikovati_viewport::ViewportPlaneFrame;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -23,18 +24,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let plane = self.known_sketch_plane()?;
         let place = self.sketch_plane_point(plane, cursor).ok()?;
         let label = self.workspace.dimension_preview(place)?;
-        let to_model = |[x, y, _]: [f64; 3]| plane.to_model([x, y]).ok();
-        let segment = |ends: Option<[[f64; 3]; 2]>| {
-            let [from, to] = ends?;
-            Some([to_model(from)?, to_model(to)?])
-        };
-        Some(SketchDimensionLabel {
-            at: to_model(label.at)?,
-            line: segment(label.line),
-            bend: label.bend.iter().filter_map(|at| to_model(*at)).collect(),
-            witnesses: segment(label.witnesses),
-            ..label
-        })
+        label_in_model(plane, label)
     }
 
     /// Open the value editor when the click made a driving dimension after `before` and the
@@ -98,4 +88,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.workspace.sketch_entity_is_point(id)
     }
+}
+
+/// A label of a sketch at its place in the model.
+pub(super) fn label_in_model(
+    plane: ViewportPlaneFrame,
+    label: SketchDimensionLabel,
+) -> Option<SketchDimensionLabel> {
+    let to_model = |[x, y, _]: [f64; 3]| plane.to_model([x, y]).ok();
+    let segment = |ends: Option<[[f64; 3]; 2]>| {
+        let [from, to] = ends?;
+        Some([to_model(from)?, to_model(to)?])
+    };
+    Some(SketchDimensionLabel {
+        at: to_model(label.at)?,
+        line: segment(label.line),
+        bend: label.bend.iter().filter_map(|at| to_model(*at)).collect(),
+        witnesses: segment(label.witnesses),
+        ..label
+    })
 }

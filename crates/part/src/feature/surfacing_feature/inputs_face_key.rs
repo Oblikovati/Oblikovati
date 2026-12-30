@@ -35,9 +35,10 @@ pub(crate) fn resolve_body_face_index(
     resolve_semantic_face_index(body.faces.len(), tags, name, face_index, key, owners)
 }
 
-/// Validate an optional `reference_key` against a single-face surfacing patch.
+/// Validate an optional `reference_key` against a single-face surfacing patch. An additional body
+/// of a feature has its own `tag` in its keys.
 pub(crate) fn validate_single_patch_ref_key(
-    name: &str,
+    (name, tag): (&str, Option<&str>),
     reference_key: Option<&str>,
     owners: (FeatureId, FeatureId),
 ) -> Result<(), String> {
@@ -47,7 +48,9 @@ pub(crate) fn validate_single_patch_ref_key(
     if key == "face:0" {
         return Ok(());
     }
-    resolve_semantic_face_index(1, BASE_TAGS_SURFACE, name, 0, key, owners).map(|_| ())
+    let own = tag.map(|tag| [tag]);
+    let tags = own.as_ref().map_or(BASE_TAGS_SURFACE, |tag| &tag[..]);
+    resolve_semantic_face_index(1, tags, name, 0, key, owners).map(|_| ())
 }
 
 /// Resolve a face index for a tagged multi-face body (e.g. `Freeform` or `NonParametricBase`).

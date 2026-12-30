@@ -97,6 +97,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn line_choice(&mut self, choice: GuiLineChoice) -> Result<(), String> {
+        if choice == GuiLineChoice::Restart && self.restarts_polygon() {
+            return Ok(());
+        }
         if !self.line_is_active() {
             return Err(format!(
                 "Line menu {choice:?}: expected the active Line command"
@@ -106,13 +109,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match choice {
             GuiLineChoice::Finish => self.end_line(),
             GuiLineChoice::Restart => self.restart_line(),
-            GuiLineChoice::Close => {
-                let sizes = self.kept_sizes();
-                let step = self.workspace.submit_command_line("Close");
-                self.follow_sketch_step(LINE, &step, Some(sizes));
-            }
+            GuiLineChoice::Close => self.close_line(),
         }
         Ok(())
+    }
+
+    fn close_line(&mut self) {
+        let sizes = self.kept_sizes();
+        let step = self.workspace.submit_command_line("Close");
+        self.follow_sketch_step(LINE, &step, Some(sizes));
     }
 
     fn restart_line(&mut self) {

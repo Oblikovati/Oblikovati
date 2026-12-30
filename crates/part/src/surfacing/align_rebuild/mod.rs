@@ -4,6 +4,7 @@
 
 pub mod curve_edit;
 mod curve_math;
+mod detach;
 pub mod surface_align;
 mod surface_align_helpers;
 mod surface_align_refine;
@@ -16,6 +17,7 @@ pub use curve_edit::{
     detach_curve_at, elevate_curve_degree, fair_curve_with_tangent_lock, insert_curve_knot,
     offset_curve_planar, rebuild_curve,
 };
+pub use detach::{detach_curve, detach_patch};
 pub use surface_align::{
     AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options,
     measure_surface_edge_continuity,

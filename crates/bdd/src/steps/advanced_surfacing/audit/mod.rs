@@ -11,7 +11,7 @@ pub(super) mod drawn_panels;
 mod given_features;
 mod given_scene;
 pub(super) mod notes;
-mod reopened_surfaces;
+pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;
 mod saved_features;
 mod saved_flanges;

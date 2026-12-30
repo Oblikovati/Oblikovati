@@ -129,7 +129,7 @@ fn point_on_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2], eps: f64) -> bool {
     (p[0] - proj[0]).hypot(p[1] - proj[1]) <= eps
 }
 
-fn seed_centroid(sketch: &Sketch2D, seed: &[SketchEntityId]) -> Option<[f64; 2]> {
+pub(super) fn seed_centroid(sketch: &Sketch2D, seed: &[SketchEntityId]) -> Option<[f64; 2]> {
     let mut sum = [0.0, 0.0];
     let mut count = 0usize;
     for &id in seed {
@@ -217,7 +217,7 @@ fn append_circle_samples(
 
 fn append_ellipse_samples(
     sketch: &Sketch2D,
-    ellipse: &super::SketchEllipse2D,
+    ellipse: &super::super::SketchEllipse2D,
     out: &mut Vec<[f64; 2]>,
 ) {
     let Ok(center) = sketch.point(ellipse.center()) else {
@@ -234,20 +234,13 @@ fn append_ellipse_samples(
     }
 }
 
-pub(super) fn rotate_point(point: [f64; 2], center: [f64; 2], theta: f64) -> [f64; 2] {
+/// The place of `point` after a turn of `theta` radians about `center`.
+pub(crate) fn rotate_point(point: [f64; 2], center: [f64; 2], theta: f64) -> [f64; 2] {
     let dx = point[0] - center[0];
     let dy = point[1] - center[1];
     let (sin, cos) = theta.sin_cos();
     [
         center[0] + dx * cos - dy * sin,
         center[1] + dx * sin + dy * cos,
-    ]
-}
-
-pub(super) fn rotate_vector(vector: [f64; 2], theta: f64) -> [f64; 2] {
-    let (sin, cos) = theta.sin_cos();
-    [
-        vector[0] * cos - vector[1] * sin,
-        vector[0] * sin + vector[1] * cos,
     ]
 }

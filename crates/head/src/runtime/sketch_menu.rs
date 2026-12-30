@@ -4,7 +4,8 @@
 
 use super::{
     DesktopRuntime, document_settings::unchanged_actions, marking_menu::OpenMenu,
-    shell_actions::sketch_spline_menu::SPLINE_INSERT, spline_notice::draws_spline,
+    shell_actions::sketch_spline_menu::SPLINE_INSERT, sketch_polygon::POLYGON,
+    spline_notice::draws_spline,
 };
 use oblikovati_api::types::{SKETCH_ENVIRONMENT, SketchSettings};
 use oblikovati_api::wire::{
@@ -14,8 +15,8 @@ use oblikovati_api::wire::{
 };
 use oblikovati_command_core::{PropertyPanelSpec, SketchApplicationOptions};
 use oblikovati_gui::{
-    DocumentSketchOptions, GuiMarkingSector, GuiShellAction, GuiViewportMenuRow, ShellPanelKind,
-    fill_sketch_options, read_sketch_options,
+    DocumentSketchOptions, GuiLineChoice, GuiMarkingSector, GuiShellAction, GuiViewportMenuRow,
+    ShellPanelKind, fill_sketch_options, read_sketch_options,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -117,7 +118,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The active command places geometry with snaps, and its menu controls them.
     pub(super) fn has_snap_menu(&self) -> bool {
         let tool = self.active_sketch_tool();
-        tool.is_some_and(|tool| draws_spline(&tool) || tool == "Sketch.PlaceBlock")
+        tool.is_some_and(|tool| {
+            draws_spline(&tool) || matches!(tool.as_str(), "Sketch.PlaceBlock" | POLYGON)
+        })
     }
 
     fn open_snap_menu(&mut self, position: [i32; 2]) -> bool {
@@ -130,7 +133,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn snap_control_rows(&self) -> Vec<GuiViewportMenuRow> {
         let autoproject = !self.frame.sketch_input.autoproject_disabled;
-        vec![
+        let has_restart = self.polygon_is_active() && !self.sketch_picks("points").is_empty();
+        let restart = GuiShellAction::Line(GuiLineChoice::Restart);
+        let restart = has_restart.then(|| row("Restart", restart));
+        let snaps = [
             row("Point Snaps", GuiShellAction::Command("Sketch.Options")),
             GuiViewportMenuRow {
                 checked: autoproject,
@@ -140,7 +146,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 )
             },
             row("Cancel (ESC)", GuiShellAction::Command("Tool.Cancel")),
-        ]
+        ];
+        restart.into_iter().chain(snaps).collect()
     }
 
     pub(super) fn trim_rows(&self) -> Vec<GuiViewportMenuRow> {

@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
-use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
+use super::{
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot, body_outputs::BodyOutput,
+};
 use crate::{
     feature::{
         FeatureId,
         surfacing_feature::{
-            LiveInputs, SurfacingFeatureDefinition, SurfacingGeometryRef, edge_identity, edge_nurbs,
+            LiveInputs, OutputRole, ResolvedSurfacingFeature, SurfacingFeatureDefinition,
+            SurfacingGeometryRef, edge_identity, edge_nurbs,
         },
     },
     history::{DocumentEditHistory, DocumentSnapshot},
@@ -15,6 +18,12 @@ use crate::{
 use std::borrow::Cow;
 
 type SurfacingFailure = PartFeatureFailure<EvaluationFailure>;
+/// The part before a feature, and the feature.
+type SurfacingEdit<'a> = (
+    &'a DocumentSnapshot,
+    FeatureId,
+    &'a SurfacingFeatureDefinition,
+);
 
 impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     pub(super) fn evaluate_surfacing_feature(
@@ -24,10 +33,40 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), SurfacingFailure> {
+        let edit = (snapshot, feature, definition);
         let sources = self.with_live_inputs(snapshot, backend, feature, definition);
-        let resolved = definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature));
-        let resolved = resolved.unwrap_or_else(|_| definition.resolve());
-        let target = self.resolve_in_place_surfacing_target(snapshot, feature, definition);
+        match definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature)) {
+            Ok(resolved) if resolved.sides.is_empty() => {
+                self.evaluate_one_body(backend, edit, resolved)
+            }
+            Ok(resolved) => self.evaluate_several_bodies(backend, edit, resolved),
+            Err(cause) if definition.needs_current_sources() => {
+                self.fail_without_source(backend, edit, cause)
+            }
+            Err(_) => self.evaluate_one_body(backend, edit, definition.resolve()),
+        }
+    }
+
+    fn fail_without_source(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        (_, feature, definition): SurfacingEdit<'_>,
+        cause: String,
+    ) -> Result<(), SurfacingFailure> {
+        if definition.side_roles().is_empty() {
+            self.keep_accepted_shape(backend, feature, definition)?;
+        }
+        Err(PartFeatureFailure::BodyReference(cause))
+    }
+
+    fn evaluate_one_body(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        resolved: ResolvedSurfacingFeature,
+    ) -> Result<(), SurfacingFailure> {
+        let (_, feature, definition) = edit;
+        let target = self.resolve_in_place_surfacing_target(backend, edit);
         let made = backend.evaluate_surfacing_feature(feature, resolved);
         if made.is_err() && target.is_none() {
             self.keep_accepted_shape(backend, feature, definition)?;
@@ -36,6 +75,49 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             Some(slot) => self.commit_replaced_body(slot, feature, made?),
             None => self.register_single_body(feature, made?),
         }
+    }
+
+    /// Make all bodies of the feature before the part changes: when one of them fails, the sources
+    /// stay as they are.
+    fn evaluate_several_bodies(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        mut resolved: ResolvedSurfacingFeature,
+    ) -> Result<(), SurfacingFailure> {
+        let first = self.resolve_in_place_surfacing_target(backend, edit);
+        let mut inputs = Vec::new();
+        for (role, input) in resolved.take_sides() {
+            let target = self.side_target(backend, edit, role)?;
+            inputs.push((role.output(), target, input));
+        }
+        inputs.insert(0, (0, first, resolved));
+        let make = |(output, replaces, input)| {
+            let body = backend.evaluate_surfacing_feature(edit.1, input)?;
+            Ok(BodyOutput::new(output, replaces, body))
+        };
+        let outputs: Result<_, SurfacingFailure> = inputs.into_iter().map(make).collect();
+        self.commit_outputs(edit.1, outputs?)
+    }
+
+    /// The body whose place an additional output takes. When the feature keeps its source, the
+    /// output is a new body.
+    fn side_target(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        role: OutputRole,
+    ) -> Result<Option<BodySlot>, SurfacingFailure> {
+        let source = edit.2.replaced_by(role);
+        if source.is_none() && edit.2.detach().is_some() {
+            return Ok(None);
+        }
+        let slot = source.and_then(|source| self.replaced_slot(backend, edit, source));
+        slot.map(Some).ok_or_else(|| {
+            PartFeatureFailure::BodyReference(format!(
+                "{role:?} replaces {source:?}: expected one live body of a surface tool"
+            ))
+        })
     }
 
     /// A feature that fails with its moved inputs keeps the shape that the user accepted; its
@@ -96,37 +178,44 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 
     fn resolve_in_place_surfacing_target(
         &self,
-        snapshot: &DocumentSnapshot,
-        feature: FeatureId,
-        definition: &SurfacingFeatureDefinition,
+        backend: &PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
     ) -> Option<BodySlot> {
-        let target_id = in_place_target_id(snapshot, feature, definition)?;
+        self.replaced_slot(backend, edit, edit.2.replaced_source()?)
+    }
+
+    /// The live body of `source`. When its feature has several bodies, the key selects one.
+    fn replaced_slot(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        (snapshot, feature, definition): SurfacingEdit<'_>,
+        source: &SurfacingGeometryRef,
+    ) -> Option<BodySlot> {
+        let target_id = source_feature_id(snapshot, feature, source)?;
         let target = snapshot.work_geometry.get(target_id).ok()?;
         if !definition.can_replace(target.definition()) {
             return None;
         }
-        let mut live_slots = self
-            .body_lineage
-            .candidates(target_id)
-            .filter(|slot| self.bodies.contains_key(slot));
-        let slot = live_slots.next()?;
-        live_slots.next().is_none().then_some(slot)
+        let slots = self.body_lineage.candidates(target_id);
+        let mut live = slots.filter(|slot| self.bodies.contains_key(slot));
+        if OutputRole::of_reference(source).is_none() && live.clone().count() == 1 {
+            return live.next();
+        }
+        let place = (backend.history, backend.document);
+        live.find(|slot| source.names_body(&self.bodies[slot], place))
     }
 }
 
-fn in_place_target_id(
+fn source_feature_id(
     snapshot: &DocumentSnapshot,
     feature: FeatureId,
-    definition: &SurfacingFeatureDefinition,
+    source: &SurfacingGeometryRef,
 ) -> Option<FeatureId> {
-    if let Some(fid) = definition.in_place_target_feature_id() {
-        return (fid != feature).then_some(fid);
+    if let Some(id) = source.bound_feature_id() {
+        return (id != feature).then_some(id);
     }
-    let target_name = definition.in_place_target_feature_name()?;
-    snapshot
-        .work_geometry
-        .features()
-        .iter()
-        .find(|record| record.id() != feature && record.name() == target_name)
-        .map(|record| record.id())
+    let name = source.body_feature_name()?;
+    let features = snapshot.work_geometry.features().iter();
+    let mut named = features.filter(|record| record.id() != feature && record.name() == name);
+    named.next().map(|record| record.id())
 }

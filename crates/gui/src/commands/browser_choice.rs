@@ -58,6 +58,8 @@ pub enum GuiBrowserChoice {
     Block(oblikovati_foundation::SketchLocalEntityId),
     /// Change the geometry of the definition of a placed block with the sketch tools.
     EditBlock(oblikovati_foundation::SketchLocalEntityId),
+    /// Change a circular pattern of the open sketch.
+    EditCircularPattern(oblikovati_foundation::SketchLocalEntityId),
     /// Edit or suppress a feature of the open assembly.
     AssemblyFeature {
         id: u64,

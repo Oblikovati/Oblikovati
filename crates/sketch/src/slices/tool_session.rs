@@ -3,7 +3,8 @@
 //! words all fill the same [`SketchToolRecipe`].
 
 use super::{
-    SketchToolKind, block_stage,
+    SketchToolKind, block_stage, pattern_stage,
+    polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
     tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
     tool_meta::meta_for,
     tool_panel::{build_tool_panel, panel_has_control},
@@ -248,20 +249,17 @@ impl SketchInteractiveTool {
     }
 
     fn set_field(&mut self, id: &str, value: String) -> ToolStepOutcome {
-        if id == "sides" && self.kind() == SketchToolKind::Polygon {
-            let sides = value.trim().parse::<u32>();
-            if !sides.is_ok_and(|sides| (3..=120).contains(&sides)) {
-                return self.reject(format_args!(
-                    "expected polygon sides as a whole number in 3..=120, got {value:?}"
-                ));
-            }
-        }
         if let Some(options) = unknown_choice(self.kind(), id, &value) {
             return self.reject(format_args!("expected one of {options:?}, got {value:?}"));
         }
         self.dim_focused = self.takes_typed_size();
         self.recipe.fields.insert(id.into(), value);
         self.proceed("Value changed")
+    }
+
+    fn set_entities(&mut self, ids: Vec<String>) -> ToolStepOutcome {
+        self.recipe.entities = ids;
+        self.proceed("Selection changed")
     }
 
     fn set_toggle(&mut self, id: &str, on: bool) -> ToolStepOutcome {
@@ -274,6 +272,9 @@ impl SketchInteractiveTool {
             "self_symmetric" => self.recipe.self_symmetric = on,
             _ if block_stage::has_switch(self.kind(), id) => {
                 block_stage::switch(&mut self.recipe, id, on);
+            }
+            _ if pattern_stage::has_switch(self.kind(), id) => {
+                pattern_stage::switch(&mut self.recipe, id, on);
             }
             _ if stage::has_switch(self.kind(), id) => stage::switch(&mut self.recipe, id, on),
             _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
@@ -290,6 +291,9 @@ impl SketchInteractiveTool {
         else {
             return self.reject(format_args!("expected no number, got {value}"));
         };
+        if let Some(wrong) = wrong_sides(&self.recipe, field.id, value) {
+            return self.reject(wrong);
+        }
         let outcome = self.set_field(field.id, value.to_string());
         if matches!(outcome, ToolStepOutcome::Rejected { .. }) {
             return outcome;
@@ -393,12 +397,11 @@ impl InteractiveTool for SketchInteractiveTool {
         if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
             return self.continue_chain(corners.clone());
         }
-        // Each next copy starts at the same base point.
-        if let ("points", SketchToolKind::Copy, PanelValue::Selection(points)) =
-            (field_id, self.kind(), &value)
-        {
+        // Each next copy starts at the same base point, and a pattern has its axis here.
+        let keeps_point = stage::is_copy_or_pattern(self.kind());
+        if let ("points", true, PanelValue::Selection(points)) = (field_id, keeps_point, &value) {
             self.recipe.points.clone_from(points);
-            return self.proceed("Base point kept");
+            return self.proceed("Point kept");
         }
         if !has_panel_field(self, field_id) {
             return self.reject(format_args!(
@@ -457,17 +460,16 @@ fn apply_panel_value(
     field_id: &str,
     value: PanelValue,
 ) -> ToolStepOutcome {
+    use PanelValue as V;
     match value {
-        PanelValue::Selection(ids) if field_id == "entities" => {
-            tool.recipe.entities = ids;
-            tool.proceed("Selection changed")
+        V::Choice(mode) if field_id == CIRCUMSCRIBED => {
+            tool.set_toggle(field_id, is_circumscribed(&mode))
         }
-        PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
-            if field_id != "entities" =>
-        {
+        V::Selection(ids) if field_id == "entities" => tool.set_entities(ids),
+        V::Expression(raw) | V::Text(raw) | V::Choice(raw) if field_id != "entities" => {
             tool.set_field(field_id, raw)
         }
-        PanelValue::Toggle(on) => tool.set_toggle(field_id, on),
+        V::Toggle(on) => tool.set_toggle(field_id, on),
         other => tool.reject(format_args!("field {field_id:?} does not accept {other:?}")),
     }
 }
@@ -477,5 +479,7 @@ fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
         .iter()
         .any(|field| field.id == field_id)
         || stage::has_switch(tool.kind(), field_id)
+        || pattern_stage::has_switch(tool.kind(), field_id)
+        || pattern_stage::has_state(tool.kind(), field_id)
         || panel_has_control(&tool.panel_spec(), field_id)
 }

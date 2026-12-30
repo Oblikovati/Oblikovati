@@ -7,6 +7,11 @@ use oblikovati_command_core::{ApplicationPrompt, PromptFrequency};
 
 const TITLE: &str = "Create Constraint";
 const BLOCK_TITLE: &str = "Create Block Failure";
+const POLYGON_TITLE: &str = "Create Polygon";
+const FIXED_GEOMETRY: &[&str] = &["Cannot constrain or dimension reference or fixed geometry"];
+const TOO_FEW_EDGES: &[&str] = &["The polygon could not be created: too few edges were specified."];
+const TOO_MANY_EDGES: &[&str] =
+    &["The polygon could not be created: too many edges were specified."];
 const STYLE_TITLE: &str = "Change Style of Multiple Sketch Objects";
 
 /// The kind of dimension that a notice is about; it is in the title of the notice.
@@ -45,6 +50,10 @@ pub enum GuiConstraintDialogKind {
     FailedToCreate,
     /// A definition of the document has the name of the new block.
     BlockNameUsed,
+    /// A polygon needs at least three sides.
+    TooFewPolygonSides,
+    /// A polygon has at most 120 sides.
+    TooManyPolygonSides,
 }
 
 impl GuiConstraintDialogKind {
@@ -53,15 +62,14 @@ impl GuiConstraintDialogKind {
             Self::OverConstrainedDimension(size) | Self::DimensionExists(size) => size.title(),
             Self::DimensionStaysDriven => STYLE_TITLE,
             Self::BlockNameUsed => BLOCK_TITLE,
+            Self::TooFewPolygonSides | Self::TooManyPolygonSides => POLYGON_TITLE,
             _ => TITLE,
         }
     }
 
     fn text(self) -> &'static [&'static str] {
         match self {
-            Self::FixedOrReference => {
-                &["Cannot constrain or dimension reference or fixed geometry"]
-            }
+            Self::FixedOrReference => FIXED_GEOMETRY,
             Self::OverConstrained => &["Adding this constraint will over-constrain the sketch"],
             Self::OverConstrainedDimension(_) => &[
                 "Adding this dimension will over-constrain the sketch.",
@@ -72,6 +80,8 @@ impl GuiConstraintDialogKind {
             Self::DimensionStaysDriven => &[],
             Self::FailedToCreate => &["Failed to create constraint"],
             Self::BlockNameUsed => &["Failed to create a block from sketch entities"],
+            Self::TooFewPolygonSides => TOO_FEW_EDGES,
+            Self::TooManyPolygonSides => TOO_MANY_EDGES,
         }
     }
     fn help_text(self) -> &'static str {
@@ -85,6 +95,9 @@ impl GuiConstraintDialogKind {
             K::DimensionStaysDriven => "Relax a conflicting constraint to make it driving.",
             K::FailedToCreate => "Select compatible sketch geometry and retry.",
             K::BlockNameUsed => "Give the new block a name that no other block has.",
+            K::TooFewPolygonSides | K::TooManyPolygonSides => {
+                "Give a whole number from 3 to 120 for the sides."
+            }
         }
     }
 }
@@ -273,7 +286,9 @@ fn prompt_for_dialog(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt>
         | GuiConstraintDialogKind::DimensionExists(_)
         | GuiConstraintDialogKind::DimensionStaysDriven
         | GuiConstraintDialogKind::FailedToCreate
-        | GuiConstraintDialogKind::BlockNameUsed => None,
+        | GuiConstraintDialogKind::BlockNameUsed
+        | GuiConstraintDialogKind::TooFewPolygonSides
+        | GuiConstraintDialogKind::TooManyPolygonSides => None,
         GuiConstraintDialogKind::AlreadyExists => {
             Some(ApplicationPrompt::DuplicateSketchConstraint)
         }

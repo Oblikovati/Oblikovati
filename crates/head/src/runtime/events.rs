@@ -329,6 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .edit_active_tool_field(field_id, value.clone());
         self.follow_view_projection(field_id, &value);
         self.follow_transform_tool();
+        self.keep_polygon_settings();
         if let Some(spec) = self.active_tool_panel_spec() {
             self.shell.update_property_panel(spec);
         }

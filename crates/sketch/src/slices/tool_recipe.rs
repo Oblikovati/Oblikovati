@@ -403,7 +403,11 @@ impl SketchToolRecipe {
         Ok([start[0] + offset[0] * share, start[1] + offset[1] * share])
     }
 
-    fn position(&self, raw: &str, sheet: &ParameterSheet) -> Result<[f64; 2], DomainError> {
+    pub(super) fn position(
+        &self,
+        raw: &str,
+        sheet: &ParameterSheet,
+    ) -> Result<[f64; 2], DomainError> {
         let (x, y) = raw
             .split_once(',')
             .ok_or_else(|| self.refused(&format!("a point \"x,y\", got {raw:?}")))?;

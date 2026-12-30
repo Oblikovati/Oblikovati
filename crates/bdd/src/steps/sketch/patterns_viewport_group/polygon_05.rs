@@ -5,7 +5,7 @@ use super::{ops, polygon_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::steps::sketch::pick::{self, Target};
-use crate::steps::sketch::{panel_checks, trace};
+use crate::steps::sketch::{panel_checks, shared, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -44,8 +44,13 @@ fn when_choose_repeat_polygon(world: &mut BddWorld) {
     polygon_tool::set_shape(world, polygon_tool::SIX_INSCRIBED);
 }
 
-#[when("the user open Polygon")]
 #[when("the user open the Polygon command")]
+fn when_click_polygon_in_ribbon(world: &mut BddWorld) {
+    // The pointer stays on the button, thus the ribbon shows its tooltip.
+    shared::open_ribbon_tool(world, "Sketch", "Polygon");
+}
+
+#[when("the user open Polygon")]
 fn when_open_polygon(world: &mut BddWorld) {
     polygon_tool::open(world);
 }
@@ -98,7 +103,8 @@ fn when_hover_first_mode(world: &mut BddWorld) {
 
 #[when("the user click Done without selecting a center")]
 fn when_click_done_no_center(world: &mut BddWorld) {
-    ops::click_ui(world, "Done");
+    // The panel has no Done. Cancel ends the command, as for the other steps with Done.
+    ops::click_ui(world, "Cancel");
 }
 
 #[when("the user press Escape before choosing that point")]

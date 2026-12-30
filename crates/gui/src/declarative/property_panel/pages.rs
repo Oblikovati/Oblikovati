@@ -113,6 +113,10 @@ pub(super) fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
             ("page-property-panel", [310., 420.])
         }
         false if spec.has_pages => ("page-property-panel", [620., 420.]),
+        // All options of this tool must be visible without a scroll.
+        false if spec.command_id == "Sketch.CircularPattern" => {
+            ("pattern-property-panel", [310., 640.])
+        }
         false => ("generic-property-panel", [310., 420.]),
     }
 }

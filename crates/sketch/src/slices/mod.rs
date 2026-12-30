@@ -18,8 +18,16 @@ mod dimension_operands;
 mod doctor;
 mod fillet_memory;
 mod line_inference;
+mod pattern_picks;
+mod pattern_region;
+mod pattern_shape;
+mod pattern_span;
+mod pattern_stage;
+#[cfg(test)]
+mod pattern_test_support;
 mod pick_check;
 mod placed_lines;
+mod polygon_shape;
 mod relation_edit;
 #[cfg(test)]
 mod relation_edit_tests;

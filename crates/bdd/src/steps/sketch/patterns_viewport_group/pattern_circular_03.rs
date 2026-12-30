@@ -135,6 +135,8 @@ fn verify_4_180_committed(world: &mut BddWorld) {
 
 #[when("the user choose Edit Pattern from its browser context menu")]
 fn choose_edit_pattern(world: &mut BddWorld) {
+    // Cancel must give back the state before the edit.
+    trace::note_start(world);
     circular_tool::edit(world, 1);
 }
 

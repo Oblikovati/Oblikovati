@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Opens the live Edit Feature panel of a feature from its row in the Model Browser (#4405).
 
-use crate::{steps::expect, world::BddWorld};
+use crate::{
+    a11y::A11yNode,
+    steps::{
+        expect,
+        shell::live_controls::{click, control, eventually},
+    },
+    world::BddWorld,
+};
 
 /// Open the Edit Feature panel of `name` from the context menu of its browser row.
 ///
@@ -38,15 +45,25 @@ pub(super) fn set_choice(world: &mut BddWorld, name: &str, field: &str, option: 
     close_with(world, "OK");
 }
 
+/// The option in an open list, or the radio button of a field that shows all its options.
+fn option_node(world: &BddWorld, option: &str) -> Result<A11yNode, String> {
+    control(world, "list item", option).or_else(|cause| {
+        let radio = control(world, "radio button", option);
+        radio.map_err(|other| format!("{cause}; {other}"))
+    })
+}
+
 /// Set the list `field` of the open panel to `option`, and leave the panel open.
 ///
 /// # Example
 /// `edit_panel::set_open_choice(world, "Continuity", "G0");`
 pub(super) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
-    for label in [field, option] {
-        world
-            .click_widget(label)
-            .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: click {label:?}: {e}"));
-    }
+    world
+        .click_widget(field)
+        .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: open the list: {e}"));
+    // Only the complete name is the option: before the list opens, a search for "XZ" gives the row
+    // "XZ Plane" of the Model Browser, and that click closes the list without a choice (#4405).
+    let node = eventually("option of the field", || option_node(world, option));
+    click(world, &node.role, option);
     expect::field_value(world, field, option);
 }

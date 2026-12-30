@@ -229,11 +229,10 @@ fn a_curve_is_reversed_offset_and_rounded() {
     assert_at(ends(&part)[0], [0.0, 1.0, 0.0]);
     let fillet = [
         base,
-        ("operation", chosen("Fillet")),
         ("second", selected([&across])),
         ("radius", typed("1 cm")),
     ];
-    part.panel(Kind::EditCurve, &fillet);
+    part.panel(Kind::CurveFillet, &fillet);
     let middle = 1.0 - 0.5_f64.sqrt();
     let (start, end) = curve(&part).domain();
     assert_at(

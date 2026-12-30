@@ -16,8 +16,8 @@ fn each_orientation_of_a_sweep_has_its_own_icon() {
 
 #[test]
 fn an_icon_stays_in_its_square() {
-    for ([left, top, right, bottom], _) in GUIDE {
-        assert!(0. <= *left && left < right && *right <= 1.);
-        assert!(0. <= *top && top < bottom && *bottom <= 1.);
+    for ([left, top, right, bottom], _) in [GUIDE, INSCRIBED, CIRCUMSCRIBED].concat() {
+        assert!(0. <= left && left < right && right <= 1.);
+        assert!(0. <= top && top < bottom && bottom <= 1.);
     }
 }

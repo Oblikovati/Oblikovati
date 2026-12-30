@@ -39,6 +39,19 @@ impl<F: DocumentFiles> Workspace<F> {
         })?
     }
 
+    /// `Less` when Polygon has too few sides and `Greater` when it has too many; `None` for a good
+    /// number and for the other tools.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.polygon_refusal().is_none());
+    /// ```
+    pub fn polygon_refusal(&self) -> Option<std::cmp::Ordering> {
+        self.with_active_tool(|tool, values, _| tool.polygon_refusal(values))?
+    }
+
     /// True when the active sketch tool needs an answer about the relations of its geometry.
     ///
     /// # Example
@@ -54,7 +67,7 @@ impl<F: DocumentFiles> Workspace<F> {
         asks == Some(true)
     }
 
-    fn with_active_tool<R>(
+    pub(crate) fn with_active_tool<R>(
         &self,
         read: impl FnOnce(&SketchToolSlice, &PanelValues, (&Sketch2D, &ParameterSheet)) -> R,
     ) -> Option<R> {

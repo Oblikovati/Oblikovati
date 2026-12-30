@@ -5,6 +5,9 @@
 use super::{
     SketchToolKind, SketchToolSlice, SketchWireSession,
     line_inference::LineInference,
+    pattern_region::fill_lines,
+    pattern_shape::{Copies, PatternPreview, edited_pattern, pattern_preview, skipped_copies},
+    pattern_stage::is_pattern,
     tool_eval::{SketchEvalContext, continued_arc, draws_lines, draws_shape, edit_sketch},
     tool_place::placement,
     tool_recipe::{CHAIN, SketchToolRecipe, TANGENT_ARC, ToolPoint},
@@ -24,7 +27,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{DomainError, RecipeIdAllocator, SketchConstraintId};
 use oblikovati_parameters::ParameterSheet;
-use std::{collections::BTreeMap, sync::Arc};
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 /// The entities, the relations, and the polygon segments and handles of splines that the user
 /// selected.
@@ -46,30 +49,48 @@ impl SketchKernelService {
     /// use oblikovati_sketch::{Sketch2D, SketchKernelService};
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
     /// let strokes = SketchKernelService::preview_click(
-    ///     None, None, (&[], &[], &[]), (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
+    ///     (None, None), (&[], &[], &[]), (&Sketch2D::default(), SketchRenderPlane::XY), &sheet,
     ///     (&Default::default(), 1),
     /// );
     /// assert!(strokes.sample(0.1, &Default::default()).unwrap().items.is_empty());
     /// ```
     pub fn preview_click(
-        command: Option<(&str, &PanelValues)>,
-        pick: Option<&ToolPick>,
+        (command, pick): (Option<(&str, &PanelValues)>, Option<&ToolPick>),
         (selected, relations, parts): SelectedItems<'_>,
         (sketch, plane): (&Sketch2D, SketchRenderPlane),
         parameters: &ParameterSheet,
         (session, sketch_id): (&SketchWireSession, u64),
     ) -> Arc<dyn SketchOverlaySampler> {
+        let (pattern, skipped) = open_pattern(command, sketch, parameters);
         let result = preview_result(command, pick, sketch, parameters, session, sketch_id);
-        let used = (sketch.clone(), used_preview_entities(command, pick, sketch));
         Arc::new(SketchClickStrokes {
             plane,
-            result,
-            used,
+            result: pattern.copies.or(result),
+            skipped,
+            fill: pattern.region.as_ref().map_or_else(Vec::new, fill_lines),
+            used: used_preview_entities(command, pick, sketch),
             selected: selected.iter().copied().map(SketchEntityId).collect(),
             lines: selected_lines(sketch, relations, parts),
             handle_ends: handle_ends(sketch, parts),
         })
     }
+}
+
+/// The preview of the open Circular Pattern, and the copies that all patterns leave out.
+fn open_pattern(
+    command: Option<(&str, &PanelValues)>,
+    sketch: &Sketch2D,
+    parameters: &ParameterSheet,
+) -> (PatternPreview, Vec<Copies>) {
+    let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
+    let Some((kind, values)) = tool.filter(|(kind, _)| is_pattern(*kind)) else {
+        return (PatternPreview::default(), skipped_copies(sketch, None));
+    };
+    let recipe = SketchToolRecipe::from_values(kind, values);
+    let mut pattern = pattern_preview(&recipe, sketch, parameters);
+    let mut skipped = skipped_copies(sketch, edited_pattern(&recipe));
+    skipped.extend(pattern.skipped.take());
+    (pattern, skipped)
 }
 
 /// The axes that the relations hold, and the segments and handles of splines.
@@ -110,7 +131,8 @@ fn preview_result(
     sketch_id: u64,
 ) -> Option<Shape> {
     let (id, values) = command?;
-    let kind = tool_kind(id)?;
+    // The values give the copies of a pattern, and not the pointer.
+    let kind = tool_kind(id).filter(|kind| !is_pattern(*kind))?;
     let recipe = recipe_at_pointer(kind, values, pick, (sketch, parameters))?;
     let inference = LineInference::of(session, sketch_id).ok()?;
     shape_of(&recipe, sketch, parameters, inference)
@@ -148,11 +170,17 @@ fn repeats_spline_point(
     points.is_ok_and(|points| matches!(&points[..], [.., last, now] if last.at == now.at))
 }
 
+/// The picked entities and the one at the cursor, with their sketch. An edited pattern makes its
+/// copies again, thus the old ones are not there.
 fn used_preview_entities(
     command: Option<(&str, &PanelValues)>,
     pick: Option<&ToolPick>,
     sketch: &Sketch2D,
-) -> Vec<SketchEntityId> {
+) -> (Sketch2D, Vec<SketchEntityId>) {
+    let tool = command.and_then(|(id, values)| Some((tool_kind(id)?, values)));
+    let sketch = tool.map_or(Cow::Borrowed(sketch), |(kind, values)| {
+        SketchToolSlice::new(kind).without_edited_pattern(values, sketch)
+    });
     let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
     if let Some(ToolPick::Entity { id, .. }) = pick {
         used.extend(picked_entity(id));
@@ -160,7 +188,7 @@ fn used_preview_entities(
     used.retain(|id| sketch.read_index().entity_ids().contains(id));
     used.sort_unstable_by_key(|id| id.0);
     used.dedup();
-    used
+    (sketch.into_owned(), used)
 }
 
 fn tool_kind(command: &str) -> Option<SketchToolKind> {

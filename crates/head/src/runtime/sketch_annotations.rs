@@ -50,7 +50,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let preview = self.dimension_under_cursor();
         let preview = preview.and_then(|label| marks.preview(label));
         let labels = rows.iter().filter_map(|row| marks.label(row));
-        commands.dimension_labels = labels.chain(preview).collect();
+        let patterns = self.pattern_labels().into_iter();
+        let patterns = patterns.filter_map(|label| marks.preview(label));
+        commands.dimension_labels = labels.chain(preview).chain(patterns).collect();
         commands.constraint_glyphs = rows.iter().filter_map(|row| marks.glyph(row)).collect();
         commands.freedom_marks = rows.iter().filter_map(|row| marks.freedom(row)).collect();
         [
