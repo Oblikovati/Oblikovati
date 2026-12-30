@@ -2,6 +2,7 @@
 //! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
+pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
 pub(crate) mod curve_edit;
@@ -42,6 +43,7 @@ mod source_args;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
+mod surface_source;
 
 use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
 
@@ -178,6 +180,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (detach::KIND_DETACH, Kind::Detach),
+        (attach::KIND_ATTACH, Kind::Attach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
         (
             freeform_thicken::KIND_FREEFORM_THICKEN,

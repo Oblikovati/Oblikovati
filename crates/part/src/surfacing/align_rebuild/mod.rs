@@ -2,6 +2,8 @@
 //! Curve editing, surface continuity measurement & G0–G3 edge alignment,
 //! and surface rebuild & fairing (Milestone M49 P2, #4254).
 
+mod attach;
+mod attach_strip;
 pub mod curve_edit;
 mod curve_math;
 mod detach;
@@ -13,6 +15,7 @@ pub mod surface_rebuild;
 #[cfg(test)]
 mod tests;
 
+pub use attach::{AttachRecipe, attach_curves, attach_patches};
 pub use curve_edit::{
     detach_curve_at, elevate_curve_degree, fair_curve_with_tangent_lock, insert_curve_knot,
     offset_curve_planar, rebuild_curve,

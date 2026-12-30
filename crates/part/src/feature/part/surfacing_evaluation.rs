@@ -53,7 +53,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         (_, feature, definition): SurfacingEdit<'_>,
         cause: String,
     ) -> Result<(), SurfacingFailure> {
-        if definition.side_roles().is_empty() {
+        // The sources of an attach stay in the part, thus the accepted shape would be a third body.
+        if definition.side_roles().is_empty() && definition.attach().is_none() {
             self.keep_accepted_shape(backend, feature, definition)?;
         }
         Err(PartFeatureFailure::BodyReference(cause))
@@ -66,6 +67,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         resolved: ResolvedSurfacingFeature,
     ) -> Result<(), SurfacingFailure> {
         let (_, feature, definition) = edit;
+        if definition.attach().is_some() {
+            return self.evaluate_joined_body(backend, edit, resolved);
+        }
         let target = self.resolve_in_place_surfacing_target(backend, edit);
         let made = backend.evaluate_surfacing_feature(feature, resolved);
         if made.is_err() && target.is_none() {
@@ -75,6 +79,28 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             Some(slot) => self.commit_replaced_body(slot, feature, made?),
             None => self.register_single_body(feature, made?),
         }
+    }
+
+    /// One body takes the place of two. A source that is not there is a failure, because the other
+    /// source would then become one body with a shape that is not in the part.
+    fn evaluate_joined_body(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        resolved: ResolvedSurfacingFeature,
+    ) -> Result<(), SurfacingFailure> {
+        let (_, feature, definition) = edit;
+        let slot = |(_, source)| {
+            self.replaced_slot(backend, edit, source).ok_or_else(|| {
+                PartFeatureFailure::BodyReference(format!(
+                    "attach replaces {source:?}: expected one live body of a surface tool"
+                ))
+            })
+        };
+        let slots = definition.replacements().map(slot);
+        let slots = slots.collect::<Result<Vec<_>, SurfacingFailure>>()?;
+        let body = backend.evaluate_surfacing_feature(feature, resolved)?;
+        self.commit_outputs(feature, vec![BodyOutput::new(0, slots, body)])
     }
 
     /// Make all bodies of the feature before the part changes: when one of them fails, the sources

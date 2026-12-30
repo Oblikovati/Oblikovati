@@ -108,12 +108,23 @@ pub(super) fn followed_curves(
     }
     let refs = curves.references()?;
     match refs.sketch_curve_refs.is_empty() {
-        true => Err(wire_err(
-            source.label(first),
-            "a reference to a curve of the part",
-        )),
+        true => Err(no_reference(source, first)),
         false => Ok((curve, refs)),
     }
+}
+
+/// The refusal of a curve that the new feature could not follow.
+pub(super) fn no_reference(source: SourceArgs<'_>, key: &str) -> DomainError {
+    wire_err(source.label(key), "a reference to a curve of the part")
+}
+
+/// The selection of all curves that the feature follows.
+pub(super) fn shown_curves(def: &PartFeatureDefinition) -> PanelValue {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return sel_val(Vec::new());
+    };
+    let curves = surface.input_refs().sketch_curve_refs.iter();
+    sel_val(curves.filter_map(shown_reference).collect())
 }
 
 /// The selection of the curve at `position`; it is empty when the feature has no such reference.
