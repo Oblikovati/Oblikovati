@@ -167,6 +167,7 @@ fn the_marks_of_all_relations_end_a_pattern() {
     rt.start_command("Sketch.ShowAllConstraints")
         .expect("marks");
     assert!(rt.active_sketch_tool().is_none());
+    assert_eq!(rt.status_message, "Ready");
     assert_eq!(entities(&mut rt, "line").len(), before);
 }
 

@@ -90,17 +90,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Leave the open pattern tool without a change, because the user looks at the relations now.
-    pub(super) fn leave_sketch_pattern(&mut self) {
+    /// Returns `true` when there was one.
+    pub(super) fn leave_sketch_pattern(&mut self) -> bool {
         let tool = self.active_sketch_tool();
         if !matches!(
             tool.as_deref(),
             Some(CIRCULAR_PATTERN | RECTANGULAR_PATTERN)
         ) {
-            return;
+            return false;
         }
         drop(self.workspace.escape_command_line());
         self.frame.scene_dirty = true;
         self.show_sketch_tool_panel();
+        true
     }
 
     /// Tell that a pattern cannot have the value. The picks and the panel stay. False when the

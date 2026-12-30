@@ -136,8 +136,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command for the marks of the open 2D sketch; false for other commands.
     pub(super) fn try_toggle_sketch_marks(&mut self, command: &str) -> Result<bool, String> {
         if let Some(visible) = all_marks_command(command) {
-            self.leave_sketch_pattern();
+            let was_pattern = self.leave_sketch_pattern();
             self.set_all_constraint_marks(visible)?;
+            if was_pattern {
+                self.status_message = "Ready".into();
+            }
             return Ok(true);
         }
         let Some(shown) = self
