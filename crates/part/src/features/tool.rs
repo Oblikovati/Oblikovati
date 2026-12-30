@@ -8,7 +8,7 @@ use crate::features::{
         validate_quantity_value,
     },
     revolve,
-    shown_fields::{computed_size, is_shown, refusal},
+    shown_fields::{computed_size, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
     thicken_offset,
 };
@@ -385,6 +385,7 @@ impl InteractiveTool for PartInteractiveTool {
             let refused = || refusal(command, field.id(), &self.values, &self.parameters);
             if let Some(reason) = self.field_quantity_error(field).or_else(refused) {
                 panel.refuse_field(field.id(), Diagnostic::new(Severity::Error, "P006", reason));
+                require_item(&mut panel, field.id());
             }
         }
         panel

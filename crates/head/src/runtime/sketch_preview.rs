@@ -8,7 +8,7 @@ use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
     SketchRenderPrimitive,
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{collections::BTreeMap, sync::Arc};
@@ -24,6 +24,8 @@ struct PreviewKey {
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
     selected: Vec<u64>,
+    /// The selected segments of control polygons and handles of splines.
+    spline_parts: Vec<(SketchEntityId, usize)>,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
 }
@@ -110,6 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
             selected: self.workspace.selected_sketch_entities(),
+            spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
         })
     }

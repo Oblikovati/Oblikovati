@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Eligibility queries, B-rep connected face chaining, and curve imprint overlays for Part Modify Mark (#3918).
+//! Eligibility queries and curve imprint overlays for Part Modify Mark (#3918).
 use super::NamedSolid;
 use crate::kernel::{DisplayTriangle, prism::FaceLines};
 use crate::{
@@ -9,15 +9,9 @@ use crate::{
 };
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
-    topexp,
     topods::{self, Shape},
-    toptools::IndexedMapOfShape,
 };
-use martensite_tkg3d::{
-    adaptor3d::Adaptor3dSurface,
-    top_abs::{Orientation, ShapeEnum},
-};
-use std::collections::VecDeque;
+use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::Orientation};
 
 const MIN_SOLID_VOLUME_CM3: f64 = 1e-9;
 const MARK_RIBBON_HALF_WIDTH_CM: f64 = 0.015;
@@ -25,13 +19,6 @@ const MARK_SURFACE_LIFT_CM: f64 = 0.004;
 
 /// Mark command eligibility evaluated against the active part's live B-rep bodies.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
 pub enum MarkEligibility {
     /// Exactly one positive-volume solid body exists.
     Eligible,
@@ -43,13 +30,6 @@ pub enum MarkEligibility {
 
 /// Evaluate Mark eligibility from exact B-rep solid counts and analytic volumes.
 /// Example: `check_mark_eligibility(history, document, evaluation.ordered_bodies())`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
 pub fn check_mark_eligibility<'a>(
     history: &DocumentEditHistory,
     document: DocumentGuid,
@@ -67,58 +47,6 @@ pub fn check_mark_eligibility<'a>(
         0 => MarkEligibility::NoVolume,
         1 => MarkEligibility::Eligible,
         count => MarkEligibility::MultipleSolidBodies { count },
-    }
-}
-
-/// Traverse edge-adjacent faces starting from `seed_face` in deterministic BFS order.
-pub(crate) fn connected_face_chain_shapes(
-    all_faces: &[(Vec<u8>, Shape)],
-    seed_face: &[u8],
-) -> Result<Vec<Vec<u8>>, String> {
-    let seed_idx = all_faces
-        .iter()
-        .position(|(key, _)| key.as_slice() == seed_face)
-        .ok_or_else(|| "mark face chain: seed face not found on solid".to_string())?;
-    let face_edges: Vec<_> = all_faces
-        .iter()
-        .map(|(_, f)| extract_face_edges(f))
-        .collect::<Result<_, _>>()?;
-    Ok(bfs_face_chain(all_faces, &face_edges, seed_idx))
-}
-
-fn bfs_face_chain(
-    all_faces: &[(Vec<u8>, Shape)],
-    face_edges: &[Vec<Shape>],
-    seed_idx: usize,
-) -> Vec<Vec<u8>> {
-    let mut visited = vec![false; all_faces.len()];
-    let mut queue = VecDeque::from([seed_idx]);
-    visited[seed_idx] = true;
-    let mut chain = Vec::new();
-    while let Some(cur) = queue.pop_front() {
-        chain.push(all_faces[cur].0.clone());
-        enqueue_adjacent_faces(&face_edges[cur], face_edges, &mut visited, &mut queue);
-    }
-    chain
-}
-
-fn enqueue_adjacent_faces(
-    edges: &[Shape],
-    face_edges: &[Vec<Shape>],
-    visited: &mut [bool],
-    queue: &mut VecDeque<usize>,
-) {
-    for (neighbor, neighbor_edges) in face_edges.iter().enumerate() {
-        if visited[neighbor] {
-            continue;
-        }
-        if edges
-            .iter()
-            .any(|e| neighbor_edges.iter().any(|o| e.is_same(o)))
-        {
-            visited[neighbor] = true;
-            queue.push_back(neighbor);
-        }
     }
 }
 
@@ -172,17 +100,6 @@ fn project_mark_polyline(
     append_ribbon_triangles(&primary, lines);
     append_ribbon_triangles(&opposite, lines);
     Ok(())
-}
-
-fn extract_face_edges(face: &Shape) -> Result<Vec<Shape>, String> {
-    let mut map = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(face, ShapeEnum::Edge, &mut map)
-        .map_err(|cause| cause.to_string())?;
-    let mut edges = Vec::with_capacity(map.extent());
-    for i in 1..=map.extent() {
-        edges.push(map.find_key(i).map_err(|cause| cause.to_string())?.clone());
-    }
-    Ok(edges)
 }
 
 fn densify_polyline(points: &[[f64; 3]], max_step_cm: f64) -> Vec<[f64; 3]> {
@@ -315,7 +232,3 @@ fn normalize3(v: [f64; 3]) -> [f64; 3] {
         [v[0] / len, v[1] / len, v[2] / len]
     }
 }
-
-#[cfg(test)]
-#[path = "mark_tests.rs"]
-mod tests;

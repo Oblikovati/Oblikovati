@@ -2,8 +2,10 @@
 //! Class-A Surface tools: Set Planar and Constant/Variable Surface Offset
 //! (Milestone M49 Step 6B-1, #4251, #4252, #4261).
 
+mod offset_trimmed;
 pub mod planar_offset;
 #[cfg(test)]
 mod tests;
 
+pub use offset_trimmed::{offset_trimmed_sheet, trimmed_face_sheet};
 pub use planar_offset::{offset_surface, set_planar};

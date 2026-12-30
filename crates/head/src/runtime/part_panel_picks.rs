@@ -11,6 +11,8 @@ use oblikovati_workspace::DocumentFiles;
 
 /// A click at most this far from an edge, a curve, or a point selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
+/// The toggle of a panel that decides if one selected item is enough to go to the next field.
+const OPTIMIZE_SINGLE: &str = "optimize_single_selection";
 
 /// One selector control of the open panel.
 #[derive(Clone)]
@@ -168,10 +170,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn use_selection_in_panel(&mut self) {
         let items = self.selected_model_items().to_vec();
         self.clear_model_items();
+        if items.is_empty() {
+            return;
+        }
         let used = items
             .iter()
             .filter(|item| self.fill_first_field(item))
             .count();
+        // The first click after this must go to a field that still needs an item.
+        self.shell.property_panel_mut().set_active_selector(None);
         if used > 0 {
             let prompt = self.active_part_prompt();
             let prompt = prompt.or_else(|| self.active_assembly_prompt());
@@ -328,10 +335,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Go to the next field that needs an item, when `field` has the items that it needs.
+    /// Go to the next field that needs an item, when `field` has the items that it needs. With the
+    /// option of the panel off, the clicks stay in `field` until the user selects another one.
     fn activate_next_selector(&mut self, field: &str) {
-        let panel = self.shell.property_panel();
-        let fields = panel.active_spec().map(selector_fields).unwrap_or_default();
+        let Some(spec) = self.shell.property_panel().active_spec() else {
+            return;
+        };
+        if !goes_to_next_selector(spec) {
+            let panel = self.shell.property_panel_mut();
+            panel.set_active_selector(Some(field.to_owned()));
+            return;
+        }
+        let fields = selector_fields(spec);
         let done = fields.iter().any(|it| it.id == field && it.is_satisfied());
         let next = fields.into_iter().find(|it| !it.is_satisfied());
         if let Some(next) = next.filter(|_| done) {
@@ -355,6 +370,17 @@ fn toggle_item_group(
     items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
     items.extend(group);
     "selected"
+}
+
+/// Sweep has an option for this step (#4430). A panel without the option always goes on.
+fn goes_to_next_selector(spec: &PropertyPanelSpec) -> bool {
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    controls
+        .find_map(|control| match control {
+            PanelControlSpec::Toggle { id, checked, .. } if id == OPTIMIZE_SINGLE => Some(*checked),
+            _ => None,
+        })
+        .unwrap_or(true)
 }
 
 fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {

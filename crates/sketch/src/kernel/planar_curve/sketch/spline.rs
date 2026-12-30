@@ -13,6 +13,7 @@ use martensite_tkgeomalgo::sketch_spline::{
     SketchSplineOptionsV1, SketchSplineReport, build_handled_spline, build_unhandled_spline,
 };
 use martensite_tkmath::gp::Point2;
+mod flat_handle;
 /// Measured checks and policy for one owned parent construction.
 /// Example: inspect `curve.spline_construction.as_ref()?.fit_residual` after resolution.
 #[derive(Clone, Debug, PartialEq)]
@@ -47,6 +48,9 @@ pub(super) fn resolve(
     if spline.tension() > 0 {
         let points = effective_points(spline, &native_points(index, spline)?);
         apply_tension(&mut result.definition, &points, spline.tension());
+    }
+    if let PlanarGeometry::Spline(shape) = &mut result.definition.geometry {
+        flat_handle::flatten(shape, &flat_fit_points(index, spline)?, spline.closed());
     }
     if let Some(ends) = authored_ends(spline) {
         let pos = [shape::point(index, ends[0])?, shape::point(index, ends[1])?];
@@ -149,28 +153,31 @@ fn native_handles(
         .map_err(|cause| SketchCurveFailure::model(spline.id(), cause))?
         .into_iter()
         .filter(|handle| handle.fit_index() < points.len())
-        .map(|handle| native_handle(index, handle, points))
+        .map(|handle| native_handle(index, handle))
         .collect()
 }
 fn native_handle(
     index: &SketchReadIndex<'_>,
     handle: SketchSplineHandle2D,
-    points: &[Point2],
 ) -> Result<SketchSplineHandle, SketchCurveFailure> {
-    let raw = shape::point(index, handle.end())?;
-    let end = if handle.mode() == SketchSplineHandleMode::Flat {
-        let fit = points[handle.fit_index()];
-        Point2::new(
-            fit.x() + (raw[0] - fit.x()) * 0.08,
-            fit.y() + (raw[1] - fit.y()) * 0.08,
-        )
-    } else {
-        Point2::new(raw[0], raw[1])
-    };
+    let [x, y] = shape::point(index, handle.end())?;
     Ok(SketchSplineHandle {
         fit_index: handle.fit_index(),
-        end,
+        end: Point2::new(x, y),
     })
+}
+/// The fit points whose handle takes away the curvature.
+fn flat_fit_points(
+    index: &SketchReadIndex<'_>,
+    spline: &SketchSpline2D,
+) -> Result<Vec<usize>, SketchCurveFailure> {
+    let handles = index
+        .spline_handles(spline.id())
+        .map_err(|cause| SketchCurveFailure::model(spline.id(), cause))?;
+    let flat = handles
+        .into_iter()
+        .filter(|handle| handle.mode() == SketchSplineHandleMode::Flat);
+    Ok(flat.map(|handle| handle.fit_index()).collect())
 }
 fn native_points(
     index: &SketchReadIndex<'_>,

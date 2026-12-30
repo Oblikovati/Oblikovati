@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
+use super::spatial_delete::DELETE_IN_SPATIAL_SKETCH;
 use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
@@ -148,10 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn special_selection_rows(&self) -> Option<Vec<GuiViewportMenuRow>> {
         if self.selected_spatial_id("occurrence:dim:").is_some() {
             let props = GuiShellAction::Dimension(GuiDimensionAction::OpenProperties);
-            return Some(vec![
-                row("Dimension Properties", props),
-                row("Delete", GuiShellAction::DeleteSketchSelection),
-            ]);
+            return Some(vec![row("Dimension Properties", props), delete_row()]);
         }
         if self.selected_spatial_id("occurrence:helix_axis:").is_some()
             || self
@@ -282,8 +280,13 @@ fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     ));
 }
 
+fn delete_row() -> GuiViewportMenuRow {
+    let delete = GuiShellAction::RunCommand(DELETE_IN_SPATIAL_SKETCH.into());
+    row("Delete", delete)
+}
+
 fn push_common_entity_rows(rows: &mut Vec<GuiViewportMenuRow>) {
-    rows.push(row("Delete", GuiShellAction::DeleteSketchSelection));
+    rows.push(delete_row());
     rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
     rows.push(row(
         "Properties...",

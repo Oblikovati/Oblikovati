@@ -109,6 +109,9 @@ impl Sketch3DCommandSlice {
             let slice = Self { kind };
             router.register_slice(&slice)?;
         }
+        for operation in super::sketch3d_meta::line_guide_bindings() {
+            router.register_operation(operation)?;
+        }
         router.register_operation(super::sketch3d_meta::trim_binding())
     }
 

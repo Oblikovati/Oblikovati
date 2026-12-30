@@ -286,15 +286,11 @@ const UNIMPLEMENTED_VOCABULARY_COMMANDS: &[&str] = &[
     "Surface.ToggleConstructionPlane",
     "Surface.TwistDeform",
     "View.Illustration",
-    "View.Monochrome",
     "View.NamedViews",
     "View.Realistic",
-    "View.Shaded",
-    "View.ShadedWithEdges",
     "View.TechnicalIllustration",
     "View.ViewCube",
     "View.Watercolor",
-    "View.Wireframe",
     "WorkPlane.ThreePoints",
 ];
 

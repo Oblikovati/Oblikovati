@@ -190,3 +190,23 @@ fn register_bindings_binds_shift_x_to_sketch3d_trim() {
         oblikovati_command_core::ShortcutChord::parse("Shift+X").ok()
     );
 }
+
+#[test]
+fn the_guide_keys_belong_to_the_active_line_command() {
+    use oblikovati_command_core::{BindingScope, KeyboardRouter, ShortcutChord};
+    let mut router = KeyboardRouter::default();
+    Sketch3DCommandSlice::register_bindings(&mut router).unwrap();
+    for (id, chord) in [
+        ("Sketch3D.SwitchPlane", "Shift+Space"),
+        ("Sketch3D.OrthoMode", "Ctrl+R"),
+    ] {
+        assert_eq!(router.effective_chord(id), ShortcutChord::parse(chord).ok());
+        let operations = router.search_operations("");
+        let operation = operations.into_iter().find(|it| it.operation_id == id);
+        let scope = operation.map(|it| &it.scope);
+        assert_eq!(
+            scope,
+            Some(&BindingScope::ActiveTool("Sketch3D.Line".into()))
+        );
+    }
+}

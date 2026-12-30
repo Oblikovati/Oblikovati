@@ -206,3 +206,21 @@ pub(super) fn trim_binding() -> oblikovati_command_core::BindableOperation {
         default_chord: oblikovati_command_core::ShortcutChord::parse("Shift+X").ok(),
     }
 }
+
+/// The keys of the placement guides, which are only for the active Line command.
+pub(super) fn line_guide_bindings() -> [oblikovati_command_core::BindableOperation; 2] {
+    let keys = [
+        ("Sketch3D.SwitchPlane", "Switch Sketch Plane", "Shift+Space"),
+        ("Sketch3D.OrthoMode", "Ortho Mode", "Ctrl+R"),
+    ];
+    keys.map(
+        |(id, name, chord)| oblikovati_command_core::BindableOperation {
+            operation_id: id.into(),
+            command_id: id.into(),
+            display_name: name.into(),
+            scope: oblikovati_command_core::BindingScope::ActiveTool("Sketch3D.Line".into()),
+            trigger: oblikovati_command_core::TriggerMode::PressOnce,
+            default_chord: oblikovati_command_core::ShortcutChord::parse(chord).ok(),
+        },
+    )
+}

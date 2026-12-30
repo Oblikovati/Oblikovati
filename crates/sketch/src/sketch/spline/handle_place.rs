@@ -36,7 +36,7 @@ impl Sketch2D {
         Ok(())
     }
 
-    fn natural_handle_end(
+    pub(super) fn natural_handle_end(
         &self,
         parent: SketchEntityId,
         fit_index: usize,

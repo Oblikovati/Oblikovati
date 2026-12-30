@@ -18,17 +18,6 @@ pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
     assert_eq!(state.enabled, expected_enabled);
 }
 
-/// Assert that the live model tree has an active document and valid structure.
-pub(crate) fn assert_model_tree_active(world: &BddWorld) {
-    let tree = world
-        .client()
-        .expect("wire client")
-        .model()
-        .tree()
-        .expect("model.tree");
-    assert!(!tree.document.is_empty(), "expected active document name");
-}
-
 /// Assert that the live model tree has at least `min_features` features.
 pub(crate) fn assert_model_has_features(world: &BddWorld, min_features: usize) {
     shared::assert_min_features(world, min_features);

@@ -16,7 +16,6 @@ fn viewport_sketch_selection_normalizes_deterministically() {
         spline_handles: vec![(s1, e1, 2), (s1, e1, 0), (s1, e1, 2)],
         spline_handles_hidden: true,
         spline_polygon_segments: vec![(s1, e1, 3), (s1, e1, 1)],
-        hidden_spline_polygons: vec![(s2, e1), (s1, e1), (s1, e1)],
         formats_hidden: false,
     };
     let normalized = raw.normalized();
@@ -28,7 +27,6 @@ fn viewport_sketch_selection_normalizes_deterministically() {
         normalized.spline_polygon_segments,
         vec![(s1, e1, 1), (s1, e1, 3)]
     );
-    assert_eq!(normalized.hidden_spline_polygons, vec![(s1, e1), (s2, e1)]);
 }
 
 #[test]

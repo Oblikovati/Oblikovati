@@ -6,7 +6,7 @@
 use super::{DesktopRuntime, part_panels::bounds_contain};
 use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue,
     GuiViewportMenuRow,
@@ -21,6 +21,8 @@ enum PickedItem {
     Entity(u64),
     /// A dimension or a relation.
     Constraint(u64),
+    /// A segment of a control polygon or a tangent handle, as its spline and its number.
+    SplinePart((SketchEntityId, usize)),
 }
 
 pub(super) struct SketchPick {
@@ -47,7 +49,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         midpoint: Option<u64>,
         entities: &NearEntities,
     ) {
-        let items = self.collect_sketch_pick_items(pixel, midpoint, entities);
+        let mut items = self.collect_sketch_pick_items(pixel, midpoint, entities);
+        items.extend(self.spline_part_items(pixel));
         self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
             state,
             pixel,
@@ -60,7 +63,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// menu is then for the selection that is already there.
     pub(super) fn note_menu_pick(&mut self, pixel: [i32; 2], point: [f64; 2], radius: f64) {
         let near = self.workspace.sketch_entities_near(point, radius);
-        if !near.is_empty() {
+        let parts = self.workspace.spline_parts_near(point, radius);
+        if !near.is_empty() || !parts.is_empty() {
             self.note_sketch_pick(pixel, &near);
         }
     }
@@ -95,14 +99,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
         let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
         // A tool cannot use a mark, thus the marks are no candidates for it.
-        let [mut items, beside] = match self.active_sketch_tool() {
-            Some(_) => Default::default(),
-            None => self.marks_around(pixel),
+        let [mut items, beside] = match self.takes_only_entities() {
+            true => Default::default(),
+            false => self.marks_around(pixel),
         };
         items.extend(points.map(entity));
         items.extend(beside);
         items.extend(curves.map(entity));
         items
+    }
+
+    /// True while a tool or Move uses the clicks.
+    fn takes_only_entities(&self) -> bool {
+        self.active_sketch_tool().is_some() || self.frame.sketch_move.is_some()
+    }
+
+    /// The segments and the handles come last, because they are only helps for their curve. The
+    /// list of a tool tells which segments are there, but Move takes none of them.
+    fn spline_part_items(&mut self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {
+        if self.frame.sketch_move.is_some() {
+            return Vec::new();
+        }
+        let Ok((point, radius)) = self.sketch_position(pixel) else {
+            return Vec::new();
+        };
+        let sketch = self.open_sketch_name();
+        let for_tool = self.takes_only_entities();
+        let parts = self.workspace.spline_parts_near(point, radius).into_iter();
+        let row = |part: (SketchEntityId, usize)| {
+            let word = match self.workspace.is_spline_handle(part) {
+                true if for_tool => return None,
+                true => "Spline",
+                false => "Curve",
+            };
+            Some((PickedItem::SplinePart(part), format!("{word} ({sketch})")))
+        };
+        parts.filter_map(row).collect()
     }
 
     /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
@@ -160,9 +192,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn selected_candidate(&self, pick: &SketchPick) -> Option<usize> {
         let entities = self.workspace.selected_sketch_entities();
         let constraints = self.workspace.selected_sketch_constraints();
-        let selected = match (entities.as_slice(), constraints.as_slice()) {
-            ([entity], []) => PickedItem::Entity(*entity),
-            ([], [constraint]) => PickedItem::Constraint(*constraint),
+        let parts = self.workspace.selected_spline_parts();
+        let selected = match (&entities[..], &constraints[..], &parts[..]) {
+            ([entity], [], []) => PickedItem::Entity(*entity),
+            ([], [constraint], []) => PickedItem::Constraint(*constraint),
+            ([], [], [part]) => PickedItem::SplinePart(*part),
             _ => return None,
         };
         pick.items.iter().position(|(item, _)| *item == selected)
@@ -176,12 +210,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pick.items.iter().position(is_taken)
     }
 
+    /// The spline that got a point from the last click. Insert Point starts again after each click,
+    /// thus the tool has no pick that tells it.
+    fn inserted_candidate(&self, pick: &SketchPick) -> Option<usize> {
+        pick.items.iter().position(|(item, _)| match item {
+            PickedItem::Entity(id) => self.workspace.is_sketch_spline(*id),
+            _ => false,
+        })
+    }
+
     fn shown_pick(&self) -> Option<(&SketchPick, usize)> {
         let pick = self.frame.sketch_pick.as_ref()?;
         if Some(pick.state) != self.document_state() {
             return None;
         }
-        let active = if self.active_sketch_tool().is_some() {
+        let active = if self.spline_insert_is_active() {
+            self.inserted_candidate(pick)?
+        } else if self.frame.sketch_move.is_some() {
+            let taken = PickedItem::Entity(self.last_move_pick()?);
+            pick.items.iter().position(|(item, _)| *item == taken)?
+        } else if self.active_sketch_tool().is_some() {
             self.tool_candidate(pick)?
         } else {
             let free = self.marks_take_the_mouse();
@@ -232,43 +280,56 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn choose_candidate(&mut self, index: usize) -> Result<(), String> {
-        let pick = self.shown_pick().map(|(pick, _)| &pick.items);
-        let count = pick.map_or(0, Vec::len);
-        let item = pick
-            .and_then(|items| items.get(index))
-            .map(|(item, _)| *item);
-        let item = item
-            .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))?;
-        if self.active_sketch_tool().is_some() {
+        let item = self.candidate_at(index)?;
+        if self.spline_insert_is_active() {
+            // The point is in the sketch already, thus the list only tells what is there.
+            self.set_pick_list_open(false);
+            return Ok(());
+        }
+        if self.takes_only_entities() {
             return self.give_tool_candidate(item);
         }
         match item {
             PickedItem::Entity(id) => self.workspace.select_sketch_entity(id, false),
             PickedItem::Constraint(id) => self.workspace.select_sketch_constraint(id, false),
+            PickedItem::SplinePart(part) => self.workspace.select_spline_part(part, false),
         };
         self.set_pick_list_open(false);
         self.report_sketch_selection();
         Ok(())
     }
 
+    fn candidate_at(&self, index: usize) -> Result<PickedItem, String> {
+        let pick = self.shown_pick().map(|(pick, _)| &pick.items);
+        let count = pick.map_or(0, Vec::len);
+        let item = pick.and_then(|items| items.get(index));
+        item.map(|(item, _)| *item)
+            .ok_or_else(|| format!("sketch candidate {index}: expected a number below {count}"))
+    }
+
     /// Put the candidate in the place of the last pick of the active tool.
     fn give_tool_candidate(&mut self, item: PickedItem) -> Result<(), String> {
         let PickedItem::Entity(id) = item else {
-            return Err(format!(
-                "sketch candidate {item:?}: expected an entity for a tool"
-            ));
+            return Err(refused_candidate(item));
         };
+        if self.frame.sketch_move.is_some() {
+            self.replace_last_move_pick(id);
+            self.set_pick_list_open(false);
+            return Ok(());
+        }
+        self.replace_last_tool_pick(id)?;
+        self.set_pick_list_open(false);
+        self.show_sketch_tool_panel();
+        Ok(())
+    }
+
+    fn replace_last_tool_pick(&mut self, id: u64) -> Result<(), String> {
         let mut picks = self.sketch_picks("entities");
         picks.pop();
         picks.push(id.to_string());
         let changed = PanelValue::Selection(picks);
         let step = self.workspace.edit_active_tool_field("entities", changed);
-        if !step.error.is_empty() {
-            return Err(step.error);
-        }
-        self.set_pick_list_open(false);
-        self.show_sketch_tool_panel();
-        Ok(())
+        step.error.is_empty().then_some(()).ok_or(step.error)
     }
 
     fn set_pick_list_open(&mut self, open: bool) {
@@ -282,6 +343,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = self.shown_pick().is_some_and(|(pick, _)| pick.list_open);
         self.set_pick_list_open(false);
         open
+    }
+
+    /// Escape first takes away the cue of the last insertion, and Insert Vertex goes on. Insert
+    /// Point of an interpolation spline ends at the first Escape (#4430).
+    pub(super) fn dismiss_insert_cue(&mut self) -> bool {
+        let inserts_vertex = self.workspace.selected_cv_spline_state().is_some();
+        let shown =
+            inserts_vertex && self.spline_insert_is_active() && self.has_shown_sketch_pick();
+        if shown {
+            self.frame.sketch_pick = None;
+        }
+        shown
     }
 
     /// Show `"1. Point (<Sketch>)"` after Escape exits `Sketch.Point` when a point was placed.
@@ -300,6 +373,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             [400, 300],
             &[(id, oblikovati_api::types::SKETCH_ENTITY_POINT)],
         );
+    }
+}
+
+/// The status line tells why the tool keeps the pick that it has.
+fn refused_candidate(item: PickedItem) -> String {
+    match item {
+        PickedItem::SplinePart((spline, segment)) => format!(
+            "Segment {} of the control polygon of spline {}: expected a curve or a point of the sketch",
+            segment + 1,
+            spline.0
+        ),
+        _ => format!("sketch candidate {item:?}: expected an entity for a tool"),
     }
 }
 
@@ -331,7 +416,6 @@ fn entity_word(kind: &SketchEntityKind) -> &'static str {
         "ellipse" | "ellipticalArc" => "Ellipse",
         "text" => "Text",
         "image" => "Image",
-        other if other.to_ascii_lowercase().contains("spline") => "Spline",
         _ => "Curve",
     }
 }

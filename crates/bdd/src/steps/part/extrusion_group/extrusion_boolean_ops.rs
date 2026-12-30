@@ -140,6 +140,8 @@ fn then_through_preview(world: &mut BddWorld) {
 
 #[then("the circular opening exits the opposite face and the part still has one solid body")]
 fn then_accepted_through_cut(world: &mut BddWorld) {
+    // The step that clicks OK does not wait for the feature.
+    expect::browser_rows(world, &[SECOND], true);
     one_solid(world, BLOCK_CM3 - PIN_CM3);
     // Each end of the block has its border and the border of the opening.
     let faces = planar_faces(world, 0);

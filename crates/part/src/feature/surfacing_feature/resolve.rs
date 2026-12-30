@@ -14,6 +14,7 @@ use super::network::{
 };
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
+use super::resolve_offset::refresh_offset_source;
 use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
@@ -274,7 +275,7 @@ fn refresh_geometry_inputs(
     if refresh_primary_inputs(op, ctx)? {
         return Ok(());
     }
-    if refresh_surface_op_inputs(op, ctx)? {
+    if refresh_offset_source(op, ctx)? || refresh_surface_op_inputs(op, ctx)? {
         return Ok(());
     }
     refresh_trim_or_curve_inputs(op, ctx)
@@ -381,8 +382,7 @@ fn refresh_surface_op_inputs(
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
     match op {
-        SurfacingOperation::SurfaceOffset { base_surface, .. }
-        | SurfacingOperation::ExtendSurface { base_surface, .. }
+        SurfacingOperation::ExtendSurface { base_surface, .. }
         | SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. }
         | SurfacingOperation::DeformSurface { base_surface, .. }

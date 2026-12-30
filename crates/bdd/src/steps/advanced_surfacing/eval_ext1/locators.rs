@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation locator and measurement steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_feature_healthy};
+use crate::steps::advanced_surfacing::assertions::assert_bodies_finite;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
+    click_ui, ensure_part_doc, ensure_surface_patch, rebuild_live_document,
 };
-use crate::steps::advanced_surfacing::shared::create_cv_curve;
+use crate::steps::advanced_surfacing::shared::{
+    click_ui_widget, create_cv_curve, start_named_tool,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    types::WORK_POINT_POSITION,
-    wire::{CollectionsCreateArgs, CreateWorkPointArgs},
-};
 
 #[given(regex = r"^two (?:patches|surfaces) meeting at (?:a )?([0-9.]+) degrees?(?: crease)?$")]
 fn given_two_patches_meeting_at_angle(world: &mut BddWorld, angle_deg: f64) {
@@ -127,86 +124,36 @@ fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
 
 #[when("I add a deviation locator")]
 fn when_add_deviation_locator(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let client = world.client().expect("wire client");
-    for coords in [[5.0, 0.0, 0.0], [5.0, 0.0, 0.05]] {
-        let wp = client
-            .work_points()
-            .create(&CreateWorkPointArgs {
-                kind: WORK_POINT_POSITION.0.into(),
-                at: Some(coords.to_vec()),
-                ..Default::default()
-            })
-            .expect("work_points.create(deviation sample)");
-        assert!(wp.healthy, "expected healthy deviation work point: {wp:?}");
+    start_named_tool(world, "Deviation");
+    for curve in ["DevCrvA01", "DevCrvB01"] {
+        click_ui_widget(world, curve);
     }
-    client
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name: "DeviationLocator01".into(),
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: false,
-            body_keys: None,
-        })
-        .expect("collections.create(DeviationLocator01)");
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
 fn then_locator_displays_curve_distance(world: &mut BddWorld) {
-    assert_feature_healthy(world, "DevCrvA01");
-    assert_feature_healthy(world, "DevCrvB01");
-    let client = world.client().expect("wire client");
-    let cols = client
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    assert!(
-        cols.iter()
-            .any(|c| c.name == "DeviationLocator01" && c.visible),
-        "expected visible DeviationLocator01 collection, got {cols:?}"
-    );
-    let user_pts: Vec<Vec<f64>> = client
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|p| p.ref_.starts_with("point/") && p.healthy)
-        .filter_map(|p| p.position)
-        .filter(|pos| pos.len() == 3)
-        .collect();
-    assert!(
-        user_pts.len() >= 2,
-        "expected >= 2 live deviation sample points, got {user_pts:?}"
-    );
-    let a = &user_pts[0];
-    let b = &user_pts[1];
-    let dist = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
-    assert!(
-        (dist - 0.05).abs() <= 1e-4,
-        "expected live deviation distance 0.05 between curves, got {dist} (a={a:?}, b={b:?})"
-    );
+    // The second curve is 0.05 cm above the first one at each location.
+    expect::text_shown(world, &["0.5 mm"]);
 }
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
 fn given_curve_above_surface(world: &mut BddWorld, height_mm: f64) {
-    ensure_cv_curve(world, "BaseCurve");
-    assert!(height_mm.is_finite(), "expected finite numeric parameter");
+    ensure_surface_patch(world, "DeviationSrf");
+    let height = height_mm / 10.0;
+    let cvs = [-3.0, -1.0, 1.0, 3.0].map(|x| [x, 0.0, height]);
+    create_cv_curve(world, "BaseCurve", &cvs);
 }
 
 #[when("I pick a point on the curve then the surface")]
 fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    start_named_tool(world, "Curve to Surface Deviation");
+    click_ui_widget(world, "BaseCurve");
+    click_ui_widget(world, "DeviationSrf");
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]
 fn then_deviation_shows(world: &mut BddWorld, expected: f64) {
-    let want = format!("{expected}");
-    expect::text_shown(world, &[want.as_str()]);
+    expect::text_shown(world, &[&format!("{expected} mm")]);
 }
 
 #[when("I hover between two surface points with Dynamic Measurement")]

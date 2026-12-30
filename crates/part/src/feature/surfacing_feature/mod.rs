@@ -29,6 +29,7 @@ mod resolve_boundary;
 mod resolve_curve_tools;
 mod resolve_curves;
 mod resolve_mesh_subd;
+mod resolve_offset;
 mod resolve_params;
 mod sketch_curves;
 #[cfg(test)]
@@ -66,6 +67,7 @@ pub(crate) use network::join_profile;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
+pub(crate) use resolve_offset::offset_operation;
 pub(crate) use sketch_curves::sketch2d_curves;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -244,6 +246,9 @@ pub enum SurfacingOperation {
     },
     SurfaceOffset {
         base_surface: NurbsSurfacePatch,
+        /// The trimmed source face as a sheet. A source without an effective trim has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_body: Option<Box<BrepBodyModel>>,
         distance: f64,
     },
     FreeformBlend {

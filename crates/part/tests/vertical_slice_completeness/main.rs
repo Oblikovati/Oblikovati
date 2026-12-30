@@ -141,6 +141,10 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
             .expect("created feature")
             .definition()
             .clone();
+        assert!(
+            before_def.same_recipe(&before_def.clone()),
+            "{kind:?} must equal its own copy, or each change evaluates it again"
+        );
         let get_req = serde_json::to_string(&FeatureRefArgs { id: feature_id }).unwrap();
         let got: FeatureDetailResult = serde_json::from_str(
             &PartFeatureSlice::dispatch_wire(

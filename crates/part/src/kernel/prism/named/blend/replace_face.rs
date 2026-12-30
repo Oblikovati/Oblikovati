@@ -3,11 +3,11 @@
 use super::replace_face_geom::{dot, face_plane_point_normal, sub};
 use super::thicken_offset_chain::{collect_shapes, planar_outward_normal};
 use super::*;
+use super::{FaceChain, FaceGraph};
 use crate::feature::{FeatureId, replace_face::ResolvedReplaceFace};
 use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_check::BRepCheckAnalyzer;
-use std::collections::BTreeSet;
 
 mod ops;
 
@@ -95,12 +95,12 @@ fn expand_existing_faces(
     if !automatic_face_chain {
         return Ok(seeds.to_vec());
     }
-    let (mut seen, mut expanded) = (BTreeSet::new(), Vec::new());
+    let graph = FaceGraph::of(body, history, document)?;
+    let mut expanded = Vec::new();
     for seed in seeds {
-        for key in body.tangent_face_chain(history, document, seed)? {
-            if seen.insert(key.clone()) {
-                expanded.push(key);
-            }
+        // The chain of a face is also the chain of each face in it.
+        if !expanded.contains(seed) {
+            expanded.extend(graph.chain(seed, FaceChain::TangentSameClass)?);
         }
     }
     Ok(expanded)

@@ -3,7 +3,9 @@
 //! in-canvas dimension keys into the focused 2D sketch tool on [`DesktopRuntime`] (#4306).
 
 use super::{DesktopRuntime, input_routing, part_panels::bounds_contain};
-use oblikovati_command_core::{KeyInputEvent, RouteDecision, RouterContext, TriggerMode};
+use oblikovati_command_core::{
+    BindingScope, KeyInputEvent, RouteDecision, RouterContext, TriggerMode,
+};
 use oblikovati_gui::{GuiAccessibleRole, PropertyPanelEvent};
 use oblikovati_viewport::{ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::DocumentFiles;
@@ -23,13 +25,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let ctx = self.build_router_context();
         let key_event = input_routing::key_input_event(key, modifiers, pressed);
-        let decision = self.workspace.route_key(&key_event, &ctx);
+        let chord = self.tool_chord_in_text_field(&key_event, &ctx);
+        let decision = chord.unwrap_or_else(|| self.workspace.route_key(&key_event, &ctx));
         let holds = is_held_command(&decision);
         let handled = self.apply_key_route_decision(decision, &key_event);
         if holds {
             self.hold_view_command(key);
         }
         handled
+    }
+
+    /// The Length field of the 3D Line command has the keys after the first point. A chord of the
+    /// command is not text, thus it still changes the guides.
+    fn tool_chord_in_text_field(
+        &self,
+        event: &KeyInputEvent,
+        ctx: &RouterContext,
+    ) -> Option<RouteDecision> {
+        if !ctx.modal_text_focus || self.sketch3d_panels.active_panel().is_none() {
+            return None;
+        }
+        let without_field = RouterContext {
+            modal_text_focus: false,
+            ..ctx.clone()
+        };
+        let decision = self.workspace.route_key(event, &without_field);
+        is_tool_operation(&decision).then_some(decision)
     }
 
     fn intercept_physical_key(&mut self, key: ViewportPhysicalKey, pressed: bool) -> bool {
@@ -147,6 +168,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => false,
         }
     }
+}
+
+/// The key is a chord of the running tool.
+fn is_tool_operation(decision: &RouteDecision) -> bool {
+    matches!(
+        decision,
+        RouteDecision::InvokeOperation {
+            scope: BindingScope::ActiveTool(_),
+            ..
+        }
+    )
 }
 
 /// The key starts a command that runs until the user lets the key go.

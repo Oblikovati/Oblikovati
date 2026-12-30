@@ -3,7 +3,7 @@
 use super::{
     PartFeatureKind as Kind,
     finish::APPEARANCES,
-    test_args_fixture::{Fixture, chosen, selected},
+    test_args_fixture::{Fixture, chosen, fixture, selected},
     test_modify_fixture::{TOP, UP, add_lines, block, rod},
 };
 use crate::{
@@ -129,6 +129,23 @@ fn a_mark_shows_its_curves_and_goes_through_the_body() {
     assert_eq!(mark_triangles(&mut marked(json!({}))), 2 * one);
     let through = json!({ "entities": [150], "type": "through" });
     assert_eq!(mark_triangles(&mut marked(through)), 2 * one);
+}
+
+#[test]
+fn a_mark_tells_why_it_has_no_body() {
+    let mut part = fixture();
+    part.add_surface(0.0, 1.0);
+    let cross = add_lines(&mut part, 100, 2.5, &CROSS);
+    let args = json!({ "sketchIndex": part.position(cross) });
+    let error = part.try_add("mark", args.clone()).unwrap_err();
+    let no_volume = "Mark failed. The selected component has no volume.";
+    assert!(error.contains(no_volume), "{error}");
+    let block = json!({ "sketchIndex": 0, "distance": "20 mm", "operation": "new" });
+    for _ in 0..2 {
+        part.add("extrude", block.clone());
+    }
+    let error = part.try_add("mark", args).unwrap_err();
+    assert!(error.contains("multiple solid bodies"), "{error}");
 }
 
 #[test]

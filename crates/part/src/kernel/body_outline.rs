@@ -138,33 +138,42 @@ impl ViewedBody {
 
     /// The outward normal of `face` at the middle of `edge`, measured along the view direction.
     fn slope(&self, face: &Shape, edge: &Shape) -> Result<f64, String> {
-        let face = topods::face(face).map_err(text)?;
-        let edge = topods::edge(edge).map_err(text)?;
-        let normal = face_normal_at_edge_midpoint(&face, &edge)?;
-        let length = dot(normal, normal).sqrt();
-        if length <= SINGULARITY_TOL {
-            return Ok(0.0);
-        }
-        let sign = if face.orientation() == Orientation::Reversed {
-            -1.0
-        } else {
-            1.0
-        };
-        Ok(sign * dot(normal, self.direction) / length)
+        let normal = outward_normal_at_edge(face, edge, 0.5)?;
+        Ok(normal.map_or(0.0, |normal| dot(normal, self.direction)))
     }
 }
 
-fn face_normal_at_edge_midpoint(
+/// The unit normal of a face, out of its body, at a share (0 to 1) of the length of its edge;
+/// `None` where the face has no normal, such as the end of a cone.
+///
+/// # Example
+/// `outward_normal_at_edge(&face, &edge, 0.5)?`
+pub(crate) fn outward_normal_at_edge(
+    face: &Shape,
+    edge: &Shape,
+    share: f64,
+) -> Result<Option<Vec3>, String> {
+    let native = topods::face(face).map_err(text)?;
+    let edge = topods::edge(edge).map_err(text)?;
+    let normal = face_normal_at_edge(&native, &edge, share)?;
+    let length = dot(normal, normal).sqrt();
+    let is_reversed = face.orientation() == Orientation::Reversed;
+    let signed = if is_reversed { -length } else { length };
+    Ok((length > SINGULARITY_TOL).then(|| normal.map(|part| part / signed)))
+}
+
+fn face_normal_at_edge(
     face: &martensite_tkbrep::topods::Face,
     edge: &martensite_tkbrep::topods::Edge,
-) -> Result<[f64; 3], String> {
+    share: f64,
+) -> Result<Vec3, String> {
     let trace = BRepTool::curve_on_face(edge, face).map_err(text)?;
     let curve = trace
         .pcurve
         .get()
         .ok_or("edge of an outline: expected a curve on its face")?;
     let at = curve
-        .value(0.5 * (trace.first + trace.last))
+        .value((1.0 - share) * trace.first + share * trace.last)
         .map_err(text)?;
     let frame = BRepTool::surface(face)
         .map_err(text)?

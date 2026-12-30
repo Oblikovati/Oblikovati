@@ -176,6 +176,24 @@ fn the_geometry_of_a_face_of_a_surface_body_is_available() {
     assert!(missing.to_string().contains('9'), "{missing}");
 }
 
+#[test]
+fn a_new_surface_does_not_evaluate_the_surfaces_before_it_again() {
+    let mut part = fixture();
+    let line = |y: f64| json!({ "shape": "line", "points": [[0.0, y, 0.0], [6.0, y, 0.0]] });
+    part.add("keypointCurve", line(0.0));
+    let first = newest(&part);
+    let edge = edge_of(&mut part, first);
+    let up = json!({ "edgeRefs": [edge], "direction": [0, 0, 1], "distance": "20 mm" });
+    part.add("ruledSurface", up.clone());
+    part.add("ruledSurface", up);
+    part.eval.evaluate(&mut part.doc).unwrap();
+    part.doc.set_end_of_part(Some(2)).unwrap();
+    part.eval.evaluate(&mut part.doc).unwrap();
+    part.doc.set_end_of_part(None).unwrap();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    assert_eq!(evaluated.stats().evaluated_features, 1);
+}
+
 fn is_healthy<Failure>(record: &FeatureHealthRecord<Failure>) -> bool {
     matches!(record.status, FeatureEvaluationStatus::Healthy)
 }

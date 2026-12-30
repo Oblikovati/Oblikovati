@@ -9,7 +9,7 @@ mod panel;
 mod wire_add;
 
 use crate::features::panel_values::{
-    boolean_value, choice_value, optional_angle_value, profile_tag,
+    body_values, boolean_value, choice_value, optional_angle_value, profile_tag,
 };
 pub(crate) use wire_add::wire_add;
 
@@ -23,7 +23,7 @@ use crate::{
     },
     features::{
         body_name,
-        field::{NEW_SOLID, note},
+        field::{NEW_SOLID, note, picks, toggle},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             panel_map, sel_val,
@@ -38,7 +38,7 @@ use oblikovati_api::{
         METHOD_FEATURES_GET,
     },
 };
-use oblikovati_command_core::{SelectorKind, WireEndpoint};
+use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 #[cfg(test)]
@@ -79,6 +79,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_expr: "10 mm",
     },
     ends::END_FACE,
+    ends::END_BODY,
     ends::OFFSET,
     ends::REVERSE_OFFSET,
     ends::SECOND_EXTENT,
@@ -89,6 +90,7 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_expr: "10 mm",
     },
     ends::SECOND_FACE,
+    ends::SECOND_BODY,
     FieldBlueprint::Button {
         id: "swap_sides",
         label: "Swap Sides",
@@ -104,6 +106,8 @@ const OUTPUT_FIELDS: &[FieldBlueprint] = &[
         default_selected: "Join",
         radio: true,
     },
+    picks("solids", "Solids", SelectorKind::Body, 0, None),
+    toggle("flip_side", "Flip Side to Cut", false),
     note(body_name::FIELD, "Body Name"),
 ];
 
@@ -184,17 +188,26 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
     let outputs = r.additional_outputs.iter().map(|output| &output.selection);
     let profiles = std::iter::once(&r.selection).chain(outputs);
     let profiles = profiles.filter_map(|profile| profile_tag(doc, r.sketch, profile));
-    let operation = d.boolean_target().map(|target| target.operation());
     let second_taper = r.second_taper.as_ref().or(r.taper.as_ref());
     let mut values = panel_map([
         ("profiles", sel_val(profiles.collect())),
         ("direction", choice_value(direction::shown(&r))),
         ("taper", optional_angle_value(r.taper.as_ref(), doc)),
         ("taper2", optional_angle_value(second_taper, doc)),
-        ("boolean", boolean_value(operation)),
     ]);
+    values.extend(shown_boolean(d));
     values.extend(ends::shown(&r, doc));
     values
+}
+
+fn shown_boolean(prism: &SketchPrismDefinition) -> InitialPanelValues {
+    let bodies = prism.all_boolean_targets().map(|target| target.key());
+    panel_map([
+        // A cut of all the bodies that it touches has an operation, but no target (#4432).
+        ("boolean", boolean_value(prism.boolean_operation())),
+        ("solids", body_values(bodies)),
+        ("flip_side", PanelValue::Toggle(prism.flip_side_to_cut())),
+    ])
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

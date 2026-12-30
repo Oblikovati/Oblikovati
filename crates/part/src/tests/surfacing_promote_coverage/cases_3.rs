@@ -200,6 +200,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
     let off_def = SurfacingFeatureDefinition::new_with_refs(
         SurfacingOperation::SurfaceOffset {
             base_surface: sample_patch(5.0),
+            base_body: None,
             distance: 0.5,
         },
         SurfacingInputRefs {

@@ -19,26 +19,25 @@ use serde_json::json;
 ///
 /// # Example
 /// `add_flat_patch(world, "HoodPanel1", [0.0, 10.0], [0.0, 10.0]);`
-pub(crate) fn add_flat_patch(
+pub(crate) fn add_flat_patch(world: &mut BddWorld, name: &str, x: [f64; 2], y: [f64; 2]) {
+    add_level_patch(world, name, [x, y], 0.0);
+}
+
+/// Add a flat surface at the height `z` over the ranges `x` and `y` in cm.
+///
+/// # Example
+/// `add_level_patch(world, "Front", [[0.0, 10.0], [0.0, 10.0]], 2.0);`
+pub(crate) fn add_level_patch(
     world: &mut BddWorld,
     name: &str,
-    [x0, x1]: [f64; 2],
-    [y0, y1]: [f64; 2],
+    [[x0, x1], [y0, y1]]: [[f64; 2]; 2],
+    z: f64,
 ) {
     let xm = (x0 + x1) * 0.5;
     let ym = (y0 + y1) * 0.5;
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[x0, y0, 0.0], [xm, y0, 0.0], [x1, y0, 0.0]],
-                [[x0, ym, 0.0], [xm, ym, 0.0], [x1, ym, 0.0]],
-                [[x0, y1, 0.0], [xm, y1, 0.0], [x1, y1, 0.0]]
-            ]
-        }),
-        name,
-    );
+    let line = |y: f64| [[x0, y, z], [xm, y, z], [x1, y, z]];
+    let args = json!({ "uCurves": [line(y0), line(ym), line(y1)] });
+    add_named_feature(world, "networkSurface", args, name);
 }
 
 fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {

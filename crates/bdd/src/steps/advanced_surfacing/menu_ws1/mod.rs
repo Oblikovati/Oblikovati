@@ -8,3 +8,4 @@ mod edit_hierarchy;
 mod file_import;
 mod file_mesh_vec;
 mod file_session;
+mod vector_file;

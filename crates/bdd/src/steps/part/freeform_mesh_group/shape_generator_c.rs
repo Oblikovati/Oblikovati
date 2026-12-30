@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Shape Generator (part 3: readiness, symmetry, mesh, run, force) (#4305).
 
+use super::shape_generator_a::apply_force;
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -8,7 +9,7 @@ use crate::{
         preview_view,
         shared::{
             assert_panel_closed, assert_text_visible, assert_widget_visible, click_part_widget,
-            double_click_part_widget, type_part_text,
+            double_click_part_widget, execute_part_command,
         },
     },
     world::BddWorld,
@@ -36,10 +37,7 @@ fn sg_add_fixed_constraint(world: &mut BddWorld) {
 
 #[when("the user selects a face for a force, enters 100 N and accepts it")]
 fn sg_add_100n_force(world: &mut BddWorld) {
-    click_part_widget(world, "Force");
-    select_refs(world, &["body/0/face/0"]);
-    type_part_text(world, "100 N");
-    click_part_widget(world, "OK");
+    apply_force(world, "body/0/face/0", "100 N");
 }
 
 #[then("the study browser shows Constraints and Loads and the force arrow is displayed.")]
@@ -75,6 +73,11 @@ fn sg_warns_load_on_fixed_face(world: &mut BddWorld) {
 #[given("the single-body study is open")]
 fn sg_single_body_study_is_open(world: &mut BddWorld) {
     assert_body_count(world, 1);
+    // Some scenarios open only the part before this step.
+    if world.find_widget("Finish Analysis").is_err() {
+        execute_part_command(world, "Part.ShapeGenerator");
+    }
+    expect::browser_rows(world, &["Constraints", "Loads"], true);
 }
 
 #[when(
@@ -198,10 +201,7 @@ fn sg_cancel_closes_edit_force(world: &mut BddWorld) {
 
 #[when("the user selects a different planar face for a new force, enters 1 N and accepts it")]
 fn sg_add_second_force(world: &mut BddWorld) {
-    click_part_widget(world, "Force");
-    select_refs(world, &["body/0/face/1"]);
-    type_part_text(world, "1 N");
-    click_part_widget(world, "OK");
+    apply_force(world, "body/0/face/1", "1 N");
 }
 
 #[then("Force:2 appears alongside Force:1 under Loads.")]

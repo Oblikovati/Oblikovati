@@ -26,6 +26,8 @@ const EDGE_REACH_CM: f64 = 0.02; // tol:pick
 const TRIANGLE_STEPS: u32 = 12;
 /// The places of a face that a search tries in one view.
 const MOST_PLACES: usize = 100;
+/// A click nearer than this to a corner can select the corner.
+const CORNER_REACH_PIXELS: f64 = 12.0;
 /// Share of the parameter range of an edge for each place that a click can use.
 const EDGE_PLACES: [f64; 9] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 
@@ -35,7 +37,15 @@ const EDGE_PLACES: [f64; 9] = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9];
 /// `solid_pick::click_face(world, 0, &top_planar_face(world, 0).key)`
 pub(super) fn click_face(world: &mut BddWorld, body: usize, key: &str) {
     let places = face_places(world, body, key);
-    let at = on_a_side(world, || visible_place(world, body, key, &places, 0.0));
+    let corners: Vec<_> = face_triangles(world, body, key)
+        .into_iter()
+        .flatten()
+        .collect();
+    let at = on_a_side(world, || {
+        let inner = far_from(world, &corners, &places);
+        visible_place(world, body, key, &inner, 0.0)
+            .or_else(|| visible_place(world, body, key, &places, 0.0))
+    });
     let at = at.unwrap_or_else(|| hidden_face(world, body, key, places.first().copied()));
     world.click_at(at).expect("click the face");
 }
@@ -80,13 +90,42 @@ pub(super) fn zoom_in_on(world: &mut BddWorld, place: Space, notches: i16) {
 
 /// The pixel of a place that is in the view and not below a widget.
 fn free_pixel(world: &BddWorld, place: Space) -> [i16; 2] {
+    first_free(world, &[place])
+}
+
+/// Click the first of the places that no panel hides, for example one of the corners of a block.
+///
+/// # Example
+/// `solid_pick::click_first_free(world, &[[0.0; 3], [1.0, 0.0, 0.0]])`
+pub(super) fn click_first_free(world: &mut BddWorld, places: &[Space]) {
+    let at = first_free(world, places);
+    world.click_at(at).expect("click the place");
+}
+
+fn first_free(world: &BddWorld, places: &[Space]) -> [i16; 2] {
     let covered = covered_areas(world);
-    let pixel = view_camera(world).pixel(place);
-    let free = pixel.filter(|at| is_free(*at, &covered));
-    let at = free.unwrap_or_else(|| {
-        panic!("place {place:?} at {pixel:?}: expected in the view and free of widgets")
+    let camera = view_camera(world);
+    let pixels: Vec<_> = places.iter().map(|place| camera.pixel(*place)).collect();
+    let mut seen = pixels.iter().flatten();
+    let at = seen.find(|at| is_free(**at, &covered)).unwrap_or_else(|| {
+        panic!("places {places:?} at {pixels:?}: expected one in the view and free of widgets")
     });
     at.map(|value| value.round() as i16)
+}
+
+/// The places that a click near a corner does not reach: a field for a face or a point takes the
+/// point when it is near.
+fn far_from(world: &BddWorld, corners: &[Space], places: &[Space]) -> Vec<Space> {
+    let camera = view_camera(world);
+    let corners: Vec<_> = corners.iter().filter_map(|at| camera.pixel(*at)).collect();
+    let is_far = |place: &&Space| {
+        let at = camera.pixel(**place);
+        at.is_some_and(|[x, y]| {
+            let mut corners = corners.iter();
+            corners.all(|[a, b]| (x - a).hypot(y - b) > CORNER_REACH_PIXELS)
+        })
+    };
+    places.iter().filter(is_far).copied().collect()
 }
 
 /// Look for a place in the view as it is, and then from each side of the model, as a user turns
@@ -268,6 +307,18 @@ pub(super) fn face_middle(world: &BddWorld, body: usize, key: &str) -> Space {
     middle(&face_places(world, body, key))
 }
 
+/// The lowest and the highest Z (cm) of a face.
+///
+/// # Example
+/// `let [apex, _] = solid_pick::face_heights(world, 0, &cone);`
+pub(super) fn face_heights(world: &BddWorld, body: usize, key: &str) -> [f64; 2] {
+    let triangles = face_triangles(world, body, key);
+    let heights = triangles.iter().flatten().map(|corner| corner[2]);
+    heights.fold([f64::MAX, f64::MIN], |[low, high], z| {
+        [low.min(z), high.max(z)]
+    })
+}
+
 /// The area of a face (cm2) from its triangles; an open surface has no other measure in the API.
 ///
 /// # Example
@@ -404,11 +455,8 @@ fn is_first_on_sight(
     };
     let on_it = hits[body].iter().find(|hit| hit.key == key);
     if reach == 0.0 {
-        let other_face_nearest = hits[body]
-            .iter()
-            .filter(|hit| hit.key != key)
-            .map(|hit| hit.distance)
-            .fold(f64::MAX, f64::min);
+        let others = hits[body].iter().filter(|hit| hit.key != key);
+        let other_face_nearest = others.map(|hit| hit.distance).fold(f64::MAX, f64::min);
         return on_it.is_some_and(|hit| {
             hit.distance + PLACE_TOLERANCE_CM < other_face_nearest && is_clear(hit)
         });
@@ -430,14 +478,10 @@ fn hits_of_body(
         find_first_only: false,
     };
     let client = world.client().expect("wire client");
-    let hits = client
-        .body()
-        .find_using_ray(&args)
-        .expect("body.findUsingRay");
-    hits.hits.unwrap_or_default()
+    let hits = client.body().find_using_ray(&args);
+    hits.expect("body.findUsingRay").hits.unwrap_or_default()
 }
 
-/// The areas of the window that are not the view: docks, bars, and open panels.
 /// The place of each widget on the screen: left, top, width, and height.
 pub(super) fn covered_areas(world: &BddWorld) -> Vec<[f64; 4]> {
     let nodes = world.query_widgets().expect("query AccessKit widgets");

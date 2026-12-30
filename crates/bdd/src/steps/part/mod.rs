@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Solid-Model / Part Cucumber step modules covering all 87 `solid-model/*` suites (#4305).
 
+mod drawn_part;
 mod live_extrude;
 mod panel;
 pub(crate) fn click_apply_in_part(world: &mut crate::world::BddWorld) {

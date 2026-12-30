@@ -199,6 +199,12 @@ impl Sketch2D {
 
     /// Return `(spline_id, polygon_visible)` when `id` is a control-vertex 2D spline or one of its
     /// defining control vertices.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// assert_eq!(Sketch2D::default().cv_spline_info(SketchEntityId(1)), None);
+    /// ```
     pub fn cv_spline_info(&self, id: SketchEntityId) -> Option<(SketchEntityId, bool)> {
         if let Ok(spline) = self.spline(id) {
             return (spline.kind() == SketchSplineKind::Control)
@@ -223,7 +229,15 @@ impl Sketch2D {
         Ok(self.spline_handles.len() != before)
     }
 
-    /// Update the curvature mode of an active handle; example: `sketch.set_spline_handle_mode(parent, 1, SketchSplineHandleMode::Flat)?`.
+    /// Update the curvature mode of an active handle.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let flat = "Flat".parse().unwrap();
+    /// // The sketch has no spline 1, thus no handle.
+    /// assert!(Sketch2D::default().set_spline_handle_mode(SketchEntityId(1), 0, flat).is_err());
+    /// ```
     pub fn set_spline_handle_mode(
         &mut self,
         parent: SketchEntityId,
@@ -245,6 +259,12 @@ impl Sketch2D {
     }
 
     /// Return `(closed, fit_method)` when `id` is an interpolation 2D spline.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// assert_eq!(Sketch2D::default().fit_spline_info(SketchEntityId(1)), None);
+    /// ```
     pub fn fit_spline_info(&self, id: SketchEntityId) -> Option<(bool, SplineFitMethod)> {
         let spline = self.spline(id).ok()?;
         match spline.kind() {
@@ -253,47 +273,28 @@ impl Sketch2D {
         }
     }
 
-    /// Return `(spline_id, fit_index, mode_code)` when `point` is a fit point of an interpolation
-    /// spline (`None` = handle inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat).
+    /// Return `(spline_id, fit_index, mode)` when `point` is a fit point of an interpolation
+    /// spline. The mode is `None` when the point has no active handle.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// assert_eq!(Sketch2D::default().fit_point_handle_info(SketchEntityId(1)), None);
+    /// ```
     pub fn fit_point_handle_info(
         &self,
         point: SketchEntityId,
-    ) -> Option<(SketchEntityId, usize, Option<u8>)> {
+    ) -> Option<(SketchEntityId, usize, Option<SketchSplineHandleMode>)> {
         for spline in &self.splines {
             if !matches!(spline.kind(), SketchSplineKind::Fit { .. }) {
                 continue;
             }
             if let Some(index) = spline.points().iter().position(|&p| p == point) {
-                let mode = self
-                    .spline_handle(spline.id(), index)
-                    .ok()
-                    .map(|h| handle_mode_code(h.mode()));
+                let handle = self.spline_handle(spline.id(), index).ok();
+                let mode = handle.map(SketchSplineHandle2D::mode);
                 return Some((spline.id(), index, mode));
             }
         }
         None
-    }
-
-    /// Update an active handle's mode using its numeric code (`0` = Standard, `1` = Curvature, `2` = Flat).
-    pub fn set_spline_handle_mode_code(
-        &mut self,
-        parent: SketchEntityId,
-        fit_index: usize,
-        mode_code: u8,
-    ) -> Result<bool, SketchError> {
-        let mode = match mode_code {
-            1 => SketchSplineHandleMode::Curvature,
-            2 => SketchSplineHandleMode::Flat,
-            _ => SketchSplineHandleMode::Standard,
-        };
-        self.set_spline_handle_mode(parent, fit_index, mode)
-    }
-}
-
-fn handle_mode_code(mode: SketchSplineHandleMode) -> u8 {
-    match mode {
-        SketchSplineHandleMode::Standard => 0,
-        SketchSplineHandleMode::Curvature => 1,
-        SketchSplineHandleMode::Flat => 2,
     }
 }

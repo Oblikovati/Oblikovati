@@ -23,23 +23,29 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Selected 2D interpolation spline fit point `(spline_id, fit_index, active_handle_mode)`.
+    /// Selected fit point or handle of a 2D interpolation spline `(spline_id, fit_index, active_handle_mode)`.
     ///
-    /// Mode codes: `None` = inactive, `Some(0)` = Standard, `Some(1)` = Curvature, `Some(2)` = Flat.
+    /// The mode is `Standard`, `Curvature` or `Flat`, and `None` for a point without a handle.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_fit_point_handle_state(), None);
     /// ```
-    pub fn selected_fit_point_handle_state(&self) -> Option<(u64, usize, Option<u8>)> {
+    pub fn selected_fit_point_handle_state(&self) -> Option<(u64, usize, Option<&'static str>)> {
         if self.selected_fit_spline_state().is_some() {
             return None;
         }
         let sketch = self.edited_geometry()?;
-        self.selected_sketch_entities().into_iter().find_map(|id| {
+        let handles = self.selected_spline_parts().into_iter();
+        let handles = handles.filter_map(|(spline, index)| {
+            let fit_points = sketch.spline(spline).ok()?.points();
+            fit_points.get(index).map(|point| point.0)
+        });
+        let points = self.selected_sketch_entities().into_iter();
+        points.chain(handles).find_map(|id| {
             let (spline_id, fit_index, mode) = sketch.fit_point_handle_info(SketchEntityId(id))?;
-            Some((spline_id.0, fit_index, mode))
+            Some((spline_id.0, fit_index, mode.map(|mode| mode.name())))
         })
     }
 
@@ -117,8 +123,8 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Selected 2D control-vertex spline `(spline_id, polygon_visible)`, if a CV spline or one of
-    /// its control vertices is selected.
+    /// Selected 2D control-vertex spline `(spline_id, polygon_visible)`, if a CV spline, one of its
+    /// control vertices, or a segment of its polygon is selected.
     ///
     /// # Example
     /// ```
@@ -127,10 +133,27 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn selected_cv_spline_state(&self) -> Option<(u64, bool)> {
         let sketch = self.edited_geometry()?;
-        self.selected_sketch_entities().into_iter().find_map(|id| {
-            let (spline_id, visible) = sketch.cv_spline_info(SketchEntityId(id))?;
+        let segments = self.selected_spline_parts().into_iter();
+        let entities = self.selected_sketch_entities().into_iter();
+        let mut items = entities
+            .map(SketchEntityId)
+            .chain(segments.map(|(spline, _)| spline));
+        items.find_map(|id| {
+            let (spline_id, visible) = sketch.cv_spline_info(id)?;
             Some((spline_id.0, visible))
         })
+    }
+
+    /// True when a point of the open sketch is selected, and no curve and no part of a spline.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).only_points_are_selected());
+    /// ```
+    pub fn only_points_are_selected(&self) -> bool {
+        let [points, curves] = self.selected_points_and_curves();
+        points > 0 && curves == 0 && self.selected_spline_parts().is_empty()
     }
 
     /// Toggle control-polygon visibility on the selected 2D CV spline as one undo step.
@@ -156,7 +179,20 @@ impl<F: DocumentFiles> Workspace<F> {
                 .map_err(domain_err("Polygon Visibility"))?;
             replace_sketch(sketches, sketch, geom)
         })?;
+        self.deselect_hidden_control_vertices();
         Ok(next)
+    }
+
+    /// The user cannot see that an item without a marker is selected.
+    fn deselect_hidden_control_vertices(&mut self) {
+        let sketch = self.edited_geometry();
+        let hidden = sketch.map(Sketch2D::hidden_control_vertices);
+        let hidden = hidden.unwrap_or_default();
+        let mut selected = self.selected_sketch_entities();
+        selected.retain(|id| hidden.contains(&SketchEntityId(*id)));
+        for vertex in selected {
+            self.select_sketch_entity(vertex, true);
+        }
     }
 
     /// Convert the selected 2D control-vertex spline to an interpolation spline as one undo step.
@@ -213,18 +249,18 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(activate)
     }
 
-    /// Set the handle curvature mode (`0` = Standard, `1` = Curvature, `2` = Flat) on the
+    /// Set the handle curvature mode (`Standard`, `Curvature` or `Flat`) on the
     /// selected 2D spline fit point, activating the handle if needed.
     ///
     /// # Errors
-    /// Refuses when no open sketch or no interpolation spline fit point is selected.
+    /// Refuses another mode, and when no open sketch or no interpolation spline fit point is selected.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode(2).is_err());
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_handle_mode("Flat").is_err());
     /// ```
-    pub fn set_selected_spline_handle_mode(&mut self, mode: u8) -> Result<(), WorkspaceError> {
+    pub fn set_selected_spline_handle_mode(&mut self, mode: &str) -> Result<(), WorkspaceError> {
         let (spline_id, fit_index, active) =
             self.selected_fit_point_handle_state().ok_or_else(|| {
                 WorkspaceError::Invalid("Spline Handle: select a spline fit point first".into())
@@ -235,7 +271,8 @@ impl<F: DocumentFiles> Workspace<F> {
             if active.is_none() {
                 toggle_handle_in_geom(&mut geom, allocator, parent, fit_index, true)?;
             }
-            geom.set_spline_handle_mode_code(parent, fit_index, mode)
+            let mode = mode.parse().map_err(domain_err("Spline Handle"))?;
+            geom.set_spline_handle_mode(parent, fit_index, mode)
                 .map_err(domain_err("Spline Handle"))?;
             replace_sketch(sketches, sketch, geom)
         })

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for Gap 15 (boundary-touching UV notch cutouts) and Gap 16 (UV loop domain clipping) (#4253).
 
+use super::uv_poly::{is_closed_uv_curve, pop_closing_dup};
 use super::{TrimKeepRegion, trim_body_with_uv_loop, trim_surface_with_uv_loop};
 use crate::surfacing::primary_surfaces::primitive_plane;
 
@@ -78,4 +79,31 @@ fn gap15_corner_notch_and_divide_builds_two_faces() {
     let divided =
         trim_surface_with_uv_loop(&plane, &corner, TrimKeepRegion::Divide).expect("divide corner");
     assert_eq!(divided.faces.len(), 2);
+}
+
+/// Each polygon is safe, also one with no vertex or one vertex (review of #4453).
+#[test]
+fn only_a_repeated_first_vertex_is_removed() {
+    let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    for (given, left) in [
+        (vec![], 0),
+        (vec![[0.0, 0.0]], 1),
+        (vec![[0.0, 0.0], [0.0, 1e-9]], 1),
+        (square.to_vec(), 4),
+        ([&square[..], &[[1e-9, 0.0]]].concat(), 4),
+    ] {
+        let mut polygon = given.clone();
+        pop_closing_dup(&mut polygon);
+        assert_eq!(polygon, given[..left]);
+    }
+}
+
+#[test]
+fn a_closed_curve_has_four_points_or_more_and_equal_ends() {
+    let plane = plane_100x100();
+    let ring = [[0.2, 0.2], [0.8, 0.2], [0.5, 0.8], [0.2, 0.2]];
+    assert!(is_closed_uv_curve(&ring, &plane));
+    for open in [&ring[..0], &ring[..1], &ring[..3], &[ring[0]; 3]] {
+        assert!(!is_closed_uv_curve(open, &plane), "{open:?}");
+    }
 }

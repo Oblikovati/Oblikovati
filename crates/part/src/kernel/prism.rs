@@ -13,16 +13,18 @@ pub use certified::{retain_certified_profile_prism, retain_certified_profile_pri
 pub mod named;
 #[cfg(test)]
 pub use named::{
-    AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, analyze_stitch_surfaces,
-    check_mark_eligibility, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, preview_sculpt_curves, retain_certified_named_sketch_prism,
+    AnalyticEdgeAxisKind, NamedPrismSnapshot, PrismSurfaceKind, analyze_stitch_surfaces,
+    finish_appearance_rgba, named_part_properties, named_solid_part_properties,
+    preview_sculpt_curves, retain_certified_named_sketch_prism,
 };
 pub use named::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectionFrame, NamedEdgeHit,
-    NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismSurfaceKind, RigidMotion,
-    retain_named_sketch_prism,
+    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectionFrame, MarkEligibility,
+    NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, RigidMotion,
+    check_mark_eligibility, retain_named_sketch_prism,
 };
-pub(crate) use named::{PreservedDerivedBody, curve_parameters, stitch_shapes};
+pub(crate) use named::{
+    FaceChain, FaceGraph, PreservedDerivedBody, curve_parameters, stitch_shapes,
+};
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;

@@ -19,3 +19,4 @@ mod freeform_symmetry_mirror;
 mod shape_generator_a;
 mod shape_generator_b;
 mod shape_generator_c;
+mod shape_generator_output;

@@ -15,7 +15,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// An Assembly gives the face of a component: the point and the normal are in the frame of the
     /// assembly, the UV stays that of the face, and each key names the component first, as in
-    /// `occurrence/2/face:<key>` (#4378).
+    /// `occurrence/2/face:<key>` (#4378). A body on a reference layer is not picked (#4430).
     ///
     /// # Example
     /// ```
@@ -33,7 +33,7 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.pick_component_surface(line, spans);
         }
         let id = self.active_part("a Part or an Assembly")?;
-        let (evaluated, part) = self.part_with_result(id)?;
+        let (evaluated, part) = self.state.pickable_part(id)?;
         Ok(evaluated.pick_surface(part, line, spans)?)
     }
 
@@ -102,7 +102,7 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.pick_occurrence(line, spans);
         }
         let id = self.picked_part()?;
-        let (evaluated, part) = self.part_with_result(id)?;
+        let (evaluated, part) = self.state.pickable_part(id)?;
         Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
     }
 

@@ -40,11 +40,8 @@ fn when_extrude_on_origin_plane(world: &mut BddWorld) {
 
 #[then("Sketch1 opens for profile creation")]
 fn then_first_sketch_is_open(world: &mut BddWorld) {
-    let sketches = crate::steps::part::patterns_work_group::ops::model_tree(world).sketches;
-    assert!(
-        sketches >= 1,
-        "expected Sketch1 opened for profile creation"
-    );
+    expect::browser_rows(world, &["Sketch1"], true);
+    expect::widget_enabled(world, &["Finish Sketch"], true);
 }
 
 #[given("a rectangle was drawn in the sketch requested by Extrude")]
@@ -59,12 +56,12 @@ fn when_finish_requested_profile(world: &mut BddWorld) {
 
 #[then("the Extrusion panel shows one selected profile")]
 fn then_waiting_extrusion_shows_profile(world: &mut BddWorld) {
-    expect::field_value(world, "Profiles", "1");
+    panel::field_holds(world, "Profiles", "1");
 }
 
 #[then("a solid preview displays Distance A of 10 mm")]
 fn then_waiting_extrusion_shows_default_preview(world: &mut BddWorld) {
-    expect::field_value(world, "Distance", "10 mm");
+    panel::field_holds(world, "Distance", "10 mm");
     preview_view::shown(world);
 }
 
@@ -125,7 +122,7 @@ fn when_press_extrude_key(world: &mut BddWorld) {
 #[then("the extrusion panel reopens for the source sketch")]
 fn then_extrusion_reopens_for_sketch(world: &mut BddWorld) {
     expect::panel_open(world, &[TITLE], true);
-    expect::field_value(world, "Profiles", "1");
+    panel::field_holds(world, "Profiles", "1");
 }
 
 #[given("Distance A 8 mm and zero taper")]

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Offset of a trimmed sheet, with its trims (#4405).
+
+use super::planar_offset::offset_surface;
+use crate::{
+    feature::non_parametric_base::{BrepBodyModel, BrepFaceModel, BrepLoopModel, BsplinePoint2},
+    surfacing::primary_surfaces::NurbsSurfacePatch,
+    tolerances::CURVE_PARAM_KNOT_TOL,
+};
+
+/// The face `face_index` of `body` as a sheet of its own, or `None` when its loops remove nothing.
+/// A loop curve without U and V is refused: the full surface is not a correct replacement.
+///
+/// # Example
+/// `let sheet = trimmed_face_sheet(&body, 0)?;`
+pub fn trimmed_face_sheet(
+    body: &BrepBodyModel,
+    face_index: usize,
+) -> Result<Option<BrepBodyModel>, String> {
+    let count = body.faces.len();
+    let face = body.faces.get(face_index);
+    let face = face.ok_or_else(|| format!("face_index {face_index} out of range 0..{count}"))?;
+    let surface = surface_of(face)?;
+    if !has_effect(face, &surface)? {
+        return Ok(None);
+    }
+    let mut sheet = surface.to_brep_body_model();
+    copy_trims(face, &mut sheet.faces[0]);
+    Ok(Some(sheet))
+}
+
+/// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.
+/// The offset has the degrees and the knots of the source, thus the trims stay valid on it.
+///
+/// # Example
+/// `let offset = offset_trimmed_sheet(&sheet, 0.1)?;`
+pub fn offset_trimmed_sheet(sheet: &BrepBodyModel, distance: f64) -> Result<BrepBodyModel, String> {
+    let [face] = sheet.faces.as_slice() else {
+        let count = sheet.faces.len();
+        return Err(format!(
+            "trimmed sheet with {count} faces: expected one face"
+        ));
+    };
+    let mut offset = offset_surface(&surface_of(face)?, distance)?.to_brep_body_model();
+    copy_trims(face, &mut offset.faces[0]);
+    Ok(offset)
+}
+
+/// The curves in U and V hold the trims, thus the copy does not refer to the edges of the source.
+fn copy_trims(source: &BrepFaceModel, target: &mut BrepFaceModel) {
+    target.param_reversed = source.param_reversed;
+    target.loops.clone_from(&source.loops);
+    target.trim_stages.clone_from(&source.trim_stages);
+    let stages = target.trim_stages.iter_mut();
+    let earlier = stages.flat_map(|stage| &mut stage.loops);
+    for trim in target.loops.iter_mut().chain(earlier) {
+        trim.uses.iter_mut().for_each(|side| side.edge = 0);
+    }
+}
+
+fn surface_of(face: &BrepFaceModel) -> Result<NurbsSurfacePatch, String> {
+    let surface = face.surface.bspline.as_ref().ok_or_else(|| {
+        let kind = &face.surface.kind;
+        format!("trimmed face has surface kind {kind:?}, expected \"bspline\" with payload")
+    })?;
+    NurbsSurfacePatch::from_bspline_surface_model(surface).map_err(|e| e.to_string())
+}
+
+/// The trim loops of the face remove a part of the surface.
+fn has_effect(face: &BrepFaceModel, surface: &NurbsSurfacePatch) -> Result<bool, String> {
+    let mut on_sides = true;
+    for trim in &face.loops {
+        on_sides &= follows_natural_sides(trim, surface)?;
+    }
+    Ok(!face.loops.is_empty() && !(on_sides && face.loops.len() == 1))
+}
+
+/// Each curve of the loop lies on one natural side. A closed loop with an area that has only such
+/// curves goes around the full surface, whatever number of points it has.
+fn follows_natural_sides(
+    trim: &BrepLoopModel,
+    surface: &NurbsSurfacePatch,
+) -> Result<bool, String> {
+    let mut on_sides = true;
+    for side in &trim.uses {
+        let curve = side.pcurve.as_ref().ok_or_else(|| {
+            let edge = side.edge;
+            format!("trim edge {edge} has no curve in U and V, expected a curve on the surface")
+        })?;
+        on_sides &= lies_on_one_side(&curve.poles, surface);
+    }
+    Ok(on_sides)
+}
+
+fn lies_on_one_side(poles: &[BsplinePoint2], surface: &NurbsSurfacePatch) -> bool {
+    let near = |a: f64, b: f64| (a - b).abs() <= CURVE_PARAM_KNOT_TOL * b.abs().max(1.0);
+    let ((u0, u1), (v0, v1)) = (surface.u_domain(), surface.v_domain());
+    let along_u = [v0, v1].map(|v| poles.iter().all(|pole| near(pole.y, v)));
+    let along_v = [u0, u1].map(|u| poles.iter().all(|pole| near(pole.x, u)));
+    along_u.into_iter().chain(along_v).any(|is_on| is_on)
+}
+
+#[cfg(test)]
+#[path = "offset_trimmed_tests.rs"]
+mod tests;

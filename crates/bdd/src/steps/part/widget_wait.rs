@@ -3,8 +3,13 @@
 
 use crate::{
     a11y::{A11yNode, collect_accessible_text},
+    wait::wait_for,
     world::BddWorld,
 };
+use std::time::Duration;
+
+/// The time in which the window shows the result of an input.
+const SETTLE_TIME: Duration = Duration::from_secs(2);
 
 /// Assert that `needle` appears (case-insensitively) in the live accessible UI text.
 pub(super) fn assert_text_visible(world: &BddWorld, needle: &str) {
@@ -27,17 +32,13 @@ pub(super) fn wait_for_widgets<T>(
     expected: &str,
     found: impl Fn(&[A11yNode]) -> Option<T>,
 ) -> T {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
-    loop {
-        let nodes = world.query_widgets().expect("query AccessKit widgets");
-        if let Some(value) = found(&nodes) {
-            return value;
-        }
+    let mut nodes = Vec::new();
+    let value = wait_for(SETTLE_TIME, || {
+        nodes = world.query_widgets().expect("query AccessKit widgets");
+        found(&nodes)
+    });
+    value.unwrap_or_else(|| {
         let text = collect_accessible_text(&nodes);
-        assert!(
-            std::time::Instant::now() < deadline,
-            "expected {expected}, got: {text:?}"
-        );
-        std::thread::sleep(std::time::Duration::from_millis(25));
-    }
+        panic!("expected {expected}, got: {text:?}")
+    })
 }

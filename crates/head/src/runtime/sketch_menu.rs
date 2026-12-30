@@ -6,7 +6,7 @@ use super::{
     DesktopRuntime, marking_menu::OpenMenu, shell_actions::sketch_spline_menu::SPLINE_INSERT,
     spline_notice::draws_spline,
 };
-use oblikovati_api::types::SKETCH_ENVIRONMENT;
+use oblikovati_api::types::{SKETCH_ENVIRONMENT, SketchSettings};
 use oblikovati_api::wire::{
     AllConstraintGlyphsVisibilityArgs, ConstraintGlyphVisibilityArgs,
     METHOD_DOCUMENT_SET_SKETCH_SETTINGS, METHOD_SKETCH_SET_ALL_CONSTRAINT_GLYPHS_VISIBILITY,
@@ -82,6 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.frame.viewport_menu.close();
+        self.frame.sketch_pick = None;
         self.escape_active_interaction();
         true
     }
@@ -268,16 +269,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let current = (self.workspace.sketch_options().clone(), before.clone());
         let (options, settings) = read_sketch_options(panel, current)?;
         if let Some(settings) = settings.filter(|settings| Some(settings) != before.as_ref()) {
-            let document = self.workspace.active_document_id();
-            let document = document.ok_or("Sketch Options: expected an active document")?;
-            let request = SetSketchSettingsArgs {
-                document: document.raw(),
-                settings,
-            };
-            self.run_wire_change(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &request)?;
+            self.store_sketch_settings(settings)?;
         }
         self.run_action(&GuiShellAction::SetSketchOptions(options))?;
         Ok("Applied Sketch Options".into())
+    }
+
+    /// Keep the settings in the active document.
+    pub(super) fn store_sketch_settings(&mut self, settings: SketchSettings) -> Result<(), String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("Sketch settings: expected an active document")?;
+        let request = SetSketchSettingsArgs {
+            document: document.raw(),
+            settings,
+        };
+        self.run_wire_change(METHOD_DOCUMENT_SET_SKETCH_SETTINGS, &request)
     }
 }
 

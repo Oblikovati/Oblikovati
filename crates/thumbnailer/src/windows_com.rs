@@ -71,6 +71,7 @@ impl Read for ComStreamReader<'_> {
 
 fn read_stream_chunk(stream: &IStream, buf: &mut [u8]) -> io::Result<usize> {
     let mut bytes_read = 0u32;
+    // SAFETY: `buf` is writable for its full length, and `bytes_read` lives through the call.
     let hr = unsafe {
         stream.Read(
             buf.as_mut_ptr() as *mut c_void,
@@ -136,6 +137,7 @@ impl OblikovatiThumbnailProvider {
             return Err(E_INVALIDARG.into());
         }
         let hbmp = self.render_preview_dib(cx)?;
+        // SAFETY: both outputs are not null (checked above); the COM caller makes them writable.
         unsafe {
             *phbmp = hbmp;
             *pdwalpha = WTSAT_ARGB;
@@ -159,6 +161,7 @@ impl OblikovatiThumbnailProvider {
 /// Read the stream from its start until the preview picture.
 fn read_preview(stream: &IStream) -> windows_core::Result<Option<SavedPicture>> {
     let failed = || windows_core::Error::from(E_FAIL);
+    // SAFETY: `stream` is a live COM interface, and the new position is not requested.
     unsafe { stream.Seek(0, STREAM_SEEK_SET, None) }.map_err(|_| failed())?;
     let reader = BufReader::new(ComStreamReader {
         stream,
@@ -169,9 +172,11 @@ fn read_preview(stream: &IStream) -> windows_core::Result<Option<SavedPicture>> 
 
 fn zero_thumbnail_outputs(phbmp: *mut HBITMAP, pdwalpha: *mut WTS_ALPHATYPE) {
     if !phbmp.is_null() {
+        // SAFETY: the pointer is not null; the COM caller makes it writable.
         unsafe { *phbmp = HBITMAP::default() };
     }
     if !pdwalpha.is_null() {
+        // SAFETY: the pointer is not null; the COM caller makes it writable.
         unsafe { *pdwalpha = WTSAT_UNKNOWN };
     }
 }
@@ -217,10 +222,13 @@ fn top_down_bitmap_info(width: u32, height: u32) -> BITMAPINFO {
 fn create_top_down_dib(width: u32, height: u32, bgra: &[u8]) -> windows_core::Result<HBITMAP> {
     let bmi = top_down_bitmap_info(width, height);
     let mut bits: *mut c_void = std::ptr::null_mut();
+    // SAFETY: `bmi` and `bits` live through the call, and no file section is given.
     let hbmp = unsafe { CreateDIBSection(None, &bmi, DIB_RGB_COLORS, &mut bits, None, 0)? };
     if bits.is_null() {
         return Err(E_FAIL.into());
     }
+    // SAFETY: `bits` is not null and has `width * height * 4` bytes, the length of the scaled
+    // 32-bit picture in `bgra`; the new section does not overlap it.
     unsafe {
         std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, bgra.len());
     }
@@ -252,12 +260,14 @@ impl IClassFactory_Impl for ThumbnailClassFactory_Impl {
     ) -> windows_core::Result<()> {
         guard_com_result(|| {
             if !ppvobject.is_null() {
+                // SAFETY: the pointer is not null; the COM caller makes it writable.
                 unsafe { *ppvobject = std::ptr::null_mut() };
             }
             if punkouter.is_some() || riid.is_null() || ppvobject.is_null() {
                 return Err(E_INVALIDARG.into());
             }
             let instance: IUnknown = OblikovatiThumbnailProvider::new().into();
+            // SAFETY: both pointers are not null (checked above) and obey the COM contract.
             unsafe { instance.query(riid, ppvobject).ok() }
         })
     }
@@ -288,6 +298,7 @@ pub unsafe extern "system" fn DllGetClassObject(
     riid: *const GUID,
     ppv: *mut *mut c_void,
 ) -> HRESULT {
+    // SAFETY: the caller obligations of `DllGetClassObject` pass on unchanged.
     catch_unwind(AssertUnwindSafe(|| unsafe {
         get_class_object_inner(rclsid, riid, ppv)
     }))
@@ -300,15 +311,23 @@ unsafe fn get_class_object_inner(
     ppv: *mut *mut c_void,
 ) -> HRESULT {
     if !ppv.is_null() {
+        // SAFETY: the pointer is not null; the COM caller makes it writable.
         unsafe { *ppv = std::ptr::null_mut() };
     }
     if rclsid.is_null() || riid.is_null() || ppv.is_null() {
         return E_INVALIDARG;
     }
+    // SAFETY: `rclsid` is not null (checked above) and points to a readable GUID.
     if unsafe { *rclsid } != THUMBNAIL_PROVIDER_CLSID {
         return CLASS_E_CLASSNOTAVAILABLE;
     }
+    // SAFETY: both pointers are not null (checked above) and obey the COM contract.
+    unsafe { query_class_factory(riid, ppv) }
+}
+
+unsafe fn query_class_factory(riid: *const GUID, ppv: *mut *mut c_void) -> HRESULT {
     let factory: IUnknown = ThumbnailClassFactory::new().into();
+    // SAFETY: the caller gives pointers that are not null and obey the COM contract.
     let hr = unsafe { factory.query(riid, ppv) };
     if hr.is_ok() { S_OK } else { E_NOINTERFACE }
 }

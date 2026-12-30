@@ -14,6 +14,7 @@ use crate::{
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
+use serde_json::json;
 
 fn surfacing(part: &Fixture) -> &SurfacingFeatureDefinition {
     match part.last() {
@@ -63,6 +64,42 @@ fn an_edit_point_curve_goes_through_its_points_also_after_an_edit() {
     let edit = PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values);
     assert!(edit.unwrap());
     assert!(is_near(curve(&part).eval(1.0 / 3.0), [1.0, 3.0, 0.0]));
+}
+
+/// The request of a drag of a control vertex: all points, with one at its new place (#4432).
+#[test]
+fn an_edit_with_points_moves_the_vertices_of_a_curve() {
+    for kind in [Kind::CvCurve, Kind::EditPointCurve] {
+        let mut part = fixture();
+        part.panel(
+            kind,
+            &[("points", selected(POINTS)), ("degree", typed("2"))],
+        );
+        let moved = json!([[0, 0, 0], [1, 3, 0], [3, 2, 1], [5, 0, 0]]);
+        part.edit_last(json!({ "args": { "points": moved } }))
+            .unwrap();
+        assert_eq!(curve(&part).degree, 2, "{kind:?}");
+        assert_eq!(curve(&part).eval(1.0), [5.0, 0.0, 0.0], "{kind:?}");
+        assert_eq!(
+            part.shown("points"),
+            selected(["0,0,0", "1,3,0", "3,2,1", "5,0,0"])
+        );
+        let short = part.edit_last(json!({ "args": { "points": [[0, 0, 0]] } }));
+        assert!(short.unwrap_err().contains("at least 2 points"));
+    }
+}
+
+/// The panel has no field for the weights, thus an edit would remove them without a message.
+#[test]
+fn an_edit_with_points_does_not_remove_the_weights_of_a_curve() {
+    let mut part = fixture();
+    let points = json!([[0, 0, 0], [1, 1, 0], [2, 0, 0]]);
+    let weighted = json!({ "points": points, "degree": 2, "weights": [1.0, 3.0, 1.0] });
+    part.add("cvCurve", weighted);
+    let before = curve(&part).clone();
+    let moved = json!({ "args": { "points": [[0, 0, 0], [1, 2, 0], [2, 0, 0]] } });
+    assert!(part.edit_last(moved).is_err());
+    assert_eq!(curve(&part), &before);
 }
 
 #[test]

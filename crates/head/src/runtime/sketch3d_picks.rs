@@ -12,7 +12,8 @@ use super::{
 use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadAxis};
 use oblikovati_viewport::{
-    ViewRay, ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+    VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewRay, ViewportButton, ViewportEvent, ViewportInput,
+    ViewportModifiers,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -299,8 +300,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn free_sketch3d_point(&self, position: [i32; 2]) -> Result<SpatialPick, String> {
         let (ray, _) = self.view_line_at(position)?;
         let last = self.sketch3d_panels.selector_picks("points").last();
-        let at = point_facing_view(&ray, last.map_or([0.0; 3], |(at, _)| *at))
-            .ok_or("Points: the work plane is behind the camera at this point")?;
+        let base = last.map_or([0.0; 3], |(at, _)| *at);
+        let at = match self.selected_guide_plane() {
+            Some(normal) => point_on_selected_plane(&ray, normal, base)?,
+            None => point_facing_view(&ray, base)
+                .ok_or("Points: the work plane is behind the camera at this point")?,
+        };
         Ok((position_text(at), at))
     }
 }
@@ -321,6 +326,21 @@ fn pick_kind(field: &SelectorSlot) -> SelectorKind {
         "secondSet" => SelectorKind::WorkPlane,
         _ => field.kind,
     }
+}
+
+/// The position on the plane that the user selected with Shift+Space. A small move of the pointer
+/// would be a very large distance on a plane that the view shows as a line.
+fn point_on_selected_plane(
+    ray: &ViewRay,
+    normal: usize,
+    base: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let is_line = ray.direction[normal].abs() < VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
+    let at = point_on_level(ray, normal, base).filter(|_| !is_line);
+    at.ok_or_else(|| {
+        let plane = ["YZ", "XZ", "XY"][normal];
+        format!("Points: the view shows the {plane} plane as a line. Press Shift+Space for a different plane")
+    })
 }
 
 /// The position on the principal plane through `base` that is nearest to a right angle to the view.

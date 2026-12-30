@@ -43,6 +43,7 @@ mod corner_predicate;
 mod corner_setback;
 pub use corner_predicate::{SketchCornerConstruction, SketchCornerSeed, SketchCornerSize};
 mod dimensional_authoring;
+mod fixed_geometry;
 mod geometric_authoring;
 mod ground_constraint;
 pub use dimensional_authoring::{

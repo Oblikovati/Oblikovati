@@ -5,7 +5,7 @@
 use super::{
     call_wire,
     sketch_annotation_tests::dimensioned_line,
-    sketch_tool_input_tests::{Runtime, click, entities, frame, press},
+    sketch_tool_input_tests::{Runtime, click, entities, frame, open_sketch, pixel, press},
 };
 use oblikovati_api::wire::*;
 use oblikovati_gui::GuiSketchMark;
@@ -158,4 +158,21 @@ fn escape_stops_a_drag_and_a_tool_gets_the_clicks_on_the_marks() {
     click(&mut rt, [3.0, -2.0]);
     press(&mut rt, &[ViewportPhysicalKey::Enter]);
     assert_eq!(entities(&mut rt, "line").len(), 2);
+}
+
+#[test]
+fn a_drag_from_an_entity_does_not_select_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [-2.0, 0.5]);
+    click(&mut rt, [2.0, 0.5]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    let [x, y] = pixel(&rt, [1.0, 0.5]);
+    for (moved, status) in [(60, "Ready"), (2, "1 sketch entity selected")] {
+        button(&mut rt, [x, y], true);
+        motion(&mut rt, [x, y - moved]);
+        button(&mut rt, [x, y - moved], false);
+        assert_eq!(rt.status_message(), status, "{moved} pixels");
+    }
 }

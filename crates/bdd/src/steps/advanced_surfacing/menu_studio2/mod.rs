@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber step modules for `advanced_surfacing_menu_studio2` (#4304).
 
+mod shown;
 mod util_vis;
 mod vis_env_render;
 mod vis_lights;

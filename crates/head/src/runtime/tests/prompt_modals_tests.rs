@@ -426,3 +426,53 @@ fn failed_constraint_closes_panel_until_cancel_then_escape_returns_ready() {
     assert_eq!(rt.status_message(), "Ready");
     assert!(rt.workspace().repl().active_tool().is_none());
 }
+
+/// Vertical-02 and horizontal-02: other geometry solves the problem, thus the notice names it.
+#[test]
+fn a_constraint_on_a_fixed_line_names_fixed_geometry() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [2.0, 1.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+    let ground = json!({"sketchIndex": 0, "kind": "ground", "entities": [line]});
+    let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, ground);
+    for constraint in [
+        GuiSketchConstraint::Horizontal,
+        GuiSketchConstraint::Vertical,
+    ] {
+        rt.handle_shell_action(&GuiShellAction::ConstrainSketch(constraint));
+        rt.give_sketch_point([0.5, 0.25], 0.02);
+        assert_eq!(
+            rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+            Some(GuiConstraintDialogKind::FixedOrReference)
+        );
+        rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    }
+}
+
+/// Parallel-08: the notice is about the two picked lines, thus both keep the selection color.
+#[test]
+fn the_lines_of_a_refused_relation_stay_marked_while_its_notice_is_open() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let lines = [[[0.0, 0.0], [2.0, 1.0]], [[0.0, 3.0], [2.0, 3.5]]].map(|points| {
+        let line = json!({"sketchIndex": 0, "kind": "line", "points": points});
+        let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+        let ground = json!({"sketchIndex": 0, "kind": "ground", "entities": [line]});
+        let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, ground);
+        line.as_u64().expect("entity id")
+    });
+    rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
+        GuiSketchConstraint::Parallel,
+    ));
+    rt.give_sketch_point([0.5, 0.25], 0.02);
+    rt.give_sketch_point([0.5, 3.125], 0.02);
+    assert!(rt.frame.constraint_dialog.is_some());
+    assert_eq!(rt.entities_of_marks(), lines);
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.entities_of_marks().is_empty());
+}

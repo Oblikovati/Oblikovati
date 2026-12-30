@@ -16,6 +16,7 @@ use crate::{
         },
     },
     features::{
+        arg_edit::edit_with_args,
         spec::prelude::*,
         wire_ext::{edit_base_output, edit_non_parametric},
     },
@@ -35,12 +36,16 @@ pub(super) fn curve_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
     vec![scalar(0, "Control Z", "cm", z)]
 }
 
+/// The arguments of `features.add`, for example `points`, or the number of the second vertex.
 pub(super) fn curve_edit(
     doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("curve.edit", "Curve3D definition"));

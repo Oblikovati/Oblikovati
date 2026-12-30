@@ -38,10 +38,12 @@ pub(super) unsafe fn answer(
         *reply_length = 0;
     }
     let outcome = catch_invoke(door, request);
+    // SAFETY: both output slots are not null (checked above); the C caller makes them writable.
     unsafe { buffers::write_reply(outcome, reply, reply_length) }
 }
 
 fn catch_invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error> {
+    // SAFETY: the C caller obligations for the request pointers pass on unchanged.
     match catch_unwind(AssertUnwindSafe(|| unsafe { invoke(door, request) })) {
         Ok(result) => result,
         Err(_) => {
@@ -54,6 +56,7 @@ fn catch_invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error
     }
 }
 unsafe fn invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Error> {
+    // SAFETY: the C caller obligations for the request pointers pass on unchanged.
     let request = unsafe { copy_request(request)? };
     let lease = lease_endpoint(door)?;
     let transport = &lease.endpoint.transport;
@@ -62,23 +65,26 @@ unsafe fn invoke(door: Option<usize>, request: CRequest) -> Result<Vec<u8>, Erro
 unsafe fn copy_request((method, arguments, count): CRequest) -> Result<CopiedRequest, Error> {
     validate_shape(method, arguments, count)?;
     // SAFETY: null/length guards precede references; NUL termination and readable extents remain C caller obligations.
-    let bytes = unsafe { CStr::from_ptr(method) };
-    let method = bytes
-        .to_str()
-        .map_err(|error| {
-            Error(format!(
-                "host method bytes {:?}: expected UTF-8; {error}",
-                bytes.to_bytes()
-            ))
-        })?
-        .to_owned();
+    let method = method_name(unsafe { CStr::from_ptr(method) })?;
     let arguments = if count == 0 {
         Vec::new()
     } else {
+        // SAFETY: `validate_shape` refused a null pointer with a count; the C caller makes the extent readable.
         unsafe { std::slice::from_raw_parts(arguments, count as usize) }.to_vec()
     };
     Ok(CopiedRequest { method, arguments })
 }
+
+fn method_name(bytes: &CStr) -> Result<String, Error> {
+    let name = bytes.to_str().map_err(|error| {
+        Error(format!(
+            "host method bytes {:?}: expected UTF-8; {error}",
+            bytes.to_bytes()
+        ))
+    })?;
+    Ok(name.to_owned())
+}
+
 fn validate_shape(method: *const c_char, arguments: *const u8, count: c_int) -> Result<(), Error> {
     if method.is_null() || count < 0 || (arguments.is_null() && count > 0) {
         return Err(Error(format!(

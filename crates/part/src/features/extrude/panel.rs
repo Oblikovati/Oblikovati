@@ -4,17 +4,38 @@ use super::ends;
 use crate::features::panel_input::{PanelInput, PanelRequest};
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, profiles) = input.profiles("profiles")?;
-    let mut args = json!({
-        "sketchIndex": sketch.index,
-        "profileIndices": profiles,
-        "operation": input.body_operation("boolean")?,
-    });
-    for (key, value) in ends::arguments(input)? {
-        args[key] = value;
+    let mut args = Map::from_iter([
+        ("sketchIndex".to_owned(), json!(sketch.index)),
+        ("profileIndices".to_owned(), json!(profiles)),
+    ]);
+    args.extend(boolean_arguments(input)?);
+    args.extend(ends::arguments(input)?);
+    Ok(PanelRequest::feature(
+        featureargs::KIND_EXTRUDE,
+        Value::Object(args),
+    ))
+}
+
+/// The operation, the bodies that it changes, and the side that a cut removes. Without a selected
+/// body the operation finds the bodies that the extrusion touches.
+fn boolean_arguments(input: &mut PanelInput<'_>) -> Result<Map<String, Value>, DomainError> {
+    let operation = input.body_operation("boolean")?;
+    let mut args = Map::from_iter([("operation".to_owned(), json!(operation))]);
+    if operation == "new" {
+        input.not_applicable(&["solids", "flip_side"]);
+        return Ok(args);
     }
-    Ok(PanelRequest::feature(featureargs::KIND_EXTRUDE, args))
+    let bodies = input.body_keys("solids")?;
+    args.extend((!bodies.is_empty()).then(|| ("targetBodies".to_owned(), json!(bodies))));
+    if operation != "cut" {
+        input.not_applicable(&["flip_side"]);
+        return Ok(args);
+    }
+    let is_flipped = input.toggle("flip_side")?;
+    args.extend(is_flipped.then(|| ("flipSideToCut".to_owned(), json!(true))));
+    Ok(args)
 }

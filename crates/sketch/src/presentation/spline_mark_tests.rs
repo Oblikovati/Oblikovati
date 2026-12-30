@@ -179,7 +179,7 @@ fn a_selected_handle_that_is_not_active_shows_alone() {
 #[test]
 fn a_control_polygon_goes_through_the_vertices() {
     for (closed, count) in [(false, 3), (true, 4)] {
-        let mut selection = ViewportSketchSelection {
+        let selection = ViewportSketchSelection {
             spline_polygon_segments: vec![(SKETCH, SPLINE, 1)],
             entities: vec![(SKETCH, Id(4))],
             ..Default::default()
@@ -193,8 +193,11 @@ fn a_control_polygon_goes_through_the_vertices() {
             assert_eq!(*path, expected(index));
         }
         assert_eq!((shown.points[0].0, shown.points[3].0), (0.1, 0.9));
-        selection.hidden_spline_polygons = vec![(SKETCH, SPLINE)];
-        let hidden = marks(control_spline(closed), &selection);
+        let mut without_polygon = control_spline(closed);
+        without_polygon
+            .set_spline_polygon_visible(SPLINE, false)
+            .expect("control spline");
+        let hidden = marks(without_polygon, &selection);
         assert!(hidden.paths.is_empty() && hidden.points.is_empty());
     }
 }

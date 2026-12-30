@@ -26,7 +26,10 @@ impl DrawingSectionSpec {
         for ends in self.line_points_mm.windows(2) {
             legs.extend(self.leg([ends[0], ends[1]])?);
         }
-        let [_, last_offset] = self.on_line(*self.line_points_mm.last().expect("nonempty"));
+        let Some(end) = self.line_points_mm.last() else {
+            return Err("section line has 0 points: expected at least 2".into());
+        };
+        let [_, last_offset] = self.on_line(*end);
         if let Some(first) = legs.first_mut() {
             first.open[0] = true;
         }
