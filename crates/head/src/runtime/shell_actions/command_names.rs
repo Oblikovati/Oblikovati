@@ -122,12 +122,6 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Rebuild",
     ),
     (
-        "Surface.PlanarizeCurve",
-        "Surface.EditCurve",
-        "operation",
-        "Planarize",
-    ),
-    (
         "Surface.OffsetCurve",
         "Surface.EditCurve",
         "operation",

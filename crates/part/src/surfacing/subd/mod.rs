@@ -11,11 +11,15 @@ pub(crate) mod to_nurbs;
 #[cfg(test)]
 mod patch_points_tests;
 #[cfg(test)]
+mod revolve_sweep_tests;
+#[cfg(test)]
 mod tests;
 
 pub use cage::SubdCage;
 pub use catmull_clark::catmull_clark_subdivide;
-pub use primitives_ext::{subd_revolve, subd_sphere_cage, subd_torus_cage};
+pub use primitives_ext::{
+    CageSweep, subd_revolve, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage,
+};
 pub use to_nurbs::subd_to_nurbs_patches;
 
 use super::primary_surfaces::PrimarySurfaceError;

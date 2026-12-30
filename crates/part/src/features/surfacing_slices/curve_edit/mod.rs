@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit Curve: reverse, rebuild, fair, planarize, offset, fillet, or project a curve (#4395).
+//! Edit Curve: reverse, rebuild, fair, offset, fillet, or project a curve (#4395).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
 mod panel;
@@ -24,7 +24,7 @@ struct CurveTool {
     args: &'static [&'static str],
 }
 
-const TOOLS: [CurveTool; 7] = [
+const TOOLS: [CurveTool; 6] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
@@ -36,7 +36,6 @@ const TOOLS: [CurveTool; 7] = [
         "fair",
         &["curve", "operation", "smoothing", "iterations", "lockEnds"],
     ),
-    tool("Planarize", "planarize", &["curve", "operation", "plane"]),
     tool(
         "Offset",
         "offset",
@@ -79,7 +78,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Planarize|Offset|Fillet|Project]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Fillet|Project]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,

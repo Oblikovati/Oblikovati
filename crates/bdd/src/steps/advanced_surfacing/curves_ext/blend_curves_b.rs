@@ -74,10 +74,10 @@ fn planarize_blend_curve(world: &mut BddWorld) {
     let id = feature_id(world, "BlendPlanar1");
     let payload = json!({
         "curve": { "featureId": id },
-        "operation": "planarize",
+        "projection": "plane",
         "plane": "xy"
     });
-    add_named_feature(world, "editCurve", payload, "BlendPlanarLocked");
+    add_named_feature(world, "planarizeCurve", payload, "BlendPlanarLocked");
 }
 
 /// The blend curve lies in the plane z = 0 from end to end.

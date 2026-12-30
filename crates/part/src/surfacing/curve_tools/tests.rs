@@ -123,6 +123,25 @@ fn planarize_curve_projects_onto_explicit_and_pca_planes() {
     }
 }
 
+/// The nearest plane without a condition moves the ends of a curve (#4405).
+#[test]
+fn locked_ends_stay_at_their_places() {
+    let bent = [[0.0; 3], [2.0, 3.0, 0.4], [5.0, 2.0, 0.6], [8.0, 0.0, 1.0]];
+    let looped = [[0.0; 3], [4.0, 3.0, 0.4], [8.0, -2.0, -0.6], [0.0; 3]];
+    for points in [bent, looped] {
+        let curve = NurbsCurve3D::from_cvs(3, points.to_vec(), None).expect("curve");
+        let flat = planarize_with_locked_ends(&curve).expect("flat curve");
+        for end in [0.0, 1.0] {
+            assert!(vec3::dist(flat.eval(end), curve.eval(end)) < 1e-12);
+        }
+        let [start, first, second] = [0.0, 0.3, 0.6].map(|at| flat.eval(at));
+        let normal = vec3::cross(vec3::sub(first, start), vec3::sub(second, start));
+        for point in &flat.control_points {
+            assert!(vec3::dot(vec3::sub(*point, start), normal).abs() < 1e-11);
+        }
+    }
+}
+
 /// The result was a curve with all its points at one place (#4405).
 #[test]
 fn planarize_refuses_a_line_along_the_plane_normal() {

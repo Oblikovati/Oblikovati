@@ -157,6 +157,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("View.Both", "View Both"),
     ("View.HideUnselected", "Hide Unselected"),
     ("View.ToggleVisibility", "Toggle Visibility"),
+    ("Surface.PlanarizeCurve", "Curve Planarize"),
 ];
 
 fn ribbon_tab_for(spec: &CommandSpec) -> &'static str {

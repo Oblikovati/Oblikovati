@@ -2,7 +2,7 @@
 //! Read the `features.add` arguments of Edit Curve.
 use super::{
     super::{
-        curve_input::CurveInputs,
+        curve_input::followed_curves,
         source_args::{SourceArgs, finalize_from_sources},
     },
     CurveTool, KIND_EDIT_CURVE, TOOLS,
@@ -36,7 +36,6 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
             TOOLS[3].name,
             TOOLS[4].name,
             TOOLS[5].name,
-            TOOLS[6].name,
         ],
     )],
     ..NO_ARGS
@@ -49,16 +48,12 @@ fn resolve_curve_refs(
     tool: &CurveTool,
 ) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
-    let curve = curves.curve("curve")?;
-    if tool.args.contains(&"second") {
-        curves.curve("second")?;
-    }
-    refs.sketch_curve_refs = curves.references()?.sketch_curve_refs;
-    if refs.sketch_curve_refs.is_empty() {
-        let msg = "a reference to a curve of the part";
-        return Err(wire_err(source.label("curve"), msg));
-    }
+    let others: &[&str] = match tool.args.contains(&"second") {
+        true => &["second"],
+        false => &[],
+    };
+    let (curve, followed) = followed_curves(doc, eval, source, ("curve", others))?;
+    refs.sketch_curve_refs = followed.sketch_curve_refs;
     Ok((curve, refs))
 }
 
@@ -136,18 +131,11 @@ fn recipe(
         "reverse" => (Kind::ReverseCurve, None),
         "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
-        "planarize" => (Kind::PlanarizeCurve, Some(BEST_FIT)),
         "offset" => return offset_recipe(doc, source),
         "fillet" => return fillet_recipe(doc, source),
         _ => (Kind::ProjectedCurve, Some(project)),
     })
 }
-
-/// Without a work plane, a curve becomes flat in the plane that is nearest to it.
-const BEST_FIT: CurveEditRecipe = CurveEditRecipe::Planarize {
-    plane_origin: None,
-    plane_normal: None,
-};
 
 fn rebuild(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
     Ok(CurveEditRecipe::Rebuild {

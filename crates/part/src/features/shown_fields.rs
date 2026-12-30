@@ -5,7 +5,7 @@
 use super::{
     body_name, chamfer, decal, emboss, extrude, field::NEW_SOLID, hole, list_field::has_steps,
     loft, mirror, pattern_fields::BY_POINT, revolve, simplify, source_files::derive_panel,
-    spec::InitialPanelValues, sweep, thicken_offset,
+    spec::InitialPanelValues, surfacing_slices::planarize, sweep, thicken_offset,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_parameters::ParameterSheet;
@@ -52,6 +52,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         extrude::COMMAND => extrude::ends::is_shown(field, values),
         hole::COMMAND | "Modify.Slot" => slot_shows(command, field, shown, values),
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
+        planarize::COMMAND => planarize::is_shown(field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
@@ -251,6 +252,17 @@ pub(crate) fn require_item(panel: &mut PropertyPanelSpec, field: &str) {
     }
 }
 
+/// The fields that the panel shows but that have no effect for the other values.
+pub(crate) fn disabled_fields(
+    command: &str,
+    values: &InitialPanelValues,
+) -> &'static [&'static str] {
+    match command {
+        planarize::COMMAND => planarize::disabled(values),
+        _ => &[],
+    }
+}
+
 /// Why the feature cannot have the value of a field, when the reason needs other fields.
 pub(crate) fn refusal(
     command: &str,
@@ -263,12 +275,19 @@ pub(crate) fn refusal(
         derive_panel::COMMAND => derive_panel::missing_plane(field, values),
         hole::COMMAND | "Modify.Slot" => hole::refusal(field, values, parameters),
         "Modify.CopyObject" => copy_object_refusal(field, values),
-        "Surface.Extend" => extend_refusal(field, values),
-        "Surface.RuledSurface" => ruled_refusal(field, values),
         revolve::COMMAND => revolve_refusal(field, values),
         sweep::COMMAND => sweep_refusal(field, values),
         loft::COMMAND => loft_refusal(field, values),
         thicken_offset::COMMAND => thicken_refusal(field, values),
+        _ => surface_refusal(command, field, values),
+    }
+}
+
+fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> Option<String> {
+    match command {
+        "Surface.Extend" => extend_refusal(field, values),
+        "Surface.RuledSurface" => ruled_refusal(field, values),
+        planarize::COMMAND => planarize::refusal(field, values),
         _ => None,
     }
 }

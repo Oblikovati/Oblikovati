@@ -26,6 +26,9 @@ pub struct SurfacingFeatureRecipe {
     /// The API kind of the tool that made the feature; two tools can make the same operation.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub tool: String,
+    /// The source of an edit stays in the part, and the result is a new body.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub keeps_source: bool,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -161,6 +164,7 @@ impl SurfacingFeatureDefinition {
             mesh_options: eval_options.mesh_options,
             boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
             tool: String::new(),
+            keeps_source: false,
         }
     }
 
@@ -224,6 +228,21 @@ impl SurfacingFeatureDefinition {
     /// ```
     pub fn tool(&self) -> &str {
         &self.recipe.tool
+    }
+
+    /// Keep the source of an edit as a separate body, or let the result replace it.
+    ///
+    /// # Example
+    /// ```ignore
+    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
+    /// fn copy(def: SurfacingFeatureDefinition) -> SurfacingFeatureDefinition { def.with_kept_source(true) }
+    /// ```
+    pub fn with_kept_source(self, keeps_source: bool) -> Self {
+        let mut recipe = (*self.recipe).clone();
+        recipe.keeps_source = keeps_source;
+        Self {
+            recipe: Arc::new(recipe),
+        }
     }
 
     /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.

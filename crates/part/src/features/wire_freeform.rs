@@ -145,6 +145,9 @@ fn parse_crease_edges(limit: usize, edges: &[[i64; 2]]) -> Result<Vec<[usize; 2]
 
 fn handle_get_cage(doc: &PartDocument, json: &str) -> Result<String, DomainError> {
     let args: FreeformGetCageArgs = decode_json(METHOD_FREEFORM_GET_CAGE, json)?;
+    if let Some(cage) = surfacing_cage(doc, args.id)? {
+        return encode_json(&cage);
+    }
     let (_, def) = resolve_freeform(doc, args.id, METHOD_FREEFORM_GET_CAGE)?;
     let mut cage = build_base_cage(doc, &def, METHOD_FREEFORM_GET_CAGE)?;
     let edits = doc.freeform_cage(args.id);
@@ -158,6 +161,50 @@ fn handle_get_cage(doc: &PartDocument, json: &str) -> Result<String, DomainError
         faces: Some(faces),
         creased_edges: (!creased.is_empty()).then_some(creased),
     })
+}
+
+/// The cage of a subdivision body that a surface tool made, as its sources make it now. Other
+/// features have none here (#4405).
+fn surfacing_cage(
+    doc: &PartDocument,
+    id: u64,
+) -> Result<Option<FreeformGetCageResult>, DomainError> {
+    let (_, feature) = find_authored_feature(doc, id, METHOD_FREEFORM_GET_CAGE)?;
+    let PartFeatureDefinition::Surfacing(definition) = feature.definition() else {
+        return Ok(None);
+    };
+    let made = definition.resolve_with_snapshot(&doc.to_eval_snapshot(), Some(FeatureId(id)));
+    let made = made.map_err(|cause| wire_err(METHOD_FREEFORM_GET_CAGE, cause))?;
+    Ok(cage_to_wire(id, made))
+}
+
+fn cage_to_wire(id: u64, made: SurfacingOperation) -> Option<FreeformGetCageResult> {
+    let SurfacingOperation::SubdSurface {
+        vertices,
+        faces,
+        subdiv_levels,
+        edge_creases,
+        ..
+    } = made
+    else {
+        return None;
+    };
+    Some(FreeformGetCageResult {
+        id,
+        level: subdiv_levels as i64,
+        vertices: Some(vertices),
+        faces: Some(cage_faces_to_wire(&faces)),
+        creased_edges: creases_to_wire(&edge_creases),
+    })
+}
+
+fn creases_to_wire(creases: &[SubdEdgeCrease]) -> Option<Vec<FreeformCageEdge>> {
+    let edges = creases.iter().map(|crease| FreeformCageEdge {
+        a: crease.v0 as i64,
+        b: crease.v1 as i64,
+        sharpness: crease.sharpness,
+    });
+    (!creases.is_empty()).then(|| edges.collect())
 }
 
 fn apply_cage_edits_to_vertices(vertices: &mut [[f64; 3]], edits: Option<&FreeformCageEdits>) {

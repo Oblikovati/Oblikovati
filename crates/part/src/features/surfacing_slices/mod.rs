@@ -22,9 +22,11 @@ pub(crate) mod freeform_face;
 mod freeform_mesh;
 mod freeform_panels;
 pub(crate) mod freeform_round;
+mod keep_source;
 pub(crate) mod keypoint_curve;
 mod modify;
 mod panel_parts;
+pub(crate) mod planarize;
 mod primary;
 mod primary_panels;
 mod primary_values;
@@ -32,6 +34,7 @@ mod refine_panels;
 mod shape_panels;
 mod sketch_loop;
 mod source_args;
+pub(crate) mod subdiv_revolve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 
@@ -141,11 +144,17 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::Surfacing(s) if s.tool() == KIND_BOUNDARY_PATCH => {
             Some(PartFeatureKind::BoundaryPatch)
         }
-        PartFeatureDefinition::Surfacing(s) => {
-            Some(tool_kind(s.tool()).unwrap_or(surfacing_op_kind(s.operation())))
-        }
+        PartFeatureDefinition::Surfacing(s) => Some(surface_tool_kind(s.tool(), s.operation())),
         _ => None,
     }
+}
+
+fn surface_tool_kind(tool: &str, operation: &SurfacingOperation) -> PartFeatureKind {
+    // Edit Curve made flat curves before Curve Planarize had its own panel (#4405).
+    if tool == curve_edit::KIND_EDIT_CURVE {
+        return edited_curve_kind(operation);
+    }
+    tool_kind(tool).unwrap_or(surfacing_op_kind(operation))
 }
 
 /// Two tools can make the same operation; the tool of the feature then selects the panel.
@@ -156,7 +165,8 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (curve_surface::KIND_SQUARE, Kind::SquareSurface),
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
-        (curve_edit::KIND_EDIT_CURVE, Kind::EditCurve),
+        (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
+        (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),
@@ -165,6 +175,16 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
     ];
     let found = kinds.into_iter().find(|(name, _)| *name == tool);
     found.map(|(_, kind)| kind)
+}
+
+fn edited_curve_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    match op {
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::PlanarizeCurve,
+            ..
+        } => PartFeatureKind::PlanarizeCurve,
+        _ => PartFeatureKind::EditCurve,
+    }
 }
 
 fn freeform_kind_from_def(

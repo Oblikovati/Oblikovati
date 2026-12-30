@@ -28,6 +28,7 @@ fn list(name: &str, options: &[&str], default: Option<&str>) -> Captured {
         name: name.into(),
         options: options.iter().map(|text| (*text).into()).collect(),
         default: default.map(Into::into),
+        is_enabled: true,
     }
 }
 
@@ -124,6 +125,23 @@ fn the_caption_of_a_field_is_not_the_field() {
         node("Distance", "10 mm", false),
     ];
     assert_eq!(fixed_difference(&shown, &field("Distance", 10.0)), None);
+}
+
+/// The check tried to open a list that the scenario tells to be disabled (#4405).
+#[test]
+fn a_disabled_list_must_be_disabled_in_the_window() {
+    let read = read_line("- Principal Plane: XY, YZ or XZ (disabled unless Axis is chosen)");
+    let expected = Captured::Choice {
+        name: "Principal Plane".into(),
+        options: ["XY", "YZ", "XZ"].map(Into::into).into(),
+        default: None,
+        is_enabled: false,
+    };
+    assert_eq!(read, std::slice::from_ref(&expected));
+    let mut shown = [node("Principal Plane", "XY", false)];
+    assert!(fixed_difference(&shown, &expected).is_some());
+    shown[0].enabled = false;
+    assert_eq!(fixed_difference(&shown, &expected), None);
 }
 
 #[test]

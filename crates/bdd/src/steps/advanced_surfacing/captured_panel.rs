@@ -30,6 +30,7 @@ enum Captured {
         name: String,
         options: Vec<String>,
         default: Option<String>,
+        is_enabled: bool,
     },
     /// A sentence that does not describe a control in a form that these steps know.
     Unread(String),
@@ -102,9 +103,7 @@ fn read_buttons(list: &str) -> Vec<Captured> {
 /// A control with its name, and its state when a remark in parentheses tells it.
 fn control(text: &str) -> Captured {
     let (name, remark) = split_remark(text);
-    let is_enabled = !["greyed", "disabled"]
-        .iter()
-        .any(|word| remark.contains(word));
+    let is_enabled = !tells_disabled(&remark);
     let name = name
         .trim_end_matches(" button")
         .trim_end_matches(" section");
@@ -112,6 +111,12 @@ fn control(text: &str) -> Captured {
         name: name.into(),
         is_enabled,
     }
+}
+
+fn tells_disabled(remark: &str) -> bool {
+    ["greyed", "disabled"]
+        .iter()
+        .any(|word| remark.contains(word))
 }
 
 /// One remark after "A and B" is for both controls.
@@ -236,16 +241,27 @@ fn choice(name: String, value: &str) -> Captured {
         name,
         options,
         default,
+        is_enabled: !tells_disabled(&split_remark(value).1),
     }
 }
 
 /// What is not as captured in the window, or nothing.
 fn difference(world: &mut BddWorld, shown: &[A11yNode], item: &Captured) -> Option<String> {
-    let Captured::Choice { name, options, .. } = item else {
+    let Captured::Choice {
+        name,
+        options,
+        is_enabled,
+        ..
+    } = item
+    else {
         return fixed_difference(shown, item);
     };
-    let wrong_default = choice_difference(shown, item);
-    wrong_default.or_else(|| missing_options(world, shown, name, options))
+    let wrong = choice_difference(shown, item);
+    // A disabled list does not open, thus its options cannot be read here.
+    match *is_enabled {
+        true => wrong.or_else(|| missing_options(world, shown, name, options)),
+        false => wrong,
+    }
 }
 
 /// The list is absent, or another option than the default is chosen.
@@ -254,6 +270,7 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         name,
         options,
         default,
+        is_enabled,
     } = item
     else {
         return None;
@@ -263,6 +280,9 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
             "{name:?}: expected a list with {options:?}, found none"
         ));
     };
+    if node.enabled != *is_enabled {
+        return Some(format!("{name:?}: expected enabled = {is_enabled}"));
+    }
     let default = default.as_ref()?;
     let is_default = same(&node.value, default) || is_chosen(shown, default);
     (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))

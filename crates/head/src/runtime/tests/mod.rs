@@ -128,6 +128,7 @@ mod theme_files_tests;
 mod updater_wire_tests;
 mod view_look_tests;
 mod view_mirror_tests;
+mod view_projection_tests;
 mod viewport_menu_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod viewport_pick_tests;
@@ -146,6 +147,7 @@ use oblikovati_api::wire::{
     METHOD_VIEWPORT_SCROLL, METHOD_VIEWPORT_SET_MESH_COLORS, METHOD_VIEWPORT_SET_NORMAL_DEBUG,
 };
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
+use oblikovati_viewport::ViewportCapture;
 use oblikovati_viewport::{ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};

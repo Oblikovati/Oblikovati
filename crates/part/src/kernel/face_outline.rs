@@ -78,6 +78,23 @@ fn contour_along([x, y, z]: [f64; 3]) -> Result<ContapContour, String> {
     Ok(contour)
 }
 
+/// The border edges of `face`, also at a free side of a surface. A seam and an edge without length
+/// are not a border (#4405).
+pub(crate) fn border_edges(face: &Shape) -> Result<Vec<Shape>, String> {
+    let on_face = topods::face(face).map_err(|cause| cause.to_string())?;
+    let mut edges = Vec::new();
+    for edge in collect_unique_shapes(face, ShapeEnum::Edge, ShapeEnum::Shape)? {
+        let view = topods::edge(&edge).map_err(|cause| cause.to_string())?;
+        let is_point = BRepTool::degenerated(&view).map_err(|cause| cause.to_string())?;
+        let is_seam = !is_point
+            && BRepTool::is_closed_on_face(&view, &on_face).map_err(|cause| cause.to_string())?;
+        if !is_point && !is_seam {
+            edges.push(edge);
+        }
+    }
+    Ok(edges)
+}
+
 /// The edges of `shape` that belong to one face only; a seam belongs two times to its face.
 pub(crate) fn free_edges(shape: &Shape) -> Result<Vec<Shape>, String> {
     let mut faces = IndexedDataMapOfShapeListOfShape::default();

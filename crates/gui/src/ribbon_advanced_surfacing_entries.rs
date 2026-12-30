@@ -37,6 +37,7 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Torus", "Surface.Torus"),
         entry("Cube", "Surface.Cube"),
         entry("SubD", "Surface.Subd"),
+        entry("Subdiv Revolve", "Freeform.Revolve"),
     ]
 }
 
