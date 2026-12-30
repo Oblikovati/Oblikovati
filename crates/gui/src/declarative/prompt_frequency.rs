@@ -27,3 +27,42 @@ pub(crate) fn frequency_list(
         frequency: PromptFrequency::ALL[chosen],
     })
 }
+
+/// The frequency that a person chose in an open prompt; it counts only when the answer is OK.
+#[derive(Default)]
+pub(crate) struct WaitingFrequency(PromptFrequency);
+
+impl WaitingFrequency {
+    /// Start with the frequency in use when the prompt opens.
+    ///
+    /// Example: `WaitingFrequency::of(state, ApplicationPrompt::SuppressComponent)`.
+    pub(crate) fn of(state: &GuiCommandState, prompt: ApplicationPrompt) -> Self {
+        Self(state.prompts.frequency(prompt))
+    }
+
+    /// Draw the list of the choices; a choice changes only this value.
+    pub(crate) fn draw(&mut self, ui: &Ui, prompt: ApplicationPrompt) {
+        let shown = self.0.label();
+        let list = ui.drop_list(format!("##waiting-{prompt:?}"), shown);
+        let Some(_list) = list.name(shown).open() else {
+            return;
+        };
+        for frequency in PromptFrequency::ALL {
+            let row = ui.choice_row_config(frequency.label());
+            if row.selected(frequency == self.0).build() {
+                self.0 = frequency;
+            }
+        }
+    }
+
+    /// The change to keep after OK; `None` when the frequency is the one in use.
+    pub(crate) fn accepted(
+        &self,
+        state: &GuiCommandState,
+        prompt: ApplicationPrompt,
+    ) -> Option<GuiShellAction> {
+        let frequency = self.0;
+        (frequency != state.prompts.frequency(prompt))
+            .then_some(GuiShellAction::SetPromptFrequency { prompt, frequency })
+    }
+}
