@@ -218,6 +218,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::Construction,
     SketchToolKind::Format,
     SketchToolKind::Doctor,
+    SketchToolKind::CreateBlock,
 ];
 
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {

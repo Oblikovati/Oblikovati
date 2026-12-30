@@ -8,6 +8,7 @@ use crate::{
     host::sketch_rotate_dimensions::turned_dimension_updates,
     open_document::OpenDocument,
     types::WorkspaceError,
+    workspace_sketch_blocks::group_block,
     workspace_sketch_choice::RefusedDimension,
     workspace_sketch_fillet::note_fillet,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
@@ -149,15 +150,18 @@ fn commit_tool(
     (tool, values): (SketchToolSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
-    let sketch = target_sketch(state, document, (&tool, values))?;
+    let target = (document, target_sketch(state, document, (&tool, values))?);
     if tool.kind() == SketchToolKind::Doctor {
-        return report_problems(state, (document, sketch), (&tool, values));
+        return report_problems(state, target, (&tool, values));
     }
     if tool.uses_contract() {
-        return send_request(state, (document, sketch), (&tool, values));
+        return send_request(state, target, (&tool, values));
     }
     let label = tool_label(&tool);
-    place(state, (document, sketch), (tool, values), over_constrained)?;
+    match tool.kind() {
+        SketchToolKind::CreateBlock => group_block(state, target, (&tool, values))?,
+        _ => drop(place(state, target, (tool, values), over_constrained)?),
+    }
     Ok(label)
 }
 

@@ -322,6 +322,14 @@ fn part_features() -> Vec<GuiShellAction> {
     ]
 }
 
+fn block_style(document: u64) -> GuiShellAction {
+    GuiShellAction::SetBlockDefinitionStyle {
+        document,
+        name: "Block1".into(),
+        style: Default::default(),
+    }
+}
+
 fn sketch_start() -> Vec<GuiShellAction> {
     let style = |document| GuiShellAction::SetSketchLineStyle {
         document,
@@ -331,6 +339,8 @@ fn sketch_start() -> Vec<GuiShellAction> {
     vec![
         style(1),
         style(2),
+        block_style(1),
+        block_style(2),
         GuiShellAction::ChooseSketchPlane,
         GuiShellAction::ChooseSketchPlaneForExtrude,
         GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy),

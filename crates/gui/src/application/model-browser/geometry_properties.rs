@@ -21,6 +21,7 @@ const SIZE: [f32; 2] = [420., 260.];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum PropertiesTarget {
     Sketch(DocumentSketchId),
+    BlockDefinition(String),
 }
 
 #[derive(Debug)]
@@ -80,6 +81,11 @@ impl GeometryProperties {
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
         self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
+    }
+    /// Open on a block definition. The properties vary when only its instances have some.
+    pub(crate) fn request_block(&mut self, name: &str, style: GuiSketchLineStyle, varies: bool) {
+        let target = PropertiesTarget::BlockDefinition(name.into());
+        self.open_target(target, style, varies, varies);
     }
     fn open_target(
         &mut self,

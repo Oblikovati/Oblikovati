@@ -185,6 +185,25 @@ pub(super) fn has_result(world: &BddWorld) {
     });
 }
 
+/// The lines of the sketch at the start of the command, in centimeters.
+///
+/// # Example
+/// `trace::start_lines(world)`
+pub(super) fn start_lines(world: &BddWorld) -> Vec<[[f64; 2]; 2]> {
+    let shapes = start(world).into_iter();
+    let lines = shapes.filter(|shape| shape.kind == "line");
+    let ends = lines.filter_map(|line| Some([*line.points.first()?, *line.points.last()?]));
+    ends.collect()
+}
+
+/// A place on a line that is not its middle and not an end.
+///
+/// # Example
+/// `trace::place_on([[0.0, 0.0], [10.0, 0.0]])` is `[3.0, 0.0]`.
+pub(super) fn place_on([from, to]: [[f64; 2]; 2]) -> [f64; 2] {
+    [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * 0.3)
+}
+
 /// The command changed the geometry.
 ///
 /// # Example

@@ -123,6 +123,18 @@ impl SketchMeasureGeometry<'_> {
         })
     }
 
+    /// The geometry, and the entities in it that show the placed blocks `instances`; the view
+    /// draws them as selected.
+    ///
+    /// # Example
+    /// `sketches.measure_geometry(id)?.with_blocks(&[12])` has each curve of the block 12.
+    pub fn with_blocks(self, instances: &[u64]) -> (Sketch2D, Vec<u64>) {
+        let members = self.members.iter();
+        let shown = members.filter(|(_, (instance, _))| instances.contains(&instance.0));
+        let copies = shown.map(|(copy, _)| copy.0).collect();
+        (self.geometry.into_owned(), copies)
+    }
+
     /// The item of a selected entity of the sketch itself; example: `Curve` for a line.
     pub fn item_of_entity(&self, entity: SketchEntityId) -> SketchMeasureItem {
         SketchMeasureItem {

@@ -217,16 +217,12 @@ fn placed_sketch_block_instances_appear_as_browser_rows() {
         call_wire(&mut rt, METHOD_SKETCH_ADD_BLOCK_INSTANCE, place);
     }
     super::sketch_tool_input_tests::frame(&mut rt);
-    let names: Vec<String> = rt
-        .build_frame_commands()
-        .browser
-        .expect("browser")
-        .sketches
-        .into_iter()
-        .map(|s| s.name)
+    let browser = rt.build_frame_commands().browser.expect("browser");
+    assert_eq!(browser.sketches.len(), 1);
+    let rows: Vec<_> = browser
+        .block_instances
+        .iter()
+        .map(|block| (block.definition.as_str(), block.ordinal))
         .collect();
-    assert!(
-        names.iter().any(|n| n == "Block1:1") && names.iter().any(|n| n == "Block1:2"),
-        "expected Block1:1 and Block1:2 in browser sketch rows, got {names:?}"
-    );
+    assert_eq!(rows, [("Block1", 1), ("Block1", 2)]);
 }

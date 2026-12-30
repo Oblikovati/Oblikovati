@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The inputs of each 2D sketch tool: its typed fields, and the picks that complete it.
 
-use super::{SketchToolKind, doctor::SKETCH_CHECKS, tool_format::LINE_TYPES};
+use super::{
+    SketchToolKind,
+    block_stage::{DESCRIPTION, NAME},
+    doctor::SKETCH_CHECKS,
+    tool_format::LINE_TYPES,
+};
 use oblikovati_foundation::Dimension;
 
 /// One typed input of a sketch tool.
@@ -181,6 +186,11 @@ const CIRC_PATTERN_FIELDS: &[ToolField] = &[
     angle("primary", "Angle", "360 deg"),
 ];
 const BLOCK_NAME_FIELDS: &[ToolField] = &[text("text", "Block Name", "Block1")];
+/// The document proposes the name, and the user can also leave it empty.
+const CREATE_BLOCK_FIELDS: &[ToolField] = &[
+    text(NAME, "Block Name", ""),
+    text(DESCRIPTION, "Description", ""),
+];
 const FORMAT_FIELDS: &[ToolField] = &[
     choice("lineType", "Line type", LINE_TYPES),
     length("weight", "Line weight", ""),
@@ -229,7 +239,8 @@ fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
         K::Scale => SCALE_FIELDS,
         K::RectangularPattern => RECT_PATTERN_FIELDS,
         K::CircularPattern => CIRC_PATTERN_FIELDS,
-        K::CreateBlock | K::PlaceBlock => BLOCK_NAME_FIELDS,
+        K::CreateBlock => CREATE_BLOCK_FIELDS,
+        K::PlaceBlock => BLOCK_NAME_FIELDS,
         _ => inspect_fields(kind),
     }
 }

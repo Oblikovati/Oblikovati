@@ -86,11 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.popup_open = false;
         self.frame.sketch_input.refused.clear();
         if let Some(command) = self.active_sketch_tool() {
-            if matches!(
-                dialog.kind,
-                GuiConstraintDialogKind::DimensionExists(_)
-                    | GuiConstraintDialogKind::OverConstrainedDimension(_)
-            ) {
+            if starts_tool_again(&dialog.kind) {
                 self.restart_sketch_tool(&command, Some(self.kept_sizes()));
             }
             self.show_sketch_tool_panel();
@@ -207,7 +203,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             | GuiConstraintDialogKind::OverConstrainedDimension(_)
             | GuiConstraintDialogKind::DimensionExists(_)
             | GuiConstraintDialogKind::DimensionStaysDriven
-            | GuiConstraintDialogKind::FailedToCreate => false,
+            | GuiConstraintDialogKind::FailedToCreate
+            | GuiConstraintDialogKind::BlockNameUsed => false,
         };
         if !suppressed {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
@@ -337,6 +334,9 @@ pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConst
     if lower.contains("reference or fixed geometry") {
         return Some(GuiConstraintDialogKind::FixedOrReference);
     }
+    if lower.contains("block definition") && lower.contains("expected a unique name") {
+        return Some(GuiConstraintDialogKind::BlockNameUsed);
+    }
     if is_smooth_constraint_failure(&lower) || is_slot_creation_failure(&lower) {
         return Some(GuiConstraintDialogKind::FailedToCreate);
     }
@@ -359,4 +359,13 @@ fn is_smooth_constraint_failure(lower: &str) -> bool {
         || lower.contains("smooth curves ")
         || lower.contains("smooth spline ")
         || lower.contains("failed to create constraint")
+}
+
+/// True for a notice after which the tool starts again with the sizes that the user typed.
+fn starts_tool_again(kind: &GuiConstraintDialogKind) -> bool {
+    use GuiConstraintDialogKind as K;
+    matches!(
+        kind,
+        K::DimensionExists(_) | K::OverConstrainedDimension(_) | K::BlockNameUsed
+    )
 }

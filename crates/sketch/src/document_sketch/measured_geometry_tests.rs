@@ -92,3 +92,16 @@ fn an_empty_block_adds_nothing_and_does_not_stop_measure() {
     sketches.insert_block_instance(SKETCH, empty).unwrap();
     assert_eq!(item(&sketches, [1.0, 0.0]).block_instance(), Some(LOWER));
 }
+
+#[test]
+fn a_selected_block_gives_its_own_curves_and_not_those_of_the_other_block() {
+    let sketches = two_bars();
+    let geometry = sketches.measure_geometry(SKETCH).unwrap();
+    let (all, shown) = geometry.with_blocks(&[UPPER.0]);
+    let ids = shown.into_iter().map(SketchEntityId);
+    let points: Vec<_> = ids
+        .filter_map(|id| all.point(id).ok().map(|point| point.position))
+        .collect();
+    assert_eq!(points.len(), 2, "{points:?}");
+    assert!(points.contains(&[0.0, 2.5]) && points.contains(&[4.0, 2.5]));
+}

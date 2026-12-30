@@ -59,6 +59,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// A new fillet tool gets the last radius of the open sketch, and fillets stay independent.
     /// Each other tool ends the group.
     pub(crate) fn follow_tool_start(&mut self) {
+        self.propose_block_name();
         if !self.fillet_is_active() {
             return self.end_fillet_groups();
         }

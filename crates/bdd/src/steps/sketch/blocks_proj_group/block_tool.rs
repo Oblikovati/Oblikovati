@@ -7,17 +7,26 @@ use crate::{
     steps::{
         expect,
         shell::browser_tree::tree,
+        shell::live_controls::{center, click_menu_row, eventually, nodes},
         sketch::{
             dimensions_group::line_tool,
             pick::{self, Target},
+            shared::active_sketch_index,
+            trace,
         },
     },
     world::BddWorld,
 };
+use oblikovati_api::wire::SketchArgs;
 
+/// The view of a placed block, in centimeters.
+const VIEW_SIZE: f64 = 3.0;
+/// The block is at the left of the middle of this view.
+const VIEW_RIGHT: f64 = 1.0;
 const TITLE: &str = "Create Block";
-/// The sides of the rectangle in the fixtures are its first lines.
-const SIDES: usize = 4;
+/// The sides of the rectangle in the fixtures are its first lines. The right side comes first,
+/// because the candidate cue stays open at the right of a click and would cover that side.
+const SIDES: [usize; 4] = [1, 0, 2, 3];
 /// The circle that a scenario adds in the block, in centimeters.
 pub(super) const INNER_CENTER: [f64; 2] = [0.6, 0.4];
 /// A place on that circle.
@@ -38,9 +47,10 @@ pub(super) fn open(world: &mut BddWorld) {
 /// # Example
 /// `block_tool::pick_sides(world)`
 pub(super) fn pick_sides(world: &mut BddWorld) {
-    for number in 0..SIDES {
+    for (clicked, number) in SIDES.into_iter().enumerate() {
         let side = line_tool::curve(world, number);
         pick::click(world, side);
+        expect::selected(world, clicked as i64 + 1);
     }
 }
 
@@ -105,9 +115,23 @@ pub(super) fn create_from_sides(world: &mut BddWorld) {
 /// # Example
 /// `block_tool::open_definition_properties(world)`
 pub(super) fn open_definition_properties(world: &mut BddWorld) {
-    tree::set_open(world, ["Blocks", "Block1"], true);
-    tree::choose_in_menu(world, "Block1", "Properties");
+    let row = definition_row(world, "Block1");
+    world
+        .right_click_at(row)
+        .expect("right-click the definition");
+    click_menu_row(world, "Properties");
     expect::panel_open(world, &["Geometry Properties"], true);
+}
+
+/// The middle of the row with exactly this name, because the rows of the placed blocks, such as
+/// "Block1:2", start with the name of their definition.
+fn definition_row(world: &BddWorld, name: &str) -> [i16; 2] {
+    let row = eventually("row of the definition", || {
+        let mut all = nodes(world).into_iter();
+        let found = all.find(|it| it.role == "tree item" && it.name == name);
+        found.ok_or_else(|| format!("{name:?}: expected a row with exactly this name"))
+    });
+    center(&row)
 }
 
 /// Choose Edit Block in the browser menu of the first instance of Block1.
@@ -117,6 +141,40 @@ pub(super) fn open_definition_properties(world: &mut BddWorld) {
 pub(super) fn edit_block(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     tree::choose_in_menu(world, "Block1:1", "Edit Block");
+}
+
+/// The block `row` shows each line that the sketch had at the start of the command, at the same
+/// place. The lines are in the definition now, thus the selection color of the block shows them.
+///
+/// # Example
+/// `block_tool::has_start_lines(world, "Block1:1")`
+pub(super) fn has_start_lines(world: &mut BddWorld, row: &str) {
+    let lines = trace::start_lines(world);
+    assert!(
+        !lines.is_empty(),
+        "sketch: expected lines before the block {row:?}"
+    );
+    tree::choose(world, row);
+    for line in lines {
+        let place = pick::Target::At(trace::place_on(line));
+        pick::target_has_selection_color(world, place, true);
+    }
+}
+
+/// Look at the newest placed block. The entities of the sketch do not have its geometry.
+///
+/// # Example
+/// `block_tool::look_at_newest_block(world)`
+pub(super) fn look_at_newest_block(world: &BddWorld) {
+    let args = SketchArgs {
+        sketch_index: active_sketch_index(world),
+    };
+    let client = world.client().expect("wire client");
+    let placed = client.sketch().block_instances(&args);
+    let placed = placed.expect("sketch.blockInstances").instances;
+    let newest = placed.unwrap_or_default().pop().expect("a placed block");
+    let position = newest.position.expect("the position of the block");
+    pick::look_at_area(world, [position[0] + VIEW_RIGHT, position[1]], VIEW_SIZE);
 }
 
 /// Click a center in the rectangle of the block, and a place on the new circle.

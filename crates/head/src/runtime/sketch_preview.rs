@@ -24,6 +24,8 @@ struct PreviewKey {
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
     selected: Vec<u64>,
+    /// The selected placed blocks.
+    blocks: Vec<u64>,
     /// The selected segments of control polygons and handles of splines.
     spline_parts: Vec<(SketchEntityId, usize)>,
     /// The entities of the marks that the user points at or selected.
@@ -86,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the strokes for the cursor again when the cursor, the view, or the tool changed.
     pub(super) fn refresh_sketch_preview(&mut self) {
         self.follow_precise_window();
+        self.show_block_geometry();
         let key = self.preview_key();
         if key == self.frame.sketch_preview.key {
             return;
@@ -113,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: document.map(|document| (document.id(), document.generation())),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
             selected: self.workspace.selected_sketch_entities(),
+            blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
         })

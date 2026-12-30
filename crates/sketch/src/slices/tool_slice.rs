@@ -182,12 +182,7 @@ impl SketchToolSlice {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
         let (method, mut arguments) =
             build_contract_request(self.kind, &recipe, sketch, parameters)?;
-        let index = if self.kind == SketchToolKind::CreateBlock {
-            "sourceSketchIndex"
-        } else {
-            "sketchIndex"
-        };
-        arguments[index] = sketch_index.into();
+        arguments["sketchIndex"] = sketch_index.into();
         Ok((method, arguments))
     }
 }

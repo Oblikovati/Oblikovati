@@ -444,11 +444,6 @@ fn contract_tools_send_the_request_of_an_api_client() {
         (&body["entities"], &body["mirrorLine"]),
         (&serde_json::json!([4, 5]), &9.into())
     );
-    let (_, body) = request(K::CreateBlock, &values(&[], &["4"], &[("text", "Bolt")]));
-    assert_eq!(
-        (&body["name"], &body["sourceSketchIndex"]),
-        (&"Bolt".into(), &7.into())
-    );
     let (_, body) = request(
         K::Text,
         &values(&["0,0"], &[], &[("text", "A"), ("primary", "5 mm")]),

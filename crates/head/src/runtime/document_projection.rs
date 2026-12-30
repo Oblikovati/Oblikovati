@@ -203,6 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         browser.sketches = self.read_sketch_rows(&browser.features, issues);
+        self.read_block_rows(browser);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
@@ -211,6 +212,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let bodies = self.active_body_rows();
         let bodies = bodies.map_err(|issue| issues.push(issue)).ok();
         browser_rows::sort_bodies(browser, bodies.unwrap_or_default());
+        self.read_part_extras(browser, issues);
+    }
+
+    /// The rows of a part that are not sketches, features or bodies.
+    fn read_part_extras(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         browser.scans = self.scan_rows(issues);
         browser.layers = self.layer_rows();
         self.read_part_assets(browser, issues);
@@ -222,7 +228,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.features.extend(study_rows);
     }
 
-    /// The 2D sketches of a part or of an assembly, with placed block-instance child rows.
+    /// The 2D sketches of a part or of an assembly.
     fn read_sketch_rows(
         &mut self,
         features: &[GuiBrowserFeature],
@@ -232,31 +238,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketches = sketches.and_then(|r| r.sketches).unwrap_or_default();
         let identity = |info: SketchInfo| {
             let id = DocumentSketchId(self.workspace.sketch_at_wire_index(info.index)?);
-            Some((id, info, self.block_rows_for_sketch(id)))
+            Some((id, info))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
         let mut rows = browser_rows::sketches(sketches, features);
         self.mark_hidden_dimensions(&mut rows);
         rows
-    }
-
-    fn block_rows_for_sketch(
-        &self,
-        id: DocumentSketchId,
-    ) -> Vec<browser_rows::BlockInstanceChildEntry> {
-        let Some(placed) = self
-            .workspace
-            .active_document()
-            .and_then(|doc| doc.as_part())
-            .and_then(|part| part.document().sketches().get(id).ok())
-        else {
-            return Vec::new();
-        };
-        let items = placed
-            .block_instances()
-            .iter()
-            .map(|inst| (inst.id().0, inst.definition(), inst.ordinal()));
-        browser_rows::block_instance_entries(id, items)
     }
 
     /// The bodies of the active part, in the order of `body.list`.
@@ -324,10 +311,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Copy the projection into the state of this frame.
     pub(super) fn apply_document_projection(&self, commands: &mut GuiCommandState) {
         let projection = &self.frame.projection;
-        commands.browser = projection.browser.clone();
-        if let Some(browser) = commands.browser.as_mut() {
-            self.apply_body_measurement(browser);
-        }
+        commands.browser = self.browser_of_frame();
         commands.document_units = projection.units.clone();
         commands.parameters = projection.parameters.clone();
         commands.document_properties = projection.properties.clone();
@@ -341,6 +325,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(history) = &projection.history {
             apply_history(commands, history);
         }
+    }
+
+    /// The browser rows, with the measured bodies and the selection of this frame.
+    fn browser_of_frame(&self) -> Option<GuiModelBrowser> {
+        let mut browser = self.frame.projection.browser.clone()?;
+        self.apply_body_measurement(&mut browser);
+        browser.selected_block_instances = self.selected_block_rows();
+        Some(browser)
     }
 
     pub(super) fn is_active_part(&self) -> bool {

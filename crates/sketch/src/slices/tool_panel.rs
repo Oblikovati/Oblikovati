@@ -3,6 +3,7 @@
 
 use super::{
     SketchToolKind,
+    block_stage::{finish_block_panel, pick_switches},
     fillet_memory::{OWN_RADIUS, has_own_radius},
     tool_fields::{ToolField, picks_for},
     tool_meta::meta_for,
@@ -26,6 +27,7 @@ pub(crate) fn build_tool_panel(recipe: &SketchToolRecipe) -> PropertyPanelSpec {
         spec.disabled_fields.insert("self_symmetric".into());
     }
     finish_staged_panel(recipe, &mut spec);
+    finish_block_panel(recipe, &mut spec);
     spec
 }
 
@@ -68,20 +70,27 @@ pub(crate) fn panel_has_control(spec: &PropertyPanelSpec, field_id: &str) -> boo
 fn controls_for(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
     let mut controls = Vec::new();
     controls.extend(selector(recipe));
+    if recipe.kind == SketchToolKind::CreateBlock {
+        controls.extend(pick_switches(recipe));
+    }
     controls.extend(step_fields(recipe).map(|field| {
         let value = display_field_value(recipe, field);
         field_control(field, value)
     }));
     append_tool_toggles(recipe, &mut controls);
     if recipe.kind == SketchToolKind::Text {
-        let enabled = !recipe.text("text").trim().is_empty();
-        controls.push(PanelControlSpec::Button {
-            id: "update".into(),
-            label: "Update".into(),
-            enabled,
-        });
+        controls.push(update_button(recipe));
     }
     controls
+}
+
+/// Update shows the text in the sketch, thus it needs a text.
+fn update_button(recipe: &SketchToolRecipe) -> PanelControlSpec {
+    PanelControlSpec::Button {
+        id: "update".into(),
+        label: "Update".into(),
+        enabled: !recipe.text("text").trim().is_empty(),
+    }
 }
 
 fn display_field_value(recipe: &SketchToolRecipe, field: &ToolField) -> String {
@@ -120,9 +129,13 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
 fn selector(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
     let min_count = picks_for(recipe.kind).entities;
     let optional = recipe.kind == SketchToolKind::Centerline;
+    let label = match recipe.kind {
+        SketchToolKind::CreateBlock => "Geometry",
+        _ => "Selection",
+    };
     (min_count > 0 || optional).then(|| PanelControlSpec::Selector {
         id: "entities".into(),
-        label: "Selection".into(),
+        label: label.into(),
         kind: SelectorKind::SketchEntity,
         min_count,
         max_count: None,

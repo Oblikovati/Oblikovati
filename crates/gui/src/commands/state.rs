@@ -177,6 +177,8 @@ pub struct GuiCommandState {
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The sketch tools change the geometry of a block, until the user finishes it.
+    pub edits_sketch_block: bool,
     /// The types of relation marks that the open Constraint Visibility dialog changes.
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The applied look of the curvature combs, while the Curvature Settings window is open.

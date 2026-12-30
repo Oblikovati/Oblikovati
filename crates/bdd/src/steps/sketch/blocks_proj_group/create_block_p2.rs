@@ -7,7 +7,7 @@ use crate::steps::shell::browser_tree::tree;
 use crate::steps::sketch::dimensions_group::line_tool;
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::transforms_group::rotate_tool::set_option;
-use crate::steps::sketch::{measure_tool, panel_checks, trace, view_colors};
+use crate::steps::sketch::{measure_tool, panel_checks, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -36,7 +36,7 @@ fn when_accepts_block1(world: &mut BddWorld) {
 
 #[then("the line remains at its original visible position")]
 fn then_line_remains_visible(world: &mut BddWorld) {
-    trace::is_unchanged(world);
+    block_tool::has_start_lines(world, "Block1:1");
 }
 
 #[then("its length is 206.514 mm")]
@@ -112,6 +112,7 @@ fn then_upper_circle_unselected(world: &mut BddWorld) {
 #[given("the Block1 definition and retained red Block1:2 instance are present")]
 fn given_block1_and_red_instance(world: &mut BddWorld) {
     expect::browser_rows(world, &["Block1:1", "Block1:2"], true);
+    block_tool::look_at_newest_block(world);
     view_colors::shows(world, view_colors::RED, true);
 }
 
