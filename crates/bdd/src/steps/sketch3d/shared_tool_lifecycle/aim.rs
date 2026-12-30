@@ -36,8 +36,14 @@ const SIGHT: f64 = 25.0;
 const MENU_PART: f64 = 0.85;
 /// Places on the first half of an arc, for a color check: the menu covers the other half.
 const ARC_PARTS: [f64; 6] = [0.1, 0.25, 0.4, 0.55, 0.7, 0.85];
+/// The direction of a click on a planar circle, in degrees, away from the axes.
+const CIRCLE_CLICK: f64 = 217.0;
+/// Directions around a planar circle for a color check, away from the axes. The menu covers some.
+const CIRCLE_ANGLES: [f64; 8] = [20.0, 65.0, 110.0, 155.0, 200.0, 245.0, 290.0, 335.0];
 /// The text of the dimension of the planar rectangle.
 const PLANAR_LENGTH: &str = "40";
+/// The place in the scenario state that tells whether the clicked dimension is the planar one.
+const CLICKED_LENGTH: &str = "clicked_length_is_planar";
 
 /// An item that a scenario points at.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,6 +67,8 @@ pub(super) enum Aim {
     Mark(usize),
     /// A place in the visible 2D sketch, in centimeters.
     Planar([f64; 2]),
+    /// The circle around the origin of the visible 2D sketch, with its radius in centimeters.
+    PlanarCircle(f64),
     PlanarLength,
     Empty,
 }
@@ -73,6 +81,22 @@ pub(super) fn click(world: &mut BddWorld, aim: Aim) {
     let at = place(world, aim);
     let clicked = world.click_at(at);
     clicked.unwrap_or_else(|cause| panic!("click {aim:?} at {at:?}: {cause}"));
+    if [Aim::Length, Aim::PlanarLength].contains(&aim) {
+        let is_planar = aim == Aim::PlanarLength;
+        let state = &mut world.sketch.kv;
+        state.insert(CLICKED_LENGTH.into(), is_planar.to_string());
+    }
+}
+
+/// The dimension that the user clicked last. A scenario calls it "the dimension".
+///
+/// # Example
+/// `aim::clicked_length(world)`
+pub(super) fn clicked_length(world: &BddWorld) -> Aim {
+    match world.sketch.kv.get(CLICKED_LENGTH).map(String::as_str) {
+        Some("true") => Aim::PlanarLength,
+        _ => Aim::Length,
+    }
 }
 
 /// Click `aim` with the right button.
@@ -141,6 +165,10 @@ pub(super) fn is_green(world: &mut BddWorld, aim: Aim) {
     if aim == Aim::Arc {
         let [start, middle, _] = arc_marks(world);
         let places = ARC_PARTS.map(|part| on_arc(world, [start, middle], part));
+        return body::curve_is_green(world, &places);
+    }
+    if let Aim::PlanarCircle(radius) = aim {
+        let places = CIRCLE_ANGLES.map(|angle| on_circle(radius, angle));
         return body::curve_is_green(world, &places);
     }
     let at = place(world, aim);
@@ -325,9 +353,16 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
         Aim::LengthExtension => length_dimension::on_extension(world, measured(world)),
         Aim::Mark(index) => marks::place(world, index),
         Aim::Planar([x, y]) => pixel_of(world, [x, y, 0.0]),
+        Aim::PlanarCircle(radius) => pixel_of(world, on_circle(radius, CIRCLE_CLICK)),
         Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
         Aim::Empty => viewport_offset(world, EMPTY[0], EMPTY[1]),
     }
+}
+
+/// A place on a circle around the origin of the XY plane, `angle` degrees from the X axis.
+fn on_circle(radius: f64, angle: f64) -> Space {
+    let (sine, cosine) = angle.to_radians().sin_cos();
+    [radius * cosine, radius * sine, 0.0]
 }
 
 /// The start, the middle, and the end of the first arc.
@@ -385,7 +420,13 @@ fn measured(world: &BddWorld) -> [[i16; 2]; 2] {
 
 #[cfg(test)]
 mod tests {
-    use super::{FAR_EYE, NEAR_EYE, arc_place, is_same};
+    use super::{FAR_EYE, NEAR_EYE, arc_place, is_same, on_circle};
+
+    #[test]
+    fn a_direction_on_the_circle_starts_at_the_x_axis() {
+        assert!(is_same(on_circle(2.0, 0.0), [2.0, 0.0, 0.0]));
+        assert!(is_same(on_circle(2.0, 90.0), [0.0, 2.0, 0.0]));
+    }
 
     #[test]
     fn a_place_on_the_arc_has_the_radius_of_the_arc() {

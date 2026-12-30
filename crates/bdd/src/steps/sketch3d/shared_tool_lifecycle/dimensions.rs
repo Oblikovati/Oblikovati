@@ -184,7 +184,8 @@ fn then_sketch_geometry_and_dims_present_2(world: &mut BddWorld) {
 
 fn length_is_selected(world: &mut BddWorld) {
     if world.is_sketch3d() {
-        return aim::is_selected(world, Aim::Length);
+        let clicked = aim::clicked_length(world);
+        return aim::is_selected(world, clicked);
     }
     expect::selected(world, 1);
 }

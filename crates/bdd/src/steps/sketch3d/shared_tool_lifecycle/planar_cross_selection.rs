@@ -16,8 +16,7 @@ use oblikovati_api::wire::{AddDimensionArgs, Sketch3DArgs, SketchArgs};
 /// The middle of the edge that has the dimension.
 const PLANAR_EDGE: Aim = Aim::Planar([0.0, -2.0]);
 const PLANAR_CENTER: Aim = Aim::Planar([0.0, 0.0]);
-/// A place on the circle with a radius of 2 cm, away from the axes.
-const PLANAR_CIRCLE: Aim = Aim::Planar([-1.6, -1.2]);
+const PLANAR_CIRCLE: Aim = Aim::PlanarCircle(2.0);
 
 #[given("the user creates a 2D sketch containing a rectangle and finishes it")]
 fn given_2d_rect_finished(world: &mut BddWorld) {
