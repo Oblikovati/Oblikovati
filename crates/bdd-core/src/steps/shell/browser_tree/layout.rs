@@ -15,6 +15,19 @@ pub fn window(world: &BddWorld) -> Place {
     world.window_bounds().expect("main window")
 }
 
+/// The user changes the place, the width, or the panels of a dock. The application keeps that
+/// layout, thus the next scenario must get a new window and not this one (#4429).
+///
+/// # Example
+/// ```
+/// let mut world = oblikovati_bdd_core::BddWorld::new();
+/// oblikovati_bdd_core::steps::shell::browser_tree::layout::change_layout(&mut world);
+/// assert!(world.shell.isolated_profile);
+/// ```
+pub fn change_layout(world: &mut BddWorld) {
+    world.shell.isolated_profile = true;
+}
+
 /// The strip of the document tabs starts with Home, at the left side of the view.
 pub fn home_tab(world: &BddWorld) -> Place {
     place(&await_control(world, "tab", "Home"))
