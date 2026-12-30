@@ -4,10 +4,36 @@
 //! (Milestone M49, #4248, #4251, #4261).
 
 use super::{
-    PrimarySurfaceError,
+    NurbsSurfacePatch, PrimarySurfaceError,
     basis::{compress_knots, elevate_degree_4d, insert_knot_4d, validate_clamped_knots},
 };
 use crate::surfacing::curves::NurbsCurve3D;
+
+impl NurbsSurfacePatch {
+    /// The same shape with the parameter range from 0 to 1 in both directions.
+    ///
+    /// Example: `let unit = patch.normalized_domain()?;`
+    pub fn normalized_domain(&self) -> Result<Self, String> {
+        let unit = |knots: &[f64], (start, end): (f64, f64)| {
+            let scaled = knots.iter().map(|knot| (knot - start) / (end - start));
+            scaled.collect::<Vec<f64>>()
+        };
+        let (u_knots, v_knots) = (
+            unit(&self.u_knots, self.u_domain()),
+            unit(&self.v_knots, self.v_domain()),
+        );
+        let (grid, weights) = (self.cv_grid.clone(), self.weights.clone());
+        let made = Self::new(
+            self.u_degree,
+            self.v_degree,
+            u_knots,
+            v_knots,
+            grid,
+            weights,
+        );
+        made.map_err(|cause| cause.to_string())
+    }
+}
 
 impl NurbsCurve3D {
     /// Construct a degree-1 straight line segment curve on `[0.0, 1.0]`.

@@ -100,7 +100,8 @@ impl SurfacingFeatureDefinition {
 
     /// The reference to the body that the first body of this feature replaces.
     pub(crate) fn replaced_source(&self) -> Option<&SurfacingGeometryRef> {
-        if self.recipe.keeps_source || !self.operation().is_in_place_edit() {
+        let is_edit = self.recipe.detach.is_some() || self.operation().is_in_place_edit();
+        if self.recipe.keeps_source || !is_edit {
             return None;
         }
         self.in_place_target_ref()
@@ -160,11 +161,23 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
         let part = snapshot.to_part_eval_snapshot();
+        match self.recipe.detach {
+            Some(detach) => Ok(self.detached_pieces(detach, &part, self_id)?.remove(0)),
+            None => self.refreshed_operation(&part, self_id),
+        }
+    }
+
+    /// The stored operation with its inputs and parameters read again.
+    fn refreshed_operation(
+        &self,
+        part: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<SurfacingOperation, String> {
         let mut op = self.recipe.operation.clone();
         let refs = &self.recipe.input_refs;
-        if has_geometry_refs(refs) || self.has_curve_points() {
+        if refs.has_geometry() || self.has_curve_points() {
             let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
-            let ctx = ResolveCtx::new(refs, &part, self_id, curve_edit_recipe);
+            let ctx = ResolveCtx::new(refs, part, self_id, curve_edit_recipe);
             refresh_geometry_inputs(&mut op, &ctx)?;
         }
         if !refs.parameter_expressions.is_empty() {
@@ -172,10 +185,6 @@ impl SurfacingFeatureDefinition {
         }
         Ok(op)
     }
-}
-
-fn has_geometry_refs(refs: &SurfacingInputRefs) -> bool {
-    !refs.sketch_curve_refs.is_empty() || !refs.body_refs.is_empty() || !refs.face_refs.is_empty()
 }
 
 pub(super) struct ResolveCtx<'a> {

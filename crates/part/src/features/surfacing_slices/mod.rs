@@ -11,6 +11,7 @@ mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
+pub(crate) mod detach;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;
@@ -170,6 +171,7 @@ fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
+        (detach::KIND_DETACH, Kind::Detach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),

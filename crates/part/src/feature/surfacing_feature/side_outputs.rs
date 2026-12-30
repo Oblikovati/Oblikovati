@@ -2,7 +2,7 @@
 //! The bodies that a surfacing feature makes besides its first body (#4405).
 //!
 //! A curve fillet with a trim makes the arc, and it also replaces the two curves with their trimmed
-//! parts. Each such body has a role. The role, not a position in a list, gives the reference key,
+//! parts. A detach makes a body from each piece of its source. Each such body has a role. The role, not a position in a list, gives the reference key,
 //! thus a body keeps its key when another body of the feature goes away.
 use super::{
     CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef,
@@ -23,31 +23,35 @@ pub enum OutputRole {
     TrimmedFirst,
     /// The second source without the part that the feature cut off.
     TrimmedSecond,
+    /// The part of a divided source after the place of the division.
+    DetachedEnd,
 }
 
 impl OutputRole {
-    const ALL: [Self; 2] = [Self::TrimmedFirst, Self::TrimmedSecond];
+    const TRIMMED: [Self; 2] = [Self::TrimmedFirst, Self::TrimmedSecond];
+    const DETACHED: [Self; 1] = [Self::DetachedEnd];
 
     /// The name of the role in reference keys. Saved files contain it, thus it must not change.
     pub(crate) const fn tag(self) -> &'static str {
         match self {
             Self::TrimmedFirst => "trimmed-first-source",
             Self::TrimmedSecond => "trimmed-second-source",
+            Self::DetachedEnd => "detached-end",
         }
     }
 
     /// The number of the body in its feature. The first body has the number 0.
     pub(crate) const fn output(self) -> u32 {
         match self {
-            Self::TrimmedFirst => 1,
+            Self::TrimmedFirst | Self::DetachedEnd => 1,
             Self::TrimmedSecond => 2,
         }
     }
 
-    /// The position of the source curve that this body replaces.
+    /// The position of the source that this body replaces.
     const fn source(self) -> usize {
         match self {
-            Self::TrimmedFirst => 0,
+            Self::TrimmedFirst | Self::DetachedEnd => 0,
             Self::TrimmedSecond => 1,
         }
     }
@@ -64,7 +68,8 @@ impl OutputRole {
             let length = u16::try_from(tag.len()).unwrap_or(u16::MAX).to_le_bytes();
             names.starts_with(&length) && names[length.len()..].starts_with(tag)
         };
-        Self::ALL.into_iter().find(is_named)
+        let mut all = Self::TRIMMED.into_iter().chain(Self::DETACHED);
+        all.find(is_named)
     }
 
     /// The role of the body that a reference names.
@@ -88,9 +93,11 @@ pub struct SideOutput {
 
 impl SurfacingFeatureDefinition {
     /// The roles of the bodies that this feature makes besides its first body.
+    /// A detach of a closed source has only its first body, which only the source can tell.
     pub(crate) fn side_roles(&self) -> &'static [OutputRole] {
         match self.curve_edit_recipe() {
-            Some(CurveEditRecipe::Fillet { trim: true, .. }) => &OutputRole::ALL,
+            _ if self.detach().is_some() => &OutputRole::DETACHED,
+            Some(CurveEditRecipe::Fillet { trim: true, .. }) => &OutputRole::TRIMMED,
             _ => &[],
         }
     }
@@ -107,8 +114,11 @@ impl SurfacingFeatureDefinition {
         sources.any(|source| OutputRole::of_reference(source).is_some())
     }
 
-    /// The reference to the body that the output replaces.
+    /// The reference to the body that the output replaces. A kept source gives none.
     pub(crate) fn replaced_by(&self, role: OutputRole) -> Option<&SurfacingGeometryRef> {
+        if self.detach().is_some() {
+            return self.replaced_source();
+        }
         self.input_refs().sketch_curve_refs.get(role.source())
     }
 
@@ -129,6 +139,13 @@ impl SurfacingFeatureDefinition {
         snapshot: &DocumentSnapshot,
         self_id: Option<FeatureId>,
     ) -> Result<Vec<SideOutput>, String> {
+        if let Some(detach) = self.detach() {
+            let pieces = self.detached_pieces(detach, snapshot, self_id)?;
+            let sides = pieces.into_iter().skip(1).zip(self.side_roles());
+            return Ok(sides
+                .map(|(operation, &role)| SideOutput { role, operation })
+                .collect());
+        }
         let make = |role: &OutputRole| self.side_output(*role, snapshot, self_id);
         self.side_roles().iter().map(make).collect()
     }
@@ -140,6 +157,11 @@ impl SurfacingFeatureDefinition {
         snapshot: &DocumentSnapshot,
         self_id: Option<FeatureId>,
     ) -> Result<SideOutput, String> {
+        if self.detach().is_some() {
+            let mut made = self.side_outputs(snapshot, self_id)?.into_iter();
+            let found = made.find(|side| side.role == role);
+            return found.ok_or_else(|| format!("{role:?}: the closed source has only one piece"));
+        }
         let operation = SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::CurveFillet,
             curve: self.trimmed_source(role, snapshot, self_id)?,
@@ -161,6 +183,7 @@ impl SurfacingFeatureDefinition {
         let trimmed = match role {
             OutputRole::TrimmedFirst => made.trimmed_a,
             OutputRole::TrimmedSecond => made.trimmed_b,
+            OutputRole::DetachedEnd => None,
         };
         trimmed.ok_or_else(|| format!("{role:?}: the fillet gave no trimmed curve, expected one"))
     }

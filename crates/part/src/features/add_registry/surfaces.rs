@@ -4,8 +4,8 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        curve_edit, curve_fillet, curve_surface, freeform_face, freeform_round, keypoint_curve,
-        planarize, subdiv_revolve, surface_primitive, surface_repair,
+        curve_edit, curve_fillet, curve_surface, detach, freeform_face, freeform_round,
+        keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -229,6 +229,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a round between two curves, and trim both curves if you want.",
         &curve_fillet::CURVE_FILLET_ARGS,
         curve_fillet::add_curve_fillet,
+    ),
+    kind(
+        detach::KIND_DETACH,
+        "Divide a curve or a surface at one parameter into two bodies.",
+        &detach::DETACH_ARGS,
+        detach::add_detach,
     ),
     kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,

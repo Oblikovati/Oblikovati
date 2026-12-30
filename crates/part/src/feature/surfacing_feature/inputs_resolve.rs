@@ -134,8 +134,9 @@ fn resolve_surfacing_chain_face(
     let resolved = surface_inputs(snapshot, end)?;
     let eval_opts = resolved.eval_options();
     if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
-        validate_single_patch_ref_key(name, target.reference_key, owners)?;
-        return Ok((patch, None));
+        let tag = end.role.map(OutputRole::tag);
+        validate_single_patch_ref_key((name, tag), target.reference_key, owners)?;
+        return Ok((with_unit_domain(patch, end.definition)?, None));
     }
     let body = resolved
         .operation
@@ -148,15 +149,55 @@ fn surface_inputs(
     end: &ChainEnd<'_>,
 ) -> Result<super::ResolvedSurfacingFeature, String> {
     if let Some(role) = end.role {
-        let name = end.record.name();
-        return Err(format!(
-            "{name:?}: body {role:?} is a curve, expected a surface"
-        ));
+        return side_surface(snapshot, end, role);
     }
     let resolved = end
         .definition
         .resolve_full_with_snapshot(snapshot, Some(end.record.id()));
     Ok(resolved.unwrap_or_else(|_| end.definition.resolve()))
+}
+
+/// An additional body as the input of one surface.
+fn side_surface(
+    snapshot: &DocumentSnapshot,
+    end: &ChainEnd<'_>,
+    role: OutputRole,
+) -> Result<super::ResolvedSurfacingFeature, String> {
+    let made_by = Some(end.record.id());
+    let side = end.definition.side_output(role, snapshot, made_by)?;
+    refuse_curve(&side.operation, end.record.name(), role)?;
+    Ok(super::ResolvedSurfacingFeature {
+        operation: side.operation,
+        mesh_options: None,
+        boundary_options: None,
+        sides: Vec::new(),
+        role: Some(role),
+    })
+}
+
+fn refuse_curve(
+    made: &super::SurfacingOperation,
+    name: &str,
+    role: OutputRole,
+) -> Result<(), String> {
+    match made {
+        super::SurfacingOperation::Curve3D { .. } => Err(format!(
+            "{name:?}: body {role:?} is a curve, expected a surface"
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The surfacing operations read their inputs from 0 to 1. A piece of a divided surface keeps its
+/// part of the parameter range in its own body, thus a reader gets it with the range from 0 to 1.
+fn with_unit_domain(
+    patch: NurbsSurfacePatch,
+    made_by: &super::SurfacingFeatureDefinition,
+) -> Result<NurbsSurfacePatch, String> {
+    match made_by.detach() {
+        Some(_) => patch.normalized_domain(),
+        None => Ok(patch),
+    }
 }
 
 fn extract_body_face_patch(

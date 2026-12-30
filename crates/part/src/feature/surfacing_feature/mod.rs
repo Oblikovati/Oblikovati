@@ -8,6 +8,7 @@ mod cage_revolve;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod definition;
+mod detach;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
@@ -50,6 +51,7 @@ pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
+pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
 pub(crate) use freeform_grid::grid_cage;
 pub use freeform_promote::freeform_to_subd_cage;
@@ -71,7 +73,7 @@ pub(crate) use network::join_profile;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
-pub(crate) use resolve_offset::offset_operation;
+pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::sketch2d_curves;
 

@@ -184,6 +184,12 @@ pub struct SurfacingInputRefs {
 }
 
 impl SurfacingInputRefs {
+    /// True when the feature reads a curve, a body, or a face.
+    pub(super) fn has_geometry(&self) -> bool {
+        let lists = [&self.sketch_curve_refs, &self.body_refs, &self.face_refs];
+        lists.iter().any(|list| !list.is_empty())
+    }
+
     /// Return `true` when no document geometry or parameter references are attached.
     pub fn is_empty(&self) -> bool {
         self.sketch_curve_refs.is_empty()

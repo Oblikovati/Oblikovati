@@ -3,8 +3,8 @@
 //! first-class `Surfacing` part features (#4251, #4258, #4261).
 
 use super::{
-    CurveEditRecipe, MeshFeatureOptions, OutputRole, SideOutput, SquareBoundaryOptions,
-    SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
+    CurveEditRecipe, DetachRecipe, MeshFeatureOptions, OutputRole, SideOutput,
+    SquareBoundaryOptions, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -29,6 +29,9 @@ pub struct SurfacingFeatureRecipe {
     /// The source of an edit stays in the part, and the result is a new body.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub keeps_source: bool,
+    /// The feature divides its source here, and makes a body from each piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detach: Option<DetachRecipe>,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -187,6 +190,7 @@ impl SurfacingFeatureDefinition {
             boundary_options: eval_options.boundary_options.filter(|b| !b.is_empty()),
             tool: String::new(),
             keeps_source: false,
+            detach: None,
         }
     }
 

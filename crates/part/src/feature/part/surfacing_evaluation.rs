@@ -89,7 +89,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let mut inputs = Vec::new();
         for (role, input) in resolved.take_sides() {
             let target = self.side_target(backend, edit, role)?;
-            inputs.push((role.output(), Some(target), input));
+            inputs.push((role.output(), target, input));
         }
         inputs.insert(0, (0, first, resolved));
         let make = |(output, replaces, input)| {
@@ -100,18 +100,22 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         self.commit_outputs(edit.1, outputs?)
     }
 
-    /// The body whose place an additional output takes.
+    /// The body whose place an additional output takes. When the feature keeps its source, the
+    /// output is a new body.
     fn side_target(
         &self,
         backend: &PartKernelEvaluator<'_>,
         edit: SurfacingEdit<'_>,
         role: OutputRole,
-    ) -> Result<BodySlot, SurfacingFailure> {
+    ) -> Result<Option<BodySlot>, SurfacingFailure> {
         let source = edit.2.replaced_by(role);
+        if source.is_none() && edit.2.detach().is_some() {
+            return Ok(None);
+        }
         let slot = source.and_then(|source| self.replaced_slot(backend, edit, source));
-        slot.ok_or_else(|| {
+        slot.map(Some).ok_or_else(|| {
             PartFeatureFailure::BodyReference(format!(
-                "{role:?} replaces {source:?}: expected one live curve of a surface tool"
+                "{role:?} replaces {source:?}: expected one live body of a surface tool"
             ))
         })
     }

@@ -28,7 +28,6 @@ fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
 }
 
 #[then("the curve becomes longer and its shape is scaled smoothly along its length")]
-#[then("one open curve with the same shape results")]
 #[then("a new free 3D curve coincides with the isoparm")]
 #[then("the new free curve is the circle, not the natural boundary")]
 #[then("a smooth NURBS curve that follows the stroke is created")]
@@ -39,7 +38,6 @@ fn then_curve_edit_b_valid(_world: &mut BddWorld) {
     );
 }
 
-#[given("a single untrimmed patch")]
 #[given("a surface with an isoparm selected")]
 fn given_single_untrimmed_patch(world: &mut BddWorld) {
     ensure_surface_patch(world, "PatchEditB");
