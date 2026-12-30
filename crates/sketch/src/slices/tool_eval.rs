@@ -236,6 +236,7 @@ const NON_DRAW_TOOLS: &[SketchToolKind] = &[
     SketchToolKind::TangentCircle,
     SketchToolKind::Construction,
     SketchToolKind::Format,
+    SketchToolKind::CloseLoop,
     SketchToolKind::Doctor,
     SketchToolKind::CreateBlock,
     SketchToolKind::CircularPattern,

@@ -93,6 +93,23 @@ impl SketchOverlaySampler for SketchClickStrokes {
 }
 
 impl SketchClickStrokes {
+    /// No strokes in this plane.
+    pub(super) fn empty(plane: SketchRenderPlane) -> Self {
+        Self {
+            plane,
+            result: None,
+            skipped: Vec::new(),
+            fill: Vec::new(),
+            markers: Vec::new(),
+            used: Default::default(),
+            hovered: Vec::new(),
+            hovered_axis: None,
+            selected: Vec::new(),
+            lines: Vec::new(),
+            handle_ends: Vec::new(),
+        }
+    }
+
     fn append_marks(&self, batch: &mut SketchRenderBatch, palette: &SketchOverlayPalette) {
         let markers = self.markers.iter().map(|at| self.base_marker(*at));
         batch.items.extend(markers);

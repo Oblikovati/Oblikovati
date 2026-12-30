@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the 2D sketch menu for the selected points and curves (#4430).
 
+use super::close_loop::CLOSE_LOOP;
 use crate::runtime::{
     DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
 };
@@ -166,7 +167,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn close_loop_row(&self) -> Option<GuiViewportMenuRow> {
         self.workspace
             .selected_curves_can_close_loop()
-            .then(|| row("Close Loop", GuiShellAction::Command("Sketch.CloseLoop")))
+            .then(|| row("Close Loop", GuiShellAction::Command(CLOSE_LOOP)))
     }
 
     /// Projected curves offer Break Link and Replace Reference in their context menu.
@@ -193,18 +194,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PROJECT_CUT_EDGES => self.project_cut_edges().map(|()| true),
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
-            "Sketch.CloseLoop" => self.start_close_loop().map(|()| true),
+            CLOSE_LOOP => self.ask_close_loop().map(|()| true),
             _ => Ok(false),
         }
-    }
-
-    fn start_close_loop(&mut self) -> Result<(), String> {
-        if !self.workspace.selected_curves_can_close_loop() {
-            return Err("Close Loop: select an open sketch curve first".into());
-        }
-        let _ = self.try_start_repl_tool("Sketch.Line");
-        self.status_message = "Select curves to close the loop".into();
-        Ok(())
     }
 
     fn break_selected_projection_links(&mut self) -> Result<(), String> {

@@ -97,6 +97,7 @@ const fn prompt_name(prompt: ApplicationPrompt) -> &'static str {
         ApplicationPrompt::SuppressComponent => "Suppress a component",
         ApplicationPrompt::UpdateCenterOfGravity => "Update the center of gravity",
         ApplicationPrompt::OutdatedComponent => "Component that needs an update",
+        ApplicationPrompt::CloseLoop => "Instructions of Close Loop",
     }
 }
 

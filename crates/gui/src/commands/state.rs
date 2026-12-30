@@ -128,6 +128,8 @@ pub struct GuiCommandState {
     pub simplify_needs_file: bool,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// The instructions of Close Loop wait for an answer.
+    pub close_loop_notice: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
     /// The Place Component window is open.
@@ -190,6 +192,8 @@ pub struct GuiCommandState {
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The applied look of the curvature combs, while the Curvature Settings window is open.
     pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
+    /// The accepted tension of the selected spline, while the Spline Tension window is open.
+    pub spline_tension: Option<u8>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,

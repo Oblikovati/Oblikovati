@@ -125,6 +125,7 @@ mod offset_place;
 mod plane;
 pub use plane::{normalize_direction, point_difference};
 pub use recipe_compare::same_components;
+mod loose_corner;
 mod recipe;
 mod recipe_compare;
 mod residual;

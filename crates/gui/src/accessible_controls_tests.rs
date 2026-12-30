@@ -185,8 +185,9 @@ const RAW_FIELDS: [&str; 5] = [
     ".slider(",
     "begin_combo(",
 ];
-const TOLD_FIELD: [&str; 4] = [
+const TOLD_FIELD: [&str; 5] = [
     "tell_field(",
+    "tell_slider(",
     "record_input(",
     "record_field(",
     "record_last_value(",
@@ -277,6 +278,8 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
             .choose(&mut 1, &["Numeric", "Text"]);
         ui.input_text("##name", &mut "Width".to_owned()).build();
         ui.tell_field("Name", "Width");
+        ui.slider_config("##height", 0, 100).build(&mut 40);
+        ui.tell_slider("Height", "40");
     });
     let shown = |it: &GuiAccessibleWidget| (it.role, it.label.clone(), it.value.clone());
     let expected = [
@@ -285,6 +288,7 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
         (Role::Button, "Clear search", None),
         (Role::ListItem, "Kind", Some("Text")),
         (Role::TextInput, "Name", Some("Width")),
+        (Role::Slider, "Height", Some("40")),
     ];
     let expected = expected.map(|(role, name, value)| (role, name.into(), value.map(String::from)));
     assert_eq!(widgets.iter().map(shown).collect::<Vec<_>>(), expected);

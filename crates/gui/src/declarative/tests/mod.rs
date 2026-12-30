@@ -13,6 +13,7 @@ mod browser_layers_tests;
 mod browser_representations_tests;
 mod browser_rows_tests;
 mod chrome_tests;
+mod close_loop_notice_tests;
 mod command_help_tests;
 mod component_copies_tests;
 mod component_menu_tests;

@@ -66,6 +66,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "modal:title",
     ),
     (
+        "declarative/operation_dialogs/close_loop_notice.rs",
+        "modal:TITLE",
+    ),
+    (
         "declarative/operation_dialogs/suppression_notice.rs",
         "modal:TITLE",
     ),
@@ -102,6 +106,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // Curvature Settings, the question of Simplify, and the name of a new style need an answer.
     (
         "declarative/operation_dialogs/curvature_settings.rs",
+        "modal:TITLE",
+    ),
+    (
+        "declarative/operation_dialogs/spline_tension.rs",
         "modal:TITLE",
     ),
     (
