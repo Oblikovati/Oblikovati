@@ -54,7 +54,14 @@ impl DesignProject {
         self.design_data.as_deref()
     }
 
-    pub(crate) fn set_design_data(&mut self, folder: impl Into<PathBuf>) {
+    /// Set the folder with the design data of the project, such as its materials and appearances.
+    ///
+    /// ```
+    /// let mut project = oblikovati_workspace::DesignProject::new("Gears", "/work");
+    /// project.set_design_data("/work/design");
+    /// assert_eq!(project.design_data(), Some(std::path::Path::new("/work/design")));
+    /// ```
+    pub fn set_design_data(&mut self, folder: impl Into<PathBuf>) {
         self.design_data = Some(folder.into());
     }
 

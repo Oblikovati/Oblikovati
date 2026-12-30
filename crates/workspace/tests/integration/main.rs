@@ -76,6 +76,7 @@ mod part_live_effects_4423;
 mod part_mass_aggregation;
 mod part_wave5_wire;
 mod pattern_mirror_sources_4367;
+mod project_file_saves;
 mod project_templates;
 mod read_methods_history_host;
 mod reference_layer_picks_4430;
