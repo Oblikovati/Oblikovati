@@ -182,7 +182,7 @@ impl FrameStage<'_> {
         }
         let (ui, request, actions) = (self.ui, self.request, &mut self.actions);
         crate::declarative::select_other::draw(ui, &request.commands, front, actions);
-        crate::declarative::sketch_pick_cue::draw(ui, request, actions);
+        crate::declarative::sketch_pick_cue::draw(ui, request, front, actions);
         let events = &mut self.declarative_events;
         crate::declarative::sketch3d_panels::transform_bar::draw(ui, request, front, events);
         self.surfaces
