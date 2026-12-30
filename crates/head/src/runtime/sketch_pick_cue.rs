@@ -8,8 +8,7 @@ use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::{GeometryKind, ModelItem, PanelValue};
 use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
 use oblikovati_gui::{
-    GuiCommandState, GuiConstraintGlyph, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue,
-    GuiViewportMenuRow,
+    GuiCommandState, GuiPickCueChoice, GuiShellAction, GuiSketchPickCue, GuiViewportMenuRow,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -167,12 +166,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
         covering: &[(PickedItem, String)],
     ) -> Vec<(PickedItem, String)> {
-        self.sketch_relation_glyphs()
-            .into_iter()
-            .filter(|glyph| glyph.constraint.0 != 0 && is_beside(glyph, pixel))
-            .map(|glyph| mark_pick_item(glyph.constraint.0, false))
-            .filter(|found| !covering.contains(found))
-            .collect()
+        let glyphs = self.sketch_relation_glyphs().into_iter();
+        let shown = glyphs.map(|glyph| (glyph.constraint.0, glyph.pixel));
+        let mut beside = Vec::new();
+        for (id, place) in shown.chain(self.coincident_relation_places()) {
+            let found = mark_pick_item(id, false);
+            let is_new = !covering.contains(&found) && !beside.contains(&found);
+            if id != 0 && is_beside(place, pixel) && is_new {
+                beside.push(found);
+            }
+        }
+        beside
     }
 
     pub(super) fn document_state(&self) -> Option<(DocumentId, u64)> {
@@ -432,7 +436,7 @@ fn entity_word(kind: &SketchEntityKind) -> &'static str {
     }
 }
 
-fn is_beside(glyph: &GuiConstraintGlyph, pixel: [i32; 2]) -> bool {
-    let [x, y] = [0, 1].map(|axis| f64::from(glyph.pixel[axis] - pixel[axis]));
+fn is_beside(place: [i32; 2], pixel: [i32; 2]) -> bool {
+    let [x, y] = [0, 1].map(|axis| f64::from(place[axis] - pixel[axis]));
     x.hypot(y) <= MARK_RADIUS_PIXELS
 }
