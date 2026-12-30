@@ -8,7 +8,7 @@ pub(crate) mod import;
 
 use super::{
     PartFeatureSlice, add_registry::add_feature_definition, arg_edit::replace_args,
-    wire_helpers::wire_err,
+    linked_args::SizeLinks, wire_helpers::wire_err,
 };
 use crate::{
     document::PartDocument,
@@ -78,7 +78,9 @@ fn edited(
         let has_new_path = changes.is_some_and(|c| !c[SOURCE_PATH].is_null());
         return import::edited(doc, model, &args, has_new_path);
     }
-    add_feature_definition(&mut doc.clone(), eval, kind, &args).map(|(_, def)| def)
+    let mut copy = doc.clone();
+    // The parameters of the copy are not in the part.
+    add_feature_definition(&mut copy, eval, kind, &args, SizeLinks::Keep).map(|(_, def)| def)
 }
 
 fn is_derive_request(doc: &PartDocument, method: &str, request: &Value) -> Option<bool> {

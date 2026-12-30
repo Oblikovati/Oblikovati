@@ -3,6 +3,7 @@
 //! Deletion of sketch geometry with everything that only this geometry used (#4308).
 
 use super::{PartDocument, invariants, model_states, validation_err};
+use crate::feature::{AuthoredFeature, FeatureId, FeatureReadKey, part::PartFeatureDefinition};
 use oblikovati_foundation::{DomainError, SketchConstraintId};
 use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchError};
 use std::collections::BTreeSet;
@@ -33,7 +34,7 @@ impl PartDocument {
             .map_err(SketchError::into_domain_error)?;
         let before = self.dimension_parameters();
         self.replace_sketch_geometry(sketch, geometry)?;
-        self.remove_parameters_of_deleted_dimensions(&before)?;
+        self.remove_unread_parameters(&before)?;
         Ok(deleted.entities.len())
     }
 
@@ -44,21 +45,48 @@ impl PartDocument {
         dimensions.map(|(_, parameter)| parameter).collect()
     }
 
+    /// The model parameters that a feature made for its own sizes.
+    ///
+    /// A parameter belongs to the oldest feature that reads it; a sketch dimension has its own.
+    pub(crate) fn size_parameters(&self, feature: FeatureId) -> BTreeSet<u64> {
+        let Ok(owner) = self.features.get(feature) else {
+            return BTreeSet::new();
+        };
+        let mut sizes = parameters_read_by(owner);
+        sizes.retain(|id| self.is_model_parameter(*id));
+        let older = self.features.features().iter();
+        for other in older.filter(|other| other.id() < feature) {
+            sizes.retain(|id| {
+                !other
+                    .reads()
+                    .keys()
+                    .contains(&FeatureReadKey::Parameter(*id))
+            });
+        }
+        &sizes - &self.dimension_parameters()
+    }
+
+    fn is_model_parameter(&self, id: u64) -> bool {
+        let state = self.parameters.get(id);
+        state.is_some_and(|state| state.kind == oblikovati_api::types::MODEL_PARAM)
+    }
+
     /// Remove each parameter in `before` that no sketch, feature, or expression uses now.
-    pub(super) fn remove_parameters_of_deleted_dimensions(
+    /// The newest one goes first, because its expression can read an older one.
+    pub(crate) fn remove_unread_parameters(
         &mut self,
         before: &BTreeSet<u64>,
     ) -> Result<(), DomainError> {
         let mut used = self.dimension_parameters();
         let sketches = self.sketches.sketches().iter();
         used.extend(sketches.flat_map(|placed| placed.geometry().parameter_dependencies()));
-        for parameter in before.difference(&used) {
-            self.remove_unused_dimension_parameter(*parameter)?;
+        for parameter in before.iter().rev().filter(|id| !used.contains(id)) {
+            self.remove_unread_parameter(*parameter)?;
         }
         Ok(())
     }
 
-    fn remove_unused_dimension_parameter(&mut self, parameter: u64) -> Result<(), DomainError> {
+    fn remove_unread_parameter(&mut self, parameter: u64) -> Result<(), DomainError> {
         if self.parameters.get(parameter).is_none() {
             return Ok(());
         }
@@ -74,4 +102,13 @@ impl PartDocument {
             .map_err(|cause| validation_err("deleted sketch dimension", cause))?;
         model_states::sync_changed_parameters(&mut self.extras.model_states, &self.parameters, &[])
     }
+}
+
+fn parameters_read_by(feature: &AuthoredFeature<PartFeatureDefinition>) -> BTreeSet<u64> {
+    let keys = feature.reads().keys().iter();
+    let parameters = keys.filter_map(|key| match key {
+        FeatureReadKey::Parameter(id) => Some(*id),
+        _ => None,
+    });
+    parameters.collect()
 }

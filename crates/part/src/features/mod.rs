@@ -43,6 +43,9 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod own_sizes;
+#[cfg(test)]
+mod own_sizes_tests;
 mod panel_edit;
 pub(crate) mod panel_input;
 mod panel_requests;
@@ -353,7 +356,8 @@ impl PartFeatureSlice {
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let (slice, initial) = panel_edit::shown_values(doc, PartFeatureId(feature_id.raw()))?;
+        let id = PartFeatureId(feature_id.raw());
+        let (slice, initial) = panel_edit::shown_values(doc, id)?;
         let spec = spec_for(slice.kind());
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,

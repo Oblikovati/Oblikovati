@@ -30,13 +30,14 @@ pub(super) fn member_values(
     if table.bases().is_empty() {
         return Vec::new();
     }
-    let mut sheet = sheet.clone();
+    let (own, mut sheet) = (sheet, sheet.clone());
     let failures = use_expressions(&mut sheet, table, member);
     let parameters = table.bases().iter().map(|base| base.parameter);
     let cells = parameters.map(|parameter| MemberValue {
         parameter,
         expression: expression_of(table, member, parameter),
-        value: value_or_cause(&sheet, &failures, parameter),
+        value: value_or_cause(&sheet, &failures, parameter)
+            .and_then(|text| require_same_dimension([own, &sheet], parameter).map(|()| text)),
     });
     cells.collect()
 }
@@ -49,6 +50,23 @@ fn value_or_cause(
     let own = failures.get(&parameter).cloned();
     let cause = own.or_else(|| failed_driver(sheet, parameter, failures));
     cause.map_or_else(|| value_text(sheet, parameter), Err)
+}
+
+/// A member can change the size of a parameter, but not its kind: `5 deg` is no distance (#4432).
+fn require_same_dimension(
+    [own, member]: [&ParameterSheet; 2],
+    parameter: u64,
+) -> Result<(), String> {
+    let dimension = |sheet: &ParameterSheet| {
+        let value = sheet.get(parameter)?.current_value()?;
+        Some(value.dimension)
+    };
+    match (dimension(own), dimension(member)) {
+        (Some(expected), Some(got)) if expected != got => {
+            Err(format!("a value of {got:?}: expected {expected:?}"))
+        }
+        _ => Ok(()),
+    }
 }
 
 fn expression_of(table: &ModelStateParameterTable, member: u64, parameter: u64) -> String {

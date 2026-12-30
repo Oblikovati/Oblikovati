@@ -464,7 +464,7 @@ impl PartDocument {
     ) -> Result<(), DomainError> {
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
-        self.remove_parameters_of_deleted_dimensions(dimensions)?;
+        self.remove_unread_parameters(dimensions)?;
         self.bump_generation();
         Ok(())
     }

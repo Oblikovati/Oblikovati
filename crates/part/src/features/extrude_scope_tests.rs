@@ -5,7 +5,10 @@ use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
-use crate::kernel::body_queries::hex_key;
+use crate::{
+    feature::{part::PartFeatureDefinition, work_geometry::DatumLength},
+    kernel::body_queries::hex_key,
+};
 use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode};
 use serde_json::json;
 
@@ -82,6 +85,44 @@ fn the_second_side_ends_at_the_selected_body() {
     ];
     extrude(&mut part, &both);
     assert_volumes(&mut part, [1.0, 3.1]);
+}
+
+/// Without a selected body, To Next takes the target body; here that is the near box.
+#[test]
+fn to_next_ends_at_the_selected_terminator() {
+    let next = |body: &str, direction| {
+        [
+            ("boolean", chosen("New Solid")),
+            ("extent", chosen("To Next")),
+            ("direction", chosen(direction)),
+            ("to_body", selected([body])),
+        ]
+    };
+    let mut part = fixture();
+    add_far_box(&mut part);
+    let keys = body_keys(&mut part);
+    extrude(&mut part, &next(&keys[0], "Default"));
+    assert_volumes(&mut part, [2.0, 5.0]);
+    let mut away = vec![("profiles", selected(["sketch:2/profile/0"]))];
+    away.extend(next(&keys[0], "Flipped"));
+    let mut part = part.clone_of();
+    let refused = part.try_panel(Kind::Extrude, &away).unwrap_err();
+    assert!(refused.contains("in the direction"), "{refused}");
+}
+
+#[test]
+fn an_edit_of_only_the_taper_keeps_the_depth() {
+    let mut part = fixture();
+    let args = json!({ "sketchIndex": 0, "distance": 2.0, "taper": 0.1 });
+    part.add("extrude", args);
+    part.edit_last(json!({ "scalars": [{ "index": 1, "value": "5" }] }))
+        .unwrap();
+    let PartFeatureDefinition::SketchPrism(prism) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    assert_eq!(prism.displacement()[2], DatumLength::Constant(2.0));
+    let taper = prism.taper().unwrap().resolve(part.doc.parameters());
+    assert!((taper.unwrap().to_degrees() - 5.0).abs() < 1e-9); // tol:angular
 }
 
 #[test]

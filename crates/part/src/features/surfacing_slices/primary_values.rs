@@ -28,18 +28,22 @@ pub(super) const RULINGS: &[(&str, &str)] = &[
 ];
 
 /// The profile of the sketch that has exactly these curves.
-fn profile_with(
+pub(super) fn profile_with(
     doc: &PartDocument,
     sketch: DocumentSketchId,
     curves: &BTreeSet<u64>,
-) -> Option<String> {
-    let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, true).ok();
+    open: bool,
+) -> Option<usize> {
+    let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, open).ok();
     let mut profiles = (0..).map_while(profile);
-    let index = profiles.position(|profile| {
+    profiles.position(|profile| {
         let own = profile.outer.iter().chain(profile.holes.iter().flatten());
         own.map(|curve| curve.curve.0).collect::<BTreeSet<_>>() == *curves
-    })?;
-    Some(format!("sketch:{}/profile/{index}", sketch.0))
+    })
+}
+
+fn profile_text(sketch: DocumentSketchId, index: usize) -> String {
+    format!("sketch:{}/profile/{index}", sketch.0)
 }
 
 fn shown_list(references: &[SurfacingGeometryRef]) -> PanelValue {
@@ -68,7 +72,8 @@ fn sketch_boundary_profile(
         .copied()
         .collect();
     let curves = edges.iter().map(|edge| edge.entity().0).collect();
-    profile_with(doc, edges.first()?.sketch(), &curves)
+    let sketch = edges.first()?.sketch();
+    profile_with(doc, sketch, &curves, true).map(|index| profile_text(sketch, index))
 }
 
 fn hydrate_sketch_boundary(
@@ -246,7 +251,7 @@ fn sketch_item(surface: &SurfacingFeatureDefinition, doc: &PartDocument) -> Opti
     let sketch = references
         .first()
         .and_then(SurfacingGeometryRef::bound_sketch_id)?;
-    profile_with(doc, sketch, &curves?)
+    profile_with(doc, sketch, &curves?, true).map(|index| profile_text(sketch, index))
 }
 
 pub(super) fn hydrate_network(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
