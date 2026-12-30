@@ -21,6 +21,7 @@ mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;
 pub(crate) mod browser_edited_in;
+pub(crate) mod browser_layers;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
 pub(crate) mod browser_representations;
