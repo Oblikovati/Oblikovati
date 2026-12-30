@@ -11,7 +11,7 @@ use crate::{
 };
 use cucumber::{then, when};
 pub(crate) use oblikovati_bdd_core::steps::shell::browser_tree::layout::{
-    Place, home_tab, place, ribbon_end, view_place, window,
+    Place, change_layout, home_tab, place, ribbon_end, view_place, window,
 };
 
 /// The largest free space between two regions that touch.
@@ -165,6 +165,7 @@ fn navigation_is_right(world: &mut BddWorld) {
 }
 
 fn drag_divider(world: &mut BddWorld, by: i16) {
+    change_layout(world);
     let edge = (browser_right(world) + home_tab(world)[0]) / 2;
     let before = [edge, 0, 0, 0];
     let places = &mut world.shell.places_before;

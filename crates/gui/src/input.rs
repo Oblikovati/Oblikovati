@@ -24,6 +24,8 @@ pub enum GuiInputEvent {
         button: GuiPointerButton,
         pressed: bool,
     },
+    /// Comes before a press: true when it is the second one of two fast clicks (#4429).
+    RepeatedPress(bool),
     Wheel([f32; 2]),
     Key {
         key: GuiKey,
@@ -44,6 +46,10 @@ pub struct GuiInputCapture {
     /// A chosen row of the browser follows the arrow keys, thus they do not turn the view.
     pub arrows: bool,
 }
+/// How long Dear ImGui waits for the second press of a double-click, in seconds of the frames.
+/// The window knows the real time between two presses, but the library adds the time of the slow
+/// frames between them. Thus a press that the window calls fast has much more time.
+const REPEAT_TIME: [f32; 2] = [0.3, 5.];
 pub(crate) fn validate_input(event: &GuiInputEvent, scale: [f32; 2]) -> Result<(), String> {
     let valid = match event {
         GuiInputEvent::PointerMoved(position) => (0..2)
@@ -67,6 +73,9 @@ pub(crate) fn apply_input(io: &mut Io, event: &GuiInputEvent, scale: [f32; 2]) {
         }
         GuiInputEvent::PointerButton { button, pressed } => {
             io.add_mouse_button_event(button.native(), *pressed)
+        }
+        GuiInputEvent::RepeatedPress(repeated) => {
+            io.mouse_double_click_time = REPEAT_TIME[usize::from(*repeated)]
         }
         GuiInputEvent::Wheel(wheel) => io.add_mouse_wheel_event(*wheel),
         GuiInputEvent::Key { key, pressed } => io.add_key_event(native_gui_key(*key), *pressed),

@@ -56,4 +56,39 @@ mod tests {
         }
         assert_eq!(found, [false, true, false, true]);
     }
+
+    /// A double-click became two clicks when its frames together took more than 0.3 s (#4429).
+    #[test]
+    fn slow_frames_do_not_divide_a_double_click() {
+        assert!(second_press_in_slow_frames(true));
+        assert!(!second_press_in_slow_frames(false));
+    }
+
+    fn second_press_in_slow_frames(repeated: bool) -> bool {
+        use crate::{GuiInputEvent, GuiPointerButton::Left};
+        let mut context = crate::test_context::create();
+        context.set_ini_filename(None);
+        context.io_mut().display_size = [450., 300.];
+        context.fonts().build_rgba32_texture();
+        let press = |pressed| GuiInputEvent::PointerButton {
+            button: Left,
+            pressed,
+        };
+        let mut is_double = false;
+        for events in [
+            vec![GuiInputEvent::PointerMoved([50., 50.])],
+            vec![GuiInputEvent::RepeatedPress(false), press(true)],
+            vec![press(false)],
+            vec![GuiInputEvent::RepeatedPress(repeated), press(true)],
+        ] {
+            let io = context.io_mut();
+            io.delta_time = 0.25;
+            for event in &events {
+                crate::input::apply_input(io, event, [1.; 2]);
+            }
+            is_double = double_clicked(context.frame());
+            context.render();
+        }
+        is_double
+    }
 }

@@ -12,6 +12,7 @@ mod frame_pace;
 mod model_pictures;
 mod platform;
 pub(super) mod previews;
+mod request_order;
 
 use self::{
     addin_bridge::{NativeAddInBridge, WindowSurface, WindowWake},
@@ -108,6 +109,7 @@ struct NativeLoopContext {
     state: LoopState,
     drawings: drawing_windows::DrawingWindows,
     pace: FramePace,
+    order: request_order::RequestOrder,
     wake: ViewportWake,
     /// The last field: the views close before their renderer.
     renderer: ViewportRuntime,
@@ -126,6 +128,7 @@ impl NativeLoopContext {
             state: LoopState::new(),
             drawings: drawing_windows::DrawingWindows::default(),
             pace: FramePace::default(),
+            order: Default::default(),
             wake: wake.clone(),
             renderer,
         };
@@ -153,8 +156,8 @@ impl NativeLoopContext {
         options: HeadOptions,
     ) -> Result<(), String> {
         sync_live_viewport_camera(desktop, &self.view);
-        self.poll_clients_and_addins(desktop, clients, addins)?;
         self.pump_events(desktop)?;
+        self.poll_clients_and_addins(desktop, clients, addins)?;
         #[cfg(target_os = "macos")]
         drain_macos_lifecycle(desktop);
         if !desktop.exit_requested() {
@@ -168,7 +171,7 @@ impl NativeLoopContext {
     /// Sleep until an event, a worker, or a timed effect needs a frame (#4429).
     fn wait_for_change(&mut self, options: HeadOptions) -> Result<(), String> {
         // A run with a number of frames is a check, thus it does not wait.
-        if options.frames.is_some() {
+        if options.frames.is_some() || self.order.delays() {
             return Ok(());
         }
         let drawings = self.drawings.views();
@@ -196,7 +199,10 @@ impl NativeLoopContext {
         clients: &mut AutomationClients,
         addins: &mut AddIns,
     ) -> Result<(), String> {
-        clients.answer(self, desktop, addins);
+        let has_input = self.pace.has_input() || desktop.has_waiting_events();
+        if self.order.admits(has_input) {
+            clients.answer(self, desktop, addins);
+        }
         clients.publish(&addins.poll(desktop, self)?);
         clients.tell_all(&addins.take_changes());
         Ok(())

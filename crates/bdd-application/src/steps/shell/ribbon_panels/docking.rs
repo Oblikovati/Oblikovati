@@ -20,6 +20,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
+use oblikovati_bdd_core::steps::shell::browser_tree::layout::change_layout;
 
 pub(super) const PLACES: &str = "Docking Positions";
 const MODEL: Claim = Claim::Tab("3D Model", true);
@@ -159,6 +160,7 @@ fn choose_open_place(world: &mut BddWorld, step: &Step) {
 }
 
 fn open_area_places(world: &mut BddWorld) {
+    change_layout(world);
     let title = in_area(world, "Modify");
     let place = center(&title);
     world.right_click_at(place).expect("open the menu");

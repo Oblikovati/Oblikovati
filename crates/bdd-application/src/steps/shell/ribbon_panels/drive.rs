@@ -13,6 +13,7 @@ use crate::{
     },
     world::BddWorld,
 };
+use oblikovati_bdd_core::steps::shell::browser_tree::layout::change_layout;
 pub(crate) use oblikovati_bdd_core::steps::shell::ribbon_panels::drive::click_free_space;
 
 const SELECTOR: &str = "Ribbon panel selector";
@@ -29,6 +30,7 @@ pub(super) fn show_tab(world: &mut BddWorld, tab: &'static str) {
 }
 
 pub(super) fn click_selector(world: &mut BddWorld) {
+    change_layout(world);
     remember(world);
     click(world, "button", SELECTOR);
 }
@@ -63,6 +65,7 @@ fn await_rest(world: &BddWorld) {
 }
 
 pub(super) fn open_title_menu(world: &mut BddWorld, panel: &str) {
+    change_layout(world);
     await_rest(world);
     remember(world);
     ops::right_click_control(world, &format!("{panel} panel"));
@@ -70,6 +73,7 @@ pub(super) fn open_title_menu(world: &mut BddWorld, panel: &str) {
 }
 
 pub(super) fn open_tab_menu(world: &mut BddWorld, tab: &str) {
+    change_layout(world);
     await_rest(world);
     remember(world);
     let node = eventually("ribbon tab", || control(world, "tab", tab));
@@ -217,6 +221,7 @@ fn row_of(display: Display) -> Option<&'static str> {
 /// The control goes between the full ribbon and only this small form after its row is chosen,
 /// also when it went through all forms before.
 pub(super) fn set_policy(world: &mut BddWorld, small: Display) {
+    change_layout(world);
     let row = row_of(small).expect("a small form of the ribbon");
     click(world, "button", "Ribbon Display Options");
     click(world, "list item", row);
@@ -224,6 +229,7 @@ pub(super) fn set_policy(world: &mut BddWorld, small: Display) {
 }
 
 pub(super) fn set_display(world: &mut BddWorld, display: Display) {
+    change_layout(world);
     let Some(row) = row_of(display) else {
         return show_full(world);
     };

@@ -2,7 +2,7 @@
 //! Bring the ribbon into the state that a Given step describes.
 
 use super::{
-    checks::{check, holds},
+    checks::{check, holds, remember_again},
     claims::{Claim, Display, read},
     drive,
     view::RibbonView,
@@ -53,6 +53,8 @@ pub(super) fn establish_claims(world: &mut BddWorld, mut claims: Vec<Claim>) {
         drive::close_menus(world);
     }
     check(world, &claims);
+    // The user sees this ribbon first; the ribbon before these claims is not part of the scenario.
+    remember_again(world);
 }
 
 /// A click on the tab in front, or on a small panel, shows the commands for a short time.

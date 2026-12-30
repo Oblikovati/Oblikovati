@@ -231,7 +231,7 @@ impl BddWorld {
             crate::input_platform::PointerAction::Click,
             position,
         )?;
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        self.settle_input();
         Ok(())
     }
 
@@ -249,7 +249,7 @@ impl BddWorld {
             crate::input_platform::PointerAction::Hover,
             position,
         )?;
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        self.settle_input();
         Ok(())
     }
 
@@ -266,7 +266,9 @@ impl BddWorld {
             &mut self.provenance,
             crate::input_platform::PointerAction::DoubleClick,
             position,
-        )
+        )?;
+        self.settle_input();
+        Ok(())
     }
 
     /// Right-click screen coordinate `[x, y]` via real native OS input.
@@ -283,7 +285,7 @@ impl BddWorld {
             crate::input_platform::PointerAction::RightClick,
             position,
         )?;
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        self.settle_input();
         Ok(())
     }
 
@@ -301,7 +303,9 @@ impl BddWorld {
         to: [i16; 2],
         steps: usize,
     ) -> Result<(), String> {
-        crate::input_platform::dispatch_drag(&mut self.provenance, from, to, steps)
+        crate::input_platform::dispatch_drag(&mut self.provenance, from, to, steps)?;
+        self.settle_input();
+        Ok(())
     }
 
     /// Tap a named key (`"Return"`, `"Escape"`, `"Tab"`, `"a"`, etc.) via real native OS input.
@@ -315,7 +319,7 @@ impl BddWorld {
     pub fn tap_key(&mut self, key_name: &str) -> Result<(), String> {
         let sym = crate::input_actions::named_key_keysym(key_name)?;
         crate::input_platform::dispatch_key_combo(&mut self.provenance, &[], sym)?;
-        std::thread::sleep(std::time::Duration::from_millis(25));
+        self.settle_input();
         Ok(())
     }
 
@@ -328,7 +332,9 @@ impl BddWorld {
     /// let _ = world.type_text("10,10");
     /// ```
     pub fn type_text(&mut self, text: &str) -> Result<(), String> {
-        crate::input_platform::dispatch_type_text(&mut self.provenance, text)
+        crate::input_platform::dispatch_type_text(&mut self.provenance, text)?;
+        self.settle_input();
+        Ok(())
     }
 
     /// Return the live child process to the thread-local pool for reuse after closing documents.
