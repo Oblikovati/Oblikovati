@@ -16,6 +16,9 @@ use crate::{
     sketch::SketchPlane,
 };
 
+pub(crate) mod cloud_anchor;
+pub use cloud_anchor::CloudAnchor;
+
 const PARALLEL_EPSILON: f64 = 1.0e-9;
 const SKEW_LINE_TOLERANCE: f64 = 1.0e-5;
 
@@ -39,6 +42,36 @@ pub enum WorkPointConstruction {
         line: WorkPlaneEdgeReference,
     },
     ThreePlanes([WorkPlaneReference; 3]),
+    /// The center of the length of edges, or of the area of a face (#4432).
+    Centroid(CentroidSource),
+    /// Where a line or an edge meets a plane or a face (#4432).
+    CurveAndEntity {
+        curve: WorkPlaneEdgeReference,
+        entity: WorkPlaneReference,
+        /// Selects the nearest solution; without it, the first one along the curve.
+        near: Option<[f64; 3]>,
+    },
+    /// A point of an attached laser scan (#4432).
+    OnCloud(CloudAnchor),
+}
+
+/// What a point at a centroid measures.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum CentroidSource {
+    Edges(Vec<WorkPlaneTopologyRef>),
+    Face(WorkPlaneSurfaceReference),
+}
+
+impl CentroidSource {
+    fn read_keys(&self) -> Vec<FeatureReadKey> {
+        match self {
+            Self::Edges(edges) => {
+                let sources = edges.iter().map(WorkPlaneTopologyRef::source);
+                sources.map(FeatureReadKey::Feature).collect()
+            }
+            Self::Face(face) => vec![face.read_key()],
+        }
+    }
 }
 
 /// Versioned serialized recipe for an analytic work-point construction.
@@ -58,8 +91,19 @@ pub struct WorkPointDefinition {
 impl WorkPointDefinition {
     /// Construct and validate a work-point definition; example: `WorkPointDefinition::new(construction)?`.
     pub fn new(construction: WorkPointConstruction) -> Result<Self, WorkGeometryError> {
-        if let WorkPointConstruction::Grounded(coordinates) = construction {
-            validate_position(coordinates)?;
+        match &construction {
+            WorkPointConstruction::Grounded(coordinates) => validate_position(*coordinates)?,
+            WorkPointConstruction::Centroid(CentroidSource::Edges(edges)) if edges.is_empty() => {
+                return Err(refused("centroid of 0 edges: expected one edge or more"));
+            }
+            WorkPointConstruction::CurveAndEntity {
+                near: Some(near), ..
+            } if !near.iter().all(|value| value.is_finite()) => {
+                return Err(refused(format!(
+                    "proximity {near:?}: expected three finite numbers"
+                )));
+            }
+            _ => {}
         }
         Ok(Self { construction })
     }
@@ -100,13 +144,18 @@ impl WorkPointDefinition {
     pub fn requires_named_part_replay(&self) -> bool {
         use WorkPointConstruction as C;
         match &self.construction {
-            C::OnVertex(_) | C::LoopCenter(_) | C::MidpointOfEdge(_) | C::FaceCenter(_) => true,
+            C::OnVertex(_)
+            | C::LoopCenter(_)
+            | C::MidpointOfEdge(_)
+            | C::FaceCenter(_)
+            | C::Centroid(_)
+            | C::CurveAndEntity { .. } => true,
             C::PlaneAndLine { plane, line } => plane.is_face() || line.requires_topology(),
             C::ThreePlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
             C::TwoLines { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            C::Grounded(_) => false,
+            C::Grounded(_) | C::OnCloud(_) => false,
         }
     }
 
@@ -127,13 +176,27 @@ impl WorkPointDefinition {
             ),
             C::MidpointOfEdge(edge) => keys.push(FeatureReadKey::Feature(edge.source())),
             C::FaceCenter(face) => keys.push(face.read_key()),
+            C::Centroid(source) => keys.extend(source.read_keys()),
+            // The document changes the recipe after a change of the scan.
+            C::OnCloud(_) => {}
+            _ => self.collect_intersection_keys(keys),
+        }
+    }
+
+    fn collect_intersection_keys(&self, keys: &mut Vec<FeatureReadKey>) {
+        use WorkPointConstruction as C;
+        match &self.construction {
             C::TwoLines { first, second } => {
                 keys.extend(first.read_key().into_iter().chain(second.read_key()));
             }
-            C::PlaneAndLine { plane, line } => {
-                keys.extend(plane_key(plane).into_iter().chain(line.read_key()));
-            }
+            C::PlaneAndLine { plane, line }
+            | C::CurveAndEntity {
+                curve: line,
+                entity: plane,
+                ..
+            } => keys.extend(plane_key(plane).into_iter().chain(line.read_key())),
             C::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
+            _ => {}
         }
     }
 
@@ -149,13 +212,31 @@ impl WorkPointDefinition {
             C::MidpointOfEdge(edge) => resolver.edge_midpoint(edge),
             C::FaceCenter(face) => resolver.face_center(face),
             C::Grounded(c) => resolve_grounded(*c, parameters),
+            C::Centroid(source) => resolver.centroid(source),
+            C::OnCloud(anchor) => anchor.resolve(),
+            C::ThreePlanes(p) => evaluate_three_planes(p, resolver),
+            _ => self.evaluate_intersection(resolver),
+        }
+    }
+
+    fn evaluate_intersection(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        use WorkPointConstruction as C;
+        match &self.construction {
             C::TwoLines { first, second } => {
                 intersect_two_lines(first.resolve(resolver)?, second.resolve(resolver)?)
             }
             C::PlaneAndLine { plane, line } => {
                 intersect_plane_and_line(plane.clone().frame(resolver)?, line.resolve(resolver)?)
             }
-            C::ThreePlanes(p) => evaluate_three_planes(p, resolver),
+            C::CurveAndEntity {
+                curve,
+                entity,
+                near,
+            } => nearest_meeting(resolver.curve_meetings(curve, entity)?, *near),
+            _ => unreachable!("`evaluate` calculates the other points"),
         }
     }
 
@@ -167,6 +248,21 @@ impl WorkPointDefinition {
     ) -> Result<[f64; 3], WorkGeometryError> {
         self.evaluate(parameters, &PlainPlaneResolver(resolver))
     }
+}
+
+fn refused(cause: impl Into<String>) -> WorkGeometryError {
+    WorkGeometryError::BodyReference(cause.into())
+}
+
+fn nearest_meeting(
+    points: Vec<[f64; 3]>,
+    near: Option<[f64; 3]>,
+) -> Result<[f64; 3], WorkGeometryError> {
+    let distance = |at: &[f64; 3]| near.map_or(0.0, |near| norm(sub(*at, near)));
+    let nearest = points
+        .into_iter()
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)));
+    nearest.ok_or_else(|| refused("0 common points: expected a curve that meets the plane or face"))
 }
 
 fn evaluate_three_planes(

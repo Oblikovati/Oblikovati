@@ -5,7 +5,9 @@ use super::{
     test_args_fixture::{Fixture, fixture, selected, typed},
 };
 use crate::{feature::FeatureId, tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3};
+use oblikovati_api::wire::METHOD_WORK_POINTS_CREATE;
 use oblikovati_command_core::PanelValue;
+use serde_json::json;
 
 const XY: &str = "origin/plane/xy";
 const X: &str = "origin/axis/x";
@@ -153,11 +155,17 @@ fn a_point_is_the_middle_of_an_edge_or_where_edges_meet() {
 }
 
 #[test]
-fn a_flat_face_has_no_center_point() {
+fn a_flat_face_has_a_centroid_and_no_center_of_a_sphere() {
     let mut part = box_part();
     let top = part.face([1.5, 0.5, 2.0], [0.0, 0.0, 1.0]);
+    let center = json!({ "kind": "face-center", "refs": [&top] });
+    let point = part.request(METHOD_WORK_POINTS_CREATE, &center).unwrap();
+    assert_eq!(point["healthy"], false, "{point}");
+    let reason = point["reason"].as_str().unwrap();
+    assert!(reason.contains("a sphere or a torus"), "{reason}");
     let flat = [("face", selected([&top]))];
-    part.assert_panel_refused(Kind::WorkPointAtReference, &flat, "a sphere or a torus");
+    let centroid = make(&mut part, Kind::WorkPointAtReference, &flat);
+    assert_point(&mut part, centroid, [1.5, 0.5, 2.0]);
     let none: [(&str, PanelValue); 0] = [];
     part.assert_panel_refused(Kind::WorkPointAtReference, &none, "one vertex");
 }

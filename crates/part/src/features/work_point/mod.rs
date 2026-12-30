@@ -2,6 +2,8 @@
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
 pub(crate) mod linked;
+#[cfg(test)]
+mod meeting_tests;
 mod panel;
 pub(crate) mod wire;
 
@@ -76,8 +78,9 @@ const REF_FIELDS: &[FieldBlueprint] = &[
         0,
         Some(1),
     ),
-    picks("edge", "Edge", SelectorKind::Edge, 0, Some(1)),
-    picks("face", "Sphere or Torus", SelectorKind::Face, 0, Some(1)),
+    // Two edges or more give the center of their length.
+    picks("edge", "Edges", SelectorKind::Edge, 0, None),
+    picks("face", "Face", SelectorKind::Face, 0, Some(1)),
 ];
 
 const COORD_SEC: &[SectionBlueprint] = &[SectionBlueprint {
@@ -131,7 +134,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "POINTATREF",
         aliases: &["WPREF"],
         syntax: "POINTATREF (point)",
-        prompt: "Select a point or a vertex, an edge, or a sphere or torus",
+        prompt: "Select a point or a vertex, one edge or a loop of edges, or a face such as a sphere or torus",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
