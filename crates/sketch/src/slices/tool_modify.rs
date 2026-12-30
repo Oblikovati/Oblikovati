@@ -54,7 +54,8 @@ impl SketchModification<'_> {
             K::SplineInsertPoint => self.insert_spline_point(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
-            K::Stretch | K::Scale | K::Rotate => self.transform(),
+            K::Rotate => self.rotate(),
+            K::Stretch | K::Scale => self.transform(),
             K::Spline | K::SplineControlVertex => self.spline(),
             K::TangentArc => self.tangent_arc(),
             K::TangentCircle => self.tangent_circle(),
@@ -264,7 +265,7 @@ impl SketchModification<'_> {
             .map_err(invalid)
     }
 
-    fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+    pub(super) fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         self.entity(0)?;
         let transform = self.selection_transform()?;
         let mut candidate = self.sketch.clone();
@@ -300,7 +301,7 @@ impl SketchModification<'_> {
         })
     }
 
-    fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
+    pub(super) fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
         self.points.get(index).map(|point| point.at).ok_or_else(|| {
             self.recipe.refused(&format!(
                 "at least {} points, got {}",

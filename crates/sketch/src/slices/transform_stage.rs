@@ -15,6 +15,9 @@ const OPTIMIZE: &str = "optimize";
 const PRECISE: &str = "precise";
 /// A paste can use the selected geometry later.
 const CLIPBOARD: &str = "clipboard";
+/// The answer of the user to the question about the relations: remove them, or keep them.
+pub(super) const BREAK: &str = "break";
+pub(super) const KEEP: &str = "keep";
 const ON: &str = "on";
 /// The angle of Rotate, which the tool asks for after the center.
 pub(super) const ANGLE: &str = "primary";
@@ -30,14 +33,19 @@ pub(super) fn takes_geometry(recipe: &SketchToolRecipe) -> bool {
     is_staged(recipe.kind) && recipe.points.is_empty() && !is_on(recipe, BASE_POINT)
 }
 
-fn is_on(recipe: &SketchToolRecipe, id: &str) -> bool {
+pub(super) fn is_on(recipe: &SketchToolRecipe, id: &str) -> bool {
     recipe.text(id) == ON
 }
 
 /// The tool has a switch or a button with this name.
 pub(super) fn has_switch(kind: SketchToolKind, id: &str) -> bool {
     let is_shared = matches!(id, OPTIMIZE | PRECISE | BASE_POINT);
-    is_staged(kind) && (is_shared || (kind == SketchToolKind::Copy && id == CLIPBOARD))
+    let is_own = match kind {
+        SketchToolKind::Copy => id == CLIPBOARD,
+        SketchToolKind::Rotate => matches!(id, BREAK | KEEP),
+        _ => false,
+    };
+    is_own || (is_staged(kind) && is_shared)
 }
 
 /// Give a switch its state. The selection of the geometry cannot end before it has an item.
@@ -75,6 +83,10 @@ pub(super) fn add_entity(recipe: &mut SketchToolRecipe, picked: &str) {
 pub(super) fn undo_selection_end(recipe: &mut SketchToolRecipe) {
     if recipe.points.is_empty() {
         switch(recipe, BASE_POINT, false);
+    }
+    // The answer was about the center that goes now.
+    for answer in [BREAK, KEEP] {
+        recipe.fields.remove(answer);
     }
 }
 

@@ -465,5 +465,6 @@ fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
     fields_for(tool.kind())
         .iter()
         .any(|field| field.id == field_id)
+        || stage::has_switch(tool.kind(), field_id)
         || panel_has_control(&tool.panel_spec(), field_id)
 }

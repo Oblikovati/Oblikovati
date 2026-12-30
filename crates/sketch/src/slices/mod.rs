@@ -46,6 +46,7 @@ mod tool_place;
 mod tool_prompts;
 mod tool_recipe;
 mod tool_request;
+mod tool_rotate;
 mod tool_session;
 mod tool_sizes;
 mod tool_slice;

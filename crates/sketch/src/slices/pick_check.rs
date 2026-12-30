@@ -7,6 +7,7 @@ use super::{
     tool_fields::fields_for,
     tool_recipe::SketchToolRecipe,
     tool_steps::{check_pick, shown_sizes},
+    transform_stage::selection_ended,
 };
 use crate::sketch::Sketch2D;
 use oblikovati_command_core::{PanelValue, SketchPickCheck, ToolPick};
@@ -42,6 +43,19 @@ impl SketchToolSlice {
         let before = SketchToolRecipe::from_values(self.kind(), values);
         let after = recipe_after(self.kind(), values, pick);
         check_pick(&before, &after, sketch, parameters)
+    }
+
+    /// True when the next click is a position, thus a sketch point is better than a curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let takes = |kind| SketchToolSlice::new(kind).takes_positions(&Default::default());
+    /// assert!(takes(SketchToolKind::Line) && !takes(SketchToolKind::Rotate));
+    /// ```
+    pub fn takes_positions(&self, values: &BTreeMap<String, PanelValue>) -> bool {
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        self.draws_geometry() || selection_ended(&recipe)
     }
 
     /// The places of the picks of the tool, in centimeters. A refused pick gives no places.
