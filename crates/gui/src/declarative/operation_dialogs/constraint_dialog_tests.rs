@@ -80,3 +80,56 @@ fn the_notice_of_the_cut_edges_tells_the_sketch_and_the_cause() {
     assert_eq!(label, "Problems while building the sketch");
     assert!(cause.contains("did not produce any output geometry"));
 }
+
+fn click(
+    ctx: &mut crate::test_context::TestContext,
+    dialog: &mut ConstraintDialogUi,
+    state: &GuiCommandState,
+    [left, top, right, bottom]: [f32; 4],
+) {
+    let place = [(left + right) * 0.5, (top + bottom) * 0.5];
+    let button = |pressed| GuiInputEvent::PointerButton {
+        button: GuiPointerButton::Left,
+        pressed,
+    };
+    for event in [
+        GuiInputEvent::PointerMoved(place),
+        button(true),
+        button(false),
+    ] {
+        render(ctx, dialog, state, &[event], &mut Vec::new());
+    }
+}
+
+#[test]
+fn a_new_notice_starts_with_its_cause_closed() {
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    ctx.io_mut().display_size = [1280., 720.];
+    ctx.fonts().build_rgba32_texture();
+    let kind = GuiConstraintDialogKind::NoCutEdges(DocumentSketchId(4));
+    let shown = GuiCommandState {
+        constraint_dialog: Some(GuiConstraintDialogState { kind }),
+        ..Default::default()
+    };
+    let mut dialog = ConstraintDialogUi::default();
+    let has_cause = |widgets: &[crate::GuiAccessibleWidget]| {
+        let mut labels = widgets.iter().map(|widget| &widget.label);
+        labels.any(|label| label.contains("did not produce"))
+    };
+    for _ in 0..2 {
+        let mut widgets = Vec::new();
+        for _ in 0..3 {
+            widgets = render(&mut ctx, &mut dialog, &shown, &[], &mut Vec::new());
+        }
+        assert!(!has_cause(&widgets));
+        let row = widgets.iter().find(|it| it.label.starts_with("Problems"));
+        click(&mut ctx, &mut dialog, &shown, row.expect("a row").bounds);
+        let opened = render(&mut ctx, &mut dialog, &shown, &[], &mut Vec::new());
+        assert!(has_cause(&opened));
+        let closed = GuiCommandState::default();
+        for _ in 0..2 {
+            render(&mut ctx, &mut dialog, &closed, &[], &mut Vec::new());
+        }
+    }
+}

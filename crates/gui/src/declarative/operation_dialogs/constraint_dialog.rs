@@ -124,6 +124,8 @@ pub struct GuiConstraintDialogState {
 #[derive(Default)]
 pub(crate) struct ConstraintDialogUi {
     open: bool,
+    /// The notice is not drawn yet.
+    is_new: bool,
     prompts_open: bool,
     pub(super) show_help: bool,
     pub(super) staged_frequency: PromptFrequency,
@@ -161,7 +163,7 @@ impl ConstraintDialogUi {
             self.prompts_open = false;
             self.show_help = false;
             ui.open_popup(kind.title());
-            self.open = true;
+            (self.open, self.is_new) = (true, true);
         }
     }
 
@@ -179,7 +181,7 @@ impl ConstraintDialogUi {
             ui.plain_text(kind.help_text());
         }
         if let Some((label, cause)) = failure_tree(kind, state) {
-            draw_failure_tree(ui, &label, cause);
+            draw_failure_tree(ui, [&label, cause], std::mem::take(&mut self.is_new));
         }
         if has_prompt {
             draw_prompt_frequency_selector(ui, &mut self.prompts_open, &mut self.staged_frequency);
@@ -300,8 +302,13 @@ fn sketch_name(state: &GuiCommandState, sketch: DocumentSketchId) -> &str {
     row.map_or("the sketch", |row| &row.name)
 }
 
-fn draw_failure_tree(ui: &Ui, label: &str, cause: &str) {
-    let node = ui.tree_node(label);
+fn draw_failure_tree(ui: &Ui, [label, cause]: [&str; 2], is_new: bool) {
+    // ImGui keeps the state of the row, but each new notice starts with its cause closed.
+    let row = ui.tree_node_config(label);
+    let node = match is_new {
+        true => row.opened(false, imgui::Condition::Always).push(),
+        false => row.push(),
+    };
     crate::accessibility::record_tree_item(ui, label, true);
     if let Some(_node) = node {
         ui.plain_text(cause);
