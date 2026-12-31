@@ -117,19 +117,33 @@ pub fn right_click(world: &mut BddWorld, target: Target) {
     world.right_click_at(at).expect("right-click on the sketch");
 }
 
-/// The menu covers what is below and beside the click. A round item keeps its upper part in view
-/// when the click is on its lowest place (#4430).
+/// The number of items that the user cannot see at all after a right-click on `target`: curves of the
+/// sketch, and `target` itself.
+///
+/// # Example
+/// `pick::hidden_by_menu_on(world, Target::CirclePerimeter) == 0`
+pub fn hidden_by_menu_on(world: &BddWorld, target: Target) -> usize {
+    let at = place_for_menu(world, target).map(f64::from);
+    let (shapes, view) = screen_sketch(world);
+    let window = view.window();
+    let mut own = places_on(world, target).into_iter();
+    let is_hidden = own.all(|part| menu_room::is_hidden(at, window, part.map(f64::from)));
+    // The menu of a dimension text always covers the text.
+    let is_hidden = !matches!(target, Target::DimensionText) && is_hidden;
+    shapes.hidden_by_menu(window, at).0 + usize::from(is_hidden)
+}
+
+/// The menu covers what is below and beside the click. A round item and a leader keep their upper
+/// part in view when the click is on their lowest place (#4430).
 fn place_for_menu(world: &BddWorld, target: Target) -> [i16; 2] {
     match target {
         Target::Empty => {
             let (shapes, view) = screen_sketch(world);
             rounded(shapes.menu_place(view.window(), &label_places(world)))
         }
-        Target::CirclePerimeter => {
+        Target::CirclePerimeter | Target::RadiusLeader => {
             let places = places_on(world, target).into_iter();
-            places
-                .max_by_key(|at| at[1])
-                .expect("a place on the circle")
+            places.max_by_key(|at| at[1]).expect("a place on the item")
         }
         _ => locate(world, target),
     }

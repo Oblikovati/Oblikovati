@@ -3,7 +3,8 @@
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
-use imgui::{Key, Ui};
+use imgui::{InputTextCallback, Key, Ui};
+mod insertion;
 mod overlap;
 
 /// What a label's editor needs; example: `d34` and its stored expression `4 mm`.
@@ -43,6 +44,7 @@ pub(crate) struct GuiDimensionValueEditor {
     /// The pointer is on a label that opens an editor, so its clicks are not a viewport pick.
     pub over_label: bool,
     text: String,
+    name_place: insertion::NamePlace,
     focus: bool,
     warning_requested: bool,
     warning_active: bool,
@@ -179,14 +181,22 @@ impl GuiDimensionValueEditor {
         let _gray = edit
             .driven
             .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
+        self.draw_text_field(ui, edit.driven);
+        let is_active = ui.is_item_active();
+        let accepted = is_enter_accepted(ui, self.warning_active);
+        self.focus |= refocus && !is_active;
+        self.insert_waiting_name(is_active);
+        accepted
+    }
+    fn draw_text_field(&mut self, ui: &Ui, is_driven: bool) {
+        let follow = insertion::FollowSelection(&mut self.name_place);
         let _changed = ui
             .input_text("##dimension-value", &mut self.text)
-            .read_only(edit.driven)
+            .read_only(is_driven)
             .auto_select_all(true)
+            .callback(InputTextCallback::ALWAYS, follow)
             .build();
         ui.tell_field("Value", &self.text);
-        self.focus |= refocus && !ui.is_item_active();
-        is_enter_accepted(ui, self.warning_active)
     }
     fn window_text(&self, expression: &str) -> String {
         if self.decimal_comma {
@@ -227,6 +237,7 @@ impl GuiDimensionValueEditor {
     }
     fn start(&mut self, edit: GuiDimensionEdit, position: [f32; 2]) {
         self.text = self.window_text(&edit.expression);
+        self.name_place = insertion::NamePlace::of(&self.text);
         self.set_edit(Some(edit));
         self.focus = true;
         self.position = position;
@@ -302,13 +313,25 @@ impl GuiDimensionValueEditor {
             self.handle_pointer_hit(ui, state, hit);
         }
     }
-    fn handle_pointer_hit(&mut self, ui: &Ui, state: &GuiCommandState, hit: overlap::DimensionHit) {
-        // At rest a label opens on a double-click; the running command takes a single one.
-        let opens = if state.dimension_tool_active {
-            ui.is_mouse_clicked(imgui::MouseButton::Left)
-        } else {
-            ui.is_mouse_double_clicked(imgui::MouseButton::Left)
+    /// The open edit takes the name of a different dimension below the pointer.
+    fn gives_name(&mut self, ui: &Ui, hit: &overlap::DimensionHit) -> bool {
+        let overlap::DimensionHit::One(clicked) = hit else {
+            return false;
         };
+        if !self.takes_name_of(clicked) {
+            return false;
+        }
+        self.over_label = true;
+        if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+            self.take_name(clicked);
+        }
+        true
+    }
+    fn handle_pointer_hit(&mut self, ui: &Ui, state: &GuiCommandState, hit: overlap::DimensionHit) {
+        if self.gives_name(ui, &hit) {
+            return;
+        }
+        let opens = is_label_opened(ui, state.dimension_tool_active);
         self.over_label = state.dimension_tool_active || opens;
         if !opens {
             return;
@@ -320,6 +343,13 @@ impl GuiDimensionValueEditor {
                 self.overlap_chooser.request(choices, mouse, state);
             }
         }
+    }
+}
+/// At rest a label opens on a double-click; the running command takes a single one.
+fn is_label_opened(ui: &Ui, tool_is_active: bool) -> bool {
+    match tool_is_active {
+        true => ui.is_mouse_clicked(imgui::MouseButton::Left),
+        false => ui.is_mouse_double_clicked(imgui::MouseButton::Left),
     }
 }
 fn is_enter_accepted(ui: &Ui, warning_active: bool) -> bool {

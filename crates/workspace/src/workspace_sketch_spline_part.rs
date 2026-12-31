@@ -25,7 +25,29 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn spline_parts_near(&self, point: [f64; 2], radius: f64) -> Vec<SplinePart> {
         let sketch = self.edited_geometry();
-        sketch.map_or_else(Vec::new, |sketch| sketch.spline_parts_near(point, radius))
+        let mut near = sketch.map_or_else(Vec::new, |it| it.spline_parts_near(point, radius));
+        if self.spline_handles_hidden() {
+            near.retain(|part| !self.is_spline_handle(*part));
+        }
+        near
+    }
+
+    /// A selected dimension hides the handles, thus the view does not show them and a click does
+    /// not find them. A handle that is selected too stays visible.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).spline_handles_hidden());
+    /// ```
+    pub fn spline_handles_hidden(&self) -> bool {
+        let Some(sketch) = self.edited_geometry() else {
+            return false;
+        };
+        let selected = self.selected_sketch_constraints();
+        let mut dimensions = sketch.dimensional_constraints();
+        dimensions.any(|(row, _)| selected.contains(&row.id.0))
+            && self.selected_spline_parts().is_empty()
     }
 
     /// True for a tangent handle, and false for a segment of a control polygon.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real pointer input on visible 2D sketch constraint glyphs (#4401).
 
-use super::{Side, Target, locate};
+use super::{Side, Target, locate, screen_sketch};
 use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -34,6 +34,16 @@ pub(in crate::steps::sketch) fn right_click_glyph(
     world
         .right_click_at(pos)
         .expect("right-click constraint glyph");
+}
+
+/// The number of curves that the user cannot see after a right-click on the first glyph `label`.
+///
+/// # Example
+/// `pick::hidden_by_menu_of_glyph(world, "Parallel constraint") == 0`
+pub(in crate::steps::sketch) fn hidden_by_menu_of_glyph(world: &BddWorld, label: &str) -> usize {
+    let at = find_glyph(world, label, None).map(f64::from);
+    let (shapes, view) = screen_sketch(world);
+    shapes.hidden_by_menu(view.window(), at).0
 }
 
 /// Right-click the visible glyph `label` that is nearest to `near`.

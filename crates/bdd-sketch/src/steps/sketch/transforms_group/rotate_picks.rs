@@ -4,6 +4,7 @@
 use super::super::{
     dimensions_group::line_tool,
     pick::{self, Target},
+    saved_ellipse,
     shared_asserts::active_sketch_entities,
 };
 use super::{
@@ -220,27 +221,20 @@ pub(super) fn ellipse(world: &mut BddWorld) {
     let [major, minor] = saved_radii(world);
     let (sin, cos) = ON_ELLIPSE.sin_cos();
     pick::look_at_area(world, [x, y], 4.0 * major);
-    pick::click(world, Target::At([x + major * cos, y + minor * sin]));
+    let [along, across] = saved_ellipse::major_axis(world);
+    let [on_major, on_minor] = [major * cos, minor * sin];
+    let place = [
+        x + on_major * along - on_minor * across,
+        y + on_major * across + on_minor * along,
+    ];
+    pick::click(world, Target::At(place));
     rotate_tool::keep_kind(world, "ellipse");
 }
 
 /// The contract gives only the center of an ellipse, thus its size comes from the open file. The
 /// major axes of the fixtures are along the X axis of the sketch.
 pub(super) fn saved_radii(world: &BddWorld) -> [f64; 2] {
-    let path = world.shell.active_document_path.as_ref();
-    let path = path.expect("the file of the open document");
-    let text = std::fs::read_to_string(path);
-    let text = text.unwrap_or_else(|cause| panic!("read {path:?}: {cause}"));
-    radii_in(&text).unwrap_or_else(|| panic!("{path:?}: expected an ellipse with two radii"))
-}
-
-fn radii_in(text: &str) -> Option<[f64; 2]> {
-    let (_, rest) = text.split_once("radii:")?;
-    let mut numbers = rest.lines().skip(1).map_while(|line| {
-        let number = line.trim().strip_prefix("- ")?;
-        number.parse::<f64>().ok()
-    });
-    Some([numbers.next()?, numbers.next()?])
+    saved_ellipse::radii(world)
 }
 
 /// The copy of the source is higher than the sketch origin and to the left of it.
@@ -284,7 +278,7 @@ pub(super) fn asks_for_geometry(world: &BddWorld) {
 
 #[cfg(test)]
 mod tests {
-    use super::{SeenLine, lower_end, radii_in};
+    use super::{SeenLine, lower_end};
 
     fn seen(pixels: [[i16; 2]; 2]) -> SeenLine {
         SeenLine {
@@ -304,12 +298,5 @@ mod tests {
     fn the_lower_end_has_the_larger_screen_height() {
         assert_eq!(lower_end(&seen([[100, 300], [480, 200]])), [0.0, 0.0]);
         assert_eq!(lower_end(&seen([[100, 200], [480, 300]])), [1.0, 1.0]);
-    }
-
-    #[test]
-    fn the_radii_come_from_the_lines_after_their_name() {
-        let text = "major_axis:\n  - 1.0\nradii:\n  - 0.8\n  - 0.4\nsplines: []";
-        assert_eq!(radii_in(text), Some([0.8, 0.4]));
-        assert_eq!(radii_in("radii:\nsplines: []"), None);
     }
 }

@@ -3,6 +3,7 @@
 
 mod circular_preview;
 mod circular_tool;
+mod nearby_ellipses;
 pub(super) mod ops;
 mod pattern_circular_01;
 mod pattern_circular_02;

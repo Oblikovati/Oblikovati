@@ -414,6 +414,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             1 => "1 item selected".into(),
             count => format!("{count} items selected"),
         };
+        let has_tool = self.workspace.repl().active_tool().is_some();
+        if let Some(prompt) = self.feature_pick_prompt().filter(|_| has_tool) {
+            self.status_message = prompt.into();
+        }
         self.tell_model_selection();
         self.report_measured_items();
     }
