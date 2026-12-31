@@ -236,7 +236,8 @@ impl EvaluatedPart {
         let face = faces.0.clone();
         let seam = build_seam_ctx(a, b, self, faces, edge_b, CurvatureNormMode::Max);
         let samples = collect_seam_samples(&seam, edge_a, &parts)?;
-        let stations = samples.iter().map(EdgeStation::of_sample).collect();
+        let stations = samples.iter().map(|(at, _)| EdgeStation::of_sample(at));
+        let stations = stations.collect();
         Ok(SharedEdge { face, stations })
     }
 }

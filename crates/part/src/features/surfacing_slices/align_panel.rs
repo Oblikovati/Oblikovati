@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of Align Surface as API arguments (#4308, #4405).
 use super::{
-    achieved, align_direction_panel,
+    achieved, align_direction_panel, align_spread_panel, align_structure_panel,
     panel_parts::{
         choice, continuity, number, operation, quantity, shown_continuity, shown_surfaces,
         surfaces, toggle,
@@ -66,12 +66,23 @@ pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         toggle("lockPosition", "Lock Position", false),
         toggle(LOCK_TANGENT, "Lock Tangent", false),
         quantity("tangentScale", "Tangent Scale", Dimension::Unitless, "1.0"),
+        align_spread_panel::ENDS_ROW,
+        align_spread_panel::START_SCALE,
+        align_spread_panel::END_SCALE,
         quantity(
             "curvatureScale",
             "Curvature Scale",
             Dimension::Unitless,
             "1.0",
         ),
+        align_spread_panel::BLENDING_ROW,
+        align_spread_panel::EXTRA_ROWS,
+        align_spread_panel::PARTIAL_ROW,
+        align_spread_panel::START_ROW,
+        align_spread_panel::END_ROW,
+        align_structure_panel::EXPLICIT_CONTROL,
+        align_structure_panel::DEGREE_ROW,
+        align_structure_panel::SPANS_ROW,
         achieved::REACHED_ROW,
         achieved::RATE_ROW,
     ],
@@ -89,13 +100,18 @@ pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "modifyMode": input.choice_as("modifyMode", MODIFY_MODES)?,
         "lockPositionRow": input.toggle("lockPosition")?,
         "lockTangentRow": input.toggle(LOCK_TANGENT)?,
-        "tangentScale": input.expression("tangentScale")?,
         "curvatureScale": input.expression("curvatureScale")?,
         MODIFIED: input.choice_as(MODIFIED, &CHANGED)?,
     });
-    add_shared_change(input, &mut args)?;
-    align_direction_panel::add_direction(input, &mut args)?;
+    add_options(input, &mut args)?;
     Ok(PanelRequest::feature(KIND_ALIGN_SURFACE, args))
+}
+
+fn add_options(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    add_shared_change(input, args)?;
+    align_direction_panel::add_direction(input, args)?;
+    align_spread_panel::add_spread(input, args)?;
+    align_structure_panel::add_structure(input, args)
 }
 
 /// Each choice has its own field for the change of the fixed surface.
@@ -123,6 +139,8 @@ pub(crate) fn align_shows(field: &str, values: &InitialPanelValues) -> bool {
         INTERSECTION => is_both,
         INFLUENCE => !is_both && is_chosen("continuity", "G0", values),
         _ => align_direction_panel::is_shown(field, values)
+            .or_else(|| align_spread_panel::is_shown(field, values))
+            .or_else(|| align_structure_panel::is_shown(field, values))
             .unwrap_or_else(|| achieved::is_shown(field, values)),
     }
 }
@@ -146,6 +164,7 @@ pub(super) fn follow_edit(field: &str, values: &mut InitialPanelValues) {
     if field == LOCK_TANGENT && is_locked(values) {
         values.insert(MODIFIED.into(), choice_value(CHANGED[0].0));
     }
+    align_spread_panel::follow_edit(field, values);
 }
 
 pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -164,6 +183,8 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
     shown.insert("surfaces".into(), picked_surfaces(def, options));
     shown.extend(shared_change_values(options));
     shown.extend(align_direction_panel::shown(options.direction));
+    shown.extend(align_spread_panel::shown(options));
+    shown.extend(align_structure_panel::shown(options.structure));
     shown
 }
 
@@ -192,7 +213,6 @@ fn align_panel_values(
         ("modifyMode", choice_value(align_modify_label(opt.modify))),
         ("lockPosition", PanelValue::Toggle(opt.lock_position)),
         (LOCK_TANGENT, PanelValue::Toggle(opt.lock_tangent)),
-        ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
     ])
 }

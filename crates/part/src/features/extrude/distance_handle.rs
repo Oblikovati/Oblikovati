@@ -8,10 +8,21 @@ use super::{
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
-    features::{panel_input::PanelInput, spec::InitialPanelValues},
+    features::{
+        panel_input::PanelInput, spec::InitialPanelValues, surfacing_slices::align_handles,
+    },
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
+
+/// What the field of a handle holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HandleUnit {
+    /// A length. The ratio gives it in cm.
+    Length,
+    /// A number without a unit, for example a scale.
+    Number,
+}
 
 /// One distance of the open panel: a line from the profile to the end of its side.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +37,14 @@ pub struct DistanceHandle {
     pub length: f64,
     /// The distance in the field for each centimeter of the line.
     pub ratio: f64,
+    pub unit: HandleUnit,
+}
+
+impl DistanceHandle {
+    /// True when the field holds a length, and false for a number such as a scale.
+    pub fn has_unit(&self) -> bool {
+        self.unit == HandleUnit::Length
+    }
 }
 
 impl EvaluatedPart {
@@ -48,11 +67,14 @@ impl EvaluatedPart {
         command: &str,
         values: &InitialPanelValues,
     ) -> Vec<DistanceHandle> {
-        if command != COMMAND {
-            return Vec::new();
-        }
-        let input = PanelInput::new(doc, self, &SPEC, values);
-        handles(input).unwrap_or_default()
+        let found = match command {
+            COMMAND => handles(PanelInput::new(doc, self, &SPEC, values)),
+            align_handles::COMMAND => {
+                align_handles::handles(PanelInput::new(doc, self, &align_handles::SPEC, values))
+            }
+            _ => return Vec::new(),
+        };
+        found.unwrap_or_default()
     }
 }
 
@@ -65,13 +87,13 @@ fn handles(mut input: PanelInput<'_>) -> Result<Vec<DistanceHandle>, DomainError
         if input.choice(extent)? != "Distance" {
             continue;
         }
-        let distance = input.length_cm(field)?;
         handles.push(DistanceHandle {
             field,
             base,
             direction: normal.map(|part| part * side),
-            length: distance / ratio,
+            length: input.length_cm(field)? / ratio,
             ratio,
+            unit: HandleUnit::Length,
         });
     }
     Ok(handles)

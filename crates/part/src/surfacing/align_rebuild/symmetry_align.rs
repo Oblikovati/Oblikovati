@@ -6,7 +6,7 @@
 //! thus each CV column across the side has an exact solution of its own.
 use super::{
     align_locks::require_unit_weights,
-    surface_align::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
+    edge_continuity::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
     surface_align_helpers::{
         boundary_derivative_matrix, continuity_rank, edge_layout, read_boundary_row,
         write_boundary_row,
