@@ -46,8 +46,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return picks;
         }
         if self.active_sketch().is_some() {
-            let selected = self.workspace.selected_sketch_entities().into_iter();
-            return selected.map(|id| id.to_string()).collect();
+            let entities = self.workspace.selected_sketch_entities().into_iter();
+            // A relation has no row, thus the browser shows its sketch.
+            let relations = self.workspace.selected_sketch_constraints().into_iter();
+            let relations = relations.map(|id| format!("constraint:{id}"));
+            let entities = entities.map(|id| id.to_string());
+            return relations.chain(entities).collect();
         }
         self.selected_model_items().to_vec()
     }

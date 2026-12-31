@@ -276,7 +276,7 @@ impl SketchToolRecipe {
         Ok(())
     }
 
-    fn resolve_point(
+    pub(super) fn resolve_point(
         &self,
         raw: &str,
         before: Option<[f64; 2]>,
@@ -286,10 +286,8 @@ impl SketchToolRecipe {
         if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
             return self.resolve_tangent_arc_point(end, before, sketch, sheet);
         }
-        let (toward, typed) = typed_parts(raw);
-        if toward != raw {
-            let picked = self.resolve_point(toward, before, sketch, sheet)?;
-            return self.at_typed_sizes(picked, before, typed, sheet);
+        if let Some(end) = self.resolve_typed_end(raw, before, sketch, sheet)? {
+            return Ok(end);
         }
         self.resolve_tagged_point(raw, sketch, sheet)?
             .map_or_else(|| self.resolve_plain_point(raw, before, sheet), Ok)
@@ -358,7 +356,7 @@ impl SketchToolRecipe {
     }
 
     /// The end of a line with typed sizes; the pick gives only the size that is not typed.
-    fn at_typed_sizes(
+    pub(super) fn at_typed_sizes(
         &self,
         picked: ToolPoint,
         before: Option<[f64; 2]>,

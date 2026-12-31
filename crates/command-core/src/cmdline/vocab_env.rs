@@ -102,6 +102,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.Home", "HOME", &["HOMEVIEW"], CommandCategory::View, CommandContext::Global, "Go to the home (isometric) view.", "HOME"),
     CommandSpec::new("View.Previous", "PREVVIEW", &[], CommandCategory::View, CommandContext::Global, "Return to the previous camera view.", "PREVVIEW"),
     CommandSpec::new("View.LookAt", "LOOKAT", &[], CommandCategory::View, CommandContext::Global, "Orient the camera normal to the selected plane or face.", "LOOKAT"),
+    CommandSpec::new("View.FindInBrowser", "FINDINBROWSER", &[], CommandCategory::View, CommandContext::Global, "Show the row of the selected item in the model browser.", "FINDINBROWSER"),
     CommandSpec::new("View.NamedViews", "NAMEDVIEWS", &["VIEWMGR"], CommandCategory::View, CommandContext::Global, "Open the named-views manager.", "NAMEDVIEWS"),
     CommandSpec::new("View.ViewCube", "VIEWCUBE", &[], CommandCategory::View, CommandContext::Global, "Toggle the ViewCube.", "VIEWCUBE"),
     CommandSpec::new("View.ConstructionSurfaces", "CONSTRUCTIONSURFACES", &[], CommandCategory::View, CommandContext::Global, "Toggle visibility of construction surfaces.", "CONSTRUCTIONSURFACES"),

@@ -5,6 +5,7 @@ use super::super::{
     dimensions_group::annotation,
     primitives_group::rect_tool,
     shared::{ensure_active_sketch, seed_line},
+    splines_ellipse_group::ellipse_draw,
     trace::note_start,
 };
 use super::{
@@ -102,6 +103,9 @@ pub(in crate::steps::sketch) fn seed_level_ellipse(world: &mut BddWorld) {
     };
     let ellipse = add(world, ellipse);
     relate(world, "horizontal", vec![ellipse]);
+    // The contract gives only the center of an ellipse, thus the later steps find its size here.
+    let kv = &mut world.sketch.kv;
+    kv.insert(ellipse_draw::FIXTURE.into(), ellipse_draw::DRAWN.into());
 }
 
 fn relate(world: &mut BddWorld, kind: &str, entities: Vec<u64>) {
@@ -153,6 +157,9 @@ pub(in crate::steps::sketch) fn seed_dimensioned_arc(world: &mut BddWorld) {
 
 /// The end of an arc of 70 degrees. The leader touches the arc at 45 degrees, thus the middle of the
 /// arc is a place of the arc only.
+/// The text of the radius, from the center. The leader is steep: at the usual 45 degrees the rounded
+/// pixels decide at which side of the text it starts.
+const TEXT_MM: [f64; 2] = [19.5, 27.8];
 const ARC_END_MM: [f64; 2] = [6.840_403, 18.793_852];
 
 /// The dimensioned arc with its center at `center`, in millimetres.
@@ -178,6 +185,11 @@ pub(in crate::steps::sketch) fn seed_dimensioned_arc_at(world: &mut BddWorld, ce
         kind: "radius".into(),
         entities: Some(vec![arc]),
         expression: "20 mm".into(),
+        text_point: Some(
+            [x + TEXT_MM[0], y + TEXT_MM[1]]
+                .map(|part| part / 10.0)
+                .into(),
+        ),
         ..Default::default()
     };
     let client = world.client().expect("wire client");

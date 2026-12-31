@@ -7,6 +7,7 @@ use super::{
     offset_shape::{check_offset, pointed_distance},
     offset_stage::{self, takes_source},
     tool_arc::{center_through, check_typed_radius, distance, radius_through},
+    tool_cartesian::{DISTANCES, is_cartesian, is_in_mode, sizes_in_mode},
     tool_eval::draws_shape,
     tool_fields::{CENTER_ARC_SIZE, ToolField, fields_for, picks_for, typed_shape},
     tool_place::placement,
@@ -75,7 +76,9 @@ pub(super) fn step_fields(recipe: &SketchToolRecipe) -> impl Iterator<Item = &'s
     // The distance has no meaning before Offset has its source.
     let waits_for_source = takes_source(recipe);
     let is_shown = move |field: &&ToolField| !waits_for_source && is_in_step(kind, field.id, picks);
-    fields_for(kind).iter().filter(is_shown)
+    let mode = is_cartesian(recipe);
+    let shown = fields_for(kind).iter().filter(is_shown);
+    shown.filter(move |field| is_in_mode(mode, field.id))
 }
 
 fn is_in_step(kind: SketchToolKind, field: &str, picks: usize) -> bool {
@@ -418,6 +421,7 @@ fn check_one_typed_size(
     match recipe.optional(field_id, sheet) {
         Err(cause) if is_len || dim == Dimension::Angle => refused(Some(cause.to_string())),
         Ok(Some(0.0)) if is_len && is_rect => SketchPickCheck::DrawsNothing,
+        Ok(Some(0.0)) if DISTANCES.contains(&field_id) => SketchPickCheck::Fits,
         Ok(Some(size)) if must_pos && size <= 0.0 => refused(None),
         _ => SketchPickCheck::Fits,
     }
@@ -451,7 +455,8 @@ pub(super) fn shown_sizes(
     let points = recipe.resolve_points(sketch, sheet)?;
     let offset = pointed_distance(recipe, sketch, sheet)?;
     let offset = offset.map(|size| (offset_stage::DISTANCE, size));
-    let sizes = picked_sizes(recipe.kind, &points).into_iter().chain(offset);
+    let sizes = sizes_in_mode(recipe, picked_sizes(recipe.kind, &points));
+    let sizes = sizes.into_iter().chain(offset);
     let show = |(id, size): (&'static str, f64)| {
         let mut fields = fields_for(recipe.kind).iter();
         let field = fields.find(|field| field.id == id)?;
