@@ -46,11 +46,13 @@ fn edit_w3_and_sweep_120(world: &mut BddWorld) {
 #[then("the 90.00 annotation and shorter band return")]
 fn annotation_90_shorter_returns(world: &mut BddWorld) {
     annotation::shown(world, &["90.00"]);
+    slot_variants::sides_turn_by(world, 90.0);
 }
 
 #[then("the 120.00 annotation and longer band return")]
 fn annotation_120_longer_returns(world: &mut BddWorld) {
     annotation::shown(world, &["120.00"]);
+    slot_variants::sides_turn_by(world, 120.0);
 }
 
 #[given(

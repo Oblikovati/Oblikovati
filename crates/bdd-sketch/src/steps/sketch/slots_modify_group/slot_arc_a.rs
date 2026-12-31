@@ -123,7 +123,7 @@ fn arc_slot_width_3_radius_4(world: &mut BddWorld) {
 #[when("the user opens the width dimension, type 9 and press Return")]
 fn open_width_type_9_return(world: &mut BddWorld) {
     rect_tool::open_editor(world, "3");
-    annotation::type_value(world, "9");
+    rect_tool::keys(world, &["9", "Return"]);
 }
 
 #[when("the user clicks Cancel and reopen the width dimension")]
