@@ -36,6 +36,8 @@ pub(super) struct FeaturePreviewState {
     refusal: Option<String>,
     /// The selected items that stop the feature in the kernel.
     defects: Vec<Defect>,
+    /// What the user must know of the previewed result.
+    result_lines: Vec<String>,
     /// The fields that are red because of `defects`.
     marked_fields: BTreeSet<String>,
 }
@@ -69,6 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let fields = self.fields_with_defects();
         let state = &mut self.frame.feature_preview;
         let panel = self.shell.property_panel_mut();
+        panel.set_result_lines(&state.result_lines);
         panel.set_defects(&state.defects, fields, &mut state.marked_fields);
         drawn
     }
@@ -198,6 +201,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             false => Ok(None),
         };
         self.keep_preview_refusal(preview.is_err());
+        let shown = preview.as_ref().ok().and_then(Option::as_ref);
+        let lines = shown.map(|snapshot| snapshot.result_lines.clone());
+        self.frame.feature_preview.result_lines = lines.unwrap_or_default();
         self.frame.feature_preview.cost = started.elapsed();
         match preview {
             Ok(snapshot) => snapshot,

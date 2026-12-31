@@ -271,6 +271,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Err(reason) => return reason,
         };
         let before = self.selected_items(&field.id);
+        if let Some(refused) = self.refused_pick(field, &group, &before) {
+            return refused;
+        }
         let mut items = before.clone();
         let verb = toggle_item_group(&mut items, group, field.most);
         self.note_clicked_items(field.kind, &before, &clicked, &items);
@@ -281,6 +284,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.activate_next_selector(&field.id);
         let wanted = self.wanted_item(field.kind);
         format!("{}: {wanted} {verb}, {count} in the selection", field.label)
+    }
+
+    /// The status text when the tool can never use one of the new items of `group`.
+    fn refused_pick(
+        &mut self,
+        field: &SelectorField,
+        group: &[String],
+        before: &[String],
+    ) -> Option<String> {
+        let mut new = group.to_vec();
+        new.retain(|item| !before.contains(item));
+        let reason = self.workspace.pick_refusal(&field.id, &new)?;
+        Some(format!("{}: refused. {reason}", field.label))
     }
 
     fn note_clicked_items(
