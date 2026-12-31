@@ -126,6 +126,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketches.hide_handles(hidden);
         self.frame.sketch_preview.cue = None;
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
+        let place = key.as_ref().and_then(|key| self.previewed_place(key));
+        self.follow_split_marks(place);
         // The triad needs the plane in each frame, also when a view without a preview shows it. A
         // plane that is not available is told by the next click.
         let _ = self.edited_sketch_plane();
