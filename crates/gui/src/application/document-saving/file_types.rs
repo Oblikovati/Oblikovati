@@ -159,6 +159,16 @@ impl FileTypeList {
             declared: Vec::new(),
         }
     }
+    /// The definition files of line types; example: `FileTypeList::line_types()`.
+    pub(crate) fn line_types() -> Self {
+        Self {
+            rows: vec![(
+                "Line Type Definition Files (*.lin)",
+                FileFilter::Extension("lin"),
+            )],
+            declared: Vec::new(),
+        }
+    }
     /// One document's own type and All Files; example: `FileTypeList::saving(PART_FILES)`.
     pub(crate) fn saving(native: NativeFileType) -> Self {
         Self {

@@ -55,7 +55,7 @@ pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
 pub use curve_shapes::KeypointShape;
-pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
+pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
@@ -385,5 +385,9 @@ pub enum SurfacingOperation {
         base_surface: NurbsSurfacePatch,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         offsets: Vec<CvSculptOffset>,
+        /// How the vertices near each moved one follow it. Without it only the vertices in
+        /// `offsets` move.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        falloff: Option<CvSculptReach>,
     },
 }

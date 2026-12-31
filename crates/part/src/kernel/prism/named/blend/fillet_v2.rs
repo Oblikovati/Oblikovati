@@ -16,7 +16,7 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         resolved: &ResolvedFillet,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         build_fillet_v2_candidate(
             self.blend_input_topology(history, document)?,
             history,
@@ -34,7 +34,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         resolved: &ResolvedFillet,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         self.with_active_blend_input(history, document, |input| {
             build_fillet_v2_candidate(input, history, document, edges, resolved)
         })
@@ -47,7 +47,7 @@ fn build_fillet_v2_candidate(
     document: DocumentGuid,
     edges: &[Vec<u8>],
     resolved: &ResolvedFillet,
-) -> Result<BlendCandidate, String> {
+) -> Result<BlendCandidate, BlendRefusal> {
     validate_inputs(edges, resolved.radius)?;
     validate_selected_edges(&input.source, edges)?;
     let (shape, copied) = input.copy_body_and_sources("fillet v2 input")?;
@@ -68,7 +68,7 @@ fn check_fillet_v2_tolerance(
     resolution: Option<PrismResolution>,
     (copied, edges): SourcesAndEdges<'_>,
     radius: f64,
-) -> Result<Option<PrismAchievedTolerance>, String> {
+) -> Result<Option<PrismAchievedTolerance>, BlendRefusal> {
     diagnostics::check_blend_tolerance_budget(
         shape,
         result_shape,
@@ -192,7 +192,7 @@ fn finalize_fillet_v2(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     resolved: &ResolvedFillet,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     apply_section_law(maker, resolved)?;
     apply_corner_setback(maker, sources, resolved)?;
     diagnostics::finish_fillet_blend(maker, sources, edges, resolved.radius)
@@ -203,7 +203,7 @@ fn construct_fillet_v2(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     resolved: &ResolvedFillet,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     let mut maker = BRepFilletAPIMakeFillet::new(body, FilletShape::Rational)
         .map_err(|cause| cause.to_string())?;
     maker.set_continuity(Continuity::C1, 1.0e-2);
@@ -224,27 +224,37 @@ fn add_variable_fillet_edges(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     variable_points: &[(f64, f64)],
-) -> Result<(), String> {
+) -> Result<(), BlendRefusal> {
     let mut pts = variable_points.to_vec();
     pts.sort_by(|a, b| a.0.total_cmp(&b.0));
     let pairs: Vec<Point2> = pts.iter().map(|&(u, r)| Point2::new(u, r)).collect();
     for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        // One mean radius here would make a different part without a message (#4308).
-        maker.add_with_pairs(&pairs, &edge).map_err(|cause| {
-            format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
-        })?;
+        add_variable_fillet_edge(maker, sources, key, &pairs)
+            .map_err(BlendRefusal::at_edge(key))?;
     }
     Ok(())
+}
+
+fn add_variable_fillet_edge(
+    maker: &mut BRepFilletAPIMakeFillet,
+    sources: &[(Vec<u8>, Shape)],
+    key: &[u8],
+    pairs: &[Point2],
+) -> Result<(), String> {
+    let shape = named_edge_source(sources, key)?;
+    let label = diagnostics::format_source_key_label(key, sources);
+    let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
+    // One mean radius here would make a different part without a message (#4308).
+    maker.add_with_pairs(pairs, &edge).map_err(|cause| {
+        format!("fillet {label}, radii {pairs:?}: expected a variable radius that fits the edge: {cause}")
+    })
 }
 
 fn add_edge_set_fillets(
     maker: &mut BRepFilletAPIMakeFillet,
     sources: &[(Vec<u8>, Shape)],
     edge_sets: &[(Vec<Vec<u8>>, f64)],
-) -> Result<Vec<Vec<u8>>, String> {
+) -> Result<Vec<Vec<u8>>, BlendRefusal> {
     let mut all_edges = Vec::new();
     for (set_edges, set_radius) in edge_sets {
         add_constant_fillet_edges(maker, sources, set_edges, *set_radius)?;
@@ -258,17 +268,10 @@ fn add_constant_fillet_edges(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     radius: f64,
-) -> Result<(), String> {
+) -> Result<(), BlendRefusal> {
     for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        maker.add_with_radius(radius, &edge).map_err(|cause| {
-            format!(
-                "fillet {label}, radius {:.2} mm: expected an admissible fillet: {cause}",
-                radius * 10.0
-            )
-        })?;
+        blend_helpers::add_fillet_edge(maker, sources, key, radius)
+            .map_err(BlendRefusal::at_edge(key))?;
     }
     Ok(())
 }

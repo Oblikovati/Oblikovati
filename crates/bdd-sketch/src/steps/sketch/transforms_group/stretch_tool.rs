@@ -145,7 +145,10 @@ pub(super) fn pick_end_of_diagonal(world: &mut BddWorld, upper: bool) {
 /// `stretch_tool::open_with_diagonal(world)`
 pub(super) fn open_with_diagonal(world: &mut BddWorld) {
     open(world, true, true);
-    rotate_picks::only_diagonal(world);
+    let diagonal = rotate_picks::diagonal_number(world);
+    // The diagonal is short in the first view, and a click near its end selects only this end
+    // (stretch-44).
+    pick_curves(world, &[diagonal]);
     shift_tool::asks_for_base(world, STRETCH);
 }
 
@@ -320,6 +323,21 @@ pub(super) fn click_corners_around_end(world: &mut BddWorld) {
 pub(super) fn preview_is_drawn(world: &mut BddWorld) {
     let (by, _) = shift_tool::last_shift(world);
     preview_is_at(world, by);
+}
+
+/// Turn the view so that the first selected line at the typed displacement is to the right of the
+/// panels, which are to the left of the middle.
+///
+/// # Example
+/// `stretch_tool::look_beside_panels(world)`
+pub(super) fn look_beside_panels(world: &BddWorld) {
+    const VIEW_LENGTHS: f64 = 3.0;
+    let (by, _) = shift_tool::last_shift(world);
+    let line = rotate_state::sources(world).remove(0).shifted(by);
+    let size = VIEW_LENGTHS * line.length();
+    let [from, to] = [line.points[0], line.points[1]];
+    let middle = [0, 1].map(|axis| (from[axis] + to[axis]) / 2.0);
+    pick::look_at_area(world, [middle[0] - size / 4.0, middle[1]], size);
 }
 
 /// Move the pointer 5 mm to the right of the base point, and see the selected lines there.

@@ -192,8 +192,17 @@ fn draw_popup(
     let body = ui.begin_group();
     draw_popup_body(ui, state, menu, look, repeat_wheel, actions);
     body.end();
+    leave_with_escape(ui);
     let (rows, border) = (ui.item_rect_size(), ui.clone_style().window_padding);
     Some([0, 1].map(|axis| rows[axis] + 2. * border[axis]))
+}
+
+/// Dear ImGui lets one Escape take back only the open group. A menu of the view closes completely,
+/// but a menu of the ribbon keeps its parent (#4430).
+fn leave_with_escape(ui: &Ui) {
+    if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        ui.close_current_popup();
+    }
 }
 
 fn draw_popup_body(

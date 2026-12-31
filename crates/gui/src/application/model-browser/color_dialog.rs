@@ -104,15 +104,19 @@ impl Default for ColorDialog {
 impl ColorDialog {
     /// Start over without defining; the custom slots stay for the session.
     pub(crate) fn begin(&mut self) {
+        self.begin_at([0, 0, 0]);
+    }
+
+    /// As [`Self::begin`], with `color` in the fields.
+    pub(crate) fn begin_at(&mut self, color: [u8; 3]) {
         self.defining = false;
-        self.set_rgb([0, 0, 0]);
+        self.set_rgb(color);
         self.highlighted = (SwatchGroup::Basic, BLACK_BASIC_INDEX);
     }
 
     /// Start over with the color in use now, thus the user sees and can keep it.
     pub(crate) fn begin_with(&mut self, color: [u8; 3]) {
-        self.begin();
-        self.set_rgb(color);
+        self.begin_at(color);
         let basic = BASIC_COLORS.iter().position(|it| *it == color);
         self.highlighted = (SwatchGroup::Basic, basic.unwrap_or(BASIC_COLORS.len()));
     }
@@ -124,10 +128,8 @@ impl ColorDialog {
     }
 
     fn sync_texts(&mut self) {
-        for index in 0..3 {
-            self.hsl_text[index] = self.hsl[index].to_string();
-            self.rgb_text[index] = self.color[index].to_string();
-        }
+        self.sync_rgb_texts();
+        self.sync_hsl_texts();
     }
 
     fn sync_rgb_texts(&mut self) {
@@ -420,17 +422,16 @@ fn draw_swatch_button(
     color: [u8; 3],
     is_selected: bool,
 ) -> bool {
-    let _tinted = [
-        widget_abi::push_style_color(ui, StyleColor::Button, as_floats(color)),
-        widget_abi::push_style_color(ui, StyleColor::ButtonHovered, as_floats(color)),
-    ];
+    use StyleColor::{Button, ButtonActive, ButtonHovered};
+    let _tinted = [Button, ButtonHovered, ButtonActive]
+        .map(|part| widget_abi::push_style_color(ui, part, as_floats(color)));
     let _border_color =
         is_selected.then(|| widget_abi::push_style_color(ui, StyleColor::Border, [1.; 4]));
     let _border_size = is_selected.then(|| ui.push_style_var(StyleVar::FrameBorderSize(2.)));
     let [r, g, b] = color;
     let name = format!("{group} color {} ({r}, {g}, {b})", index + 1);
     let _name = crate::declarative::accessible_values::name_hidden_caption(&name);
-    widget_abi::button(ui, &format!("##{group}-{index}"), SWATCH)
+    widget_abi::toggle_button(ui, &format!("##{group}-{index}"), SWATCH, is_selected)
 }
 
 fn answer_buttons(ui: &Ui, color: [u8; 3]) -> Option<ColorAnswer> {

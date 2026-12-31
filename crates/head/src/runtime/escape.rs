@@ -15,6 +15,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
+        self.end_pick_without_command();
         if self.escape_question()
             || self.escape_assembly_window()
             || self.escape_model_pick()
@@ -32,13 +33,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.replace_projection_target = None;
         self.frame.primitive = None;
         let was_point_tool = self.active_sketch_tool().as_deref() == Some("Sketch.Point");
+        self.end_pick_of_other_command();
         let res = self.workspace.escape_command_line();
         self.restart_table_panel();
         self.show_panel_after_escape();
-        self.status_message = if res.prompt.is_empty() {
-            "Ready".into()
-        } else {
-            res.prompt
+        self.status_message = match self.feature_pick_prompt() {
+            Some(prompt) => prompt.into(),
+            None if res.prompt.is_empty() => "Ready".into(),
+            None => res.prompt,
         };
         if was_point_tool {
             self.note_placed_point_pick_cue();
@@ -119,6 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.dismiss_insert_cue()
             || self.escape_triad()
             || self.clear_typed_size()
+            || self.escape_curve_format()
             || self.clear_selection_without_tool()
     }
 
@@ -128,7 +131,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             && (self.clear_sketch_selection() || self.clear_model_selection());
         if cleared {
             // The status bar must not count items that are not selected now.
-            self.status_message = "Ready".into();
+            self.status_message = self.resting_status();
         }
         cleared
     }

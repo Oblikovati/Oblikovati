@@ -130,6 +130,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) blocks: super::sketch_blocks::SketchBlockSession,
     pub(super) images: super::sketch_images::SketchImageSession,
     pub(super) sketch_import: super::sketch_import::SketchImportSession,
+    pub(super) curve_format: super::shell_actions::CurveFormatSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).

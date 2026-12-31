@@ -14,7 +14,7 @@ use super::{
     spec::InitialPanelValues,
     surfacing_slices::{
         attach, curve_fillet, detach, freeform_edits, freeform_face, freeform_mirror,
-        freeform_thicken, planarize,
+        freeform_thicken, planarize, shape_panels,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -83,6 +83,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         // A selected axis has its own place, thus the coordinate system has no effect.
         "Modify.DirectEdit" => field != "coordinate" || missing_selection("axis", shown.0),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
+        "Surface.CvSculpt" => shape_panels::sculpt_shows(field, shown.choice("falloff", "None")),
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
         "Pattern.SketchDriven" => {
             field != "reference_face"

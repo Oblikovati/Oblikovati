@@ -273,3 +273,41 @@ fn enter_in_a_field_makes_the_feature_of_the_panel() {
     assert_eq!(features.len(), 2, "{}", rt.status_message);
     assert!(rt.active_part_panel().is_none(), "the panel closes");
 }
+
+/// The kernel names the edge that a round cannot follow. The field and the view show it in red, and
+/// a size that fits removes the marks (#4405, round-21).
+#[test]
+fn an_edge_that_stops_a_round_is_red_until_the_radius_fits() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Modify.Fillet").unwrap();
+    change(&mut rt, "select", PanelValue::Choice("Feature".into()));
+    super::part_panel_picks_tests::click_at(&mut rt, [1.0, 0.5]);
+    let tool = rt.workspace().repl().active_tool().expect("tool");
+    let PanelValue::Selection(edges) = tool.commit_values()["edges"].clone() else {
+        panic!("expected the edges of the box");
+    };
+    let edge = edges[0].clone();
+    change(&mut rt, "edges", PanelValue::Selection(vec![edge.clone()]));
+    change(&mut rt, "radius", PanelValue::Expression("90 mm".into()));
+    assert_eq!(rt.defective_items(), [edge], "{}", rt.status_message);
+    assert_eq!(red_fields(&rt), ["edges"]);
+    assert!(has_red_line(&mut rt));
+    change(&mut rt, "radius", PanelValue::Expression("1 mm".into()));
+    assert!(rt.defective_items().is_empty(), "{}", rt.status_message);
+    assert!(red_fields(&rt).is_empty() && !has_red_line(&mut rt));
+}
+
+fn red_fields(rt: &Runtime) -> Vec<String> {
+    let spec = rt.shell.property_panel().active_spec().expect("a panel");
+    spec.refused_fields.iter().cloned().collect()
+}
+
+fn has_red_line(rt: &mut Runtime) -> bool {
+    rt.frame.work_overlay = Default::default();
+    let overlay = rt.take_work_overlay().expect("a new overlay");
+    let is_red = |line: &oblikovati_viewport::ViewportDatumAxis| {
+        line.color.r > 0.9 && line.color.g < 0.2 && line.color.b < 0.2
+    };
+    overlay.lines.iter().any(is_red)
+}

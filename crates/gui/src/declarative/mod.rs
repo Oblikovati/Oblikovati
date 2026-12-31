@@ -135,6 +135,9 @@ pub use operation_dialogs::constraint_dialog::{
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
 pub use operation_dialogs::copy_window::*;
 pub use operation_dialogs::curvature_settings::GuiCurvatureChange;
+pub use operation_dialogs::curve_format::{
+    GuiCurveFormatAction, GuiCurveFormatWindow, GuiLineTypeRow,
+};
 pub use operation_dialogs::dimension_properties::{
     GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
 };
@@ -176,7 +179,7 @@ pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
-    GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
+    GenericPropertyPanel, LAST_ANSWER, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};

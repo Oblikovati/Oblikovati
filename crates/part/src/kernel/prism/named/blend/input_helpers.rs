@@ -85,12 +85,12 @@ fn build_blend_candidate(input: BlendInputTopology<'_>, out: CandidateOutput) ->
 }
 
 impl BlendNamedTopology {
-    pub(super) fn with_active_blend_input<T>(
+    pub(super) fn with_active_blend_input<T, E: From<String>>(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        build: impl FnOnce(BlendInputTopology<'_>) -> Result<T, String>,
-    ) -> Result<T, String> {
+        build: impl FnOnce(BlendInputTopology<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
         let source = self.source_topology(history, document)?;
         let body_parent = self.body_reference_key(history, document)?.to_vec();
         build(BlendInputTopology {

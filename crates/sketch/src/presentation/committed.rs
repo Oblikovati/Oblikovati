@@ -25,11 +25,11 @@ pub(crate) type ResolvedFrame = (
 /// A copy of the geometry, so that a zoom change needs no document access.
 #[derive(Debug, Default)]
 struct CommittedSketches {
-    /// Show Format is off: each curve has the default look.
-    formats_hidden: bool,
     planar: Vec<ViewportSketchDisplay>,
     spatial: Vec<SpatialStrokes>,
     declines: Vec<SketchRenderDecline>,
+    /// Show Format is off: each curve has the look of a curve without a format.
+    formats_hidden: bool,
 }
 
 impl SketchOverlaySampler for CommittedSketches {
@@ -38,7 +38,27 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
+        self.sample_with(false, deflection, palette)
+    }
+
+    fn sample_without_handles(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        self.sample_with(true, deflection, palette)
+    }
+}
+
+impl CommittedSketches {
+    fn sample_with(
+        &self,
+        spline_handles_hidden: bool,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
         let selection = ViewportSketchSelection {
+            spline_handles_hidden,
             formats_hidden: self.formats_hidden,
             ..Default::default()
         };

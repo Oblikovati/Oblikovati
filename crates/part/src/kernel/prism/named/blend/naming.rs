@@ -271,7 +271,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         radius: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.blend_candidate(
             history,
             document,
@@ -288,7 +288,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         distance: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.blend_candidate(
             history,
             document,
@@ -303,7 +303,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         operation: super::BlendOperation,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.with_blend_input(history, document, |input| {
             super::build_candidate(input, history, document, edges, operation)
         })

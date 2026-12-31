@@ -37,7 +37,8 @@ fn open_stretch_precise_select_diag_base(world: &mut BddWorld) {
     "the toolbar settings-button position lies over the viewport and Pin Mini-Toolbar Position is unchecked"
 )]
 fn toolbar_settings_over_viewport(world: &mut BddWorld) {
-    shift_precise::row_is(world, shift_precise::PIN, false);
+    // The application keeps this preference from an earlier use.
+    shift_precise::set_row(world, shift_precise::PIN, false);
     shift_precise::close_settings(world);
     stretch_window::remember_settings_button(world);
 }

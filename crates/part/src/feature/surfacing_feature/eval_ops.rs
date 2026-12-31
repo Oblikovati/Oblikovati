@@ -22,7 +22,7 @@ use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, rail_surface, revolve_nurbs_surface, skin_surface,
     skin_surface_with_options, square_coons_patch,
 };
-use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge};
+use crate::surfacing::trim_extend::extend_surface_edge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use crate::vec3;
 
@@ -114,10 +114,7 @@ pub(super) fn eval_deform_mesh_or_sculpt_op(
             iterations,
             factor,
         } => eval_mesh_surface(*kind, mesh, *iterations, *factor, mesh_options),
-        SurfacingOperation::CvSculpt {
-            base_surface,
-            offsets,
-        } => eval_cv_sculpt(base_surface, offsets),
+        SurfacingOperation::CvSculpt { .. } => eval_cv_sculpt(op),
         _ => unexpected_variant_err("deform/mesh/sculpt"),
     }
 }
@@ -393,7 +390,7 @@ fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
     };
     let dist = resolve_extend_distance(base_surface, *edge, *distance, *percent)
         .map_err(PrimarySurfaceError::InvalidInput)?;
-    let effective = if *merge { ExtendMode::Merge } else { *mode };
+    let effective = if *merge { mode.merged() } else { *mode };
     extend_surface_edge(base_surface, *edge, dist, effective)
         .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
 }

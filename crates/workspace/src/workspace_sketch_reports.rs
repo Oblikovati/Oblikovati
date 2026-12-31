@@ -114,31 +114,6 @@ fn length_scale(units: &UnitsOfMeasure) -> (&str, f64) {
 pub type PickedSketchRegion = (RegionPropertiesResult, Vec<[[f64; 2]; 2]>);
 
 impl<F: DocumentFiles> Workspace<F> {
-    /// The frame that OK in Edit Coordinate System would give to its sketch, or the present frame
-    /// while the panel has no new origin and no axis. `None` for each other command.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
-    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
-    /// assert_eq!(workspace.preview_sketch_frame().unwrap(), None);
-    /// ```
-    pub fn preview_sketch_frame(
-        &mut self,
-    ) -> Result<Option<SketchCoordinateFrameView>, WorkspaceError> {
-        let open = self.repl().active_tool();
-        let open = open.map(|tool| (tool_of(tool.command_id()), tool.commit_values()));
-        let Some((Some(tool), values)) = open else {
-            return Ok(None);
-        };
-        let document = self.active_document_id();
-        let is_frame = tool.kind() == SketchToolKind::EditCoordinateSystem;
-        let Some(document) = document.filter(|_| is_frame) else {
-            return Ok(None);
-        };
-        preview_frame(&mut self.state, document, (&tool, &values)).map(Some)
-    }
-
     /// The problems of the open sketch that the tests with these codes find. The document stays unchanged.
     ///
     /// # Example
@@ -182,6 +157,31 @@ impl<F: DocumentFiles> Workspace<F> {
     /// `if workspace.can_close_loop(&problem) { /* offer Close Loop */ }`
     pub fn can_close_loop(&self, problem: &Diagnostic) -> bool {
         SketchToolSlice::can_close_loop(problem)
+    }
+
+    /// The frame that OK in Edit Coordinate System would give to its sketch, or the present frame
+    /// while the panel has no new origin and no axis. `None` for each other command.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.preview_sketch_frame().unwrap(), None);
+    /// ```
+    pub fn preview_sketch_frame(
+        &mut self,
+    ) -> Result<Option<SketchCoordinateFrameView>, WorkspaceError> {
+        let open = self.repl().active_tool();
+        let open = open.map(|tool| (tool_of(tool.command_id()), tool.commit_values()));
+        let Some((Some(tool), values)) = open else {
+            return Ok(None);
+        };
+        let document = self.active_document_id();
+        let is_frame = tool.kind() == SketchToolKind::EditCoordinateSystem;
+        let Some(document) = document.filter(|_| is_frame) else {
+            return Ok(None);
+        };
+        preview_frame(&mut self.state, document, (&tool, &values)).map(Some)
     }
 
     /// The smallest closed region of the edited sketch at `point`, or at most `radius` (cm) away.

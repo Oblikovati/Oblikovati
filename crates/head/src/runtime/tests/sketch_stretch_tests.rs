@@ -334,6 +334,48 @@ fn a_typed_position_moves_the_preview() {
     assert_eq!(first, show(Some(typed(5.0))));
 }
 
+/// Stretch-44: the origin has a sketch point, and the view shows the line there too.
+#[test]
+fn a_typed_position_at_the_origin_has_a_preview() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.5, 1.5], [2.5, 2.5]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    rt.start_command(STRETCH).expect("Stretch");
+    frame(&mut rt);
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.3, 1.9]);
+    click(&mut rt, [0.5, 1.5]);
+    assert_eq!(rt.status_message(), "Specify the endpoint");
+    let mut show = |at| {
+        let typed = GuiPrecisePoint {
+            at,
+            from_triad: false,
+        };
+        rt.handle_shell_action(&GuiShellAction::PreviewPrecisePoint(Some(typed)));
+        rt.refresh_sketch_preview();
+        let strokes = rt.take_sketch_preview().flatten().expect("new strokes");
+        let color = oblikovati_api::types::Rgba::default();
+        strokes.sample_preview(0.01, &color).expect("strokes").len()
+    };
+    let beside = show([1.0, 0.0]);
+    assert!(show([0.0, 0.0]) >= beside);
+}
+
+/// Scale-18: a factor that came before the geometry stays in the field until Apply.
+#[test]
+fn a_factor_from_before_the_geometry_waits_for_apply() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started(SCALE);
+    rt.apply_panel_field_change("primary", PanelValue::Expression("4/2".into()));
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Specify the scale factor");
+    assert_eq!(factor(&rt).as_deref(), Some("4/2"));
+    assert!(panel(&rt).actions.can_apply);
+}
+
 /// Stretch-43: Always gives a dimension with an equation the measured value.
 #[test]
 fn always_replaces_the_equation_of_a_dimension() {
