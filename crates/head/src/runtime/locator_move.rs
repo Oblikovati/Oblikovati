@@ -68,7 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn label_below(&self, position: [i32; 2]) -> Option<LabelDrag> {
         let (locator, label, pixel) = self.nearest_label(position)?;
         let (value, _, at, _) = label;
-        let by = self.note_offset(locator, label, pixel)?;
+        let by = self.note_offset(label, pixel)?;
         Some(LabelDrag {
             locator: locator.row.id,
             value: value.clone(),
@@ -100,13 +100,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// From the place of the value to an annotation that has its usual distance on the screen, or to
     /// a label below other labels.
-    fn note_offset(
-        &self,
-        locator: &DrawnLocator,
-        (value, _, at, measured): &Label,
-        pixel: [i32; 2],
-    ) -> Option<[f64; 3]> {
-        let is_beside = locator.is_note || locator.labels_above(value, *at) > 0;
+    fn note_offset(&self, (_, _, at, measured): &Label, pixel: [i32; 2]) -> Option<[f64; 3]> {
+        let is_beside = self.badge_pixel(*at) != Some(pixel);
         if !is_beside || at != measured {
             return Some([0.0; 3]);
         }
@@ -167,10 +162,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// The width of the text of a label in pixels.
+pub(super) fn text_width(text: &str) -> i32 {
+    TEXT[1] * i32::try_from(text.chars().count()).unwrap_or(i32::MAX / TEXT[1])
+}
+
 /// The text is to the right of the place of the label and below it.
 fn is_on_label([x, y]: [i32; 2], text: &str) -> bool {
-    let width = TEXT[1] * i32::try_from(text.chars().count()).unwrap_or(i32::MAX / TEXT[1]);
-    (-REACH..=REACH.saturating_add(width)).contains(&x) && (-REACH..=TEXT[0]).contains(&y)
+    (-REACH..=REACH.saturating_add(text_width(text))).contains(&x)
+        && (-REACH..=TEXT[0]).contains(&y)
 }
 
 #[cfg(test)]

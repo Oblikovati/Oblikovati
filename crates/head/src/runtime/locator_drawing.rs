@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the view and the browser show of the locators (#4405).
 
-use super::{LocatorTool, rows::locator_row};
+use super::{LocatorTool, label_move::text_width, rows::locator_row};
 use crate::runtime::{
     DesktopRuntime,
     continuity_badges::{MISS, PASS, has_label_space, station_label, station_shape},
@@ -48,12 +48,6 @@ type Station = ([f64; 3], Option<String>);
 type EdgeResult = ([f64; 3], String, bool);
 
 impl DrawnLocator {
-    /// Number of the labels before `value` at the same place: each label has its own line there.
-    pub(super) fn labels_above(&self, value: &str, place: [f64; 3]) -> i32 {
-        let before = self.labels.iter().take_while(|label| label.0 != value);
-        before.filter(|label| label.2 == place).count() as i32
-    }
-
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
@@ -231,10 +225,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The text and its leader have one size on the screen at each zoom.
             pixel = pixel.map(|pixel| [0, 1].map(|axis| pixel[axis] + NOTE_OFFSET[axis]));
         } else if place == *measured {
-            let down = LABEL_LINE * locator.labels_above(value, place);
-            pixel = pixel.map(|[x, y]| [x, y + down]);
+            pixel = self.free_label_pixel(locator, value);
             end = pixel;
         }
         Some([pixel?, end?])
     }
+
+    /// The first line below the place of `value` on which no earlier label of the locator is.
+    fn free_label_pixel(&self, locator: &DrawnLocator, value: &str) -> Option<[i32; 2]> {
+        let mut taken = Vec::new();
+        for (name, text, at, measured) in &locator.labels {
+            let pixel = self.badge_pixel(*at);
+            let is_moved = at != measured;
+            let pixel = pixel.map(|it| {
+                if is_moved {
+                    it
+                } else {
+                    below(it, text, &taken)
+                }
+            });
+            if name == value {
+                return pixel;
+            }
+            taken.extend(pixel.map(|pixel| (pixel, text.as_str())));
+        }
+        None
+    }
 }
+
+/// Move a text down until it covers none of the `taken` ones.
+fn below([x, mut y]: [i32; 2], text: &str, taken: &[([i32; 2], &str)]) -> [i32; 2] {
+    let covers = |y: i32, ([left, top], other): &([i32; 2], &str)| {
+        let is_beside = x >= left + text_width(other) || *left >= x + text_width(text);
+        !is_beside && (y - top).abs() < LABEL_LINE
+    };
+    while let Some((at, _)) = taken.iter().find(|other| covers(y, other)) {
+        y = at[1] + LABEL_LINE;
+    }
+    [x, y]
+}
+
+#[cfg(test)]
+#[path = "locator_drawing_tests.rs"]
+mod tests;
