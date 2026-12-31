@@ -6,7 +6,7 @@ use oblikovati_api::wire::{
     DerivedParameterTableAddArgs, METHOD_PARAMETERS_DERIVED_TABLES_ADD, ParameterImportResult,
 };
 use oblikovati_gui::GuiParameterLinkEdit;
-use oblikovati_workspace::{DocumentFiles, ParameterLinkSource, ParameterSheet};
+use oblikovati_workspace::{DocumentFiles, ParameterSheet};
 use std::path::PathBuf;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -24,7 +24,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             )
         })?;
         let args = DerivedParameterTableAddArgs {
-            linked: Some(linked_names(&source, &edit.linked)?),
+            linked: Some(source.names_of(&edit.linked)?),
             source_document: source.reference,
         };
         self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_ADD, &args)
@@ -88,17 +88,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let folder = path.and_then(|path| path.parent());
         folder.map_or_else(|| filename.into(), |folder| folder.join(filename))
     }
-}
-
-fn linked_names(source: &ParameterLinkSource, linked: &[u64]) -> Result<Vec<String>, String> {
-    let name = |id: &u64| {
-        let found = source.parameters.iter().find(|(known, _)| known == id);
-        found.map(|(_, name)| name.clone()).ok_or_else(|| {
-            format!(
-                "linked parameter {id}: expected a numeric user parameter of {}",
-                source.display_name
-            )
-        })
-    };
-    linked.iter().map(name).collect()
 }

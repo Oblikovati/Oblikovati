@@ -22,6 +22,7 @@ mod health;
 mod images;
 mod measured_geometry;
 mod open_notes;
+mod path_text;
 mod spatial;
 mod wire_index;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};

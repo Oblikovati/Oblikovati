@@ -96,6 +96,7 @@ mod workspace_io;
 mod workspace_keymap;
 mod workspace_line_chain;
 mod workspace_parameters;
+mod workspace_path_text;
 mod workspace_pick;
 mod workspace_project_file;
 mod workspace_projection_pick;
@@ -175,7 +176,6 @@ pub use addin_notices::AddInLeavings;
 pub use client_graphics::{
     DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
 };
-pub use derived_tables::ParameterLinkSource;
 pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
 pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
@@ -192,5 +192,6 @@ pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::WorkspaceDisplaySnapshot;
 pub use workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
+pub use workspace_path_text::PathTextLayout;
 pub use workspace_templates::{TemplateFile, TemplateFolder, TemplateMaterial};
 pub use workspace_windows::DocumentWindow;

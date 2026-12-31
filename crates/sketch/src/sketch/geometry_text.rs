@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Path-bound sketch text layout (Geometry Text) authored on an existing line or arc.
-use super::{Sketch2D, SketchEntityId, SketchError};
+use super::{Sketch2D, SketchEntityId, SketchError, SketchTextParameterBinding};
+use oblikovati_api::types::SketchTextStyle;
 
 /// Reading direction along the selected path.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -54,8 +55,74 @@ pub struct SketchGeometryTextLayout {
     pub character_runs: Vec<GeometryTextCharacterRun>,
 }
 
+impl SketchGeometryTextLayout {
+    /// The layout of a new text on `path`, at the start of the curve and with the width of the font.
+    ///
+    /// # Example
+    /// `SketchGeometryTextLayout::on(line).stretch_percent == 100.0`
+    pub fn on(path: SketchEntityId) -> Self {
+        Self {
+            path,
+            direction: GeometryTextDirection::default(),
+            position: GeometryTextPosition::default(),
+            fit_to_path: false,
+            offset_cm: 0.0,
+            stretch_percent: default_stretch_percent(),
+            start_angle_rad: 0.0,
+            character_runs: Vec::new(),
+        }
+    }
+
+    /// Whether the text goes from the end of the curve to its start, and whether it is on the
+    /// second side of the curve.
+    ///
+    /// # Example
+    /// `SketchGeometryTextLayout::on(line).second_sides() == [false, false]`
+    pub fn second_sides(&self) -> [bool; 2] {
+        [
+            self.direction == GeometryTextDirection::Reverse,
+            self.position == GeometryTextPosition::Second,
+        ]
+    }
+
+    /// Choose the direction and the side as [`Self::second_sides`] tells them.
+    ///
+    /// # Example
+    /// `layout.choose_sides([false, true])` puts the text above a level line.
+    pub fn choose_sides(&mut self, [reverse, second]: [bool; 2]) {
+        self.direction = match reverse {
+            true => GeometryTextDirection::Reverse,
+            false => GeometryTextDirection::Forward,
+        };
+        self.position = match second {
+            true => GeometryTextPosition::Second,
+            false => GeometryTextPosition::First,
+        };
+    }
+}
+
 fn default_stretch_percent() -> f64 {
     100.0
+}
+
+impl Sketch2D {
+    /// Change the content of a text and the curve that it follows; the text keeps its identity.
+    ///
+    /// # Example
+    /// `sketch.set_text_on_path(id, (style, bindings), layout)?`
+    pub(crate) fn set_text_on_path(
+        &mut self,
+        id: SketchEntityId,
+        (style, bindings): (SketchTextStyle, Vec<SketchTextParameterBinding>),
+        layout: SketchGeometryTextLayout,
+    ) -> Result<(), SketchError> {
+        validate_geometry_text_layout(self, &style.content, &layout)?;
+        let anchor = geometry_text_path_anchor(self, layout.path)?;
+        self.set_bound_text_style(id, style, bindings)?;
+        let text = self.text_mut(id)?;
+        (text.anchor, text.geometry_path) = (anchor, Some(layout));
+        Ok(())
+    }
 }
 
 /// Validate that a Geometry Text layout references an existing line or arc and finite metrics.

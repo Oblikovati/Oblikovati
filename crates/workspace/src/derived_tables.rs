@@ -22,6 +22,25 @@ pub struct ParameterLinkSource {
     pub parameters: Vec<(u64, String)>,
 }
 
+impl ParameterLinkSource {
+    /// The names of the parameters with these identities.
+    ///
+    /// # Example
+    /// `source.names_of(&[7])?` is `["Width"]` when the parameter 7 has the name Width.
+    pub fn names_of(&self, linked: &[u64]) -> Result<Vec<String>, String> {
+        let name = |id: &u64| {
+            let found = self.parameters.iter().find(|(known, _)| known == id);
+            found.map(|(_, name)| name.clone()).ok_or_else(|| {
+                format!(
+                    "linked parameter {id}: expected a numeric user parameter of {}",
+                    self.display_name
+                )
+            })
+        };
+        linked.iter().map(name).collect()
+    }
+}
+
 impl<F: DocumentFiles> Workspace<F> {
     /// The linked parameter tables of the active document.
     ///
