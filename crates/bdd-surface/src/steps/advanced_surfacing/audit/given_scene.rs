@@ -32,8 +32,7 @@ use cucumber::{gherkin::Step, given};
     a mesh converted from a curved patch, with a normal and a texture coordinate per vertex|\
     a mesh cut along a closed curve with Keep intersection history on|\
     a mesh with normals per vertex that was repaired|\
-    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off|\
-    a minimum and maximum deviation locator between two curves\
+    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -169,8 +168,6 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
     a surface with one active CV and three passive CVs at different distances along the hull|\
     a surface with rotation \"0 0 0\" and local axes aligned to world|\
     a surface without construction history|\
-    a surface-to-surface locator between a patch and its rebuilt copy|\
-    a surface-to-surface locator with Show Mean on and Show Comb off|\
     a template surface near a scan mesh|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
@@ -257,8 +254,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    an object-to-plane locator between a curve and a construction plane|\
-    an object-to-plane locator with Show Mean off and Show Comb off|\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
     edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\

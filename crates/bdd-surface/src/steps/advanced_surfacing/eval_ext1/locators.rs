@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::{
     audit::{
         collections::{add_centred_patch, add_flat_patch, add_level_patch, body_box},
+        deviation_places::look_from_front,
         drawn_panels::{area_at, click_place, look_down_at, pixel_of},
         notes::{recall, remember},
     },
@@ -179,9 +180,20 @@ fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
 #[when("I add a deviation locator")]
 fn when_add_deviation_locator(world: &mut BddWorld) {
     start_named_tool(world, "Deviation");
-    for curve in ["DevCrvA01", "DevCrvB01"] {
-        click_ui_widget(world, curve);
+    look_from_front(world, [5.0, 0.0, 0.0]);
+    for height in [0.0, 0.05] {
+        click_place(world, [5.0, 0.0, height]);
     }
+}
+
+/// Add two curves that are 0.5 mm apart, and a Deviation locator at their middle.
+///
+/// # Example
+/// `add_curve_deviation(world);`
+pub(crate) fn add_curve_deviation(world: &mut BddWorld) {
+    given_two_nearly_coincident_curves(world);
+    when_add_deviation_locator(world);
+    assert_value_shown(world, 0.5, MM);
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
@@ -200,9 +212,7 @@ fn given_curve_above_surface(world: &mut BddWorld, height_mm: f64) {
 
 #[when("I pick a point on the curve then the surface")]
 fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
-    start_named_tool(world, "Deviation");
-    click_ui_widget(world, "BaseCurve");
-    click_ui_widget(world, "DeviationSrf");
+    measure(world, "Deviation", &[[1.0, 0.0, 0.2], [1.0, 3.0, 0.0]]);
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]

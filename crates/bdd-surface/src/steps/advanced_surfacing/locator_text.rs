@@ -148,6 +148,21 @@ pub(crate) fn row_places(nodes: &[A11yNode], kind: &str) -> Vec<Vec<f64>> {
     places.map(|text| values_with_unit(text, MM)).collect()
 }
 
+/// The values in mm of the browser row of a locator that starts with `start`.
+///
+/// # Example
+/// `let least = row_values(world, "Min: ")[0];`
+pub(crate) fn row_values(world: &BddWorld, start: &str) -> Vec<f64> {
+    eventually("a row of the browser", || {
+        let shown = nodes(world);
+        let mut rows = shown.iter().filter(|node| is_browser_row(node));
+        let row = rows.find_map(|node| node.name.strip_prefix(start));
+        let values = row.map(|text| values_with_unit(text, MM));
+        let found = values.filter(|values| !values.is_empty());
+        found.ok_or_else(|| format!("expected a row {start:?} with a length, got none"))
+    })
+}
+
 /// The window shows `count` labels with `words`.
 ///
 /// # Example

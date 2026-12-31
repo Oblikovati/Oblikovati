@@ -86,7 +86,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
-    I drag its maximum label aside|\
     I drag the largest-gap label away from its station|\
     I duplicate the set|\
     I edit an input of the feature so that the surface is rebuilt|\
@@ -294,13 +293,11 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
     I save the document, reopen it and move a neighbouring blend point|\
-    I save the document, reopen it and move the construction plane 1 mm along its normal|\
     I save the document, reopen it and move the curve|\
     I save the document, reopen it and move the source curve|\
     I save the document, reopen it and move the surface|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
     I save the document, reopen it and rebuild the fillet with a new radius|\
-    I save the document, reopen it and switch to the front view|\
     I save the document, reopen it and turn on symmetry for layer \"trim\"|\
     I save the scene and reopen it|\
     I save the working document and reopen it\

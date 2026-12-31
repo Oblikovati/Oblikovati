@@ -211,9 +211,6 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     each part remembers its own region pin|\
     each passive CV moves by more than 0 mm and by less than 10 mm|\
     each surface is still on the layer it was on before|\
-    each value is marked at the same place on both curves as before|\
-    each value is marked at the same place on both surfaces as before|\
-    each value is marked at the same place on the curve and on the surface as before|\
     edge 2 shows G0 Position and edges 1, 3 and 4 show G1 Tangent\
     )$")]
 fn then_audit_group_9(world: &mut BddWorld, step: &Step) {

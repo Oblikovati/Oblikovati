@@ -20,7 +20,7 @@ use oblikovati_api::{types::WORK_POINT_POSITION, wire::CreateWorkPointArgs};
 use serde_json::json;
 
 const MEASURED: &str = "MeasuredCurve";
-const PLANE: &str = "DatumPlane";
+pub(crate) const PLANE: &str = "DatumPlane";
 /// The first end, the vertex, and the second end in cm of an angle of 90 degrees.
 const RIGHT_ANGLE: [Point3; 3] = [[4.0, 0.0, 0.0], [0.0; 3], [0.0, 4.0, 0.0]];
 const COLLINEAR: [Point3; 3] = [[4.0, 0.0, 0.0], [0.0; 3], [-4.0, 0.0, 0.0]];
@@ -180,10 +180,18 @@ fn then_label_shows_infinity(world: &mut BddWorld) {
 /// The curve interpolates its points, thus its largest height is the height of the middle one.
 #[given("a nearly planar curve and a construction plane")]
 fn given_nearly_planar_curve(world: &mut BddWorld) {
+    add_nearly_planar_curve(world);
+    create_named_plane(world, PLANE, 0.0);
+}
+
+/// Add a curve in the level of the origin whose middle is 0.5 mm higher.
+///
+/// # Example
+/// `add_nearly_planar_curve(world);`
+pub(crate) fn add_nearly_planar_curve(world: &mut BddWorld) {
     let points = [[-3.0, 0.0, 0.0], [0.0, 1.0, DEPARTURE_CM], [3.0, 0.0, 0.0]];
     let args = json!({ "points": points, "degree": 2 });
     add_named_feature(world, "editPointCurve", args, MEASURED);
-    create_named_plane(world, PLANE, 0.0);
 }
 
 /// The surface goes from 10 mm below the plane to 10 mm above it.
@@ -205,9 +213,18 @@ fn measure_from_plane(world: &mut BddWorld, place: Point3) {
 }
 
 #[when("I add an object-to-plane locator")]
-fn when_add_object_to_plane_locator(world: &mut BddWorld) {
+pub(crate) fn when_add_object_to_plane_locator(world: &mut BddWorld) {
     let on_curve = edge_samples(world, MEASURED, 0, 11)[3];
     measure_from_plane(world, on_curve);
+}
+
+/// Add a curve that goes up to 0.5 mm above a level plane, and start their locator.
+///
+/// # Example
+/// `add_level_plane_locator(world);`
+pub(crate) fn add_level_plane_locator(world: &mut BddWorld) {
+    given_nearly_planar_curve(world);
+    when_add_object_to_plane_locator(world);
 }
 
 #[then("the locator reports how far the curve departs from the plane")]

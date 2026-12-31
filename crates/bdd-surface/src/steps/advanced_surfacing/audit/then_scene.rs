@@ -9,15 +9,10 @@ use cucumber::{gherkin::Step, then};
     the locator has Check Radius 25, Samples 30 and Show Min Gap off|\
     the locator is present at the joint with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
     the locator is present on the P1/P2 edge without running the check again|\
-    the locator measures the \"from\" curve between 0\\.25 and 0\\.75 only|\
     the locator reports pass or fail against a gap tolerance of 0\\.01 mm|\
     the locator reports pass or fail against a tangent tolerance of 0\\.1 degrees|\
-    the locator reports the same minimum and maximum|\
     the locator reports the same minimum and maximum deviations as before the save|\
-    the locator reports the same minimum and maximum distances|\
-    the locator shows minimum about 3 mm and maximum about 4 mm before any input is edited|\
-    the locator shows no mean value and no comb|\
-    the locator shows the mean value and no comb\
+    the locator shows minimum about 3 mm and maximum about 4 mm before any input is edited\
     )$")]
 fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
@@ -25,11 +20,7 @@ fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the locator shows the minimum and the maximum label and no comb|\
-    the locator shows the same deviation at the middle of the curve|\
     the locator still checks curvature continuity at 5 checkpoints per span|\
-    the locator still reports the deviation projected onto the plane of the top view|\
-    the maximum label is at the dragged position and the minimum label is at its default position|\
-    the maximum label moves and the minimum label stays where it was|\
     the mesh has no link back to the repair|\
     the mesh has the same vertices, triangles and normals as after the repair|\
     the mesh has the same vertices, triangles, normals and texture coordinates|\
@@ -92,7 +83,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the reference reports the curve and surface tessellation tolerances it was displayed with|\
     the referenced geometry is not stored inside the document|\
     the region pin is shown at the same place on the patch with the same action|\
-    the reported minimum and maximum each change by 1 mm|\
     the result has a primary rolled edge, a primary flange, a secondary rolled edge and a secondary flange|\
     the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\

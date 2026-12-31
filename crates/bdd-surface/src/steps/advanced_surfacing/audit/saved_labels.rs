@@ -42,7 +42,9 @@ const RADIUS: (&str, Point3) = ("10 mm", [0.0, 1.0, 0.0]);
 const ANGLE: (&str, Point3) = ("90 deg", [0.0; 3]);
 /// The label that a step dragged.
 const DRAGGED: &str = "dragged-locator";
-const LABELS: [(&str, Point3); 3] = [DISTANCE, RADIUS, ANGLE];
+/// The distance in the middle of two curves that are 0.5 mm apart.
+pub(super) const DEVIATION: (&str, Point3) = ("0.5 mm", [5.0, 0.0, 0.025]);
+const LABELS: [(&str, Point3); 4] = [DISTANCE, RADIUS, ANGLE, DEVIATION];
 
 /// The place of the camera when the steps measure. The same view after the file is open again
 /// gives the same pixels.
@@ -101,8 +103,11 @@ fn then_distance_is_listed(world: &mut BddWorld) {
     expect::browser_rows(world, &["Distance: 5 mm"], true);
 }
 
-fn drag_measured(world: &mut BddWorld, index: usize) {
-    let (words, at) = LABELS[index];
+/// Drag the label of one of the `LABELS`, and keep which one it is.
+pub(super) fn drag_measured(world: &mut BddWorld, label: (&str, Point3)) {
+    let index = LABELS.iter().position(|it| *it == label);
+    let index = index.expect("a label of the list");
+    let (words, at) = label;
     drag_label(world, words, at);
     remember(world, DRAGGED, &[index as f64]);
 }
@@ -110,19 +115,19 @@ fn drag_measured(world: &mut BddWorld, index: usize) {
 #[given("a distance locator whose label was dragged aside")]
 fn given_dragged_distance(world: &mut BddWorld) {
     given_distance_locator(world);
-    drag_measured(world, 0);
+    drag_measured(world, DISTANCE);
 }
 
 #[given("a radius locator whose label was dragged aside")]
 fn given_dragged_radius(world: &mut BddWorld) {
     given_radius_locator(world);
-    drag_measured(world, 1);
+    drag_measured(world, RADIUS);
 }
 
 #[given("an angle locator whose label was dragged aside")]
 fn given_dragged_angle(world: &mut BddWorld) {
     given_angle_locator(world);
-    drag_measured(world, 2);
+    drag_measured(world, ANGLE);
 }
 
 #[then("the label is at the dragged position")]

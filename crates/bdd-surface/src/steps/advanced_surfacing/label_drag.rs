@@ -66,10 +66,51 @@ pub(crate) fn assert_leader(world: &mut BddWorld, at: Point3, to: [i16; 2]) {
     let place = pixel_of(world, at);
     let corner = [0, 1].map(|axis| place[axis] + to[axis] - LEADER_AREA);
     let area = [corner[0], corner[1], 2 * LEADER_AREA, 2 * LEADER_AREA];
-    let colors = pictures_at(world, &[area], 24).remove(0);
-    let is_leader = |[red, green, blue]: &[u8; 3]| *red > 200 && *green > 170 && *blue < 150;
     assert!(
-        colors.iter().any(is_leader),
+        locator_colors_in(world, area) > 0,
         "expected a leader in {area:?}, got none"
     );
+}
+
+/// Number of the spaces in a line of the locators that goes between two places of the model.
+///
+/// # Example
+/// `let is_dashed = spaces_in_line(world, [[12.0, 5.0, 0.2], [10.0, 5.0, 0.0]]) > 0;`
+pub(crate) fn spaces_in_line(world: &mut BddWorld, ends: [Point3; 2]) -> usize {
+    let [from, to] = ends.map(|end| pixel_of(world, end).map(f64::from));
+    let area = |step: usize| {
+        let part = step as f64 / LINE_PROBES as f64;
+        let [x, y] =
+            [0, 1].map(|axis| (from[axis] + (to[axis] - from[axis]) * part).round() as i16);
+        [x - 1, y - 1, 3, 3]
+    };
+    let areas: Vec<_> = (0..=LINE_PROBES).map(area).collect();
+    let pictures = pictures_at(world, &areas, 3);
+    let is_drawn: Vec<_> = pictures
+        .iter()
+        .map(|it| it.iter().any(is_locator_color))
+        .collect();
+    is_drawn
+        .windows(2)
+        .filter(|pair| pair[0] && !pair[1])
+        .count()
+}
+
+const LINE_PROBES: usize = 60;
+
+fn is_locator_color([red, green, blue]: &[u8; 3]) -> bool {
+    *red > 200 && *green > 170 && *blue < 150
+}
+
+/// Number of the places in `area` that have the color of the lines of the locators.
+///
+/// # Example
+/// `let is_empty = locator_colors_in(world, [600, 400, 12, 12]) == 0;`
+pub(crate) fn locator_colors_in(world: &mut BddWorld, area: [i16; 4]) -> usize {
+    let probes = usize::from(area[2].max(area[3]).unsigned_abs()).clamp(24, 300);
+    let colors = pictures_at(world, &[area], probes).remove(0);
+    colors
+        .iter()
+        .filter(|color| is_locator_color(color))
+        .count()
 }
