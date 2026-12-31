@@ -10,6 +10,7 @@ use crate::steps::sketch::curve_format;
 use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::steps::sketch::panel_checks;
 use crate::steps::sketch::trace;
+use crate::steps::sketch::transforms_group::done_button::close_parameters;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -195,7 +196,8 @@ fn then_parameters_window_opens(world: &mut BddWorld) {
 
 #[when("the user click Done without editing a parameter")]
 fn when_click_done_parameters(world: &mut BddWorld) {
-    common::click_ui(world, "Done");
+    // The panel of Chamfer also has a Done button, and the Parameters window can cover it.
+    close_parameters(world);
 }
 
 #[then("the user return to Chamfer with distance 20")]

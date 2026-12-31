@@ -61,7 +61,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn handle_sketch_tool_key(&mut self, event: &KeyInputEvent) {
         match event.key {
             PhysicalKey::Tab => self.go_to_next_size(),
-            PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
+            PhysicalKey::Enter | PhysicalKey::KeypadEnter => {
+                if !self.answer_question_with_key() {
+                    self.enter_typed_size();
+                }
+            }
             PhysicalKey::Backspace => {
                 self.frame.sketch_input.typing.remove_character();
                 self.show_typed_size();
@@ -146,6 +150,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let fields = self.size_fields();
         let index = self.frame.sketch_input.typing.field % fields.len().max(1);
         fields.get(index).cloned()
+    }
+
+    /// The next key continues the text that a click put into the field, such as `d69`, and does not
+    /// replace it (scale-18).
+    pub(super) fn continue_typed_size(&mut self, field: &str, text: &str) {
+        if self.typed_field().is_some_and(|typed| typed.id == field) {
+            let typing = &mut self.frame.sketch_input.typing;
+            typing.typed = text.to_owned();
+            typing.caret = None;
+            typing.replaces = false;
+        }
     }
 
     fn show_typed_size(&mut self) {

@@ -4,12 +4,8 @@
 use crate::mm_point;
 use crate::steps::sketch::pick::Target;
 use crate::world::BddWorld;
-use oblikovati_api::{
-    types::{SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_PROMPT},
-    wire::{
-        CommitSketchMoveArgs, PlanSketchMoveArgs, SelectArgs, SketchArgs, SketchEntityInfo,
-        SubmitCommandLineArgs, TransformSketchArgs,
-    },
+use oblikovati_api::wire::{
+    SelectArgs, SketchArgs, SketchEntityInfo, SubmitCommandLineArgs, TransformSketchArgs,
 };
 
 pub(super) use super::super::shared::*;
@@ -109,50 +105,6 @@ fn run_on_all_geometry(world: &mut BddWorld, line: &str) {
         restart_command(world, &cmd);
     }
     super::super::pick::look_at_sketch(world);
-}
-
-pub(super) fn plan_and_commit_move(world: &mut BddWorld, vector: [f64; 2], approve: bool) {
-    let idx = ensure_active_sketch(world);
-    let plan_args = build_move_plan_args(world, idx, vector);
-    let client = world.client().expect("wire client");
-    match client.sketch().plan_move(&plan_args) {
-        Ok(plan) => {
-            let commit = CommitSketchMoveArgs {
-                token: plan.token,
-                approve_dimensions: approve,
-                approve_geometric: approve,
-            };
-            client
-                .sketch()
-                .commit_move(&commit)
-                .expect("sketch.commitMove");
-            super::super::pick::look_at_sketch(world);
-        }
-        Err(_) => {
-            run_transform(world, "move", vector, "");
-        }
-    }
-}
-
-fn build_move_plan_args(world: &BddWorld, idx: i64, vector: [f64; 2]) -> PlanSketchMoveArgs {
-    let all = movable_entities(world, idx);
-    let supported: Vec<u64> = all
-        .iter()
-        .filter(|e| matches!(e.kind.as_str(), "line" | "circle" | "arc" | "point"))
-        .map(|e| e.id)
-        .collect();
-    let entities = if supported.is_empty() {
-        all.into_iter().map(|e| e.id).collect()
-    } else {
-        supported
-    };
-    PlanSketchMoveArgs {
-        sketch_index: idx,
-        entities: Some(entities),
-        vector: mm_point(vector),
-        dimension_policy: SKETCH_MOVE_DIMENSION_PROMPT,
-        geometric_policy: SKETCH_MOVE_GEOMETRIC_PROMPT,
-    }
 }
 
 pub(super) fn circle_pair(world: &BddWorld) -> [Target; 2] {

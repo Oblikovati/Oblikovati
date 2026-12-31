@@ -47,11 +47,12 @@ pub(super) fn draw_with_hints(
     let diagnostics = spec.validate();
     let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
     let footer = diagnostics::footer_height(ui, &faults);
+    let focus = extras.1.focus;
     crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
         pages::draw_sections(ui, spec, active_selector, extras, events);
         diagnostics::draw_diagnostics(ui, &hints);
     });
     diagnostics::draw_diagnostics(ui, &faults);
     ui.separator();
-    controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
+    controls::draw_lifecycle_actions(ui, spec, (&diagnostics, focus), events);
 }

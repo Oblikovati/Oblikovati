@@ -214,6 +214,12 @@ impl PreciseInputUi {
             self.draw_reference_menu(ui, icons, actions);
             ui.same_line();
             self.draw_coordinate_mode(ui);
+            ui.same_line();
+            // In the top row, a small drag of the window already frees the place of the button
+            // (stretch-49).
+            if self.options.draw(ui) {
+                self.wanted.set(false);
+            }
         });
         self.mode_height = ui.item_rect_size()[1];
     }
@@ -316,10 +322,6 @@ impl PreciseInputUi {
         ui.same_line();
         if ui.push_button("Reset to Origin") {
             actions.push(GuiShellAction::PreciseTriad(GuiTriadStep::Reset));
-        }
-        ui.same_line();
-        if self.options.draw(ui) {
-            self.wanted.set(false);
         }
     }
 

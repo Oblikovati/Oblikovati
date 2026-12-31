@@ -68,3 +68,31 @@ fn a_choice_goes_to_the_host() {
     let expected = PanelValue::Choice("Suppress for this session".into());
     assert_eq!(chosen, Some(expected));
 }
+
+fn tap(probe: &mut Probe, key: GuiKey) -> Vec<DeclarativeGuiEvent> {
+    let mut events = Vec::new();
+    for pressed in [true, false] {
+        let event = GuiInputEvent::Key { key, pressed };
+        events.extend(probe.frame(vec![event]).declarative_events);
+    }
+    events
+}
+
+/// Scenario scale-26: Return on the row with the focus chooses it, and is no answer.
+#[test]
+fn return_chooses_the_row_with_the_focus_and_closes_the_list() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = question();
+    tap(&mut probe, GuiKey::DownArrow);
+    assert!(probe.find("Suppress for this session").focused);
+    let events = tap(&mut probe, GuiKey::Enter);
+    let chosen = PanelValue::Choice("Suppress for this session".into());
+    let changed = PropertyPanelEvent::FieldChanged {
+        field_id: QUESTION_FREQUENCY.into(),
+        value: chosen,
+    };
+    assert_eq!(events, [DeclarativeGuiEvent::PropertyPanel(changed)]);
+    probe.frame(Vec::new());
+    let labels = probe.labels();
+    assert!(!labels.iter().any(|it| it == "Suppress permanently"));
+}

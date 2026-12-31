@@ -136,6 +136,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.give_dimension_to_equation(position) {
             return true;
         }
+        if self.waits_for_measured_item() {
+            return false;
+        }
         if let Some(taken) = self.press_sketch_mark(position, extend) {
             self.note_cursor(position);
             return taken;
@@ -144,10 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.note_cursor(position);
-        if self.click_is_for_dimension_line(position) {
-            return false;
-        }
-        self.dispatch_sketch_click(position, extend)
+        !self.click_is_for_dimension_line(position) && self.dispatch_sketch_click(position, extend)
     }
 
     fn dispatch_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
@@ -412,7 +412,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            return self.status_message = self.sketch_move_stage_prompt().unwrap_or("Ready").into();
+            return self.status_message = self.resting_status();
         };
         self.status_message = prompt;
         self.describe_sizes(&mut spec);

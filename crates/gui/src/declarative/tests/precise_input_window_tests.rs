@@ -49,6 +49,17 @@ fn a_faded_window_shows_only_its_values_until_the_pointer_is_over_it() {
 }
 
 #[test]
+fn the_settings_button_is_above_the_values() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = Probe::new(in_sketch());
+    probe
+        .engine
+        .request_action(GuiShellAction::OpenPreciseInput);
+    let [button, field] = ["Options", "X"].map(|name| probe.find(name).bounds);
+    assert!(button[3] <= field[1], "{button:?} above {field:?}");
+}
+
+#[test]
 fn the_host_can_close_the_window() {
     let _lease = crate::test_context::acquire();
     let mut probe = Probe::new(in_sketch());
