@@ -108,6 +108,9 @@ mod remove_relations;
 #[path = "spatial_sketch_curve_menu.rs"]
 mod curve_menu;
 
+#[path = "spatial_sketch_import.rs"]
+mod import;
+
 #[path = "spatial_sketch_delete_entities.rs"]
 pub(crate) mod delete_entities;
 

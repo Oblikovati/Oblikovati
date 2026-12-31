@@ -4,6 +4,7 @@
 
 mod drawing_options;
 mod point_options;
+mod spatial;
 #[cfg(test)]
 mod tests;
 
@@ -89,6 +90,10 @@ pub enum GuiSketchImportPage {
     Points,
     /// The user selects a drawing.
     Drawing,
+    /// The user selects a workbook for the open 3D sketch.
+    SpatialPoints,
+    /// The user selects a drawing for the open 3D sketch.
+    SpatialDrawing,
     /// The options for the selected drawing, with the unit that the file has.
     DrawingOptions(Option<&'static str>),
 }
@@ -108,6 +113,7 @@ pub(crate) struct SketchImportUi {
     point_options: point_options::PointOptionsUi,
     drawing: FileChooser,
     drawing_options: drawing_options::DrawingOptionsUi,
+    spatial: spatial::SpatialImportUi,
     tells_refusal: bool,
 }
 
@@ -118,6 +124,7 @@ impl Default for SketchImportUi {
             point_options: Default::default(),
             drawing: FileChooser::new(DRAWING, FileTypeList::drawings),
             drawing_options: Default::default(),
+            spatial: Default::default(),
             tells_refusal: false,
         }
     }
@@ -136,6 +143,9 @@ impl SketchImportUi {
         let mut asked = Vec::new();
         self.draw_points(ui, (page, refusal), &mut asked);
         self.draw_drawing(ui, (page, refusal), &mut asked);
+        let told = &mut self.tells_refusal;
+        let message = |ui: &Ui| draw_refusal(ui, refusal, told);
+        asked.extend(self.spatial.draw(ui, page, message));
         actions.extend(asked.into_iter().map(GuiShellAction::SketchImport));
     }
 
