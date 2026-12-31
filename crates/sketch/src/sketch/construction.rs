@@ -76,6 +76,7 @@ impl Sketch2D {
             .iter()
             .copied()
             .filter(|id| curves.contains(id) && !self.construction_curves.contains(id))
+            .filter(|id| !self.is_collapsed_slot_side(*id))
             .collect()
     }
     fn curve_identity_set(&self) -> BTreeSet<SketchEntityId> {

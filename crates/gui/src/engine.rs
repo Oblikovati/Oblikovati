@@ -32,6 +32,9 @@ pub(crate) mod frame_inputs;
 #[path = "engine/frame_types.rs"]
 mod frame_types;
 #[cfg(test)]
+#[path = "engine/hud_settings_tests.rs"]
+mod hud_settings_tests;
+#[cfg(test)]
 #[path = "engine/shell_coverage_boost_tests.rs"]
 mod shell_coverage_boost_tests;
 #[cfg(test)]

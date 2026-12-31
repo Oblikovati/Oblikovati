@@ -3,11 +3,12 @@
 
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use crate::steps::sketch::hud_settings::{self, CARTESIAN, Input, POLAR};
 use crate::steps::sketch::options_page::{self, AXES};
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_bdd_core::steps::sketch::dimensions_group::annotation;
 
 #[given("`fixtures/cad/planar-sketch-empty-xy.opd` is open and Sketch1 is being edited")]
 fn open_empty_xy_sketch(world: &mut BddWorld) {
@@ -133,76 +134,73 @@ fn axes_visible(world: &mut BddWorld) {
 
 #[given("the user opens Application Options and HUD Settings")]
 fn open_application_options_and_hud(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    options_page::open(world);
+    hud_settings::open(world);
 }
 
 #[given("Pointer Input is enabled with Cartesian Coordinates")]
 fn pointer_enabled(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    hud_settings::choose(world, Input::Pointer, CARTESIAN);
 }
 
 #[given("Dimension Input is enabled with Polar Coordinates")]
 fn dimension_enabled(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    hud_settings::choose(world, Input::Dimension, POLAR);
+    hud_settings::keep_as_start(world);
 }
 
 #[when("the user unchecks Enable Pointer Input")]
 fn disable_pointer(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    hud_settings::turn_off(world, Input::Pointer);
 }
 
 #[then("its coordinate radio controls are disabled")]
 fn pointer_modes_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(
-        world,
-        &["Cartesian Coordinates", "Polar Coordinates"],
-        false,
-    );
+    hud_settings::modes_are_enabled(world, Input::Pointer, false);
 }
 
 #[then("the dimension coordinate controls remain active")]
 fn dimension_modes_enabled(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    hud_settings::modes_are_enabled(world, Input::Dimension, true);
 }
 
 #[when("the user unchecks Enable Dimension Input")]
 fn disable_dimension(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    hud_settings::turn_off(world, Input::Dimension);
 }
 
 #[then("its coordinate radio controls are disabled too")]
 fn dimension_modes_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(
-        world,
-        &["Cartesian Coordinates", "Polar Coordinates"],
-        false,
-    );
+    hud_settings::modes_are_enabled(world, Input::Dimension, false);
 }
 
 #[when("the user clicks Cancel and reopens HUD Settings")]
 fn cancel_and_reopen(world: &mut BddWorld) {
-    ops::click_ui(world, "Cancel");
+    hud_settings::cancel(world);
+    hud_settings::open(world);
 }
 
 #[then("both input checkboxes are checked again")]
 fn inputs_restored(world: &mut BddWorld) {
-    expect::widget_checked(
-        world,
-        &[
-            "Enable Heads-Up Display",
-            "Pointer Input",
-            "Dimension Input",
-        ],
-        true,
-    );
+    expect::widget_checked(world, &Input::ALL.map(Input::label), true);
 }
 
 #[then("Pointer Cartesian and Dimension Polar selections are restored")]
 fn modes_restored(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    hud_settings::has_mode(world, Input::Pointer, CARTESIAN);
+    hud_settings::has_mode(world, Input::Dimension, POLAR);
 }
 
+/// The step before pressed Escape two times without a look between them. Open both windows again,
+/// because one Escape that closes both would give the same end.
 #[then("HUD Settings and Application Options close in sequence")]
 fn both_closed(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    hud_settings::is_open(world, false);
+    options_page::is_open(world, false);
+    open_application_options_and_hud(world);
+    annotation::escape(world, 1);
+    hud_settings::is_open(world, false);
+    options_page::is_open(world, true);
+    annotation::escape(world, 1);
+    options_page::is_open(world, false);
 }

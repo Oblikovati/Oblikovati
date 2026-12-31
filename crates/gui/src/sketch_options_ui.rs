@@ -3,6 +3,7 @@
 
 use crate::accessible_controls::AccessibleControls;
 use crate::declarative::{ShellPanelKind, sketch_application_switches};
+use crate::hud_settings_ui::HudSettings;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_command_core::SketchApplicationOptions;
@@ -13,6 +14,9 @@ const SETTINGS_BUTTON: [f32; 2] = [160., 28.];
 pub(crate) struct SketchOptionsDraft {
     original: Option<SketchApplicationOptions>,
     edited: Option<SketchApplicationOptions>,
+    hud: HudSettings,
+    /// Escape was for the window HUD Settings in the last frame.
+    escape_is_used: bool,
 }
 
 impl SketchOptionsDraft {
@@ -53,6 +57,26 @@ impl SketchOptionsDraft {
         }
     }
 
+    /// The accepted HUD Settings are an edit of the page, thus Apply sends them.
+    fn draw_hud_settings(&mut self, ui: &Ui) {
+        let Some(edited) = &mut self.edited else {
+            return;
+        };
+        if crate::theme::secondary_button(ui, "HUD Settings", SETTINGS_BUTTON) {
+            self.hud.open(edited);
+        }
+        self.escape_is_used = self.hud.draw(ui, edited);
+    }
+
+    /// Escape closed HUD Settings, or it is still down after that.
+    pub(crate) fn takes_escape(&mut self) -> bool {
+        self.hud.takes_escape()
+    }
+
+    pub(crate) fn escape_is_used(&self) -> bool {
+        self.escape_is_used
+    }
+
     pub(crate) fn draw(
         &mut self,
         ui: &Ui,
@@ -68,10 +92,16 @@ impl SketchOptionsDraft {
             let text = "Sketch options changed. Cancel and reopen before applying.";
             ui.colored_text(crate::theme::error_accent(ui), text);
         }
-        if crate::theme::secondary_button(ui, "Constraint Settings", SETTINGS_BUTTON) {
-            let panel = ShellPanelKind::ConstraintSettings.command_id();
-            actions.push(GuiShellAction::Command(panel));
-        }
+        self.draw_hud_settings(ui);
+        ui.same_line_with_spacing(0., 6.);
+        draw_constraint_settings(ui, actions);
+    }
+}
+
+fn draw_constraint_settings(ui: &Ui, actions: &mut Vec<GuiShellAction>) {
+    if crate::theme::secondary_button(ui, "Constraint Settings", SETTINGS_BUTTON) {
+        let panel = ShellPanelKind::ConstraintSettings.command_id();
+        actions.push(GuiShellAction::Command(panel));
     }
 }
 
