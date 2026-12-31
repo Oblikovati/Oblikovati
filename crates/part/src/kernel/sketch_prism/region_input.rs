@@ -33,6 +33,7 @@ fn collect_profile_curves(
         let geometry = index.entity(id).map_err(|c| sketch_err(id, c))?;
         if is_non_curve_geometry(&geometry)
             || index.is_construction(id).map_err(|c| sketch_err(id, c))?
+            || sketch.is_collapsed_slot_side(id)
         {
             continue;
         }

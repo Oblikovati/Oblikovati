@@ -12,6 +12,7 @@ use crate::{
     icons::{GuiRibbonIcons, IconGlyph},
 };
 use imgui::{StyleColor, StyleVar, Ui};
+use oblikovati_command_core::SketchApplicationOptions;
 use std::cell::Cell;
 
 const WINDOW: &str = "Precise Input";
@@ -32,6 +33,8 @@ pub(crate) struct PreciseInputUi {
     /// The user asked for the window. It shows only while a tool can take a position.
     wanted: Cell<bool>,
     coordinates: Coordinates,
+    /// The mode of the pointer in the HUD Settings, when the window last took its start mode.
+    hud_is_cartesian: bool,
     from_triad: bool,
     /// The step of the tool in the last frame.
     triad_step: Option<u64>,
@@ -58,6 +61,7 @@ impl Default for PreciseInputUi {
             dock: DockableState::default(),
             wanted: Cell::new(false),
             coordinates: Coordinates::default(),
+            hud_is_cartesian: true,
             from_triad: true,
             triad_step: None,
             values: Default::default(),
@@ -115,6 +119,7 @@ impl PreciseInputUi {
         icons: &GuiRibbonIcons,
         actions: &mut Vec<GuiShellAction>,
     ) {
+        self.follow_hud_settings(request.commands.sketch_options.as_ref());
         let was_shown = std::mem::replace(&mut self.is_shown, self.dock.is_open());
         if !self.is_shown {
             self.preview(None, actions);
@@ -123,6 +128,22 @@ impl PreciseInputUi {
         self.follow_tool_step(request.commands.sketch_triad);
         draw_triad(ui, request);
         self.draw_window(ui, was_shown, icons, actions);
+    }
+
+    /// A new pointer mode in the HUD Settings is the start mode of this window. The user can then
+    /// choose each mode here, and the choice stays.
+    fn follow_hud_settings(&mut self, options: Option<&SketchApplicationOptions>) {
+        let Some(options) = options.filter(|it| it.pointer_input) else {
+            return;
+        };
+        let is_cartesian = options.pointer_input_cartesian;
+        if std::mem::replace(&mut self.hud_is_cartesian, is_cartesian) != is_cartesian {
+            self.coordinates = match is_cartesian {
+                true => Coordinates::Both,
+                false => Coordinates::DistanceAndAngle,
+            };
+            self.values = Default::default();
+        }
     }
 
     /// The next position is a distance from the last one, thus a step of the tool ends Absolute
