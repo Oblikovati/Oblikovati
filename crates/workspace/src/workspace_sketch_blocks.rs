@@ -5,6 +5,7 @@ use crate::{
     types::WorkspaceError,
     workspace::Workspace,
     workspace_sketch_commit::{PanelValues, edited_sketch, tool_of},
+    workspace_sketch_measure::measured_item,
     workspace_sketch_selection::entity_prefix,
     workspace_state::WorkspaceState,
 };
@@ -86,6 +87,26 @@ impl<F: DocumentFiles> Workspace<F> {
         self.select_placed_block(instance);
     }
 
+    /// Select the placed block with a curve at `point`; false when no block is there. `extend`
+    /// adds it to the selection or takes it away.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.select_sketch_block_at([0.0; 2], 0.1, false));
+    /// ```
+    pub fn select_sketch_block_at(&mut self, point: [f64; 2], radius: f64, extend: bool) -> bool {
+        let item = measured_item(&self.state, point, radius).ok().flatten();
+        let block = item.and_then(|item| item.block_instance());
+        let Some((block, (document, sketch))) = block.zip(self.sketch_with_blocks().ok()) else {
+            return false;
+        };
+        let key = format!("{}{}", entity_prefix(sketch), block.0);
+        self.choose_sketch_item(document, key, extend);
+        true
+    }
+
     /// The selected placed blocks of the open sketch.
     ///
     /// # Example
@@ -131,6 +152,31 @@ impl<F: DocumentFiles> Workspace<F> {
             part.edit_sketches_and_parameters(|sketches, _, _, _| {
                 let done =
                     sketches.set_block_definition_style(name, color, line_type, weight, scale);
+                done.map_err(SketchError::into_domain_error)
+            })
+        });
+        styled.map(|_| ())
+    }
+
+    /// Give one placed block of the open sketch a color and line properties, as one step of Undo.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.style_block_instance(4, None, (None, None, None)).is_err());
+    /// ```
+    pub fn style_block_instance(
+        &mut self,
+        instance: u64,
+        color: Option<Color>,
+        line: (Option<String>, Option<f32>, Option<f32>),
+    ) -> Result<(), WorkspaceError> {
+        let (document, sketch) = self.sketch_with_blocks()?;
+        let styled = self.state.edit_part(document, "Block Properties", |part| {
+            part.edit_sketches_and_parameters(|sketches, _, _, _| {
+                let target = (sketch, SketchEntityId(instance));
+                let done = sketches.set_block_instance_style(target, color, line);
                 done.map_err(SketchError::into_domain_error)
             })
         });
