@@ -227,7 +227,9 @@ fn accept_and_reopen_coil1(world: &mut BddWorld) {
 
 #[then("Spiral remains selected")]
 fn spiral_remains_selected(world: &mut BddWorld) {
-    expect::text_shown(world, &["Spiral"]);
+    // The list is below the first fields of the panel, thus a user scrolls to it (#4405).
+    panel::reveal(world, "Method");
+    expect::field_value(world, "Method", "Spiral");
 }
 
 #[when("I select right-hand rotation")]
