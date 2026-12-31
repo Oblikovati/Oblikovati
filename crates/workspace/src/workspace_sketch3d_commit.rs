@@ -13,7 +13,8 @@ use oblikovati_api::{
     wire::{AddSketch3DEntityArgs, METHOD_SKETCH3_D_ADD_ENTITY},
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, Vec3};
+use oblikovati_sketch::{DocumentSketches, SketchError};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -98,6 +99,70 @@ impl<F: DocumentFiles> Workspace<F> {
                 })
             });
         edited.map(|_| ())
+    }
+
+    /// Free a curve of the open 3D sketch from its source, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.break_spatial_link(7).is_err(), "no part is open");
+    /// ```
+    pub fn break_spatial_link(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        self.edit_spatial("Break Link", |sketches| sketches.break_spatial_link(id))
+    }
+
+    /// Close a curve on a face to a ring, or open a ring, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.switch_spatial_ring(7).is_err(), "no part is open");
+    /// ```
+    pub fn switch_spatial_ring(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        self.edit_spatial("Close Spline", |sketches| sketches.switch_spatial_ring(id))
+    }
+
+    fn edit_spatial(
+        &mut self,
+        label: &str,
+        change: impl FnOnce(&mut DocumentSketches) -> Result<(), SketchError>,
+    ) -> Result<(), WorkspaceError> {
+        let document = self.picked_part()?;
+        let edited = self.state.edit_part(document, label, |part| {
+            part.edit_sketches(|sketches, _, _| change(sketches).map_err(sketch_error))
+        });
+        edited.map(|_| ())
+    }
+
+    /// Mirror points and curves of the open 3D sketch across a plane, as one Undo entry. The
+    /// plane is an item that a click selects: an origin plane, a work plane, or a planar face.
+    /// The reply has the new points and curves.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let refused = ws.mirror_spatial_entities(&[7].into(), "origin/plane/yz");
+    /// assert!(refused.is_err(), "no part is open");
+    /// ```
+    pub fn mirror_spatial_entities(
+        &mut self,
+        ids: &BTreeSet<u64>,
+        plane: &str,
+    ) -> Result<Vec<u64>, WorkspaceError> {
+        let document = self.picked_part()?;
+        let [origin, x_axis, y_axis] = self.item_axes(plane)?;
+        let plane = [origin, Vec3::cross(x_axis, y_axis)];
+        let edited = self.state.edit_part(document, "3D Mirror", |part| {
+            part.edit_sketches(|sketches, allocator, _| {
+                let created = sketches.mirror_spatial_entities(ids, plane, allocator);
+                created.map_err(sketch_error)
+            })
+        });
+        Ok(edited?.0)
     }
 }
 

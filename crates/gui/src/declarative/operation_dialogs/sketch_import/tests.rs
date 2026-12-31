@@ -75,6 +75,8 @@ fn escape_in_each_window_cancels_the_import() {
     for page in [
         Page::Points,
         Page::Drawing,
+        Page::SpatialPoints,
+        Page::SpatialDrawing,
         Page::DrawingOptions(Some("mm")),
     ] {
         let mut fixture = ImportFixture::new(page);
