@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::attach,
+    surfacing_slices::{achieved, attach},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -93,6 +93,8 @@ impl PartInteractiveTool {
 
     fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
         self.picks = collect_selected_tags(&self.values);
+        // The measured result is the one of the accepted inputs, not of the changed ones (#4405).
+        self.values.remove(achieved::FIELD);
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),
             Err(reason) => ToolStepOutcome::Rejected { reason },

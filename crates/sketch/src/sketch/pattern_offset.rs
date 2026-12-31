@@ -141,14 +141,13 @@ fn resolve_offset_term_length(
     term: SketchPatternOffsetTerm,
     parameters: &ParameterCollection<u64>,
 ) -> Result<f64, SketchError> {
-    let quantity =
-        parameters
-            .model_value(term.parameter)
-            .map_err(|cause| SketchError::PatternParameter {
-                member: offset.member,
-                parameter: term.parameter,
-                cause: Box::new(cause),
-            })?;
+    let quantity = super::nominal_size(parameters, term.parameter).map_err(|cause| {
+        SketchError::PatternParameter {
+            member: offset.member,
+            parameter: term.parameter,
+            cause: Box::new(cause),
+        }
+    })?;
     require_nonnegative_length(offset, term.parameter, quantity)
 }
 

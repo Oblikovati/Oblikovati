@@ -49,11 +49,20 @@ impl Sketch2D {
     /// Derive radius from center and start without an independent scalar; example: `sketch.arc_radius(id)?`.
     pub fn arc_radius(&self, id: SketchEntityId) -> Result<f64, SketchError> {
         let arc = self.arc(id)?;
-        derived_radius(
-            id,
-            self.point(arc.center)?.position,
-            self.point(arc.start)?.position,
-        )
+        let [center, start] = [self.point(arc.center)?, self.point(arc.start)?];
+        self.radius_of_ends(id, center.position, start.position)
+    }
+    /// Only the collapsed side of a slot is a valid arc of the radius zero (#4430).
+    pub(super) fn radius_of_ends(
+        &self,
+        id: SketchEntityId,
+        center: [f64; 2],
+        start: [f64; 2],
+    ) -> Result<f64, SketchError> {
+        if center == start && self.is_collapsed_slot_side(id) {
+            return Ok(0.0);
+        }
+        derived_radius(id, center, start)
     }
     pub(super) fn arc_columns(&self, arc: &SketchArc2D) -> Result<Vec<usize>, SketchError> {
         [arc.center, arc.start, arc.end]

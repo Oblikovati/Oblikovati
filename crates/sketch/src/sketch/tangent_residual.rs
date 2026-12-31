@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     CircleContact, LineContactSide, circle_residual::positive_radius,
-    line_residual::unit_direction, residual::point,
+    coincident_snap::is_same_place, line_residual::unit_direction, residual::point,
 };
 use oblikovati_solve::{ad::DualNumber, residual::ResidualError};
 
@@ -118,11 +118,25 @@ pub(super) fn pinned_circular_tangent(
     variables: &[DualNumber],
     contact: CircleContact,
 ) -> Result<Vec<DualNumber>, ResidualError> {
-    require_shared_circular_branch(variables, contact)?;
+    if !has_collapsed_curve(variables) {
+        require_shared_circular_branch(variables, contact)?;
+    }
+    // A small curve gives a bad direction, and one of radius zero gives none (#4430).
+    let wide = usize::from(variables[5].value() > variables[4].value());
     let touch = point(variables, 6)?;
-    let direction = unit_direction(&touch.minus(&point(variables, 0)?)?)?;
+    let direction = unit_direction(&touch.minus(&point(variables, 2 * wide)?)?)?;
+    let center = point(variables, 2 * (1 - wide))?;
     // Shared-point collinearity has a simple root and contributes rank at exact contact (#2014).
-    Ok(vec![direction.cross(&point(variables, 2)?.minus(&touch)?)?])
+    Ok(vec![direction.cross(&center.minus(&touch)?)?])
+}
+
+/// One of the curves has no size at the resolution of a joint, thus it has no side.
+fn has_collapsed_curve(variables: &[DualNumber]) -> bool {
+    let touch = [variables[6].value(), variables[7].value()];
+    [0, 2].into_iter().any(|column| {
+        let center = [column, column + 1].map(|at: usize| variables[at].value());
+        is_same_place(touch, center)
+    })
 }
 
 fn require_shared_line_side(

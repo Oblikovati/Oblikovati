@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The lines of the hourglass fixture of Copy and Move (#4430): one line above four connected ones.
 
-use super::super::{dimensions_group::line_tool, pick, shared_asserts::active_sketch_entities};
+use super::super::{
+    dimensions_group::line_tool,
+    pick::{self, Target},
+    shared_asserts::active_sketch_entities,
+};
 use super::{
     rotate_state::Place,
     rotate_tool,
@@ -99,6 +103,8 @@ pub(super) fn copy_pair(world: &mut BddWorld) {
 /// # Example
 /// `hourglass::pair_is_selected(world)`
 pub(super) fn pair_is_selected(world: &mut BddWorld) {
+    // A line below the pointer is green, also when it is selected.
+    pick::hover(world, Target::Empty);
     for number in pair(world) {
         let [from, to] = line_tool::ends(world, number);
         let place = [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * 0.35);

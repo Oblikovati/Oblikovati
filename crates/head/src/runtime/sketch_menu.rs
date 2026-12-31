@@ -290,7 +290,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.run_wire_change(METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY, &request)?;
         self.frame.created_marks.hide(constraint_id);
-        self.workspace.clear_selection();
+        // The user cannot see a hidden relation, thus it is not selected; the geometry stays
+        // selected (ellipse-25).
+        if self
+            .workspace
+            .selected_sketch_constraints()
+            .contains(&constraint_id)
+        {
+            self.workspace.select_sketch_constraint(constraint_id, true);
+        }
         self.status_message = "The constraint mark is hidden".into();
         Ok(())
     }

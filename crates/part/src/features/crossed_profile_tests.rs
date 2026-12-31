@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A circle and a line that crosses it make two regions, and each one can turn (#4432).
+#[path = "full_width_slot_tests.rs"]
+mod full_width_slot_tests;
+
 use super::{PartFeatureKind, test_args_fixture::*};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use std::f64::consts::PI;

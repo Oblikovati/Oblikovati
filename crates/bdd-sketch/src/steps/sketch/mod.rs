@@ -4,6 +4,7 @@
 pub(crate) mod assertions;
 mod constraint_settings;
 mod grid_view;
+mod hud_settings;
 mod image_view;
 mod live_dof;
 mod measure_tool;

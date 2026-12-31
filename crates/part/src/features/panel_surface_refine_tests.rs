@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The fillet, align, rebuild, and fair panels use each of their fields (#4308).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
+    panel_edit::shown_values,
+    shown_fields::is_shown,
+    spec::InitialPanelValues,
+    surfacing_slices::achieved,
     test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::{
-    feature::{part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation},
+    feature::{
+        FeatureId, part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,
+    },
     surfacing::{
         align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
         fillets_blends::SurfaceFilletMode,
@@ -141,6 +147,72 @@ fn a_fair_uses_the_factor_the_iterations_and_the_directions() {
         (0.3, 5, 0.5)
     );
     assert_eq!((*smooth_u, *smooth_v), (true, false));
+}
+
+/// A 6 x 6 cm surface that is `height` cm high in the middle.
+fn add_dome(part: &mut Fixture, height: f64) -> FeatureId {
+    let z = |i: usize, j: usize| {
+        if i % 3 == 0 || j % 3 == 0 {
+            0.0
+        } else {
+            height
+        }
+    };
+    let row = |j: usize| [0, 1, 2, 3].map(|i| [2.0 * i as f64, 2.0 * j as f64, z(i, j)]);
+    let rows = [0, 1, 2, 3].map(row);
+    part.add("networkSurface", json!({ "uCurves": rows }));
+    part.doc.features().features().last().unwrap().id()
+}
+
+fn shown_deviation(part: &Fixture) -> f64 {
+    match part.shown(achieved::FIELD) {
+        PanelValue::Text(text) => text.split(' ').next().unwrap().parse().unwrap(),
+        other => panic!("expected a text with a length, got {other:?}"),
+    }
+}
+
+/// A dome with a feature of `kind` on it.
+fn refined_dome(kind: Kind, height: f64) -> (Fixture, FeatureId) {
+    let mut part = fixture();
+    let dome = add_dome(&mut part, height);
+    let source = format!("body:{}", dome.0);
+    let mut values = vec![("surfaces", selected([&source]))];
+    if kind == Kind::RebuildSurface {
+        values.extend([("degreeU", typed("1")), ("degreeV", typed("1"))]);
+    }
+    part.panel(kind, &values);
+    (part, dome)
+}
+
+/// The edit panel shows how far the result is from the source as the source is now (#4405).
+#[test]
+fn the_edit_panel_shows_the_deviation_from_the_current_source() {
+    for kind in [Kind::RebuildSurface, Kind::FairSurface] {
+        let (mut part, dome) = refined_dome(kind, 1.0);
+        let (new, new_dome) = refined_dome(kind, 2.0);
+        let before = shown_deviation(&part);
+        let higher = new.doc.features().get(new_dome).unwrap().definition();
+        part.doc.replace_feature(dome, higher.clone()).unwrap();
+        let after = shown_deviation(&part);
+        assert!(0.0 < before && before < after, "{before} -> {after}");
+        assert_eq!(after, shown_deviation(&new), "as a new feature shows");
+    }
+}
+
+#[test]
+fn the_deviation_is_a_result_and_not_an_input() {
+    let mut part = fixture();
+    let dome = add_dome(&mut part, 1.0);
+    let source = format!("body:{}", dome.0);
+    part.panel(Kind::FairSurface, &[("surfaces", selected([&source]))]);
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert!(is_shown("Surface.Fair", achieved::FIELD, &shown));
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    let changed = PartFeatureSlice::edit_from_panel(doc, eval, id, &shown).unwrap();
+    assert!(!changed, "OK without a change is not an edit");
+    let new = InitialPanelValues::new();
+    assert!(!is_shown("Surface.Fair", achieved::FIELD, &new));
 }
 
 #[test]

@@ -75,8 +75,10 @@ pub(super) fn click_leader_end(world: &mut BddWorld) {
 
 /// The arc and its annotation have the size that the arc had at the start.
 pub(super) fn dimension_is_in_place(world: &BddWorld) {
-    let radii = trace::start_radii(world);
-    let radius = radii.first().expect("start: expected an arc") * 10.0;
+    let shapes = trace::start(world);
+    // The fixture has circles too, thus the first radius is not that of the arc.
+    let arc = shapes.iter().find(|shape| shape.kind == "arc");
+    let radius = arc.expect("start: expected an arc").radius * 10.0;
     let text = format!("{radius:.3}");
     let text = text.trim_end_matches('0').trim_end_matches('.');
     round_tool::shows_size(world, text, ("arc", radius));
@@ -107,17 +109,15 @@ fn selected(world: &BddWorld) -> Vec<u64> {
     refs.filter_map(identity).collect()
 }
 
-/// The list is closed, and only the arc is selected.
+/// Only the arc is selected.
 pub(super) fn arc_is_selected(world: &BddWorld) {
-    pick::chooser_closed(world);
     expect::selected(world, 1);
     let (wanted, found) = (arc(world).id, selected(world));
     assert_eq!(found, [wanted], "selected entities");
 }
 
-/// The list is closed, and the selected item is a point or a dimension: it is not a listed curve.
+/// The selected item is a point or a dimension: it is not a listed curve.
 pub(super) fn no_curve_is_selected(world: &BddWorld) {
-    pick::chooser_closed(world);
     expect::selected(world, 1);
     let curves: Vec<u64> = active_sketch_entities(world)
         .iter()

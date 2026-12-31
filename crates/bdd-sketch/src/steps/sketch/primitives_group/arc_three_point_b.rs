@@ -4,7 +4,7 @@
 use super::super::dimensions_group::annotation;
 use super::super::dimensions_group::round_tool;
 use super::super::measure_tool;
-use super::super::pick::Target;
+use super::super::pick::{self, Target};
 use super::arc_draw;
 use super::arc_draw::Side;
 use super::arc_pick;
@@ -123,18 +123,20 @@ fn chooser_lists_point_then_curve(world: &mut BddWorld) {
 #[when(regex = r"^the user chooses candidate ([12])$")]
 fn choose_candidate(world: &mut BddWorld, index: usize) {
     if world.is_sketch3d() {
-        return super::super::pick::choose_row(world, &format!("{index}. Curve"));
+        return pick::choose_row(world, &format!("{index}. Curve"));
     }
     arc_pick::choose(world, index);
 }
 
 #[then("the chooser closes and the endpoint is blue")]
 fn chooser_closed_endpoint_selected(world: &mut BddWorld) {
+    pick::chooser_closed(world);
     arc_pick::no_curve_is_selected(world);
 }
 
 #[then("the chooser closes and the entire arc is blue")]
 fn chooser_closed_arc_selected(world: &mut BddWorld) {
+    pick::chooser_closed(world);
     arc_pick::arc_is_selected(world);
 }
 
