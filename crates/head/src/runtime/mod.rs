@@ -19,6 +19,7 @@ mod assembly_panels_helpers;
 mod assembly_simplify;
 mod auto_dimension;
 mod bill_window;
+mod blend_points;
 mod builtin_commands;
 mod client_graphics;
 mod close_loop_menu;

@@ -200,7 +200,6 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\
     an accepted curve fillet built in one of the four quadrants of two crossing lines|\
-    an accepted freeform curve blend whose side 1 is attached at the middle of a curve|\
     an accepted freeform curve blend with Side 1 Continuity G2 Curvature, Side 2 Alignment Perpendicular, Flip 2 applied, Planar on and Lock Shape Controls off\
     )$")]
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {

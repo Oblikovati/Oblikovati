@@ -29,6 +29,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.CvCurve", "CVCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Draw a 3D NURBS curve by control vertices.", "CVCURVE 0,0,0 5,5,0 10,0,0"),
     CommandSpec::new("Surface.EditPointCurve", "EPCURVE", &["EDITPOINTCURVE"], CommandCategory::Surface, CommandContext::Part, "Draw a 3D NURBS curve through edit points.", "EPCURVE 0,0,0 5,5,0 10,0,0"),
     CommandSpec::new("Surface.BlendCurve", "BLENDCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Create a G1/G2/G3 blend curve between two curves.", "BLENDCURVE (c1) (c2)"),
+    CommandSpec::new("Surface.BlendCurveAddPoints", "BLENDCURVEADDPOINTS", &[], CommandCategory::Surface, CommandContext::Part, "Insert, add, or remove the points of a blend curve.", "BLENDCURVEADDPOINTS"),
     CommandSpec::new("Surface.KeypointCurve", "KEYPOINTCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Create a keypoint line, arc, or circle curve.", "KEYPOINTCURVE"),
     CommandSpec::new("Surface.CurveFillet", "CURVEFILLET", &[], CommandCategory::Surface, CommandContext::Part, "Create a circular or freeform fillet between curves.", "CURVEFILLET (c1) (c2) 5"),
     CommandSpec::new("Surface.ReverseCurve", "REVERSECURVE", &[], CommandCategory::Surface, CommandContext::Part, "Reverse the parametrization direction of a curve.", "REVERSECURVE (curve)"),
