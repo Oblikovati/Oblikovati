@@ -11,12 +11,15 @@ use crate::steps::advanced_surfacing::{
     drawn_marks::{assert_marks, height_of_line, remember_places, view_area},
     geometry_probe::Point3,
     shared::{click_ui_widget, create_cv_curve, send_key, start_named_tool, submit_line},
-    tool_windows::{fill_field, open_tool},
+    tool_windows::fill_field,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::SetCameraArgs};
+use oblikovati_api::{
+    types::{ORTHOGRAPHIC_PROJECTION, Point},
+    wire::SetCameraArgs,
+};
 
 const CLIPPING: &str = "Adjust Clipping Plane";
 /// Pixels of one drag of the near plane, and the number of drags from its usual place to the eye.
@@ -154,9 +157,19 @@ fn given_ortho_side_view_section(world: &mut BddWorld) {
 fn set_orthographic(world: &BddWorld) {
     let client = world.client().expect("wire client");
     let camera = client.view().camera().expect("view.camera");
+    set_orthographic_from(world, camera.eye.z - camera.target.z);
+}
+
+/// An orthographic view with the eye `above` cm above the target.
+fn set_orthographic_from(world: &BddWorld, above: f64) {
+    let client = world.client().expect("wire client");
+    let camera = client.view().camera().expect("view.camera");
     let args = SetCameraArgs {
         document: 0,
-        eye: camera.eye,
+        eye: Point {
+            z: camera.target.z + above,
+            ..camera.eye
+        },
         target: camera.target,
         up: camera.up,
         fov: camera.fov,
@@ -239,17 +252,16 @@ fn visible_height(world: &BddWorld) -> f64 {
 fn given_ortho_height_500(world: &mut BddWorld) {
     given_window_calibrated(world);
     let distance = 25.0 / std::f64::consts::FRAC_PI_8.tan();
-    // The helper puts the camera 40 cm above its target.
-    look_down_at(world, [0.0, 0.0, distance - 40.0]);
-    set_orthographic(world);
+    set_orthographic_from(world, distance);
     let height = visible_height(world);
-    remember(world, "ortho-height", &[height]);
+    assert!((height - 50.0).abs() < 0.01, "expected 50 cm, got {height}");
 }
 
 /// The window shows a line for 100 mm, and the user enters the length that a ruler shows.
 #[when("I calibrate against a measured on-screen length")]
 fn when_calibrate_on_screen(world: &mut BddWorld) {
-    open_tool(world, CALIBRATE);
+    start_named_tool(world, CALIBRATE);
+    expect::panel_open(world, &["1:1 Control"], true);
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let line = nodes.iter().find(|node| node.name == "Reference Line");
     let bounds = line.and_then(|node| node.bounds);
@@ -296,7 +308,8 @@ fn assert_true_scale(world: &BddWorld) {
 
 #[then("I am prompted to calibrate display B")]
 fn then_prompted_calibrate_display_b(world: &mut BddWorld) {
-    expect::text_shown(world, &["Calibrate", "display"]);
+    // The panel of the calibration has the word "display" too.
+    expect::text_shown(world, &["calibrate this display"]);
 }
 
 #[then("the model is displayed at true size on the monitor")]
