@@ -8,8 +8,8 @@ use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
 
 impl SketchConstraintSlice {
-    /// Refuse the two picks of Symmetric when a relation holds them already. The user then does not
-    /// have to pick an axis for a relation that cannot be new.
+    /// Refuse two points of Symmetric when a relation holds them already, because two points have
+    /// only one axis (`symmetric-13`). Other geometry waits for the axis (`symmetric-08`).
     ///
     /// # Example
     /// ```
@@ -29,7 +29,8 @@ impl SketchConstraintSlice {
         };
         let pair = [first, second].map(SketchEntityId);
         let is_symmetric = self.kind() == SketchConstraintKind::Symmetric;
-        if !is_symmetric || !holds_symmetric(sketch, pair) {
+        let are_points = pair.iter().all(|id| sketch.point(*id).is_ok());
+        if !is_symmetric || !are_points || !holds_symmetric(sketch, pair) {
             return Ok(());
         }
         Err(DomainError::Validation {

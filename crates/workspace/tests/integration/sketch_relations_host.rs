@@ -351,3 +351,19 @@ fn symmetric_refuses_a_symmetric_pair_before_the_axis() {
     let again = click(&mut s, "GCSYMMETRIC", &[pair[1], pair[0]]);
     assert!(again.contains("already exists"), "{again}");
 }
+
+/// `symmetric-08`: a repeated pair of circles waits for its axis.
+#[test]
+fn symmetric_asks_for_the_axis_of_a_symmetric_pair_of_circles() {
+    let mut s = Shapes::new();
+    let right = s
+        .bench
+        .add("circle", json!({"points": [[2.8, 0.3]], "radius": "1 mm"}));
+    let left = s
+        .bench
+        .add("circle", json!({"points": [[1.2, 0.3]], "radius": "1 mm"}));
+    s.constrain("symmetry", &[right, left, s.lines[2]])
+        .expect("symmetry");
+    let edges = [[2.8, 0.4], [1.2, 0.4]];
+    assert_eq!(click(&mut s, "GCSYMMETRIC", &edges), "");
+}
