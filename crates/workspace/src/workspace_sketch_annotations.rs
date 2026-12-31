@@ -90,8 +90,9 @@ impl<F: DocumentFiles> Workspace<F> {
         preview_dimension(part, sketch, (tool.commit_values(), place)).ok()
     }
 
-    /// Change the visibility of the relation marks (`Sketch.ShowConstraints`) or of the freedom
-    /// marks (`Sketch.ShowDegreesOfFreedom`) of the open sketch, as one undo step. Returns the new
+    /// Change the visibility of the relation marks (`Sketch.ShowConstraints`), of the freedom marks
+    /// (`Sketch.ShowDegreesOfFreedom`), or of the formats of the curves (`Sketch.ShowFormat`), as
+    /// one undo step. Returns the new
     /// state, and `None` for each other command.
     ///
     /// # Example
@@ -102,16 +103,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.toggle_sketch_marks("Sketch.ShowConstraints").is_err());
     /// ```
     pub fn toggle_sketch_marks(&mut self, command: &str) -> Result<Option<bool>, WorkspaceError> {
-        let (label, toggle): (_, MarkToggle) = match command {
-            "Sketch.ShowConstraints" => (
-                "Show Constraints",
-                PartDocument::toggle_sketch_constraint_marks,
-            ),
-            "Sketch.ShowDegreesOfFreedom" => (
-                "Show Degrees of Freedom",
-                PartDocument::toggle_sketch_freedom_marks,
-            ),
-            _ => return Ok(None),
+        let Some((label, toggle)) = mark_toggle(command) else {
+            return Ok(None);
         };
         let (document, sketch) = self.open_sketch().ok_or_else(|| {
             WorkspaceError::Invalid(format!("{command}: expected an open sketch, got none"))
@@ -141,6 +134,31 @@ impl<F: DocumentFiles> Workspace<F> {
         });
         shown.unwrap_or_default()
     }
+}
+
+/// The name of the undo step of a command for the look of a sketch, and its change.
+fn mark_toggle(command: &str) -> Option<(&'static str, MarkToggle)> {
+    Some(match command {
+        "Sketch.ShowConstraints" => (
+            "Show Constraints",
+            PartDocument::toggle_sketch_constraint_marks,
+        ),
+        "Sketch.ShowDegreesOfFreedom" => (
+            "Show Degrees of Freedom",
+            PartDocument::toggle_sketch_freedom_marks,
+        ),
+        "Sketch.ShowFormat" => ("Show Format", toggle_formats),
+        _ => return None,
+    })
+}
+
+/// The formats are visible or hidden in all sketches of the document.
+fn toggle_formats(part: &mut PartDocument, _: DocumentSketchId) -> Result<bool, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, _, _, _| {
+        let shown = !sketches.show_format();
+        sketches.set_show_format(shown);
+        Ok(shown)
+    })
 }
 
 type MarkToggle = fn(&mut PartDocument, DocumentSketchId) -> Result<bool, DomainError>;

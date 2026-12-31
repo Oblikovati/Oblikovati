@@ -25,6 +25,8 @@ pub(crate) type ResolvedFrame = (
 /// A copy of the geometry, so that a zoom change needs no document access.
 #[derive(Debug, Default)]
 struct CommittedSketches {
+    /// Show Format is off: each curve has the default look.
+    formats_hidden: bool,
     planar: Vec<ViewportSketchDisplay>,
     spatial: Vec<SpatialStrokes>,
     declines: Vec<SketchRenderDecline>,
@@ -36,7 +38,10 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let selection = ViewportSketchSelection::default();
+        let selection = ViewportSketchSelection {
+            formats_hidden: self.formats_hidden,
+            ..Default::default()
+        };
         let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
         for sketch in &self.spatial {
             sketch.append(deflection, palette, &mut batch);
@@ -59,7 +64,10 @@ impl DocumentSketches {
         combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Arc<dyn SketchOverlaySampler> {
-        let mut result = CommittedSketches::default();
+        let mut result = CommittedSketches {
+            formats_hidden: !self.show_format(),
+            ..Default::default()
+        };
         for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
             self.push_planar_overlay(sketch, parameters, file_name, combs, &resolve, &mut result);
         }

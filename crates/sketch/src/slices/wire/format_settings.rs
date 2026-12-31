@@ -93,9 +93,10 @@ fn sketch_contains_entity(geom: &crate::sketch::Sketch2D, id: SketchEntityId) ->
 }
 
 fn get_format_modes(ctx: &SketchWireContext<'_>) -> Result<Vec<u8>, Error> {
-    encode_reply(&SketchFormatModesView {
-        modes: ctx.session.format_modes.clone(),
-    })
+    let mut modes = ctx.session.format_modes.clone();
+    // The document has this one, thus Undo and Redo also change it.
+    modes.suppress_format_overrides = !ctx.sketches.show_format();
+    encode_reply(&SketchFormatModesView { modes })
 }
 
 fn set_format_modes(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
