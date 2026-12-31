@@ -35,12 +35,21 @@ fn add_interp_spline(world: &BddWorld, sid: i64, pts: [[f64; 3]; 3]) {
     "the user creates a solid loft in-session using the five separate section loops in 3D Sketch1"
 )]
 fn given_loft_five_sections(world: &mut BddWorld) {
-    let sid = start_3d_sketch(world, "3D Sketch1");
-    for i in 0..5 {
-        let z = f64::from(i) * 1.0;
-        add_interp_spline(world, sid, [[-1.0, 0.0, z], [0.0, 1.0, z], [1.0, 0.0, z]]);
-    }
-    finish_3d_sketch(world);
+    let sketch = crate::steps::sketch3d::shared_live::list_sketches3d(world)
+        .into_iter()
+        .find(|it| it.name == "3D Sketch1")
+        .expect("3D Sketch1 of the fixture");
+    let loops = sketch3d_entities(world, sketch.index).len();
+    assert!(
+        loops >= 5,
+        "3D Sketch1: expected five section loops, got {loops} curves"
+    );
+    // The contract has no field for a loop of a 3D sketch: LoftSection names a profile of a 2D
+    // sketch, a point, a face, or an edge (#4430).
+    panic!(
+        "solid loft: LoftSection cannot name a loop of the 3D sketch {:?}",
+        sketch.name
+    );
 }
 
 #[given("the browser shows the sketch both independently and beneath the loft")]

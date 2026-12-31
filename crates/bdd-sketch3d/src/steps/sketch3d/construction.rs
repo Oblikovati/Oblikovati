@@ -107,7 +107,6 @@ fn sketch3d_ribbon_active(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Construction\"")]
 fn click_command_search_and_type_construction(world: &mut BddWorld) {
-    super::geometry_trace::note_first(world);
     super::command_search::search(world, "Construction");
 }
 
@@ -338,7 +337,6 @@ fn click_interior_control_vertex(world: &mut BddWorld) {
         .filter(|p| p.len() == 3)
         .map(|p| [p[0], p[1], p[2]])
         .unwrap_or([2.0, 2.0, 1.0]);
-    super::geometry_trace::note_first(world);
     super::constraint_ops::aim_and_click_3d_point(world, target);
     crate::steps::expect::selected(world, 1);
 }
