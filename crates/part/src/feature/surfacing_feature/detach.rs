@@ -50,6 +50,7 @@ impl DetachRecipe {
         let made = pieces.map(|base_surface| SurfacingOperation::CvSculpt {
             base_surface,
             offsets: Vec::new(),
+            falloff: None,
         });
         Ok(made.collect())
     }

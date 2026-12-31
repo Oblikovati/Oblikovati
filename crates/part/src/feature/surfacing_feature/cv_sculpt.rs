@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Non-destructive UVN control-vertex sculpting (`SurfacingOperation::CvSculpt`, M49 #4249, #4253).
 
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
+use super::SurfacingOperation;
+use crate::surfacing::{
+    cv_edit::ProportionalFalloff,
+    primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
+};
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +21,35 @@ pub struct CvSculptOffset {
     pub u_index: usize,
     pub v_index: usize,
     pub delta_uvn: [f64; 3],
+}
+
+/// The area around a moved control vertex in which the other vertices follow it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CvSculptReach {
+    /// The distance in cm from the moved vertex at which a vertex does not move.
+    pub radius: f64,
+    pub shape: ProportionalFalloff,
+}
+
+impl CvSculptReach {
+    /// The offset of each vertex of `base` that is in the area around `moved`, with `moved` too.
+    fn spread(self, base: &NurbsSurfacePatch, moved: &CvSculptOffset) -> Vec<CvSculptOffset> {
+        let center = base.cv_grid[moved.u_index][moved.v_index];
+        let rows = base.cv_grid.iter().enumerate();
+        let vertices =
+            rows.flat_map(|(u, row)| row.iter().enumerate().map(move |(v, at)| (u, v, at)));
+        let offsets = vertices.map(|(u_index, v_index, at)| {
+            let weight = self.shape.weight(vec3::dist(*at, center), self.radius);
+            let delta_uvn = vec3::scale(moved.delta_uvn, weight);
+            CvSculptOffset {
+                u_index,
+                v_index,
+                delta_uvn,
+            }
+        });
+        offsets.filter(|it| it.delta_uvn != [0.0; 3]).collect()
+    }
 }
 
 fn validate_cv_offset(
@@ -70,12 +103,38 @@ fn rebuild_sculpted_patch(
     )
 }
 
+/// The offset of the vertex that the user moved, and of the vertices that follow it.
+fn with_followers(
+    base: &NurbsSurfacePatch,
+    moved: &CvSculptOffset,
+    falloff: Option<CvSculptReach>,
+) -> Vec<CvSculptOffset> {
+    falloff.map_or_else(|| vec![*moved], |reach| reach.spread(base, moved))
+}
+
 /// Evaluate `SurfacingOperation::CvSculpt` by displacing each addressed CV in its local UVN frame.
 ///
-/// Example: `let sculpted = eval_cv_sculpt(&base_patch, &offsets)?;`
+/// Example: `let sculpted = eval_cv_sculpt(&operation)?;`
 pub(super) fn eval_cv_sculpt(
+    op: &SurfacingOperation,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let SurfacingOperation::CvSculpt {
+        base_surface,
+        offsets,
+        falloff,
+    } = op
+    else {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "expected a CV sculpt, got {op:?}"
+        )));
+    };
+    move_cvs(base_surface, offsets, *falloff)
+}
+
+fn move_cvs(
     base_surface: &NurbsSurfacePatch,
     offsets: &[CvSculptOffset],
+    falloff: Option<CvSculptReach>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let (nu, nv) = (base_surface.poles_u(), base_surface.poles_v());
     if nu < 2 || nv < 2 {
@@ -85,7 +144,10 @@ pub(super) fn eval_cv_sculpt(
     }
     let mut cv_grid = base_surface.cv_grid.clone();
     for (idx, off) in offsets.iter().enumerate() {
-        apply_cv_offset(base_surface, &mut cv_grid, idx, off)?;
+        validate_cv_offset(nu, nv, idx, off)?;
+        for one in with_followers(base_surface, off, falloff) {
+            apply_cv_offset(base_surface, &mut cv_grid, idx, &one)?;
+        }
     }
     rebuild_sculpted_patch(base_surface, cv_grid)
 }
