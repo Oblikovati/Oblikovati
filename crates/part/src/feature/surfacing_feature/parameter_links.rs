@@ -8,7 +8,7 @@ use super::{
     resolve_params::apply_single_parameter,
 };
 use crate::parameter::ParameterCollection;
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 type Links = BTreeMap<String, ParameterId>;
 type Parameters = ParameterCollection<u64>;
@@ -53,21 +53,15 @@ impl SurfacingFeatureDefinition {
             let mut linked = self.recipe.operation.clone();
             apply_link(&mut linked, size, *id, parameters) && linked == self.recipe.operation
         });
-        let mut recipe = (*self.recipe).clone();
-        recipe.input_refs.parameter_links = links;
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.input_refs.parameter_links = links)
     }
 
     /// The definition with the present values of its parameters, for a reader of its numbers.
     pub(crate) fn with_current_sizes(&self, parameters: &Parameters) -> Self {
-        let mut recipe = (*self.recipe).clone();
         // A size without a parameter keeps its last value; the evaluation reports the problem.
         let links = &self.recipe.input_refs.parameter_links;
-        let _ = apply_parameter_links(&mut recipe.operation, links, parameters);
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.clone().with_change(|recipe| {
+            let _ = apply_parameter_links(&mut recipe.operation, links, parameters);
+        })
     }
 }

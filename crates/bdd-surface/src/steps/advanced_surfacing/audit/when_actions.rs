@@ -73,7 +73,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
     I create a line from 0 0 0 to 20 0 0|\
-    I create a linear array with Number 5 on Axis 1 and Number 5 on Axis 2|\
     I create a tube flange on the curve with Create Flange on|\
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
@@ -311,7 +310,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it|\
     I select a rational curve as the rail|\
     I select a region of 18 triangles and create a degree 3 x 3 surface with history|\
-    I select an isoparametric curve in the interior of the patch|\
     I select one edge as side 1, the facing edge as side 2 and both profile curves|\
     I select one wall as side A, the other wall as side B and the floor as the bridge, and build|\
     I select the end of the first curve and then the second curve|\

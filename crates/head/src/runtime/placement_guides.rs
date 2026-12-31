@@ -151,6 +151,7 @@ impl ShownGuides {
                 width: TRIAD_WIDTH,
                 // The view draws a line that is not selected with dashes.
                 selected: self.lines.is_some(),
+                over_faces: false,
             });
         }
         let Some(normal) = self.lines else { return };
@@ -202,5 +203,6 @@ fn guide_line(endpoints: [[f64; 3]; 2]) -> ViewportDatumAxis {
         color: GUIDE_COLOR,
         width: GUIDE_WIDTH,
         selected: true,
+        over_faces: false,
     }
 }

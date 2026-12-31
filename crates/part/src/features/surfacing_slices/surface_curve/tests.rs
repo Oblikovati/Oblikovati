@@ -68,6 +68,18 @@ fn a_trim_reports_that_it_uses_the_curve() {
 }
 
 #[test]
+fn a_curve_is_unused_until_a_trim_reads_it() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let made = draw(&mut part, &surface, &[("closed", ON)]);
+    let unused = part.doc.unused_surface_curves();
+    assert_eq!(unused.len(), 1);
+    assert_eq!(Some(unused[0].0), made["id"].as_u64());
+    trim(&mut part).unwrap();
+    assert!(part.doc.unused_surface_curves().is_empty());
+}
+
+#[test]
 fn a_visual_curve_cannot_trim() {
     let mut part = fixture();
     let surface = part.add_surface(0.0, 0.0);

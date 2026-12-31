@@ -92,7 +92,7 @@ impl ResolvedSurfacingFeature {
             return Ok(changed);
         }
         let options = self.eval_options();
-        let body = self.operation.build_body_model_with_options(&options)?;
+        let body = self.checked.take_or_build(&self.operation, &options)?;
         let Some(parts) = &self.trims else {
             return Ok(body);
         };

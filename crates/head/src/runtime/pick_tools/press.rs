@@ -109,6 +109,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             let kind = takes.unwrap_or(Takes::Bodies(BodyKind::Normal));
             let hit = self.items_in(kind, PixelWindow::of_drag(press.at, at))?;
+            let hit = self.with_layers(hit)?;
             let change = takes.map_or(PickChange::Replace, |_| change_of(press.button));
             self.change_picks(hit, change);
             return Ok(());
@@ -122,16 +123,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         };
         let hit = self.items_at(takes, at)?;
-        self.change_hit(hit, change);
-        Ok(())
+        self.change_hit(hit, change)
     }
 
-    fn change_hit(&mut self, hit: Vec<String>, change: PickChange) {
+    fn change_hit(&mut self, hit: Vec<String>, change: PickChange) -> Result<(), String> {
+        let hit = self.with_layers(hit)?;
         if hit.is_empty() {
             self.status_message = "Nothing to pick at this place".into();
         } else {
             self.change_picks(hit, change);
         }
+        Ok(())
     }
 
     pub(in crate::runtime) fn pick_tool_runs(&self) -> bool {
@@ -158,7 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => return None,
         };
-        Some(hit.map(|hit| self.change_hit(hit, PickChange::Toggle)))
+        Some(hit.and_then(|hit| self.change_hit(hit, PickChange::Toggle)))
     }
 
     fn items_at(&mut self, takes: Takes, at: Pixel) -> Result<Vec<String>, String> {

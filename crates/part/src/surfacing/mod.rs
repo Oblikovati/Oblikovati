@@ -20,6 +20,7 @@ mod cv_edit_tests;
 pub mod deform;
 pub mod fillets_blends;
 mod fit_axis;
+pub(crate) mod iso_curve;
 pub mod keypoint_curves;
 pub mod mesh;
 pub mod network;

@@ -9,6 +9,8 @@ pub struct ViewportDatumAxis {
     pub color: Rgba,
     pub width: f32,
     pub selected: bool,
+    /// Draw the line also where a face is in front of it. It has dashes when it is not selected.
+    pub over_faces: bool,
 }
 
 impl ViewportDatumAxis {
@@ -67,6 +69,7 @@ mod tests {
             },
             width: 1.5,
             selected: false,
+            over_faces: false,
         };
         assert!(axis.validate().is_ok());
         axis.endpoints[1] = axis.endpoints[0];

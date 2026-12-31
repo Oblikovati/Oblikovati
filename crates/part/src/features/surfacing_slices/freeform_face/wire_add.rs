@@ -6,8 +6,7 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::{
-        CurveEditRecipe, GridSpacing, SurfacingEvalOptions, SurfacingGeometryRef,
-        SurfacingInputRefs, SurfacingOperation,
+        CurveEditRecipe, GridSpacing, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
     },
     features::{
         add_registry::AddedFeature,
@@ -149,20 +148,8 @@ fn resolve_untrimmed_surface(
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let key = source.required("surface")?;
     let surface = resolve_canonical_surface(doc, eval, 0, key, "", label)?;
-    if is_trimmed(&surface) {
+    if surface.is_trimmed() {
         return Err(wire_err(label, "a face with four sides and no trims"));
     }
     Ok(surface)
-}
-
-fn is_trimmed(surface: &ResolvedSurfaceInput) -> bool {
-    let face_index = match &surface.geom_ref {
-        Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
-        _ => 0,
-    };
-    let face = surface
-        .body
-        .as_ref()
-        .and_then(|body| body.faces.get(face_index));
-    face.is_some_and(|face| !face.loops.is_empty())
 }

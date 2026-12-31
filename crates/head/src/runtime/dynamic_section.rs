@@ -330,6 +330,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn edit_evaluation_panel(&mut self, field_id: &str, value: &PanelValue) -> bool {
         self.edit_badge_panel(field_id, value)
             || self.edit_locator_panel(field_id, value)
+            || self.edit_clean_up_panel(field_id, value)
             || self.edit_section_panel(field_id, value)
     }
 
