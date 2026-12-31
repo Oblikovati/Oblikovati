@@ -83,6 +83,7 @@ fn from_above() -> ViewportCamera {
         near: 1.,
         far: 20.,
         perspective: false,
+        ..ViewportCamera::default()
     }
 }
 

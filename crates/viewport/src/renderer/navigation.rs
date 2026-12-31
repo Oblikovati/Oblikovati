@@ -26,10 +26,11 @@ impl RenderView {
             eye: [eye.x(), eye.y(), eye.z()],
             target: [target.x(), target.y(), target.z()],
             up: [up.x(), up.y(), up.z()],
-            scale: camera.scale(),
+            scale: self.stretch.scale_of(camera.scale()),
             near: camera.z_near(),
             far: camera.z_far(),
             perspective: !camera.is_orthographic(),
+            stretch: self.stretch.factor(),
         }
     }
     pub(crate) fn navigate(

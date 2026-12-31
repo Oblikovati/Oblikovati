@@ -141,6 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             near: camera.near,
             far: camera.far,
             perspective: camera.projection != ORTHOGRAPHIC_PROJECTION,
+            ..ViewportCamera::default()
         }));
     }
 

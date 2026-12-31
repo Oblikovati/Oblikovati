@@ -30,10 +30,17 @@ mod solid_look;
 mod spatial_preview;
 #[path = "renderer/status_text.rs"]
 mod status_text;
+mod stretch;
 pub(crate) use solid_look::SharedEdgeLayers;
 pub(crate) struct SavedViewCamera {
     pub state: ViewportCamera,
     members: Graphic3dCamera,
+}
+/// How the solids are drawn to examine them, in place of their usual look.
+#[derive(Default)]
+pub(crate) struct Diagnosis {
+    pub mesh: crate::scene::MeshDebug,
+    pub shader: Option<crate::ViewportDiagnosticShader>,
 }
 pub(crate) struct RenderView {
     pub background: Option<crate::ViewportBackground>,
@@ -43,8 +50,7 @@ pub(crate) struct RenderView {
     pub renderer: Handle<Graphic3dRenderView>,
     structures: Vec<Handle<Graphic3dStructure>>,
     solid: solid_look::SolidLook,
-    pub(super) mesh_debug: crate::scene::MeshDebug,
-    pub(super) diagnostic_shader: Option<crate::ViewportDiagnosticShader>,
+    pub(super) diagnosis: Diagnosis,
     datums: datum_plane::DatumOverlay,
     client_graphics: client_graphics::ClientGraphicsOverlay,
     status: status_text::StatusTextOverlay,
@@ -52,6 +58,7 @@ pub(crate) struct RenderView {
     sketches: sketch_display::SketchDisplayOverlay,
     spatial_preview: Option<spatial_preview::SpatialPreviewOverlay>,
     sketch_hover: sketch_hover::SketchHoverOverlay,
+    stretch: stretch::ViewStretch,
 }
 type ViewHandles = (
     Handle<V3dViewer>,
@@ -98,8 +105,7 @@ impl RenderView {
             sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),
             solid: solid_look::SolidLook::with_layers(edge_layers),
-            mesh_debug: Default::default(),
-            diagnostic_shader: None,
+            diagnosis: Default::default(),
             datums: Default::default(),
             client_graphics: Default::default(),
             status: Default::default(),
@@ -107,6 +113,7 @@ impl RenderView {
             sketches: Default::default(),
             spatial_preview: None,
             sketch_hover: Default::default(),
+            stretch: Default::default(),
         }
     }
     fn configure(&self, window: &Handle<dyn AspectWindow>) -> Result<(), String> {
@@ -123,7 +130,7 @@ impl RenderView {
         let camera = Handle::new(Graphic3dCamera::default());
         camera.set_tile(&self.view.camera().tile());
         configure_orientation(&camera, input)?;
-        configure_projection(&camera, input, extent)?;
+        configure_projection(&camera, input, extent, &self.stretch)?;
         self.view
             .set_camera(&camera)
             .map_err(|error| error.to_string())
@@ -139,7 +146,7 @@ impl RenderView {
         scene: Option<&ViewportScene>,
         debug: crate::scene::MeshDebug,
     ) -> Result<(), String> {
-        self.mesh_debug = debug;
+        self.diagnosis.mesh = debug;
         scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     pub(super) fn set_diagnostic_shader(
@@ -147,7 +154,7 @@ impl RenderView {
         scene: Option<&ViewportScene>,
         shader: Option<crate::ViewportDiagnosticShader>,
     ) -> Result<(), String> {
-        self.diagnostic_shader = shader;
+        self.diagnosis.shader = shader;
         scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     fn replace_structures(&mut self, structures: Vec<Handle<Graphic3dStructure>>) {
@@ -182,7 +189,7 @@ impl RenderView {
     ) -> Result<(), String> {
         saved.state.validate()?;
         let camera = Handle::new(saved.members.copy_members());
-        camera.set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+        self.stretch.apply(&camera, saved.state, extent);
         if let Some(layout) = layout {
             camera.set_tile(&layout.tile());
         }
@@ -210,9 +217,8 @@ impl RenderView {
     }
     /// Update the camera aspect ratio and mark the underlying view for resize.
     pub fn resized(&self, extent: [u32; 2]) {
-        self.view
-            .camera()
-            .set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+        let input = self.camera_state();
+        self.stretch.apply(&self.view.camera(), input, extent);
         self.view.must_be_resized();
     }
 }
@@ -239,7 +245,7 @@ pub(crate) fn native_camera(
 ) -> Result<Handle<Graphic3dCamera>, String> {
     let camera = Handle::new(Graphic3dCamera::default());
     configure_orientation(&camera, input)?;
-    configure_projection(&camera, input, extent)?;
+    configure_projection(&camera, input, extent, &Default::default())?;
     Ok(camera)
 }
 
@@ -278,15 +284,15 @@ fn configure_projection(
     camera: &Handle<Graphic3dCamera>,
     input: ViewportCamera,
     extent: [u32; 2],
+    stretch: &stretch::ViewStretch,
 ) -> Result<(), String> {
     if input.perspective {
         camera.set_projection_type(Graphic3dCameraProjection::Perspective);
         camera.set_fov_y(input.perspective_field_of_view());
     } else {
         camera.set_projection_type(Graphic3dCameraProjection::Orthographic);
-        camera.set_scale(input.scale);
     }
-    camera.set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+    stretch.apply(camera, input, extent);
     camera
         .set_z_range(input.near, input.far)
         .map_err(|error| error.to_string())

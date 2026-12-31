@@ -84,6 +84,7 @@ pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
         near,
         far,
         perspective: !camera.orthographic,
+        ..ViewportCamera::default()
     }
 }
 

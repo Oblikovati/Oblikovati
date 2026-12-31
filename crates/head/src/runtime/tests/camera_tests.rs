@@ -84,6 +84,7 @@ fn desktop_runtime_stages_viewport_camera_on_save_and_restores_on_reopen() {
         near: 0.2,
         far: 2000.0,
         perspective: true,
+        ..ViewportCamera::default()
     };
     rt.sync_viewport_camera(first_pose);
     assert!(!rt.camera_dirty());
@@ -101,6 +102,7 @@ fn desktop_runtime_stages_viewport_camera_on_save_and_restores_on_reopen() {
         near: 0.2,
         far: 2000.0,
         perspective: true,
+        ..ViewportCamera::default()
     };
     rt.sync_viewport_camera(latest_pose);
     rt.start_command("File.Save").unwrap();
@@ -330,6 +332,7 @@ fn desktop_runtime_preserves_perspective_with_ortho_faces_across_sync_and_reopen
         near: 0.2,
         far: 2000.0,
         perspective: true,
+        ..ViewportCamera::default()
     };
     rt.sync_viewport_camera(orbited_pose);
     assert_eq!(
