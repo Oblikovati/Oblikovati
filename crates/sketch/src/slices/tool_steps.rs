@@ -6,7 +6,9 @@ use super::{
     SketchToolKind,
     offset_shape::{check_offset, pointed_distance},
     offset_stage::{self, takes_source},
-    tool_arc::{center_through, check_typed_radius, distance, invalid_tangent_arc_pick, radius_through},
+    tool_arc::{
+        center_through, check_typed_radius, distance, invalid_tangent_arc_pick, radius_through,
+    },
     tool_cartesian::{DISTANCES, is_cartesian, is_in_mode, sizes_in_mode},
     tool_eval::draws_shape,
     tool_fields::{CENTER_ARC_SIZE, ToolField, fields_for, picks_for, typed_shape},
