@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Policy-aware dimension relaxation and geometric constraint removal for `sketch.planMove` (#4171).
 
-use super::sketch_drag::{DragCertificateTuple, run_certified_drag};
+use super::{
+    sketch_drag::{DragCertificateTuple, run_certified_drag},
+    sketch_drag_plan::PlannedMoveRelaxation,
+};
 use oblikovati_api::{
     Error,
     types::*,
@@ -11,15 +14,6 @@ use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_foundation::Quantity;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPoint2D};
-
-pub(super) struct PlannedMoveRelaxation {
-    pub(super) cert: DragCertificateTuple,
-    pub(super) parameter_updates: Vec<(String, String)>,
-    pub(super) dimension_changes: Vec<SketchMoveDimensionChange>,
-    pub(super) geometric_changes: Vec<SketchMoveGeometricChange>,
-    pub(super) requires_dim_approval: bool,
-    pub(super) requires_geom_approval: bool,
-}
 
 /// What a move may change when the relations of the sketch stop it.
 pub(super) struct MoveRelaxation {
@@ -162,7 +156,7 @@ pub(super) fn certify_move_with_policies(
 ) -> Result<PlannedMoveRelaxation, Error> {
     let strict = ctx.run_drag(ctx.doc.parameters(), ctx.geom);
     if (strict.as_ref()).is_ok_and(|cert| ctx.reaches_targets(&cert.0)) {
-        return strict.map(unmodified_relaxation);
+        return strict.map(PlannedMoveRelaxation::unmodified);
     }
     let target_ids: Vec<SketchEntityId> = ctx.targets.iter().map(|p| p.id).collect();
     let relaxed = match try_relax_dimensions(ctx, &target_ids, &rules.dimensions) {
@@ -172,18 +166,7 @@ pub(super) fn certify_move_with_policies(
     let relaxed = relaxed
         .or_else(|| try_relax_geometric(ctx, &target_ids, rules))
         .or_else(|| try_relax_both(ctx, &target_ids, rules));
-    relaxed.map_or_else(|| strict.map(unmodified_relaxation), Ok)
-}
-
-fn unmodified_relaxation(cert: DragCertificateTuple) -> PlannedMoveRelaxation {
-    PlannedMoveRelaxation {
-        cert,
-        parameter_updates: Vec::new(),
-        dimension_changes: Vec::new(),
-        geometric_changes: Vec::new(),
-        requires_dim_approval: false,
-        requires_geom_approval: false,
-    }
+    relaxed.map_or_else(|| strict.map(PlannedMoveRelaxation::unmodified), Ok)
 }
 
 fn try_relax_dimensions(
@@ -252,7 +235,7 @@ fn build_dimension_relaxation(
         requires_dim_approval: approval && !changes.is_empty(),
         parameter_updates: updates,
         dimension_changes: changes,
-        ..unmodified_relaxation(cert)
+        ..PlannedMoveRelaxation::unmodified(cert)
     })
 }
 
@@ -475,7 +458,7 @@ fn try_remove_subset(
         return None;
     }
     let geometric_changes = build_geometric_changes(subset, approval_required);
-    let mut plan = unmodified_relaxation(cert);
+    let mut plan = PlannedMoveRelaxation::unmodified(cert);
     plan.requires_geom_approval = approval_required && !geometric_changes.is_empty();
     plan.geometric_changes = geometric_changes;
     Some(plan)

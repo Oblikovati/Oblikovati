@@ -156,10 +156,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// The sketch point that the user clicked, or the place of the click.
+    /// The sketch point or the corner of an image that the user clicked, or the place of the click.
     pub(super) fn snapped_to_point(&self, place: [f64; 2], radius: f64) -> [f64; 2] {
+        let corner = || self.workspace.sketch_image_corner_near(place, radius);
         let near = self.workspace.sketch_point_near(place, radius);
-        near.unwrap_or(place)
+        near.or_else(corner).unwrap_or(place)
     }
 
     pub(super) fn move_status_or_first(&self) -> GuiSketchMoveStatus {

@@ -87,7 +87,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn pick_sketch_move_entity(&mut self, point_cm: [f64; 2], radius_cm: f64) {
         // This list also has the control vertices and the fit points of splines.
         let near = self.workspace.sketch_entities_near(point_cm, radius_cm);
-        let Some(hit_id) = near.first().map(|(id, _)| *id) else {
+        let image = || self.workspace.sketch_image_near(point_cm, radius_cm);
+        let Some(hit_id) = near.first().map(|(id, _)| *id).or_else(image) else {
             self.status_message = "No sketch geometry at this point".into();
             return;
         };

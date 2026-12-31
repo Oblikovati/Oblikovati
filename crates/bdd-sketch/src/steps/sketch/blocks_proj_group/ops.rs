@@ -2,7 +2,7 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch blocks & projection (#4306).
 
 use crate::world::BddWorld;
-use oblikovati_api::wire::{AddSketchImageArgs, ProjectGeometryArgs, SketchArgs};
+use oblikovati_api::wire::{ProjectGeometryArgs, SketchArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
@@ -68,21 +68,4 @@ fn other_sketch_curve_refs(world: &BddWorld, active_idx: i64) -> Vec<String> {
         }
     }
     out
-}
-
-pub(super) fn add_image(world: &mut BddWorld, path: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_image(&AddSketchImageArgs {
-            sketch_index: idx,
-            ref_: path.into(),
-            anchor: Some(vec![0.0, 0.0]),
-            width: "50 mm".into(),
-            height: "50 mm".into(),
-            ..Default::default()
-        })
-        .expect("sketch.addImage");
 }

@@ -30,8 +30,8 @@ struct PreviewKey {
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
     selected: Vec<u64>,
-    /// The selected placed blocks.
-    blocks: Vec<u64>,
+    /// The selected placed blocks and images.
+    placed: [Vec<u64>; 2],
     /// The selected segments of control polygons and handles of splines.
     spline_parts: Vec<(SketchEntityId, usize)>,
     handles_hidden: bool,
@@ -174,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: self.previewed_document(),
             tool: self.tool_and_values(),
             selected: self.workspace.selected_sketch_entities(),
-            blocks: self.workspace.selected_sketch_blocks(),
+            placed: self.selected_placed_items(),
             spline_parts: self.workspace.selected_spline_parts(),
             handles_hidden: self.workspace.spline_handles_hidden(),
             marked: self.entities_of_marks(),
@@ -184,6 +184,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             places_image: self.places_sketch_image(),
             window: (self.frame.spline_tension, self.base_of_waiting_move()),
         })
+    }
+
+    fn selected_placed_items(&self) -> [Vec<u64>; 2] {
+        let workspace = &self.workspace;
+        [
+            workspace.selected_sketch_blocks(),
+            workspace.selected_open_images(),
+        ]
     }
 
     /// The document and its generation, which changes with each edit.

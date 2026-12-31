@@ -172,7 +172,7 @@ fn separate_prism_evaluations_leave_the_owned_profile_unchanged() {
 #[path = "prism/mesh.rs"]
 mod mesh;
 #[path = "prism/placement.rs"]
-mod placement;
+pub(crate) mod placement;
 #[test]
 fn native_topology_counts_unique_entities_including_inner_wires() {
     use crate::tests::harness::oblikovati_martensite::PrismTopologySummary;

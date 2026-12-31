@@ -27,6 +27,7 @@ mod explode_block_p2;
 mod format_tool;
 mod frame_place;
 mod frame_tool;
+mod image_frame;
 mod image_p1;
 mod image_p2;
 mod image_p3;

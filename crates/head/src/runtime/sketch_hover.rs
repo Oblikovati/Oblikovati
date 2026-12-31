@@ -35,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || !workspace.selected_sketch_constraints().is_empty()
             || !workspace.selected_spline_parts().is_empty()
             || !workspace.selected_sketch_blocks().is_empty()
+            || !workspace.selected_open_images().is_empty()
     }
 
     fn idle_item_at(&self, (point, radius): Aperture) -> Option<SketchEntityKind> {
