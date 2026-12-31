@@ -77,6 +77,18 @@ pub(in crate::steps::sketch) fn right_click_curve(world: &mut BddWorld) {
     pick::right_click(world, at);
 }
 
+/// Right-click the curve in a near view: the menu then leaves the other end of the ellipse free, also
+/// with one more row for the last command.
+pub(super) fn right_click_near_curve(world: &mut BddWorld) {
+    look_near(world);
+    right_click_curve(world);
+}
+
+fn look_near(world: &BddWorld) {
+    let center = ellipse_draw::center(world);
+    pick::look_at_area(world, center, oval(world).radii[0] * NEAR_VIEW);
+}
+
 pub(in crate::steps::sketch) fn click_center(world: &mut BddWorld) {
     let at = ellipse_draw::center(world);
     pick::click(world, Target::At(at));
@@ -138,8 +150,7 @@ pub(in crate::steps::sketch) fn click_glyph(world: &mut BddWorld) {
 
 /// Right-click the mark in a near view: the menu then leaves the ends of the ellipse free.
 pub(in crate::steps::sketch) fn right_click_glyph(world: &mut BddWorld) {
-    let center = ellipse_draw::center(world);
-    pick::look_at_area(world, center, oval(world).radii[0] * NEAR_VIEW);
+    look_near(world);
     let clicked = world.right_click_widget(GLYPH);
     clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));
 }

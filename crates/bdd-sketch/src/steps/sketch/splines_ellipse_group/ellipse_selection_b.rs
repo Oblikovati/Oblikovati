@@ -90,7 +90,7 @@ pub(super) fn show_glyphs(world: &mut BddWorld, key: &str, shown: bool) {
 
 #[when("the user right-clicks the ellipse perimeter away from the relation glyph")]
 fn right_click_ellipse_perimeter(world: &mut BddWorld) {
-    ellipse_pick::right_click_curve(world);
+    ellipse_pick::right_click_near_curve(world);
 }
 
 #[then("the ellipse curve is selected instead of the Horizontal relation")]
