@@ -38,6 +38,7 @@ const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
     "Manage.InsertIFeature",
     "Surface.CenterPivot",
     "Surface.LocalAxes",
+    "Surface.SetPivot",
 ];
 
 /// Command names in the sources of a crate, such as `"../gui/src"`.
