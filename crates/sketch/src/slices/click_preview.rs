@@ -110,8 +110,9 @@ impl SketchKernelService {
     }
 }
 
-/// Add the entity below the pointer, and the axis that the relation command takes from it. A
-/// selected entity keeps its color.
+/// Add the entity below the pointer, and the axis that the relation command takes from it. Also a
+/// selected entity is green there: the user sees what the next click takes (#4430). An entity that
+/// the open command uses already keeps its color.
 fn with_pointer(
     mut strokes: SketchClickStrokes,
     command: Option<(&str, &PanelValues)>,
@@ -120,7 +121,7 @@ fn with_pointer(
     let (sketch, used) = &strokes.used;
     let below = pick.and_then(|pick| entity_below(pick, sketch));
     let axis = below.and_then(|id| taken_axis(command, id, sketch));
-    let is_free = |id: &SketchEntityId| !used.contains(id) && !strokes.selected.contains(id);
+    let is_free = |id: &SketchEntityId| !used.contains(id);
     let hovered = below.filter(is_free).into_iter().collect();
     (strokes.hovered, strokes.hovered_axis) = (hovered, axis);
     strokes
