@@ -17,6 +17,9 @@ fn sketch() -> SpatialSketch {
             {"id": 1, "position": [0.0, 0.0, 0.0]}, {"id": 2, "position": [2.0, 0.0, 0.0]}
         ],
         "lines": [line(10, false), line(11, true), line(12, false)],
+        "intersection_curves": [
+            {"id": 16, "endpoints": [1, 2]}, {"id": 17, "endpoints": [1, 2], "construction": true}
+        ],
         "included_curves": [
             {"id": 13, "endpoints": [1, 2], "construction": true},
             {"id": 14, "endpoints": [1, 2], "construction": true, "link_broken": true}
@@ -60,6 +63,15 @@ fn a_linked_copy_of_an_edge_is_a_full_line_in_the_projected_color() {
     assert_eq!(look(13, false), linked);
     let free = (palette.construction.clone(), SketchLineStyle::Dash, 1.0);
     assert_eq!(look(14, false), free);
+}
+
+#[test]
+fn an_intersection_of_surfaces_has_the_projected_color() {
+    let palette = SketchOverlayPalette::default();
+    let crossing = (palette.projected.clone(), SketchLineStyle::Solid, 1.0);
+    assert_eq!(look(16, false), crossing);
+    let construction = (palette.construction.clone(), SketchLineStyle::Dash, 1.0);
+    assert_eq!(look(17, false), construction);
 }
 
 #[test]

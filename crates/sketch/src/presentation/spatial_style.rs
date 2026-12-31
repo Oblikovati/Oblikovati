@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The curves of one sketch that do not have the usual look.
 pub(super) struct SpatialCurveLooks<'a> {
     construction: BTreeSet<SketchEntityId>,
-    /// The copies that follow their model edge.
+    /// The curves that follow the model: copies of edges, and intersections of surfaces.
     linked: BTreeSet<SketchEntityId>,
     formats: BTreeMap<SketchEntityId, &'a SketchEntityFormat>,
 }
@@ -27,11 +27,7 @@ impl<'a> SpatialCurveLooks<'a> {
     /// Show Format off hides the formats that the user gave.
     pub(super) fn read(sketch: &'a SpatialSketch, formats_hidden: bool) -> Self {
         let formats = sketch.curve_formats().iter().filter(|_| !formats_hidden);
-        let linked = sketch.included_curves().iter();
-        let linked: BTreeSet<_> = linked
-            .filter(|it| !it.link_broken)
-            .map(|it| it.id)
-            .collect();
+        let linked = linked_curves(sketch);
         // Include Geometry marks its copies as construction, but they are solid lines.
         let construction = &sketch.construction_curves() - &linked;
         Self {
@@ -70,6 +66,15 @@ impl<'a> SpatialCurveLooks<'a> {
             width: weight_width(positive_weight(format.map(|format| format.line_weight))),
         }
     }
+}
+
+/// A construction curve that the user made from an intersection keeps the look of construction.
+fn linked_curves(sketch: &SpatialSketch) -> BTreeSet<SketchEntityId> {
+    let copies = sketch.included_curves().iter();
+    let copies = copies.filter(|it| !it.link_broken).map(|it| it.id);
+    let crossings = sketch.intersection_curves().iter();
+    let crossings = crossings.filter(|it| !it.construction).map(|it| it.id);
+    copies.chain(crossings).collect()
 }
 
 #[cfg(test)]

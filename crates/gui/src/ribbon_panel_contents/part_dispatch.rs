@@ -26,7 +26,7 @@ pub(super) fn draw_part_and_surface(d: &mut PanelDraw<'_, '_>, panel: RibbonPane
             );
         }
         RibbonPanel::PartPattern => draw_part_pattern(d),
-        RibbonPanel::PartWorkFeatures => draw_work_features(d),
+        panel if panel.has_plane_group() => draw_work_features(d, panel),
         RibbonPanel::PartSimplification => draw_single_cmd(d, "Simplify", "Part.Simplify"),
         RibbonPanel::PartExplore => draw_single_cmd(d, "Shape Generator", "Part.ShapeGenerator"),
         RibbonPanel::PartSimulation | RibbonPanel::PartPrint => draw_unported_part(d, panel),
@@ -119,11 +119,13 @@ fn draw_unported_part(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) {
     );
 }
 
-fn draw_work_features(d: &mut PanelDraw<'_, '_>) {
+fn draw_work_features(d: &mut PanelDraw<'_, '_>, panel: RibbonPanel) {
+    // The Draw panel of a 3D sketch has a Point too. With one identity the second button gets no
+    // click (#4430).
+    let _identity = d.ui.push_id("work-features");
     let (pos, _) = d.owners.icons.appearance.cell(0);
     d.owners.icons.cursor(d.ui, d.origin, pos);
-    let p = RibbonPanel::PartWorkFeatures;
-    crate::ribbon_panels::builtin::draw(d.ui, p, d.state, d.owners, d.actions, false);
+    crate::ribbon_panels::builtin::draw(d.ui, panel, d.state, d.owners, d.actions, false);
     draw_work_axis_and_point(d);
     draw_ucs_button(d);
 }

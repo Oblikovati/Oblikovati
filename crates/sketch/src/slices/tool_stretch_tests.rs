@@ -87,3 +87,31 @@ fn begin_stretch_gives_the_picks_and_the_distance() {
     assert_eq!(plan.expect("a plan"), (vec![10], [2.0, -1.0]));
     assert_eq!(sketch, corner(), "the relations stay without an answer");
 }
+
+/// The entities that the preview of Stretch draws for the pick `picked`.
+fn previewed(picked: &str, fields: &[(&str, &str)]) -> Vec<u64> {
+    let mut values = values(&["2 cm,0 cm", "3 cm,0 cm"], fields);
+    values.insert(
+        "entities".into(),
+        PanelValue::Selection(vec![picked.into()]),
+    );
+    let (mut sketch, sheet) = (corner(), ParameterSheet::new(Default::default()));
+    let mut ids = RecipeIdAllocator::default();
+    ids.reserve_through(100);
+    let tool = SketchToolSlice::new(SketchToolKind::Stretch);
+    let shown = tool.edit_sketch(&values, &mut sketch, &sheet, &mut ids, None);
+    let shown = shown.expect("a stretch");
+    shown.0
+}
+
+#[test]
+fn the_preview_of_an_end_point_has_the_lines_at_this_point() {
+    assert_eq!(previewed("1", &[]), [1, 10]);
+    assert_eq!(previewed("2", &[]), [2, 10, 11]);
+}
+
+#[test]
+fn the_preview_of_a_line_has_the_line_that_follows_it() {
+    assert_eq!(previewed("10", &[]), [10, 11]);
+    assert_eq!(previewed("10", &[("break", "on")]), [10]);
+}

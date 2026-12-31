@@ -69,17 +69,22 @@ fn shows_help_with_picture(state: GuiCommandState, name: &str, picture: &str) {
     }
     let picture = probe.find(picture).bounds;
     assert!(picture[2] - picture[0] >= 200. && picture[3] - picture[1] >= 90.);
-    opens_and_closes_its_window(&mut probe);
+    opens_and_closes_its_window(&mut probe, &format!("{name} Help"));
 }
 
-fn opens_and_closes_its_window(probe: &mut Probe) {
-    let has_close = |probe: &mut Probe| probe.labels().contains(&"Close".to_owned());
+/// The window has an accessible title, thus an assistive tool can announce it (#4430).
+fn opens_and_closes_its_window(probe: &mut Probe, title: &str) {
+    let has_window = |probe: &mut Probe| {
+        let labels = probe.labels();
+        ["Close", title].map(|text| labels.contains(&text.to_owned()))
+    };
     for (key, is_open) in [(GuiKey::F1, true), (GuiKey::Escape, false)] {
         for pressed in [true, false] {
             probe.frame(vec![GuiInputEvent::Key { key, pressed }]);
         }
         probe.frame(Vec::new());
-        assert_eq!(has_close(probe), is_open, "{key:?}: {:?}", probe.labels());
+        let labels = probe.labels();
+        assert_eq!(has_window(probe), [is_open; 2], "{key:?}: {labels:?}");
     }
 }
 

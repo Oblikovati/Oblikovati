@@ -247,26 +247,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn toggle_spatial_polygon_visibility(&mut self) -> Result<(), String> {
-        if self.open_spatial_sketch().is_none() {
-            return Err("Polygon Visibility: expected an open 3D sketch".into());
-        }
-        let id = self
-            .selected_model_items()
-            .iter()
-            .find_map(|item| item.rsplit_once(':')?.1.parse().ok());
-        if let Some(id) = id
-            && self
-                .workspace
-                .toggle_spatial_polygon_visibility(id)
-                .map_err(|e| e.to_string())?
-        {
-            self.sync_display_from_workspace()?;
-        }
-        self.status_message = "Ready".into();
-        Ok(())
-    }
-
     pub(in crate::runtime) fn spatial_dynamic_dimension(&self) -> bool {
         self.frame.spatial_dynamic_dimension
     }

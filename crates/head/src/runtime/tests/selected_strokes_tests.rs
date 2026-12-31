@@ -2,6 +2,7 @@
 use crate::runtime::{
     DesktopRuntime,
     model_selection::ClickMode,
+    selected_strokes::HELIX_AXIS_KEY,
     tests::{
         call_wire,
         part_panel_picks_tests::{frame, runtime_over_box},
@@ -132,4 +133,44 @@ fn a_spline_handle_is_visible_and_has_the_color_of_the_selection() {
     assert_eq!(rt.selected_model_items().len(), 1);
     let blue = rt.outline_color().expect("a color");
     assert_eq!(color_of_dashes(&mut rt), blue);
+}
+
+/// The colors of the axis and of the curve of the only helix.
+fn helix_colors(rt: &mut Runtime) -> [Rgba; 2] {
+    rt.sync_display_from_workspace().expect("strokes");
+    let source = rt.take_sketch_overlay().flatten().expect("strokes");
+    let batch = source.sample_display(0.01, &SketchOverlayPalette::dark_default());
+    let paths = batch.expect("strokes").items.into_iter();
+    let mut strokes: Vec<_> = paths
+        .filter_map(|item| match item.primitive {
+            SketchRenderPrimitive::Paths3D { paths, color, .. } => Some((paths[0].len(), color)),
+            _ => None,
+        })
+        .collect();
+    strokes.sort_by_key(|(points, _)| *points);
+    let [axis, curve] = <[_; 2]>::try_from(strokes).expect("an axis and a curve");
+    assert_eq!(axis.0, 2);
+    [axis.1, curve.1]
+}
+
+/// The axis has the entity key of its helix, thus a selected axis had its usual color (#4430).
+#[test]
+fn only_the_axis_of_a_helix_gets_the_color_when_the_axis_is_selected() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let helix = json!({
+        "sketchIndex": 0, "kind": "helical", "points": [[4.0, 0.0, 0.0]], "axis": [0.0, 0.0, 1.0],
+        "radius": "5 mm", "mode": "pitchRevolution", "pitch": "10 mm", "revolutions": 1.0
+    });
+    let helix = call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, helix);
+    frame(&mut rt);
+    let palette = SketchOverlayPalette::dark_default();
+    let usual = [palette.construction, palette.geometry];
+    assert_eq!(helix_colors(&mut rt), usual);
+    let axis = format!("{HELIX_AXIS_KEY}{}", helix["entityId"]);
+    rt.click_model_item(axis, ClickMode::Keep);
+    let selected = rt.outline_color().expect("a color");
+    let [_, curve] = usual;
+    assert_eq!(helix_colors(&mut rt), [selected, curve]);
 }
