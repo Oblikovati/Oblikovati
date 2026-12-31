@@ -96,6 +96,20 @@ pub(super) fn has(world: &BddWorld, tool: &str, count: usize) {
     );
 }
 
+/// The sketch has exactly one relation of all the commands `tools`.
+///
+/// # Example
+/// `relation_flow::has_only_one_of(world, &["Concentric", "Collinear"])`
+pub(super) fn has_only_one_of(world: &BddWorld, tools: &[&str]) {
+    let count = || -> usize {
+        let kinds = kinds(world);
+        tools.iter().map(|tool| count_of(&kinds, tool)).sum()
+    };
+    let settled = wait_for(SETTLE_TIME, || (count() == 1).then_some(()));
+    let found = || kinds(world);
+    assert!(settled.is_some(), "expected 1 of {tools:?}: {:?}", found());
+}
+
 /// Start the command `tool`, click each of `targets`, and see one more relation. The command
 /// stays active.
 ///
