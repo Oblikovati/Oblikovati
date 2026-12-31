@@ -237,6 +237,8 @@ pub struct GuiCommandState {
     pub inspected_file: Option<crate::GuiInspectedFile>,
     /// A face of the model is chosen in the view.
     pub model_face_chosen: bool,
+    /// Something is picked that Copy can put on the clipboard.
+    pub can_copy: bool,
     /// Current exact solid edge selection count.
     pub selected_edge_count: usize,
     /// Generation of the active document for generation-scoped feature drafts.

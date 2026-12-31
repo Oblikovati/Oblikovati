@@ -50,3 +50,17 @@ fn slice_graphics_requires_a_sketch_with_a_plane() {
     state.active_spatial_sketch = Some(oblikovati_foundation::DocumentSketchId(1));
     assert!(!slice.enabled(&state));
 }
+
+#[test]
+fn copy_and_cut_need_a_pick_and_paste_does_not() {
+    let mut state = GuiCommandState {
+        document: Some(1),
+        ..Default::default()
+    };
+    let enabled = |state: &GuiCommandState| {
+        ["Edit.Copy", "Edit.Cut", "Edit.Paste"].map(|id| GuiShellAction::Command(id).enabled(state))
+    };
+    assert_eq!(enabled(&state), [false, false, true]);
+    state.can_copy = true;
+    assert_eq!(enabled(&state), [true; 3]);
+}

@@ -152,6 +152,7 @@ const COMMAND_GLYPHS: &[(&str, IconGlyph)] = &[
     ("GetStarted.NewPart", IconGlyph::NewPart),
     ("File.Save", IconGlyph::Save),
     ("file.save", IconGlyph::Save),
+    ("Edit.Copy", IconGlyph::Copy),
     ("Edit.Undo", IconGlyph::Undo),
     ("edit.undo", IconGlyph::Undo),
     ("Edit.Redo", IconGlyph::Redo),
