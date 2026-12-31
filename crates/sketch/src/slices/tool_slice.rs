@@ -4,7 +4,8 @@
 use super::{
     SketchEvalContext, SketchEvalOutput, SketchToolKind, SketchToolRecipe,
     line_inference::LineInference,
-    tool_eval::{draws_shape, edit_sketch, evaluate_tool_recipe},
+    new_curve_format::NewCurveFormat,
+    tool_eval::{ToolEdit, draws_shape, edit_sketch, evaluate_tool_recipe},
     tool_frame::frame_sketch,
     tool_meta::meta_for,
     tool_panel::build_tool_panel,
@@ -228,6 +229,7 @@ impl SketchToolSlice {
         session: Option<(&super::SketchWireSession, u64)>,
     ) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
+        let format = NewCurveFormat::of(session.map(|(session, _)| session), &recipe, sketch);
         let mut context = SketchEvalContext {
             sketch,
             parameters,
@@ -236,8 +238,7 @@ impl SketchToolSlice {
             fillet_anchor: session.and_then(|(session, sketch)| session.fillet_anchor(sketch)),
         };
         let edit = edit_sketch(&recipe, &mut context)?;
-        let entities = edit.entities.into_iter().map(|id| id.0).collect();
-        Ok((entities, edit.sizes))
+        NewCurveFormat::give(format, sketch).map(|()| numbers_of(edit))
     }
 
     /// The number of the finished sketch that the user gave to `Sketch.EditCoordinateSystem`.
@@ -275,6 +276,12 @@ impl SketchToolSlice {
         let recipe = SketchToolRecipe::from_values(SketchToolKind::Doctor, values);
         super::doctor::examine(sketch, recipe.text("check"))
     }
+}
+
+/// The numbers of the entities that the tool made or changed, and the typed sizes.
+fn numbers_of(edit: ToolEdit) -> (Vec<u64>, Vec<AddDimensionArgs>) {
+    let entities = edit.entities.into_iter().map(|id| id.0);
+    (entities.collect(), edit.sizes)
 }
 
 fn inference_of(

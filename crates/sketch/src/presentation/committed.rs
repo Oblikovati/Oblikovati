@@ -28,6 +28,8 @@ struct CommittedSketches {
     planar: Vec<ViewportSketchDisplay>,
     spatial: Vec<SpatialStrokes>,
     declines: Vec<SketchRenderDecline>,
+    /// Show Format is off: each curve has the look of a curve without a format.
+    formats_hidden: bool,
 }
 
 impl SketchOverlaySampler for CommittedSketches {
@@ -36,7 +38,10 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let selection = ViewportSketchSelection::default();
+        let selection = ViewportSketchSelection {
+            formats_hidden: self.formats_hidden,
+            ..Default::default()
+        };
         let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
         for sketch in &self.spatial {
             sketch.append(deflection, palette, &mut batch);
@@ -59,7 +64,10 @@ impl DocumentSketches {
         combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Arc<dyn SketchOverlaySampler> {
-        let mut result = CommittedSketches::default();
+        let mut result = CommittedSketches {
+            formats_hidden: !self.show_format(),
+            ..Default::default()
+        };
         for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
             self.push_planar_overlay(sketch, parameters, file_name, combs, &resolve, &mut result);
         }
