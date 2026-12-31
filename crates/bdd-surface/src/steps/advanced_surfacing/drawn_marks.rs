@@ -60,6 +60,11 @@ pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
 /// Colours at `places`, when the camera looks down at `target`.
 fn colours_at(world: &mut BddWorld, target: Point3, places: &[Point3]) -> Vec<f64> {
     look_down_at(world, target);
+    colours_here(world, places)
+}
+
+/// Colours at `places`, as the camera looks now.
+fn colours_here(world: &mut BddWorld, places: &[Point3]) -> Vec<f64> {
     world.settle_input();
     let areas: Vec<_> = places.iter().map(|at| area_at(world, *at)).collect();
     let pictures = pictures_at(world, &areas, 4);
@@ -81,9 +86,27 @@ pub(crate) fn remember_places(world: &mut BddWorld, key: &str, places: &[Point3]
 /// # Example
 /// `assert_marks(world, "Srf1", &corners, true);`
 pub(crate) fn assert_marks(world: &mut BddWorld, key: &str, places: &[Point3], is_new: bool) {
+    look_down_at(world, places[0]);
+    assert_marks_here(world, key, places, is_new);
+}
+
+/// As `remember_places`, but the camera does not move.
+///
+/// # Example
+/// `remember_marks_here(world, "Srf1", &[[4.0, 5.0, 3.0]]);`
+pub(crate) fn remember_marks_here(world: &mut BddWorld, key: &str, places: &[Point3]) {
+    let colours = colours_here(world, places);
+    remember(world, &format!("places-{key}"), &colours);
+}
+
+/// As `assert_marks`, but the camera does not move.
+///
+/// # Example
+/// `assert_marks_here(world, "Srf1", &[[4.0, 5.0, 3.0]], true);`
+pub(crate) fn assert_marks_here(world: &mut BddWorld, key: &str, places: &[Point3], is_new: bool) {
     let before = recall(world, &format!("places-{key}"));
     eventually("marks in the view", || {
-        let after = colours_at(world, places[0], places);
+        let after = colours_here(world, places);
         let size = after.len() / places.len();
         let pairs = before.chunks(size).zip(after.chunks(size));
         let changes: Vec<bool> = pairs.map(|(a, b)| is_changed(a, b)).collect();

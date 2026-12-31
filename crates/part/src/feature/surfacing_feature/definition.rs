@@ -5,6 +5,7 @@
 use super::{
     CurveEditRecipe, DetachRecipe, MeshFeatureOptions, OutputRole, SideOutput,
     SquareBoundaryOptions, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
+    checked_body::CheckedBody,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -41,6 +42,7 @@ pub struct SurfacingFeatureRecipe {
 #[derive(Clone, Debug)]
 pub struct SurfacingFeatureDefinition {
     pub(super) recipe: Arc<SurfacingFeatureRecipe>,
+    checked: CheckedBody,
 }
 
 impl PartialEq for SurfacingFeatureDefinition {
@@ -61,6 +63,8 @@ pub struct ResolvedSurfacingFeature {
     pub role: Option<OutputRole>,
     /// The parts of the trimmed surface that the operation changes in place.
     pub trims: Option<crate::feature::non_parametric_base::BrepBodyModel>,
+    /// The body that the check of the feature made, when no evaluation took it.
+    pub checked: CheckedBody,
 }
 
 impl ResolvedSurfacingFeature {
@@ -73,6 +77,7 @@ impl ResolvedSurfacingFeature {
             sides: Vec::new(),
             role: None,
             trims: None,
+            checked: CheckedBody::default(),
         }
     }
 
@@ -86,6 +91,7 @@ impl ResolvedSurfacingFeature {
                 sides: Vec::new(),
                 role: Some(side.role),
                 trims: side.trims,
+                checked: CheckedBody::default(),
             };
             (side.role, alone)
         };
@@ -185,13 +191,18 @@ impl SurfacingFeatureDefinition {
         input_refs: SurfacingInputRefs,
         eval_options: SurfacingEvalOptions,
     ) -> Result<Self, String> {
-        operation
-            .build_body_model_with_options(&eval_options)
-            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
+        let checked = CheckedBody::build(&operation, &eval_options)?;
         let recipe = Self::build_recipe(operation, input_refs, eval_options);
         Ok(Self {
             recipe: Arc::new(recipe),
+            checked,
         })
+    }
+
+    /// The same definition with a change of its recipe.
+    pub(super) fn with_change(mut self, change: impl FnOnce(&mut SurfacingFeatureRecipe)) -> Self {
+        change(Arc::make_mut(&mut self.recipe));
+        self
     }
 
     fn build_recipe(
@@ -257,11 +268,7 @@ impl SurfacingFeatureDefinition {
     /// fn name(def: SurfacingFeatureDefinition) -> SurfacingFeatureDefinition { def.with_tool("boundaryPatch") }
     /// ```
     pub fn with_tool(self, tool: &str) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.tool = tool.to_owned();
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.tool = tool.to_owned())
     }
 
     /// Return the API kind of the tool that made this feature, or an empty text.
@@ -283,11 +290,7 @@ impl SurfacingFeatureDefinition {
     /// fn copy(def: SurfacingFeatureDefinition) -> SurfacingFeatureDefinition { def.with_kept_source(true) }
     /// ```
     pub fn with_kept_source(self, keeps_source: bool) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.keeps_source = keeps_source;
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.keeps_source = keeps_source)
     }
 
     /// Attach an associative [`CurveEditRecipe`] so curve edits recompute from upstream parents.
@@ -300,11 +303,7 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```
     pub fn with_curve_edit_recipe(self, edit: CurveEditRecipe) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.curve_edit_recipe = Some(edit);
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.curve_edit_recipe = Some(edit))
     }
 
     /// Return the associative [`CurveEditRecipe`] persisted on this feature, if any.
@@ -340,11 +339,8 @@ impl SurfacingFeatureDefinition {
             mesh_options: recipe.mesh_options,
             boundary_options: recipe.boundary_options.clone(),
         };
-        recipe
-            .operation
-            .build_body_model_with_options(&opts)
-            .map_err(|cause| format!("surfacing feature validation: {cause}"))?;
         Ok(Self {
+            checked: CheckedBody::build(&recipe.operation, &opts)?,
             recipe: Arc::new(recipe.clone()),
         })
     }
@@ -404,6 +400,12 @@ impl SurfacingFeatureDefinition {
             sides: Vec::new(),
             role: None,
             trims: None,
+            checked: self.checked.clone(),
         }
+    }
+
+    /// The body that the check of this definition made, for its first evaluation.
+    pub(super) fn checked_body(&self) -> CheckedBody {
+        self.checked.clone()
     }
 }

@@ -33,6 +33,7 @@ fn a_pick_has_the_name_of_its_feature_and_a_number_when_it_is_not_alone() {
         ("body:b1", "Patch"),
         ("body/1", "Patch"),
         ("edge:lost", "Edge"),
+        ("iso:v:0.3:f0", "Loop: Isoparametric V 0.3"),
         ("origin/plane/xy", "XY Plane"),
         ("sketch:3/profile/0", "Sketch 3: Profile 1"),
         ("sketch:3/entity/5", "Sketch 3: Curve 5"),

@@ -37,6 +37,25 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_surface(part, line, spans)?)
     }
 
+    /// The reference of the isoparametric curve that is nearest to the place `hit` on a spline
+    /// surface of the active Part, or `None` for another surface (#4405).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::wire::ViewportPickedEvent;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.iso_curve_near(&ViewportPickedEvent::default()).is_err(), "no part is open");
+    /// ```
+    pub fn iso_curve_near(
+        &mut self,
+        hit: &ViewportPickedEvent,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, _) = self.part_with_result(id)?;
+        Ok(evaluated.iso_curve_near(hit)?)
+    }
+
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
     /// panel selector takes. An Assembly gives `occurrence/<number>` for a component, with
     /// `/face:<key>` or `/edge:<key>` after it for the geometry of its part. `aperture` is the pick radius at the start of `line` and its growth

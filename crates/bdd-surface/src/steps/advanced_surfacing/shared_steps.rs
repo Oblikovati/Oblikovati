@@ -321,13 +321,10 @@ fn then_dockable_panel_shown(world: &mut BddWorld, panel: String) {
 #[then(regex = r"^the dockable Properties panel offers settings including (.+)$")]
 fn then_dockable_panel_offers_settings(world: &mut BddWorld, settings: String) {
     crate::steps::expect::dialog_open(world, true);
-    let first = settings
-        .split(',')
-        .next()
-        .unwrap_or(&settings)
-        .trim()
-        .trim_matches('"');
-    assert_live_ui_text(world, first);
+    // A setting can have a comma in its name, thus only the quotation marks divide the list.
+    let names: Vec<&str> = settings.split('"').skip(1).step_by(2).collect();
+    assert!(!names.is_empty(), "{settings:?}: expected names in quotes");
+    crate::steps::expect::text_shown(world, &names);
 }
 
 #[then(regex = r#"^the prompt line reads "([^"]+)"$"#)]
