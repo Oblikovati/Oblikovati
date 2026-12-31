@@ -36,6 +36,11 @@ impl SymmetryPlane {
         })
     }
 
+    /// The distance of `at` from the plane, positive on the side of the normal.
+    pub(crate) fn height(&self, at: [f64; 3]) -> f64 {
+        vec3::dot(vec3::sub(at, self.origin), self.normal)
+    }
+
     /// Convert this plane into a `SurfacingTransform::MirrorPlane`.
     pub fn to_transform(&self) -> SurfacingTransform {
         SurfacingTransform::MirrorPlane {

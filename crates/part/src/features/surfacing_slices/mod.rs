@@ -260,6 +260,9 @@ const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
     match op {
         SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
         SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
+        SurfacingOperation::SymmetryAlignCurve { .. } => {
+            return PartFeatureKind::SymmetryPlaneAlign;
+        }
         _ => {}
     }
     if let Some(k) = primary_surfacing_op_kind(op) {

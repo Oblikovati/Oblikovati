@@ -149,7 +149,7 @@ fn sample_edge_junction(
     ))
 }
 
-fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
+pub(super) fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
     SurfaceEdgeContinuityReport {
         samples,
         max_position_gap_mm: 0.0,
@@ -159,7 +159,7 @@ fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
     }
 }
 
-fn merge_junction_max(
+pub(super) fn merge_junction_max(
     r: &mut SurfaceEdgeContinuityReport,
     j: &crate::surfacing::blend_curve::CurveJunctionContinuity,
 ) {

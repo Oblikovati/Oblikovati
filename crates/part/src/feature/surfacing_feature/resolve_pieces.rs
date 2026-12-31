@@ -127,20 +127,21 @@ pub(super) fn refresh_fillet(
     Ok(())
 }
 
-/// Read the surface of a Symmetry Plane Align and its plane again. `false` for another operation.
+/// Read the surface or the curve of a Symmetry Plane Align and its plane again. `false` for another
+/// operation.
 pub(super) fn refresh_symmetry_align(
     op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
-    let SurfacingOperation::SymmetryPlaneAlign {
-        base_surface,
-        align,
-    } = op
-    else {
-        return Ok(false);
-    };
-    refresh_single_surface(base_surface, ctx)?;
-    refresh_symmetry_plane(&mut align.plane, ctx)?;
+    use SurfacingOperation::{SymmetryAlignCurve, SymmetryPlaneAlign};
+    match op {
+        SymmetryPlaneAlign { base_surface, .. } => refresh_single_surface(base_surface, ctx)?,
+        SymmetryAlignCurve { base_curve, .. } => refresh_single_curve(base_curve, ctx)?,
+        _ => return Ok(false),
+    }
+    if let SymmetryPlaneAlign { align, .. } | SymmetryAlignCurve { align, .. } = op {
+        refresh_symmetry_plane(&mut align.plane, ctx)?;
+    }
     Ok(true)
 }
 

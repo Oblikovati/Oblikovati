@@ -171,6 +171,14 @@ fn edge_in(
     edge.is_ok().then(|| key.clone())
 }
 
+/// The referenced curve is an edge of a surface, thus it is not a curve of its own.
+pub(in crate::features::surfacing_slices) fn bounds_a_face(
+    part: &EvaluatedPart,
+    reference: &SurfacingGeometryRef,
+) -> bool {
+    edge_of(part, reference).is_some_and(|(solid, edge)| !is_free(part, solid, &edge))
+}
+
 /// The edge bounds no face.
 fn is_free(part: &EvaluatedPart, solid: &NamedSolid, edge: &str) -> bool {
     let faces = solid.incident_face_keys_for_edge(part.scope(), part.document_guid(), edge);

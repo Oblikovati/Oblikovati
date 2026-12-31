@@ -25,7 +25,7 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SymmetrySetArgs;
 
-const PLANE_ALIGN: &str = "Symmetry Plane Align";
+pub(super) const PLANE_ALIGN: &str = "Symmetry Plane Align";
 const PROJECT: &str = "Project For Position";
 const SYMMETRIC_FILLET: &str = "Symmetric Fillet";
 const TWO_SETS: &str = "fixtures/cad/advanced-surfacing/two-sets-intersecting.opd";
@@ -50,7 +50,8 @@ fn given_fixture_open_with_xz_symmetry(world: &mut BddWorld, rel_path: String) {
     set_symmetry_plane(world);
 }
 
-fn set_symmetry_plane(world: &mut BddWorld) {
+/// Set the plane y = 0 as the symmetry plane of the part.
+pub(super) fn set_symmetry_plane(world: &mut BddWorld) {
     world
         .client()
         .expect("wire client")

@@ -13,6 +13,7 @@ mod surface_align_helpers;
 mod surface_align_refine;
 pub mod surface_rebuild;
 mod symmetry_align;
+mod symmetry_align_curve;
 
 #[cfg(test)]
 mod tests;
@@ -31,3 +32,4 @@ pub use surface_rebuild::{
     fair_surface_with_options, rebuild_surface, rebuild_surface_with_options,
 };
 pub use symmetry_align::{SymmetryAlign, align_to_mirror, measure_mirror_joint};
+pub use symmetry_align_curve::{align_curve_to_mirror, measure_mirrored_end, nearest_end};
