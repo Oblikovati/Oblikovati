@@ -11,7 +11,8 @@ use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
 };
 use super::network::{
-    refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
+    refresh_network, refresh_planar_loops, refresh_rail_curves, refresh_ruled_profile,
+    refresh_skin_sections,
 };
 use super::parameter_links::apply_parameter_links;
 use super::resolve_curves::refresh_curve3d;
@@ -335,7 +336,7 @@ fn refresh_primary_inputs(
         Op::Rail { .. } => refresh_rail_or_ruled(op, ctx)?,
         Op::Square { c0, c1, d0, d1, .. } => refresh_square_curves(c0, c1, d0, d1, ctx)?,
         Op::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
-        Op::SetPlanar { boundary, .. } => refresh_single_curve(boundary, ctx)?,
+        Op::SetPlanar { .. } => refresh_planar_loops(op, ctx)?,
         _ => return Ok(false),
     }
     Ok(true)

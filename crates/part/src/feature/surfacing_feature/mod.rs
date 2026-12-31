@@ -286,6 +286,9 @@ pub enum SurfacingOperation {
     },
     SetPlanar {
         boundary: NurbsCurve3D,
+        /// The other closed loops: holes, islands in holes, and surfaces beside the first one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_loops: Vec<NurbsCurve3D>,
         #[serde(default = "default_planarity_tol")]
         planarity_tol: f64,
     },

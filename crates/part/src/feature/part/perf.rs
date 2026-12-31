@@ -173,6 +173,7 @@ fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
     use SurfacingOperation as Op;
     Some(match operation {
         Op::Skin { sections, .. } => sum_curve_cvs(sections),
+        Op::SetPlanar { .. } => sum_curve_cvs(&operation.planar_loops()?),
         Op::ContourSections { curves, .. } => curves.iter().map(|it| curve_cv(&it.curve)).sum(),
         Op::Network {
             u_curves, v_curves, ..
@@ -193,10 +194,7 @@ fn single_curve(operation: &SurfacingOperation) -> Option<&crate::surfacing::Nur
     match operation {
         Op::Revolve { profile: curve, .. }
         | Op::Curve3D { curve, .. }
-        | Op::CurveOnSurface { curve, .. }
-        | Op::SetPlanar {
-            boundary: curve, ..
-        } => Some(curve),
+        | Op::CurveOnSurface { curve, .. } => Some(curve),
         _ => None,
     }
 }

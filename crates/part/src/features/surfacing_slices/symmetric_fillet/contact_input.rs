@@ -247,12 +247,27 @@ impl ContactInput {
 }
 
 /// The free edges of the surface bodies and of the curve features. A solid has none.
-fn free_curves(part: &EvaluatedPart) -> Vec<(String, NurbsCurve3D)> {
+pub(in crate::features::surfacing_slices) fn free_curves(
+    part: &EvaluatedPart,
+) -> Vec<(String, NurbsCurve3D)> {
+    curves_of_bodies(part, |it| it.is_surface() || face_keys(part, it).is_empty())
+}
+
+/// The edges of the curve features only.
+pub(in crate::features::surfacing_slices) fn curve_edges(
+    part: &EvaluatedPart,
+) -> Vec<(String, NurbsCurve3D)> {
+    curves_of_bodies(part, |it| face_keys(part, it).is_empty())
+}
+
+fn curves_of_bodies(
+    part: &EvaluatedPart,
+    has_curves: impl Fn(&NamedSolid) -> bool,
+) -> Vec<(String, NurbsCurve3D)> {
     let bodies = part.evaluation().ordered_body_slots();
     let bodies = bodies.map(|(_, body)| body);
-    let has_curves = |it: &&NamedSolid| it.is_surface() || face_keys(part, it).is_empty();
     bodies
-        .filter(has_curves)
+        .filter(|body| has_curves(body))
         .flat_map(|body| free_curves_of(part, body))
         .collect()
 }
