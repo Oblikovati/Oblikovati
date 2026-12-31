@@ -8,7 +8,7 @@
 use super::words::{Reader, Subject};
 
 /// The titles of the ribbon panels. A longer title stands before its first word.
-pub(super) const PANELS: [&str; 42] = [
+pub(super) const PANELS: [&str; 43] = [
     "Material and Appearance",
     "Styles and Standards",
     "Create Freeform",
@@ -28,6 +28,7 @@ pub(super) const PANELS: [&str; 42] = [
     "Tutorials",
     "Constrain",
     "Clipboard",
+    "Clean Up",
     "Navigate",
     "Team Web",
     "3D Print",
