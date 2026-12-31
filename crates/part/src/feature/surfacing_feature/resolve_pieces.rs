@@ -6,8 +6,8 @@
 use super::{
     ResolvedSurfacingFeature, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef,
     SurfacingOperation,
-    inputs_resolve::resolve_surface_body_ref_before,
-    resolve::{ResolveCtx, refresh_trim_tool},
+    inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
+    resolve::{ResolveCtx, refresh_single_curve},
     resolve_offset::selected_face,
 };
 use crate::{
@@ -115,4 +115,40 @@ pub(super) fn refresh_trim_surface(
         *base_body = parts.map(|(body, _)| Box::new(body));
     }
     refresh_trim_tool(tool, ctx)
+}
+
+fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    match tool {
+        SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
+        SurfaceTrimTool::Plane { origin, normal } => refresh_plane(origin, normal, ctx),
+        SurfaceTrimTool::UvLoop { .. } => Ok(()),
+    }
+}
+
+fn refresh_plane(
+    origin: &mut [f64; 3],
+    normal: &mut [f64; 3],
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let Some(wp) = ctx.work_plane_ref() else {
+        return Ok(());
+    };
+    let (o, n) = resolve_work_plane_ref(ctx.snapshot, wp)?;
+    *origin = o;
+    *normal = n;
+    Ok(())
+}
+
+/// The plane that the other side of a sculpt follows.
+pub(super) fn refresh_symmetry(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    match op {
+        SurfacingOperation::CvSculpt {
+            symmetry: Some(plane),
+            ..
+        } => refresh_plane(&mut plane.origin, &mut plane.normal, ctx),
+        _ => Ok(()),
+    }
 }

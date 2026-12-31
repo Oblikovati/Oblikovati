@@ -207,6 +207,69 @@ fn a_falloff_moves_the_neighbours_of_the_selected_vertex() {
     part.assert_panel_refused(Kind::CvSculpt, &values, "positive finite radius");
 }
 
+fn plane_at(part: &mut Fixture, x: &str) -> u64 {
+    let base = ("base_plane", selected(["origin/plane/yz"]));
+    identity_in(&part.panel(Kind::WorkPlaneOffset, &[base, ("distance", typed(x))]))
+}
+
+/// The vertices are at 0, 2, 4, and 6 cm. The plane moves from 3 cm to 2 cm, thus the mirrored
+/// vertex is then the one at 4 cm.
+#[test]
+fn a_symmetric_sculpt_follows_its_plane() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let (first, second) = (plane_at(&mut part, "3 cm"), plane_at(&mut part, "2 cm"));
+    let values = [
+        ("surfaces", selected([&surface])),
+        ("u", typed("0")),
+        ("v", typed("0")),
+        ("deltaN", typed("10 mm")),
+        ("symmetryPlane", selected([&format!("plane/{first}")])),
+    ];
+    part.panel(Kind::CvSculpt, &values);
+    let moved = part.doc.features().get(FeatureId(second)).unwrap();
+    let moved = moved.definition().clone();
+    part.doc.replace_feature(FeatureId(first), moved).unwrap();
+    let snapshot = part.doc.to_eval_snapshot();
+    let own = part.doc.features().features().last().unwrap().id();
+    let made = surfacing(&part).resolve_with_snapshot(&snapshot, Some(own));
+    let made = made.unwrap().build_patch().unwrap();
+    let heights: Vec<_> = made.cv_grid.iter().map(|row| row[0][2]).collect();
+    assert!(
+        is_near([heights[0], heights[2], heights[3]], [1.0, 1.0, 0.0]),
+        "{heights:?}"
+    );
+}
+
+#[test]
+fn a_symmetric_sculpt_moves_and_weights_both_sides() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let plane = format!("plane/{}", plane_at(&mut part, "3 cm"));
+    let values = [
+        ("surfaces", selected([&surface])),
+        ("u", typed("0")),
+        ("v", typed("0")),
+        ("deltaU", typed("1 mm")),
+        ("deltaN", typed("10 mm")),
+        ("symmetryPlane", selected([&plane])),
+        ("weight", PanelValue::Text("2.5".into())),
+    ];
+    part.panel(Kind::CvSculpt, &values);
+    assert_eq!(part.shown("symmetryPlane"), selected([&plane]));
+    assert_eq!(part.shown("weight"), PanelValue::Text("2.5".into()));
+    let made = surfacing(&part).operation().build_patch().unwrap();
+    let ends = [made.cv_grid[0][0], made.cv_grid[3][0]];
+    assert!(is_near(ends[0], [0.1, 0.0, 1.0]), "{ends:?}");
+    assert!(is_near(ends[1], [5.9, 0.0, 1.0]), "{ends:?}");
+    let weights = made.weights.unwrap();
+    let ends = [weights[0][0], weights[1][0], weights[3][0]];
+    assert_eq!(ends, [2.5, 1.0, 2.5]);
+    let zero = [("weight", PanelValue::Text("0".into()))];
+    let values = [&values[..5], &zero[..]].concat();
+    part.assert_panel_refused(Kind::CvSculpt, &values, "more than zero");
+}
+
 #[test]
 fn a_deform_uses_its_axis_origin_range_and_lattice() {
     let mut part = fixture();

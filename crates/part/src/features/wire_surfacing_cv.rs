@@ -7,31 +7,21 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::surfacing_feature::{
-        CvSculptOffset, CvSculptReach, SurfacingInputRefs, SurfacingOperation, local_cv_uvn_frame,
+        CvSculptOffset, CvSculptReach, SurfacingGeometryRef, SurfacingInputRefs,
+        SurfacingOperation, local_cv_uvn_frame, resolve_work_plane_ref,
     },
     features::{
-        feature_args::refuse_unused,
         wire_helpers::wire_err,
+        wire_plane_ref::resolve_origin_or_work_plane,
         wire_surfacing_refs::{eval_length_expr, resolve_canonical_surface, single_body_refs},
+        wire_surfacing_trim::plane_reference,
     },
-    surfacing::{cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{SymmetryPlane, cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
     vec3,
 };
 use oblikovati_api::wire::featureargs::{CvSculpt, CvSculptDelta, CvSculptFalloff, KIND_CV_SCULPT};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
-
-fn refuse_unused_sculpt_args(args: &CvSculpt) -> Result<(), DomainError> {
-    let deltas = args.deltas.as_deref().unwrap_or_default();
-    let unused = [
-        (
-            "symmetryWorkPlaneRef",
-            !args.symmetry_work_plane_ref.is_empty(),
-        ),
-        ("weight", deltas.iter().any(|moved| moved.weight.is_some())),
-    ];
-    refuse_unused(KIND_CV_SCULPT, &unused)
-}
 
 /// Parse `features.add` (`cvSculpt`) using canonical `featureargs::CvSculpt`.
 pub(super) fn parse_cv_sculpt_args(
@@ -39,20 +29,46 @@ pub(super) fn parse_cv_sculpt_args(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
-    let args: CvSculpt =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
-    refuse_unused_sculpt_args(&args)?;
-    let world_frame = parse_sculpt_frame(&args.frame)?;
-    let (fid, fkey) = (args.target_feature_id, args.target_face_key.as_str());
-    let resolved = resolve_canonical_surface(doc, eval, fid, fkey, "", KIND_CV_SCULPT)?;
-    let offsets = collect_cv_offsets(doc, &args, &resolved.patch, world_frame)?;
-    let falloff = args.falloff.as_deref();
+    let args = serde_json::from_value::<CvSculpt>(p.clone());
+    let args = args.map_err(|cause| wire_err(KIND_CV_SCULPT, cause))?;
+    let (made_by, key) = (args.target_feature_id, args.target_face_key.as_str());
+    let resolved = resolve_canonical_surface(doc, eval, made_by, key, "", KIND_CV_SCULPT)?;
+    let offsets = collect_cv_offsets(doc, &args, &resolved.patch)?;
+    let falloff = args.falloff.as_deref().map(|it| sculpt_reach(doc, it));
+    let (symmetry, plane) = parse_symmetry(doc, &args.symmetry_work_plane_ref)?.unzip();
     let op = SurfacingOperation::CvSculpt {
         base_surface: resolved.patch,
         offsets,
-        falloff: falloff.map(|it| sculpt_reach(doc, it)).transpose()?,
+        falloff: falloff.transpose()?,
+        symmetry,
     };
-    Ok((op, single_body_refs(resolved.geom_ref)))
+    Ok((op, sculpt_refs(resolved.geom_ref, plane)))
+}
+
+fn sculpt_refs(
+    surface: Option<SurfacingGeometryRef>,
+    plane: Option<SurfacingGeometryRef>,
+) -> SurfacingInputRefs {
+    let mut refs = single_body_refs(surface);
+    refs.face_refs.extend(plane);
+    refs
+}
+
+/// The plane whose other side gets the same moves, and the reference that lets it follow a change.
+fn parse_symmetry(
+    doc: &PartDocument,
+    raw: &str,
+) -> Result<Option<(SymmetryPlane, SurfacingGeometryRef)>, DomainError> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let label = "cvSculpt.symmetryWorkPlaneRef";
+    let reference = plane_reference(doc, resolve_origin_or_work_plane(doc, raw, label)?)?;
+    let frame = resolve_work_plane_ref(&doc.to_eval_snapshot(), &reference);
+    let plane = frame.and_then(|(origin, normal)| SymmetryPlane::new(origin, normal));
+    let plane = plane.map_err(|cause| wire_err(label, cause))?;
+    Ok(Some((plane, reference)))
 }
 
 fn parse_sculpt_frame(raw: &str) -> Result<bool, DomainError> {
@@ -70,8 +86,8 @@ fn collect_cv_offsets(
     doc: &PartDocument,
     args: &CvSculpt,
     patch: &NurbsSurfacePatch,
-    world_frame: bool,
 ) -> Result<Vec<CvSculptOffset>, DomainError> {
+    let world_frame = parse_sculpt_frame(&args.frame)?;
     let deltas = args.deltas.as_deref().unwrap_or(&[]);
     let anchors: Vec<CvSculptOffset> = deltas
         .iter()
@@ -95,15 +111,15 @@ fn delta_to_offset(
     let u_index = parse_cv_index(delta.u, "cvSculpt.deltas.u")?;
     let v_index = parse_cv_index(delta.v, "cvSculpt.deltas.v")?;
     let raw = resolve_delta_vector(doc, delta)?;
-    let delta_uvn = if world_frame {
-        world_to_uvn(patch, u_index, v_index, raw)?
-    } else {
-        raw
+    let delta_uvn = match world_frame {
+        true => world_to_uvn(patch, u_index, v_index, raw)?,
+        false => raw,
     };
     Ok(CvSculptOffset {
         u_index,
         v_index,
         delta_uvn,
+        weight: delta.weight.as_deref().copied(),
     })
 }
 

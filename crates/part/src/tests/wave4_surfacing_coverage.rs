@@ -65,6 +65,7 @@ fn cv_off(u_index: usize, v_index: usize, delta_uvn: [f64; 3]) -> CvSculptOffset
         u_index,
         v_index,
         delta_uvn,
+        weight: None,
     }
 }
 
@@ -76,6 +77,7 @@ fn sculpt(
         base_surface: base.clone(),
         offsets,
         falloff: None,
+        symmetry: None,
     }
     .build_patch()
 }
@@ -126,6 +128,7 @@ fn cv_sculpt_offsets_frames_poles_and_refusals() {
         base_surface: base.clone(),
         offsets: vec![off],
         falloff: None,
+        symmetry: None,
     };
     assert!(op.is_in_place_edit());
     let sculpted = op.build_patch().unwrap();
