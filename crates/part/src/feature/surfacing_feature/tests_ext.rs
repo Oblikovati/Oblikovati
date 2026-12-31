@@ -88,6 +88,8 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
         (Ck::OffsetCurve, "OffsetCurve", "Offset Curve"),
         (Ck::TrimmedCurve, "TrimmedCurve", "Trimmed Curve"),
         (Ck::ProjectedCurve, "ProjectedCurve", "Projected Curve"),
+        (Ck::CombinedCurve, "CombinedCurve", "Combined Curve"),
+        (Ck::TangentLine, "TangentLine", "Tangent Line"),
     ];
 
     let mut ops = Vec::new();

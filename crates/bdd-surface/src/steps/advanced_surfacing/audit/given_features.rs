@@ -57,7 +57,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     Symmetry Plane Align is applied to that end|\
     Symmetry Plane Align is applied with Project For Position off|\
     Type is Exponential with Exponent 1|\
-    a 3D curve combined from a plan curve and an elevation curve with Automatic Direction off and a direction set for each curve|\
     a Work Point attached to a surface|\
     a Work Point placed on a surface at u 0\\.25 and v 0\\.625|\
     a bead object and two separate path curves|\

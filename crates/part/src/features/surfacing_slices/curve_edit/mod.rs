@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit Curve: reverse, rebuild, fair, offset, project, or trim a curve (#4395, #4405).
+//! Edit Curve: reverse, rebuild, fair, offset, project, or trim a curve, or make one from two curves
+//! (#4395, #4405).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
 mod panel;
+mod shown;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, keep_source::KEEP_ORIGINALS, surfacing_slice_spec};
@@ -29,7 +31,12 @@ struct CurveTool {
 /// Panel text and API name of the part that a trim keeps.
 const KEPT_PARTS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
 
-const TOOLS: [CurveTool; 7] = [
+/// Panel text and API name of a direction along a principal axis.
+const AXES: [(&str, &str); 3] = [("X", "x"), ("Y", "y"), ("Z", "z")];
+/// The arguments that name a second curve.
+const OTHER_CURVES: [&str; 2] = ["cutter", "second"];
+
+const TOOLS: [CurveTool; 9] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
@@ -61,6 +68,23 @@ const TOOLS: [CurveTool; 7] = [
         "trim",
         &["curve", "operation", "cutter", "keep", KEEP_ORIGINALS],
     ),
+    tool(
+        "Combine",
+        "combine",
+        &[
+            "curve",
+            "operation",
+            "second",
+            "automaticDirection",
+            "direction1",
+            "direction2",
+        ],
+    ),
+    tool(
+        "Line Tangent",
+        "tangentLine",
+        &["curve", "operation", "second", "solution"],
+    ),
 ];
 
 const fn tool(label: &'static str, name: &'static str, args: &'static [&'static str]) -> CurveTool {
@@ -81,7 +105,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project|Trim]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project|Trim|Combine|Line Tangent]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
@@ -89,7 +113,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     sections: panel::SECTIONS,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: panel::show,
+    hydrate_edit: shown::show,
     scalars,
     apply_edit,
     panel_request: panel::request,

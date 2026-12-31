@@ -29,7 +29,7 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 11] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Curve Fillet", "Surface.CurveFillet"),
@@ -40,6 +40,8 @@ fn derived_curve_entries() -> [SurfacingRibbonEntry; 11] {
         entry("Project", "Surface.ProjectCos"),
         entry("Curve & COS Offset", "Surface.OffsetCurve"),
         entry("Curve & COS Trim", "Surface.TrimCurve"),
+        entry("Combine Curves", "Surface.CombineCurves"),
+        entry("Line Tangent", "Surface.LineTangent"),
         entry("Contour", "Surface.Contour"),
         entry("Curve on Surface", "Surface.CurveOnSurface"),
     ]

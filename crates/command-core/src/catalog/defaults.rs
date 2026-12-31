@@ -222,6 +222,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.ProjectCos", "Project"),
     ("Surface.OffsetCurve", "Curve & COS Offset"),
     ("Surface.TrimCurve", "Curve & COS Trim"),
+    ("Surface.CombineCurves", "Combine Curves"),
+    ("Surface.LineTangent", "Line Tangent"),
     ("Surface.EditCvs", "Transform CV"),
     ("Surface.SymmetryPlane", "Symmetry Plane"),
     ("Surface.SuspendSymmetry", "Suspend Symmetry"),
