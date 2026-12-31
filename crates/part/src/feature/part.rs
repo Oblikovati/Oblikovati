@@ -47,6 +47,7 @@ mod evaluate;
 mod evaluate_dispatch;
 mod incremental_dirty;
 mod perf;
+mod projection_evaluation;
 pub use evaluate::{PartBlendKind, PartFeatureEvaluation, PartFeatureFailure};
 pub use perf::FeaturePerfRecord;
 mod extrusion_pattern;

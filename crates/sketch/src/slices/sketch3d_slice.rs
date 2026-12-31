@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `CommandSlice` registration and interactive REPL tool for 3D Sketch commands (#4303).
 
-use super::sketch3d_meta::{SKETCH3D_META, Sketch3DMeta};
+use super::sketch3d_meta::{SKETCH3D_META, build_minimal_spec};
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH3_D_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingError, BindingScope, CommandAvailability, CommandBarGrammar,
     CommandCatalog, CommandCoord, CommandDescriptor, CommandError, CommandRepl, CommandSlice,
-    CommandToken, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelSection, PanelValue,
-    PropertyPanelSpec, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode,
-    WireEndpoint,
+    CommandToken, InteractiveTool, KeyboardRouter, PanelValue, PropertyPanelSpec, Surface,
+    ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode, WireEndpoint,
 };
 use std::collections::BTreeMap;
 
@@ -35,10 +34,11 @@ pub(super) enum Sketch3DCommandKind {
     IncludeGeometry,
     Dimension,
     Transform,
+    Mirror,
 }
 
 impl Sketch3DCommandKind {
-    /// Complete ordered list of all 17 3D Sketch commands.
+    /// Complete ordered list of the 3D Sketch commands with a slice.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::Arc,
@@ -57,6 +57,7 @@ impl Sketch3DCommandKind {
         Self::IncludeGeometry,
         Self::Dimension,
         Self::Transform,
+        Self::Mirror,
     ];
 
     pub(super) fn accepts_repl_commit(self) -> bool {
@@ -75,6 +76,7 @@ impl Sketch3DCommandKind {
         match self {
             Self::Dimension | Self::SmoothG2 => "Constrain",
             Self::Transform => "Modify",
+            Self::Mirror => "Pattern",
             _ => "Draw",
         }
     }
@@ -87,6 +89,11 @@ pub(super) struct Sketch3DCommandSlice {
 }
 
 impl Sketch3DCommandSlice {
+    #[cfg(test)]
+    pub(super) const fn of(kind: Sketch3DCommandKind) -> Self {
+        Self { kind }
+    }
+
     pub(super) fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
         for &kind in Sketch3DCommandKind::ALL {
             let slice = Self { kind };
@@ -179,23 +186,6 @@ impl CommandSlice for Sketch3DCommandSlice {
         let endpoints = vec![endpoint];
         Surface::Provided(endpoints)
     }
-}
-
-fn build_minimal_spec(meta: Sketch3DMeta) -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new(meta.id, meta.label);
-    let ctrl = PanelControlSpec::TextInput {
-        id: "points".into(),
-        label: "Points".into(),
-        value: String::new(),
-        required: false,
-    };
-    spec.sections.push(PanelSection {
-        id: "sketch3d_inputs".into(),
-        title: meta.label.into(),
-        collapsed: false,
-        controls: vec![ctrl],
-    });
-    spec
 }
 
 struct Sketch3DInteractiveTool {

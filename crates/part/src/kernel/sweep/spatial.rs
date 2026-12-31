@@ -2,6 +2,7 @@
 //! Build a certified solid sweep along any 3D spatial sketch curve or connected chain (#3918, #4190).
 #[path = "spatial_edges.rs"]
 mod edges;
+pub(in crate::kernel) use edges::build_spatial_spine;
 
 use super::{
     Entity, EvaluationFailure, Kind, Phase, SweepCandidate, SweepFaceRole, checked_candidate,

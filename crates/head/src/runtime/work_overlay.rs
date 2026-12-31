@@ -198,13 +198,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(key.mirror.overlay(overlay))
     }
 
-    /// The selection is the last one, thus its color wins on a common edge.
+    /// The selection comes after the highlight, thus its color wins on a common edge.
     fn outline_picks(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, style: (&Rgba, f64)) {
         for (color, items) in &key.highlighted {
             self.outline_items(overlay, items, (color, style.1));
         }
         self.outline_items(overlay, &key.selected, style);
         self.outline_defects(overlay, key, style.1);
+        for copy in self.mirrored_outlines() {
+            overlay.add_outline(&copy, (&PREVIEW_COLOR, style.1));
+        }
     }
 
     /// An item that stops the feature is also a selected one, thus its red line comes later.

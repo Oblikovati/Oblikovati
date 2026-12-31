@@ -10,6 +10,8 @@ use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadDrag, Sketch3DViewportAction};
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "sketch3d_mirror.rs"]
+mod mirror;
 #[path = "sketch3d_transform.rs"]
 pub(in crate::runtime) mod transform;
 

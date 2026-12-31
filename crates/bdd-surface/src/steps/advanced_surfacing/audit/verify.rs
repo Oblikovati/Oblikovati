@@ -16,7 +16,7 @@ use super::collections::{
 };
 use super::curve_checks::{
     assert_arc, assert_circle, assert_edge_box, assert_end_on_reference, assert_line,
-    assert_projected_below_source, assert_reference_unchanged,
+    assert_reference_unchanged,
 };
 use crate::{
     steps::{
@@ -57,9 +57,6 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
         }
         "a blend curve of degree 5 with one span is created" => assert_one_span_blend(world),
         "each surface is still on the layer it was on before" => assert_surfaces_kept_layers(world),
-        "a free curve in space lies on the patch below the original curve" => {
-            assert_projected_below_source(world);
-        }
         "P2 differs from its shape before the alignment only in the edge CV row" => {
             assert_only_edge_row_moved(world);
         }
