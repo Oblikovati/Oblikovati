@@ -61,6 +61,7 @@ const EXPLICITLY_UNAVAILABLE_BDD_COMMANDS: &[&str] = &[
     "Manage.InsertIFeature",
     "Surface.CenterPivot",
     "Surface.LocalAxes",
+    "Surface.SetPivot",
 ];
 
 const COMMAND_FAMILIES: &[&str] = &[
