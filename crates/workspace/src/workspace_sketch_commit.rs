@@ -11,6 +11,7 @@ use crate::{
     workspace_sketch_blocks::group_block,
     workspace_sketch_chamfer::add_tool_sizes,
     workspace_sketch_choice::RefusedDimension,
+    workspace_sketch_dimension::add_new_dimension,
     workspace_sketch_fillet::{note_fillet, sketch_session},
     workspace_sketch_pattern::place_pattern,
     workspace_sketch_relation::add_new_constraint,
@@ -21,7 +22,7 @@ use oblikovati_api::{
     types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy},
     wire::{AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION},
 };
-use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
+use oblikovati_command_core::{CommandSlice, PanelValue};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{
@@ -369,49 +370,12 @@ fn with_midpoints(
         Ok(changed)
     })
 }
-
-fn add_new_dimension(
-    part: &mut PartDocument,
-    sketch: DocumentSketchId,
-    body: &serde_json::Value,
-    values: &PanelValues,
-    over_constrained: OverConstrainedDimensionBehavior,
-) -> Result<(), DomainError> {
-    let mut request: AddDimensionArgs = decode(METHOD_SKETCH_ADD_DIMENSION, body)?;
-    if !has_typed_size(values) {
-        request.expression = part.measured_dimension_source(sketch, &request)?;
-    }
-    part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
-    Ok(())
-}
-
-/// Without a typed size, the dimension keeps the current one.
-fn has_typed_size(values: &PanelValues) -> bool {
-    match values.get("value") {
-        Some(PanelValue::Expression(typed) | PanelValue::Text(typed)) => !typed.trim().is_empty(),
-        _ => false,
-    }
-}
-
-/// The label of the dimension that a click at `place` would make with `values`.
-pub(crate) fn preview_dimension(
-    part: &PartDocument,
-    sketch: DocumentSketchId,
-    (mut values, place): (PanelValues, [f64; 2]),
-) -> Result<SketchDimensionLabel, DomainError> {
-    SketchConstraintSlice::place_dimension_text(&mut values, place);
-    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let (method, body) = slice.contract_request(sketch.0 as i64, &values, placed.geometry())?;
-    part.sketch_dimension_preview(sketch, &decode(method, &body)?)
-}
-
 fn unknown_relation(method: &str) -> DomainError {
     let expected = format!("{METHOD_SKETCH_ADD_CONSTRAINT} or {METHOD_SKETCH_ADD_DIMENSION}");
     crate::workspace_tool_commit::domain_err(method, expected)
 }
 
-fn decode<T: serde::de::DeserializeOwned>(
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(
     method: &str,
     body: &serde_json::Value,
 ) -> Result<T, DomainError> {

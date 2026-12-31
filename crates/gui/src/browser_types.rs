@@ -99,6 +99,8 @@ pub struct GuiModelBrowser {
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
     pub focused_occurrence: Option<GuiOccurrencePath>,
     pub selected_sketches: Vec<DocumentSketchId>,
+    /// The row that Find in Browser shows.
+    pub found_row: Option<super::GuiFoundRow>,
     /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
     /// All feature rows chosen in the browser (single or multi-selection).

@@ -8,7 +8,9 @@ use super::{
     spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
     spatial_sketches::CONSTRUCTION,
 };
-use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
+use crate::runtime::{
+    DesktopRuntime, find_in_browser::FIND_IN_BROWSER, surface_shading::CURVATURE_COMB,
+};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
@@ -349,16 +351,15 @@ fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     let repeat = GuiShellAction::Command("Sketch3D.IncludeGeometry");
     rows.insert(0, row("Repeat Include Geometry", repeat));
     rows.push(row("Break Link", GuiShellAction::Command(BREAK_LINK)));
-    let others = [
-        ("Insert Point", "Sketch3D.Point"),
-        ("Find in Browser", "View.FindInBrowser"),
-        ("Previous View", "View.Previous"),
-        ("Home View", "View.Home"),
-        ("Help Topics", "Help.CommandManual"),
-    ];
-    rows.extend(
-        others.map(|(label, command)| row(label, GuiShellAction::RunCommand(command.into()))),
-    );
+    let run = |label, command: &str| row(label, GuiShellAction::RunCommand(command.into()));
+    rows.push(run("Insert Point", "Sketch3D.Point"));
+    rows.push(row(
+        "Find in Browser",
+        GuiShellAction::Command(FIND_IN_BROWSER),
+    ));
+    rows.push(run("Previous View", "View.Previous"));
+    rows.push(run("Home View", "View.Home"));
+    rows.push(run("Help Topics", "Help.CommandManual"));
 }
 
 fn delete_row() -> GuiViewportMenuRow {

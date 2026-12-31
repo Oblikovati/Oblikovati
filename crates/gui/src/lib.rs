@@ -26,10 +26,10 @@ pub use browser::{
     GuiAssemblyFeature, GuiAssemblyFeatureChoice, GuiBrowserBlockInstance, GuiBrowserBody,
     GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserImage,
     GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch,
-    GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserSilhouetteCurve, GuiBrowserSketch,
-    GuiBrowserSketchPattern, GuiComponentPattern, GuiEditedLevel, GuiJointGuards,
-    GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther, GuiPatternChoice,
-    GuiPatternElement, GuiRelationshipChoice, GuiRelationshipId,
+    GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserRow, GuiBrowserSilhouetteCurve,
+    GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern, GuiEditedLevel, GuiFoundRow,
+    GuiJointGuards, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
+    GuiPatternChoice, GuiPatternElement, GuiRelationshipChoice, GuiRelationshipId,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

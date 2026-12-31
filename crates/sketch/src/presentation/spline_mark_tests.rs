@@ -71,6 +71,7 @@ fn marks(geometry: Sketch2D, selection: &ViewportSketchSelection) -> Marks {
         curvature: Vec::new(),
         entity_states: Default::default(),
         wrapped_cylinder: None,
+        line_types: Vec::new(),
     };
     let batch = sample_display_batch(&[sketch], 0.01, &palette(), selection).expect("strokes");
     let mut marks = Marks {

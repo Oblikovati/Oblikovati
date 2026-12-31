@@ -291,6 +291,7 @@ fn display_with_block(scale: f64) -> ViewportSketchDisplay {
         curvature: Vec::new(),
         entity_states: Default::default(),
         wrapped_cylinder: None,
+        line_types: Vec::new(),
     }
 }
 

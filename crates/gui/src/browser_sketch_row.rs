@@ -24,14 +24,17 @@ pub(super) fn sketch_row(
         sketch_activation(ui, state, row.id, &action, actions);
     }
     record_sketch_item(ui, row, view, chosen);
+    found_row::scroll_to(ui, state, GuiBrowserRow::Sketch(row.id));
     SketchMenuCtx { ui, state, row }.draw(view, action, actions);
     sketch_children(ui, state, (row.id, view), actions);
 }
 fn is_sketch_selected(state: &GuiCommandState, id: DocumentSketchId) -> bool {
-    state
-        .browser
-        .as_ref()
-        .is_some_and(|b| b.selected_sketches.contains(&id))
+    let is_found = found_row::is_found(state, GuiBrowserRow::Sketch(id));
+    is_found
+        || state
+            .browser
+            .as_ref()
+            .is_some_and(|b| b.selected_sketches.contains(&id))
 }
 fn sketch_edit_action(state: &GuiCommandState, row: &GuiBrowserSketch) -> GuiShellAction {
     if row.inspection.as_ref().is_ok_and(|info| info.plane == "3D") {

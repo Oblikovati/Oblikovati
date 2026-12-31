@@ -90,7 +90,8 @@ impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
         self.sketches
             .iter()
-            .find_map(|s| s.drafting.version())
+            .filter_map(|s| s.drafting.version())
+            .max()
             .or_else(|| self.high_collection_version())
             .or_else(|| self.low_collection_version())
             .unwrap_or_else(|| {

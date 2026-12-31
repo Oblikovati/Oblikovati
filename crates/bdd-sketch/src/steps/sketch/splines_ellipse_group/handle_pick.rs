@@ -177,6 +177,8 @@ fn handle_has_selection_color(world: &mut BddWorld, chosen: bool) {
 
 /// The area is larger, because the places are only near the curve.
 fn curve_has_selection_color(world: &mut BddWorld, chosen: bool) {
+    // A curve below the pointer is green, also when it is selected.
+    pick::hover(world, Target::Empty);
     let places = CURVE_LOOKS.map(|at| on_curve(world, at));
     let [x, y] = beside_menu(world, &places);
     let side = 2 * CURVE_AREA + 1;

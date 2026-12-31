@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Interpolation spline steps (`sketch/spline-interpolation/fixtures.rs`, #4306).
 
-use super::{super::pick, common, spline_draw};
+use super::{super::pick, common, ellipse_pick, spline_draw};
 use crate::steps::sketch::assertions;
 use crate::world::BddWorld;
 use cucumber::given;
+
+/// At this number of pixels for each millimeter, the cue of a click on the middle point is below the
+/// window of Move. The spline is this many pixels more to the left, thus the cue is free.
+const NEAR_SCALE: f64 = 200.0;
+const FROM_WINDOW: f64 = 130.0;
 
 #[given(
     regex = r"^a writable copy of `(fixtures/cad/spline-interpolation/[^`]+\.opd)` is open with (Sketch1|Sketch2) being edited( in RIGHT view)?$"
@@ -27,6 +32,10 @@ fn frame_viewport_scale(world: &mut BddWorld, pixels: f64) {
         false => spline_draw::middle_point_cm(world),
     };
     pick::look_at_scale(world, middle, pixels);
+    if pixels >= NEAR_SCALE {
+        let beside = ellipse_pick::pixels_from(world, middle, [FROM_WINDOW, 0.0]);
+        pick::look_at_scale(world, beside, pixels);
+    }
 }
 
 #[given("the three-point spline exists")]

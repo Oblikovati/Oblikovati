@@ -6,6 +6,7 @@ mod committed;
 mod curvature;
 mod display;
 mod entity_style;
+mod line_pattern;
 mod preview;
 mod spatial;
 mod spatial_pick;

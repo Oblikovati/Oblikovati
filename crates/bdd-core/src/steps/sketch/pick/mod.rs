@@ -24,6 +24,7 @@ pub use crate::steps::sketch::pick::uncovered::{places_on, target_has_selection_
 use crate::steps::sketch::pick::view::SketchView;
 use crate::steps::sketch::shared::active_sketch_index;
 use crate::steps::sketch::shared_asserts::active_sketch_entities;
+use crate::steps::sketch::splines_ellipse_group::ellipse_pick::covered_areas;
 use crate::world::BddWorld;
 use oblikovati_api::wire::SketchCoordinateFrameArgs;
 
@@ -148,7 +149,8 @@ fn place_for_menu(world: &BddWorld, target: Target) -> [i16; 2] {
     match target {
         Target::Empty => {
             let (shapes, view) = screen_sketch(world);
-            rounded(shapes.menu_place(view.window(), &label_places(world)))
+            let blocked = blocked_areas(world);
+            rounded(shapes.menu_place(view.window(), &label_places(world), &blocked))
         }
         Target::CirclePerimeter | Target::RadiusLeader => {
             let places = places_on(world, target).into_iter();
@@ -210,6 +212,14 @@ pub fn label_places(world: &BddWorld) -> Vec<Pixel> {
     let has_number = |node: &A11yNode| node.name.contains(|c: char| c.is_ascii_digit());
     let places = nodes.filter(has_number).filter_map(|node| node.center());
     places.map(|at| at.map(f64::from)).collect()
+}
+
+/// The windows of the tools and the cue of the last click: a right click there is not for the sketch.
+fn blocked_areas(world: &BddWorld) -> Vec<[i16; 4]> {
+    let nodes = world.query_widgets().unwrap_or_default().into_iter();
+    let panels = nodes.filter(|node| node.role == "dialog");
+    let panels = panels.filter_map(|node| node.bounds);
+    panels.chain(covered_areas(world)).collect()
 }
 
 /// The place in `bounds` that is farthest from each curve: a click on a text can also touch the
