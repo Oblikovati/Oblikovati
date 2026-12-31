@@ -255,3 +255,6 @@ impl Fixture {
         assert!((volume - expected).abs() < 1e-4, "{volume} != {expected}");
     }
 }
+
+#[path = "topology_name_tests.rs"]
+mod topology_name_tests;

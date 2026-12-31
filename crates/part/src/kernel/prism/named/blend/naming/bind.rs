@@ -58,20 +58,13 @@ fn bind_and_verify(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     entries: Vec<(Vec<u8>, Shape)>,
-) -> Result<(ExactReferenceBindings<Shape>, Vec<Vec<u8>>), String> {
-    let expected = entries.clone();
-    let bindings = ExactReferenceBindings::from_entries(document, cand.scope.clone(), entries)?;
-    verify_round_trip(&bindings, history, document, &expected)?;
-    let live = bindings
-        .encoded_keys(history, document)?
-        .map(<[u8]>::to_vec)
-        .collect();
-    Ok((bindings, live))
+) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+    verified_bindings((history, document), cand.scope.clone(), entries)
 }
 
 fn build_bound_data(
     cand: &BlendCandidate,
-    live: Vec<Vec<u8>>,
+    live: LiveNames,
     deleted: Vec<Vec<u8>>,
     new_splits: SplitTopologyNames,
     body: Vec<u8>,
