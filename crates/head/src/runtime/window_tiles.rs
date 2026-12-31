@@ -192,7 +192,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         view.set_look(None, &state.look)?;
         view.submit(&scene_upload::build_viewport_scene(shown))?;
-        let camera = scene_upload::build_viewport_camera(&state.camera);
+        let camera = super::view_tools::optics::drawn_camera(&state.camera);
         let view_height = camera.scale;
         view.set_camera(camera)?;
         if self.workspace.object_visibility().sketches {

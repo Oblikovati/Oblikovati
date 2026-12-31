@@ -119,7 +119,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return;
             }
         };
-        self.change_optics(|optics| optics.scales = None);
         self.remember_view();
         self.show_view(next);
         self.status_message = format!("{TOGGLE_NAME}: {state}");
@@ -133,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> (CameraState, &'static str) {
         let document = self.workspace.active_document_id();
         let before = &mut self.frame.view_tools.true_scale.before;
-        let is_true = has_same_height(&next, &shown);
+        let is_true = shown.optics == next.optics && has_same_height(&next, &shown);
         match before
             .take()
             .filter(|(it, _)| is_true && Some(*it) == document)
@@ -154,7 +153,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let pixels_per_mm =
             pixels_per_mm.ok_or("calibrate this display first with Calibrate 1:1")?;
         let height = f64::from(self.view_extent()[1]) / (pixels_per_mm * MM_PER_CM);
-        Ok(angles::dollied(camera, height / camera.frustum_bounds().0))
+        let mut shown = angles::dollied(camera, height / camera.frustum_bounds().0);
+        shown.optics.scales = None;
+        Ok(shown)
     }
 }
 

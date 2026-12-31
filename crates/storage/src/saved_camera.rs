@@ -9,7 +9,7 @@ use oblikovati_api::types::{
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
 
-const DISPLAY_SETTINGS_SECTION: &str = "displaySettings";
+pub(crate) const DISPLAY_SETTINGS_SECTION: &str = "displaySettings";
 const CAMERA_KEY: &str = "camera";
 const CAMERA_VEC_NORM_SQ_MIN: f64 = 1.0e-18; // tol:camera-basis minimum squared vector norm
 
@@ -146,14 +146,8 @@ impl RawDocumentPackage {
     }
 }
 
-/// Decode `camera` from a `displaySettings` YAML section value.
-///
-/// # Example
-/// ```
-/// use oblikovati_storage::decode_saved_camera_section;
-/// assert_eq!(decode_saved_camera_section(&serde_yaml_ng::Value::Null).unwrap(), None);
-/// ```
-pub fn decode_saved_camera_section(
+/// Decode `camera` from a `displaySettings` YAML section value; `Value::Null` has no camera.
+fn decode_saved_camera_section(
     display_settings: &Value,
 ) -> Result<Option<SavedDocumentCamera>, PackageCodecError> {
     if display_settings.is_null() {
@@ -193,16 +187,31 @@ pub fn write_saved_camera_section(
     root: &mut Mapping,
     camera: Option<&SavedDocumentCamera>,
 ) -> Result<(), PackageCodecError> {
+    let encoded = camera.map(encode_camera_value).transpose()?;
+    write_display_setting(root, CAMERA_KEY, encoded)
+}
+
+fn encode_camera_value(camera: &SavedDocumentCamera) -> Result<Value, PackageCodecError> {
+    camera.validate()?;
+    serde_yaml_ng::to_value(camera)
+        .map_err(|err| PackageCodecError(format!("encode saved camera {camera:?}: {err}")))
+}
+
+/// Write or remove one display setting; the other settings stay as they are.
+pub(crate) fn write_display_setting(
+    root: &mut Mapping,
+    key: &str,
+    setting: Option<Value>,
+) -> Result<(), PackageCodecError> {
     let mut display = existing_display_mapping(root)?;
-    match camera {
-        Some(cam) => {
-            cam.validate()?;
-            let encoded = serde_yaml_ng::to_value(cam)
-                .map_err(|err| PackageCodecError(format!("encode saved camera {cam:?}: {err}")))?;
-            display.insert(CAMERA_KEY.into(), encoded);
-            root.insert(DISPLAY_SETTINGS_SECTION.into(), Value::Mapping(display));
-        }
-        None => remove_camera_key(root, display),
+    match setting {
+        Some(setting) => drop(display.insert(key.into(), setting)),
+        None => drop(display.remove(key)),
+    }
+    if display.is_empty() {
+        root.remove(DISPLAY_SETTINGS_SECTION);
+    } else {
+        root.insert(DISPLAY_SETTINGS_SECTION.into(), Value::Mapping(display));
     }
     Ok(())
 }
@@ -214,15 +223,6 @@ fn existing_display_mapping(root: &Mapping) -> Result<Mapping, PackageCodecError
         Some(other) => Err(PackageCodecError(format!(
             "{DISPLAY_SETTINGS_SECTION} {other:?}: expected a YAML mapping"
         ))),
-    }
-}
-
-fn remove_camera_key(root: &mut Mapping, mut display: Mapping) {
-    display.remove(CAMERA_KEY);
-    if display.is_empty() {
-        root.remove(DISPLAY_SETTINGS_SECTION);
-    } else {
-        root.insert(DISPLAY_SETTINGS_SECTION.into(), Value::Mapping(display));
     }
 }
 

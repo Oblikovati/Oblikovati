@@ -6,7 +6,7 @@ use oblikovati_api::types::{
     SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_storage::SavedPicture;
+use oblikovati_storage::{SavedPicture, ViewOptics};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -154,6 +154,10 @@ pub struct CameraState {
     pub up: [f64; 3],
     pub fov_degrees: f64,
     pub orthographic: bool,
+    /// The scales and the clipping planes of the view. They are a part of the camera, thus the
+    /// history of the view, the windows of a document and its file keep them together (#4405).
+    #[serde(default)]
+    pub optics: ViewOptics,
 }
 
 impl Default for CameraState {
@@ -164,6 +168,7 @@ impl Default for CameraState {
             up: [0.0, 1.0, 0.0],
             fov_degrees: 45.0,
             orthographic: true,
+            optics: ViewOptics::default(),
         }
     }
 }

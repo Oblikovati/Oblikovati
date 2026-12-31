@@ -7,14 +7,13 @@
 mod angles;
 mod drag;
 mod form;
-mod optics;
+pub(super) mod optics;
 mod true_scale;
 mod typed;
 
-use super::{DesktopRuntime, scene_upload};
-use oblikovati_viewport::ViewportCamera;
+use super::DesktopRuntime;
 use oblikovati_workspace::{CameraState, DocumentFiles};
-use optics::{PROPORTIONAL, ViewOptics, read_scales, valid_planes};
+use optics::{PROPORTIONAL, read_scales, valid_planes};
 use typed::TypedNumbers;
 
 const TOGGLE_SCALES: &str = "View.ToggleNonProportional";
@@ -131,14 +130,13 @@ impl ViewTool {
     }
 }
 
-/// The running tool, and what the picture has in addition to the camera.
+/// The running tool, and the scale of the display.
 #[derive(Default)]
 pub(super) struct ViewTools {
     tool: Option<&'static ViewTool>,
     /// The camera at the start of the tool, from which the typed yaw and pitch are.
     start: CameraState,
     last_drag: Option<[i32; 2]>,
-    optics: ViewOptics,
     true_scale: true_scale::TrueScale,
 }
 
@@ -241,25 +239,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let mut scales = read_scales(&typed.numbers)?;
         if typed.is_relative {
-            let present = self.view_optics().scales.unwrap_or(PROPORTIONAL);
+            let present = self.workspace.camera().optics.scales;
+            let present = present.unwrap_or(PROPORTIONAL);
             scales = read_scales(&[scales[0] * present[0], scales[1] * present[1]])?;
         }
-        self.change_optics(|optics| {
-            optics.scales = Some(scales);
-            optics.kept_scales = Some(scales);
-        });
+        self.change_scales(Some(scales), Some(scales));
         Ok(())
     }
 
     fn type_planes(&mut self, typed: &TypedNumbers) -> Result<(), String> {
         let present = self.shown_planes().map(|distance| distance * MM_PER_CM);
         let planes = typed.over(present)?;
+        self.remember_view();
         self.set_planes(planes.map(|distance| distance / MM_PER_CM));
         Ok(())
     }
 
     fn set_planes(&mut self, planes: [f64; 2]) {
-        self.change_optics(|optics| optics.planes = Some(valid_planes(planes)));
+        self.workspace.camera_mut().optics.planes = Some(valid_planes(planes));
+        self.sync_camera_from_workspace();
     }
 
     /// The distances of the near and the far plane in centimeters.
@@ -268,7 +266,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn toggle_scales(&mut self) {
-        let optics = self.view_optics();
+        let optics = self.workspace.camera().optics;
         let next = match (optics.scales, optics.kept_scales) {
             (Some(_), _) => None,
             (None, Some(kept)) => Some(kept),
@@ -277,43 +275,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return;
             }
         };
-        self.change_optics(|optics| optics.scales = next);
+        self.change_scales(next, optics.kept_scales);
         self.status_message = match next {
             Some([across, up]) => format!("{TOGGLE_NAME}: horizontal {across}, vertical {up}"),
             None => format!("{TOGGLE_NAME}: proportional"),
         };
     }
 
-    /// The optics of the document in front. Another document has none.
-    fn view_optics(&self) -> ViewOptics {
-        let optics = &self.frame.view_tools.optics;
-        let is_active = optics.document == self.workspace.active_document_id();
-        if is_active {
-            optics.clone()
-        } else {
-            ViewOptics::default()
-        }
-    }
-
     /// How many times larger the window shows the two directions than the camera tells.
     pub(super) fn window_scales(&self) -> [f64; 2] {
-        let scales = self.view_optics().scales;
-        let is_flat = self.workspace.camera().orthographic;
-        scales.filter(|_| is_flat).unwrap_or(PROPORTIONAL)
+        optics::shown_scales(self.workspace.camera())
     }
 
-    fn change_optics(&mut self, change: impl FnOnce(&mut ViewOptics)) {
-        let mut optics = self.view_optics();
-        optics.document = self.workspace.active_document_id();
-        change(&mut optics);
-        self.frame.view_tools.optics = optics;
+    /// Change the scales of the window as one entry of the view history.
+    fn change_scales(&mut self, scales: Option<[f64; 2]>, kept_scales: Option<[f64; 2]>) {
+        self.remember_view();
+        let optics = &mut self.workspace.camera_mut().optics;
+        (optics.scales, optics.kept_scales) = (scales, kept_scales);
         self.sync_camera_from_workspace();
-    }
-
-    /// The camera of the document in front, as the view draws it.
-    pub(super) fn drawn_camera(&self) -> ViewportCamera {
-        let camera = scene_upload::build_viewport_camera(self.workspace.camera());
-        self.view_optics().dress(camera)
     }
 }
 

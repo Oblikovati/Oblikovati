@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Document open/save shell actions and viewport camera synchronization on [`DesktopRuntime`].
 
-use super::{DesktopRuntime, scene_upload};
+use super::{DesktopRuntime, scene_upload, view_tools::optics::drawn_camera};
 use oblikovati_api::wire::{
     ActivateDocumentArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
 };
@@ -87,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn sync_camera_from_workspace(&mut self) {
-        let next_cam = self.drawn_camera();
+        let next_cam = drawn_camera(self.workspace.camera());
         if next_cam != self.current_camera {
             self.current_camera = next_cam;
             self.frame.camera_dirty = true;

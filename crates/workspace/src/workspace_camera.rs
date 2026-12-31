@@ -7,7 +7,7 @@ use oblikovati_api::types::{
     PartDesignViewCamera, ProjectionTypeEnum,
 };
 use oblikovati_foundation::DocumentKind;
-use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera};
+use oblikovati_storage::{RawDocumentPackage, SavedDocumentCamera, ViewOptics};
 
 const CAMERA_MIN_DISTANCE: f64 = 1.0e-3; // tol:camera minimum non-degenerate eye-target distance
 const CAMERA_MIN_SCALE: f64 = 1.0e-3; // tol:camera minimum orthographic view height
@@ -68,6 +68,7 @@ impl CameraState {
             up,
             fov_degrees,
             orthographic,
+            optics: ViewOptics::default(),
         }
     }
 
@@ -157,7 +158,10 @@ pub(crate) fn extract_opened_camera(
     }
     let persisted = pkg.restore_saved_camera().ok().flatten();
     let saved = SavedDocumentCamera::resolve_opened(persisted, active_part_view_camera(doc))?;
-    from_saved_camera(&saved)
+    let (mut camera, projection) = from_saved_camera(&saved)?;
+    // A wrong value in the file must not stop the user from opening it, as with the camera.
+    camera.optics = pkg.restore_view_optics().unwrap_or_default();
+    Some((camera, projection))
 }
 
 fn active_part_view_camera(doc: &OpenDocument) -> Option<&PartDesignViewCamera> {
