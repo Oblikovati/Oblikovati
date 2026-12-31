@@ -39,9 +39,9 @@ fn a_part_of_an_object_is_not_the_object() {
 #[test]
 fn the_last_feature_goes_first_and_a_locked_layer_keeps_its_objects() {
     let mut bodies = [1, 2, 3].map(|index| surface(index, 1));
-    bodies[1].collection_id = "locked".into();
+    bodies[1].key = "0c".into();
     let layer = BodyCollectionInfo {
-        id: "locked".into(),
+        body_keys: Some(vec!["0C".into()]),
         reference_lock: true,
         ..Default::default()
     };

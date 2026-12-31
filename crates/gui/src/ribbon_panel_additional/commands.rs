@@ -4,6 +4,8 @@ use super::*;
 use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
+#[path = "housekeeping.rs"]
+mod housekeeping;
 #[path = "navigate_tools.rs"]
 mod navigate_tools;
 use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
@@ -318,6 +320,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("View Both", Glyph::DirectionSymmetric),
             ("Delete Model", Glyph::Delete),
             ("Delete Null Nodes", Glyph::Delete),
+            ("Clean Up", Glyph::Delete),
         ],
     ),
 ];
@@ -426,8 +429,6 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Draw Style", "View.DrawStyle"),
     ("View Flip", "View.Flip"),
     ("View Both", "View.Both"),
-    ("Delete Model", "Edit.DeleteModel"),
-    ("Delete Null Nodes", "Edit.DeleteNullNodes"),
 ];
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
@@ -438,6 +439,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         _ => ADDITIONAL_COMMANDS
             .iter()
             .chain(navigate_tools::COMMANDS)
+            .chain(housekeeping::COMMANDS)
             .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),
     }
 }

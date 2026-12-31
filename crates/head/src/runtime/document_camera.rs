@@ -30,6 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
             self.frame.panel_presets = super::panel_presets::load(persist_path)?;
+            self.frame.clean_up = super::shell_actions::clean_up::load(persist_path)?;
             self.load_display_scales(persist_path)?;
             self.load_part_grid(persist_path)?;
             self.load_themes(persist_path)?;

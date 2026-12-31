@@ -208,6 +208,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("View.ToggleVisibility", "Toggle Visibility"),
     ("Edit.DeleteModel", "Delete Model"),
     ("Edit.DeleteNullNodes", "Delete Null Nodes"),
+    ("Edit.CleanUp", "Clean Up"),
     ("Surface.PlanarizeCurve", "Curve Planarize"),
     ("Surface.BlendCurveAddPoints", "Blend Curve Add Points"),
     ("Surface.BlendCurveEdit", "Blend Curve Edit"),

@@ -159,7 +159,8 @@ pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::{
-    DELETE_ACTIVE_TITLE, DELETE_MODEL_TITLE, OUTDATED_COMPONENT_TITLE, notice_command,
+    CLEAN_UP_TITLE, DELETE_ACTIVE_TITLE, DELETE_MODEL_TITLE, OUTDATED_COMPONENT_TITLE,
+    notice_command,
 };
 pub use operation_dialogs::simplify_window::*;
 pub use operation_dialogs::sketch_doctor::{

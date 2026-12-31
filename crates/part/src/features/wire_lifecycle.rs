@@ -183,7 +183,7 @@ fn is_work_plane_feature(doc: &PartDocument, id: FeatureId) -> bool {
         .is_ok_and(|f| f.definition().kind() == "work-plane")
 }
 
-fn collect_downstream_dependents(
+pub(in crate::features) fn collect_downstream_dependents(
     doc: &PartDocument,
     target: FeatureId,
 ) -> (BTreeSet<u64>, BTreeSet<u64>) {
