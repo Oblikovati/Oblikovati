@@ -93,7 +93,7 @@ impl<F: DocumentFiles> Workspace<F> {
         points.next().map(|found| found.position)
     }
 
-    /// The line in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
+    /// The line or arc in the open sketch whose midpoint is within `radius` (cm) of `point`, nearest first.
     ///
     /// # Example
     /// ```
@@ -105,17 +105,19 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_midpoint_entity_near(&self, point: [f64; 2], radius: f64) -> Option<u64> {
         let sketch = self.edited_geometry()?;
-        sketch
-            .lines()
-            .iter()
-            .filter_map(|line| {
-                let a = sketch.point(line.endpoints[0]).ok()?.position;
-                let b = sketch.point(line.endpoints[1]).ok()?.position;
-                let dist = (point[0] - (a[0] + b[0]) * 0.5).hypot(point[1] - (a[1] + b[1]) * 0.5);
-                (dist <= radius).then_some((dist, line.id.0))
-            })
-            .min_by(|(d1, _), (d2, _)| d1.total_cmp(d2))
-            .map(|(_, id)| id)
+        let lines = sketch.lines().iter().filter_map(|line| {
+            let [a, b] = line.endpoints.map(|end| sketch.point(end).ok());
+            let (a, b) = (a?.position, b?.position);
+            Some((line.id, [0, 1].map(|axis| (a[axis] + b[axis]) * 0.5)))
+        });
+        let arcs = sketch.arcs().iter();
+        let arcs = arcs.filter_map(|arc| Some((arc.id, sketch.arc_midpoint(arc.id).ok()?)));
+        let middles = lines.chain(arcs).filter_map(|(id, at)| {
+            let distance = (point[0] - at[0]).hypot(point[1] - at[1]);
+            (distance <= radius).then_some((distance, id.0))
+        });
+        let nearest = middles.min_by(|(d1, _), (d2, _)| d1.total_cmp(d2));
+        nearest.map(|(_, id)| id)
     }
 
     /// Give a click on the sketch plane to the active sketch tool. A tool that has all its picks
@@ -187,23 +189,27 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
-    /// A pick of a line near its midpoint tells that place, because a relation can use it as a point.
+    /// A pick of a line or arc near its midpoint tells that place, because a relation can use it as a point.
     fn with_midpoint_role(&self, pick: ToolPick, (point, radius): ([f64; 2], f64)) -> ToolPick {
-        let line = self.sketch_midpoint_entity_near(point, radius);
-        match (pick, line) {
-            (ToolPick::Entity { id, role }, Some(line))
-                if role == CURVE_ROLE && id.split('@').next() == Some(&line.to_string()) =>
+        let curve = self.sketch_midpoint_entity_near(point, radius);
+        match (pick, curve) {
+            (ToolPick::Entity { id, role }, Some(curve))
+                if role == CURVE_ROLE && id.split('@').next() == Some(&curve.to_string()) =>
             {
-                let role = self.midpoint_role(line).into();
+                let role = self.midpoint_role(curve).into();
                 ToolPick::Entity { id, role }
             }
             (pick, _) => pick,
         }
     }
 
-    fn midpoint_role(&self, line: u64) -> &'static str {
+    fn midpoint_role(&self, curve: u64) -> &'static str {
+        let geometry = self.edited_geometry();
+        if geometry.is_some_and(|sketch| sketch.arc(SketchEntityId(curve)).is_ok()) {
+            return SketchConstraintSlice::ARC_MIDPOINT_ROLE;
+        }
         let is_fixed = self.edited_placed_sketch();
-        match is_fixed.is_some_and(|sketch| sketch.has_only_fixed_geometry(&[line])) {
+        match is_fixed.is_some_and(|sketch| sketch.has_only_fixed_geometry(&[curve])) {
             true => SketchConstraintSlice::FIXED_MIDPOINT_ROLE,
             false => SketchConstraintSlice::MIDPOINT_ROLE,
         }

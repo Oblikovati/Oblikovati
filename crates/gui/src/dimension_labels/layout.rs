@@ -139,15 +139,18 @@ pub(crate) fn dimension_label_layout(
     let labels = &request.commands.dimension_labels;
     let mut positions = vec![None; labels.len()];
     // A transient preview must not move already authored dimensions.
-    for editable in [true, false] {
-        layout_label_pass(ui, labels, editable, layout, &mut occupancy, &mut positions);
+    // A label that has no place of its own goes around the ones that the user placed.
+    for (editable, placed) in [(true, true), (true, false), (false, true), (false, false)] {
+        let in_pass =
+            |label: &GuiDimensionLabel| label.edit.is_some() == editable && label.placed == placed;
+        layout_label_pass(ui, labels, in_pass, layout, &mut occupancy, &mut positions);
     }
     positions
 }
 fn layout_label_pass(
     ui: &imgui::Ui,
     labels: &[GuiDimensionLabel],
-    editable: bool,
+    in_pass: impl Fn(&GuiDimensionLabel) -> bool,
     layout: ViewportLayout,
     occupancy: &mut Occupancy,
     positions: &mut [Option<LabelPosition>],
@@ -155,7 +158,7 @@ fn layout_label_pass(
     for (index, label) in labels
         .iter()
         .enumerate()
-        .filter(|(_, label)| label.edit.is_some() == editable)
+        .filter(|(_, label)| in_pass(label))
     {
         positions[index] = layout_label(ui, label, layout, occupancy);
     }
@@ -186,7 +189,7 @@ fn place_visible_label(
     let collision_size = std::array::from_fn(|axis| size[axis].min(layout.area[axis]));
     let local_anchor = std::array::from_fn(|axis| anchor[axis] - layout.origin[axis]);
     let preferred = preferred_label_center(label, local_anchor, size, layout.scale);
-    let local_center = choose_center(preferred, collision_size, layout.area, occupancy);
+    let local_center = free_center(label, preferred, collision_size, layout.area, occupancy);
     occupancy.insert(Box2::around(local_center, collision_size));
     let center = std::array::from_fn(|axis| local_center[axis] + layout.origin[axis]);
     LabelPosition {
@@ -194,6 +197,20 @@ fn place_visible_label(
         size,
         anchor,
     }
+}
+/// The place that the user chose stays, also when a different label is there
+/// (dimension-expression-15).
+fn free_center(
+    label: &GuiDimensionLabel,
+    preferred: [f32; 2],
+    size: [f32; 2],
+    area: [f32; 2],
+    occupancy: &mut Occupancy,
+) -> [f32; 2] {
+    if label.placed {
+        return clamp_center(preferred, size, area);
+    }
+    choose_center(preferred, size, area, occupancy)
 }
 fn pixel_in_extent(pixel: [i32; 2], extent: [u32; 2]) -> bool {
     pixel
@@ -339,126 +356,5 @@ fn spiral_offset(index: usize) -> (i32, i32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn hidden_anchors_do_not_create_false_edge_labels() {
-        let mut label = GuiDimensionLabel {
-            pixel: [90, 150],
-            line: None,
-            bend: Vec::new(),
-            witnesses: None,
-            unit: None,
-            text: "10".into(),
-            basic_box: false,
-            role: crate::GuiDimensionLabelRole::Driving,
-            edit: None,
-        };
-        let layout = ViewportLayout {
-            scale: [1., 1.],
-            origin: [100., 100.],
-            area: [100., 100.],
-            extent: [200, 200],
-        };
-        let visible = |label: &GuiDimensionLabel| {
-            label_reaches_viewport(label, [90., 150.], [10., 10.], layout)
-        };
-        assert!(!visible(&label));
-        label.line = Some([[80, 150], [99, 150]]);
-        assert!(!visible(&label));
-        label.line = Some([[80, 150], [110, 150]]);
-        assert!(visible(&label));
-    }
-
-    #[test]
-    fn clipped_dimension_lines_are_visible_but_hidden_lines_are_not() {
-        let area = [100., 100.];
-        assert!(segment_intersects_viewport([-10., 50.], [10., 50.], area));
-        assert!(!segment_intersects_viewport([-10., 50.], [-1., 50.], area));
-        assert!(!segment_intersects_viewport(
-            [-10., -10.],
-            [110., -10.],
-            area
-        ));
-        assert!(segment_intersects_viewport([50., -10.], [50., 110.], area));
-    }
-
-    #[test]
-    fn separated_labels_keep_their_user_positions() {
-        let mut occupied = Occupancy::default();
-        let size = [36., 14.];
-        let first = [150., 100.];
-        occupied.insert(Box2::around(first, size));
-        let second = [320., 180.];
-        assert_eq!(
-            choose_center(second, size, [640., 480.], &mut occupied),
-            second
-        );
-    }
-
-    #[test]
-    fn overlapping_labels_find_distinct_visible_positions() {
-        let mut occupied = Occupancy::default();
-        let size = [50., 14.];
-        let first = [320., 240.];
-        occupied.insert(Box2::around(first, size));
-        let next = choose_center(first, size, [640., 480.], &mut occupied);
-        assert_ne!(first, next);
-        assert!(!occupied.collides(Box2::around(next, size)));
-    }
-
-    #[test]
-    fn edge_collision_uses_a_visible_candidate() {
-        let mut occupied = Occupancy::default();
-        let size = [80., 18.];
-        let area = [320., 200.];
-        let first = clamp_center([0., 0.], size, area);
-        occupied.insert(Box2::around(first, size));
-        let next = choose_center([0., 0.], size, area, &mut occupied);
-        let bounds = Box2::around(next, size);
-        assert!(next[0] >= size[0] / 2. && next[1] >= size[1] / 2.);
-        assert!(next[0] <= area[0] - size[0] / 2. && next[1] <= area[1] - size[1] / 2.);
-        assert!(!occupied.collides(bounds));
-    }
-
-    #[test]
-    fn search_is_deterministic_when_the_viewport_is_full() {
-        let mut occupied = Occupancy::default();
-        let area = [24., 16.];
-        let size = area;
-        let anchor = [12., 8.];
-        occupied.insert(Box2::around(anchor, size));
-        assert_eq!(choose_center(anchor, size, area, &mut occupied), anchor);
-    }
-
-    #[test]
-    fn spiral_visits_distinct_candidates() {
-        let offsets: std::collections::BTreeSet<_> =
-            (0..MAX_CANDIDATES).map(spiral_offset).collect();
-        assert_eq!(offsets.len(), MAX_CANDIDATES);
-        assert!(!offsets.contains(&(0, 0)));
-    }
-
-    #[test]
-    fn repeated_overlaps_reuse_the_search_without_reusing_occupied_space() {
-        let mut occupied = Occupancy::default();
-        let size = [30., 12.];
-        for _ in 0..80 {
-            let center = choose_center([320., 240.], size, [640., 480.], &mut occupied);
-            let bounds = Box2::around(center, size);
-            assert!(!occupied.collides(bounds));
-            occupied.insert(bounds);
-        }
-    }
-
-    #[test]
-    fn oversized_labels_are_checked_without_indexing_a_huge_grid() {
-        let mut occupied = Occupancy::default();
-        let huge = Box2::around([500_000., 500_000.], [1_000_000., 1_000_000.]);
-        occupied.insert(huge);
-        assert!(occupied.cells.is_empty());
-        assert!(occupied.collides(Box2::around([10., 10.], [20., 20.])));
-        assert!(!occupied.collides(Box2::around([2_000_000., 2_000_000.], [20., 20.])));
-    }
-}
+#[path = "layout_tests.rs"]
+mod tests;
