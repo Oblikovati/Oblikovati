@@ -115,6 +115,7 @@ pub enum PartFeatureKind {
     Attach,
     WorkPlaneFromGeometry,
     WorkPointFromGeometry,
+    SymmetricFillet,
 }
 
 impl PartFeatureKind {
@@ -227,6 +228,7 @@ impl PartFeatureKind {
         Self::Attach,
         Self::WorkPlaneFromGeometry,
         Self::WorkPointFromGeometry,
+        Self::SymmetricFillet,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

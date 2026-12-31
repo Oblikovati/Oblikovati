@@ -26,6 +26,7 @@ fn base_fillet_spec(
     radius: f64,
 ) -> SurfaceFilletSpec {
     SurfaceFilletSpec {
+        contact: None,
         surface_a: plane_a,
         surface_b: plane_b,
         mode,

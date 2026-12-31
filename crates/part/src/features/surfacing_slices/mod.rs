@@ -57,8 +57,9 @@ pub(crate) mod subdiv_revolve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
+pub(crate) mod symmetric_fillet;
 
-use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
+use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -192,6 +193,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
+        (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
         (detach::KIND_DETACH, Kind::Detach),
         (attach::KIND_ATTACH, Kind::Attach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
