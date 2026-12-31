@@ -59,6 +59,14 @@ fn upper_line(world: &BddWorld) -> SeenLine {
     highest.expect("sketch: expected a level line in the view")
 }
 
+/// The number in the sketch of the first line that is not level.
+///
+/// # Example
+/// `rotate_picks::diagonal_number(world)`
+pub(super) fn diagonal_number(world: &BddWorld) -> usize {
+    diagonal(world).number
+}
+
 /// The first line that is not level.
 fn diagonal(world: &BddWorld) -> SeenLine {
     let mut lines = seen_lines(world).into_iter();

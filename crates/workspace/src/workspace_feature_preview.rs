@@ -13,7 +13,7 @@ use crate::{
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
-    DatumFeatureId, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
+    DatumFeatureId, Defect, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
 };
 use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
@@ -99,6 +99,23 @@ impl<F: DocumentFiles> Workspace<F> {
         let eval = self.state.dependencies.part_service_mut(request.document);
         let way = (&request.command as &str, request.mode);
         refused_values(&mut copy, eval, way, &request.values, source)
+    }
+
+    /// The edges and the faces that stopped the last call of [`Self::feature_preview`]. The list is
+    /// empty when the kernel names no cause. Call it before another evaluation of the part.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.preview_defects().is_empty(), "no panel is open");
+    /// ```
+    pub fn preview_defects(&mut self) -> Vec<Defect> {
+        let Some(request) = self.preview_request() else {
+            return Vec::new();
+        };
+        let eval = self.state.dependencies.part_service_mut(request.document);
+        eval.last_defects()
     }
 
     /// The document and the parameter of a size in the panel of an existing feature. A new feature

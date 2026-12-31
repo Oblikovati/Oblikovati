@@ -26,6 +26,7 @@ mod hole;
 pub(in crate::kernel::prism::named) mod incremental_check;
 mod input_helpers;
 pub(super) mod mark;
+mod refusal;
 mod repair_bodies;
 mod repair_bodies_diag;
 mod replace_face;
@@ -52,6 +53,7 @@ pub use finish::finish_appearance_rgba;
 pub use mark::{MarkEligibility, check_mark_eligibility};
 
 pub(crate) use face_chain::{FaceChain, FaceGraph};
+pub use refusal::BlendRefusal;
 pub use rigid_motion::RigidMotion;
 
 #[cfg(test)]
@@ -157,7 +159,7 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         radius: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         self.blend_candidate(history, document, edges, BlendOperation::Fillet(radius))
     }
 
@@ -169,7 +171,7 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         distance: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         self.blend_candidate(history, document, edges, BlendOperation::Chamfer(distance))
     }
 
@@ -179,7 +181,7 @@ impl NamedPrismSnapshot {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         operation: BlendOperation,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         validate_inputs(edges, operation.distance())?;
         let input = self.blend_input_topology(history, document)?;
         build_candidate(input, history, document, edges, operation)

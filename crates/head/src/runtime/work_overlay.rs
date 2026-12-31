@@ -35,6 +35,13 @@ const CURVE_COLOR: Rgba = Rgba {
     a: 1.0,
 };
 const BOX_WIDTH: f32 = 1.5;
+/// The color of an item that stops a feature. The panel shows its field in red too.
+const DEFECT_COLOR: Rgba = Rgba {
+    r: 0.95,
+    g: 0.1,
+    b: 0.1,
+    a: 1.0,
+};
 const SELECTED_WIDTH: f32 = 3.0;
 /// The faces that a panel makes have the same color.
 const PREVIEW_COLOR: Rgba = {
@@ -54,6 +61,8 @@ struct OverlayKey {
     mirror: ViewMirror,
     lines: ShownLines,
     selected: Vec<String>,
+    /// The selected items that stop the feature of the open panel.
+    defective: Vec<String>,
     /// The open panel of a work feature, which the overlay shows before OK.
     panel: Option<DatumPanelKey>,
     /// The color and the items of the highlight sets of the add-ins.
@@ -106,15 +115,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn overlay_key(&self) -> OverlayKey {
-        let document = self.workspace.active_document();
         let guides = self.shown_guides();
         let has_screen_size = self.frame.work_overlay.has_crosses || guides.is_some();
         OverlayKey {
-            document: document.map(|document| (document.id(), document.generation())),
+            document: self.shown_document(),
             curves: self.shown_curves(),
             mirror: self.view_mirror(),
             lines: self.frame.object_looks.shown_lines(),
             selected: self.outlined_items(),
+            defective: self.defective_items(),
             panel: self.datum_panel_key(),
             highlighted: self.workspace.highlighted_items(),
             theme: self.frame.theme_revision,
@@ -124,6 +133,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             guides,
             view_height: has_screen_size.then(|| self.current_camera.scale.to_bits()),
         }
+    }
+
+    fn shown_document(&self) -> Option<(DocumentId, u64)> {
+        let document = self.workspace.active_document()?;
+        Some((document.id(), document.generation()))
     }
 
     fn outlined_items(&self) -> Vec<String> {
@@ -182,6 +196,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.outline_items(overlay, items, (color, style.1));
         }
         self.outline_items(overlay, &key.selected, style);
+        self.outline_defects(overlay, key, style.1);
+    }
+
+    /// An item that stops the feature is also a selected one, thus its red line comes later.
+    fn outline_defects(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, width: f64) {
+        self.outline_items(overlay, &key.defective, (&DEFECT_COLOR, width));
     }
 
     fn add_workspace_datums(

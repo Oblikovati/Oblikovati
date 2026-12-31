@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    Sketch2D, SketchError, SketchPoint2D, SketchRelationId, compile, residual::PreparedConstraint,
+    Sketch2D, SketchError, SketchPoint2D, SketchRelationId, compile,
+    residual::{PlanarEquation, PreparedConstraint},
 };
 use crate::parameter::ParameterCollection;
 use oblikovati_solve::{
     ad::DualNumber,
+    nonlinear::{SolveOptions, SolveTermination, solve_constraints},
     residual::{ResidualBlock, ResidualError, ResidualSource},
 };
 use std::collections::BTreeSet;
@@ -33,7 +35,7 @@ impl GroundedSketch {
             .collect()
     }
     /// The equation of the relation `source`, for a solve that goes to its target in steps.
-    pub fn equation_mut(&mut self, source: usize) -> &mut super::residual::PlanarEquation {
+    pub fn equation_mut(&mut self, source: usize) -> &mut PlanarEquation {
         &mut self.sources[source].original.equation
     }
     /// Collect per-constraint equation evidence rows mapped back to `sketch`.
@@ -123,9 +125,39 @@ impl<'a> FixedColumns<'a> {
     /// An arc with three fixed points is round already when its two radii agree. The user did not
     /// add this relation, thus it must not tell that the sketch is over-constrained (#4432). Radii
     /// that do not agree stay a conflict.
-    fn satisfy(&self, residual: &GroundedResidual) -> bool {
+    ///
+    /// The same applies to a geometric relation that the fixed geometry satisfies: Fix on the ends of
+    /// a horizontal line does not make its Horizontal relation wrong (slot-center-point-arc-12), and
+    /// Fix does not hold the shape of a spline, thus Smooth stays useful (smooth-11). A dimension is
+    /// different, because its value is one too many then.
+    fn satisfy(&self, residual: &GroundedResidual, origin: SketchRelationId) -> bool {
+        let is_arc = matches!(origin, SketchRelationId::ArcCircularity(_));
+        if is_arc && residual.variables.is_empty() {
+            return true;
+        }
         let mut columns = residual.variables.iter();
-        columns.all(|column| self.columns.contains(column)) && self.radii_agree(residual)
+        if !columns.all(|column| self.columns.contains(column)) {
+            return false;
+        }
+        match is_arc {
+            true => self.radii_agree(residual),
+            false => is_geometric(&residual.original) && self.are_at_target(residual),
+        }
+    }
+
+    /// The solver accepts the equations of `residual` without a step.
+    fn are_at_target(&self, residual: &GroundedResidual) -> bool {
+        let block = ResidualBlock {
+            source: residual,
+            variables: &residual.variables,
+            equations: residual.original.equations(),
+        };
+        let options = SolveOptions {
+            max_iterations: 0,
+            ..SolveOptions::default()
+        };
+        solve_constraints(self.values, &[block], options, || false)
+            .is_ok_and(|checked| checked.termination == SolveTermination::Converged)
     }
 
     fn radii_agree(&self, residual: &GroundedResidual) -> bool {
@@ -142,6 +174,22 @@ impl<'a> FixedColumns<'a> {
     }
 }
 
+/// True for a relation without a size that also does not hold a place itself. A relation of a line
+/// with itself tells nothing, thus it stays one too many.
+fn is_geometric(relation: &PreparedConstraint) -> bool {
+    match relation.equation {
+        PlanarEquation::Smooth { .. }
+        | PlanarEquation::Coordinate(_)
+        | PlanarEquation::Midpoint
+        | PlanarEquation::PointOnLine => true,
+        PlanarEquation::Lines { .. } => {
+            let (first, second) = relation.variables.split_at(relation.variables.len() / 2);
+            first != second
+        }
+        _ => false,
+    }
+}
+
 /// The part of the coordinates that rounding can put between two equal radii.
 const ROUND_SHARE: f64 = 1.0e-12; // tol:metric relative to the largest coordinate
 
@@ -155,9 +203,7 @@ fn ground_residuals(
         .zip(sources)
         .filter_map(|(origin, source)| {
             let residual = GroundedResidual::new(source, layout);
-            let redundant = matches!(origin, SketchRelationId::ArcCircularity(_))
-                && (residual.variables.is_empty() || fixed.satisfy(&residual));
-            (!redundant).then_some((origin, residual))
+            (!fixed.satisfy(&residual, origin)).then_some((origin, residual))
         })
         .unzip()
 }

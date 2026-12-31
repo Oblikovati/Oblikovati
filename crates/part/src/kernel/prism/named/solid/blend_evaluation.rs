@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Named blend execution and lineage checks (#4045, #4046).
 use super::*;
-use crate::kernel::prism::named::blend::extrusion_boolean::BooleanFailure;
+use crate::kernel::prism::named::blend::{BlendRefusal, extrusion_boolean::BooleanFailure};
 
 impl CertifiedNamedSolidEvaluator<'_> {
     pub(super) fn evaluate_named_blend(
@@ -36,7 +36,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             NamedSolid::Prism(b) => b.fillet_v2_candidate(h, d, edges, &input),
             NamedSolid::Derived(b) => b.fillet_v2_candidate(h, d, edges, &input),
         }
-        .map_err(|msg| PartFeatureFailure::Kernel(failure(Phase::Fillet, feature, msg)))?;
+        .map_err(|refusal| PartFeatureFailure::Kernel(refused(Phase::Fillet, feature, refusal)))?;
         self.name_and_verify_blend(feature, body, candidate)
     }
 
@@ -52,7 +52,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             NamedSolid::Prism(b) => b.chamfer_v2_candidate(h, d, feature, edges, &input),
             NamedSolid::Derived(b) => b.chamfer_v2_candidate(h, d, feature, edges, &input),
         }
-        .map_err(|msg| PartFeatureFailure::Kernel(failure(Phase::Chamfer, feature, msg)))?;
+        .map_err(|refusal| PartFeatureFailure::Kernel(refused(Phase::Chamfer, feature, refusal)))?;
         self.name_and_verify_blend(feature, body, candidate)
     }
 
@@ -99,7 +99,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             NamedSolid::Prism(b) => b.fillet_candidate(h, d, edges, radius),
             NamedSolid::Derived(b) => b.fillet_candidate(h, d, edges, radius),
         }
-        .map_err(|msg| failure(Phase::Fillet, feature, msg))?;
+        .map_err(|refusal| refused(Phase::Fillet, feature, refusal))?;
         let named = candidate
             .name_topology(h, d, feature)
             .map_err(|msg| failure(Phase::Naming, feature, msg))?;
@@ -118,7 +118,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
             NamedSolid::Prism(b) => b.chamfer_candidate(h, d, edges, distance),
             NamedSolid::Derived(b) => b.chamfer_candidate(h, d, edges, distance),
         }
-        .map_err(|msg| failure(Phase::Chamfer, feature, msg))?;
+        .map_err(|refusal| refused(Phase::Chamfer, feature, refusal))?;
         let named = candidate
             .name_topology(h, d, feature)
             .map_err(|msg| failure(Phase::Naming, feature, msg))?;
@@ -207,6 +207,12 @@ fn sweep_boolean_decline(
         ),
         BooleanFailure::Refused(msg) => sweep_fail(feature, Kind::InvalidResult, msg),
     }
+}
+
+/// The edges that stopped the blend stay in the failure as defects (#4405).
+fn refused(phase: Phase, feature: FeatureId, refusal: BlendRefusal) -> EvaluationFailure {
+    let defects = refusal.defects();
+    failure(phase, feature, refusal.into()).with_defects(defects)
 }
 
 fn failure(phase: Phase, feature: FeatureId, message: String) -> EvaluationFailure {

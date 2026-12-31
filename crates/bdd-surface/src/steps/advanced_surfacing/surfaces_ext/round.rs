@@ -7,6 +7,7 @@ use crate::{
         advanced_surfacing::{
             audit::reopened_surfaces::edit_last_feature,
             domain_checks::save_close_and_reopen_active_part,
+            drawn_marks::assert_red_edge,
             geometry_probe::Point3,
             joints::assert_smooth_but,
             shared::click_ui_widget,
@@ -169,4 +170,7 @@ fn given_oversized_edge_radius(world: &mut BddWorld) {
 fn then_oversized_round_blocked(world: &mut BddWorld) {
     assert_nothing_made(world);
     expect::red_text(world, "Edges");
+    assert_red_edge(world, EDGES[0], true);
+    // The mark names one edge, thus the other edges of the corner keep their color.
+    assert_red_edge(world, EDGES[1], false);
 }

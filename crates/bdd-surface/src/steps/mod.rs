@@ -3,4 +3,6 @@
 
 pub mod advanced_surfacing;
 
-use oblikovati_bdd_core::steps::{camera_view, drawing, expect, live_checks, shell, sketch3d};
+use oblikovati_bdd_core::steps::{
+    camera_view, drawing, expect, live_checks, part, shell, sketch3d,
+};

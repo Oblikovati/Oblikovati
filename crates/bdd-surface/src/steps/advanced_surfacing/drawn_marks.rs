@@ -17,6 +17,8 @@ use crate::{
 };
 use std::time::Duration;
 
+/// Samples along each side of the area around the place of an edge.
+const EDGE_SAMPLES: u8 = 8;
 /// Smallest difference in one colour channel that a user can see.
 const VISIBLE: u8 = 12;
 /// Half of the length in pixels of the row of pixels that goes across a line.
@@ -97,6 +99,27 @@ fn is_changed(before: &[f64], after: &[f64]) -> bool {
     pairs.any(|(a, b)| (a - b).abs() >= f64::from(VISIBLE))
 }
 
+/// The view shows the edge through `at` in red, as the camera looks now, or in another color when not
+/// `red`.
+///
+/// # Example
+/// `assert_red_edge(world, [5.0, 10.0, 10.0], true);`
+pub(crate) fn assert_red_edge(world: &mut BddWorld, at: Point3, red: bool) {
+    eventually("the color of an edge", || {
+        let area = area_at(world, at);
+        let colours = pictures_at(world, &[area], usize::from(EDGE_SAMPLES)).remove(0);
+        let count = colours.iter().filter(|it| is_red(**it)).count();
+        let message = || format!("edge at {at:?} cm: expected red = {red}, got {colours:?}");
+        ((count > 0) == red).then_some(()).ok_or_else(message)
+    });
+}
+
+/// A much stronger red than green and blue, thus no shade of the gray model or of its selection.
+fn is_red([red, green, blue]: [u8; 3]) -> bool {
+    let other = i32::from(green.max(blue));
+    i32::from(red) > 150 && i32::from(red) - other > 100
+}
+
 /// Bounds of the view window with the title `name`.
 ///
 /// # Example
@@ -164,6 +187,12 @@ mod tests {
         assert_eq!(inside([240, 90, 1440, 900]), [605, 245, 1075, 690]);
     }
     const BRIGHT: [u8; 3] = [200; 3];
+
+    #[test]
+    fn only_a_strong_red_marks_an_edge() {
+        assert!(is_red([242, 26, 26]));
+        assert!(!is_red([200; 3]) && !is_red([220, 170, 60]));
+    }
 
     #[test]
     fn the_width_of_a_line_is_its_longest_run() {

@@ -4,11 +4,14 @@ use super::panel_parts::{
     choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
 };
 use crate::{
-    feature::surfacing_feature::{SurfacingDeformKind, SurfacingOperation},
+    feature::surfacing_feature::{
+        CvSculptOffset, CvSculptReach, SurfacingDeformKind, SurfacingOperation,
+    },
     features::{
         panel_input::{PanelInput, PanelRequest, point_text},
         spec::prelude::*,
     },
+    surfacing::cv_edit::ProportionalFalloff,
 };
 use oblikovati_api::wire::featureargs::{KIND_CV_SCULPT, KIND_DEFORM};
 use serde_json::json;
@@ -24,6 +27,21 @@ pub(super) const MODE_OPTS: &[&str] = &["Bend", "Twist", "Taper", "Stretch", "La
 const AXES: &[&str] = &["X", "Y", "Z"];
 const DIRECTIONS: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
+/// Only the selected vertex moves.
+const NO_FALLOFF: &str = "None";
+const FALLOFF_OPTS: &[&str] = &[NO_FALLOFF, "Linear", "Smooth", "Bell"];
+const FALLOFFS: &[(&str, &str)] = &[
+    (NO_FALLOFF, ""),
+    ("Linear", "linear"),
+    ("Smooth", "smooth"),
+    ("Bell", "bell"),
+];
+
+/// The radius has an effect only when the neighbours follow the selected vertex.
+pub(crate) fn sculpt_shows(field: &str, falloff: &str) -> bool {
+    field != "falloffRadius" || falloff != NO_FALLOFF
+}
+
 pub(super) const SCULPT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "cv_sculpt",
     title: "CV Sculpt",
@@ -35,6 +53,8 @@ pub(super) const SCULPT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         quantity("deltaU", "Along U", Dimension::Length, "0 cm"),
         quantity("deltaV", "Along V", Dimension::Length, "0 cm"),
         quantity("deltaN", "Along Normal", Dimension::Length, "0.5 cm"),
+        choice("falloff", "Falloff", FALLOFF_OPTS, NO_FALLOFF),
+        quantity("falloffRadius", "Falloff Radius", Dimension::Length, "3 cm"),
     ],
 }];
 
@@ -89,7 +109,13 @@ pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
             input.expression("deltaN")?,
         ],
     });
-    let args = json!({ "targetFaceKey": target(input)?, "deltas": [moved] });
+    let mut args = json!({ "targetFaceKey": target(input)?, "deltas": [moved] });
+    let shape = input.choice_as("falloff", FALLOFFS)?;
+    if shape.is_empty() {
+        input.not_applicable(&["falloffRadius"]);
+    } else {
+        args["falloff"] = json!({ "shape": shape, "radius": input.expression("falloffRadius")? });
+    }
     Ok(PanelRequest::feature(KIND_CV_SCULPT, args))
 }
 
@@ -128,19 +154,41 @@ pub(super) fn deform_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
 
 /// A sculpt that moves several vertices shows nothing, and the edit then refuses it.
 pub(super) fn hydrate_sculpt(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::CvSculpt { offsets, .. }) = operation(def) else {
+    let Some(SurfacingOperation::CvSculpt {
+        offsets, falloff, ..
+    }) = operation(def)
+    else {
         return InitialPanelValues::new();
     };
     let [moved] = offsets.as_slice() else {
         return InitialPanelValues::new();
     };
+    let mut shown = shown_offset(moved);
+    shown.insert("surfaces".into(), shown_surfaces(def));
+    shown.extend(falloff.map(shown_reach).into_iter().flatten());
+    shown
+}
+
+fn shown_offset(moved: &CvSculptOffset) -> InitialPanelValues {
+    let [along_u, along_v, along_normal] = moved.delta_uvn;
     panel_map([
-        ("surfaces", shown_surfaces(def)),
         ("u", number(moved.u_index as f64)),
         ("v", number(moved.v_index as f64)),
-        ("deltaU", expr_val(moved.delta_uvn[0], "cm")),
-        ("deltaV", expr_val(moved.delta_uvn[1], "cm")),
-        ("deltaN", expr_val(moved.delta_uvn[2], "cm")),
+        ("deltaU", expr_val(along_u, "cm")),
+        ("deltaV", expr_val(along_v, "cm")),
+        ("deltaN", expr_val(along_normal, "cm")),
+    ])
+}
+
+fn shown_reach(reach: CvSculptReach) -> InitialPanelValues {
+    let shape = match reach.shape {
+        ProportionalFalloff::Linear => "linear",
+        ProportionalFalloff::Smooth => "smooth",
+        ProportionalFalloff::Bell => "bell",
+    };
+    panel_map([
+        ("falloff", shown_choice(FALLOFFS, shape)),
+        ("falloffRadius", expr_val(reach.radius, "cm")),
     ])
 }
 

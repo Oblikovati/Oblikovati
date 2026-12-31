@@ -38,6 +38,7 @@ impl AttachRecipe {
         Ok(SurfacingOperation::CvSculpt {
             base_surface: attach_patches(first, second, self)?,
             offsets: Vec::new(),
+            falloff: None,
         })
     }
 }
