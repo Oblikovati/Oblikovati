@@ -9,6 +9,9 @@ mod angle_comb;
 mod angular;
 #[cfg(test)]
 mod angular_tests;
+mod arc_length;
+#[cfg(test)]
+mod arc_length_tests;
 mod cache;
 #[cfg(test)]
 mod cache_tests;
@@ -68,6 +71,8 @@ pub(crate) enum LocatorKind {
     CurveContinuity,
     /// The angle between two surfaces along a shared edge.
     AngularDeviation,
+    /// The length of a curve and the length to a marker on it.
+    ArcLength,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.

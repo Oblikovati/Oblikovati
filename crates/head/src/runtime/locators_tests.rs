@@ -136,6 +136,32 @@ fn a_check_without_persistence_goes_with_its_tool() {
     }
 }
 
+/// A drag of the marker is one step, and it does not measure a second curve.
+#[test]
+fn the_marker_of_an_arc_length_follows_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    rt.start_command("Inspect.MeasureArcLength").unwrap();
+    let place = [0.3, 0.0, 0.0];
+    click(&mut rt, place);
+    let before = steps(&mut rt);
+    let [from, to] = [place, [0.7, 0.0, 0.0]].map(|at| rt.badge_pixel(at).unwrap());
+    let partial = |rt: &Runtime| {
+        let label = labels(rt).remove(0);
+        let number = label.strip_prefix("Partial Length: ").unwrap();
+        number.trim_end_matches(" mm").parse::<f64>().unwrap()
+    };
+    assert!(rt.try_route_locator_click(from));
+    rt.drag_locator_marker(to);
+    let held = partial(&rt);
+    assert!((held - 7.0).abs() < 0.2, "{held} mm while the user drags");
+    assert_eq!(steps(&mut rt), before);
+    rt.release_locator_marker();
+    frame(&mut rt);
+    assert_eq!(partial(&rt), held);
+    assert_eq!((steps(&mut rt), kept(&rt)), (before + 1, 1));
+}
+
 #[test]
 fn unpick_forgets_the_edge_and_next_keeps_it() {
     let _lease = crate::test_context::acquire();

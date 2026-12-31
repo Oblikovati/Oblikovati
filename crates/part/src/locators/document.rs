@@ -210,7 +210,7 @@ impl PartDocument {
         Ok(())
     }
 
-    fn locator_mut(&mut self, id: u64) -> Result<&mut Locator, DomainError> {
+    pub(super) fn locator_mut(&mut self, id: u64) -> Result<&mut Locator, DomainError> {
         let mut locators = self.extras.locators.iter_mut();
         let found = locators.find(|locator| locator.id == id);
         found.ok_or_else(|| refused(format!("locator {id}"), "a locator of this part"))

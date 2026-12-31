@@ -190,6 +190,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.SurfaceContinuity", "Surface Continuity"),
     ("Inspect.CurveContinuity", "Curve Continuity"),
     ("Inspect.AngularDeviation", "Angular Deviation"),
+    ("Inspect.MeasureArcLength", "Measure Arc Length"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("View.Flip", "View Flip"),

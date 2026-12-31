@@ -29,7 +29,7 @@ pub(super) const COMB: &str = "Comb";
 impl LocatorKind {
     /// A label has the name of its value, because the locator can have more than one.
     pub(super) fn has_named_values(self) -> bool {
-        self.has_range() || self.is_continuity()
+        self.has_range() || self.is_continuity() || self == Self::ArcLength
     }
 
     /// The locator checks its result against tolerances.

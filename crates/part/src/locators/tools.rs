@@ -10,6 +10,8 @@ pub(crate) enum LocatorSlot {
     Place,
     /// A place on an edge.
     OnCurve,
+    /// A place on an edge, as a part of its length.
+    AlongCurve,
     /// A round edge.
     Circle,
     /// An edge or a face as a whole.
@@ -31,7 +33,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 15] = [
+const TOOLS: [LocatorTool; 16] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -41,6 +43,13 @@ const TOOLS: [LocatorTool; 15] = [
             (LocatorSlot::Place, "Select the first point"),
             (LocatorSlot::Place, "Select the second point"),
         ],
+    },
+    LocatorTool {
+        kind: LocatorKind::ArcLength,
+        command: "Inspect.MeasureArcLength",
+        name: "Arc Length",
+        panel: None,
+        slots: &[(LocatorSlot::AlongCurve, "Select a curve")],
     },
     LocatorTool {
         kind: LocatorKind::Radius,

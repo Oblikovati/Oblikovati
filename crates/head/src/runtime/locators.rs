@@ -8,12 +8,15 @@
 mod drawing;
 #[path = "locator_move.rs"]
 mod label_move;
+#[path = "locator_marker.rs"]
+mod marker;
 #[path = "locator_rows.rs"]
 mod rows;
 
 use super::DesktopRuntime;
 use drawing::DrawnLocator;
 use label_move::LabelDrag;
+use marker::MarkerDrag;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_workspace::DocumentFiles;
@@ -51,6 +54,7 @@ pub(super) struct Locators {
     tool: Option<LocatorTool>,
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
+    marker: Option<MarkerDrag>,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
 }
@@ -107,6 +111,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.running_locator_tool().is_none() {
             return self.press_locator_label(position);
+        }
+        if self.press_locator_marker(position) {
+            return true;
         }
         // A click after a finished locator keeps it and starts the next one.
         let kept = self.keep_finished_locator();

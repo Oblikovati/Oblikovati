@@ -55,6 +55,8 @@ pub(crate) struct LocatorReading {
     pub(crate) lines: Vec<Vec<Vec3>>,
     /// The places that the locator found or follows.
     pub(crate) marks: Vec<Vec3>,
+    /// The place that the user can move along the measured curve.
+    pub(crate) marker: Option<Vec3>,
     /// The two places of the smallest and of the largest value.
     pub(crate) spans: Vec<(&'static str, [Vec3; 2])>,
     /// The largest possible error in cm of the smallest and the largest value.
@@ -105,6 +107,7 @@ impl EvaluatedPart {
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
             LocatorKind::AngularDeviation => self.angular_reading(locator),
+            LocatorKind::ArcLength => self.arc_length_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }

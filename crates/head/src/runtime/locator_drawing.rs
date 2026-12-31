@@ -34,6 +34,8 @@ pub(super) struct DrawnLocator {
     pub(super) is_note: bool,
     lines: Vec<Vec<[f64; 3]>>,
     marks: Vec<[f64; 3]>,
+    /// The place that the user can move along its curve.
+    pub(super) marker: Option<[f64; 3]>,
     check: (Vec<Station>, Vec<EdgeResult>),
 }
 
@@ -49,6 +51,10 @@ impl DrawnLocator {
         before.filter(|label| label.2 == place).count() as i32
     }
 
+    fn with_marker(self, marker: Option<[f64; 3]>) -> Self {
+        Self { marker, ..self }
+    }
+
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
@@ -61,6 +67,7 @@ impl DrawnLocator {
             labels,
             lines,
             marks,
+            marker: None,
             check,
         }
     }
@@ -94,7 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let evaluated = evaluated.map_err(|it| it.to_string())?;
         let front = self.workspace.active_document().and_then(|it| it.as_part());
         let part = front.ok_or("expected an open part")?.document();
-        let mut shown = evaluated.shown_locators(part);
+        let mut shown = evaluated.shown_locators_with(part, self.held_marker());
         if let Some(it) = self.running_locator_tool().filter(|it| it.is_finished) {
             let new =
                 evaluated.preview_locator(part, &it.command, &it.anchors, &it.options, it.view);
@@ -104,7 +111,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
             let shapes = (it.lines, it.marks);
             let check = (it.stations, it.edges);
-            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
+            let drawn = DrawnLocator::new(row, (it.labels, it.is_note), shapes, check);
+            drawn.with_marker(it.marker)
         });
         Ok(drawn.collect())
     }
