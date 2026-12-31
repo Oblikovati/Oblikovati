@@ -116,7 +116,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the control point positions and the U and V directions of all four surfaces are unchanged|\
     the copies are listed in a group of the surface array|\
     the copies are listed in one group of the path array|\
-    the copy is unchanged|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
     the curve has four CVs|\
@@ -140,11 +139,9 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the document contains the three surfaces and no group node|\
     the document option for rational primitives is off|\
     the document option for rational primitives is on|\
-    the duplicate is still an instance of the source|\
     the edge remains 1 mm from the plane|\
     the ellipse has keypoints at its centre, start and end|\
-    the ellipse reports half axes 50 mm and 30 mm and the same centre and plane|\
-    the expanded surface is unchanged\
+    the ellipse reports half axes 50 mm and 30 mm and the same centre and plane\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -200,7 +197,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
-    the instance shows the same change|\
     the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
