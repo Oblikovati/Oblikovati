@@ -5,7 +5,7 @@
 use super::shared_asserts::distance;
 use crate::{wait::wait_for, world::BddWorld};
 pub(crate) use oblikovati_bdd_core::steps::sketch::trace::{
-    SAME_CM, Shape, before, keep, note_start, shapes, start, trace,
+    SAME_CM, Shape, Trace, before, keep, note_start, shapes, start, trace,
 };
 use std::time::Duration;
 
@@ -262,7 +262,8 @@ pub(super) fn is_reverted(world: &BddWorld) {
 }
 
 /// The last Redo brought back all that Undo took away. When Undo itself brings geometry back, the
-/// sketch has more geometry than before.
+/// sketch has more geometry than before. A shared step of another area can press Ctrl+Y and not note
+/// it. Then the last noted Undo tells the geometry that must be there again.
 ///
 /// # Example
 /// `trace::came_back(world)`
@@ -271,16 +272,23 @@ pub(super) fn came_back(world: &BddWorld) {
         return is_changed(world);
     }
     let before = before(world);
-    let redone = trace(world).redone;
-    settles(world, "the geometry again", &before, |now| match &redone {
-        Some(redone) => is_equal(now, redone) && !is_equal(now, &before),
-        None => now.len() > before.len(),
+    let noted = trace(world);
+    settles(world, "the geometry again", &before, |now| {
+        is_redone(&noted, &before, now)
     });
+}
+
+fn is_redone(noted: &Trace, before: &[Shape], now: &[Shape]) -> bool {
+    match (&noted.redone, noted.undone.last()) {
+        (Some(redone), _) => is_equal(now, redone) && !is_equal(now, before),
+        (None, Some(undone)) => is_equal(now, undone),
+        (None, None) => now.len() > before.len(),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Shape, has_all, is_equal};
+    use super::{Shape, Trace, has_all, is_equal, is_redone};
 
     fn circle(x: f64) -> Shape {
         Shape {
@@ -295,6 +303,29 @@ mod tests {
     fn two_equal_shapes_need_two_partners() {
         assert!(has_all(&[circle(0.0), circle(1.0)], &[circle(1.0)]));
         assert!(!has_all(&[circle(0.0)], &[circle(0.0), circle(0.0)]));
+    }
+
+    /// arc-tangent-09 (#4430): the Ctrl+Y step of another area does not note the state.
+    #[test]
+    fn a_redo_without_a_note_brings_back_the_last_undone_state() {
+        let undone = [circle(5.0)];
+        let noted = Trace {
+            before: Some(undone.to_vec()),
+            undone: vec![undone.to_vec()],
+            ..Trace::default()
+        };
+        assert!(is_redone(&noted, &undone, &undone));
+        assert!(!is_redone(&noted, &undone, &[circle(4.0)]));
+    }
+
+    #[test]
+    fn a_noted_redo_changes_the_geometry() {
+        let noted = Trace {
+            redone: Some(vec![circle(5.0)]),
+            ..Trace::default()
+        };
+        assert!(is_redone(&noted, &[circle(4.0)], &[circle(5.0)]));
+        assert!(!is_redone(&noted, &[circle(5.0)], &[circle(5.0)]));
     }
 
     #[test]

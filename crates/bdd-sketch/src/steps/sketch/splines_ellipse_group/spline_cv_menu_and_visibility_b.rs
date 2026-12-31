@@ -39,8 +39,8 @@ fn geom_props_defaults(world: &mut BddWorld) {
 #[then("Scale is unchecked with its 1.00 field disabled")]
 fn geom_props_scale_unchecked(world: &mut BddWorld) {
     expect::widget_checked(world, &["Scale"], false);
-    expect::field_value(world, "Scale", "1.00");
-    expect::field_enabled(world, "Scale", false);
+    expect::field_value(world, "Scale value", "1.00");
+    expect::field_enabled(world, "Scale value", false);
 }
 
 #[then("Apply is disabled while OK and Cancel are enabled")]

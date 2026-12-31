@@ -60,7 +60,7 @@ pub struct GuiCurveFormatWindow {
     pub style: GuiSketchLineStyle,
     pub varies: GuiStyleVaries,
     pub shows_formats: bool,
-    /// The types that the user loaded in this session.
+    /// The types that the user loaded in this session, and those of the sketch.
     pub loaded: Vec<GuiLineTypeRow>,
     /// The name of the definition file.
     pub file: String,

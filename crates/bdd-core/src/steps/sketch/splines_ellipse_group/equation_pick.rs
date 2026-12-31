@@ -53,10 +53,8 @@ pub fn end(world: &BddWorld) -> Target {
 /// # Example
 /// `equation_pick::has_selection_color(world, true)`
 pub fn has_selection_color(world: &mut BddWorld, chosen: bool) {
-    // The curve below the pointer has the same color as a selected curve.
-    if !chosen {
-        pick::hover(world, Target::Empty);
-    }
+    // A curve below the pointer is green, also when it is selected.
+    pick::hover(world, Target::Empty);
     let areas = covered_areas(world);
     let places = PARTS.map(|part| part_of(world, part)).into_iter();
     let free = places.filter(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
@@ -76,6 +74,7 @@ pub fn has_selection_color(world: &mut BddWorld, chosen: bool) {
 /// `equation_pick::dashes_are_selected(world)`
 pub fn dashes_are_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    pick::hover(world, Target::Empty);
     let selected = PARTS.iter().any(|part| {
         let at = pick::pixel_at(world, part_of(world, *part));
         pick::pixel_is_selected(world, at)
