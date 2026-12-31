@@ -77,7 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.frame.spatial_tools.face_curve_fits.clone_from(&fits);
         let curve = self.previewed_face_curve();
-        let shown = (!fits.is_empty()).then(|| FaceCurvePreview { fits, curve });
+        let shown = (!fits.is_empty()).then_some(FaceCurvePreview { fits, curve });
         let shown = shown.map(|it| Arc::new(it) as Arc<dyn SketchOverlaySampler>);
         self.frame.sketch_preview.show(shown);
     }
