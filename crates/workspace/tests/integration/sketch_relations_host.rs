@@ -235,3 +235,24 @@ fn symmetric_refuses_two_fixed_points_with_a_free_axis() {
     assert!(refused.contains("reference or fixed geometry"), "{refused}");
     assert_eq!(s.bench.entities(), before);
 }
+
+/// Two fixed level lines are parallel already. The relation says nothing, thus the tool tells the
+/// user to select other geometry.
+#[test]
+fn a_tool_refuses_a_relation_that_fixed_geometry_satisfies() {
+    let mut s = Shapes::new();
+    let level = [[0.0, -1.0], [0.0, -1.2]].map(|[x, y]| {
+        let ends = json!({"points": [[x, y], [x + 0.4, y]]});
+        s.bench.add("line", ends)
+    });
+    for y in [-1.0, -1.2] {
+        for x in [0.0, 0.4] {
+            let end = s.bench.workspace.sketch_entities_near([x, y], 1.0e-3)[0].0;
+            s.constrain("fix", &[end]).expect("fix");
+        }
+    }
+    let before = s.bench.entities();
+    let refused = s.bench.apply("GCPARALLEL", &level).unwrap_err();
+    assert!(refused.contains("reference or fixed geometry"), "{refused}");
+    assert_eq!(s.bench.entities(), before);
+}

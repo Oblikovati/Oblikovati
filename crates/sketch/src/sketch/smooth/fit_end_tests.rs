@@ -123,3 +123,39 @@ fn the_free_spline_stays_near_its_drawn_shape() {
         );
     }
 }
+
+/// The two splines with a Fix relation on each of their points.
+fn fixed_splines(mut sketch: Sketch2D) -> Sketch2D {
+    let points = sketch.points().to_vec();
+    // The last point of A is coincident with the first point of B, thus one Fix holds both.
+    let free = points.iter().filter(|point| point.id != SketchEntityId(21));
+    for (id, point) in (30..).map(SketchConstraintId).zip(free) {
+        let (point, position) = (point.id, point.position);
+        let hold = PlanarConstraint::Fix { point, position };
+        sketch.add_constraint(id, hold).unwrap();
+    }
+    sketch
+}
+
+/// Smooth-11: the join is smooth, thus fixed fit points leave a place for the relation.
+#[test]
+fn a_smooth_join_of_fixed_splines_is_not_over_constrained() {
+    let parameters = ParameterCollection::new(UnitsOfMeasure::default());
+    let curves = [10, 20].map(SketchEntityId);
+    let options = SolveOptions::default();
+    let solve =
+        |sketch: &Sketch2D| sketch.solve_preserving_smooth(&parameters, &[], curves, options);
+    let redundant = |sketch: &Sketch2D| {
+        let structure = sketch.analyze(&parameters, options.rank_tolerance);
+        structure.unwrap().redundant_equations
+    };
+    let smooth = solve(&arch_and_free_spline()).unwrap();
+    let fixed = fixed_splines(smooth.expect("a smooth join"));
+    assert_eq!(redundant(&fixed), 0);
+    let solved = solve(&fixed).unwrap().expect("the same smooth join");
+    assert_eq!(solved.points(), fixed.points());
+    // A corner between fixed splines stays a conflict.
+    let corner = fixed_splines(arch_and_free_spline());
+    assert_eq!(redundant(&corner), 2);
+    assert!(solve(&corner).unwrap().is_none());
+}

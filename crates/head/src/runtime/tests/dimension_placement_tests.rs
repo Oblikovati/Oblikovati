@@ -154,6 +154,42 @@ fn a_refused_size_keeps_the_prompt_of_the_tool() {
     assert_eq!(sizes(&mut rt), 0, "a refused size is not an undo step");
 }
 
+/// Slot-arc-22: no triangle has these sides, thus the warning window comes and the size stays.
+#[test]
+fn a_size_without_a_solution_is_refused() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let mut corner = |at: [f64; 2]| {
+        let point = json!({"sketchIndex": 0, "kind": "point", "points": [at]});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, point)["entityId"].clone()
+    };
+    let corners = [[0.0, 0.0], [3.0, 0.0], [1.5, 1.0]].map(&mut corner);
+    for (ends, size) in [([1, 2], "20 mm"), ([2, 0], "20 mm"), ([0, 1], "30 mm")] {
+        let ends = ends.map(|index: usize| corners[index].clone());
+        let side = json!({"sketchIndex": 0, "kind": "distance", "entities": ends,
+            "expression": size});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, side);
+    }
+    frame(&mut rt);
+    let mut resize = |size: &str| {
+        let label = rt.newest_dimension().expect("dimension");
+        let value = GuiDimensionValue {
+            sketch: label.sketch,
+            constraint: label.constraint,
+            expression: size.into(),
+        };
+        let refused = rt.edit_dimension_value(&value).err();
+        (
+            refused,
+            rt.newest_dimension().expect("dimension").expression.clone(),
+        )
+    };
+    let (refused, kept) = resize("50 mm");
+    assert!(refused.is_some_and(|cause| cause.contains("= 50 mm: ")));
+    assert_eq!(kept, "30 mm");
+    assert_eq!(resize("35 mm"), (None, "35 mm".to_owned()));
+}
+
 /// Ellipse-13 and 15: the place of the text chooses the radius, and the value editor opens.
 #[test]
 fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
