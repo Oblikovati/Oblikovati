@@ -6,13 +6,16 @@ use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The names in the index of the body, shared with it.
+pub(super) type LiveNames = std::sync::Arc<Vec<Vec<u8>>>;
+
 /// Immutable shared payload of a validated blend/derived body (#4260).
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct BlendNamedData {
     pub(super) resolution: Option<PrismResolution>,
     pub(super) achieved_tolerance: Option<PrismAchievedTolerance>,
-    pub(super) live: Vec<Vec<u8>>,
+    pub(super) live: LiveNames,
     pub(super) deleted: Vec<Vec<u8>>,
     pub(super) splits: SplitTopologyNames,
     pub(super) active_body: Vec<u8>,
@@ -69,7 +72,7 @@ pub(crate) use mirror::MirrorTopologySpec;
 impl BlendNamedTopology {
     pub(super) fn from_derived_bindings(
         resolution: Option<PrismResolution>,
-        live: Vec<Vec<u8>>,
+        live: LiveNames,
         deleted: Vec<Vec<u8>>,
         bindings: ExactReferenceBindings<Shape>,
         active_body: Vec<u8>,
@@ -398,24 +401,18 @@ fn direct_name(
     history_index::HistoryIndex::build(history)?.direct_name(output, kind, document, feature)
 }
 
-fn verify_round_trip(
-    bindings: &ExactReferenceBindings<Shape>,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    expected: &[(Vec<u8>, Shape)],
-) -> Result<(), String> {
-    for (key, shape) in expected {
-        let kind = ReferenceEnvelope::decode(key)
-            .map_err(|cause| cause.to_string())?
-            .kind;
-        if !bindings.bind(history, document, key, kind)?.is_same(shape) {
-            return Err(format!(
-                "blend name {}: expected exact entity round trip",
-                super::diagnostics::format_shape_label(None, key, shape)
-            ));
-        }
-    }
-    Ok(())
+/// Store the names, and check that each one gives its entity again. The live names are the stored
+/// ones, because a copy for a mesh has millions of texts (#4405).
+fn verified_bindings(
+    (history, document): (&DocumentEditHistory, DocumentGuid),
+    scope: EvaluationScope,
+    entries: Vec<(Vec<u8>, Shape)>,
+) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+    let owner = (scope, history);
+    let bindings =
+        ExactReferenceBindings::from_verified_entries(document, owner, entries, Shape::is_same)?;
+    let live = bindings.shared_keys(history, document)?;
+    Ok((bindings, live))
 }
 
 #[cfg(test)]

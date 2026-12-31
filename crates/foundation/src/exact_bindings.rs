@@ -2,10 +2,9 @@
 //! Generation-checked exact reference bindings for one document evaluation.
 
 use crate::{
-    DocumentGuid, EvaluationScope, HasEvaluationScope, ReferenceEnvelope, ReferenceScheme,
-    SemanticReferenceName, identity::check_topology_name,
+    DocumentGuid, EvaluationScope, HasEvaluationScope, ReferenceEnvelope,
+    exact_names::{ExactNameTable, decode_envelope},
 };
-use std::collections::{BTreeMap, btree_map::Entry};
 use std::sync::Arc;
 
 /// An immutable exact-name index for one document evaluation. It owns no geometry recovery policy.
@@ -13,18 +12,14 @@ use std::sync::Arc;
 pub struct ExactReferenceBindings<Entity> {
     document: DocumentGuid,
     scope: EvaluationScope,
-    entries: Arc<NameIndex<Entity>>,
+    entries: Arc<NamedEntities<Entity>>,
 }
 
-/// An entity with the depth of the parent chain of its name. The depth is absent when the name can
-/// not be a parent: another scheme, or not a topology kind.
-#[derive(Clone)]
-struct Admitted<Entity> {
-    entity: Entity,
-    depth: Option<usize>,
+/// The names, and the entity of each name at the same place.
+struct NamedEntities<Entity> {
+    names: ExactNameTable,
+    entities: Vec<Entity>,
 }
-
-type NameIndex<Entity> = BTreeMap<Vec<u8>, Admitted<Entity>>;
 
 impl<Entity> ExactReferenceBindings<Entity> {
     /// Copy an index while retaining its current generation and document guard.
@@ -74,17 +69,62 @@ impl<Entity> ExactReferenceBindings<Entity> {
         scope: EvaluationScope,
         entries: impl IntoIterator<Item = (Vec<u8>, Entity)>,
     ) -> Result<Self, String> {
-        require_live_scope(&scope)?;
-        let mut indexed = BTreeMap::new();
-        for (encoded, entity) in entries {
-            insert_exact_entry(&mut indexed, document, &encoded, entity)?;
+        let (names, entities) = entries.into_iter().unzip();
+        Self::index(document, scope, names, entities).map(|(bindings, _)| bindings)
+    }
+
+    /// Admit names and entities as [`Self::from_entries`], then resolve each name in the finished
+    /// index and compare its entity with the given one. Example:
+    /// `ExactReferenceBindings::from_verified_entries(doc, (scope, &history), entries, Shape::is_same)?`.
+    pub fn from_verified_entries<H: HasEvaluationScope + ?Sized>(
+        document: DocumentGuid,
+        (scope, history): (EvaluationScope, &H),
+        entries: Vec<(Vec<u8>, Entity)>,
+        is_same: impl Fn(&Entity, &Entity) -> bool,
+    ) -> Result<Self, String>
+    where
+        Entity: Clone,
+    {
+        let (names, given): (Vec<_>, Vec<Entity>) = entries.into_iter().unzip();
+        let (bindings, places) = Self::index(document, scope, names, given.clone())?;
+        bindings.require_owner(history, document)?;
+        bindings.require_round_trip(&places, &given, is_same)?;
+        Ok(bindings)
+    }
+
+    fn require_round_trip(
+        &self,
+        places: &[usize],
+        given: &[Entity],
+        is_same: impl Fn(&Entity, &Entity) -> bool,
+    ) -> Result<(), String> {
+        let NamedEntities { names, entities } = &*self.entries;
+        let is_lost = |(place, entity): &(&usize, &Entity)| {
+            !names.resolves_to_itself(**place) || !is_same(&entities[**place], entity)
+        };
+        match places.iter().zip(given).find(is_lost) {
+            Some((place, _)) => Err(lost_reference(&names.names()[*place])),
+            None => Ok(()),
         }
+    }
+
+    fn index(
+        document: DocumentGuid,
+        scope: EvaluationScope,
+        names: Vec<Vec<u8>>,
+        entities: Vec<Entity>,
+    ) -> Result<(Self, Vec<usize>), String> {
         require_live_scope(&scope)?;
-        Ok(Self {
+        let (names, places) = ExactNameTable::build(document, names)?;
+        let entities = placed(entities, &places);
+        require_live_scope(&scope)?;
+        let entries = Arc::new(NamedEntities { names, entities });
+        let bindings = Self {
             document,
             scope,
-            entries: Arc::new(indexed),
-        })
+            entries,
+        };
+        Ok((bindings, places))
     }
 
     /// Resolve only within the current owning history and requested kind.
@@ -97,9 +137,9 @@ impl<Entity> ExactReferenceBindings<Entity> {
     ) -> Result<&'a Entity, String> {
         self.require_owner(history, document)?;
         // Admission checked each stored name, so an exact match needs no second full decode (#4410).
-        if let Some(found) = self.entries.get(encoded) {
+        if let Some(place) = self.entries.names.place(encoded) {
             require_kind(&decode_envelope(encoded)?, expected_kind)?;
-            return Ok(&found.entity);
+            return Ok(&self.entries.entities[place]);
         }
         self.bind_canonical(document, encoded, expected_kind)
     }
@@ -110,14 +150,16 @@ impl<Entity> ExactReferenceBindings<Entity> {
         encoded: &[u8],
         expected_kind: u32,
     ) -> Result<&Entity, String> {
-        let (envelope, _) = decoded_binding_key(encoded, document, &self.entries)?;
+        let names = &self.entries.names;
+        names.checked_depth(document, encoded)?;
+        let envelope = decode_envelope(encoded)?;
         require_kind(&envelope, expected_kind)?;
         let canonical = envelope
             .encode_current()
             .map_err(|cause| cause.to_string())?;
-        self.entries
-            .get(&canonical)
-            .map(|found| &found.entity)
+        let place = names.place(&canonical);
+        place
+            .map(|place| &self.entries.entities[place])
             .ok_or_else(|| missing_reference(&envelope))
     }
 
@@ -128,7 +170,18 @@ impl<Entity> ExactReferenceBindings<Entity> {
         document: DocumentGuid,
     ) -> Result<impl Iterator<Item = &'a [u8]>, String> {
         self.require_owner(history, document)?;
-        Ok(self.entries.keys().map(Vec::as_slice))
+        Ok(self.entries.names.names().iter().map(Vec::as_slice))
+    }
+
+    /// The names of [`Self::encoded_keys`] for an owner that keeps them, without a copy.
+    /// Example: `let live = bindings.shared_keys(&history, document)?;`.
+    pub fn shared_keys<H: HasEvaluationScope + ?Sized>(
+        &self,
+        history: &H,
+        document: DocumentGuid,
+    ) -> Result<Arc<Vec<Vec<u8>>>, String> {
+        self.require_owner(history, document)?;
+        Ok(Arc::clone(self.entries.names.names()))
     }
 
     fn require_owner<H: HasEvaluationScope + ?Sized>(
@@ -162,8 +215,13 @@ fn require_live_scope(scope: &EvaluationScope) -> Result<(), String> {
     Ok(())
 }
 
-fn decode_envelope(encoded: &[u8]) -> Result<ReferenceEnvelope<'_>, String> {
-    ReferenceEnvelope::decode(encoded).map_err(|cause| cause.to_string())
+/// Put each entity at its place. `places` has each index of `entities` one time.
+fn placed<Entity>(entities: Vec<Entity>, places: &[usize]) -> Vec<Entity> {
+    let mut slots: Vec<Option<Entity>> = entities.iter().map(|_| None).collect();
+    for (place, entity) in places.iter().zip(entities) {
+        slots[*place] = Some(entity);
+    }
+    slots.into_iter().flatten().collect()
 }
 
 fn require_kind(envelope: &ReferenceEnvelope<'_>, expected: u32) -> Result<(), String> {
@@ -176,87 +234,8 @@ fn require_kind(envelope: &ReferenceEnvelope<'_>, expected: u32) -> Result<(), S
     Ok(())
 }
 
-/// The checked envelope of a name and the depth of its parent chain. Each name in `admitted` is in
-/// `document` and passed this check, so it is not checked again as a parent (#4410).
-fn decoded_binding_key<'a, Entity>(
-    encoded: &'a [u8],
-    document: DocumentGuid,
-    admitted: &NameIndex<Entity>,
-) -> Result<(ReferenceEnvelope<'a>, Option<usize>), String> {
-    let envelope = decode_envelope(encoded)?;
-    validate_reference_kind(envelope.kind)?;
-    let actual = resolve_scheme_document(&envelope, encoded, document, admitted)?;
-    if let Some((actual, _)) = actual
-        && actual != document
-    {
-        return Err(format!("reference document {actual}: expected {document}"));
-    }
-    let depth = actual.filter(|_| matches!(envelope.kind, 1..=4));
-    Ok((envelope, depth.map(|(_, depth)| depth)))
-}
-
-fn validate_reference_kind(kind: u32) -> Result<(), String> {
-    if !matches!(kind, 1..=4 | 10 | 11 | 20 | 21) {
-        return Err(format!(
-            "reference kind {kind}: expected face/edge/vertex/body (1..4), feature (10), parameter (11), document (20), or external (21)"
-        ));
-    }
-    Ok(())
-}
-
-fn resolve_scheme_document<Entity>(
-    envelope: &ReferenceEnvelope<'_>,
-    encoded: &[u8],
-    document: DocumentGuid,
-    admitted: &NameIndex<Entity>,
-) -> Result<Option<(DocumentGuid, usize)>, String> {
-    match envelope.scheme {
-        ReferenceScheme::Semantic => {
-            Ok(Some((SemanticReferenceName::decode_document(encoded)?, 0)))
-        }
-        ReferenceScheme::Derived => {
-            Ok(Some(resolve_derived_document(encoded, document, admitted)?))
-        }
-        ReferenceScheme::Legacy | ReferenceScheme::Current => Ok(None),
-    }
-}
-
-fn resolve_derived_document<Entity>(
-    encoded: &[u8],
-    document: DocumentGuid,
-    admitted: &NameIndex<Entity>,
-) -> Result<(DocumentGuid, usize), String> {
-    let known = |name: &[u8]| {
-        admitted
-            .get(name)
-            .and_then(|found| found.depth)
-            .map(|depth| (document, depth))
-    };
-    check_topology_name(encoded, &known)
-}
-
-fn insert_exact_entry<Entity>(
-    entries: &mut NameIndex<Entity>,
-    document: DocumentGuid,
-    encoded: &[u8],
-    entity: Entity,
-) -> Result<(), String> {
-    let (envelope, depth) = decoded_binding_key(encoded, document, entries)?;
-    let canonical = envelope
-        .encode_current()
-        .map_err(|cause| cause.to_string())?;
-    let Entry::Vacant(slot) = entries.entry(canonical) else {
-        return Err(duplicate_reference(&envelope));
-    };
-    slot.insert(Admitted { entity, depth });
-    Ok(())
-}
-
-fn duplicate_reference(envelope: &ReferenceEnvelope<'_>) -> String {
-    format!(
-        "reference context {}, kind {}, payload {:?}: expected one entity per exact name",
-        envelope.context, envelope.kind, envelope.payload
-    )
+fn lost_reference(name: &[u8]) -> String {
+    format!("reference name {name:02x?}: expected exact entity round trip")
 }
 
 fn missing_reference(envelope: &ReferenceEnvelope<'_>) -> String {
