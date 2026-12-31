@@ -167,7 +167,10 @@ fn the_panel_shows_only_the_size_of_the_construction() {
         [false, false, false, true]
     );
     let chord = ("constructionType", chosen("Arc (Chord)"));
-    assert_eq!(shown(&[chord.clone()]), [false, true, false, false]);
+    assert_eq!(
+        shown(std::slice::from_ref(&chord)),
+        [false, true, false, false]
+    );
     assert_eq!(
         shown(&[chord, ("sectionMode", chosen("Chordal"))]),
         [true, false, false, false]
