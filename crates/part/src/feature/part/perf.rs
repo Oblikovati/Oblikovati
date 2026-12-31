@@ -210,7 +210,18 @@ fn single_curve(operation: &SurfacingOperation) -> Option<&crate::surfacing::Nur
 }
 
 fn patch_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
-    single_patch_cv_count(operation).or_else(|| pair_or_mesh_cv_count(operation))
+    single_patch_cv_count(operation)
+        .or_else(|| copied_cv_count(operation))
+        .or_else(|| pair_or_mesh_cv_count(operation))
+}
+
+fn copied_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    let SurfacingOperation::PlacedCopy { body, .. } = operation else {
+        return None;
+    };
+    let surfaces = body.faces.iter();
+    let surfaces = surfaces.filter_map(|face| face.surface.bspline.as_ref());
+    Some(surfaces.map(|surface| surface.poles.len()).sum())
 }
 
 fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {

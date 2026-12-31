@@ -122,6 +122,8 @@ pub enum PartFeatureKind {
     ReverseSurfaceUv,
     SymmetryPlaneAlign,
     ZeroTransforms,
+    ObjectCopy,
+    ObjectMirror,
 }
 
 impl PartFeatureKind {
@@ -241,6 +243,8 @@ impl PartFeatureKind {
         Self::ReverseSurfaceUv,
         Self::SymmetryPlaneAlign,
         Self::ZeroTransforms,
+        Self::ObjectCopy,
+        Self::ObjectMirror,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

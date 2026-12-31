@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_clipboard.rs` (#4304).
 
-use super::edit_hierarchy::press_with_control;
+use super::edit_hierarchy::{copy_object, press_with_control};
 use crate::steps::advanced_surfacing::assertions::assert_no_bodies;
 use crate::steps::advanced_surfacing::audit::collections::{
     add_centred_patch, add_flat_patch, body_box, body_keys, create_collection, find_collection,
@@ -11,8 +11,8 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 };
 use crate::steps::advanced_surfacing::{
     geometry_probe::surface_at,
-    shared::{add_named_feature, click_ui_widget, list_model_features, start_named_tool},
-    tool_windows::{fill_tool, open_tool},
+    shared::{add_named_feature, click_ui_widget, list_model_features, send_key},
+    tool_windows::{fill_tool, open_tool, set_checked},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -53,16 +53,23 @@ fn paste_expecting(world: &mut BddWorld, count: usize) {
 #[given("the clipboard holds a curve and nothing is picked")]
 fn given_clipboard_holds_curve_nothing_picked(world: &mut BddWorld) {
     ensure_cv_curve(world, "BaseCurve");
+    copy_object(world, "BaseCurve");
+    send_key(world, "Escape");
+    let client = world.client().expect("wire client");
+    let picked = client.model().selection().expect("model.selection");
+    assert_eq!(picked.count, 0, "picked items after Escape");
 }
 
 #[when("I open the Edit menu")]
 fn when_open_edit_menu(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    // The ribbon has the clipboard command on this tab.
+    click_ui(world, "Tools");
 }
 
 #[then("Copy is disabled and the clipboard still holds the curve")]
 fn then_copy_disabled_clipboard_kept(world: &mut BddWorld) {
     expect::widget_enabled(world, &["Copy"], false);
+    paste_expecting(world, 2);
 }
 
 #[given("three picked surfaces")]
@@ -150,7 +157,11 @@ fn given_half_hood_pos_y(world: &mut BddWorld) {
 
 #[when("I duplicate-mirror it across the XZ plane")]
 fn when_duplicate_mirror_xz(world: &mut BddWorld) {
-    start_named_tool(world, DUPLICATE_MIRROR);
+    click_ui_widget(world, HALF);
+    open_tool(world, DUPLICATE_MIRROR);
+    expect::field_value(world, "Mirror Across", "XZ");
+    click_ui_widget(world, "OK");
+    expect::dialog_open(world, false);
 }
 
 #[then("a mirrored copy is created on the negative Y side")]
@@ -184,9 +195,11 @@ fn given_surface_normals_pos_y(world: &mut BddWorld) {
 
 #[when("I mirror-duplicate it across XZ with Keep Surface Normals on")]
 fn when_mirror_keep_normals(world: &mut BddWorld) {
+    click_ui_widget(world, HALF);
     open_tool(world, DUPLICATE_MIRROR);
-    click_ui_widget(world, "Keep Surface Normals");
+    set_checked(world, "Keep Surface Normals", true);
     click_ui_widget(world, "OK");
+    expect::dialog_open(world, false);
 }
 
 #[then("the copy's normals face -Y relative to the world, outward like the original")]

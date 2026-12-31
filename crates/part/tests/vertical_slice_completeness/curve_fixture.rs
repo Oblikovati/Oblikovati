@@ -90,6 +90,18 @@ impl PartFixture {
                 let args = json!({ "target": target, "operation": "reverseU" });
                 ("reverseSurfaceUv", args)
             }
+            PartFeatureKind::ObjectCopy | PartFeatureKind::ObjectMirror => {
+                let [c0, d0, c1, d1] = self.frame();
+                let sides = json!({ "c0": c0, "c1": c1, "d0": d0, "d1": d1 });
+                let source = json!({ "featureId": self.add_feature("square", sides) });
+                let is_copy = kind == PartFeatureKind::ObjectCopy;
+                let name = if is_copy {
+                    "duplicateObject"
+                } else {
+                    "duplicateMirror"
+                };
+                (name, json!({ "source": source }))
+            }
             PartFeatureKind::SymmetryPlaneAlign => {
                 let target = json!({ "referenceKey": self.top_face_hex() });
                 ("symmetryPlaneAlign", json!({ "target": target }))
@@ -227,6 +239,8 @@ impl PartFixture {
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::SymmetricFillet => json!({ "formFactor": "0.8" }),
             PartFeatureKind::ReverseSurfaceUv => json!({ "operation": "swapUv" }),
+            PartFeatureKind::ObjectCopy => json!({ "translation": ["2 cm", "0 cm", "0 cm"] }),
+            PartFeatureKind::ObjectMirror => json!({ "mirrorPlane": "yz" }),
             PartFeatureKind::SymmetryPlaneAlign => json!({ "tangentScale": "0.5" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),

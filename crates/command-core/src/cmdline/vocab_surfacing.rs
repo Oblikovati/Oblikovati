@@ -26,6 +26,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.Detach", "DETACH", &[], CommandCategory::Surface, CommandContext::Part, "Divide a curve or a surface at one parameter.", "DETACH (curve or surface)"),
     CommandSpec::new("Surface.Attach", "ATTACH", &[], CommandCategory::Surface, CommandContext::Part, "Join two curves or two surfaces into one.", "ATTACH (curve or surface) (curve or surface)"),
     CommandSpec::new("Surface.ReverseUv", "REVERSEUV", &[], CommandCategory::Surface, CommandContext::Part, "Reverse or exchange the U and V directions of a surface.", "REVERSEUV (surface)"),
+    CommandSpec::new("Edit.DuplicateObject", "DUPLICATEOBJECT", &["DUPO"], CommandCategory::Surface, CommandContext::Part, "Make copies or instances of surfaces and curves, each one moved more.", "DUPLICATEOBJECT (objects)"),
+    CommandSpec::new("Edit.DuplicateMirror", "DUPLICATEMIRROR", &["DUPM"], CommandCategory::Surface, CommandContext::Part, "Make mirrored copies of surfaces and curves.", "DUPLICATEMIRROR (objects)"),
     CommandSpec::new("Surface.GeometricOrientation", "GEOMETRICORIENTATION", &[], CommandCategory::Surface, CommandContext::Part, "Turn the normal of a surface toward the camera.", "GEOMETRICORIENTATION (surface)"),
     CommandSpec::new("Surface.ZeroTransforms", "ZEROTRANSFORMS", &[], CommandCategory::Surface, CommandContext::Part, "Make the present position of bodies their zero position.", "ZEROTRANSFORMS (bodies)"),
     CommandSpec::new("Surface.SymmetryPlaneAlign", "SYMMETRYPLANEALIGN", &[], CommandCategory::Surface, CommandContext::Part, "Make a surface continue in its image at a symmetry plane.", "SYMMETRYPLANEALIGN (surface)"),

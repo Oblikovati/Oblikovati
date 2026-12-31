@@ -218,6 +218,7 @@ impl PartFeatureDefinition {
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
             Self::NonParametricBase(_) => "non-parametric-base",
+            Self::Surfacing(copy) if copy.is_instance() => "instance",
             Self::Surfacing(_) => "surfacing",
             _ => return self.extra_body_kind(),
         })

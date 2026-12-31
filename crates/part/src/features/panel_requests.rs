@@ -3,7 +3,7 @@
 use super::{
     PartFeatureKind, PartFeatureSlice, body_name,
     linked_args::SizeLinks,
-    panel_input::PanelInput,
+    panel_input::{PanelInput, PanelRequest},
     sized_datum,
     spec::InitialPanelValues,
     spec_for,
@@ -128,14 +128,28 @@ impl PartFeatureSlice {
         let part = eval.evaluate(doc)?;
         let input = PanelInput::new(doc, &part, spec, values);
         let request = input.request(spec.panel_request)?;
-        let reply = match request.method {
-            METHOD_FEATURES_ADD => wire::add_feature(doc, eval, &request.body.to_string(), links)?,
-            method => sized_datum::create_from_panel(doc, eval, (method, &request.body), links)?,
-        };
-        require_healthy(doc, eval, &reply, spec.meta.command_id)?;
-        name_new_body(doc, eval, (&reply, spec.meta.command_id), values)?;
+        let command = spec.meta.command_id;
+        let reply = make_feature(doc, eval, (&request, command), links)?;
+        name_new_body(doc, eval, (&reply, command), values)?;
+        for other in &request.more {
+            make_feature(doc, eval, (other, command), links)?;
+        }
         Ok(reply)
     }
+}
+
+fn make_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (request, command): (&PanelRequest, &str),
+    links: SizeLinks,
+) -> Result<String, DomainError> {
+    let reply = match request.method {
+        METHOD_FEATURES_ADD => wire::add_feature(doc, eval, &request.body.to_string(), links)?,
+        method => sized_datum::create_from_panel(doc, eval, (method, &request.body), links)?,
+    };
+    require_healthy(doc, eval, &reply, command)?;
+    Ok(reply)
 }
 
 /// Hide the sketches on a face that the features after the first `known` ones use. Such a sketch

@@ -83,6 +83,9 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Geometric Orientation", "Surface.GeometricOrientation"),
         entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
         entry("Zero Transforms", "Surface.ZeroTransforms"),
+        entry("Duplicate Object", "Edit.DuplicateObject"),
+        entry("Duplicate Mirror", "Edit.DuplicateMirror"),
+        entry("Expand Instances", "Edit.ExpandInstances"),
     ]
 }
 

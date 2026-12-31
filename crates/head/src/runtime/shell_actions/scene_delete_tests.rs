@@ -9,7 +9,7 @@ use oblikovati_viewport::ViewportModifiers;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(in crate::runtime::shell_actions) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 fn surface(index: i64, faces: i64) -> BodyInfo {
     BodyInfo {
@@ -54,7 +54,7 @@ fn the_last_feature_goes_first_and_a_locked_layer_keeps_its_objects() {
     );
 }
 
-fn box_and_line() -> Runtime {
+pub(in crate::runtime::shell_actions) fn box_and_line() -> Runtime {
     let mut rt = runtime_over_box();
     let args = json!({"shape": "line", "points": [[0.0, -0.5, 0.0], [2.0, -0.5, 0.0]]});
     let line = json!({"kind": "keypointCurve", "args": args});
@@ -73,7 +73,7 @@ fn press_delete(rt: &mut Runtime) -> bool {
     }))
 }
 
-fn bodies(rt: &mut Runtime) -> usize {
+pub(in crate::runtime::shell_actions) fn bodies(rt: &mut Runtime) -> usize {
     rt.listed_bodies().unwrap().len()
 }
 

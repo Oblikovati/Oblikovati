@@ -59,6 +59,8 @@ pub(crate) struct WorkspaceAuxState {
     /// The drawing as it was at Copy Sheet, with the index of the sheet.
     pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
     pub(crate) copied_geometry: Option<crate::workspace_sketch_clipboard::CopiedGeometry>,
+    /// A part with only the surfaces and curves of the last Copy or Cut.
+    pub(crate) copied_objects: Option<oblikovati_part::PartDocument>,
     pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
     pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
     pub(crate) sketch_pictures: crate::sketch_pictures::SketchPictureStore,
