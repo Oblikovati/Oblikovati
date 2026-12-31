@@ -24,6 +24,7 @@ pub(super) struct PanelHints<'a> {
     pub(super) focus: Option<&'a str>,
     pub(super) trail: Option<&'a super::left_field::FieldTrail>,
     pub(super) picks: Option<&'a super::pick_names::PickNames>,
+    kept: Option<&'a super::kept_field::KeptField>,
 }
 
 impl<'a> PanelHints<'a> {
@@ -37,6 +38,7 @@ impl<'a> PanelHints<'a> {
             focus,
             trail: Some(trail),
             picks: None,
+            kept: None,
         }
     }
 
@@ -45,6 +47,21 @@ impl<'a> PanelHints<'a> {
         Self {
             picks: Some(picks),
             ..self
+        }
+    }
+
+    /// The same hints with the field that must stay in the view.
+    pub(super) const fn with_kept(self, kept: &'a super::kept_field::KeptField) -> Self {
+        Self {
+            kept: Some(kept),
+            ..self
+        }
+    }
+
+    /// Keep the field `id` in the view, when it is the one that the user works with.
+    pub(super) fn hold(&self, ui: &Ui, id: &str, top: f32) {
+        if let Some(kept) = self.kept {
+            kept.hold(ui, id, top);
         }
     }
 

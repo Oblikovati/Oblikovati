@@ -8,6 +8,7 @@ mod count_field;
 pub(super) mod diagnostics;
 mod icons;
 mod inputs;
+mod kept_field;
 mod layout_norm;
 mod left_field;
 mod pages;
@@ -118,6 +119,7 @@ pub struct GenericPropertyPanel {
     last_field: Option<String>,
     warning: left_field::ValueWarning,
     pick_names: pick_names::PickNames,
+    kept_field: kept_field::KeptField,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -241,6 +243,7 @@ impl GenericPropertyPanel {
         self.bounds = None;
         self.active_selector = None;
         self.last_field = None;
+        self.kept_field = kept_field::KeptField::default();
         self.presets = preset_row::PresetControls::default();
         self.warning = left_field::ValueWarning::default();
         self.table_cell_active = false;
@@ -472,7 +475,10 @@ impl GenericPropertyPanel {
         let focus = self.pending_focus.take();
         let trail = left_field::FieldTrail::default();
         let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
-        let drawer = (custom_drawer, hints.with_picks(&self.pick_names));
+        let hints = hints
+            .with_picks(&self.pick_names)
+            .with_kept(&self.kept_field);
+        let drawer = (custom_drawer, hints);
         renderer::draw_with_hints(ui, spec, &mut self.active_selector, drawer, events);
         self.table_cell_active |= table::frame_cell_active();
         self.settle_left_field(ui, trail, events);
@@ -480,6 +486,7 @@ impl GenericPropertyPanel {
     }
 
     fn finish_events(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        self.kept_field.follow(events);
         if self.disable_single_enter {
             events.retain(|event| *event != PropertyPanelEvent::Confirm);
         }
