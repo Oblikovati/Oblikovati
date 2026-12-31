@@ -38,6 +38,11 @@ impl CvNet {
         Some(net)
     }
 
+    /// The key of the body that has this net.
+    pub(super) fn body(&self) -> &str {
+        &self.owner[0]
+    }
+
     fn has_seam(&self, axis: usize) -> bool {
         // With three rows, the first and the last one can be the same only in a flat fold.
         let last = self.size[axis] - 1;

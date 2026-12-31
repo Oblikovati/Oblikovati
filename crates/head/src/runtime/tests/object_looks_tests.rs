@@ -21,6 +21,11 @@ fn run(rt: &mut Runtime, command: &str) {
 /// Enter `value` in one field of the panel of `command`, and accept it.
 fn set(rt: &mut Runtime, command: &str, [field, value]: [&str; 2]) {
     run(rt, command);
+    set_open(rt, [field, value]);
+}
+
+/// As `set`, when the panel is already open.
+fn set_open(rt: &mut Runtime, [field, value]: [&str; 2]) {
     change(rt, field, PanelValue::Text(value.into()));
     rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
     frame(rt);
@@ -135,4 +140,41 @@ fn undo_makes_a_template_normal_again() {
     call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
     frame(&mut rt);
     assert_eq!(rt.template_bodies(), []);
+}
+
+/// Xray belongs to the view, thus the document stays as it is.
+#[test]
+fn xray_shows_and_picks_the_curve_behind_a_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let args = json!({"shape": "line", "points": [[0.5, 0.5, -1.0], [1.5, 0.5, -1.0]]});
+    let line = json!({"kind": "keypointCurve", "args": args});
+    call_wire(&mut rt, METHOD_FEATURES_ADD, line);
+    frame(&mut rt);
+    run(&mut rt, "View.Xray");
+    change(&mut rt, "Curves", PanelValue::Toggle(true));
+    set_open(&mut rt, ["Visibility", "0.5"]);
+    let lines = rt.take_work_overlay().expect("a new overlay").lines;
+    let looks = lines.iter().map(|it| (it.over_faces, it.color.a));
+    assert_eq!(looks.collect::<Vec<_>>(), [(true, 0.5), (false, 1.0)]);
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    assert_eq!(rt.selected_model_items(), ["body/1"]);
+    click_and_settle(&mut rt, [1.0, 0.8]);
+    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    set(&mut rt, "View.Xray", ["Visibility", "0"]);
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    assert!(rt.selected_model_items()[0].starts_with("face:"), "no line");
+    set(&mut rt, "View.Xray", ["Visibility", "2"]);
+    assert!(rt.status_message.contains("expected a number"));
+}
+
+#[test]
+fn toggle_translucent_changes_the_faces_only_in_the_freeform_environment() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    run(&mut rt, "Freeform.EditForm");
+    run(&mut rt, "Freeform.ToggleTranslucent");
+    assert!(opacities(&rt).iter().all(|opacity| *opacity == 0.5));
+    run(&mut rt, "Freeform.Finish");
+    assert!(opacities(&rt).iter().all(|opacity| *opacity == 1.0));
 }

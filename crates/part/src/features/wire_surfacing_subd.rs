@@ -197,13 +197,38 @@ pub(crate) fn wire_add_convert_to_base_feature(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
     let (fid, is_solid) = resolve_convert_target_feature(doc, eval, &args)?;
     let model = bake_feature_body_model(doc, eval, fid)?;
-    let out_type = NonParametricBaseOutputType::default_for_solid(is_solid && model.solid);
-    let def = NonParametricBaseDefinition::new(model, out_type)
-        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))?;
+    let def = base_definition(model, is_solid)?;
     Ok((
         "Base".to_owned(),
         PartFeatureDefinition::NonParametricBase(Box::new(def)),
     ))
+}
+
+fn base_definition(
+    model: BrepBodyModel,
+    is_solid: bool,
+) -> Result<NonParametricBaseDefinition, DomainError> {
+    let output = NonParametricBaseOutputType::default_for_solid(is_solid && model.solid);
+    NonParametricBaseDefinition::new(model, output)
+        .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e))
+}
+
+/// The present body of the feature `id` as a definition without inputs. A curve has no faces, thus
+/// its output is a wire.
+///
+/// # Example
+/// `let base = baked_feature(doc, eval, FeatureId(7))?;`
+pub(super) fn baked_feature(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: FeatureId,
+) -> Result<NonParametricBaseDefinition, DomainError> {
+    let model = bake_feature_body_model(doc, eval, id)?;
+    if model.faces.is_empty() {
+        return NonParametricBaseDefinition::new(model, NonParametricBaseOutputType::Composite)
+            .map_err(|e| wire_err(KIND_CONVERT_TO_BASE_FEATURE, e));
+    }
+    base_definition(model, true)
 }
 
 fn resolve_convert_target_feature(

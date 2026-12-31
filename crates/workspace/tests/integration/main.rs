@@ -26,6 +26,7 @@ mod assembly_work_planes_4428;
 mod base_feature_from_handle;
 mod bill_of_materials_4433;
 mod body_facets_and_keys;
+mod broken_history_4405;
 mod client_graphics;
 mod coil_4359_4360;
 mod combine_and_thin_feature;

@@ -2,8 +2,8 @@
 //! Picks of objects, layers, names, and shaders with the pointer (#4304, review of #4453).
 
 use super::view_pick::{
-    assert_picked, assert_reported, box_around, click_shown, drag_places, owner, pick_all,
-    pick_place_with, pick_with, picked_refs,
+    assert_picked, assert_picked_in_turn, assert_reported, box_around, click_shown, drag_places,
+    owner, pick_all, pick_place_with, pick_with, picked_refs,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -13,7 +13,7 @@ use crate::steps::{
                 add_flat_patch, add_level_patch, body_keys, create_collection,
                 create_set_of_panels, set_collection_visible,
             },
-            drawn_panels::{click_panel, look_down_at},
+            drawn_panels::look_down_at,
         },
         eval::blackbox::{
             add_studio_light, create_studio_appearance, ensure_cv_curve, set_viewport_display_mode,
@@ -177,7 +177,8 @@ fn given_surfaces_layers_a_b(world: &mut BddWorld) {
 #[given(regex = r#"^layer "([^"]+)" has three surfaces and one is picked$"#)]
 fn given_layer_three_surfaces_one_picked(world: &mut BddWorld, layer: String) {
     create_set_of_panels(world, &layer, &THREE);
-    click_panel(world, THREE[0]);
+    // Without a tool, a click takes a face, and a layer has objects.
+    pick_with(world, "Pick Object", THREE[0]);
     assert_picked(world, &THREE[..1]);
 }
 
@@ -305,7 +306,7 @@ fn then_all_layer_a_picked(world: &mut BddWorld) {
 
 #[then("all three are picked")]
 fn then_all_three_picked(world: &mut BddWorld) {
-    assert_picked(world, &THREE);
+    assert_picked_in_turn(world, &THREE);
 }
 
 #[then("both shader-A surfaces are picked")]

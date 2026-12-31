@@ -34,6 +34,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// Go from the panel of a feature to the sketch of this feature. The panel closes, and its
+    /// changes that have no OK are lost, as with Cancel.
+    pub(super) fn edit_source_sketch(&mut self, sketch: DocumentSketchId) {
+        self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
+        let document = self.workspace.active_document_id();
+        let document = document.map(|id| id.raw()).unwrap_or_default();
+        if let Err(cause) = self.edit_sketch(document, sketch) {
+            self.status_message = cause;
+        }
+    }
+
     /// Tell the host that the edit ended. A document that closed has no sketch to leave.
     pub(super) fn leave_edited_sketch(&mut self) -> Result<(), String> {
         self.finish_sketch_block();

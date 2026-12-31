@@ -8,6 +8,7 @@
 mod bodies;
 mod cv_net;
 mod groups;
+mod layers;
 mod loops;
 mod nets;
 mod pixel_window;
@@ -39,6 +40,8 @@ enum BodyKind {
     Seen,
     Templates,
     Subdivision,
+    /// A body with faces, and with it all bodies on its layer.
+    Layer,
 }
 
 /// The control vertices that one hit takes.
@@ -69,7 +72,7 @@ const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTo
     }
 }
 
-const TOOLS: [PickTool; 10] = [
+const TOOLS: [PickTool; 11] = [
     tool(
         "Select.PickObject",
         "Pick Object",
@@ -89,6 +92,11 @@ const TOOLS: [PickTool; 10] = [
         "Select.PickSubdiv",
         "Pick Subdiv",
         Takes::Bodies(BodyKind::Subdivision),
+    ),
+    tool(
+        "Select.PickByLayer",
+        "Pick by Layer",
+        Takes::Bodies(BodyKind::Layer),
     ),
     tool("Select.PickCv", "Pick CV", Takes::Vertices(CvGroup::One)),
     tool(
@@ -115,6 +123,7 @@ const TOOLS: [PickTool; 10] = [
 ];
 
 const PROMPT: &str = "Use mouse to pick / unpick: [Left Toggle] [Middle Add] [Right Unpick]";
+const FACES_PROMPT: &str = "Use mouse to select surfaces, faces or shells to pick / unpick: [Left Toggle] [Middle Add] [Right Unpick]";
 const NO_LOOP: &str = "Cannot select loop(s).";
 
 /// How the items of a hit change the selection.
@@ -184,7 +193,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn start_pick_tool(&mut self, tool: &'static PickTool) {
         self.dismiss_all_domain_panels(true);
         self.frame.pick_tools.tool = Some(tool);
-        self.status_message = format!("{}: {PROMPT}", tool.name);
+        let prompt = if tool.takes == Takes::Bodies(BodyKind::Layer) {
+            FACES_PROMPT
+        } else {
+            PROMPT
+        };
+        self.status_message = format!("{}: {prompt}", tool.name);
     }
 
     /// Change the selection of the window by the items of one hit.

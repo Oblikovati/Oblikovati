@@ -20,6 +20,8 @@ const DRAW_STYLE: &str = "View.DrawStyle";
 const SURFACES: &str = "Surfaces";
 const LINE_WIDTH: &str = "Curve Line Width";
 const COLOR: &str = "Reference Color";
+/// How opaque the faces are while Toggle Translucent is on.
+const TRANSLUCENT_FORM: f32 = 0.5;
 const CURVE_WIDTH: f32 = 2.0;
 const MOST_CURVE_WIDTH: f32 = 20.0;
 /// How far from a line of a box a click still takes the box.
@@ -72,6 +74,7 @@ pub(super) struct ObjectLooks {
     drawn: Vec<DrawnItem>,
     /// The templates in the picture as items of the browser.
     templates: BTreeSet<String>,
+    pub(super) xray: super::xray::XrayLook,
 }
 
 impl Default for ObjectLooks {
@@ -83,6 +86,7 @@ impl Default for ObjectLooks {
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
             templates: BTreeSet::new(),
+            xray: super::xray::XrayLook::default(),
         }
     }
 }
@@ -94,6 +98,8 @@ pub(super) struct ShownLines {
     pub(super) boxes: Segments,
     pub(super) templates: BTreeSet<String>,
     pub(super) reference: Rgba,
+    /// How opaque a curve behind a face is.
+    pub(super) xray: Option<f32>,
 }
 
 impl ObjectLooks {
@@ -104,6 +110,7 @@ impl ObjectLooks {
             boxes: boxes.collect(),
             templates: self.templates.clone(),
             reference: self.reference.clone(),
+            xray: None,
         }
     }
 
@@ -118,8 +125,8 @@ impl ObjectLooks {
     }
 
     /// Full transparency removes the faces, because the view cannot draw them.
-    fn fade(&self, scene: &mut ViewportScene) {
-        let opacity = 1.0 - self.transparency / 100.0;
+    fn fade(&self, scene: &mut ViewportScene, form_opacity: f32) {
+        let opacity = form_opacity * (1.0 - self.transparency / 100.0);
         if opacity <= 0.0 {
             scene.triangles.retain(|it| it.face_index.is_none());
         }
@@ -176,18 +183,26 @@ fn hex(key: &[u8]) -> String {
 }
 
 fn looks_panel(command: &str, title: &str, fields: &[(&str, String)]) -> PropertyPanelSpec {
-    let mut panel = PropertyPanelSpec::new(command, title);
     let field = |(label, value): &(&str, String)| PanelControlSpec::TextInput {
         id: (*label).into(),
         label: (*label).into(),
         value: value.clone(),
         required: true,
     };
+    options_panel([command, title], fields.iter().map(field).collect())
+}
+
+/// A panel with one group of options.
+pub(super) fn options_panel(
+    [command, title]: [&str; 2],
+    controls: Vec<PanelControlSpec>,
+) -> PropertyPanelSpec {
+    let mut panel = PropertyPanelSpec::new(command, title);
     panel.sections.push(PanelSection {
         id: "main".into(),
         title: "Options".into(),
         collapsed: false,
-        controls: fields.iter().map(field).collect(),
+        controls,
     });
     panel
 }
@@ -201,7 +216,11 @@ fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, Str
     found.ok_or_else(|| format!("{}: expected the field {field:?}", panel.title))
 }
 
-fn number_of(panel: &PropertyPanelSpec, field: &str, most: [f32; 2]) -> Result<f32, String> {
+pub(super) fn number_of(
+    panel: &PropertyPanelSpec,
+    field: &str,
+    most: [f32; 2],
+) -> Result<f32, String> {
     let [least, most] = most;
     let value = text_of(panel, field)?;
     let number = value.parse().ok();
@@ -304,6 +323,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut scene = scene_upload::build_viewport_scene(snapshot);
         let templates = self.template_bodies();
         let boxed = self.boxed_bodies();
+        let form_opacity = if self.shows_translucent_form() {
+            TRANSLUCENT_FORM
+        } else {
+            1.0
+        };
         let looks = &mut self.frame.object_looks;
         looks.color_templates(&mut scene, &faces_of(&templates, snapshot));
         looks.templates = templates.iter().map(row_of).collect();
@@ -311,7 +335,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_boxed = |face| faces.contains(&face);
         let triangles = &mut scene.triangles;
         triangles.retain(|triangle| !triangle.face_index.is_some_and(is_boxed));
-        looks.fade(&mut scene);
+        looks.fade(&mut scene, form_opacity);
         self.frame.object_looks.drawn = self.boxes_of(&boxed);
         self.clip_display_scene(scene)
     }
@@ -397,6 +421,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .is_some_and(|it| ModelItem::of(it).is_own_face());
         if is_face && self.faces_are_clear() {
             return self.curve_at(at);
+        }
+        if is_face && self.xray_opacity().is_some() {
+            return self.curve_at(at).or(item);
         }
         item
     }

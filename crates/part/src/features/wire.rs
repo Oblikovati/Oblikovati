@@ -428,7 +428,7 @@ pub(super) fn build_feature_info(
         name: name.into(),
         kind: def.kind().into(),
         suppressed: doc.feature_suppressed(id)?,
-        health: evaluated.feature_health_summary(id),
+        health: evaluated.feature_defect_text(id),
     })
 }
 

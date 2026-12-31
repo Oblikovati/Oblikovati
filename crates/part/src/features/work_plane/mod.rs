@@ -211,7 +211,7 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "WORKPLANE",
         aliases: &["PLANE", "WPOFFSET"],
         syntax: "WORKPLANE (plane) <distance> [Positive|Flip]",
-        prompt: "Select base plane and enter offset distance",
+        prompt: "Select a plane or a planar face, and enter the offset distance",
         options: &["Positive", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
