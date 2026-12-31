@@ -17,7 +17,6 @@ use cucumber::{gherkin::Step, then};
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A has no colour|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
-    moving one of the points updates the displayed angle|\
     no Z sections are drawn|\
     no corner blend surface is created at either end of the edge|\
     no curve is created on the bridge surface\

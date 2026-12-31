@@ -86,7 +86,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
     a projection made along a picked vector object|\
     a projection made with Create Curves, Vector Options Z, Limit Projection on, Positive Distance 17\\.5 and Negative Distance 18\\.5|\
     a projection made with Vector Options View|\
-    a radius locator at the middle of an arc of radius 10 mm|\
     a radius locator whose label was dragged aside|\
     a reference plane rotated 30 degrees is the active construction plane|\
     a reference point above a surface|\
@@ -239,8 +238,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted seam with Seam Depth 1 mm|\
     an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
-    an angle locator created with Angle set to Projected and Show Prefix on|\
-    an angle locator on three construction points that displays 90 degrees|\
     an angle locator whose label was dragged aside|\
     an annotation reading \"datum A\" anchored at a point on a surface|\
     an annotation that I have hidden|\

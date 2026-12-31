@@ -337,7 +337,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
 
 #[when(regex = "^(?:\
     I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it|\
-    I scale the arc to radius 20 mm|\
     I select a rational curve as the rail|\
     I select a region of 18 triangles and create a degree 3 x 3 surface with history|\
     I select an isoparametric curve in the interior of the patch|\
