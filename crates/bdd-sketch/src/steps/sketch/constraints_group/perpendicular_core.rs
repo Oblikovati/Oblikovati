@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `perpendicular` (perpendicular_core) Cucumber steps (#4306).
 
-use super::{common, relation_tool};
+use super::{common, parallel_core_a::lines_are_perpendicular, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{angle_tool, annotation, line_tool, round_tool};
 use crate::steps::sketch::{assertions, measure_tool, pick, trace};
@@ -17,6 +17,7 @@ fn open_related_lines(world: &mut BddWorld) {
 fn verify_two_free_nonperpendicular_lines(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
     assertions::assert_sketch_kind(world, "line", 2);
+    lines_are_perpendicular(world, false);
 }
 
 #[when("the user invoke Perpendicular and select both line interiors")]
@@ -30,7 +31,8 @@ fn invoke_perpendicular_select_both_interiors(world: &mut BddWorld) {
 
 #[then("the first line rotates and paired Perpendicular glyphs appear")]
 fn first_line_rotates_and_paired_glyphs_appear(world: &mut BddWorld) {
-    common::verify_glyphs_visible(world, true);
+    lines_are_perpendicular(world, true);
+    relation_tool::marks_appear(world, "Perpendicular", 2);
 }
 
 #[when("the user invoke Perpendicular and select only the upper line")]
