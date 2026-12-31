@@ -7,7 +7,8 @@ use super::{
     diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
 };
 use crate::{
-    GuiAccessibleRole, accessible_controls::AccessibleControls, widget_abi::StyleColorGuard,
+    GuiAccessibleRole, accessible_controls::AccessibleControls,
+    declarative::accessible_values::record_input_box, widget_abi::StyleColorGuard,
 };
 use imgui::{InputTextCallback, StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
@@ -300,7 +301,7 @@ fn quantity_field(
     let input = ui.input_text(format!("{label}##qty-{id}"), text);
     let input = input.callback(InputTextCallback::HISTORY, count_field::CountKeys);
     let changed = input.auto_select_all(true).build();
-    crate::accessibility::record_input(ui, label, text, enabled);
+    record_input_box(ui, label, (text, width), enabled);
     if let Some(tip) = field_tip(label).filter(|_| ui.is_item_hovered()) {
         ui.tip_text(tip);
     }

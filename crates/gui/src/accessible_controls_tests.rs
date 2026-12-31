@@ -185,10 +185,11 @@ const RAW_FIELDS: [&str; 5] = [
     ".slider(",
     "begin_combo(",
 ];
-const TOLD_FIELD: [&str; 5] = [
+const TOLD_FIELD: [&str; 6] = [
     "tell_field(",
     "tell_slider(",
     "record_input(",
+    "record_input_box(",
     "record_field(",
     "record_last_value(",
 ];
