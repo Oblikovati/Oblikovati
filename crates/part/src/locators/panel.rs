@@ -76,10 +76,8 @@ impl LocatorTool {
             checked: options.show_prefix,
         };
         let prefix = has_prefix.then_some(prefix);
-        [Some(mode), prefix, Some(reset_button())]
-            .into_iter()
-            .flatten()
-            .collect()
+        let shown = [Some(mode), prefix, Some(reset_button())];
+        shown.into_iter().flatten().collect()
     }
 }
 
