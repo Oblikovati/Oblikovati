@@ -8,6 +8,7 @@ use super::{
 };
 use crate::workspace_state::WorkspaceState;
 use oblikovati_api::{Error, wire::*};
+use oblikovati_part::PartDocument;
 
 pub(super) fn constrain_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddConstraintArgs = decode_wire_arguments(METHOD_SKETCH_ADD_CONSTRAINT, request)?;
@@ -21,9 +22,9 @@ pub(super) fn constrain_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<V
     encode_wire_reply(&reply)
 }
 
-pub(super) fn sketch_entities(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
+pub(super) fn sketch_entities(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_ENTITIES, request)?;
-    let doc = active_part(ws)?;
+    let doc = located_part(ws)?;
     let sketch_id = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
     let rows = doc.sketch_entity_infos(sketch_id);
     let rows = rows.map_err(|e| Error(e.to_string()))?;
@@ -53,12 +54,20 @@ pub(super) fn sketch_dimensions(ws: &WorkspaceState, request: &[u8]) -> Result<V
     })
 }
 
+/// The active part, after its sketches on bodies have their places (#4430).
+fn located_part(ws: &mut WorkspaceState) -> Result<&PartDocument, Error> {
+    let id = active_part_id(ws)?;
+    let located = ws.locate_body_sketches(id);
+    located.map_err(|cause| Error(cause.to_string()))?;
+    active_part(ws)
+}
+
 pub(super) fn sketch_constraint_status(
-    ws: &WorkspaceState,
+    ws: &mut WorkspaceState,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     let args: SketchArgs = decode_wire_arguments(METHOD_SKETCH_CONSTRAINT_STATUS, request)?;
-    let doc = active_part(ws)?;
+    let doc = located_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
     let placed = doc.sketches().get(sid).map_err(|e| Error(e.to_string()))?;
     let mut projections = placed.geometry_projections().iter();
@@ -73,7 +82,7 @@ pub(super) fn sketch_constraint_status(
 }
 
 fn analyze_with_unconstrained_projections(
-    doc: &oblikovati_part::PartDocument,
+    doc: &PartDocument,
     placed: &oblikovati_sketch::PlacedSketch,
 ) -> Result<ConstraintStatusResult, Error> {
     let anchors = unconstrained_projection_anchors(placed);

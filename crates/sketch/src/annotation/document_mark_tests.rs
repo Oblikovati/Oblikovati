@@ -95,6 +95,13 @@ fn each_relation_has_its_text_beside_its_entities() {
     }
 }
 
+/// Smooth-11: the user sees each point of the spline that cannot move.
+#[test]
+fn a_fixed_spline_has_a_mark_at_each_point() {
+    let (text, at, related, _) = mark(&document(related("ground", &[SPLINE])));
+    assert_eq!((text, at.len(), related.len()), ("Fix", 4, 4));
+}
+
 #[test]
 fn a_mark_stands_on_its_geometry() {
     let near = |actual: [f64; 3], [x, y]: [f64; 2]| {

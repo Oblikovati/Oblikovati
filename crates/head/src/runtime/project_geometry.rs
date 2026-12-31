@@ -26,10 +26,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// Give a browser row to Replace Reference or to Project Geometry.
+    /// Give a browser row to Replace Reference, Project Geometry, or Edit Coordinate System.
     pub(super) fn offer_row_to_projection(&mut self, row: &str) -> Option<Result<(), String>> {
         let replaced = self.try_complete_replace_projection_row(row);
-        replaced.or_else(|| self.project_browser_row(row))
+        let projected = replaced.or_else(|| self.project_browser_row(row));
+        projected.or_else(|| self.offer_row_to_sketch_frame(row))
     }
 
     /// Project an origin axis or the center point from its browser row.

@@ -110,7 +110,7 @@ fn browser() -> GuiModelBrowser {
             suppressed: false,
             extended: None,
             kind: "Extrusion",
-            perf_summary: None,
+            problem: None,
         }],
         sketches: vec![GuiBrowserSketch {
             id: SKETCH,

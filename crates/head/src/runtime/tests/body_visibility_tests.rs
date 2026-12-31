@@ -73,3 +73,6 @@ fn the_scope_of_visible_is_a_choice_in_its_panel() {
     assert_eq!(visible(&mut rt), [true, true]);
     assert!(rt.shell.property_panel().active_spec().is_none());
 }
+
+#[path = "only_sketch_tests.rs"]
+mod only_sketch_tests;

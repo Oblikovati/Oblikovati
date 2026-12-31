@@ -5,10 +5,13 @@ mod checks;
 mod contacts;
 mod continuation;
 mod curves;
+mod problem;
 
-use crate::sketch::{Sketch2D, SketchEntityId};
+use crate::sketch::Sketch2D;
 use checks::examine_all;
 use oblikovati_foundation::DomainError;
+use problem::{SketchFinding, SketchProblem};
+pub(super) use problem::{can_close, diagnose, entities_of};
 
 /// The checks that the user can select.
 pub(super) const SKETCH_CHECKS: &[&str] = &[
@@ -21,44 +24,15 @@ pub(super) const SKETCH_CHECKS: &[&str] = &[
     "Invalid curves",
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Problem {
-    OpenLoop,
-    SelfIntersectingLoop,
-    OverlappingCurves,
-    MissingCoincident,
-    RedundantPoints,
-    InvalidCurve,
-}
-
-impl Problem {
-    fn check(self) -> &'static str {
-        SKETCH_CHECKS[self as usize + 1]
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::OpenLoop => "Open loop",
-            Self::SelfIntersectingLoop => "Self-intersecting loop",
-            Self::OverlappingCurves => "Overlapping curves",
-            Self::MissingCoincident => "Missing coincident constraint",
-            Self::RedundantPoints => "Redundant points",
-            Self::InvalidCurve => "Invalid curve",
-        }
-    }
-}
-
-/// One problem and the entities that have it.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct Finding {
-    pub problem: Problem,
-    pub entities: Vec<SketchEntityId>,
+/// The code and the name of each test, in the order of the dialog.
+pub(super) fn tests() -> [(&'static str, &'static str); SketchProblem::TESTS.len()] {
+    SketchProblem::TESTS.map(|problem| (problem.code(), problem.test()))
 }
 
 /// The problems that `check` looks for, as text, and the entities that have them.
 pub(super) fn examine(sketch: &Sketch2D, check: &str) -> Result<(String, Vec<u64>), DomainError> {
     let mut findings = examine_all(sketch)?;
-    findings.retain(|finding| check == SKETCH_CHECKS[0] || check == finding.problem.check());
+    findings.retain(|finding| check == SKETCH_CHECKS[0] || check == finding.problem.test());
     let entities = findings.iter().flat_map(|finding| &finding.entities);
     let mut entities: Vec<u64> = entities.map(|entity| entity.0).collect();
     entities.sort_unstable();
@@ -66,7 +40,7 @@ pub(super) fn examine(sketch: &Sketch2D, check: &str) -> Result<(String, Vec<u64
     Ok((report(&findings), entities))
 }
 
-fn report(findings: &[Finding]) -> String {
+fn report(findings: &[SketchFinding]) -> String {
     let count = match findings.len() {
         0 => return "Sketch Doctor: no problems found".into(),
         1 => "1 problem".to_owned(),

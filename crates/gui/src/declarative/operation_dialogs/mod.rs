@@ -32,6 +32,7 @@ mod rows;
 pub mod section_view;
 pub mod sheet_notice;
 pub mod simplify_window;
+pub mod sketch_doctor;
 pub mod sketch_image;
 pub mod sketch_move;
 pub(super) mod spline_tension;
@@ -64,6 +65,7 @@ pub(crate) struct OperationDialogs {
     curve_format: curve_format::CurveFormatUi,
     tension: spline_tension::SplineTensionUi,
     close_loop: close_loop_notice::CloseLoopNoticeUi,
+    doctor: sketch_doctor::SketchDoctorUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_image: sketch_image::SketchImageUi,
@@ -210,6 +212,7 @@ impl OperationDialogs {
         self.curve_format.draw(ui, state, actions);
         self.tension.draw(ui, state, actions);
         self.close_loop.draw(ui, state, actions);
+        self.doctor.draw(ui, state, actions);
         self.sketch_image.draw(ui, state, actions);
     }
 

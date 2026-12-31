@@ -29,6 +29,9 @@ pub(super) fn require_ground_schema(recipe: &super::SketchRecipe) -> Result<(), 
     Ok(())
 }
 
+/// Hold the points of `entity` that are still free (smooth-11). A second relation on a fixed point
+/// has a conflict with the first one. Without a free point, the relation has all points, and the
+/// solver refuses it.
 pub(super) fn capture_entity_ground(
     sketch: &Sketch2D,
     entity: SketchEntityId,
@@ -39,11 +42,13 @@ pub(super) fn capture_entity_ground(
             "ground entity {entity:?}: expected an owned sketch entity"
         ))
     })?;
-    let points = shape
-        .points()
-        .into_iter()
-        .map(|id| sketch.point(id).copied())
-        .collect::<Result<Vec<_>, _>>()?;
+    let held = sketch.held_points();
+    let mut points = shape.points();
+    if points.iter().any(|id| !held.contains(id)) {
+        points.retain(|id| !held.contains(id));
+    }
+    let points = points.into_iter().map(|id| sketch.point(id).copied());
+    let points = points.collect::<Result<Vec<_>, _>>()?;
     Ok(PlanarConstraint::Ground { points })
 }
 pub(super) fn validate_anchors(points: &[SketchPoint2D]) -> Result<(), SketchError> {

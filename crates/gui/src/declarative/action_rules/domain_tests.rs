@@ -118,6 +118,8 @@ fn assert_exhaustive(action: &Action) {
         | Action::CurvatureSettings(_)
         | Action::SplineTension(_)
         | Action::AnswerCloseLoop(_)
+        | Action::SketchDoctor(_)
+        | Action::ShowOnlySketch(_)
         | Action::EditDimensionValue(_)
         | Action::SetSketchLineStyle { .. }
         | Action::SetBlockStyle { .. }

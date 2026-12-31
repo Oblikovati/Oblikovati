@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the 2D sketch menu for the selected points and curves (#4430).
 
-use super::close_loop::CLOSE_LOOP;
+use super::{close_loop::CLOSE_LOOP, sketch_doctor::SKETCH_DOCTOR};
 use crate::runtime::{
     DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
 };
@@ -195,6 +195,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
             CLOSE_LOOP => self.ask_close_loop().map(|()| true),
+            SKETCH_DOCTOR => self.open_sketch_doctor().map(|()| true),
             _ => Ok(false),
         }
     }

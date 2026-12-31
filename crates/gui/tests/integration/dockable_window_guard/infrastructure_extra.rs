@@ -29,6 +29,12 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/addin_panels/front_modal.rs", "modal:old"),
     // The list of items below the pointer closes after one choice.
     ("declarative/select_other.rs", "WINDOW"),
+    // The pages of Sketch Doctor wait for one answer. They stand at the left border, because the
+    // user must see the marked curves (#4430).
+    (
+        "declarative/operation_dialogs/sketch_doctor.rs",
+        "modal:title",
+    ),
     // The file window of a sketch image waits for one answer. The properties stay in front until
     // the user accepts them, because each of their controls changes the image (#4430).
     (

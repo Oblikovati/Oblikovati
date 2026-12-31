@@ -303,7 +303,7 @@ fn tool_label(tool: &SketchToolSlice) -> String {
     descriptor.map_or_else(|| format!("{:?}", tool.kind()), |found| found.display_name)
 }
 
-fn dispatch(
+pub(crate) fn dispatch(
     state: &mut WorkspaceState,
     method: &str,
     body: &serde_json::Value,

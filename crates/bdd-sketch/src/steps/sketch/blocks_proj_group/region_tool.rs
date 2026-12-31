@@ -37,7 +37,7 @@ const CLICKED: &str = "region_clicked";
 
 /// A region of a fixture: a place in it, and a place of the background beside it, in centimeters.
 #[derive(Clone, Copy)]
-pub(super) struct Region {
+pub(in crate::steps::sketch) struct Region {
     inside: [f64; 2],
     beside: [f64; 2],
 }
@@ -51,7 +51,7 @@ pub(super) const LOWER_RECTANGLE: Region = Region {
     inside: [2.0, -1.4],
     beside: [4.2, -1.4],
 };
-pub(super) const GAP_RECTANGLE: Region = Region {
+pub(in crate::steps::sketch) const GAP_RECTANGLE: Region = Region {
     inside: [-13.0, 26.0],
     beside: [-8.8, 26.0],
 };
@@ -64,7 +64,7 @@ pub(super) const CIRCLE: Region = Region {
 ///
 /// # Example
 /// `region_tool::open(world)`
-pub(super) fn open(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn open(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     open_folded_tool(world, "Format", TITLE);
     expect::panel_open(world, &[TITLE], true);
@@ -85,7 +85,7 @@ pub(super) fn open_from_menu(world: &mut BddWorld) {
 ///
 /// # Example
 /// `region_tool::click(world, region_tool::CIRCLE)`
-pub(super) fn click(world: &mut BddWorld, region: Region) {
+pub(in crate::steps::sketch) fn click(world: &mut BddWorld, region: Region) {
     let places = serde_json::to_string(&[region.inside, region.beside]).expect("places as text");
     world.sketch.kv.insert(CLICKED.into(), places);
     pick::click(world, Target::At(region.inside));
@@ -118,7 +118,7 @@ pub(super) fn clicked_is_shaded(world: &mut BddWorld, shaded: bool) {
 ///
 /// # Example
 /// `region_tool::lists(world, 2)`
-pub(super) fn lists(world: &mut BddWorld, count: usize) {
+pub(in crate::steps::sketch) fn lists(world: &mut BddWorld, count: usize) {
     for number in 1..=count {
         expect::text_shown(world, &[&format!("Sketch Loop{number}")]);
     }
@@ -130,7 +130,7 @@ pub(super) fn lists(world: &mut BddWorld, count: usize) {
 ///
 /// # Example
 /// `region_tool::close_gap(world)`
-pub(super) fn close_gap(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn close_gap(world: &mut BddWorld) {
     let ends = gap_ends(world).expect("sketch: expected two ends of lines with a gap");
     open_ribbon_tool(world, "Constrain", "Coincident");
     pick::look_at_area(world, ends[0], GAP_VIEW);
@@ -170,7 +170,7 @@ pub(super) fn choose_unit(world: &mut BddWorld, unit: &str) {
 ///
 /// # Example
 /// `region_tool::calculate(world)`
-pub(super) fn calculate(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn calculate(world: &mut BddWorld) {
     panel_scroll::reveal(world, "Calculate");
     ops::click_ui(world, "Calculate");
 }
@@ -179,7 +179,7 @@ pub(super) fn calculate(world: &mut BddWorld) {
 ///
 /// # Example
 /// `region_tool::scroll_to(world, "area 0.565 in^2")`
-pub(super) fn scroll_to(world: &mut BddWorld, line: &str) {
+pub(in crate::steps::sketch) fn scroll_to(world: &mut BddWorld, line: &str) {
     const LONGEST_REPORT: usize = 12;
     for _ in 0..LONGEST_REPORT {
         let content = panel_scroll::panel_content(world);

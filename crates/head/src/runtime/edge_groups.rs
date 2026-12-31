@@ -41,6 +41,8 @@ const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
 pub(super) struct EdgeClicks {
     clicked: Vec<String>,
     selected: Vec<String>,
+    /// No edge continues the clicked edges, thus the chain toggle has no effect.
+    ends_alone: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -201,9 +203,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         edges.extend_from_slice(clicked);
         edges.retain(|edge| now.contains(edge));
         self.frame.edge_clicks = EdgeClicks {
+            ends_alone: self.edges_end_alone(&edges),
             clicked: edges,
             selected: now.to_vec(),
         };
+    }
+
+    fn edges_end_alone(&mut self, edges: &[String]) -> bool {
+        if edges.is_empty() || self.shown_control(CHAIN).is_none() {
+            return false;
+        }
+        let chain = self.workspace.edge_group(edges, "Chain", [0.0; 3]);
+        chain.is_ok_and(|chain| chain.len() == edges.len())
+    }
+
+    /// The user can change "Automatic Edge Chain" only while it has an effect on the clicked edges
+    /// (`fillet-02`). The panel gets new fields after each change, thus this runs in each frame.
+    pub(super) fn offer_edge_chain(&mut self) {
+        if self.shown_control(CHAIN).is_none() {
+            return;
+        }
+        let clicks = &self.frame.edge_clicks;
+        let field = self.field_of_kind(SelectorKind::Edge);
+        let has_no_effect = clicks.ends_alone
+            && field.is_some_and(|field| self.selected_items(&field.id) == clicks.selected);
+        let panel = self.shell.property_panel_mut();
+        panel.set_field_enabled(CHAIN, !has_no_effect);
     }
 
     /// Keep the faces that the user clicked apart from the faces that Automatic Face Chain added.
@@ -220,6 +245,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.face_clicks = EdgeClicks {
             clicked: faces,
             selected: now.to_vec(),
+            ends_alone: false,
         };
     }
 
