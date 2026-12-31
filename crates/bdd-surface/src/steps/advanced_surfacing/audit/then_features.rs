@@ -239,7 +239,6 @@ fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
     it reports the tangent in u, the tangent in v and the normal of the surface at its position, each of unit length|\
     it reports the tangent, the normal and the binormal of the curve at its position|\
     it shows Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
-    it shows the continuity that was reached as a separate value|\
     it shows the same direction for each curve|\
     it still uses the symmetry plane of the same layer|\
     its control point positions and knot values are unchanged|\

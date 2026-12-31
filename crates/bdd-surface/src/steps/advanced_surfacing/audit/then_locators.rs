@@ -60,7 +60,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the alignment definition records Modify Interior Allowed Both Start And End|\
     the alignment definition records Modify Interior Allowed Only End|\
     the alignment definition records Modify Interior Allowed Only Start|\
-    the alignment definition shows the requested continuity G3|\
     the alignment refers to the same end of the curve\
     )$")]
 fn then_audit_group_22(world: &mut BddWorld, step: &Step) {

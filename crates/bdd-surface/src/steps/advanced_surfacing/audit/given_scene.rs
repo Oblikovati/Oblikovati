@@ -100,7 +100,6 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
     a selection set named \"hood\" created with Members Exclusive|\
     a selection set named \"roof\" created with Members Multiple|\
     a shell with one face that has an outer boundary and one hole|\
-    a single-span degree-3 surface with Explicit Control on|\
     a soft proportional modification made with Type SmoothStep, Proportionality Method Diffusion and Max Iterations 100|\
     a stitch and seam preview along a curve-on-surface|\
     a straight line with two CVs whose end touches a surface|\

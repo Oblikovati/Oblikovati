@@ -21,7 +21,9 @@ use crate::{
     },
     surfacing::{
         ContinuityOrder,
-        align_rebuild::{AlignDirection, AlignIntersection, AlignModifyMode, AlignSurfaceOptions},
+        align_rebuild::{
+            AlignDirection, AlignIntersection, AlignModifyMode, AlignStructure, AlignSurfaceOptions,
+        },
         symmetry::SurfaceBoundaryEdge,
     },
 };
@@ -140,10 +142,34 @@ fn parse_align_options(
         position_influence: parse_influence(doc, args)?,
         direction: parse_direction(args)?,
         moves_second: args.modify == "master",
-        part: None,
+        ..parse_shape(args)?
     };
     // The default values and no values are one recipe, so an edit finds no difference.
     Ok((options != AlignSurfaceOptions::default()).then_some(options))
+}
+
+/// The options that tell which CV rows the moved surface has.
+fn parse_shape(args: &AlignSurface) -> Result<AlignSurfaceOptions, DomainError> {
+    Ok(AlignSurfaceOptions {
+        structure: parse_structure(args)?,
+        ..Default::default()
+    })
+}
+
+/// Zero is automatic.
+fn parse_structure(args: &AlignSurface) -> Result<AlignStructure, DomainError> {
+    let given = |name: &str, value: i64| match usize::try_from(value) {
+        Ok(0) => Ok(None),
+        Ok(count) => Ok(Some(count)),
+        Err(_) => Err(wire_err(
+            format!("alignSurface.{name} {value}"),
+            "0 or a larger number",
+        )),
+    };
+    Ok(AlignStructure {
+        degree: given("explicitDegree", args.explicit_degree)?,
+        spans: given("explicitSpans", args.explicit_spans)?,
+    })
 }
 
 /// Only the type directional has a vector.

@@ -3,6 +3,7 @@
 
 mod accel_align;
 pub(super) mod align_both;
+mod align_explicit;
 mod align_types;
 mod animation_sweep;
 mod bevel_extrude;

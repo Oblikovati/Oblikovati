@@ -6,6 +6,7 @@ mod align_both;
 mod align_direction;
 mod align_locks;
 mod align_options;
+mod align_structure;
 mod attach;
 mod attach_strip;
 pub mod curve_edit;
@@ -24,6 +25,7 @@ mod symmetry_align_curve;
 mod tests;
 
 pub use align_both::{AlignIntersection, AlignSide, align_sides};
+pub use align_structure::AlignStructure;
 pub use attach::{AttachRecipe, attach_curves, attach_patches};
 pub use curve_edit::{
     detach_curve_at, elevate_curve_degree, fair_curve_with_tangent_lock, insert_curve_knot,

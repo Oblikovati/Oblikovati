@@ -162,8 +162,6 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         ("endSkew", &["0"]),
         ("tangentScaleStart", &[]),
         ("tangentScaleEnd", &[]),
-        ("explicitDegree", &["0"]),
-        ("explicitSpans", &["0"]),
     ],
     ..NO_ARGS
 };

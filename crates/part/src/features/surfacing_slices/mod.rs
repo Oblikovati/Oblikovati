@@ -15,6 +15,7 @@ mod align_direction_panel;
 pub(crate) mod align_panel;
 #[cfg(test)]
 mod align_panel_tests;
+mod align_structure_panel;
 #[cfg(test)]
 mod align_trims_tests;
 pub(crate) mod attach;

@@ -36,13 +36,12 @@ pub fn align_surface_edge_with_options(
     let Some(rank) = continuity_rank(order) else {
         return Ok(slave.clone());
     };
-    require_free_rows(slave, slave_edge, rank, options)?;
-    require_direction(options, order, [(master, master_edge), (slave, slave_edge)])?;
-    let (w, r) = refined_slave((master, master_edge), (slave, slave_edge), rank)?;
-    let (cv, wt) =
-        solve_aligned_cv_grid((master, master_edge), (&w, slave_edge), (rank, r), options)?;
-    NurbsSurfacePatch::new(w.u_degree, w.v_degree, w.u_knots, w.v_knots, cv, wt)
-        .map_err(|e| e.to_string())
+    let (slave, rank) = &options.structure.applied(slave, slave_edge, rank)?;
+    require_free_rows(slave, slave_edge, *rank, options)?;
+    let fixed = (master, master_edge);
+    require_direction(options, order, [fixed, (slave, slave_edge)])?;
+    let (w, r) = refined_slave(fixed, (slave, slave_edge), *rank)?;
+    aligned_surface(fixed, (w, slave_edge), (*rank, r), options)
 }
 
 /// The surface to align with the knots that the alignment needs, but with its old shape, and the
@@ -72,16 +71,18 @@ fn aligned_master_range(
 type SolvedRow = (usize, Vec<[f64; 3]>);
 type AlignGridResult = (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>);
 
-fn solve_aligned_cv_grid(
+fn aligned_surface(
     m: (&NurbsSurfacePatch, SurfaceBoundaryEdge),
-    (work, s_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    (work, s_edge): (NurbsSurfacePatch, SurfaceBoundaryEdge),
     (rank, range): (usize, (f64, f64)),
     opt: AlignSurfaceOptions,
-) -> Result<AlignGridResult, String> {
-    let rows = solve_rows(m, (work, s_edge), (rank, range), opt)?;
-    let (_, _, cp, ..) = edge_layout(work, s_edge);
+) -> Result<NurbsSurfacePatch, String> {
+    let rows = solve_rows(m, (&work, s_edge), (rank, range), opt)?;
+    let (_, _, cp, ..) = edge_layout(&work, s_edge);
     let sizes = (rank, cp, opt.modify);
-    Ok(apply_solved_rows(work, s_edge, rows, sizes))
+    let (cv, wt) = apply_solved_rows(&work, s_edge, rows, sizes);
+    let (u, v) = (work.u_knots, work.v_knots);
+    NurbsSurfacePatch::new(work.u_degree, work.v_degree, u, v, cv, wt).map_err(|e| e.to_string())
 }
 
 fn solve_rows(
