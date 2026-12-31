@@ -210,6 +210,30 @@ fn a_tangent_side_has_a_free_curvature_when_the_other_side_is_g2_or_g3() {
     }
 }
 
+/// Regression test for #4405: the curvature of the G2 side did not change at its end.
+#[test]
+fn a_curvature_side_has_a_free_curvature_rate_when_the_other_side_is_g3() {
+    use ContinuityOrder::{G2Curvature, G3CurvatureRate};
+    let (curve_a, curve_b) = parent_curves();
+    let tol = ClassAContinuityTolerances::default();
+    for (a, b) in [
+        (G2Curvature, G3CurvatureRate),
+        (G3CurvatureRate, G2Curvature),
+    ] {
+        let blend = build_blend_curve(&mixed_spec(a, b)).expect("blend");
+        let start =
+            measure_curve_junction_continuity(&curve_a, CurveEnd::End, &blend, CurveEnd::Start);
+        let end =
+            measure_curve_junction_continuity(&blend, CurveEnd::End, &curve_b, CurveEnd::Start);
+        assert!(start.satisfies(a, tol), "{a:?}/{b:?}: {start:?}");
+        assert!(end.satisfies(b, tol), "{a:?}/{b:?}: {end:?}");
+        let free = if a == G2Curvature { 0.0 } else { 1.0 };
+        let rate = vec3::norm(blend.curvature_rate_vector(free));
+        assert!(rate > 1e-3, "{a:?}/{b:?}: the G2 side has the rate {rate}");
+        assert_eq!(blend.degree, 7);
+    }
+}
+
 #[test]
 fn all_other_continuity_pairs_keep_their_poles_bit_for_bit() {
     use ContinuityOrder::{G0Position, G1Tangent, G2Curvature, G3CurvatureRate};
@@ -217,7 +241,7 @@ fn all_other_continuity_pairs_keep_their_poles_bit_for_bit() {
     let pairs = orders.iter().flat_map(|&a| orders.map(|b| (a, b)));
     let mut kept = 0;
     for (a, b) in pairs {
-        if a != b && (a == G1Tangent || b == G1Tangent) && a != G0Position && b != G0Position {
+        if a != b && a != G0Position && b != G0Position {
             continue;
         }
         let spec = mixed_spec(a, b);
@@ -236,5 +260,5 @@ fn all_other_continuity_pairs_keep_their_poles_bit_for_bit() {
         );
         kept += 1;
     }
-    assert_eq!(kept, 12);
+    assert_eq!(kept, 10);
 }

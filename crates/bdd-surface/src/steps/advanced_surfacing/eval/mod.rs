@@ -6,7 +6,7 @@ mod blackbox_assert;
 #[cfg(test)]
 mod blackbox_tests;
 
-mod align;
+pub(crate) mod align;
 mod curvature_diagnostic;
 mod extend;
 mod rebuild_smooth;

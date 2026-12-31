@@ -52,7 +52,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     Edit Feature still shows Deviation Tolerance 0\\.1 mm|\
-    Explicit Control is on with the span rule Maximum and maximum spans 37|\
     Explicit Control is on, the degree in U shows 5, the spans in U show 2 and Bezier surfaces is on|\
     Explicit Control is on, the degree of the sides shows 5 and the degree of the pivot direction shows 3|\
     Explicit Control is on, the degree shows 5, Surface Type shows Single Surface and Bezier is on|\
@@ -89,8 +88,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
     Modify Range is on with start 0\\.1 and end 0\\.8|\
     Modify range is on|\
     Modify range is on and the path range shows 0\\.25 to 0\\.75|\
-    Modify shows First|\
-    Modify, Continuity, Alignment Type and Lock Position CV Row show the values I set|\
     Number shows 7|\
     P2 differs from its shape before the alignment only in the edge CV row|\
     Periodic is on|\

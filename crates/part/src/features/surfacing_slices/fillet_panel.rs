@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of the surface fillet tool as API arguments (#4308, #4405).
 use super::{
+    fillet_shape_panel,
     panel_parts::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
     },
@@ -71,6 +72,9 @@ pub(super) const FILLET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             &["Both Sides", "Side 1 Only", "Side 2 Only"],
             "Both Sides",
         ),
+        fillet_shape_panel::CROWN_MODE,
+        fillet_shape_panel::CROWN_FRACTION,
+        fillet_shape_panel::CROWN_HEIGHT,
         choice(
             "constructionType",
             "Construction Type",
@@ -105,6 +109,9 @@ pub(super) const FILLET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         ),
         toggle("flipNormalA", "Flip Side A", false),
         toggle("flipNormalB", "Flip Side B", false),
+        fillet_shape_panel::EXPLICIT,
+        fillet_shape_panel::SPAN_RULE,
+        fillet_shape_panel::MAX_SPANS,
     ],
 }];
 
@@ -115,6 +122,9 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         _ => start.to_owned(),
     };
     let section = chosen("sectionMode", "Circular");
+    if let Some(shows) = fillet_shape_panel::is_shown(field, &section, values) {
+        return shows;
+    }
     // The chordal section has its own size, thus it has no construction type.
     let construction = match section.as_str() {
         "Chordal" => None,
@@ -157,6 +167,7 @@ pub(super) fn fillet_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
         args["curvatureSide"] = json!(input.choice_as("curvatureSide", CURVATURE_SIDES)?);
     }
     add_size(input, &hidden, &mut args)?;
+    fillet_shape_panel::add_shape(input, &hidden, &mut args)?;
     Ok(PanelRequest::feature(KIND_SURFACE_FILLET, args))
 }
 
@@ -232,6 +243,8 @@ pub(super) fn hydrate_fillet(
     let mut values = shown_options(spec);
     values.insert("surfaces".into(), shown_surfaces(def));
     values.extend(shown_size(spec));
+    let crown = linked_name(def, doc, "crownValue");
+    values.extend(fillet_shape_panel::shown(spec, crown));
     if let Some(FilletRadiusLaw::MultiStation(stations)) = &spec.radius_law {
         values.extend(panel_map([
             ("variableFillets", PanelValue::Toggle(true)),
@@ -277,20 +290,22 @@ fn shown_size(spec: &SurfaceFilletSpec) -> InitialPanelValues {
     ])
 }
 
+/// The name of the parameter that gives the size at this place of the arguments.
+fn linked_name(def: &PartFeatureDefinition, doc: &PartDocument, place: &str) -> Option<String> {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return None;
+    };
+    let id = surface.parameter_links().get(place)?;
+    Some(doc.parameters().get(*id)?.name.clone())
+}
+
 /// The rows of the stations. A radius with a parameter shows the name of the parameter.
 fn shown_stations(
     def: &PartFeatureDefinition,
     doc: &PartDocument,
     stations: &[(f64, f64)],
 ) -> PanelValue {
-    let links = match def {
-        PartFeatureDefinition::Surfacing(surface) => Some(surface.parameter_links()),
-        _ => None,
-    };
-    let name = |index: usize| {
-        let id = links?.get(&format!("{STATIONS}/{index}/radius"))?;
-        Some(doc.parameters().get(*id)?.name.clone())
-    };
+    let name = |index: usize| linked_name(def, doc, &format!("{STATIONS}/{index}/radius"));
     let row = |(index, (position, radius)): (usize, &(f64, f64))| {
         let radius = name(index).unwrap_or_else(|| format!("{radius} cm"));
         [position.to_string(), radius]
