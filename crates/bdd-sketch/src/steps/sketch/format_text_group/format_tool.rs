@@ -139,7 +139,7 @@ pub(super) fn offers(world: &mut BddWorld, rows: &[&str]) {
 ///
 /// # Example
 /// `format_tool::choose(world, format_tool::COLOR, "Red")`
-pub(super) fn choose(world: &mut BddWorld, list: &str, row: &str) {
+pub(in crate::steps::sketch) fn choose(world: &mut BddWorld, list: &str, row: &str) {
     drop_list(world, list);
     choose_row(world, row);
     list_is_open(world, false);
@@ -350,7 +350,7 @@ pub(super) fn can_accept(world: &BddWorld, available: bool) {
 ///
 /// # Example
 /// `format_tool::apply_loaded(world, "BORDER")`
-pub(super) fn apply_loaded(world: &mut BddWorld, name: &str) {
+pub(in crate::steps::sketch) fn apply_loaded(world: &mut BddWorld, name: &str) {
     open_other(world);
     open_load(world);
     browse(world);

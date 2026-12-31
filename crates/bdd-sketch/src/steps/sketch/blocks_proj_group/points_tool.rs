@@ -2,7 +2,7 @@
 //! The command Points in the live window (#4430): the file window, File Open Options, and what comes
 //! into the sketch.
 
-use super::{ops, placed_block};
+use super::{format_tool, ops, placed_block};
 use crate::{
     steps::{
         drawing::panel_fields,
@@ -12,6 +12,7 @@ use crate::{
             pick,
             shared_asserts::distance,
             trace::{self, Shape},
+            view_colors,
         },
     },
     world::BddWorld,
@@ -28,6 +29,8 @@ pub(super) const SPLINE: &str = "Create spline";
 const FORMS: [&str; 3] = [POINTS, LINES, SPLINE];
 /// The rows of the workbook in centimeters: (0, 0), (10, 0), and (10, 5) millimeters.
 pub(super) const PLACES: [[f64; 2]; 3] = [[0.0, 0.0], [1.0, 0.0], [1.0, 0.5]];
+/// The view is this wide around the lines, in centimeters.
+const L_VIEW: f64 = 3.0;
 const SAME_CM: f64 = 1.0e-6; // tol:test
 
 /// Press Points in the ribbon and wait for the file window.
@@ -98,6 +101,21 @@ pub(super) fn lines_are_drawn(world: &mut BddWorld) {
     let middle = |from: [f64; 2], to: [f64; 2]| [0, 1].map(|axis| (from[axis] + to[axis]) / 2.0);
     pick::look_at_area(world, middle(first, last), 4.0);
     placed_block::are_drawn(world, &[middle(first, corner), middle(corner, last)]);
+}
+
+/// The two lines of the L have the blue, broken look of the current format, or the default look.
+///
+/// # Example
+/// `points_tool::lines_have_format(world, false)`
+pub(super) fn lines_have_format(world: &mut BddWorld, assigned: bool) {
+    let [first, corner, last] = PLACES;
+    let middle = [0, 1].map(|axis| (first[axis] + last[axis]) / 2.0);
+    pick::look_at_area(world, middle, L_VIEW);
+    pick::click(world, pick::Target::Empty);
+    let assigned = assigned.then_some(view_colors::BLUE);
+    // The red axis of the view goes through the gaps of the first line.
+    format_tool::line_has_color(world, [first, corner], assigned);
+    format_tool::line_shows(world, [corner, last], assigned);
 }
 
 /// The sketch has an entity of `kind` at each place of the workbook.
