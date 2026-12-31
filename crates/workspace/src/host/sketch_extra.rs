@@ -5,7 +5,7 @@ use super::{
     sketch::{active_part, active_part_id},
     sketch_brep_projection::prepare_brep_projection_state,
 };
-use crate::workspace_state::WorkspaceState;
+use crate::{open_document::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::SketchDependent};
 use oblikovati_foundation::{Document, DocumentId, DomainError, FeatureReadKey};
 use oblikovati_part::PartDocument;
@@ -31,8 +31,8 @@ fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Resu
     let reply = run_with_document_context(&mut staged, &mut session, method, request)
         .map_err(|e| Error(e.to_string()))?;
     let query = SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&method);
-    if !query && !same_document_state(active_part(ws)?, &staged) {
-        commit_staged(ws, doc_id, method, staged)?;
+    if !query {
+        keep_staged(ws, doc_id, method, staged)?;
     }
     ws.session_scalars
         .sketch
@@ -48,6 +48,28 @@ fn clone_wire_session(ws: &WorkspaceState, doc_id: DocumentId) -> SketchWireSess
         .get(&doc_id)
         .cloned()
         .unwrap_or_default()
+}
+
+/// The API changes the visibility of the formats without an undo step (#4426), but the document has
+/// it, thus the view and the command Show Format read the same state (#4430).
+fn keep_staged(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: &str,
+    staged: PartDocument,
+) -> Result<(), Error> {
+    let before = active_part(ws)?;
+    if !same_document_state(before, &staged) {
+        return commit_staged(ws, doc_id, label, staged);
+    }
+    let shown = staged.sketches().show_format();
+    if before.sketches().show_format() == shown {
+        return Ok(());
+    }
+    if let Some(OpenDocument::Part(part)) = ws.documents.get_mut(&doc_id) {
+        part.sync_derived_in_place(|part| *part = staged);
+    }
+    Ok(())
 }
 
 fn commit_staged(

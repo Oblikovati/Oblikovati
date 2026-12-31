@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Live checks for the `acad-import` feature: import `a.dxf` through `importDXF`, find the
-//! 20 x 10 mm rectangle and 3 mm circle the fixture holds, and report missing import UI as a
-//! named gap instead of a passing stand-in (PR #4374 review).
+//! Live checks for the `acad-import` feature: the 20 x 10 mm rectangle and the 3 mm circle that the
+//! fixture holds, where they are after the import (PR #4374 review, #4430).
 
 use super::ops;
 use crate::world::BddWorld;
-use oblikovati_api::wire::{ImportDXFArgs, SketchArgs, SketchCoordinateFrameArgs};
+use oblikovati_api::wire::SketchCoordinateFrameArgs;
 
 pub(super) const ACAD_DXF: &str = "fixtures/cad/acad-import/drw/a.dxf";
 
@@ -14,19 +13,11 @@ const LEN_TOL_CM: f64 = 1e-6;
 // tol:angular |cos| bound for "at 90 degrees" between rectangle edges.
 const RIGHT_ANGLE_COS_TOL: f64 = 1e-9;
 
-/// The fixture's rectangle (edge lengths, cm) and circle (center, radius, cm) when present.
+/// The fixture's rectangle (its long side and a short side, cm) and circle (center, radius, cm) when present.
 #[derive(Debug, Default)]
 pub(super) struct ImportedShapes {
-    pub rectangle: Option<[f64; 2]>,
+    pub rectangle: Option<[[[f64; 2]; 2]; 2]>,
     pub circle: Option<([f64; 2], f64)>,
-}
-
-/// Fail a step that needs the native drawing-import dialog or command, which does not exist.
-pub(super) fn import_ui_gap(step: &str) -> ! {
-    panic!(
-        "{step:?}: no native AutoCAD drawing-import command or options dialog exists; \
-         importDXF takes only a path and plane (PR #4374 acad-import issue)"
-    )
 }
 
 /// Assert the pinned DXF holds line records and one circle of radius 3 (drawing units).
@@ -51,38 +42,6 @@ pub(super) fn verify_dxf_fixture(world: &mut BddWorld) {
     );
 }
 
-/// Import the pinned DXF through `importDXF` onto the active sketch's plane.
-pub(super) fn import_fixture_dxf(world: &mut BddWorld) {
-    let idx = ops::ensure_active_sketch(world);
-    let path = world
-        .copy_pinned_fixture(ACAD_DXF)
-        .expect("copy pinned DXF");
-    let plane = active_sketch_plane(world, idx);
-    let reply = world
-        .client()
-        .expect("wire client")
-        .import_dxf(&ImportDXFArgs {
-            path: path.to_string_lossy().into_owned(),
-            plane,
-        })
-        .unwrap_or_else(|e| panic!("importDXF({path:?}) failed: {e}"));
-    assert!(
-        reply.entity_count > 0,
-        "importDXF({path:?}) added no entities"
-    );
-    ops::sync_sketch_metrics(world, idx);
-}
-
-fn active_sketch_plane(world: &BddWorld, sketch_index: i64) -> String {
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .get(&SketchArgs { sketch_index })
-        .expect("sketch.get")
-        .plane
-}
-
 /// Locate the imported rectangle and circle in the active sketch.
 pub(super) fn find_imported_shapes(world: &BddWorld) -> ImportedShapes {
     let entities = ops::active_sketch_entities(world);
@@ -105,13 +64,13 @@ pub(super) fn find_imported_shapes(world: &BddWorld) -> ImportedShapes {
 }
 
 /// A 2.0 cm and a 1.0 cm line that share an endpoint at a right angle.
-fn find_rectangle_corner(lines: &[[[f64; 2]; 2]]) -> Option<[f64; 2]> {
+fn find_rectangle_corner(lines: &[[[f64; 2]; 2]]) -> Option<[[[f64; 2]; 2]; 2]> {
     let long = lines
         .iter()
         .filter(|l| (length(l) - 2.0).abs() < LEN_TOL_CM);
     long.flat_map(|a| lines.iter().map(move |b| (a, b)))
         .find(|(a, b)| (length(b) - 1.0).abs() < LEN_TOL_CM && right_angle_corner(a, b))
-        .map(|(a, b)| [length(a), length(b)])
+        .map(|(a, b)| [*a, *b])
 }
 
 fn length(l: &[[f64; 2]; 2]) -> f64 {
@@ -129,6 +88,18 @@ fn right_angle_corner(a: &[[f64; 2]; 2], b: &[[f64; 2]; 2]) -> bool {
 
 fn sub(a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
     [a[0] - b[0], a[1] - b[1]]
+}
+
+/// The long side and a short side of the imported rectangle.
+pub(super) fn sides(world: &BddWorld) -> [[[f64; 2]; 2]; 2] {
+    let sides = find_imported_shapes(world).rectangle;
+    sides.expect("the imported 20 x 10 mm rectangle")
+}
+
+/// The center and the radius of the imported circle.
+pub(super) fn circle(world: &BddWorld) -> ([f64; 2], f64) {
+    let circle = find_imported_shapes(world).circle;
+    circle.expect("the imported 3 mm circle")
 }
 
 pub(super) fn assert_shapes_present(world: &BddWorld) {

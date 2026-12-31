@@ -53,6 +53,7 @@ fn is_sketch_edit_command(id: &str) -> bool {
             | "Sketch.Offset"
             | "Sketch.AutoDimension"
             | "Sketch.ShowConstraints"
+            | "Sketch.ShowFormat"
     )
 }
 

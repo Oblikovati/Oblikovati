@@ -15,6 +15,7 @@ pub mod curve_format;
 pub mod dimension_properties;
 pub mod drawing_prompt;
 mod export_options;
+mod file_chooser;
 pub mod format_text;
 pub(crate) mod inference_scope;
 pub mod layout_component;
@@ -34,6 +35,7 @@ pub mod sheet_notice;
 pub mod simplify_window;
 pub mod sketch_doctor;
 pub mod sketch_image;
+pub mod sketch_import;
 pub mod sketch_move;
 pub(super) mod spline_tension;
 pub mod style_editor;
@@ -69,6 +71,7 @@ pub(crate) struct OperationDialogs {
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_image: sketch_image::SketchImageUi,
+    sketch_import: sketch_import::SketchImportUi,
     sketch_move: sketch_move::SketchMoveUi,
     viewport_menu: viewport_menu::ViewportMenuUi,
     inference_scope: inference_scope::InferenceScopeUi,
@@ -214,6 +217,7 @@ impl OperationDialogs {
         self.close_loop.draw(ui, state, actions);
         self.doctor.draw(ui, state, actions);
         self.sketch_image.draw(ui, state, actions);
+        self.sketch_import.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {

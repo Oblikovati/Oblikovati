@@ -123,6 +123,26 @@ fn show_constraints_changes_the_marks_of_the_open_sketch() {
 }
 
 #[test]
+fn show_format_is_one_undo_step_and_the_wire_tells_it() {
+    let mut bench = SketchBench::open();
+    let hidden = |bench: &mut SketchBench| {
+        let modes = bench.ok(METHOD_SKETCH_GET_FORMAT_MODES, json!({}));
+        let shown = bench.workspace.sketch_format_modes();
+        assert_eq!(
+            modes["modes"]["suppressFormatOverrides"],
+            shown.suppress_format_overrides
+        );
+        shown.suppress_format_overrides
+    };
+    assert!(!hidden(&mut bench));
+    let toggled = bench.workspace.toggle_sketch_marks("Sketch.ShowFormat");
+    assert_eq!(toggled.expect("open sketch"), Some(false));
+    assert!(hidden(&mut bench));
+    bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+    assert!(!hidden(&mut bench));
+}
+
+#[test]
 fn freedom_marks_show_where_a_line_can_still_move() {
     let mut bench = SketchBench::open();
     // A sloped line gets no relation, thus it can still turn and become longer.

@@ -14,7 +14,6 @@ use crate::{
     },
     world::BddWorld,
 };
-use oblikovati_api::wire::SketchFormatModesView;
 
 pub(super) const TITLE: &str = "Geometry Properties";
 const COLOR_TITLE: &str = "Color";
@@ -184,22 +183,6 @@ pub(super) fn close_colors(world: &mut BddWorld, accept: bool) {
 pub(super) fn apply_orange(world: &mut BddWorld) {
     close_colors(world, true);
     apply(world);
-}
-
-/// Show the formats of the curves in the sketch. No button of the window does this yet, thus the
-/// request goes through the contract.
-///
-/// # Example
-/// `props::show_formats(world)`
-pub(super) fn show_formats(world: &BddWorld) {
-    let client = world.client().expect("wire client");
-    let modes = client.sketch().format_modes();
-    let mut modes = modes.expect("sketch.formatModes").modes;
-    modes.suppress_format_overrides = false;
-    let view = SketchFormatModesView { modes };
-    let shown = client.sketch().set_format_modes(&view);
-    let shown = shown.expect("sketch.setFormatModes").modes;
-    assert!(!shown.suppress_format_overrides, "formats: {shown:?}");
 }
 
 /// Without a selection, the view shows the block at the origin in `color`.
