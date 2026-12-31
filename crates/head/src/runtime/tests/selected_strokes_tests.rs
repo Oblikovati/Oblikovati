@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-2.0-only
+use crate::runtime::{
+    DesktopRuntime,
+    model_selection::ClickMode,
+    tests::{
+        call_wire,
+        part_panel_picks_tests::{frame, runtime_over_box},
+    },
+};
+use oblikovati_api::{types::Rgba, wire::METHOD_SKETCH3_D_ADD_ENTITY};
+use oblikovati_command_core::{SketchLineStyle, SketchOverlayPalette, SketchRenderPrimitive};
+use oblikovati_workspace::MemoryDocumentFiles;
+use serde_json::json;
+
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+type Look = (Rgba, SketchLineStyle, f64);
+
+/// An open 3D sketch with one line beside the box.
+fn runtime_with_line() -> Runtime {
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let line =
+        json!({"sketchIndex": 0, "kind": "line", "points": [[4.0, -1.0, 0.0], [4.0, 2.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, line);
+    frame(&mut rt);
+    rt
+}
+
+fn click(rt: &mut Runtime, at: [f64; 3]) {
+    let at = rt.view_pixel(at).expect("pixel");
+    rt.select_in_spatial_sketch(at, ClickMode::Keep)
+        .expect("click");
+}
+
+/// The look of the only 3D stroke, and the number of outline lines over it.
+fn shown(rt: &mut Runtime) -> (Look, usize) {
+    let outlines = rt.take_work_overlay().map_or(0, |it| it.lines.len());
+    rt.sync_display_from_workspace().expect("strokes");
+    let source = rt.take_sketch_overlay().flatten().expect("strokes");
+    let batch = source.sample_display(0.01, &SketchOverlayPalette::dark_default());
+    let look = batch
+        .expect("strokes")
+        .items
+        .into_iter()
+        .find_map(|item| match item.primitive {
+            SketchRenderPrimitive::Paths3D {
+                color,
+                line_style,
+                width,
+                ..
+            } => Some((color, line_style, width)),
+            _ => None,
+        });
+    (look.expect("the line"), outlines)
+}
+
+#[test]
+fn a_selected_usual_curve_keeps_its_stroke_below_a_full_outline() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    click(&mut rt, [4.0, 1.2, 0.0]);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    let usual = SketchOverlayPalette::dark_default().geometry;
+    assert_eq!(shown(&mut rt), ((usual, SketchLineStyle::Solid, 1.0), 1));
+}
+
+#[test]
+fn a_selected_construction_curve_has_dashes_in_the_color_of_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    click(&mut rt, [4.0, 1.2, 0.0]);
+    rt.start_command("Sketch3D.Construction")
+        .expect("construction");
+    frame(&mut rt);
+    let own = SketchOverlayPalette::dark_default().construction;
+    // The new look stays visible until the selection changes.
+    assert_eq!(shown(&mut rt), ((own, SketchLineStyle::Dash, 1.0), 0));
+
+    assert!(rt.clear_model_selection());
+    assert!(rt.take_sketch_overlay().is_none(), "the look is the same");
+
+    click(&mut rt, [4.0, 1.2, 0.0]);
+    let blue = rt.outline_color().expect("a color");
+    assert_eq!(shown(&mut rt), ((blue, SketchLineStyle::Dash, 3.0), 0));
+}

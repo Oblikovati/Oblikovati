@@ -9,6 +9,7 @@ mod entity_style;
 mod preview;
 mod spatial;
 mod spatial_pick;
+mod spatial_style;
 mod spline_handles;
 mod spline_polygon;
 mod tension_preview;

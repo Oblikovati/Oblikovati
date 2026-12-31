@@ -125,6 +125,8 @@ fn assert_exhaustive(action: &Action) {
         | Action::EditDimensionValue(_)
         | Action::SetSketchLineStyle { .. }
         | Action::SetBlockStyle { .. }
+        | Action::SetSpatialCurveStyle { .. }
+        | Action::OpenSpatialCurveStyle(_)
         | Action::SelectBrowserSketch { .. }
         | Action::SetSketchVisibility { .. }
         | Action::EditSketch { .. }

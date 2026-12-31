@@ -80,6 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.InferConstraints" => self.toggle_spatial_infer_constraints(),
             _ => {
                 return Ok(self.change_placement_guides(command)
+                    || self.try_curve_properties_command(command)?
                     || self.try_linked_curve_command(command)?);
             }
         }

@@ -8,13 +8,13 @@ use crate::{
 use oblikovati_api::{
     types::{
         SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CIRCLE, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
-        SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
+        SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE, SketchEntityFormat,
     },
     wire::{AddSketch3DEntityArgs, METHOD_SKETCH3_D_ADD_ENTITY},
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, Vec3};
-use oblikovati_sketch::{DocumentSketches, SketchError};
+use oblikovati_sketch::{DocumentSketches, SketchEntityId, SketchError};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -123,6 +123,47 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn switch_spatial_ring(&mut self, id: u64) -> Result<(), WorkspaceError> {
         self.edit_spatial("Close Spline", |sketches| sketches.switch_spatial_ring(id))
+    }
+
+    /// The format of each of these curves of the open 3D sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.spatial_curve_formats(&[7]).is_empty(), "no part is open");
+    /// ```
+    pub fn spatial_curve_formats(&self, curves: &[u64]) -> Vec<SketchEntityFormat> {
+        let part = self.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let open = sketches.and_then(|all| all.iter().find(|it| it.editing()));
+        let Some(open) = open else {
+            return Vec::new();
+        };
+        let format = |id: &u64| open.curve_format(SketchEntityId(*id)).cloned();
+        curves
+            .iter()
+            .map(|id| format(id).unwrap_or_default())
+            .collect()
+    }
+
+    /// Change the format of curves of the open 3D sketch, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let thick = ws.format_spatial_curves(&[7], |format| format.line_weight = 0.5);
+    /// assert!(thick.is_err(), "no part is open");
+    /// ```
+    pub fn format_spatial_curves(
+        &mut self,
+        curves: &[u64],
+        change: impl Fn(&mut SketchEntityFormat),
+    ) -> Result<(), WorkspaceError> {
+        self.edit_spatial("Geometry Properties", |sketches| {
+            sketches.format_spatial_curves(curves, change)
+        })
     }
 
     fn edit_spatial(

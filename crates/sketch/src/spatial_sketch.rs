@@ -107,6 +107,9 @@ mod remove_relations;
 
 #[path = "spatial_sketch_curve_menu.rs"]
 mod curve_menu;
+#[path = "spatial_sketch_curve_style.rs"]
+mod curve_style;
+pub use curve_style::SpatialCurveFormat;
 
 #[path = "spatial_sketch_import.rs"]
 mod import;
@@ -243,6 +246,8 @@ pub struct SpatialSketchRecipe {
     pub dimensions: Vec<SpatialSketchDimension>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spline_handles: Vec<SpatialSplineHandle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curve_formats: Vec<SpatialCurveFormat>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub editing: bool,
     #[serde(default = "default_visible", skip_serializing_if = "is_true")]
@@ -416,10 +421,16 @@ impl SpatialSketch {
         recipe.smooth_constraints = ext.smooth_constraints.clone();
         recipe.dimensions = ext.dimensions.clone();
         recipe.spline_handles = ext.spline_handles.clone();
-        recipe.editing = ext.display.editing;
-        recipe.dimensions_visible = ext.display.dimensions_visible;
-        recipe.color = ext.display.color.clone();
-        recipe.defer_updates = ext.display.defer_updates;
+        recipe.curve_formats = ext.curve_formats.clone();
+        self.fill_display_recipe(recipe);
+    }
+
+    fn fill_display_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let display = &self.extended.display;
+        recipe.editing = display.editing;
+        recipe.dimensions_visible = display.dimensions_visible;
+        recipe.color = display.color.clone();
+        recipe.defer_updates = display.defer_updates;
     }
 
     /// Validate saved geometry and construct a [`SpatialSketch`].

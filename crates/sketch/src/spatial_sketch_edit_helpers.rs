@@ -72,6 +72,7 @@ pub(super) struct SpatialSketchExtended {
     pub(super) smooth_constraints: Vec<SpatialSketchSmoothConstraint>,
     pub(super) dimensions: Vec<SpatialSketchDimension>,
     pub(super) spline_handles: Vec<SpatialSplineHandle>,
+    pub(super) curve_formats: Vec<super::SpatialCurveFormat>,
     pub(super) display: SpatialSketchDisplayState,
 }
 
@@ -91,6 +92,7 @@ impl SpatialSketchExtended {
             smooth_constraints: recipe.smooth_constraints.clone(),
             dimensions: recipe.dimensions.clone(),
             spline_handles: recipe.spline_handles.clone(),
+            curve_formats: super::curve_style::formats_of_curves(recipe),
             display: display_state_from_recipe(recipe),
         }
     }
@@ -285,6 +287,7 @@ impl SpatialSketch {
         self.set_validated_dimensions(std::mem::take(&mut ext.dimensions))?;
         self.set_validated_spline_handles(std::mem::take(&mut ext.spline_handles))?;
         self.extended.display = std::mem::take(&mut ext.display);
+        self.extended.curve_formats = std::mem::take(&mut ext.curve_formats);
         self.apply_validated_extended_curves(ext)
     }
 
