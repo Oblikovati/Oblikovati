@@ -372,6 +372,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::SketchPattern(crate::GuiPatternMenuChoice::Continue),
         GuiShellAction::Offset(crate::GuiOffsetChoice::Continue),
         GuiShellAction::SketchImage(crate::GuiSketchImageAction::CancelFile),
+        GuiShellAction::CurveFormat(crate::GuiCurveFormatAction::Close),
         GuiShellAction::ToggleCenterPointFormat,
         GuiShellAction::ToggleSketchFormat(view_models::sketch::GuiSketchCurveFormat::Construction),
         GuiShellAction::PlaceSketchTool(GuiSketchTool::Line),

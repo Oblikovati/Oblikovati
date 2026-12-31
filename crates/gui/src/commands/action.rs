@@ -90,6 +90,8 @@ pub enum GuiShellAction {
     CloseConstraintFilters,
     /// Open the Curvature Settings window, or use one of its controls.
     CurvatureSettings(crate::GuiCurvatureChange),
+    /// Use a control of the Geometry Format window.
+    CurveFormat(crate::GuiCurveFormatAction),
     /// Insert or change an image of the open sketch.
     SketchImage(crate::GuiSketchImageAction),
     /// Use a control of the Spline Tension window.

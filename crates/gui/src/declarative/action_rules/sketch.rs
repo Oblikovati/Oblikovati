@@ -131,7 +131,11 @@ fn marks(action: &Action, state: &GuiCommandState) -> Option<bool> {
 fn tool_menu(action: &Action, state: &GuiCommandState) -> Option<bool> {
     let is_menu = matches!(
         action,
-        Action::Line(_) | Action::SketchPattern(_) | Action::Offset(_) | Action::SketchImage(_)
+        Action::Line(_)
+            | Action::SketchPattern(_)
+            | Action::Offset(_)
+            | Action::SketchImage(_)
+            | Action::CurveFormat(_)
     );
     is_menu.then(|| state.active_sketch.is_some() && !state.transaction_open)
 }

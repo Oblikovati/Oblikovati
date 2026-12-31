@@ -27,7 +27,7 @@ fn geometry_properties_panel_and_popups_render() {
     let mut actions = Vec::new();
     for frame in 0..3 {
         if frame == 1 {
-            props.color_opening = true;
+            props.colors.request();
             props.scale_warning_opening = true;
         }
         let ui = ctx.frame();

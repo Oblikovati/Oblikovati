@@ -107,6 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             None => {
                 if !extend {
                     self.workspace.clear_selection();
+                    self.close_curve_format();
                 }
                 self.begin_sketch_window(extend);
             }
@@ -221,7 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.toggle_format_mode("Construction", |modes| &mut modes.construction)
     }
 
-    fn toggle_format_mode(
+    pub(super) fn toggle_format_mode(
         &mut self,
         name: &str,
         mode: fn(&mut SketchFormatModes) -> &mut bool,
