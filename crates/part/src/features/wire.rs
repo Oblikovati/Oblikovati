@@ -2,6 +2,9 @@
 //! Thin canonical wire router for the Part Bounded Context delegating all feature and datum
 //! logic to the owning vertical `crates/part/src/features/<name>/` slices.
 
+mod added;
+
+use self::added::{added_feature_reply, measured_outputs, refuse_wrapped};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -170,29 +173,7 @@ pub(super) fn add_feature(
     if is_wrapped && !health.is_empty() {
         return Err(refuse_wrapped(doc, id, health));
     }
-    let reply = added_feature_reply(id, name, kind, health, evaluated.body_count());
-    encode_json(&reply)
-}
-
-fn refuse_wrapped(doc: &mut PartDocument, id: FeatureId, health: String) -> DomainError {
-    let _ = doc.delete_feature(id);
-    wire_err("wrapped cylinder extrude", health)
-}
-
-fn added_feature_reply(
-    id: FeatureId,
-    name: String,
-    kind: String,
-    health: String,
-    bodies: usize,
-) -> AddedFeatureReply {
-    AddedFeatureReply {
-        feature: name.clone(),
-        bodies,
-        healthy: health.is_empty(),
-        reason: health.clone(),
-        info: active_feature_info(id, name, kind, health),
-    }
+    encode_json(&added_feature_reply(doc, &evaluated, id, name, kind))
 }
 
 /// Number a feature without a given name: later features refer to their sources by name.
@@ -201,28 +182,6 @@ pub(super) fn next_feature_name(doc: &PartDocument, prefix: &str) -> String {
     let is_free = |name: &String| features.iter().all(|feature| feature.name() != name);
     let mut numbered = (1..).map(|number| format!("{prefix}{number}"));
     numbered.find(is_free).unwrap_or_else(|| prefix.to_owned())
-}
-
-/// The reply of `features.add`; add-ins read `healthy` to know that the kernel made the feature.
-#[derive(Serialize)]
-struct AddedFeatureReply {
-    #[serde(flatten)]
-    info: FeatureInfo,
-    feature: String,
-    bodies: usize,
-    healthy: bool,
-    #[serde(skip_serializing_if = "String::is_empty")]
-    reason: String,
-}
-
-fn active_feature_info(id: FeatureId, name: String, kind: String, health: String) -> FeatureInfo {
-    FeatureInfo {
-        id: id.0,
-        name,
-        kind,
-        suppressed: false,
-        health,
-    }
 }
 
 fn is_wrapped_cylinder_prism(doc: &PartDocument, def: &PartFeatureDefinition) -> bool {
@@ -410,7 +369,6 @@ pub(super) fn feature_detail_result(
     evaluated: &EvaluatedPart,
     id: FeatureId,
 ) -> Result<FeatureDetailResult, DomainError> {
-    let pos = feature_index(doc, id)?;
     let feat = doc
         .features()
         .get(id)
@@ -419,8 +377,9 @@ pub(super) fn feature_detail_result(
     let feature_info = build_feature_info(doc, evaluated, id, feat.name(), feat.definition())?;
     let feature = FeatureDetail {
         feature_info,
-        index: pos as i64,
+        index: feature_index(doc, id)? as i64,
         scalars: (!scalars.is_empty()).then_some(scalars),
+        outputs: measured_outputs(doc, evaluated, id),
         ..FeatureDetail::default()
     };
     Ok(FeatureDetailResult { feature })

@@ -135,3 +135,53 @@ fn a_surfacing_feature_gets_one_number() {
     let base = json!({ "bodyIndex": 0, "name": "BakedForm" });
     assert_eq!(part.add("convertToBaseFeature", base)["name"], "BakedForm");
 }
+
+/// The base refuses for its missing surfaces, thus a supported value gives a different message.
+#[test]
+fn a_contract_value_without_a_function_is_refused_with_the_supported_values() {
+    let cases = [
+        ("alignSurface", "modify", json!("master"), "slave"),
+        ("alignSurface", "lockPositionRow", json!(true), "false"),
+        ("alignSurface", "partialEnd", json!(0.75), "1"),
+        (
+            "alignSurface",
+            "alignmentVector",
+            json!([0.0, 0.0, 1.0]),
+            "no value",
+        ),
+        ("surfaceFillet", "rangeEnd", json!(0.0), "1"),
+        (
+            "surfaceFillet",
+            "flowControl",
+            json!({ "end": "extend" }),
+            "free",
+        ),
+        ("surfaceFillet", "minimumRadius", json!("1 mm"), "no value"),
+    ];
+    let mut part = fixture();
+    for (kind, key, value, supported) in cases {
+        let error = part.try_add(kind, json!({ key: value })).unwrap_err();
+        for expected in [&format!("{kind}.{key}"), supported, &value.to_string()] {
+            assert!(error.contains(expected), "{expected}: {error}");
+        }
+    }
+}
+
+#[test]
+fn the_default_of_a_contract_value_without_a_function_is_not_refused() {
+    let cases = [
+        (
+            "alignSurface",
+            json!({ "modify": "slave", "partialEnd": 1, "lockTangentRow": false }),
+        ),
+        (
+            "surfaceFillet",
+            json!({ "rangeEnd": 1.0, "flowControl": { "start": "free", "end": "" } }),
+        ),
+    ];
+    let mut part = fixture();
+    for (kind, args) in cases {
+        let error = part.try_add(kind, args).unwrap_err();
+        assert!(!error.contains("supported values"), "{kind}: {error}");
+    }
+}

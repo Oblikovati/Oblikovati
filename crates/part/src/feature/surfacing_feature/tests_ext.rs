@@ -187,6 +187,8 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
         mode: SurfaceFilletMode::Circular,
         radius: 0.75,
         radius_law: None,
+        size: Default::default(),
+        curvature_side: Default::default(),
         form_factor: 1.0,
         continuity: ContinuityOrder::G1Tangent,
         trim_type: FilletTrimType::None,

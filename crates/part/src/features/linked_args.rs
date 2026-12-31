@@ -84,7 +84,7 @@ fn is_threaded_bore(args: &Value) -> bool {
 }
 
 /// The depth is that of the request, which the JSON reader limits.
-fn collect_texts(value: &Value, place: String, found: &mut Vec<(String, String)>) {
+pub(crate) fn collect_texts(value: &Value, place: String, found: &mut Vec<(String, String)>) {
     match value {
         Value::String(text) => found.push((place, text.trim().to_owned())),
         Value::Array(rows) => {

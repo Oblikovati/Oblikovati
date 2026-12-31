@@ -145,12 +145,26 @@ fn then_no_fillet_surface_created(world: &mut BddWorld) {
 
 #[given("two fillet sets with one normal arrow pointing away from the fillet side")]
 fn given_opposed_normal_arrows(world: &mut BddWorld) {
-    // The fillet of these sets needs the flipped normal of set B, thus set B starts opposed.
+    pick_made_sets(world);
+}
+
+/// Start the tool and pick set A and set B. The fillet of these sets needs the flipped normal of
+/// set B, thus set B starts opposed.
+fn pick_made_sets(world: &mut BddWorld) {
     create_perpendicular_fillet_sets(world);
     begin(world, "Surface.Fillet");
     pick_from_corner(world, SETS, [7.0, 7.0, 0.0]);
     pick_from_corner(world, SETS, [7.0, 0.0, 7.0]);
     assert_two_sets(world);
+}
+
+/// The open panel of a new fillet between set A and set B, with the correct sides.
+///
+/// # Example
+/// `begin_fillet_of_made_sets(world);`
+pub(super) fn begin_fillet_of_made_sets(world: &mut BddWorld) {
+    pick_made_sets(world);
+    click_ui_widget(world, "Flip Side B");
 }
 
 #[then("no fillet is created until I flip that arrow")]
