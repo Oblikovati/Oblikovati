@@ -261,22 +261,28 @@ fn draw_clear_button(ui: &Ui, id: &str, label: &str) -> bool {
     ui.sign_button(format!("x##clear-{id}"), &format!("Clear {label}"), [0.; 2])
 }
 
+/// The name for `focus_field` that gives the keyboard to the last button. On a question page this is
+/// the answer that changes nothing (stretch-46).
+pub const LAST_ANSWER: &str = "panel-cancel";
+
 pub(super) fn draw_lifecycle_actions(
     ui: &Ui,
     spec: &PropertyPanelSpec,
-    diagnostics: &[Diagnostic],
+    (diagnostics, focus): (&[Diagnostic], Option<&str>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let valid = !diagnostics.iter().any(|d| d.severity == Severity::Error);
     let can_ok = spec.actions.can_ok && valid;
     events.retain(|event| can_ok || *event != PropertyPanelEvent::Confirm);
-    draw_lifecycle_buttons(ui, spec, (can_ok, spec.actions.can_apply && valid), events);
+    let can = (can_ok, spec.actions.can_apply && valid);
+    draw_lifecycle_buttons(ui, spec, can, focus == Some(LAST_ANSWER), events);
 }
 
 fn draw_lifecycle_buttons(
     ui: &Ui,
     spec: &PropertyPanelSpec,
     (can_ok, can_apply): (bool, bool),
+    focuses_last: bool,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     draw_panel_help_button(ui, spec);
@@ -288,6 +294,9 @@ fn draw_lifecycle_buttons(
     draw_action_button(ui, "Apply##panel-apply", can_apply, apply_ev, events);
     ui.same_line();
     let cancel_ev = PropertyPanelEvent::Cancel;
+    if focuses_last {
+        ui.set_keyboard_focus_here();
+    }
     draw_action_button(ui, &cancel, spec.actions.can_cancel, cancel_ev, events);
     draw_driven_close_button(ui, spec, can_ok, events);
 }

@@ -20,6 +20,7 @@ mod table;
 mod triggers;
 mod values;
 
+pub use controls::LAST_ANSWER;
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
 pub use parameter_menu::QuantityTool;

@@ -40,6 +40,20 @@ impl<F: DocumentFiles> Workspace<F> {
         })?
     }
 
+    /// The reason why the active sketch tool cannot use the units of its value.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_tool_units_conflict(), None);
+    /// ```
+    pub fn sketch_tool_units_conflict(&self) -> Option<String> {
+        self.with_active_tool(|tool, values, (_, parameters)| {
+            tool.units_conflict(values, parameters)
+        })?
+    }
+
     /// The values with which Equation Curve edits the curve `id` of the open sketch.
     ///
     /// # Example

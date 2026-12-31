@@ -61,7 +61,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn handle_sketch_tool_key(&mut self, event: &KeyInputEvent) {
         match event.key {
             PhysicalKey::Tab => self.go_to_next_size(),
-            PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
+            PhysicalKey::Enter | PhysicalKey::KeypadEnter => {
+                if !self.answer_question_with_key() {
+                    self.enter_typed_size();
+                }
+            }
             PhysicalKey::Backspace => {
                 self.frame.sketch_input.typing.remove_character();
                 self.show_typed_size();

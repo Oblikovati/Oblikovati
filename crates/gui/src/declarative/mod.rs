@@ -169,7 +169,7 @@ pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
-    GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
+    GenericPropertyPanel, LAST_ANSWER, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};

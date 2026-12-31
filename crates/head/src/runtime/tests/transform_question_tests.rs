@@ -10,6 +10,7 @@ use super::super::{
 use oblikovati_api::wire::{METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_ADD_ENTITY};
 use oblikovati_command_core::{ApplicationPrompt, PanelControlSpec, PanelValue, PromptFrequency};
 use oblikovati_gui::{GuiShellAction, PropertyPanelEvent, QUESTION_FREQUENCY};
+use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::json;
 
 const TOOLS: [&str; 2] = ["Sketch.Scale", "Sketch.Stretch"];
@@ -132,4 +133,43 @@ fn once_per_operation_asks_in_the_next_operation() {
         rt.handle_property_panel_event(&PropertyPanelEvent::Cancel);
         leave(&mut rt);
     }
+}
+
+/// Stretch-46: No has the keyboard when the question opens, and Return gives that answer.
+#[test]
+fn return_gives_the_answer_that_has_the_keyboard() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = spaced_pair();
+    pick_upper_line(&mut rt, "Sketch.Stretch");
+    frame(&mut rt);
+    frame(&mut rt);
+    let buttons = |label: &str| ["Yes", "No"].contains(&label);
+    let widgets = rt.frame.accessible_widgets.iter();
+    let widgets = widgets.filter(|it| buttons(&it.label));
+    let focused: Vec<_> = widgets
+        .filter(|it| it.focused)
+        .map(|it| &it.label)
+        .collect();
+    assert_eq!(focused, ["No"]);
+    super::super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Enter]);
+    assert!(!asks(&rt));
+    let tool = rt.workspace().repl().active_tool().expect("Stretch");
+    let held = tool.commit_values().remove("hold");
+    assert_eq!(held, Some(PanelValue::Text("on".into())));
+}
+
+/// Scale-17: a length is no factor, and the panel tells it before the picks.
+#[test]
+fn a_length_in_the_factor_shows_the_two_units() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = spaced_pair();
+    rt.start_command("Sketch.Scale").expect("scale");
+    frame(&mut rt);
+    let factor = |text: &str| PanelValue::Expression(text.into());
+    rt.apply_panel_field_change("primary", factor("30.000 mm"));
+    let spec = panel(&rt);
+    assert!(spec.refused_fields.contains("primary") && !spec.is_valid());
+    assert_eq!(spec.diagnostics[0].message, "Expected [ul] but found [mm]");
+    rt.apply_panel_field_change("primary", factor("2"));
+    assert!(panel(&rt).diagnostics.is_empty());
 }

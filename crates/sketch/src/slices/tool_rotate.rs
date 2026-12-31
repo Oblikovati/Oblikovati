@@ -17,7 +17,7 @@ use super::{
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform, entity_id};
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeMap, f64::consts::TAU};
 
@@ -55,7 +55,38 @@ impl SketchToolSlice {
             return Some(SIDES);
         }
         let is_refused = has_center(&recipe) && value_of(&recipe, parameters).is_err();
-        is_refused.then_some(ANGLE)
+        (is_refused || self.units_conflict(values, parameters).is_some()).then_some(ANGLE)
+    }
+
+    /// The reason why Rotate or Scale cannot use a value with these units. The user can measure a
+    /// value before the picks, thus this does not wait for the center (scale-17).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let values = [("primary".to_owned(), PanelValue::Expression("12 mm".into()))];
+    /// let conflict = SketchToolSlice::new(SketchToolKind::Scale).units_conflict(&values.into(), &sheet);
+    /// assert_eq!(conflict.as_deref(), Some("Expected [ul] but found [mm]"));
+    /// ```
+    pub fn units_conflict(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        parameters: &ParameterSheet,
+    ) -> Option<String> {
+        let wanted = match self.kind() {
+            SketchToolKind::Rotate => Dimension::Angle,
+            SketchToolKind::Scale => Dimension::Unitless,
+            _ => return None,
+        };
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        let value = parameters.evaluate_expression(recipe.text(ANGLE)).ok()?;
+        let fits = [wanted, Dimension::Unitless].contains(&value.dimension);
+        // A value without a unit has no name in the preferences.
+        let name = |it| Some(parameters.units().preferred_name(it)).filter(|name| !name.is_empty());
+        let [wanted, found] = [wanted, value.dimension].map(|it| name(it).unwrap_or("ul"));
+        (!fits).then(|| format!("Expected [{wanted}] but found [{found}]"))
     }
 
     /// The refusal of a rotation that a relation or a dimension stops.
