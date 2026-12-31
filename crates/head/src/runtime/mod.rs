@@ -111,6 +111,7 @@ mod section_view_picking;
 mod section_view_planes;
 mod section_view_preview;
 mod selected_item_menu;
+mod selected_strokes;
 mod selection_presentation;
 mod shape_primitives;
 pub(crate) mod shell_actions;

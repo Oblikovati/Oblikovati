@@ -256,7 +256,7 @@ fn listed_types(file: Option<&DefinitionFile>) -> (String, Vec<GuiLineTypeRow>) 
 }
 
 /// The style of the first format, and the parts that are different in another one.
-fn common_style(formats: &[SketchEntityFormat]) -> (GuiSketchLineStyle, GuiStyleVaries) {
+pub(super) fn common_style(formats: &[SketchEntityFormat]) -> (GuiSketchLineStyle, GuiStyleVaries) {
     let styles: Vec<_> = formats.iter().map(style_of).collect();
     let first = styles.first().cloned().unwrap_or_default();
     let varies = GuiStyleVaries {
@@ -280,7 +280,7 @@ fn style_of(format: &SketchEntityFormat) -> GuiSketchLineStyle {
     }
 }
 
-fn override_color([r, g, b]: [u8; 3]) -> Color {
+pub(super) fn override_color([r, g, b]: [u8; 3]) -> Color {
     Color {
         r,
         g,
@@ -292,7 +292,7 @@ fn override_color([r, g, b]: [u8; 3]) -> Color {
 
 /// The list has short decimal numbers; the document must have 0.61, not the nearest binary number
 /// of 32 bits.
-fn millimeters(weight: f32) -> f64 {
+pub(super) fn millimeters(weight: f32) -> f64 {
     (f64::from(weight) * 1000.0).round() / 1000.0
 }
 

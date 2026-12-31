@@ -2,7 +2,7 @@
 //! Row controls and validation helpers for the Geometry Properties dialog.
 use super::super::line_style_lists::{CONTROL_WIDTH, VARIES};
 use super::{Editing, PropertiesTarget};
-use crate::{GuiCommandState, GuiShellAction};
+use crate::{GuiCommandState, GuiShellAction, GuiSpatialCurveStyle};
 use imgui::{StyleColor, Ui};
 
 const INVALID_TEXT_COLOR: [f32; 4] = [0.95, 0.15, 0.15, 1.0];
@@ -91,21 +91,21 @@ pub(super) fn answer_row(
     }
 }
 
-fn commit_editing_style(
+pub(super) fn commit_editing_style(
     state: &GuiCommandState,
     editing: &mut Editing,
     actions: &mut Vec<GuiShellAction>,
 ) {
     emit_apply(state, editing, actions);
     editing.applied = editing.lists.style.clone();
-    editing.applied_mixed_color = editing.lists.varies.color;
+    editing.applied_varies = editing.lists.varies;
 }
 
-fn edit_status(editing: &Editing) -> (bool, bool) {
+pub(super) fn edit_status(editing: &Editing) -> (bool, bool) {
     let invalid =
         !editing.mixed_scale && editing.scale_checked && parse_scale(&editing.scale_text).is_none();
     let changed = editing.lists.style != editing.applied
-        || editing.lists.varies.color != editing.applied_mixed_color
+        || editing.lists.varies != editing.applied_varies
         || invalid;
     (invalid, changed)
 }
@@ -124,9 +124,12 @@ fn draw_answer_buttons(ui: &Ui, changed: bool) -> (bool, bool, bool) {
 }
 
 fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiShellAction>) {
-    let document = state.document.unwrap_or(0);
+    actions.push(style_action(state.document.unwrap_or(0), editing));
+}
+
+fn style_action(document: u64, editing: &Editing) -> GuiShellAction {
     let style = editing.lists.style.clone();
-    actions.push(match &editing.target {
+    match &editing.target {
         PropertiesTarget::Sketch(sketch) => GuiShellAction::SetSketchLineStyle {
             document,
             sketch: *sketch,
@@ -137,5 +140,20 @@ fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiS
             block: block.clone(),
             style,
         },
-    });
+        PropertiesTarget::Curves(curves) => {
+            let change = curve_change(curves.clone(), &editing.lists);
+            GuiShellAction::SetSpatialCurveStyle { document, change }
+        }
+    }
+}
+
+fn curve_change(
+    curves: Vec<oblikovati_foundation::SketchLocalEntityId>,
+    lists: &crate::application::model_browser::line_style_lists::StyleLists,
+) -> GuiSpatialCurveStyle {
+    GuiSpatialCurveStyle {
+        curves,
+        style: lists.style.clone(),
+        varies: lists.varies,
+    }
 }

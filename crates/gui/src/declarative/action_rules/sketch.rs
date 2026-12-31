@@ -10,7 +10,15 @@ use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
-    let asks = [in_browser, starts, edits, marks, tool_menu, typed_input];
+    let asks = [
+        in_browser,
+        styles,
+        starts,
+        edits,
+        marks,
+        tool_menu,
+        typed_input,
+    ];
     asks.iter().find_map(|ask| ask(action, state))
 }
 
@@ -24,11 +32,21 @@ fn in_browser(action: &Action, state: &GuiCommandState) -> Option<bool> {
             document, sketch, ..
         } => takes_edits(state, *document) && has_sketch(state, *sketch),
         Action::EditSketch { document, sketch } => can_open(state, *document, *sketch),
-        Action::SetSketchLineStyle { document, .. } | Action::SetBlockStyle { document, .. } => {
-            takes_edits(state, *document)
-        }
         Action::SetDocumentSketchSettings { document, .. } => {
             takes_edits(state, *document) && state.document_sketch_settings.is_some()
+        }
+        _ => return None,
+    })
+}
+
+/// The Geometry Properties of a sketch, a block, or the curves of a 3D sketch.
+fn styles(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    Some(match action {
+        Action::SetSketchLineStyle { document, .. }
+        | Action::SetBlockStyle { document, .. }
+        | Action::SetSpatialCurveStyle { document, .. } => takes_edits(state, *document),
+        Action::OpenSpatialCurveStyle(shown) => {
+            state.document.is_some() && !shown.curves.is_empty()
         }
         _ => return None,
     })

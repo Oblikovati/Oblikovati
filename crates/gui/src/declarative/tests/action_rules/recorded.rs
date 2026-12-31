@@ -142,6 +142,10 @@ pub(super) const RULES: &str = "\
 ....#......... SetSketchLineStyle
 .#.#.##.###.## SetBlockStyle
 ....#......... SetBlockStyle
+.#.#.##.###.## SetSpatialCurveStyle
+....#......... SetSpatialCurveStyle
+.############# OpenSpatialCurveStyle
+.............. OpenSpatialCurveStyle
 .#####....##.. ChooseSketchPlane
 .#####....##.. ChooseSketchPlaneForExtrude
 .#####....##.. StartSketchOn

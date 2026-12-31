@@ -38,12 +38,24 @@ impl DocumentSketches {
         id: u64,
         change: fn(&mut SpatialSketchRecipe, SketchEntityId) -> Result<(), String>,
     ) -> Result<(), SketchError> {
+        self.change_open_spatial(&format!("curve {id}"), |recipe| {
+            change(recipe, SketchEntityId(id))
+        })
+    }
+
+    /// Change the recipe of the edited 3D sketch. `what` tells in the refusal what the caller
+    /// wanted to change.
+    pub(super) fn change_open_spatial(
+        &mut self,
+        what: &str,
+        change: impl FnOnce(&mut SpatialSketchRecipe) -> Result<(), String>,
+    ) -> Result<(), SketchError> {
         let open = self.spatial_sketches().iter().find(|it| it.editing());
         let open = open.ok_or_else(|| {
-            SketchError::Definition(format!("curve {id}: expected an open 3D sketch"))
+            SketchError::Definition(format!("{what}: expected an open 3D sketch"))
         })?;
         let mut recipe = open.recipe();
-        change(&mut recipe, SketchEntityId(id)).map_err(SketchError::Definition)?;
+        change(&mut recipe).map_err(SketchError::Definition)?;
         let updated = SpatialSketch::from_recipe(&recipe).map_err(SketchError::Definition)?;
         self.replace_spatial(updated).map(|_| ())
     }
