@@ -2,15 +2,17 @@
 //! The sizes of a surface tool follow their model parameters (#4405).
 
 use crate::{
-    document::PartDocument, feature::part::PartFeatureDefinition,
-    features::spec::InitialPanelValues,
+    document::PartDocument,
+    feature::part::PartFeatureDefinition,
+    features::{linked_args::collect_texts, spec::InitialPanelValues},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_parameters::ParameterSheet;
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// Link each size whose argument is the name of a parameter.
+/// Link each size whose argument is the name of a parameter. A size in a row of a list has its place
+/// as its name, for example `radiusStations/1/radius`.
 pub(crate) fn link(
     doc: &PartDocument,
     args: &Value,
@@ -19,17 +21,23 @@ pub(crate) fn link(
     let PartFeatureDefinition::Surfacing(surface) = definition else {
         return definition;
     };
-    let named = args.as_object().into_iter().flatten();
-    let links = named.filter_map(|(size, name)| {
-        let id = doc.parameters().find(name.as_str()?.trim())?;
-        Some((size.clone(), id))
-    });
-    let links = links.collect::<BTreeMap<_, _>>();
+    let links = named_parameters(doc, args);
     if links.is_empty() {
         return PartFeatureDefinition::Surfacing(surface);
     }
     let linked = surface.with_parameter_links(links, doc.parameters());
     PartFeatureDefinition::Surfacing(Box::new(linked))
+}
+
+/// The place of each argument that is the name of a parameter, and the number of that parameter.
+fn named_parameters(doc: &PartDocument, args: &Value) -> BTreeMap<String, u64> {
+    let mut texts = Vec::new();
+    collect_texts(args, String::new(), &mut texts);
+    let links = texts.into_iter().filter_map(|(place, name)| {
+        let id = doc.parameters().find(&name)?;
+        Some((place.trim_start_matches('/').to_owned(), id))
+    });
+    links.collect()
 }
 
 /// The definition with the present values of its parameters.

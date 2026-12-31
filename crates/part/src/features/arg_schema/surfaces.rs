@@ -85,13 +85,8 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
     list: &["setA", "setB", "radiusStations"],
     object: &["flowControl"],
     limited: &[
-        ("constructionType", &["radius"]),
-        ("contactWidth", &[]),
-        ("chordMode", &["chordalDistance"]),
-        ("curvatureSide", &["both"]),
         ("crownMode", &["proportional"]),
         ("crownValue", &["0"]),
-        ("radiusStations", &[]),
         ("flowControl", &["free"]),
         ("rangeStart", &["0"]),
         ("rangeEnd", &["1"]),

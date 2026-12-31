@@ -15,7 +15,11 @@ use crate::{
         spec::prelude::*,
         wire_helpers::dto::{json_selector_str, resolve_body_selector},
     },
-    surfacing::{align_rebuild::AlignSurfaceOptions, trim_extend::TrimKeepRegion},
+    surfacing::{
+        align_rebuild::AlignSurfaceOptions,
+        fillets_blends::{FilletRadiusLaw, FilletSize, SurfaceFilletSpec},
+        trim_extend::TrimKeepRegion,
+    },
 };
 
 pub(super) fn fillet_scalars(
@@ -28,7 +32,28 @@ pub(super) fn fillet_scalars(
     let SurfacingOperation::SurfaceFillet { spec } = s.operation() else {
         return Vec::new();
     };
-    vec![scalar(0, "Radius", "cm", spec.radius)]
+    match &spec.radius_law {
+        Some(FilletRadiusLaw::MultiStation(stations)) => station_scalars(stations),
+        _ => vec![scalar(0, size_name(spec.size), "cm", spec.radius)],
+    }
+}
+
+fn station_scalars(stations: &[(f64, f64)]) -> Vec<FeatureScalar> {
+    let numbered = (0..).zip(stations);
+    numbered
+        .map(|(index, (position, radius))| {
+            scalar(index, &format!("Radius at {position}"), "cm", *radius)
+        })
+        .collect()
+}
+
+fn size_name(size: FilletSize) -> &'static str {
+    match size {
+        FilletSize::Radius => "Radius",
+        FilletSize::ChordalDistance => "Chordal Length",
+        FilletSize::TangentLength => "Tangent Length",
+        FilletSize::ContactWidth => "Contact Width",
+    }
 }
 
 pub(super) fn fillet_edit(
@@ -37,15 +62,36 @@ pub(super) fn fillet_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("surfaceFillet.edit", "SurfaceFillet definition"));
     };
     let mut op = s.operation().clone();
     if let SurfacingOperation::SurfaceFillet { spec } = &mut op {
-        spec.radius = val;
+        edit_fillet_sizes(spec, req)?;
     }
     rebuild_surfacing(s, op, "surfaceFillet.edit")
+}
+
+/// A fillet with stations has one scalar for each station.
+fn edit_fillet_sizes(
+    spec: &mut SurfaceFilletSpec,
+    req: &EditFeatureArgs,
+) -> Result<(), DomainError> {
+    let Some(law) = &mut spec.radius_law else {
+        spec.radius = first_scalar_f64(req)?;
+        return Ok(());
+    };
+    for scalar in req.scalars.as_deref().unwrap_or_default() {
+        let station = usize::try_from(scalar.index).ok();
+        let radius = station.and_then(|index| law.station_radius_mut(index));
+        let (Some(radius), Some(value)) = (radius, scalar_f64_at(req, scalar.index)) else {
+            let given = format!("surfaceFillet scalar {} = {:?}", scalar.index, scalar.value);
+            return Err(wire_err(given, "a radius for the number of a station"));
+        };
+        *radius = value;
+    }
+    spec.radius = law.eval(0.0);
+    Ok(())
 }
 
 pub(super) fn trim_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {

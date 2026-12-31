@@ -13,16 +13,17 @@ use super::{
         fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
         trim_edit, trim_scalars,
     },
+    fillet_panel::{FILLET_SECTIONS, SECTION_MODE_OPTS, hydrate_fillet},
     refine_panels::{
-        ALIGN_SECTIONS, FAIR_SECTIONS, FILLET_SECTIONS, REBUILD_SECTIONS, SECTION_MODE_OPTS,
-        hydrate_align, hydrate_fair, hydrate_fillet, hydrate_rebuild,
+        ALIGN_SECTIONS, FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_align, hydrate_fair,
+        hydrate_rebuild,
     },
     surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
 
 pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Fillet",
+    command_id: super::fillet_panel::COMMAND,
     label: "Surface Fillet",
     tab: "Surface",
     category: "Blend & Fillet",
@@ -40,7 +41,7 @@ pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_fillet,
     scalars: fillet_scalars,
     apply_edit: fillet_edit,
-    panel_request: super::refine_panels::fillet_request,
+    panel_request: super::fillet_panel::fillet_request,
 });
 
 pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
