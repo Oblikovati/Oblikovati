@@ -9,13 +9,11 @@ use super::layers_create::{
     list_collections, live_body_keys, set_collection_props,
 };
 use crate::steps::advanced_surfacing::audit::{
-    collections::{add_flat_patch, body_keys, create_set_of_panels},
+    collections::{add_centred_patch, add_flat_patch, body_keys, create_set_of_panels},
     drawn_panels::{assert_drawn, click_panel},
     saved_visibility::hide_surface,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    ensure_part_doc, ensure_surface_patch, undo_live_transaction,
-};
+use crate::steps::advanced_surfacing::eval::blackbox::{ensure_part_doc, undo_live_transaction};
 use crate::steps::advanced_surfacing::shared::start_named_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -256,7 +254,7 @@ fn when_toggle_unused_layers(world: &mut BddWorld) {
 
 #[when("I assign a surface to layer A")]
 fn when_assign_surface_to_a(world: &mut BddWorld) {
-    ensure_surface_patch(world, "LayerASurf");
+    add_centred_patch(world, "LayerASurf");
     let keys = live_body_keys(world);
     let target = ensure_collection(world, "A", vec![]);
     assign_bodies_to_collection(world, &target.id, keys);

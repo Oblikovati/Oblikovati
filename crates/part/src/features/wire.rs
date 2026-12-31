@@ -14,6 +14,7 @@ use crate::{
         own_sizes::OwnSizes,
         sized_datum::edit_expression,
         source_files, spec_for,
+        surfacing_slices::linked_sizes,
         wire_ext::{decode_json, encode_json},
         wire_helpers::{require_non_empty_edit, wire_err},
         work_axis, work_plane, work_point,
@@ -291,7 +292,7 @@ fn edit_feature(
     if require_non_empty_edit(&req).is_err() {
         return Ok(());
     }
-    let current = feature_def_clone(doc, FeatureId(req.id))?;
+    let current = current_definition(doc, FeatureId(req.id))?;
     let slots = feature_scalars(doc, &current);
     let edit_slots = scalar_edit_slots(&current, &slots);
     super::wire_helpers::normalize_edit_scalars(doc, &edit_slots, &mut req)?;
@@ -299,7 +300,7 @@ fn edit_feature(
         Some(updated) => updated?,
         None => edit_with_slice(doc, eval, &current, &req)?,
     };
-    doc.replace_feature(FeatureId(req.id), updated)
+    doc.replace_feature(FeatureId(req.id), linked_sizes::keep_followed(doc, updated))
 }
 
 /// A number that a parameter of the feature drives is the expression of that parameter.
@@ -308,7 +309,7 @@ fn edit_linked_scalars(
     sizes: &OwnSizes,
     req: &mut EditFeatureArgs,
 ) -> Result<(), DomainError> {
-    let current = feature_def_clone(doc, FeatureId(req.id))?;
+    let current = current_definition(doc, FeatureId(req.id))?;
     let mut others = Vec::new();
     for edit in req.scalars.take().into_iter().flatten() {
         match scalar_driver(doc, sizes, &current, edit.index) {
@@ -329,7 +330,8 @@ fn scalar_driver<'a>(
 ) -> Option<&'a str> {
     let spec = spec_for(PartFeatureKind::from_definition(def)?);
     sizes.driver_of(doc, &|sheet| {
-        let mut scalars = (spec.scalars)(def, sheet).into_iter();
+        let current = linked_sizes::current(def, sheet);
+        let mut scalars = (spec.scalars)(&current, sheet).into_iter();
         let scalar = scalars.find(|scalar| scalar.index == index)?;
         Some(scalar.value)
     })
@@ -392,13 +394,14 @@ fn edit_with_slice(
     (spec_for(kind).apply_edit)(doc, eval, current, request)
 }
 
-fn feature_def_clone(
+/// The definition with the present values of its parameters.
+fn current_definition(
     doc: &PartDocument,
     id: FeatureId,
 ) -> Result<PartFeatureDefinition, DomainError> {
     doc.features()
         .get(id)
-        .map(|f| f.definition().clone())
+        .map(|f| linked_sizes::current(f.definition(), doc.parameters()))
         .map_err(|e| wire_err(METHOD_FEATURES_EDIT, e))
 }
 
@@ -447,7 +450,10 @@ fn feature_scalars(
     def: &PartFeatureDefinition,
 ) -> Vec<oblikovati_api::wire::FeatureScalar> {
     PartFeatureKind::from_definition(def)
-        .map(|k| (spec_for(k).scalars)(def, doc.parameters()))
+        .map(|k| {
+            let current = linked_sizes::current(def, doc.parameters());
+            (spec_for(k).scalars)(&current, doc.parameters())
+        })
         .unwrap_or_default()
 }
 

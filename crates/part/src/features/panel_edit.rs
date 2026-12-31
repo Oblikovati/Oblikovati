@@ -11,7 +11,7 @@ use super::{
     own_sizes::OwnSizes,
     spec::InitialPanelValues,
     spec_for,
-    surfacing_slices::achieved,
+    surfacing_slices::{achieved, linked_sizes},
     ucs::own_items,
     wire_helpers::wire_err,
     work_plane::direction,
@@ -288,8 +288,10 @@ pub(crate) fn linked_values(
             "a feature with a panel",
         )
     })?;
-    let mut shown = (spec_for(kind).hydrate_edit)(definition, doc);
+    let current = linked_sizes::current(definition, doc.parameters());
+    let mut shown = (spec_for(kind).hydrate_edit)(&current, doc);
     use_document_lengths(kind, &mut shown, doc.parameters().units());
+    linked_sizes::show(definition, doc.parameters(), &mut shown);
     Ok((PartFeatureSlice::new(kind), shown))
 }
 
@@ -345,7 +347,7 @@ fn edited_values(
     merged.extend(values.iter().map(|(id, value)| (id.clone(), value.clone())));
     direction::store(kind, &mut merged);
     // A result is not an input: with it, a panel without a change would replace the feature.
-    merged.remove(achieved::FIELD);
+    achieved::forget(&mut merged);
     merged
 }
 

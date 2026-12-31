@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! How far an accepted rebuild or smoothing moved its surface, for the edit panel (#4405).
+//! The measured results of an accepted surface tool, for the edit panel (#4405): how far a rebuild or
+//! a smoothing moved its surface, and how smooth an alignment is.
 use crate::{
     document::PartDocument,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
@@ -7,27 +8,57 @@ use crate::{
         field::{FieldBlueprint, note},
         spec::InitialPanelValues,
     },
-    surfacing::primary_surfaces::NurbsSurfacePatch,
+    surfacing::{
+        ClassAContinuityTolerances, ContinuityOrder,
+        align_rebuild::surface_align::{
+            SurfaceEdgeContinuityReport, measure_surface_edge_continuity,
+        },
+        primary_surfaces::NurbsSurfacePatch,
+    },
     vec3,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, Quantity};
 
-/// The field is a result. It is thus a text, because each size of a panel gets a parameter.
+/// The fields are results. They are thus texts, because each size of a panel gets a parameter.
 pub(crate) const FIELD: &str = "achievedDeviation";
+pub(crate) const REACHED: &str = "reachedContinuity";
+pub(crate) const RATE: &str = "curvatureRate";
+pub(crate) const FIELDS: &[&str] = &[FIELD, REACHED, RATE];
 pub(super) const ROW: FieldBlueprint = note(FIELD, "Achieved Deviation");
+pub(super) const REACHED_ROW: FieldBlueprint = note(REACHED, "Reached Continuity");
+pub(super) const RATE_ROW: FieldBlueprint = note(RATE, "Curvature Rate");
+
+/// The number of places on the aligned edge.
+const STATIONS: usize = 17;
+const PERCENT: f64 = 100.0;
 
 /// Only a feature that exists has a result, thus a panel for a new feature does not have the row.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     let measured = |value: &PanelValue| matches!(value, PanelValue::Text(text) if !text.is_empty());
-    field != FIELD || values.get(FIELD).is_some_and(measured)
+    !FIELDS.contains(&field) || values.get(field).is_some_and(measured)
 }
 
-/// Add the measured distance, in the length unit of the document, for a feature that has one.
+/// A result is not an input, and it is not the result of changed inputs.
+pub(crate) fn forget(values: &mut InitialPanelValues) {
+    values.retain(|field, _| !FIELDS.contains(&field.as_str()));
+}
+
+/// Add the measured results of a feature that has them.
 pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelValues) {
-    let Some(distance) = deviation_cm(doc, id) else {
+    let Some((operation, result)) = current_result(doc, id) else {
         return;
     };
+    if let Some(source) = source(&operation) {
+        show_distance(doc, largest_distance(source, &result), shown);
+    }
+    if let Some(report) = joint(&operation, &result) {
+        shown.extend(joint_texts(&report).map(|(id, text)| (id.into(), PanelValue::Text(text))));
+    }
+}
+
+/// The distance is in the length unit of the document.
+fn show_distance(doc: &PartDocument, distance: f64, shown: &mut InitialPanelValues) {
     let length = Quantity::new(distance, Dimension::Length);
     if let Ok(text) = doc.parameters().units().format_precise(length) {
         shown.insert(FIELD.into(), PanelValue::Text(text));
@@ -35,16 +66,66 @@ pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelVa
 }
 
 /// The stored operation keeps the source as it was at the start, thus the source is read again.
-fn deviation_cm(doc: &PartDocument, id: FeatureId) -> Option<f64> {
+fn current_result(
+    doc: &PartDocument,
+    id: FeatureId,
+) -> Option<(SurfacingOperation, NurbsSurfacePatch)> {
     let feature = doc.features().get(id).ok()?;
     let PartFeatureDefinition::Surfacing(surface) = feature.definition() else {
         return None;
     };
-    source(surface.operation())?;
+    if !is_measured(surface.operation()) {
+        return None;
+    }
     let snapshot = doc.to_eval_snapshot();
     let current = surface.resolve_with_snapshot(&snapshot, Some(id)).ok()?;
     let result = current.build_patch().ok()?;
-    Some(largest_distance(source(&current)?, &result))
+    Some((current, result))
+}
+
+fn is_measured(operation: &SurfacingOperation) -> bool {
+    source(operation).is_some() || matches!(operation, SurfacingOperation::AlignSurface { .. })
+}
+
+/// The differences between the fixed surface and the result, along the aligned edge.
+fn joint(
+    operation: &SurfacingOperation,
+    result: &NurbsSurfacePatch,
+) -> Option<SurfaceEdgeContinuityReport> {
+    let SurfacingOperation::AlignSurface {
+        master_surface,
+        master_edge,
+        slave_edge,
+        ..
+    } = operation
+    else {
+        return None;
+    };
+    let (fixed, edge) = (master_surface, *master_edge);
+    measure_surface_edge_continuity(fixed, edge, result, *slave_edge, STATIONS).ok()
+}
+
+pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static str, String); 2] {
+    let rate = report.max_curvature_rate_rel_err * PERCENT;
+    [
+        (REACHED, reached(report).into()),
+        (RATE, format!("{rate:.1} % difference")),
+    ]
+}
+
+/// The highest continuity that each place of the edge has.
+fn reached(report: &SurfaceEdgeContinuityReport) -> &'static str {
+    let limits = ClassAContinuityTolerances::default();
+    let levels = [
+        (ContinuityOrder::G3CurvatureRate, "G3"),
+        (ContinuityOrder::G2Curvature, "G2"),
+        (ContinuityOrder::G1Tangent, "G1"),
+        (ContinuityOrder::G0Position, "G0"),
+    ];
+    let met = levels
+        .iter()
+        .find(|(order, _)| report.meets(*order, limits));
+    met.map_or("None", |(_, name)| name)
 }
 
 fn source(operation: &SurfacingOperation) -> Option<&NurbsSurfacePatch> {

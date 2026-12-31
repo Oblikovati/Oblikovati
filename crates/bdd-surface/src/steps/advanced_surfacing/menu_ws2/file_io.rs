@@ -5,10 +5,10 @@ use super::layer_checks::surfaces_on;
 use crate::steps::advanced_surfacing::assertions::{
     assert_bodies_finite, assert_multiple_documents_open, assert_no_bodies,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_part_doc, ensure_surface_patch, ensure_undoable_surface_edit,
-    undo_live_transaction,
+use crate::steps::advanced_surfacing::audit::{
+    collections::add_centred_patch, notes::start_not_made,
 };
+use crate::steps::advanced_surfacing::eval::blackbox::{ensure_part_doc, undo_live_transaction};
 use crate::steps::advanced_surfacing::shared::start_named_tool;
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -27,14 +27,13 @@ fn given_duplicate_import_layer(world: &mut BddWorld, scene_layer: String, impor
 }
 
 #[given("I import a STEP file with 40 surfaces")]
-fn given_import_step_40_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    ensure_undoable_surface_edit(world);
+fn given_import_step_40_surfaces(_world: &mut BddWorld) {
+    start_not_made("import a STEP file with 40 surfaces; no command imports a STEP file");
 }
 
 #[when("I import the file")]
 fn when_import_file(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, "Import File");
 }
 
 #[when("I undo once")]
@@ -72,7 +71,7 @@ fn strip_scene_ext(raw: &str) -> String {
 }
 
 fn save_active_scene_as_opd(world: &mut BddWorld, stem: &str) {
-    ensure_surface_patch(world, "IncrementBase");
+    add_centred_patch(world, "IncrementBase");
     let filename = format!("{stem}.opd");
     let path = world
         .ensure_scratch_dir()

@@ -83,6 +83,8 @@ pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             Dimension::Unitless,
             "1.0",
         ),
+        achieved::REACHED_ROW,
+        achieved::RATE_ROW,
     ],
 }];
 
@@ -160,6 +162,7 @@ pub(super) fn fillet_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
 }
 
 pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&[achieved::REACHED, achieved::RATE]);
     let [fixed, moved] = surface_pair(input)?;
     let args = json!({
         "masterFaceKey": fixed,

@@ -104,7 +104,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
-        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
+        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::is_shown(field, shown.0),
         _ => true,
     }
 }
@@ -297,7 +297,7 @@ pub(crate) fn disabled_fields(
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
-        "Surface.Rebuild" | "Surface.Fair" => &[achieved::FIELD],
+        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::FIELDS,
         _ => &[],
     }
 }

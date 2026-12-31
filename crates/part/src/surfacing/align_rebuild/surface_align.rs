@@ -73,9 +73,11 @@ pub struct SurfaceEdgeContinuityReport {
     pub max_curvature_rate_rel_err: f64,
 }
 
-#[cfg(test)]
 impl SurfaceEdgeContinuityReport {
     /// Return whether every sampled point along the edge satisfies `order` within `tolerances`.
+    ///
+    /// # Example
+    /// `report.meets(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default())`
     pub fn meets(
         &self,
         order: ContinuityOrder,
@@ -84,25 +86,17 @@ impl SurfaceEdgeContinuityReport {
         let Some(rank) = continuity_rank(order) else {
             return true;
         };
-        if !tolerances.passes_g0(self.max_position_gap_mm) {
-            return false;
-        }
-        if rank >= 1 && !tolerances.passes_g1(self.max_tangent_angle_deg) {
-            return false;
-        }
-        if rank >= 2
-            && (!self.max_curvature_rel_err.is_finite()
-                || self.max_curvature_rel_err > tolerances.curvature_ratio)
-        {
-            return false;
-        }
-        if rank >= 3
-            && (!self.max_curvature_rate_rel_err.is_finite()
-                || self.max_curvature_rate_rel_err > tolerances.curvature_rate_ratio)
-        {
-            return false;
-        }
-        true
+        let within = |value: f64, limit: f64| value.is_finite() && value <= limit;
+        let checks = [
+            tolerances.passes_g0(self.max_position_gap_mm),
+            tolerances.passes_g1(self.max_tangent_angle_deg),
+            within(self.max_curvature_rel_err, tolerances.curvature_ratio),
+            within(
+                self.max_curvature_rate_rel_err,
+                tolerances.curvature_rate_ratio,
+            ),
+        ];
+        checks.iter().take(rank + 1).all(|met| *met)
     }
 }
 

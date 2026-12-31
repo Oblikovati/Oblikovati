@@ -2,8 +2,8 @@
 //! Picks of hulls, CVs, and parts of subdivision bodies with the pointer (#4304, review of #4453).
 
 use super::view_pick::{
-    assert_edges_picked, assert_picked, assert_points_picked, box_around, pick_place_with,
-    pick_with, picked_refs,
+    assert_edges_picked, assert_picked, assert_points_picked, box_around, drag_places,
+    pick_place_with, pick_with, picked_refs,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -12,9 +12,10 @@ use crate::steps::{
             collections::add_flat_patch,
             drawn_panels::{click_place, look_down_at},
         },
-        eval::blackbox::{ensure_cv_curve, ensure_subd_body, ensure_surface_patch},
+        eval::blackbox::{ensure_cv_curve, ensure_subd_body},
         geometry_probe::{Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id},
         shared::{create_nurbs_primitive, list_model_features, start_named_tool},
+        transform::known_patch::{cvs, flat_patch},
     },
     expect,
     shell::live_controls::eventually,
@@ -29,11 +30,41 @@ const HULLED: &str = "Patch1";
 const HULL_CURVE: &str = "BaseCurve";
 const SUBD: &str = "BaseSubD";
 const NURBS: &str = "NurbsSurface";
+/// Distance in cm from a block of CVs to the box around it.
+const BLOCK_EDGE_CM: f64 = 0.4;
 
 #[given("one CV in the middle of a patch is picked")]
 fn given_one_cv_middle_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "CvBlockPatch");
+    let middle = add_block_patch(world)[2][2];
+    pick_place_with(world, "Pick CV", middle);
+    assert_points_picked(world, &[middle], &[]);
+}
+
+/// Make a flat patch with five by five points, and give the rows of its CVs.
+fn add_block_patch(world: &mut BddWorld) -> Vec<Vec<Point3>> {
+    flat_patch(world, 5, 2.0, [-4.0, -4.0, 0.0]);
+    let (places, columns) = cvs(world);
+    places.chunks(columns).map(<[Point3]>::to_vec).collect()
+}
+
+/// Drag a box with the tool Pick CV around `count` by `count` CVs from the second row on.
+fn pick_cv_block(world: &mut BddWorld, count: usize) {
+    let rows = add_block_patch(world);
+    let block: Vec<Point3> = rows[1..=count]
+        .iter()
+        .flat_map(|row| &row[1..=count])
+        .copied()
+        .collect();
     start_named_tool(world, "Pick CV");
+    look_down_at(world, [0.0; 3]);
+    let [first, last] = [block[0], block[block.len() - 1]];
+    let outside = |at: Point3, by: f64| [at[0] + by, at[1] + by, at[2]];
+    drag_places(
+        world,
+        outside(first, -BLOCK_EDGE_CM),
+        outside(last, BLOCK_EDGE_CM),
+    );
+    assert_points_picked(world, &block, &[rows[0][0]]);
 }
 
 #[given("a CV on the seam of a periodic surface is picked")]
@@ -44,14 +75,12 @@ fn given_cv_on_periodic_seam(world: &mut BddWorld) {
 
 #[given("a 3 x 3 block of CVs is picked")]
 fn given_3x3_cv_block(world: &mut BddWorld) {
-    ensure_surface_patch(world, "CvBlockPatch");
-    start_named_tool(world, "Pick CV");
+    pick_cv_block(world, 3);
 }
 
 #[given("a 2x2 block of CVs is picked")]
 fn given_2x2_cv_block(world: &mut BddWorld) {
-    ensure_surface_patch(world, "CvBlockPatch");
-    start_named_tool(world, "Pick CV");
+    pick_cv_block(world, 2);
 }
 
 #[when("I grow the selection")]
