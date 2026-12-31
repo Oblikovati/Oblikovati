@@ -51,6 +51,7 @@ impl DetachRecipe {
             base_surface,
             offsets: Vec::new(),
             falloff: None,
+            symmetry: None,
         });
         Ok(made.collect())
     }

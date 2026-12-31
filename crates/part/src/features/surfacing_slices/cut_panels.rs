@@ -166,7 +166,7 @@ pub(super) fn stitch_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
 }
 
 /// The cutting plane, edge, or curve; nothing for a plane without a reference.
-fn shown_tool(def: &PartFeatureDefinition) -> PanelValue {
+pub(super) fn shown_tool(def: &PartFeatureDefinition) -> PanelValue {
     let PartFeatureDefinition::Surfacing(surface) = def else {
         return sel_val(Vec::new());
     };

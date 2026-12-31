@@ -8,7 +8,6 @@ pub use super::resolve_params::apply_parameter_expressions;
 use super::cage_revolve::refresh_cage;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
-    resolve_work_plane_ref,
 };
 use super::network::{
     refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
@@ -16,11 +15,10 @@ use super::network::{
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
-use super::resolve_pieces::{EditedSurface, refresh_trim_surface, refresh_untrimmed};
-use super::{
-    CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
-    SurfacingOperation,
+use super::resolve_pieces::{
+    EditedSurface, refresh_symmetry, refresh_trim_surface, refresh_untrimmed,
 };
+use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
@@ -179,6 +177,7 @@ impl SurfacingFeatureDefinition {
             let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
             let ctx = ResolveCtx::new(refs, part, self_id, curve_edit_recipe);
             refresh_geometry_inputs(&mut op, &ctx)?;
+            refresh_symmetry(&mut op, &ctx)?;
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
         if !refs.parameter_expressions.is_empty() {
@@ -381,7 +380,10 @@ fn best_shared_corner(c0: &NurbsCurve3D, d0: &NurbsCurve3D) -> Option<(bool, boo
     (dist <= SPATIAL_CLOSURE_TOL_CM).then_some(flips)
 }
 
-fn refresh_single_curve(target: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+pub(super) fn refresh_single_curve(
+    target: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
     if let Some(c) = ctx.first_curve()? {
         *target = c;
     }
@@ -456,29 +458,4 @@ fn refresh_trim_or_curve_inputs(
         SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
         _ => refresh_cage(op, ctx),
     }
-}
-
-pub(super) fn refresh_trim_tool(
-    tool: &mut SurfaceTrimTool,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    match tool {
-        SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
-        SurfaceTrimTool::Plane { origin, normal } => refresh_trim_plane(origin, normal, ctx),
-        SurfaceTrimTool::UvLoop { .. } => Ok(()),
-    }
-}
-
-fn refresh_trim_plane(
-    origin: &mut [f64; 3],
-    normal: &mut [f64; 3],
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let Some(wp) = ctx.work_plane_ref() else {
-        return Ok(());
-    };
-    let (o, n) = resolve_work_plane_ref(ctx.snapshot, wp)?;
-    *origin = o;
-    *normal = n;
-    Ok(())
 }

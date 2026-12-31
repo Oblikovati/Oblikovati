@@ -59,9 +59,10 @@ fn diagnostic_shader_normal_debug_and_mesh_colors_toggle_cleanly() {
     assert!(view.set_normal_debug(Some(&indexed), true).unwrap());
     assert!(!view.set_normal_debug(Some(&indexed), true).unwrap());
     assert!(view.set_normal_debug(Some(&indexed), false).unwrap());
-    view.set_mesh_colors(Some(&indexed), true, false).unwrap();
-    view.set_mesh_colors(Some(&indexed), true, true).unwrap();
-    view.set_mesh_colors(Some(&indexed), false, false).unwrap();
+    assert!(view.set_mesh_colors(Some(&indexed), true, false).unwrap());
+    assert!(!view.set_mesh_colors(Some(&indexed), true, false).unwrap());
+    assert!(view.set_mesh_colors(Some(&indexed), true, true).unwrap());
+    assert!(view.set_mesh_colors(Some(&indexed), false, false).unwrap());
     assert_clean_validation(&runtime);
 }
 
