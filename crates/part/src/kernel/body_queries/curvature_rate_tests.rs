@@ -28,35 +28,3 @@ fn a_circle_has_no_rate() {
     let rate = curve_curvature_rate([d1, d2, d3]).unwrap();
     assert_near(norm(rate), 0.0);
 }
-
-/// The surface `z = x²/2 + 0.5 x³` with `x = u + v + u²` and `y = v`: the lines of the
-/// parameters are not square, and one has a changing speed.
-#[test]
-fn the_rate_of_a_surface_does_not_come_from_its_parameters() {
-    let jet = SurfaceJet {
-        first: [[1.0, 0.0, 0.0], [1.0, 1.0, 0.0]],
-        second: [[2.0, 0.0, 1.0], [0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
-        third: [
-            [0.0, 0.0, 9.0],
-            [0.0, 0.0, 5.0],
-            [0.0, 0.0, 3.0],
-            [0.0, 0.0, 3.0],
-        ],
-    };
-    let up = [0.0, 0.0, 1.0];
-    let rate = |direction| section_curvature_rate(&jet, up, direction).unwrap();
-    assert_near(rate([1.0, 0.0, 0.0]), 3.0);
-    assert_near(rate([-1.0, 0.0, 0.0]), -3.0);
-    assert_near(rate([0.0, 1.0, 0.0]), 0.0);
-}
-
-#[test]
-fn a_point_without_a_tangent_plane_has_no_rate() {
-    let jet = SurfaceJet {
-        first: [[1.0, 0.0, 0.0]; 2],
-        second: [[0.0; 3]; 3],
-        third: [[0.0; 3]; 4],
-    };
-    let rate = section_curvature_rate(&jet, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
-    assert_eq!(rate, None);
-}

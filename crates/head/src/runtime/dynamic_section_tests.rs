@@ -3,7 +3,7 @@
 use crate::runtime::DesktopRuntime;
 use crate::runtime::tests::{
     call_wire,
-    part_panel_picks_tests::{change, frame, runtime_over_box},
+    part_panel_picks_tests::{change, frame, runtime_over_box, runtime_over_rectangle},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_workspace::MemoryDocumentFiles;
@@ -124,6 +124,52 @@ fn a_click_for_the_plane_field_selects_no_surface() {
     panel.set_active_selector(Some("plane".into()));
     click(&mut rt, [0.5, 0.5, 0.5]);
     assert_eq!(state(&mut rt)["surfaces"], surfaces);
+}
+
+#[test]
+fn the_tool_waits_in_an_empty_part_and_cuts_the_first_body() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_rectangle();
+    rt.start_command("Inspect.VisualClip").unwrap();
+    frame(&mut rt);
+    assert_eq!(rt.status_message(), super::NO_BODY);
+    assert_eq!(state(&mut rt)["active"], false);
+    change(&mut rt, "visualClip", PanelValue::Toggle(true));
+    number(&mut rt, "clipOffset", "2 mm");
+    let panel = rt.shell.property_panel().active_spec().expect("a window");
+    assert!(panel.disabled_fields.is_empty(), "the clip is on");
+    let box_of_rectangle = json!({
+        "kind": "extrude", "args": { "sketchIndex": 0, "distance": "5 mm" }
+    });
+    call_wire(&mut rt, "features.add", box_of_rectangle);
+    frame(&mut rt);
+    assert_places(&rt, &[1.0]);
+    assert_eq!(rt.status_message(), super::PROMPT);
+    let clip = state(&mut rt);
+    assert_eq!(
+        (&clip["visualClip"], &clip["clipOffset"]),
+        (&json!(true), &json!("2 mm"))
+    );
+    assert_eq!(rt.live_clip_planes().len(), 1);
+}
+
+#[test]
+fn a_click_on_a_visible_plane_gives_the_field_its_plane() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let above = json!({
+        "kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "30 mm"
+    });
+    let name = call_wire(&mut rt, "workPlanes.create", above)["ref"].clone();
+    rt.start_command(COMMAND).unwrap();
+    frame(&mut rt);
+    let panel = rt.shell.property_panel_mut();
+    panel.set_active_selector(Some("plane".into()));
+    // A face wins over the inner area of a plane that covers it, thus the click is beside the box.
+    click(&mut rt, [2.4, 0.5, 3.0]);
+    assert_eq!(state(&mut rt)["planeRef"], name);
+    let next = rt.shell.property_panel().active_selector();
+    assert_eq!(next, Some("surfaces"), "the next click is for a surface");
 }
 
 #[test]

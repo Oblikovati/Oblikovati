@@ -9,6 +9,7 @@ impl WorkGeometryDefinition {
         if let Some(fp) = self
             .body_feature_reads_a()
             .or_else(|| self.body_feature_reads_b())
+            .or_else(|| self.placement_reads())
         {
             return fp;
         }
@@ -60,13 +61,20 @@ impl WorkGeometryDefinition {
         })
     }
 
+    fn placement_reads(&self) -> Option<FeatureReadFootprint> {
+        match self {
+            Self::MoveBody(d) => Some(d.reads()),
+            Self::ZeroTransforms(d) => Some(d.reads()),
+            _ => None,
+        }
+    }
+
     fn sketch_feature_reads(&self) -> Option<FeatureReadFootprint> {
         Some(match self {
             Self::Mirror(d) => d.reads(),
             Self::CircularPattern(d) => d.reads(),
             Self::RectangularPattern(d) => d.reads(),
             Self::SketchDrivenPattern(d) => d.reads(),
-            Self::MoveBody(d) => d.reads(),
             Self::SketchLoft(d) => d.source_reads(),
             Self::SketchRevolve(d) => d.source_reads(),
             Self::SketchCoil(d) => d.source_reads(),

@@ -99,6 +99,7 @@ impl WorkPlaneDefinitionRecipe {
         Some(match self {
             Self::NonParametricBase(_) => (87, 97),
             Self::Surfacing(_) => (88, 98),
+            Self::ZeroTransforms(_) => (91, 102),
             Self::Mirror(r) => pair(r.version, (69, 79), (22, 27)),
             Self::CircularPattern(r) => pair(r.version, (71, 81), (21, 26)),
             Self::RectangularPattern(r) => pair(r.version, (70, 80), (20, 25)),

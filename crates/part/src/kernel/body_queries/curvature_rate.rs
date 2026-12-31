@@ -7,20 +7,13 @@ use crate::{
     history::DocumentEditHistory,
     identity::DocumentGuid,
     kernel::NamedSolid,
-    tolerances::{SINGULARITY_TOL, SQUARED_SOLVER_TOL},
-    vec3::{add, cross, dot, norm, scale, sub},
+    surfacing::surface_jet::{SurfaceJet, section_curvature_rate},
+    tolerances::SINGULARITY_TOL,
+    vec3::{dot, norm, scale, sub},
 };
 use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods};
 use martensite_tkg3d::adaptor3d::{Adaptor3dCurve, Adaptor3dSurface};
 use martensite_tkmath::gp::Vector3;
-
-/// The derivatives of a surface at one point, by the number of steps in V: `second[1]` is the
-/// mixed derivative, and `third[1]` is two times in U and one time in V.
-pub(super) struct SurfaceJet {
-    pub(super) first: [[f64; 3]; 2],
-    pub(super) second: [[f64; 3]; 3],
-    pub(super) third: [[f64; 3]; 4],
-}
 
 /// The change of the curvature vector for each centimeter of a curve with these derivatives.
 /// It is the third derivative on the length of the curve, without its part along the curve, and
@@ -38,58 +31,6 @@ pub(super) fn curve_curvature_rate([d1, d2, d3]: [[f64; 3]; 3]) -> Option<[f64; 
     let from_speed = scale(across(d2), 3.0 * dot(d2, along) / speed);
     let rate = scale(sub(across(d3), from_speed), speed.powi(3).recip());
     Some(rate)
-}
-
-/// The change of the normal curvature for each centimeter in `direction`, on the section of the
-/// surface with the plane of `normal` and `direction`. Both are unit vectors. `None` for a point
-/// where the surface has no tangent plane.
-///
-/// Example: `section_curvature_rate(&jet, [0.0, 0.0, 1.0], [1.0, 0.0, 0.0])`.
-pub(super) fn section_curvature_rate(
-    jet: &SurfaceJet,
-    normal: [f64; 3],
-    direction: [f64; 3],
-) -> Option<f64> {
-    let along = parameters_of(jet.first, direction)?;
-    let bend = jet.second_along(along, along);
-    // The section stays in its plane, thus the second derivative has no part in the surface.
-    let turn = parameters_of(jet.first, scale(bend, -1.0))?;
-    let mixed = scale(jet.second_along(along, turn), 3.0);
-    Some(dot(normal, add(jet.third_along(along), mixed)))
-}
-
-impl SurfaceJet {
-    /// The second derivative with one step in each of two directions of the parameters.
-    fn second_along(&self, [a, b]: [f64; 2], [c, d]: [f64; 2]) -> [f64; 3] {
-        let [uu, uv, vv] = self.second;
-        sum([scale(uu, a * c), scale(uv, a * d + b * c), scale(vv, b * d)])
-    }
-
-    /// The third derivative with three steps in one direction of the parameters.
-    fn third_along(&self, [a, b]: [f64; 2]) -> [f64; 3] {
-        let [uuu, uuv, uvv, vvv] = self.third;
-        sum([
-            scale(uuu, a * a * a),
-            scale(uuv, 3.0 * a * a * b),
-            scale(uvv, 3.0 * a * b * b),
-            scale(vvv, b * b * b),
-        ])
-    }
-}
-
-fn sum<const N: usize>(parts: [[f64; 3]; N]) -> [f64; 3] {
-    parts.into_iter().fold([0.0; 3], add)
-}
-
-/// The steps in U and V that go along `v`, without its part away from the surface.
-fn parameters_of([du, dv]: [[f64; 3]; 2], v: [f64; 3]) -> Option<[f64; 2]> {
-    let normal = cross(du, dv);
-    let area = dot(normal, normal);
-    if !area.is_finite() || area <= SQUARED_SOLVER_TOL {
-        return None;
-    }
-    let part = |first, second| dot(cross(first, second), normal) / area;
-    Some([part(v, dv), part(du, v)])
 }
 
 fn parts(v: Vector3) -> [f64; 3] {

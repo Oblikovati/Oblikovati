@@ -177,6 +177,17 @@ pub(super) fn surface_reference_in(
     })
 }
 
+/// As [`resolve_surface_input`], in a part that is evaluated already.
+pub(super) fn resolve_surface_in(
+    (doc, evaluated): (&PartDocument, &EvaluatedPart),
+    selector: &SurfacingEntityRef,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    let geom_ref = surface_reference_in((doc, evaluated), selector, label)?;
+    let snap = live_snapshot(doc, evaluated, &[]);
+    build_resolved_surface((doc, &snap), geom_ref, label)
+}
+
 fn build_resolved_surface(
     (doc, snap): (&PartDocument, &PartEvalSnapshot),
     geom_ref: SurfacingGeometryRef,

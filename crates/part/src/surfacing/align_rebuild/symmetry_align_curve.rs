@@ -3,7 +3,7 @@
 //!
 //! The end of a curve has the same condition as one CV column across the side of a surface.
 use super::{
-    surface_align::{SurfaceEdgeContinuityReport, merge_junction_max, zero_continuity_report},
+    edge_continuity::{SurfaceEdgeContinuityReport, merge_junction_max, zero_continuity_report},
     surface_align_helpers::{boundary_derivative_matrix, continuity_rank},
     symmetry_align::SymmetryAlign,
 };

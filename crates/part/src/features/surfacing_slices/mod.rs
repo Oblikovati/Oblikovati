@@ -12,9 +12,12 @@ mod achieved_tests;
 #[cfg(test)]
 mod align_both_tests;
 mod align_direction_panel;
+pub(crate) mod align_handles;
 pub(crate) mod align_panel;
 #[cfg(test)]
 mod align_panel_tests;
+mod align_spread_panel;
+mod align_structure_panel;
 #[cfg(test)]
 mod align_trims_tests;
 pub(crate) mod attach;
@@ -84,6 +87,7 @@ pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+pub(crate) mod zero_transforms;
 
 use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 

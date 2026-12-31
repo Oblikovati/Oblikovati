@@ -3,7 +3,7 @@
 
 mod boolean_target;
 mod direction;
-mod distance_handle;
+pub(crate) mod distance_handle;
 mod end_faces;
 pub(crate) mod ends;
 mod extent;

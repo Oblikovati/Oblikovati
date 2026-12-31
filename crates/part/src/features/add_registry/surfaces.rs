@@ -7,7 +7,7 @@ use crate::features::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
         keypoint_curve, planarize, project_curve, reverse_uv, subdiv_revolve, surface_curve,
-        surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+        surface_primitive, surface_repair, symmetric_fillet, symmetry_align, zero_transforms,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -231,6 +231,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a surface continue in its image at a symmetry plane.",
         &symmetry_align::SYMMETRY_ALIGN_ARGS,
         symmetry_align::add_symmetry_align,
+    ),
+    kind(
+        featureargs::KIND_ZERO_TRANSFORMS,
+        "Make the present position of bodies their zero position; the geometry stays.",
+        &zero_transforms::ZERO_TRANSFORMS_ARGS,
+        zero_transforms::add_zero_transforms,
     ),
     kind(
         curve_edit::KIND_EDIT_CURVE,

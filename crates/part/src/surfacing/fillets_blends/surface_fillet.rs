@@ -8,6 +8,7 @@ use super::super::{
     curves::NurbsCurve3D,
     fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
     primary_surfaces::NurbsSurfacePatch,
+    surface_jet::{SurfaceJet, section_curvature, section_curvature_rate},
     tool_contract::ContinuityOrder,
 };
 use super::contact_build::build_contact_fillet;
@@ -15,7 +16,7 @@ use super::edge_eval::clamped_bezier_knots;
 pub use super::fillet_contact::FilletContact;
 use super::fillet_crown::FilletCrown;
 pub use super::fillet_size::FilletSize;
-use super::fillet_solver::{FilletStation, surface_normal_curvature};
+use super::fillet_solver::FilletStation;
 use super::fillet_spans::FilletSpans;
 use super::fillet_spine::FilletSpine;
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
@@ -230,7 +231,7 @@ pub(crate) fn build_fillet_patch_and_path(
     let (sa, sb) = (sign_for(spec.flip_normal_a), sign_for(spec.flip_normal_b));
     let count = spec.u_samples.max(2);
     let spine = trace_with_flip_hint(spec, (sa, sb), spec.initial_radius(), count)?;
-    let section_of = |station: &FilletStation| build_fillet_section(spec, station, sa, sb);
+    let section_of = |station: &FilletStation| build_fillet_section(spec, station);
     let first = section_of(&spine.stations()[0])?;
     let section = FitAxis::new(first.degree, &first.knots);
     let rail = FitAxis::through(spine.parameters());
@@ -282,8 +283,6 @@ fn trace_with_flip_hint(
 pub(super) fn build_fillet_section(
     spec: &SurfaceFilletSpec,
     st: &FilletStation,
-    sign_a: f64,
-    sign_b: f64,
 ) -> Result<NurbsCurve3D, String> {
     let (q1, cos_half, tan_a, tan_b) = station_section_frame(st)?;
     if spec.mode == SurfaceFilletMode::G0Chamfer {
@@ -292,10 +291,30 @@ pub(super) fn build_fillet_section(
     let Some(order) = high_order_continuity(spec) else {
         return build_low_order_section(spec, st, (q1, cos_half), (tan_a, tan_b));
     };
-    let ka = surface_normal_curvature(&spec.surface_a, st.ua, st.va, tan_a, sign_a);
-    let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
-    let orders = spec.curvature_side.orders(order);
-    build_blend_section(st, (tan_a, tan_b), (ka, kb), orders, spec.form_factor)
+    let first = support_bend(&spec.surface_a, [st.ua, st.va], tan_a)?;
+    let second = support_bend(&spec.surface_b, [st.ub, st.vb], tan_b)?;
+    let (tangents, orders) = ((tan_a, tan_b), spec.curvature_side.orders(order));
+    build_blend_section(st, tangents, (first, second), orders, spec.form_factor)
+}
+
+/// The curvature vector (1/cm) of a surface at the end of a section, and its change (1/cm²) in the
+/// direction of the section.
+type SupportBend = [[f64; 3]; 2];
+
+fn support_bend(
+    surface: &NurbsSurfacePatch,
+    uv: [f64; 2],
+    tangent: [f64; 3],
+) -> Result<SupportBend, String> {
+    let jet = SurfaceJet::of_patch(surface, uv);
+    let bend = jet.normal().and_then(|normal| {
+        let curvature = section_curvature(&jet, normal, tangent)?;
+        let rate = section_curvature_rate(&jet, normal, tangent)?;
+        Some([curvature, rate].map(|value| vec3::scale(normal, value)))
+    });
+    bend.ok_or_else(|| {
+        format!("surface at the contact line, uv {uv:?}: expected a tangent plane, it has none")
+    })
 }
 
 /// The continuity that the section must have at each side.
@@ -333,7 +352,7 @@ fn build_low_order_section(
         return build_blend_section(
             st,
             tans,
-            ([0.0; 3], [0.0; 3]),
+            ([[0.0; 3]; 2], [[0.0; 3]; 2]),
             [ContinuityOrder::G1Tangent; 2],
             spec.form_factor,
         );
@@ -377,14 +396,14 @@ fn blend_endpoint(
 fn build_blend_section(
     st: &FilletStation,
     (ta, tb): ([f64; 3], [f64; 3]),
-    (ka, kb): ([f64; 3], [f64; 3]),
+    ([ka, rate_a], [kb, rate_b]): (SupportBend, SupportBend),
     [order_a, order_b]: [ContinuityOrder; 2],
     scale: f64,
 ) -> Result<NurbsCurve3D, String> {
-    let d3 = |order| (order == ContinuityOrder::G3CurvatureRate).then_some([0.0; 3]);
+    let d3 = |order, rate| (order == ContinuityOrder::G3CurvatureRate).then_some(rate);
     let spec = BlendCurveSpec {
-        start: blend_endpoint(st.pa, ta, ka, d3(order_a)),
-        end: blend_endpoint(st.pb, tb, kb, d3(order_b)),
+        start: blend_endpoint(st.pa, ta, ka, d3(order_a, rate_a)),
+        end: blend_endpoint(st.pb, tb, kb, d3(order_b, rate_b)),
         continuity_a: order_a,
         continuity_b: order_b,
         scale_a: scale,

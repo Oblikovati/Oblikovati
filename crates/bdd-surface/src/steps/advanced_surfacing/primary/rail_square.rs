@@ -3,20 +3,21 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_bodies_finite,
+        assertions::{assert_bodies_finite, live_bodies},
         audit::collections::body_box,
+        domain_checks::create_keypoint_line,
         eval::blackbox::rebuild_live_document,
         geometry_probe::{Point3, edge_key, edit_arguments, gaps, largest},
         shared::{
             add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
-            assert_min_bodies, assert_widget_present, create_cv_curve, create_nurbs_primitive,
-            exec_cmd, list_model_features, submit_line_raw,
+            assert_min_bodies, assert_widget_present, click_ui_widget, create_cv_curve,
+            create_nurbs_primitive, exec_cmd, list_model_features,
         },
+        tool_picks::{begin, pick_edge_near},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::json::EmptyObject;
 use serde_json::json;
 
 fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
@@ -112,20 +113,32 @@ fn then_rail_continuity_reports_g2(world: &mut BddWorld) {
 
 #[when("I select a generation curve that does not touch the selected rail")]
 fn when_select_non_intersecting_gen_curve(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "SURFRAIL DisjointGen DisjointRail");
+    // The nearest places of the two lines are 3 cm away from each other.
+    let lines: [(&str, [Point3; 2]); 2] = [
+        ("Profile", [[0.0, 0.0, 0.0], [0.0, 5.0, 0.0]]),
+        ("First Rail", [[3.0, 0.0, 0.0], [9.0, 0.0, 0.0]]),
+    ];
+    for (name, [from, to]) in lines {
+        create_keypoint_line(world, name, from, to);
+    }
+    // The tool starts again, because the curves are new.
+    begin(world, "Surface.Rail");
+    for (slot, [from, to]) in lines {
+        pick_edge_near(
+            world,
+            slot,
+            [0, 1, 2].map(|axis| 0.5 * (from[axis] + to[axis])),
+        );
+    }
+    click_ui_widget(world, "OK");
 }
 
 #[then("no surface is created")]
 fn then_no_surface_created(world: &mut BddWorld) {
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    assert!(bodies.is_empty(), "expected no surface body created");
+    // A curve is a body without a face.
+    let mut bodies = live_bodies(world);
+    bodies.retain(|body| body.face_keys.as_ref().is_some_and(|keys| !keys.is_empty()));
+    assert!(bodies.is_empty(), "expected no surface, got {bodies:?}");
 }
 
 #[then("the prompt states that the generation curve and rail must intersect")]
