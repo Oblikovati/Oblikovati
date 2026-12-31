@@ -11,7 +11,7 @@ use crate::{
 };
 use oblikovati_api::wire::RegionPropertiesResult;
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane};
-use oblikovati_foundation::{Dimension, DocumentId, Quantity, UnitsOfMeasure};
+use oblikovati_foundation::{Diagnostic, Dimension, DocumentId, Quantity, UnitsOfMeasure};
 use oblikovati_sketch::{DocumentSketchId, SketchKernelService, SketchToolKind, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
 use std::sync::Arc;
@@ -84,6 +84,51 @@ fn length_scale(units: &UnitsOfMeasure) -> (&str, f64) {
 pub type PickedSketchRegion = (RegionPropertiesResult, Vec<[[f64; 2]; 2]>);
 
 impl<F: DocumentFiles> Workspace<F> {
+    /// The problems of the open sketch that the tests with these codes find. The document stays unchanged.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.diagnose_edited_sketch(&[]).is_err(), "no sketch is open");
+    /// ```
+    pub fn diagnose_edited_sketch(
+        &self,
+        tests: &[&str],
+    ) -> Result<Vec<Diagnostic>, WorkspaceError> {
+        let refused = || WorkspaceError::Invalid("Sketch Doctor: expected an open sketch".into());
+        let sketch = self.edited_geometry().ok_or_else(refused)?;
+        Ok(SketchToolSlice::diagnose(sketch, tests)?)
+    }
+
+    /// The code and the name of each test for [`Self::diagnose_edited_sketch`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.sketch_doctor_tests()[3].1, "Open loops");
+    /// ```
+    pub fn sketch_doctor_tests(&self) -> [(&'static str, &'static str); 5] {
+        SketchToolSlice::doctor_tests()
+    }
+
+    /// The entities of the open sketch that have `problem`.
+    ///
+    /// # Example
+    /// `let ids = workspace.entities_of_sketch_problem(&problem);`
+    pub fn entities_of_sketch_problem(&self, problem: &Diagnostic) -> Vec<u64> {
+        SketchToolSlice::entities_of_problem(problem)
+    }
+
+    /// Close Loop is a treatment for `problem`.
+    ///
+    /// # Example
+    /// `if workspace.can_close_loop(&problem) { /* offer Close Loop */ }`
+    pub fn can_close_loop(&self, problem: &Diagnostic) -> bool {
+        SketchToolSlice::can_close_loop(problem)
+    }
+
     /// The smallest closed region of the edited sketch at `point`, or at most `radius` (cm) away.
     ///
     /// # Example

@@ -76,7 +76,34 @@ fn a_loop_that_crosses_itself_is_found() {
         report.contains("1 problem. Self-intersecting loop"),
         "{report}"
     );
-    assert_eq!(entities, [bow[0], bow[2]]);
+    assert_eq!(entities, bow, "the complete loop");
+}
+
+/// The titles of the problems that the tests with these codes find.
+fn titles(sketch: &Sketch2D, tests: &[&str]) -> Vec<String> {
+    let found = SketchToolSlice::diagnose(sketch, tests).expect("findings");
+    let defects = found.into_iter().filter_map(|it| it.defect);
+    defects.map(|defect| defect.offending).collect()
+}
+
+#[test]
+fn the_test_of_crossed_loops_reports_a_loop_that_is_open() {
+    let mut drawing = Drawing::default();
+    let bow = drawing.lines(&[[0.0, 0.0], [2.0, 2.0], [2.0, 0.0], [0.0, 2.0]], true);
+    let crossed = ["sketch.self-intersecting-loop"];
+    assert_eq!(
+        titles(&drawing.sketch, &crossed),
+        ["Self-intersecting loop"]
+    );
+    let diagonal = SketchEntityId(bow[0]);
+    let role = crate::sketch::SketchCurveFormat::Construction;
+    drawing
+        .sketch
+        .toggle_curve_format(&[diagonal], role)
+        .unwrap();
+    assert_eq!(titles(&drawing.sketch, &crossed), ["Open loop"]);
+    assert!(titles(&drawing.sketch, &["sketch.overlapping-curves"]).is_empty());
+    assert!(titles(&drawing.sketch, &[]).is_empty());
 }
 
 #[test]
@@ -148,4 +175,21 @@ fn an_open_arc_and_construction_lines_are_judged_by_their_role() {
     let role = crate::sketch::SketchCurveFormat::Construction;
     drawing.sketch.toggle_curve_format(&[arc], role).unwrap();
     assert_eq!(drawing.check("All").0, GOOD);
+}
+
+#[test]
+fn a_problem_tells_its_entities_and_its_treatment() {
+    let mut drawing = Drawing::default();
+    let line = drawing.lines(&[[0.0, 0.0], [2.0, 0.0]], false);
+    let found = SketchToolSlice::diagnose(&drawing.sketch, &["sketch.open-loop"]).unwrap();
+    let [open] = found.as_slice() else {
+        panic!("expected one open loop, got {found:?}");
+    };
+    assert_eq!(SketchToolSlice::entities_of_problem(open), line);
+    assert!(SketchToolSlice::can_close_loop(open));
+    let mut other = open.clone();
+    other.code = "sketch.overlapping-curves".into();
+    assert!(!SketchToolSlice::can_close_loop(&other));
+    other.defect = None;
+    assert!(SketchToolSlice::entities_of_problem(&other).is_empty());
 }
