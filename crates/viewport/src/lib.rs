@@ -3,6 +3,8 @@
 mod background;
 pub use background::ViewportBackground;
 mod clipboard;
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
+mod display_identity;
 mod window_frame;
 pub use window_frame::{LEAST_WINDOW_SIZE, ViewportWindowAction};
 mod input;

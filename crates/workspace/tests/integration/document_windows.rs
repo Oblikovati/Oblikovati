@@ -120,3 +120,23 @@ fn two_windows_of_one_document_keep_two_cameras() {
     assert_eq!(files.camera(), &camera);
     assert!(files.window_view(second + 1).is_err());
 }
+
+/// One window can show a section with another vertical scale beside the usual view (#4405).
+#[test]
+fn two_windows_of_one_document_keep_their_own_scales() {
+    let mut files = Files::new(MemoryDocumentFiles::default());
+    let first = create_part(&mut files, "Bracket");
+    files.camera_mut().optics.scales = Some([1.0, 5.0]);
+    let second = files.open_document_window().unwrap().id();
+    assert_eq!(files.camera().optics.scales, Some([1.0, 5.0]), "a copy");
+    files.camera_mut().optics.scales = None;
+    assert_eq!(
+        files.window_view(first).unwrap().0.optics.scales,
+        Some([1.0, 5.0])
+    );
+    files.activate_document_window(first).unwrap();
+    assert_eq!(files.camera().optics.scales, Some([1.0, 5.0]));
+    files.close_document_window(first).unwrap();
+    assert!(files.camera().optics.is_usual());
+    assert!(files.window_view(second).unwrap().0.optics.is_usual());
+}

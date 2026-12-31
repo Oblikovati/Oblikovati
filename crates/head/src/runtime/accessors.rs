@@ -227,7 +227,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.camera_dirty || camera == self.current_camera {
             return;
         }
-        let state = super::scene_upload::camera_state_from_viewport(&camera);
+        let shown = self.workspace.camera();
+        let state = super::view_tools::optics::camera_of_picture(&camera, shown);
         let projection = oblikovati_workspace::CameraState::resolve_projection(
             state.orthographic,
             self.workspace.camera_projection(),

@@ -44,7 +44,7 @@ fn request(
 impl NativeWindow {
     /// The connection for requests to the window manager. Each frame asks for the place of the
     /// window, thus the window keeps one connection (#4429).
-    fn frame_connection(&self) -> Result<&(RustConnection, usize), String> {
+    pub(super) fn frame_connection(&self) -> Result<&(RustConnection, usize), String> {
         if let Some(known) = self.frame_link.get() {
             return Ok(known);
         }

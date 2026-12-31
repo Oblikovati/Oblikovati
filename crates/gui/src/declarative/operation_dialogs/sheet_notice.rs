@@ -14,6 +14,26 @@ const CENTER_PROMPT: ApplicationPrompt = ApplicationPrompt::UpdateCenterOfGravit
 /// The title of the message about a component whose changed parameters wait for an update.
 pub const OUTDATED_COMPONENT_TITLE: &str = "Component Update";
 
+/// The title of the question before the picked surfaces and curves go away.
+pub const DELETE_ACTIVE_TITLE: &str = "Delete Active";
+/// The title of the question before all objects of the part go away.
+pub const DELETE_MODEL_TITLE: &str = "Delete Model";
+
+/// The command that runs after OK in the question `title`; `None` for a message, which only closes.
+///
+/// # Example
+/// ```
+/// use oblikovati_gui::{DELETE_MODEL_TITLE, notice_command};
+/// assert_eq!(notice_command(DELETE_MODEL_TITLE), Some("Edit.DeleteModel.Confirm"));
+/// ```
+pub fn notice_command(title: &str) -> Option<&'static str> {
+    match title {
+        DELETE_ACTIVE_TITLE => Some("Edit.DeleteActive.Confirm"),
+        DELETE_MODEL_TITLE => Some("Edit.DeleteModel.Confirm"),
+        _ => None,
+    }
+}
+
 /// The preference that can keep the message away; the other messages always open.
 fn prompt_of(title: &str) -> Option<ApplicationPrompt> {
     match title {
@@ -28,6 +48,17 @@ pub(crate) struct SheetNoticeUi {
     /// The title of the open message; a second message can have a different one.
     open: Option<&'static str>,
     frequency: WaitingFrequency,
+}
+
+fn draw_question(ui: &Ui, command: &'static str, actions: &mut Vec<GuiShellAction>) {
+    if button(ui, "OK", [0.; 2]) {
+        actions.push(GuiShellAction::CloseSheetNotice);
+        actions.push(GuiShellAction::Command(command));
+    }
+    ui.same_line();
+    if button(ui, "Cancel", [0.; 2]) || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        actions.push(GuiShellAction::CloseSheetNotice);
+    }
 }
 
 fn frequency_of(title: &str, state: &GuiCommandState) -> WaitingFrequency {
@@ -70,11 +101,11 @@ impl SheetNoticeUi {
         };
         crate::declarative::accessible_values::record_modal(ui, title);
         ui.plain_text(&notice.text);
-        if notice.title == "Center of Gravity" {
-            self.draw_center_controls(ui, state, actions);
-            return;
+        match (title, notice_command(title)) {
+            (_, Some(command)) => draw_question(ui, command, actions),
+            ("Center of Gravity", _) => self.draw_center_controls(ui, state, actions),
+            _ => self.draw_only_answer(ui, prompt_of(title), (state, notice.answer), actions),
         }
-        self.draw_only_answer(ui, prompt_of(title), (state, notice.answer), actions);
     }
 
     /// The frequency counts only when the user presses the button, as in the other messages.
