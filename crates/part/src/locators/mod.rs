@@ -15,6 +15,9 @@ mod arc_length_tests;
 mod cache;
 #[cfg(test)]
 mod cache_tests;
+mod cleanup;
+#[cfg(test)]
+mod cleanup_tests;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;

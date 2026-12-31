@@ -136,6 +136,29 @@ fn a_check_without_persistence_goes_with_its_tool() {
     }
 }
 
+#[test]
+fn all_locators_go_in_one_step_and_cancel_deletes_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    click(&mut rt, [0.0; 3]);
+    click(&mut rt, [1.0, 0.0, 0.0]);
+    rt.start_command("Inspect.DeleteLocators").unwrap();
+    assert_eq!(kept(&rt), 2);
+    let before = steps(&mut rt);
+    assert!(rt.cancel_head_contextual_panel());
+    assert_eq!((kept(&rt), steps(&mut rt)), (2, before));
+    rt.start_command("Inspect.DeleteLocators").unwrap();
+    change(&mut rt, "Distance", PanelValue::Toggle(false));
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    assert_eq!(kept(&rt), 2, "the type is off");
+    assert!(rt.status_message().contains("Nothing to delete"));
+    change(&mut rt, "Distance", PanelValue::Toggle(true));
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    assert_eq!((kept(&rt), steps(&mut rt)), (0, before + 1));
+    step(&mut rt, false);
+    assert_eq!(kept(&rt), 2);
+}
+
 /// A drag of the marker is one step, and it does not measure a second curve.
 #[test]
 fn the_marker_of_an_arc_length_follows_the_pointer() {

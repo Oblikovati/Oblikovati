@@ -193,6 +193,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.MeasureArcLength", "Measure Arc Length"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
+    ("Inspect.DeleteLocators", "Delete Locators"),
     ("View.Flip", "View Flip"),
     ("View.Both", "View Both"),
     ("View.HideUnselected", "Hide Unselected"),

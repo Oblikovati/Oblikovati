@@ -13,13 +13,15 @@ use crate::steps::advanced_surfacing::{
     },
     edit_panel::set_open_choice,
     eval::blackbox::{add_studio_light, create_studio_appearance, ensure_part_doc},
+    eval_ext2::locators::measure,
+    locator_text::count_browser_rows,
     shared::{click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{
         assert_follows_boundary, create_surface_from_boundaries, lift_first_side,
     },
     tool_windows::{assert_channels, enter, fill_tool, open_tool},
 };
-use crate::steps::expect;
+use crate::steps::{expect, shell::live_controls::eventually};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
@@ -72,21 +74,35 @@ fn set_key_at(world: &mut BddWorld, name: &str, frame: &str) {
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
     add_centred_patch(world, "LocatorSceneSrf");
-    for locator in ["Distance Locator", "Annotation Locator"] {
-        start_named_tool(world, locator);
-        click_ui_widget(world, "LocatorSceneSrf");
-    }
-    expect::browser_rows(world, &["Distance Locator", "Annotation Locator"], true);
+    measure(
+        world,
+        "Measure Distance",
+        &[[-2.0, 0.0, 0.0], [2.0, 0.0, 0.0]],
+    );
+    click_ui_widget(world, "OK");
+    measure(world, "Annotate", &[[1.0, 1.0, 0.0]]);
+    click_ui_widget(world, "OK");
+    assert_locators(world, [1, 1]);
+}
+
+/// Number of the rows of distances and of annotations in the browser.
+fn assert_locators(world: &BddWorld, expected: [usize; 2]) {
+    eventually("the rows of the locators", || {
+        let found = ["Distance1", "Annotation1"].map(|name| count_browser_rows(world, name));
+        let message = || format!("expected {expected:?} distances and annotations, got {found:?}");
+        (found == expected).then_some(()).ok_or_else(message)
+    });
 }
 
 #[when("I delete locators")]
 fn when_delete_all_locators(world: &mut BddWorld) {
-    start_named_tool(world, "Delete Locators");
+    open_tool(world, "Delete Locators");
+    click_ui_widget(world, "OK");
 }
 
 #[then("the locators are removed and geometry is unchanged")]
 fn then_locators_removed_geometry_unchanged(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Distance Locator", "Annotation Locator"], false);
+    assert_locators(world, [0, 0]);
     assert_feature_healthy(world, "LocatorSceneSrf");
     assert_bodies_finite(world, 1);
 }
@@ -102,8 +118,7 @@ fn when_delete_only_distance_locators(world: &mut BddWorld) {
 
 #[then("only the distance locators are removed")]
 fn then_only_distance_locators_removed(world: &mut BddWorld) {
-    expect::browser_rows(world, &["Distance Locator"], false);
-    expect::browser_rows(world, &["Annotation Locator"], true);
+    assert_locators(world, [0, 1]);
 }
 
 /// Set a comment and a source on a new surface, because a surface has no metadata of its own.

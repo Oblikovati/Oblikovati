@@ -137,6 +137,7 @@ pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
     entries.extend([
         entry("Annotate", "Inspect.Annotate"),
         entry("Move Locator", "Inspect.MoveLocator"),
+        entry("Delete Locators", "Inspect.DeleteLocators"),
     ]);
     entries
 }

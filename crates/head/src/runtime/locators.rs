@@ -4,6 +4,8 @@
 //! The document keeps each locator. This file only takes the clicks and shows the options of the
 //! tool.
 
+#[path = "locator_cleanup.rs"]
+mod cleanup;
 #[path = "locator_drawing.rs"]
 mod drawing;
 #[path = "locator_move.rs"]
@@ -55,13 +57,15 @@ pub(super) struct Locators {
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
     marker: Option<MarkerDrag>,
+    /// The changed fields of the open Delete Locators.
+    cleanup: Option<cleanup::ChangedFields>,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
-        if self.try_move_locator_command(command)? {
+        if self.try_move_locator_command(command)? || self.try_delete_locators_command(command)? {
             return Ok(true);
         }
         let front = self.workspace.active_document();
@@ -208,6 +212,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Another command starts, and the finished locator stays.
     pub(super) fn end_locator_tools(&mut self) {
         self.frame.locators.mover = None;
+        self.frame.locators.cleanup = None;
         if let Err(reason) = self.keep_finished_locator() {
             self.status_message = reason;
         }
@@ -222,6 +227,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The label follows an option at once. `false` when another panel is open.
     pub(super) fn edit_locator_panel(&mut self, field: &str, value: &PanelValue) -> bool {
+        if self.edit_cleanup_panel(field, value) {
+            return true;
+        }
         if !self.locator_panel_is_open() {
             return false;
         }
@@ -300,6 +308,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Cancel forgets the locator that the open panel shows.
     pub(super) fn cancel_locator_panel(&mut self) {
+        self.frame.locators.cleanup = None;
         if self.locator_panel_is_open() {
             self.frame.locators.tool = None;
             self.frame.locators.key = None;

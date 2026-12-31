@@ -109,6 +109,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.MeasureArcLength", "MEASUREARCLENGTH", &[], CommandCategory::Manage, CommandContext::Part, "Keep the length of a curve and the length to a marker on it in the view.", "MEASUREARCLENGTH"),
     CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),
     CommandSpec::new("Inspect.MoveLocator", "MOVELOCATOR", &[], CommandCategory::Manage, CommandContext::Part, "Move the label of a measurement in the view.", "MOVELOCATOR"),
+    CommandSpec::new("Inspect.DeleteLocators", "DELETELOCATORS", &[], CommandCategory::Manage, CommandContext::Part, "Delete all locators of the chosen types.", "DELETELOCATORS"),
     CommandSpec::new("Inspect.CurvatureComb", "CURVATURECOMB", &["Surface.CurvatureComb"], CommandCategory::Manage, CommandContext::Part, "Toggle curvature comb display on selected sketch curves.", "CURVATURECOMB"),
     CommandSpec::new("Inspect.EdgeContinuityBadges", "CONTINUITYBADGES", &[], CommandCategory::Manage, CommandContext::Part, "Show the continuity at the edges that two surfaces share.", "CONTINUITYBADGES"),
     CommandSpec::new("Inspect.Zebra", "ZEBRA", &["Surface.ZebraAnalysis", "Inspect.ZebraAnalysis"], CommandCategory::Manage, CommandContext::Part, "Toggle zebra stripes on the faces of the part.", "ZEBRA"),
