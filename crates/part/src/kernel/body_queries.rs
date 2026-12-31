@@ -41,6 +41,7 @@ pub(crate) use facets::tessellate_shape;
 mod geometry_readback;
 #[cfg(test)]
 mod hex_key_tests;
+pub(crate) mod locator_geometry;
 pub(crate) mod nurbs_extract;
 mod range_box;
 mod spatial;

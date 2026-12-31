@@ -245,10 +245,7 @@ pub(super) fn unit_or_x(v: [f64; 3]) -> [f64; 3] {
 }
 
 pub(super) fn angle_between_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
-    dot(unit_or_x(a), unit_or_x(b))
-        .clamp(-1.0, 1.0)
-        .acos()
-        .to_degrees()
+    crate::locators::angle_between([unit_or_x(a), unit_or_x(b)]).to_degrees()
 }
 
 pub(super) fn uniform_params(range: [f64; 2], count: usize) -> Vec<f64> {

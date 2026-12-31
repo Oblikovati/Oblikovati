@@ -274,6 +274,11 @@ fn speeds(surface: &Handle<dyn GeomSurface>, u: f64, v: f64) -> Result<[f64; 2],
     Ok([frame.d1u.magnitude(), frame.d1v.magnitude()])
 }
 
+/// The surface parameters of the place on the surface of `face` that is nearest to `at`.
+pub(super) fn parameters_on_face(face: &Shape, at: Vec3) -> Result<(f64, f64), String> {
+    parameters_near(&surface_of(face)?, at)
+}
+
 fn parameters_near(surface: &Handle<dyn GeomSurface>, at: Vec3) -> Result<(f64, f64), String> {
     let nearest = ProjectPointOnSurf::with_surface(point(at), surface, ExtAlgo::Grad);
     let nearest = nearest.map_err(text)?;

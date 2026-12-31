@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The locators of a part document: add, change, and delete (#4405).
+
+use super::{Locator, LocatorAnchor, LocatorOptions, LocatorTool, tool_of_command};
+use crate::document::PartDocument;
+use oblikovati_command_core::PanelValue;
+use oblikovati_foundation::DomainError;
+
+impl PartDocument {
+    /// Add the locator of the tool `command` on `anchors`, such as `vertex:<key>` or
+    /// `edge:<key>@0.5`, and return its ID. `view` is the direction in which the user looks; a
+    /// locator with projected values keeps it. Each option is a field of the panel of the tool.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let ends = ["origin/point/center", "point/6"].map(String::from);
+    /// let down = [0.0, 0.0, -1.0];
+    /// let id = doc.add_locator("Inspect.MeasureDistance", &ends, &[], down).unwrap();
+    /// assert_eq!(doc.locator_names(), [(id, "Distance1".to_owned())]);
+    /// ```
+    pub fn add_locator(
+        &mut self,
+        command: &str,
+        anchors: &[String],
+        options: &[(String, PanelValue)],
+        view: [f64; 3],
+    ) -> Result<u64, DomainError> {
+        let (tool, anchors) = read_request(command, anchors)?;
+        let options = LocatorOptions::chosen(options, view)?;
+        Ok(self.push_locator(tool, anchors, options))
+    }
+
+    fn push_locator(
+        &mut self,
+        tool: &LocatorTool,
+        anchors: Vec<LocatorAnchor>,
+        options: LocatorOptions,
+    ) -> u64 {
+        let id = self.next_locator_id();
+        let name = self.free_locator_name(tool.name);
+        self.extras.locators.push(Locator {
+            id,
+            name,
+            kind: tool.kind,
+            anchors,
+            options,
+            hidden: false,
+            label_offsets: Default::default(),
+        });
+        self.bump_generation();
+        id
+    }
+
+    /// Give the locator all `options` of the panel of its tool, as in [`Self::add_locator`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.set_locator_options(7, &[], [0.0, 0.0, 1.0]).is_err());
+    /// ```
+    pub fn set_locator_options(
+        &mut self,
+        id: u64,
+        options: &[(String, PanelValue)],
+        view: [f64; 3],
+    ) -> Result<(), DomainError> {
+        let options = LocatorOptions::chosen(options, view)?;
+        self.locator_mut(id)?.options = options;
+        self.bump_generation();
+        Ok(())
+    }
+
+    fn next_locator_id(&self) -> u64 {
+        let ids = self.extras.locators.iter().map(|locator| locator.id);
+        ids.max().unwrap_or(0) + 1
+    }
+
+    fn free_locator_name(&self, tool: &str) -> String {
+        let locators = &self.extras.locators;
+        let is_free = |name: &String| locators.iter().all(|locator| locator.name != *name);
+        let mut names = (1..).map(|number| format!("{}{number}", tool.replace(' ', "")));
+        names.find(is_free).unwrap_or_default()
+    }
+
+    /// The ID and the name of each locator, in the sequence of their creation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_names().is_empty());
+    /// ```
+    pub fn locator_names(&self) -> Vec<(u64, String)> {
+        let locators = self.extras.locators.iter();
+        locators
+            .map(|locator| (locator.id, locator.name.clone()))
+            .collect()
+    }
+
+    /// Give the locator a new name. An empty name, or the name of a different locator, is refused.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.rename_locator(7, "wheelbase").is_err());
+    /// ```
+    pub fn rename_locator(&mut self, id: u64, name: &str) -> Result<(), DomainError> {
+        let name = name.trim();
+        let mut others = self.extras.locators.iter().filter(|other| other.id != id);
+        if name.is_empty() || others.any(|other| other.name == name) {
+            let subject = format!("locator name {name:?}");
+            return Err(refused(subject, "a name that no other locator has"));
+        }
+        self.locator_mut(id)?.name = name.to_owned();
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Move the label `value`, such as "Distance", of a locator `by` a vector in centimeters.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.move_locator_label(7, "Distance", [1.0, 0.0, 0.0]).is_err());
+    /// ```
+    pub fn move_locator_label(
+        &mut self,
+        id: u64,
+        value: &str,
+        by: [f64; 3],
+    ) -> Result<(), DomainError> {
+        let offsets = &mut self.locator_mut(id)?.label_offsets;
+        let offset = offsets.entry(value.to_owned()).or_default();
+        *offset = crate::vec3::add(*offset, by);
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Show or hide a locator. A hidden one stays in the document.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.show_locator(7, false).is_err());
+    /// ```
+    pub fn show_locator(&mut self, id: u64, shown: bool) -> Result<(), DomainError> {
+        self.locator_mut(id)?.hidden = !shown;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Delete a locator. The geometry that it measures does not change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.delete_locator(7).is_err());
+    /// ```
+    pub fn delete_locator(&mut self, id: u64) -> Result<(), DomainError> {
+        self.locator_mut(id)?;
+        self.extras.locators.retain(|locator| locator.id != id);
+        self.bump_generation();
+        Ok(())
+    }
+
+    fn locator_mut(&mut self, id: u64) -> Result<&mut Locator, DomainError> {
+        let mut locators = self.extras.locators.iter_mut();
+        let found = locators.find(|locator| locator.id == id);
+        found.ok_or_else(|| refused(format!("locator {id}"), "a locator of this part"))
+    }
+}
+
+fn read_request(
+    command: &str,
+    anchors: &[String],
+) -> Result<(&'static LocatorTool, Vec<LocatorAnchor>), DomainError> {
+    let tool = tool_of_command(command)
+        .ok_or_else(|| refused(format!("command {command:?}"), "a tool that measures"))?;
+    if anchors.len() != tool.slots.len() {
+        let subject = format!("{command} with {} selected items", anchors.len());
+        return Err(refused(subject, &tool.slots.len().to_string()));
+    }
+    let anchors = anchors.iter().map(|anchor| anchor.parse());
+    Ok((tool, anchors.collect::<Result<_, _>>()?))
+}
+
+pub(super) fn refused(subject: String, expected: &str) -> DomainError {
+    DomainError::Validation {
+        subject,
+        expected: expected.into(),
+    }
+}
