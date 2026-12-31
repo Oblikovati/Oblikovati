@@ -30,10 +30,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let entity_first = self.entity_has_priority(position);
+        // Marks can share one place. The menu is for the one that the user already selected (#4430).
+        let selected = self.workspace.selected_sketch_constraints();
         let mark = self
             .marks_at(position)
             .into_iter()
-            .find(|mark| !(entity_first && mark.dimension));
+            .filter(|mark| !(entity_first && mark.dimension))
+            .min_by_key(|mark| !selected.contains(&mark.constraint));
         if mark.is_none() && !entity_first && self.pixel_is_over_ui(position) {
             return;
         }
@@ -46,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_line_menu(position)
             || self.open_pattern_menu(position)
             || self.open_offset_menu(position)
+            || self.open_transform_menu(position)
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)

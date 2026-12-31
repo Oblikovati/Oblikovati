@@ -21,11 +21,13 @@ pub enum ApplicationPrompt {
     OutdatedComponent,
     /// Close Loop tells how to select the curves of the loop.
     CloseLoop,
+    /// Scale or Stretch relaxes the dimensions of the selected geometry.
+    RelaxSketchDimensions,
 }
 
 impl ApplicationPrompt {
     /// All guarded application prompts in canonical order.
-    pub const ALL: [Self; 10] = [
+    pub const ALL: [Self; 11] = [
         Self::SaveChanges,
         Self::ExitEnvironment,
         Self::ExistingSectionView,
@@ -36,6 +38,7 @@ impl ApplicationPrompt {
         Self::UpdateCenterOfGravity,
         Self::OutdatedComponent,
         Self::CloseLoop,
+        Self::RelaxSketchDimensions,
     ];
 }
 
@@ -123,6 +126,7 @@ pub struct PromptPreferences {
     pub update_center_of_gravity: PromptFrequency,
     pub outdated_component: PromptFrequency,
     pub close_loop: PromptFrequency,
+    pub relax_sketch_dimensions: PromptFrequency,
 }
 
 impl PromptPreferences {
@@ -151,6 +155,7 @@ impl PromptPreferences {
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity,
             ApplicationPrompt::OutdatedComponent => self.outdated_component,
             ApplicationPrompt::CloseLoop => self.close_loop,
+            ApplicationPrompt::RelaxSketchDimensions => self.relax_sketch_dimensions,
         }
     }
 
@@ -182,6 +187,7 @@ impl PromptPreferences {
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity = frequency,
             ApplicationPrompt::OutdatedComponent => self.outdated_component = frequency,
             ApplicationPrompt::CloseLoop => self.close_loop = frequency,
+            ApplicationPrompt::RelaxSketchDimensions => self.relax_sketch_dimensions = frequency,
         }
         self
     }
@@ -231,6 +237,7 @@ impl PromptPreferences {
             update_center_of_gravity: strip_session_only(self.update_center_of_gravity),
             outdated_component: strip_session_only(self.outdated_component),
             close_loop: strip_session_only(self.close_loop),
+            relax_sketch_dimensions: strip_session_only(self.relax_sketch_dimensions),
         }
     }
 }

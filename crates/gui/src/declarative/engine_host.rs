@@ -7,7 +7,7 @@ use super::{
     DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeSoftwareUpdate,
     EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind, PropertyPanelEvent, QatEntry,
     ShellPanelInteraction, SoftwareUpdateSnapshot, assembly_panels::AssemblyPanelKind,
-    sketch3d_panels::Sketch3DPanelKind,
+    prompt_frequency, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -103,7 +103,7 @@ impl EngineDeclarativeDocks {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
         if !self.shows_materials() {
-            self.property_panel.draw(ui, None, &mut panel_events);
+            prompt_frequency::draw_question_panel(ui, &mut self.property_panel, &mut panel_events);
         }
         self.sync_shell_panel_events(&panel_events);
         if !self.property_panel.is_open() {

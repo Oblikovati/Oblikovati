@@ -89,6 +89,21 @@ impl SketchConstraintSlice {
                 | SketchConstraintKind::GeneralDimension
         )
     }
+
+    /// True for the relations that give the handle of a spline a direction.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice};
+    /// assert!(SketchConstraintSlice::new(SketchConstraintKind::Horizontal).relates_handles());
+    /// assert!(!SketchConstraintSlice::new(SketchConstraintKind::Fix).relates_handles());
+    /// ```
+    pub const fn relates_handles(&self) -> bool {
+        matches!(
+            self.kind,
+            SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical
+        )
+    }
 }
 
 impl CommandSlice for SketchConstraintSlice {

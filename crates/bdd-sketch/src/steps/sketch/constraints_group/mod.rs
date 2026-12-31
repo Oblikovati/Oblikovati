@@ -43,6 +43,7 @@ mod settings_relax;
 mod smooth_curves;
 mod smooth_splines_a;
 mod smooth_splines_b;
+mod smooth_tool;
 mod state_circle;
 mod state_display;
 mod symmetric_circles;

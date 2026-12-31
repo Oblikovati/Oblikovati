@@ -71,7 +71,11 @@ pub(super) fn geometric_creation(
     let selected = operands(sketch, ids)?;
     let kind = GeometricConstraintKind(request.kind.clone().into());
     let creation = match selected.as_slice() {
-        [single] => one_operand(&kind, *single, request),
+        [single] => match sketch.handle_points(single.id) {
+            // The direction of a handle is the direction from its fit point to its end.
+            Some(ends) => points(&kind, ends),
+            None => one_operand(&kind, *single, request),
+        },
         [first, second] => two_operands(&kind, *first, *second, request),
         [first, second, axis] => symmetry(&kind, *first, *second, *axis),
         _ => None,

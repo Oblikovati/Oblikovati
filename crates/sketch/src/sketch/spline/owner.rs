@@ -240,10 +240,12 @@ impl Sketch2D {
         fit_index: usize,
     ) -> Result<bool, SketchError> {
         let _ = self.spline(parent)?;
-        let before = self.spline_handles.len();
-        self.spline_handles
-            .retain(|h| !(h.parent() == parent && h.fit_index() == fit_index));
-        Ok(self.spline_handles.len() != before)
+        let Ok(handle) = self.spline_handle(parent, fit_index) else {
+            return Ok(false);
+        };
+        self.spline_handles.retain(|other| *other != handle);
+        self.remove_handle_relations(handle.end());
+        Ok(true)
     }
 
     /// Update the curvature mode of an active handle.

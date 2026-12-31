@@ -178,3 +178,24 @@ fn a_drag_from_an_entity_does_not_select_it() {
         assert_eq!(rt.status_message(), status, "{moved} pixels");
     }
 }
+
+/// #4430: at a smooth join, the mark of Coincident is at the place of the mark of Smooth.
+#[test]
+fn the_menu_at_two_marks_is_for_the_selected_mark_or_else_for_the_first() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let (fix, level) = (mark(&rt, "Fix"), mark(&rt, "H"));
+    for shown in &mut rt.frame.marks.shown {
+        if shown.constraint == level.constraint {
+            shown.bounds = fix.bounds;
+        }
+    }
+    let hits = rt.marks_at(center(fix));
+    let ids: Vec<_> = hits.iter().map(|mark| mark.constraint).collect();
+    assert_eq!(ids.len(), 2, "two marks at one place");
+    rt.open_sketch_menu(center(fix));
+    assert_eq!(rt.workspace().selected_sketch_constraints(), [ids[0]]);
+    rt.workspace.select_sketch_constraint(ids[1], false);
+    rt.open_sketch_menu(center(fix));
+    assert_eq!(rt.workspace().selected_sketch_constraints(), [ids[1]]);
+}

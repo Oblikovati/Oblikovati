@@ -44,7 +44,8 @@ fn for_persistence_strips_session_only_across_all_prompts() {
         .with(P::DuplicateSketchConstraint, F::SuppressForSession)
         .with(P::OverConstrainedSketch, F::SuppressPermanently)
         .with(P::RemoveSketchConstraintsOnMove, F::SuppressForSession)
-        .with(P::UpdateCenterOfGravity, F::SuppressForSession);
+        .with(P::UpdateCenterOfGravity, F::SuppressForSession)
+        .with(P::RelaxSketchDimensions, F::SuppressForSession);
     let persisted = prefs.for_persistence();
     assert_eq!(persisted.save_changes, F::SuppressPermanently);
     assert_eq!(persisted.exit_environment, F::AlwaysShow);
@@ -53,5 +54,6 @@ fn for_persistence_strips_session_only_across_all_prompts() {
     assert_eq!(persisted.over_constrained_sketch, F::SuppressPermanently);
     assert_eq!(persisted.remove_sketch_constraints_on_move, F::AlwaysShow);
     assert_eq!(persisted.update_center_of_gravity, F::AlwaysShow);
+    assert_eq!(persisted.relax_sketch_dimensions, F::AlwaysShow);
     assert!(persisted.validate_stored().is_ok());
 }

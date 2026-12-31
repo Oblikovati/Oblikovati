@@ -47,16 +47,27 @@ impl ControlEnd {
     ) -> Result<(DualVector<2>, DualNumber), ResidualError> {
         let places = [point(vars, 0)?, point(vars, 2)?, point(vars, 4)?];
         let legs = [places[1].minus(&places[0])?, places[2].minus(&places[1])?];
-        // The turn from the first leg to the second one is the same in the direction of the curve.
-        let turn = legs[0].cross(&legs[1])?;
-        let leg = &legs[usize::from(self.at_end)];
-        let length = leg.length()?;
-        let cube = length.product(&length)?.product(&length)?;
         let degree = f64::from(self.degree);
         let share = (degree - 1.0) / (degree * f64::from(self.second_knot));
-        let curvature = turn.quotient(&cube)?.scaled(share)?;
-        orient_kinematics(unit_direction(leg)?, curvature, self.at_end == arriving)
+        let leg = &legs[usize::from(self.at_end)];
+        let (tangent, curvature) = polygon_shape(&legs, leg, &DualNumber::constant(share)?)?;
+        orient_kinematics(tangent, curvature, self.at_end == arriving)
     }
+}
+
+/// The direction of `leg`, which is the one at the end of the curve, and the curvature there:
+/// `share * (a x b) / |leg|^3` for the two legs `a` and `b` of the control polygon.
+pub(super) fn polygon_shape(
+    legs: &[DualVector<2>; 2],
+    leg: &DualVector<2>,
+    share: &DualNumber,
+) -> Result<(DualVector<2>, DualNumber), ResidualError> {
+    // The turn from the first leg to the second one is the same in the direction of the curve.
+    let turn = legs[0].cross(&legs[1])?;
+    let length = leg.length()?;
+    let cube = length.product(&length)?.product(&length)?;
+    let curvature = turn.quotient(&cube)?.product(share)?;
+    Ok((unit_direction(leg)?, curvature))
 }
 
 #[cfg(test)]

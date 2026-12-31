@@ -19,6 +19,9 @@ pub(super) struct WindowPress {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn select_all_in_sketch(&mut self) -> Result<(), String> {
+        if self.select_all_for_transform() {
+            return Ok(());
+        }
         if let Some(tool) = self.active_sketch_tool() {
             return Err(format!(
                 "Select All: expected no active command, got {tool}"
