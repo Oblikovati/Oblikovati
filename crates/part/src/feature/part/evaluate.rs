@@ -99,6 +99,12 @@ pub(super) type PartReplayCandidate<'a, Body, Failure> = (
     Cow<'a, DocumentSnapshot>,
 );
 impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
+    /// Copy the body places that the sketches of this replay read.
+    /// Example: `document.keep_sketch_frames(replay.sketch_frames())`
+    pub(crate) fn sketch_frames(&self) -> crate::feature::work_geometry::EvaluatedSketchFrames {
+        self.datums.sketch_frames()
+    }
+
     /// Copy the datum results and their ordered health from this replay.
     /// Example: `let datums = replay.datum_evaluation();` for datum queries.
     pub fn datum_evaluation(&self) -> WorkGeometryEvaluation {

@@ -159,8 +159,7 @@ impl DocumentSnapshot {
         if !placement_needs_datums(placed, owned_axes) {
             return Ok(None);
         }
-        self.effective_work_geometry()
-            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches)
+        self.current_datums()
             .map(Some)
             .map_err(DocumentSketchPlacementError::Replay)
     }
