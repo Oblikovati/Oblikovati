@@ -61,6 +61,7 @@ mod escape;
 mod events;
 mod express_producer;
 mod feature_preview;
+mod find_in_browser;
 mod finish_history;
 mod frame_events;
 mod frame_state;
@@ -104,6 +105,7 @@ mod project_geometry;
 mod prompt_modals;
 mod prompt_preferences;
 mod recent_documents;
+mod relation_tool_menu;
 mod relationships;
 pub mod scene_upload;
 mod script_run;
@@ -112,6 +114,7 @@ mod section_view_picking;
 mod section_view_planes;
 mod section_view_preview;
 mod selected_item_menu;
+mod selected_strokes;
 mod selection_presentation;
 mod shape_primitives;
 pub(crate) mod shell_actions;
@@ -120,6 +123,7 @@ mod shell_panel_apply_assets;
 mod shell_panels;
 mod shown_sheets;
 mod sketch3d_dimension_commit;
+mod sketch3d_include;
 mod sketch3d_line_helpers;
 mod sketch3d_panels;
 mod sketch3d_panels_commit;
@@ -356,6 +360,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_shell_views();
         let commands = self.build_frame_commands();
+        self.note_preview_labels(&commands.dimension_labels);
+        self.age_found_row();
         let ctx = frame_context(
             &doc_title,
             &ribbon_key,

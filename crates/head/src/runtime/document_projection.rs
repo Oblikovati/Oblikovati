@@ -355,6 +355,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut browser = self.frame.projection.browser.clone()?;
         self.apply_body_measurement(&mut browser);
         browser.selected_block_instances = self.selected_block_rows();
+        self.mark_found_row(&mut browser);
         Some(browser)
     }
 

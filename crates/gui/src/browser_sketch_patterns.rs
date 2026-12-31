@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the sketch patterns and of the equation curves in the model browser.
+use super::found_row::{self, GuiBrowserRow};
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiBrowserChoice, GuiBrowserSketchPattern, GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
@@ -48,7 +49,7 @@ pub(super) fn equation_curves(
     let rows = state.browser.iter().flat_map(|it| &it.equation_curves);
     let rows = rows.filter(|row| row.sketch == sketch);
     let rows = rows.map(|row| (row.ordinal, row.id));
-    draw_row_list(ui, state, &EQUATION, rows, actions);
+    draw_row_list(ui, state, (&EQUATION, sketch), rows, actions);
 }
 
 pub(super) fn circular_patterns(
@@ -59,7 +60,7 @@ pub(super) fn circular_patterns(
 ) {
     let rows = state.browser.iter().flat_map(|it| &it.circular_patterns);
     let rows = rows.filter(|row| row.sketch == sketch);
-    draw_row_list(ui, state, &CIRCULAR, rows.map(numbered), actions);
+    draw_row_list(ui, state, (&CIRCULAR, sketch), rows.map(numbered), actions);
 }
 
 pub(super) fn rectangular_patterns(
@@ -70,7 +71,13 @@ pub(super) fn rectangular_patterns(
 ) {
     let rows = state.browser.iter().flat_map(|it| &it.rectangular_patterns);
     let rows = rows.filter(|row| row.sketch == sketch);
-    draw_row_list(ui, state, &RECTANGULAR, rows.map(numbered), actions);
+    draw_row_list(
+        ui,
+        state,
+        (&RECTANGULAR, sketch),
+        rows.map(numbered),
+        actions,
+    );
 }
 
 fn numbered(row: &GuiBrowserSketchPattern) -> (u64, SketchLocalEntityId) {
@@ -80,7 +87,7 @@ fn numbered(row: &GuiBrowserSketchPattern) -> (u64, SketchLocalEntityId) {
 fn draw_row_list(
     ui: &Ui,
     state: &GuiCommandState,
-    kind: &RowKind,
+    (kind, sketch): (&RowKind, DocumentSketchId),
     rows: impl Iterator<Item = (u64, SketchLocalEntityId)>,
     actions: &mut Vec<GuiShellAction>,
 ) {
@@ -92,6 +99,7 @@ fn draw_row_list(
         let choice = (kind.edit)(id);
         let edit = GuiShellAction::BrowserChoice { document, choice };
         draw_editable_row(ui, state, (kind, &label), edit, actions);
+        found_row::scroll_to(ui, state, GuiBrowserRow::SketchItem(sketch, id));
     }
     ui.unindent();
 }

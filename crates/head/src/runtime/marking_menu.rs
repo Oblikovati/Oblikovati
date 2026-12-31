@@ -33,6 +33,8 @@ pub(super) enum OpenMenu {
     SketchPattern,
     /// The controls of the active Offset command.
     Offset,
+    /// The controls of the active relation command.
+    Relation,
     /// OK and Cancel of Close Loop.
     CloseLoop,
     /// The controls of the active Copy, Rotate, Scale, or Stretch command.
@@ -138,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let rows = match open {
             OpenMenu::Environment(environment) => return self.environment_menu(environment),
             OpenMenu::Measure => self.measure_rows(),
+            OpenMenu::Relation => self.relation_tool_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
             OpenMenu::Assembly => return self.assembly_menu(),
             OpenMenu::Sheet => return self.sheet_menu(),

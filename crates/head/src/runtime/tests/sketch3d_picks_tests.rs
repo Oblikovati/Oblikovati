@@ -152,15 +152,30 @@ fn include_geometry_copies_the_selected_edge_and_refuses_an_empty_selection() {
         rt.status_message()
     );
     click_at(&mut rt, [1.0, 0.0]);
-    assert!(picks(&rt, "geometry")[0].1.starts_with("edge:"));
+    assert_eq!(included_curves(&mut rt), 1, "{}", rt.status_message());
+    assert!(rt.active_sketch3d_panel().is_some(), "ready for more");
     press_ok(&mut rt);
     assert_eq!(rt.active_sketch3d_panel(), None, "{}", rt.status_message());
-    let reply = call_wire(
-        &mut rt,
-        METHOD_SKETCH3_D_ENTITIES,
-        json!({"sketchIndex": 0}),
-    );
-    assert!(!reply["entities"].as_array().unwrap().is_empty(), "{reply}");
+    assert_eq!(included_curves(&mut rt), 1);
+}
+
+#[test]
+fn escape_keeps_each_edge_that_include_geometry_copied() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.IncludeGeometry");
+    click_at(&mut rt, [1.0, 0.0]);
+    click_at(&mut rt, [1.0, 1.0]);
+    assert!(rt.cancel_sketch3d_panel());
+    assert_eq!(included_curves(&mut rt), 2, "{}", rt.status_message());
+    assert_eq!(rt.status_message(), "Ready");
+}
+
+fn included_curves(rt: &mut Runtime) -> usize {
+    let args = json!({"sketchIndex": 0});
+    let reply = call_wire(rt, METHOD_SKETCH3_D_ENTITIES, args);
+    let rows = reply["entities"].as_array().expect("entities").iter();
+    rows.filter(|row| row["kind"] == "includedCurve").count()
 }
 
 #[test]

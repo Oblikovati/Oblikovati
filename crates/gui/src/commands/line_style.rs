@@ -9,6 +9,15 @@ pub struct GuiSketchLineStyle {
     pub scale: Option<f32>,
 }
 
+/// The style of selected curves of a 3D sketch (#4430). A part that varies stays as it is in each
+/// curve.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GuiSpatialCurveStyle {
+    pub curves: Vec<oblikovati_foundation::SketchLocalEntityId>,
+    pub style: GuiSketchLineStyle,
+    pub varies: GuiStyleVaries,
+}
+
 /// The parts of a style that are different in the selected lines.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct GuiStyleVaries {

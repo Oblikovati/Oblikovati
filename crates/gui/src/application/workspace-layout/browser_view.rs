@@ -383,6 +383,10 @@ impl BrowserView {
             self.close_or_clear();
         }
     }
+    /// Show the whole tree again.
+    pub(crate) fn close_search(&mut self) {
+        self.query = None;
+    }
     /// The first press clears a query; a press on an empty field closes it.
     fn close_or_clear(&mut self) {
         match &mut self.query {

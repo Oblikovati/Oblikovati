@@ -38,7 +38,7 @@ fn oriented_distances_retain_the_warm_start_branch_and_report_one_remaining_dof(
     }
 }
 #[test]
-fn dimensions_read_selected_engineering_values_and_keep_first_use_dependencies() {
+fn dimensions_keep_the_nominal_size_and_first_use_dependencies() {
     let mut sketch = rectangle();
     relation(
         &mut sketch,
@@ -57,12 +57,9 @@ fn dimensions_read_selected_engineering_values_and_keep_first_use_dependencies()
     let solved = sketch
         .solve(&parameters, SolveOptions::default(), || false)
         .unwrap();
-    assert_rectangle(solved.candidate(), 5.5, 2.5);
+    assert_rectangle(solved.candidate(), 5.0, 2.5);
     assert_eq!(solved.parameter_dependencies(), [1, 2]);
-    assert_eq!(
-        parameters.get(1).unwrap().current_value().unwrap().value,
-        5.0
-    );
+    assert_eq!(parameters.model_value(1).unwrap().value, 5.5);
 }
 #[test]
 fn numerical_and_parameter_errors_keep_their_typed_causes() {
