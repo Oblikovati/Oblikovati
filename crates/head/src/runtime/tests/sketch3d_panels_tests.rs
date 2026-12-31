@@ -17,7 +17,9 @@ fn desktop_runtime_starts_and_cancels_all_declarative_sketch3d_panels() {
     assert_eq!(rt.active_sketch3d_panel(), None);
     assert_eq!(rt.active_sketch3d_prompt(), None);
 
-    for &kind in Sketch3DPanelKind::ALL {
+    // Project to 3D Sketch needs an open 2D sketch; `planar_projection_tests` start and cancel it.
+    let in_3d = |kind: &&Sketch3DPanelKind| **kind != Sketch3DPanelKind::ProjectTo3DSketch;
+    for &kind in Sketch3DPanelKind::ALL.iter().filter(in_3d) {
         rt.start_command(kind.command_id())
             .expect("start_command opens declarative 3D sketch panel");
         assert_eq!(rt.active_sketch3d_panel(), Some(kind));
