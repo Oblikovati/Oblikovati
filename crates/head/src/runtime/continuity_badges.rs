@@ -257,14 +257,18 @@ pub(super) fn station_shape(at: [i32; 2], passes: bool) -> Line {
     (shape.iter().map(place).collect(), color, String::new())
 }
 
+/// Whether a new label at `at` does not cover one of the `labels`.
+pub(super) fn has_label_space(at: [i32; 2], labels: &[[i32; 2]]) -> bool {
+    labels.iter().all(|label| apart(*label, at) >= LABEL_SPACE)
+}
+
 /// The value of a station that fails. A station near an earlier label shows only its triangle.
 pub(super) fn station_label(
     at: [i32; 2],
     miss: Option<&str>,
     labels: &mut Vec<[i32; 2]>,
 ) -> Option<Line> {
-    let has_space = labels.iter().all(|label| apart(*label, at) >= LABEL_SPACE);
-    let text = miss.filter(|_| has_space)?;
+    let text = miss.filter(|_| has_label_space(at, labels))?;
     labels.push(at);
     Some((vec![at], MISS, text.to_owned()))
 }

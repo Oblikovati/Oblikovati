@@ -165,7 +165,7 @@ fn all_connected_surfaces_are_one_side() {
 fn an_incomplete_number_does_not_hide_the_other_fields() {
     let model = two_sides([0.3, 0.4]);
     let fields = [switched("Modify Range", true), typed("start", "")];
-    let panel = model.doc.locator_panel(GAP, &fields).flatten().unwrap();
+    let panel = model.doc.locator_panel(GAP, &fields, 0).flatten().unwrap();
     let controls = panel.sections.iter().flat_map(|section| &section.controls);
     let ids: Vec<_> = controls.map(PanelControlSpec::id).collect();
     assert!(ids.contains(&"start") && ids.contains(&"end"), "{ids:?}");
@@ -184,5 +184,5 @@ fn a_number_outside_its_limits_is_refused() {
         assert!(refused.unwrap_err().to_string().contains(" to "));
     }
     let line = Model::with("keypointCurve", &line([1.0, 0.0, 0.0]));
-    assert!(line.doc.locator_panel(GAP, &[]).flatten().is_some());
+    assert!(line.doc.locator_panel(GAP, &[], 0).flatten().is_some());
 }

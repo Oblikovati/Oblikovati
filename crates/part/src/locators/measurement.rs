@@ -19,18 +19,28 @@ use crate::{
     vec3::{add, cross, dot, norm, normalize, scale, sub},
 };
 use martensite_tkbrep::topods::Shape;
-use oblikovati_foundation::Dimension;
 
 type Vec3 = [f64; 3];
 
-/// One value of a locator, in centimeters or in radians.
+/// What the amount of a value is, and thus how its label shows it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ValueUnit {
+    /// In centimeters.
+    Length,
+    /// In radians.
+    Angle,
+    /// A difference as a part of the larger value.
+    Percent,
+}
+
+/// One value of a locator.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct LocatorValue {
     /// The name of the value, which is also the key of the place of its label.
     pub(crate) name: &'static str,
     /// `None` for a radius without an end, such as the one of a straight line.
     pub(crate) amount: Option<f64>,
-    pub(crate) dimension: Dimension,
+    pub(crate) unit: ValueUnit,
     /// Where the label is when the user did not move it.
     pub(crate) at: Vec3,
     /// A different place gives the same value.
@@ -45,6 +55,8 @@ pub(crate) struct LocatorReading {
     pub(crate) lines: Vec<Vec<Vec3>>,
     /// The places that the locator found or follows.
     pub(crate) marks: Vec<Vec3>,
+    /// The place that the user can move along the measured curve.
+    pub(crate) marker: Option<Vec3>,
     /// The two places of the smallest and of the largest value.
     pub(crate) spans: Vec<(&'static str, [Vec3; 2])>,
     /// The largest possible error in cm of the smallest and the largest value.
@@ -93,6 +105,9 @@ impl EvaluatedPart {
         match locator.kind {
             LocatorKind::GapCheck => self.gap_reading(locator),
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
+            LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
+            LocatorKind::AngularDeviation => self.angular_reading(locator),
+            LocatorKind::ArcLength => self.arc_length_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }
@@ -210,7 +225,7 @@ fn place_reading(name: &'static str, amount: Option<f64>, at: Vec3) -> LocatorRe
     let value = LocatorValue {
         name,
         amount,
-        dimension: Dimension::Length,
+        unit: ValueUnit::Length,
         at,
         is_tie: false,
     };
@@ -227,7 +242,7 @@ fn length_reading(ends: [Vec3; 2], along: Option<Vec3>, is_tie: bool) -> Locator
     let value = LocatorValue {
         name: "Distance",
         amount: Some(length),
-        dimension: Dimension::Length,
+        unit: ValueUnit::Length,
         at: scale(add(from, to), 0.5),
         is_tie,
     };
@@ -249,7 +264,7 @@ fn angle_reading(places: &[Vec3], along: Option<Vec3>) -> Result<LocatorReading,
     }
     let angle = angle_between(sides);
     let mut reading = place_reading("Angle", Some(angle), vertex);
-    reading.values[0].dimension = Dimension::Angle;
+    reading.values[0].unit = ValueUnit::Angle;
     (reading.lines, reading.marks) = (vec![places.to_vec()], places.to_vec());
     Ok(reading)
 }

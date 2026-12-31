@@ -3,10 +3,14 @@
 
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
-    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections, is_choice},
+    angle_comb::AUTO_SCALE,
+    angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields},
+    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
+    curve_continuity::{SIMPLE, curve_continuity_sections},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
+    list_field::is_choice,
     number_field::number_field,
     tool_of_command,
 };
@@ -24,7 +28,7 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 10] = [
+const SWITCHES: [&str; 13] = [
     MIN,
     MEAN,
     MAX,
@@ -35,6 +39,9 @@ const SWITCHES: [&str; 10] = [
     PERSISTENCE,
     MAX_LABELS,
     EDGE_LABELS,
+    SIMPLE,
+    AUTO_SCALE,
+    CHAIN_SELECT,
 ];
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -131,17 +138,31 @@ impl LocatorTool {
         &self,
         options: &LocatorOptions,
         units: &UnitsOfMeasure,
+        picked: usize,
     ) -> Option<PropertyPanelSpec> {
         let mut panel = PropertyPanelSpec::new(self.command, self.panel?);
-        panel.sections = match self.kind {
-            LocatorKind::GapCheck => gap_sections_of_panel(options, units),
-            LocatorKind::SurfaceContinuity => {
-                panel.actions.ok_label = "Go";
-                continuity_sections(options, units)
-            }
-            _ => vec![section("options", "Options", self.controls(options))],
-        };
+        panel.sections = self.sections(options, units, picked);
+        match self.kind {
+            LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
+            LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
+            _ => {}
+        }
         Some(panel)
+    }
+
+    fn sections(
+        &self,
+        options: &LocatorOptions,
+        units: &UnitsOfMeasure,
+        picked: usize,
+    ) -> Vec<PanelSection> {
+        match self.kind {
+            LocatorKind::AngularDeviation => angular_sections(options, units, picked),
+            LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::SurfaceContinuity => continuity_sections(options, units),
+            LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
+            _ => vec![section("options", "Options", self.controls(options))],
+        }
     }
 
     fn mode_label(&self) -> &'static str {
@@ -244,15 +265,19 @@ fn text_field(words: &str) -> PanelControlSpec {
 
 /// A button that gives each option its usual value.
 pub(super) fn reset_button() -> PanelControlSpec {
+    button(RESET, "Reset", true)
+}
+
+pub(super) fn button(id: &str, label: &str, enabled: bool) -> PanelControlSpec {
     PanelControlSpec::Button {
-        id: RESET.into(),
-        label: "Reset".into(),
-        enabled: true,
+        id: id.into(),
+        label: label.into(),
+        enabled,
     }
 }
 
 impl PartDocument {
-    /// The option panel of the tool `command` with the chosen `options`: `None` when the command
+    /// The option panel of the tool `command` with the chosen `options` after `picked` clicks: `None` when the command
     /// does not measure, and `Some(None)` when the tool has no options.
     ///
     /// # Example
@@ -260,17 +285,18 @@ impl PartDocument {
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// assert_eq!(doc.locator_panel("View.Fit", &[]), None);
-    /// assert_eq!(doc.locator_panel("Inspect.MeasureRadius", &[]), Some(None));
+    /// assert_eq!(doc.locator_panel("View.Fit", &[], 0), None);
+    /// assert_eq!(doc.locator_panel("Inspect.MeasureRadius", &[], 0), Some(None));
     /// ```
     pub fn locator_panel(
         &self,
         command: &str,
         options: &[(String, PanelValue)],
+        picked: usize,
     ) -> Option<Option<PropertyPanelSpec>> {
         let tool = tool_of_command(command)?;
         let units = self.parameters().units();
-        Some(tool.panel_spec(&LocatorOptions::shown(options, units), units))
+        Some(tool.panel_spec(&LocatorOptions::shown(options, units), units, picked))
     }
 
     /// What the user must select next for the tool `command` after `count` items; `None` when the

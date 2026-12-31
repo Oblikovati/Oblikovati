@@ -33,6 +33,8 @@ pub struct ShownLocator {
     pub labels: Vec<(String, String, [f64; 3], [f64; 3])>,
     pub lines: Vec<Vec<[f64; 3]>>,
     pub marks: Vec<[f64; 3]>,
+    /// The place that the user can move along the measured curve.
+    pub marker: Option<[f64; 3]>,
     /// The places of a check, each with the difference that is too large.
     pub stations: Vec<([f64; 3], Option<String>)>,
     /// The results of the edges, each at its place, and whether the edge passes.
@@ -83,6 +85,7 @@ impl EvaluatedPart {
         match slot {
             LocatorSlot::Place => self.place_anchor(part, sight),
             LocatorSlot::OnCurve => self.curve_anchor(part, sight),
+            LocatorSlot::AlongCurve => self.marker_anchor(part, sight),
             LocatorSlot::Circle => self.circle_anchor(part, sight),
             LocatorSlot::Target => self.target_anchor(part, sight),
             LocatorSlot::Curve => self.curve_anchor(part, sight).map(whole),
@@ -124,6 +127,16 @@ impl EvaluatedPart {
             .and_then(|edge| edge_part_near(&edge, at));
         let place = place.map_err(|cause| refused(item.clone(), &cause))?;
         Ok(Some(LocatorAnchor::OnEdge(key.to_owned(), place)))
+    }
+
+    fn marker_anchor(
+        &self,
+        part: &PartDocument,
+        sight: SightArgs<'_>,
+    ) -> Result<Option<LocatorAnchor>, DomainError> {
+        let anchor = self.curve_anchor(part, sight)?;
+        let marker = anchor.map(|anchor| self.along_curve(anchor)).transpose();
+        marker.map_err(|cause| refused("the curve".into(), &cause))
     }
 
     fn circle_anchor(
@@ -204,13 +217,37 @@ impl EvaluatedPart {
     /// assert!(evaluated.shown_locators(&part).is_empty());
     /// ```
     pub fn shown_locators(&self, part: &PartDocument) -> Vec<ShownLocator> {
+        self.shown_locators_with(part, None)
+    }
+
+    /// As [`Self::shown_locators`], with the marker of one locator at a part (0 to 1) of the length of
+    /// its curve. The document does not change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.shown_locators_with(&part, Some((7, 0.3))).is_empty());
+    /// ```
+    pub fn shown_locators_with(
+        &self,
+        part: &PartDocument,
+        marker: Option<(u64, f64)>,
+    ) -> Vec<ShownLocator> {
         let units = part.parameters().units();
         let locators = part.extras.locators.iter();
         let mut cache = self.locator_cache();
         // The locator of the open tool has the next ID.
         let next = part.next_locator_id();
         cache.keep_only(|id| id == next || locators.clone().any(|locator| locator.id == id));
-        let show = |locator| ShownLocator::new(locator, cache.read(self, locator), units);
+        let show = |locator: &Locator| {
+            let held = marker.filter(|(id, _)| *id == locator.id);
+            let moved = held.map(|(_, at)| locator.with_marker(at));
+            let locator = moved.as_ref().unwrap_or(locator);
+            ShownLocator::new(locator, cache.read(self, locator), units)
+        };
         locators.map(show).collect()
     }
 
@@ -276,6 +313,7 @@ impl ShownLocator {
             (value.name.to_owned(), text, at, value.at)
         }));
         (self.lines, self.marks) = (reading.lines, reading.marks);
+        self.marker = reading.marker;
         (self.stations, self.edges) = (reading.stations, reading.edges);
     }
 }
