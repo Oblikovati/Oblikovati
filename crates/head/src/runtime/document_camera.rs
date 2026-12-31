@@ -235,7 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn finish_active_sketch_shell_action(&mut self) {
-        if self.finish_sketch_block() {
+        if self.finish_block_and_keep_sketch() {
             return;
         }
         let finished_sketch = self.active_sketch();

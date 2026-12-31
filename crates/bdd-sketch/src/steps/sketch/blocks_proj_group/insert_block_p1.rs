@@ -1,28 +1,54 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `insert-block` (#4306).
 
-use super::{super::pick, ops, placed_lines};
+use super::{
+    super::{pick, shared},
+    block_tool, ops, placed_block, placed_lines,
+};
 use crate::steps::expect;
+use crate::steps::shell::browser_tree::tree;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+/// The two blocks of the fixture for the edit of a definition.
+const INSTANCES: [placed_block::Place; 2] = [[0.0, 0.0], [15.0, 0.0]];
+/// The center of the added circle and a place on it, from the insertion point of the block.
+const ADDED_CIRCLE: [placed_block::Place; 2] = [[-2.6, 2.4], [-3.9, 2.4]];
+
 #[given(
     "two instances reference Block1 and a separate rectangle and circle are unlinked sketch geometry"
 )]
 fn given_two_instances_and_unlinked_geometry(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    placed_block::are_at(world, &INSTANCES);
+    expect::browser_rows(world, &["Block1:1", "Block1:2"], true);
+    assertions::assert_sketch_kind(world, "line", 4);
+    assertions::assert_sketch_kind(world, "circle", 1);
+    trace::note_start(world);
 }
 
 #[when("the user edit Block1's definition by adding a circle and finish editing")]
 fn when_edit_block1_definition_add_circle_and_finish(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    pick::look_at_area(world, [-2.0, 3.0], 36.0);
+    block_tool::choose_for_definition(world, "Block1", "Edit Block");
+    // The note of the start has the sketch without the curves of the open block.
+    shared::restart_command(world, "Sketch.Circle");
+    for at in ADDED_CIRCLE {
+        pick::click(world, pick::Target::At(at));
+    }
+    ops::tap_key(world, "Escape");
+    ops::click_ui(world, "Finish Edit Block");
 }
 
 #[then("both instances display the added circle in their corresponding positions")]
 fn then_both_instances_display_added_circle(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "circle", 1);
+    let [center, edge] = ADDED_CIRCLE;
+    let radius = center[0] - edge[0];
+    for [x, y] in INSTANCES {
+        let top = [x + center[0], y + center[1] + radius];
+        placed_block::are_drawn(world, &[top, [x + edge[0], y + edge[1]]]);
+    }
 }
 
 #[then("the separate unlinked geometry remains unchanged")]
@@ -32,13 +58,13 @@ fn then_unlinked_geometry_unchanged(world: &mut BddWorld) {
 
 #[then("the MCAD Software returns to the model environment")]
 fn then_returns_to_model_environment(world: &mut BddWorld) {
-    expect::text_absent(world, &["Finish Sketch"]);
+    expect::text_absent(world, &["Finish Sketch", "Finish Edit Block"]);
     expect::text_shown(world, &["3D Model"]);
 }
 
 #[when("the user open the sketch context menu and choose Edit Sketch")]
 fn when_open_sketch_context_menu_and_edit_sketch(world: &mut BddWorld) {
-    ops::place_block(world, "Block1");
+    tree::choose_in_menu(world, "Sketch3", "Edit Sketch");
 }
 
 #[then("sketch editing resumes")]

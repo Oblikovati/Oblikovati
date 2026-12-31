@@ -38,6 +38,42 @@ pub(super) fn validate_block_line_props(
     Ok(())
 }
 
+/// The line type and the line weight in millimeters.
+type BlockLine = (Option<String>, Option<f32>);
+
+impl super::SketchBlockDefinition {
+    /// The line type and weight of the block: its own, or the ones that all its curves have. A
+    /// definition of curves that already had a format has no line type of its own (#4430).
+    ///
+    /// # Example
+    /// `definition.shown_line()` is `(Some("Dashed".into()), Some(0.61))` for one dashed line.
+    pub fn shown_line(&self) -> BlockLine {
+        let common = self.common_line();
+        (
+            self.line_type.clone().or(common.0),
+            self.line_weight.or(common.1),
+        )
+    }
+
+    /// The format of the curves; nothing when they are different. Points have no line.
+    fn common_line(&self) -> BlockLine {
+        let geometry = self.geometry();
+        let formats = geometry.entity_format_overrides();
+        let is_point = |id: &SketchEntityId| geometry.points().iter().any(|it| it.id == *id);
+        let curves = geometry.entity_ids().iter().copied();
+        let curves = curves.filter(|id| !is_point(id));
+        let mut lines = curves.map(|id| {
+            let format = formats.get(&id)?;
+            let line_type = normalize_line_type(&format.line_type.0);
+            let weight = (format.line_weight > 0.0).then_some(format.line_weight as f32);
+            Some((line_type, weight))
+        });
+        let first = lines.next().flatten();
+        let is_common = lines.all(|line| line == first);
+        first.filter(|_| is_common).unwrap_or_default()
+    }
+}
+
 fn normalize_line_type(raw: &str) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() || trimmed.eq_ignore_ascii_case("default") {
@@ -119,9 +155,52 @@ impl DocumentSketches {
         color: Option<Color>,
     ) -> Result<(), SketchError> {
         validate_block_color(color.as_ref())?;
-        let index = self.index(sketch)?;
-        let item = self.sketches[index].block_instances.iter_mut().find(|item| item.id() == instance).ok_or_else(|| SketchError::Definition(format!("block instance {instance:?} in sketch {sketch:?}: expected an existing instance")))?;
-        item.color = color;
+        self.block_instance_mut((sketch, instance))?.color = color;
         Ok(())
+    }
+
+    /// Set the color, line type, weight, and scale of one placement together.
+    /// Example: `sketches.set_block_instance_style((sketch, instance), None, (None, Some(0.5), None))?`.
+    pub fn set_block_instance_style(
+        &mut self,
+        target: (DocumentSketchId, SketchEntityId),
+        color: Option<Color>,
+        (line_type, line_weight, line_scale): (Option<String>, Option<f32>, Option<f32>),
+    ) -> Result<(), SketchError> {
+        validate_block_color(color.as_ref())?;
+        validate_block_line_props(line_weight, line_scale)?;
+        let instance = self.block_instance_mut(target)?;
+        instance.color = color;
+        instance.line_type = line_type.and_then(|value| normalize_line_type(&value));
+        instance.line_weight = line_weight;
+        instance.line_scale = line_scale;
+        Ok(())
+    }
+
+    /// The line type and weight of one placement: its own, or the ones of its definition.
+    ///
+    /// # Example
+    /// `sketches.shown_instance_line(&sketch.block_instances()[0])`
+    pub fn shown_instance_line(&self, instance: &super::SketchBlockInstance) -> BlockLine {
+        let mut definitions = self.block_definitions.iter();
+        let definition = definitions.find(|it| it.name() == instance.definition());
+        let (line_type, weight) = definition.map(|it| it.shown_line()).unwrap_or_default();
+        (
+            instance.line_type.clone().or(line_type),
+            instance.line_weight.or(weight),
+        )
+    }
+
+    fn block_instance_mut(
+        &mut self,
+        (sketch, instance): (DocumentSketchId, SketchEntityId),
+    ) -> Result<&mut super::SketchBlockInstance, SketchError> {
+        let index = self.index(sketch)?;
+        let mut instances = self.sketches[index].block_instances.iter_mut();
+        instances.find(|item| item.id() == instance).ok_or_else(|| {
+            SketchError::Definition(format!(
+                "block instance {instance:?} in sketch {sketch:?}: expected an existing instance"
+            ))
+        })
     }
 }

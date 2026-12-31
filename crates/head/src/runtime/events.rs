@@ -182,13 +182,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn sync_panel_visibility_from_repl(&mut self) {
         match self.workspace.repl().active_tool() {
-            Some(tool)
+            Some(_)
                 if !self.shell.property_panel().is_open()
                     && self.shell.active_shell_panel().is_none()
                     && self.frame.constraint_dialog.is_none() =>
             {
-                let spec = tool.panel_spec();
-                self.open_tool_panel(spec);
+                if let Some(spec) = self.active_tool_panel_spec() {
+                    self.open_tool_panel(spec);
+                }
             }
             None if self.shell.property_panel().is_open()
                 && !self.has_non_repl_declarative_panel() =>

@@ -77,6 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) {
         match self.dimensions_with_line_at(position).first() {
             Some(line) => drop(self.workspace.select_sketch_constraint(*line, extend)),
+            None if self.workspace.select_sketch_block_at(point, radius, extend) => {}
             None => self.select_spline_part_at(point, radius, extend),
         }
     }
