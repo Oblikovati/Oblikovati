@@ -105,3 +105,13 @@ pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Realize Mirror", "Surface.RealizeMirror"),
     ]
 }
+
+pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Measure Distance", "Inspect.MeasureDistance"),
+        entry("Measure Radius", "Inspect.MeasureRadius"),
+        entry("Measure Diameter", "Inspect.MeasureDiameter"),
+        entry("Measure Angle", "Inspect.MeasureAngle"),
+        entry("Closest Point", "Inspect.ClosestPoint"),
+    ]
+}

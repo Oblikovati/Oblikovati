@@ -10,12 +10,12 @@ use crate::ribbon_panels::RibbonPanel;
 use crate::{GuiCommandState, GuiShellAction};
 use entries::{
     SurfacingRibbonEntry, blend_fillet_panel_entries, create_panel_entries, curves_panel_entries,
-    modify_panel_entries, sculpt_refine_panel_entries, solidify_panel_entries,
-    work_symmetry_panel_entries,
+    evaluate_panel_entries, modify_panel_entries, sculpt_refine_panel_entries,
+    solidify_panel_entries, work_symmetry_panel_entries,
 };
 use imgui::Ui;
 
-/// The 7 canonical ordered panels of the `Surface` Part ribbon tab (`RIBBON-DESIGN.md`).
+/// The 8 canonical ordered panels of the `Surface` Part ribbon tab (`RIBBON-DESIGN.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum SurfacingRibbonPanel {
     Curves,
@@ -25,10 +25,11 @@ pub(crate) enum SurfacingRibbonPanel {
     SculptRefine,
     Solidify,
     WorkSymmetry,
+    Evaluate,
 }
 
 impl SurfacingRibbonPanel {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Curves,
         Self::Create,
         Self::BlendFillet,
@@ -36,6 +37,7 @@ impl SurfacingRibbonPanel {
         Self::SculptRefine,
         Self::Solidify,
         Self::WorkSymmetry,
+        Self::Evaluate,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -47,6 +49,7 @@ impl SurfacingRibbonPanel {
             Self::SculptRefine => "Sculpt & Refine",
             Self::Solidify => "Solidify",
             Self::WorkSymmetry => "Work & Symmetry",
+            Self::Evaluate => "Evaluate",
         }
     }
 
@@ -68,6 +71,7 @@ impl SurfacingRibbonPanel {
             Self::SculptRefine => sculpt_refine_panel_entries(),
             Self::Solidify => solidify_panel_entries(),
             Self::WorkSymmetry => work_symmetry_panel_entries(),
+            Self::Evaluate => evaluate_panel_entries(),
         }
     }
 }

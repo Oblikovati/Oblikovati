@@ -46,6 +46,7 @@ mod geometry_beside_mark;
 mod gizmos;
 mod grounded_triad;
 mod layout_component;
+mod locators;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
 mod analysis_specs;

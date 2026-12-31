@@ -44,6 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         self.frame.end_canvas_tools();
         self.frame.model_measure = None;
+        self.frame.locators.stop();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
