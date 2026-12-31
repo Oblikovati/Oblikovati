@@ -3,8 +3,8 @@
 
 use super::{block_props_tool as props, ops, placed_block};
 use crate::{
+    steps::expect,
     steps::sketch::{dimensions_group::line_tool, pick, view_colors},
-    steps::{drawing::panel_fields, expect, shell::live_controls::click},
     wait::wait_for,
     world::BddWorld,
 };
@@ -69,9 +69,13 @@ pub(super) fn set_creation_format(world: &mut BddWorld, choices: [&str; 3]) {
         .iter()
         .zip(choices)
     {
-        props::choose(world, list, choice);
-        expect::field_value(world, list, choice);
+        choose(world, list, choice);
     }
+}
+
+fn choose(world: &mut BddWorld, list: &str, choice: &str) {
+    props::choose(world, list, choice);
+    expect::field_value(world, list, choice);
 }
 
 /// The separate line of the fixture gets a red, broken line with the window Geometry Format.
@@ -83,10 +87,10 @@ pub(super) fn assign_to_line(world: &mut BddWorld) {
     pick::click(world, line_tool::curve(world, SEPARATE_LINE));
     expect::selected(world, 1);
     ops::open_folded_tool(world, "Format", "Geometry Format");
-    panel_fields::choose_option(world, "Line type", "Dashed");
-    panel_fields::enter_text(world, "Color (#RRGGBB or Default)", "#FF0000");
-    click(world, "button", "OK");
-    expect::status(world, &["Ready"]);
+    choose(world, props::LINE_TYPE, "Dashed");
+    choose(world, props::COLOR, "Red");
+    ops::tap_key(world, "Escape");
+    expect::panel_open(world, &["Geometry Format"], false);
 }
 
 fn look_at_line(world: &BddWorld) {
