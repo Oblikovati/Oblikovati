@@ -165,6 +165,24 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, ShortcutChord)] = &[
         BASE_ENVIRONMENT,
         ShortcutChord::constant(PhysicalKey::V, SHIFT),
     ),
+    (
+        "Edit.Copy",
+        "Copy",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::C, CTRL),
+    ),
+    (
+        "Edit.Cut",
+        "Cut",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::X, CTRL),
+    ),
+    (
+        "Edit.Paste",
+        "Paste",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::V, CTRL),
+    ),
 ];
 
 /// The operation, its name, the title of its dialog, and its chord.

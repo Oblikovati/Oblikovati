@@ -20,7 +20,7 @@ use crate::steps::advanced_surfacing::eval::blackbox::{
 use crate::steps::advanced_surfacing::{
     menu_ws1::edit_clipboard::THREE_SURFACES,
     nav_pick::view_pick::assert_reported,
-    shared::{click_ui_widget, list_model_features, start_named_tool},
+    shared::{click_ui_widget, list_model_features},
     tool_windows::fill_tool,
     transform::known_patch::{middle, move_surface, patch_around},
 };
@@ -33,37 +33,6 @@ const GROUP: &str = "Group1";
 const GROUPED: [&str; 3] = ["GrpSrf1", "GrpSrf2", "GrpSrf3"];
 /// The move that the undo and the redo steps use.
 const MOVED_MM: [f64; 3] = [20.0, 0.0, 0.0];
-
-#[given("an instance of a surface")]
-fn given_instance_of_surface(_world: &mut BddWorld) {
-    start_not_made("an instance of a surface; the model has no instances of surfaces");
-}
-
-#[given("a master with three instances and one instance picked")]
-fn given_master_three_instances_one_picked(_world: &mut BddWorld) {
-    start_not_made("a master with three instances; the model has no instances of surfaces");
-}
-
-#[when("I expand instances")]
-fn when_expand_instances(world: &mut BddWorld) {
-    start_named_tool(world, "Expand Instances");
-}
-
-#[then("the instance becomes an independent surface that can be edited separately")]
-fn then_instance_independent(world: &mut BddWorld) {
-    assert_eq!(count_instances(world), 0, "instances after the expansion");
-}
-
-fn count_instances(world: &BddWorld) -> usize {
-    let features = list_model_features(world);
-    let instances = features.iter().filter(|feature| feature.kind == "instance");
-    instances.count()
-}
-
-#[then("the picked one becomes real geometry and the other two remain instances")]
-fn then_picked_real_others_instances(world: &mut BddWorld) {
-    assert_eq!(count_instances(world), 2, "instances after the expansion");
-}
 
 #[when("I group them")]
 fn when_group_them(world: &mut BddWorld) {

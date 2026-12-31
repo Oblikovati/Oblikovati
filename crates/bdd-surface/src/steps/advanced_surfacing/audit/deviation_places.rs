@@ -107,6 +107,15 @@ pub(crate) fn look_from_front(world: &BddWorld, at: Point3) {
     set_camera(world, [x, y - 4.5, z + 1.0], at, [0.0, 0.0, 1.0]);
 }
 
+/// Look down to the place `at` from `height` cm above it.
+///
+/// # Example
+/// `look_down_from(world, 8.0, [5.0, 0.0, 0.0]);`
+pub(crate) fn look_down_from(world: &BddWorld, height: f64, at: Point3) {
+    let [x, y, z] = at;
+    set_camera(world, [x, y, z + height], at, [0.0, 1.0, 0.0]);
+}
+
 /// Look up to the place `at`, thus the lower one of two surfaces is in front.
 pub(super) fn look_from_below(world: &BddWorld, at: Point3) {
     let [x, y, z] = at;

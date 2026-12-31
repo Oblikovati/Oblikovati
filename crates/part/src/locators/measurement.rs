@@ -118,6 +118,7 @@ impl EvaluatedPart {
             LocatorKind::GapCheck => self.gap_reading(locator),
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
+            LocatorKind::CurveCurvature => self.curve_curvature_reading(locator),
             LocatorKind::AngularDeviation => self.angular_reading(locator),
             LocatorKind::ArcLength => self.arc_length_reading(locator),
             LocatorKind::MeshDeviation => self.mesh_deviation_reading(locator),

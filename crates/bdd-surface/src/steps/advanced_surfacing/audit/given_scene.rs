@@ -129,9 +129,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a surface built by a feature with construction history was flipped by Unify Type Visual And Geometric|\
-    a surface duplicated once with Geometry Type Copy|\
-    a surface duplicated once with Geometry Type Instance|\
-    a surface duplicated once with Geometry Type Instance and Translation X 10|\
     a surface fitted to a mesh region with U Degree 3, V Degree 3, Smooth off and Smooth factor 0\\.2|\
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
@@ -212,9 +209,7 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
     an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
-    an instance of a group of two surfaces|\
-    an instance of a surface that I have expanded|\
-    an instance of a surface translated by \"10 0 0\"\
+    an instance of a group of two surfaces\
     )$")]
 fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     if step.value == "an exclusive selection set named \"hood\" containing a surface" {

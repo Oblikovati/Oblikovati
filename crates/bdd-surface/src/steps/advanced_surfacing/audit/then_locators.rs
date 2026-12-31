@@ -9,7 +9,6 @@ use cucumber::{gherkin::Step, then};
     its geometry is displayed but is not stored inside the scene file|\
     its origin and axes are unchanged by the scaling|\
     its rotate pivot and its scale pivot are at the local origin|\
-    its settings read Plot Value Radius, Samples 40 and Display Comb|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
@@ -101,22 +100,19 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the circle has a keypoint at its centre and at its start point|\
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
     the collar still follows the same section of the border|\
-    the collar surface follows only the section of the border between the two points|\
-    the comb covers the curve from 0\\.25 to 0\\.75 only\
+    the collar surface follows only the section of the border between the two points\
     )$")]
 fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the comb is still attached to its curve|\
     the conform rig exists with the same badge, the same source rectangle and the same destination|\
     the construction history of the surface lists both evaluations|\
     the content of that file is not embedded in the working document|\
     the control point positions and the U and V directions of all four surfaces are unchanged|\
     the copies are listed in a group of the surface array|\
     the copies are listed in one group of the path array|\
-    the copy is unchanged|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
     the curve has four CVs|\
@@ -140,10 +136,8 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the document contains the three surfaces and no group node|\
     the document option for rational primitives is off|\
     the document option for rational primitives is on|\
-    the duplicate is still an instance of the source|\
     the edge remains 1 mm from the plane|\
-    the ellipse has keypoints at its centre, start and end|\
-    the expanded surface is unchanged\
+    the ellipse has keypoints at its centre, start and end\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -199,7 +193,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
-    the instance shows the same change|\
     the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\

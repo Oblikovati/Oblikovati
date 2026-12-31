@@ -117,7 +117,7 @@ pub fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
         "Lines" => Some("Surface.KeypointCurve"),
         "Project" => Some("Surface.ProjectCos"),
         "Round" => Some("Surface.Fillet"),
-        "Curve Curvature" => Some("Inspect.CurvatureComb"),
+        "Curve Curvature" => Some("Inspect.CurveCurvature"),
         "Look At" => Some("View.LookAt"),
         "NURBS to Mesh" => Some("Surface.NurbsToMesh"),
         "Mesh Hole Fill" => Some("Surface.MeshHoleFill"),

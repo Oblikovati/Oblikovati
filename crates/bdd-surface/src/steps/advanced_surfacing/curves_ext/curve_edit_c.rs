@@ -4,9 +4,9 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_feature_healthy,
-        audit::collections::add_centred_patch,
+        audit::{collections::add_centred_patch, notes::start_not_made},
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-        geometry_probe::{distance, edge_poles},
+        geometry_probe::{distance, edge_degree, edge_poles, edge_spans, edge_spline},
         nav_pick::view_pick::pick_place_with,
         shared::{
             add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd,
@@ -88,8 +88,11 @@ fn then_offset_curve_5mm_created(world: &mut BddWorld) {
 
 #[then("the result has degree 3, 4 spans and no multi-knots")]
 fn then_rebuilt_curve_deg3_4spans(world: &mut BddWorld) {
-    assert_feature_healthy(world, "RebuiltCurve1");
-    assert_min_features(world, 2);
+    let name = "RebuiltCurve1";
+    assert_feature_healthy(world, name);
+    let shape = [edge_degree(world, name, 0), edge_spans(world, name, 0)];
+    assert_eq!(shape, [3, 4], "degree and spans of {name:?}");
+    assert_eq!(repeated_knots(world, name), 0, "repeated knots of {name:?}");
 }
 
 #[then("its start becomes B and its end becomes A")]
@@ -106,12 +109,40 @@ fn given_nurbs_circle_prompt(world: &mut BddWorld) {
 
 #[given("a planar closed curve")]
 #[given("a closed circle of radius 5 mm")]
-#[given("a curve with a multi-knot")]
-#[given("a wavy curve and Curvature rebuild with Max Spans 2 and Tolerance 0.01")]
 #[given("a curve whose direction arrow points from A to B")]
 #[given("a curve with its direction arrow shown")]
 fn given_curve_edit_c_curve(world: &mut BddWorld) {
     ensure_cv_curve(world, "EditCrvC");
+}
+
+/// Number of the knots that come after an equal one between the two ends of the curve.
+fn repeated_knots(world: &BddWorld, name: &str) -> usize {
+    let spline = edge_spline(world, name, 0);
+    let ends = usize::try_from(spline.degree).expect("a degree of zero or more") + 1;
+    let knots = spline.knots.unwrap_or_default();
+    let inner = &knots[ends..knots.len() - ends];
+    inner
+        .windows(2)
+        .filter(|pair| pair[1] - pair[0] <= 1e-9)
+        .count()
+}
+
+/// The knot in the middle has the multiplicity 2.
+#[given("a curve with a multi-knot")]
+fn given_curve_with_multi_knot(world: &mut BddWorld) {
+    let args = json!({
+        "points": [[0, 0, 0], [1, 2, 0], [3, 3, 0], [5, 3, 0], [7, 1, 0], [8, 2, 0]],
+        "degree": 3,
+        "knots": [0.0, 0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0],
+    });
+    add_named_feature(world, "cvCurve", args, "EditCrvC");
+    assert_eq!(repeated_knots(world, "EditCrvC"), 1);
+}
+
+/// Edit Curve has no rebuild that makes the spans from the curvature, with a tolerance.
+#[given("a wavy curve and Curvature rebuild with Max Spans 2 and Tolerance 0.01")]
+fn given_curvature_rebuild(_world: &mut BddWorld) {
+    start_not_made("a wavy curve and Curvature rebuild with Max Spans 2 and Tolerance 0.01");
 }
 
 #[when("I offset it by 5 mm outward")]

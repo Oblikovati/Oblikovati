@@ -26,6 +26,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.Detach", "DETACH", &[], CommandCategory::Surface, CommandContext::Part, "Divide a curve or a surface at one parameter.", "DETACH (curve or surface)"),
     CommandSpec::new("Surface.Attach", "ATTACH", &[], CommandCategory::Surface, CommandContext::Part, "Join two curves or two surfaces into one.", "ATTACH (curve or surface) (curve or surface)"),
     CommandSpec::new("Surface.ReverseUv", "REVERSEUV", &[], CommandCategory::Surface, CommandContext::Part, "Reverse or exchange the U and V directions of a surface.", "REVERSEUV (surface)"),
+    CommandSpec::new("Edit.DuplicateObject", "DUPLICATEOBJECT", &["DUPO"], CommandCategory::Surface, CommandContext::Part, "Make copies or instances of surfaces and curves, each one moved more.", "DUPLICATEOBJECT (objects)"),
+    CommandSpec::new("Edit.DuplicateMirror", "DUPLICATEMIRROR", &["DUPM"], CommandCategory::Surface, CommandContext::Part, "Make mirrored copies of surfaces and curves.", "DUPLICATEMIRROR (objects)"),
     CommandSpec::new("Surface.GeometricOrientation", "GEOMETRICORIENTATION", &[], CommandCategory::Surface, CommandContext::Part, "Turn the normal of a surface toward the camera.", "GEOMETRICORIENTATION (surface)"),
     CommandSpec::new("Surface.ZeroTransforms", "ZEROTRANSFORMS", &[], CommandCategory::Surface, CommandContext::Part, "Make the present position of bodies their zero position.", "ZEROTRANSFORMS (bodies)"),
     CommandSpec::new("Surface.SymmetryPlaneAlign", "SYMMETRYPLANEALIGN", &[], CommandCategory::Surface, CommandContext::Part, "Make a surface continue in its image at a symmetry plane.", "SYMMETRYPLANEALIGN (surface)"),
@@ -49,6 +51,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.ProjectCos", "PROJECTCOS", &["COS"], CommandCategory::Surface, CommandContext::Part, "Project a curve onto a surface as a curve-on-surface.", "PROJECTCOS (curve) (surface)"),
     CommandSpec::new("Surface.OffsetCurve", "OFFSETCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Offset a 3D curve or curve-on-surface.", "OFFSETCURVE (curve) 2"),
     CommandSpec::new("Surface.TrimCurve", "TRIMCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Trim a curve where a cutting curve crosses it.", "TRIMCURVE (curve) (cutting curve)"),
+    CommandSpec::new("Surface.CombineCurves", "COMBINECURVES", &[], CommandCategory::Surface, CommandContext::Part, "Make the 3D curve of a plan curve and an elevation curve.", "COMBINECURVES (plan) (elevation)"),
+    CommandSpec::new("Surface.LineTangent", "LINETANGENT", &[], CommandCategory::Surface, CommandContext::Part, "Make a line that touches two curves.", "LINETANGENT (curve) (curve)"),
     // Surface — Sculpt, Deform & Mesh
     CommandSpec::new("Surface.EditCvs", "EDITCVS", &["CVMOVE"], CommandCategory::Surface, CommandContext::Part, "Interactively sculpt control vertices of curves or surfaces.", "EDITCVS (surface)"),
     CommandSpec::new("Surface.LatticeFfd", "LATTICEFFD", &["FFD"], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "LATTICEFFD (surface)"),

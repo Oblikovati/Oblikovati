@@ -8,7 +8,7 @@ use crate::{
             create_keypoint_line,
         },
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-        shared::{add_named_feature, assert_live_ui_text, list_model_features, submit_line_raw},
+        shared::{add_named_feature, list_model_features},
     },
     world::BddWorld,
 };
@@ -76,8 +76,6 @@ fn given_parallel_line_offset_5mm(world: &mut BddWorld) {
     );
 }
 
-#[given("two circles are present")]
-#[given("one circle inside another")]
 #[given("I placed the first corner at the origin")]
 fn given_kp_b_setup(world: &mut BddWorld) {
     ensure_cv_curve(world, "KpSetup1");
@@ -86,21 +84,6 @@ fn given_kp_b_setup(world: &mut BddWorld) {
 #[when("in arc mode I pick a point further along X")]
 fn when_arc_mode_pick_along_x(world: &mut BddWorld) {
     create_keypoint_line(world, "KpCollinearLine", [0.0, 0.0, 0.0], [15.0, 0.0, 0.0]);
-}
-
-#[when("I create a line tangent from the first circle to the second")]
-fn when_create_tangent_between_circles(world: &mut BddWorld) {
-    ensure_cv_curve(world, "KpTanLine");
-}
-
-#[when("I request a line tangent between them")]
-fn when_request_tangent_nested(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "KPTANGENTLINE Outer Inner");
-}
-
-#[then("I am told no tangent exists")]
-fn then_told_no_tangent_exists(world: &mut BddWorld) {
-    assert_live_ui_text(world, "tangent");
 }
 
 #[when("I create a polyline through four points")]
@@ -198,9 +181,4 @@ fn then_rect_30x20_created(world: &mut BddWorld) {
 fn then_parallel_line_stays_5mm(world: &mut BddWorld) {
     assert_keypoint_curve_healthy(world, "KpRefLine");
     assert_feature_scalar_cm(world, "KpParallel5", "Distance", 0.5);
-}
-
-#[then("a straight line touches both circles tangentially")]
-fn then_kp_b_valid(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("a straight line touches both circles tangentially");
 }

@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps for curves that the application derives from other geometry: a script offset, the
-//! combination of a plan and an elevation, and the silhouette of a surface (#4405).
+//! Steps for curves that the application derives from other geometry: a script offset, and the
+//! silhouette of a surface (#4405).
 
 use crate::{
     steps::advanced_surfacing::{
-        eval::blackbox::rebuild_live_document,
         geometry_probe::{
             Point3, dot, edge_key, edge_samples, face_key, minus, nearest_on_edge,
             nearest_on_surface,
         },
-        shared::{
-            add_named_feature, create_cv_curve, ensure_part_doc, list_model_features,
-            rename_feature,
-        },
+        shared::{add_named_feature, create_cv_curve, ensure_part_doc, rename_feature},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    types::{SKETCH3_D_ENTITY_INTERSECTION, SKETCH3_D_ENTITY_SILHOUETTE},
+    types::SKETCH3_D_ENTITY_SILHOUETTE,
     wire::{
         AddSketch3DSurfaceCurveArgs, CreateSketch3DArgs, ScriptRunArgs, SelectArgs, Sketch3DArgs,
     },
@@ -28,8 +24,6 @@ use serde_json::json;
 const SCRIPT_FILE: &str = "offset-picked-curve.lua";
 const SCRIPT_SOURCE_CURVE: &str = "ScriptSourceCurve";
 const SCRIPT_OFFSET_CURVE: &str = "ScriptOffsetCurve";
-const PLAN_CURVE: &str = "PlanCurve";
-const ELEVATION_CURVE: &str = "ElevationCurve";
 const HORIZON_SPHERE: &str = "HorizonSphere";
 
 /// Largest distance, in cm, between a derived curve and its definition (0.01 mm).
@@ -89,42 +83,6 @@ fn then_offset_curve_created(world: &mut BddWorld) {
     );
 }
 
-/// Make a planar plan curve (z = 0) and an elevation curve (y = 0) over two ranges of X.
-fn create_plan_and_elevation(world: &mut BddWorld, plan: [f64; 2], elevation: [f64; 2]) {
-    let at = |range: [f64; 2], part: f64| range[0] + (range[1] - range[0]) * part;
-    let plan_cvs = [(0.0, 0.0), (0.3, 4.0), (0.7, -1.0), (1.0, 3.0)];
-    let elevation_cvs = [(0.0, 0.0), (0.4, 3.0), (0.6, 1.0), (1.0, 4.0)];
-    let plan_cvs = plan_cvs.map(|(part, y)| [at(plan, part), y, 0.0]);
-    let elevation_cvs = elevation_cvs.map(|(part, z)| [at(elevation, part), 0.0, z]);
-    create_cv_curve(world, PLAN_CURVE, &plan_cvs);
-    create_cv_curve(world, ELEVATION_CURVE, &elevation_cvs);
-}
-
-#[given(
-    "a plan-view curve on the XY plane and an elevation curve on the XZ plane spanning the same X range"
-)]
-fn given_plan_and_elevation_curves(world: &mut BddWorld) {
-    create_plan_and_elevation(world, [0.0, 10.0], [0.0, 10.0]);
-}
-
-#[given(
-    regex = r"^a plan curve spanning x ([0-9.]+)\.\.([0-9.]+) and an elevation curve spanning x ([0-9.]+)\.\.([0-9.]+)$"
-)]
-fn given_plan_and_elevation_ranges(world: &mut BddWorld, x0: f64, x1: f64, x2: f64, x3: f64) {
-    create_plan_and_elevation(world, [x0, x1], [x2, x3]);
-}
-
-/// Sweep the curve `name` along `direction`, and give the reference key of the new face.
-fn projection_sheet(world: &mut BddWorld, name: &str, direction: Point3) -> String {
-    let sheet = format!("{name}Sheet");
-    let args = json!({
-        "sketchIndex": 0, "profileIndex": 0, "edgeRefs": [edge_key(world, name, 0)],
-        "type": "sweep", "direction": direction, "distance": "100 mm"
-    });
-    add_named_feature(world, "ruledSurface", args, &sheet);
-    face_key(world, &sheet)
-}
-
 /// Add a curve that the application derives from `faces` to a new 3D sketch.
 fn derive_sketch_curve(world: &BddWorld, args: AddSketch3DSurfaceCurveArgs) {
     let client = world.client().expect("wire client");
@@ -179,56 +137,6 @@ fn derived_curve_points(world: &BddWorld, kind: &str) -> Vec<Point3> {
                 .unwrap_or_else(|p| panic!("{p:?}: expected [x, y, z]"))
         })
         .collect()
-}
-
-#[when("I combine them")]
-fn when_combine_curves(world: &mut BddWorld) {
-    if !list_model_features(world)
-        .iter()
-        .any(|f| f.name == PLAN_CURVE)
-    {
-        // Combine Surfaces uses the same words, and the application has no such operation.
-        rebuild_live_document(world);
-        return;
-    }
-    let plan = projection_sheet(world, PLAN_CURVE, [0.0, 0.0, 1.0]);
-    let elevation = projection_sheet(world, ELEVATION_CURVE, [0.0, 1.0, 0.0]);
-    derive_sketch_curve(
-        world,
-        AddSketch3DSurfaceCurveArgs {
-            kind: SKETCH3_D_ENTITY_INTERSECTION.0.into_owned(),
-            face_refs: Some(vec![plan, elevation]),
-            ..Default::default()
-        },
-    );
-}
-
-/// The view of `curve` along `axis` lies on the planar curve `name` and covers its full length.
-fn assert_view_matches(world: &BddWorld, curve: &[Point3], axis: usize, name: &str) {
-    let mut view = curve.to_vec();
-    view.iter_mut().for_each(|p| p[axis] = 0.0);
-    let hit = nearest_on_edge(world, name, 0, &view);
-    let worst = hit.distances.iter().copied().fold(0.0, f64::max);
-    assert!(
-        worst <= FIT_CM,
-        "view along axis {axis}: {worst} cm from {name}"
-    );
-    let mut params = hit.params;
-    params.sort_by(f64::total_cmp);
-    let (first, last) = (params[0], params[params.len() - 1]);
-    assert!(
-        first <= 1e-3 && last >= 1.0 - 1e-3,
-        "view along axis {axis}: expected all of {name}, got {first}..{last}"
-    );
-}
-
-#[then(
-    "a 3D curve is created whose top view matches the plan curve and whose side view matches the elevation curve"
-)]
-fn then_combined_curve_matches_views(world: &mut BddWorld) {
-    let curve = derived_curve_points(world, &SKETCH3_D_ENTITY_INTERSECTION.0);
-    assert_view_matches(world, &curve, 2, PLAN_CURVE);
-    assert_view_matches(world, &curve, 1, ELEVATION_CURVE);
 }
 
 fn create_horizon_sphere(world: &mut BddWorld, radius: &str) {

@@ -6,8 +6,9 @@ use crate::features::{
     surfacing_slices::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
-        keypoint_curve, planarize, project_curve, reverse_uv, subdiv_revolve, surface_curve,
-        surface_primitive, surface_repair, symmetric_fillet, symmetry_align, zero_transforms,
+        keypoint_curve, object_copy, planarize, project_curve, reverse_uv, subdiv_revolve,
+        surface_curve, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+        zero_transforms,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -237,6 +238,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make the present position of bodies their zero position; the geometry stays.",
         &zero_transforms::ZERO_TRANSFORMS_ARGS,
         zero_transforms::add_zero_transforms,
+    ),
+    kind(
+        object_copy::KIND_OBJECT_COPY,
+        "Copy a surface or a curve to another place, or make an instance that follows it.",
+        &object_copy::OBJECT_COPY_ARGS,
+        object_copy::add_object_copy,
+    ),
+    kind(
+        object_copy::KIND_OBJECT_MIRROR,
+        "Make the image of a surface or a curve at an origin plane.",
+        &object_copy::OBJECT_MIRROR_ARGS,
+        object_copy::add_object_mirror,
     ),
     kind(
         curve_edit::KIND_EDIT_CURVE,

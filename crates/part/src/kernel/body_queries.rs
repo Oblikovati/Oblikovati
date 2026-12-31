@@ -185,11 +185,10 @@ impl NamedSolid {
         include_texture_map: bool,
     ) -> Result<FacetSetResult, String> {
         let shape = self.native_shape(history, document)?;
-        let parallel = checked_shape::kernel_parallel_enabled();
         facets::tessellate_shape(
             shape,
             tolerance,
-            parallel,
+            checked_shape::kernel_parallel_enabled(),
             include_texture_map,
             "body.calculateFacets",
             "body calculateFacets",

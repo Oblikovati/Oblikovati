@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Built-in commands use one action in both ribbon locations.
 use super::{RibbonPanel, RibbonPanelOwners};
-use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 #[path = "ribbon_plane_group.rs"]
@@ -96,7 +95,7 @@ fn draw_simple_builtin(
     actions: &mut Vec<GuiShellAction>,
 ) {
     match cmd {
-        Builtin::Copy => unavailable_copy(ui, icons),
+        Builtin::Copy => draw_copy(ui, state, icons, actions),
         Builtin::Measure => {
             let action = GuiShellAction::Command("Inspect.Measure");
             let size = if expanded {
@@ -108,6 +107,18 @@ fn draw_simple_builtin(
         }
         Builtin::Plane => {}
     }
+}
+
+/// Copy is on only while the user has picked something.
+fn draw_copy(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let copy = GuiShellAction::Command("Edit.Copy");
+    let size = icons.appearance.single_cell();
+    icons.command_button(ui, "Copy", copy, state, size, actions);
 }
 pub(crate) fn plane_neighbor_cell(
     icons: &crate::icons::GuiRibbonIcons,
@@ -127,19 +138,6 @@ pub(crate) fn plane_neighbor_cell(
         position[0] += plane_group::trigger_column_extra(icons);
     }
     (position, size)
-}
-fn unavailable_copy(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
-    let disabled = ui.begin_disabled(true);
-    icons.button(
-        ui,
-        "Copy",
-        crate::icons::IconGlyph::Copy,
-        icons.appearance.single_cell(),
-    );
-    drop(disabled);
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tip_text("This command is not available in this build.");
-    }
 }
 #[cfg(test)]
 mod tests {

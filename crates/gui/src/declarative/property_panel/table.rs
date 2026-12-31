@@ -120,8 +120,7 @@ fn draw_rows(
             if let PanelControlSpec::Note { id, text } = &*cell {
                 draw_note_cell(ui, (row, id), text, actions, events);
             } else {
-                let is_enabled = !disabled.contains(cell.id());
-                draw_cell(ui, (title, is_enabled), cell, events);
+                draw_cell(ui, (title, !disabled.contains(cell.id())), cell, events);
             }
             draw_row_menu(ui, (row, cell.id()), actions, events);
         }
@@ -137,18 +136,17 @@ fn draw_cell(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let _off = ui.begin_disabled(!is_enabled);
-    ui.set_next_item_width(COLUMN_WIDTH);
-    if let PanelControlSpec::TextInput { id, value, .. } = cell {
-        draw_text_cell(ui, (id, title, is_enabled), value, events);
-    } else if let PanelControlSpec::EnumChoice {
-        id,
-        options,
-        selected,
-        ..
-    } = cell
-        && let Some(chosen) = draw_choice_cell(ui, (id, title, is_enabled), options, selected)
-    {
-        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(chosen)));
+    match cell {
+        PanelControlSpec::TextInput { id, value, .. } => {
+            draw_text_cell(ui, (id, title, is_enabled), value, events);
+        }
+        PanelControlSpec::EnumChoice {
+            id,
+            options,
+            selected,
+            ..
+        } => draw_choice_cell(ui, (id, title, is_enabled), (options, selected), events),
+        _ => {}
     }
 }
 
@@ -158,6 +156,7 @@ fn draw_text_cell(
     value: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    ui.set_next_item_width(COLUMN_WIDTH);
     let edited = ui.input_text(format!("##{id}"), value).build();
     if ui.is_item_activated() {
         FRAME_TABLE_CELL_ACTIVE.with(|flag| flag.set(true));
@@ -189,18 +188,21 @@ fn draw_note_cell(
 fn draw_choice_cell(
     ui: &Ui,
     (id, title, is_enabled): (&str, &str, bool),
-    options: &[String],
-    selected: &str,
-) -> Option<String> {
+    (options, selected): (&[String], &str),
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    ui.set_next_item_width(COLUMN_WIDTH);
     let list = ui.drop_list(format!("##{id}"), selected).name(title);
-    let _list = list.enabled(is_enabled).open()?;
-    let mut chosen = None;
+    let Some(_list) = list.enabled(is_enabled).open() else {
+        return;
+    };
     for option in options {
-        if crate::accessibility::menu_item_enabled(ui, option, true) {
-            chosen = Some(option.clone());
+        let is_chosen = crate::accessibility::menu_item_enabled(ui, option, true);
+        if is_chosen && option != selected {
+            let chosen = PanelValue::Choice(option.clone());
+            events.push(PropertyPanelEvent::changed(id, chosen));
         }
     }
-    chosen.filter(|option| option != selected)
 }
 
 fn draw_row_menu(
