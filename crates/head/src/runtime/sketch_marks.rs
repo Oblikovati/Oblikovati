@@ -30,6 +30,8 @@ pub(super) struct SketchMarkState {
     pub(super) priority: GuiSketchSelectionPriority,
     /// The entity under the cursor gets the click, not the label.
     pub(super) entity_first: bool,
+    /// The geometry that stays blue beside the selected relation.
+    pub(super) beside: Option<super::geometry_beside_mark::GeometryBesideMark>,
 }
 
 #[derive(Clone, Copy)]
@@ -119,16 +121,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(self.select_in_sketch(position, extend));
         }
         let mark = self.mark_to_select(position)?;
-        if self
-            .workspace
-            .select_sketch_constraint(mark.constraint, extend)
-        {
-            self.note_selected_mark_pick(position);
-        }
+        self.select_clicked_mark(mark, position, extend);
         self.frame.marks.drag = mark
             .dimension
             .then_some(LabelDrag::new(mark.constraint, position));
         Some(!mark.dimension)
+    }
+
+    /// A click on a relation keeps the color of the selected geometry (ellipse-25). With `extend`
+    /// the geometry itself stays selected.
+    fn select_clicked_mark(&mut self, mark: GuiSketchMark, position: [i32; 2], extend: bool) {
+        let keeps = !mark.dimension && !extend;
+        let beside = if keeps {
+            self.geometry_to_keep()
+        } else {
+            Vec::new()
+        };
+        if !self
+            .workspace
+            .select_sketch_constraint(mark.constraint, extend)
+        {
+            return;
+        }
+        self.keep_beside_mark(beside);
+        self.note_selected_mark_pick(position);
     }
 
     fn note_selected_mark_pick(&mut self, position: [i32; 2]) {
@@ -202,12 +218,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The entities that the sketch shows as selected: those of the open notice about a refused
-    /// relation, and of the selected relations.
+    /// relation, or of the selected relations with the geometry that a click on a mark kept.
     pub(super) fn entities_of_marks(&self) -> Vec<u64> {
         if self.frame.constraint_dialog.is_some() {
             return self.frame.sketch_input.refused.clone();
         }
-        self.entities_of_relations(&self.workspace.selected_sketch_constraints())
+        let mut marked = self.entities_of_relations(&self.workspace.selected_sketch_constraints());
+        marked.extend(self.geometry_beside_mark());
+        marked
     }
 
     /// The entities of the relation below the pointer. They have their own color.

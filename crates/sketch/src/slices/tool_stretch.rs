@@ -12,7 +12,7 @@ use crate::sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform, entity_i
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DomainError, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const HELD: &str = "geometry that can stretch; a relation or a dimension holds it";
 
@@ -115,6 +115,20 @@ fn release(
     freed.map_err(|cause| cause.into_domain_error())
 }
 
+/// `moved` and the other entities that have one of its points.
+fn with_attached_curves(sketch: &Sketch2D, moved: Vec<SketchEntityId>) -> Vec<SketchEntityId> {
+    let index = sketch.read_index();
+    let points_of = |id: &SketchEntityId| index.entity(*id).map(|it| it.points());
+    let own: BTreeSet<_> = moved.iter().flat_map(points_of).flatten().collect();
+    let has_moved_point = |id: &&SketchEntityId| {
+        !moved.contains(id)
+            && points_of(id).is_ok_and(|points| points.iter().any(|at| own.contains(at)))
+    };
+    let attached = sketch.entity_ids().iter().filter(has_moved_point);
+    let attached: Vec<_> = attached.copied().collect();
+    [moved, attached].concat()
+}
+
 /// The factor of Scale. A negative factor would mirror the geometry, which is another command.
 pub(super) fn factor_of(
     recipe: &SketchToolRecipe,
@@ -129,9 +143,12 @@ pub(super) fn factor_of(
 }
 
 impl SketchModification<'_> {
+    /// The result also has the curves that follow a moved point, because the preview draws only the
+    /// result. The preview of an end point was thus only a dot, without its line (#4430).
     pub(super) fn stretch(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         self.free_sources()?;
-        self.transform()
+        let moved = self.transform()?;
+        Ok(with_attached_curves(self.sketch, moved))
     }
 
     /// Curves of the size zero are not geometry, thus the factor zero removes the curves.

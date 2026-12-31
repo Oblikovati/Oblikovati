@@ -42,6 +42,7 @@ mod document_projection;
 mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
+mod geometry_beside_mark;
 mod gizmos;
 mod grounded_triad;
 mod layout_component;
@@ -418,6 +419,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .accessible_widgets
             .clone_from(&output.accessible_widgets);
         self.frame.marks.shown.clone_from(&output.sketch_marks);
+        self.drop_old_geometry_beside_mark();
         self.frame.close_prompt.clone_from(&output.close_prompt);
         self.frame.has_open_click &= output.activity.queued_input;
         self.frame.frames_rendered = self.frame.frames_rendered.saturating_add(1);

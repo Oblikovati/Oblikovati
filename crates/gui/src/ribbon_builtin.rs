@@ -17,7 +17,7 @@ fn builtin_for(panel: RibbonPanel) -> Option<Builtin> {
     match panel {
         RibbonPanel::ToolClipboard => Some(Builtin::Copy),
         RibbonPanel::ToolMeasure => Some(Builtin::Measure),
-        RibbonPanel::PartWorkFeatures => Some(Builtin::Plane),
+        panel if panel.has_plane_group() => Some(Builtin::Plane),
         _ => None,
     }
 }

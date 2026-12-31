@@ -3,11 +3,13 @@
 
 use super::{
     call_wire,
+    model_selection_tests::{choose_feature, runtime_over_box},
     sketch_tool_input_tests::{Runtime, click, frame, open_sketch, pixel},
     viewport_menu_tests::{choose, right_click, rows},
 };
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_gui::{GuiBrowserRow, GuiFoundRow, GuiShellAction};
+use oblikovati_viewport::{ViewportModifiers, ViewportPhysicalKey};
 use serde_json::json;
 
 const FREE: [f64; 2] = [2.0, -2.0];
@@ -83,6 +85,49 @@ fn the_browser_shows_the_sketch_of_a_picked_line() {
     let find = GuiShellAction::RunCommand("Sketch.Symmetric".into());
     rt.handle_shell_action(&find);
     assert_eq!(found(&rt), None, "a different selection has no found row");
+}
+
+/// Ctrl+B, as the user presses it.
+fn find_with_key(rt: &mut Runtime) {
+    let keys = ViewportModifiers {
+        control: true,
+        ..Default::default()
+    };
+    assert!(rt.route_physical_key(ViewportPhysicalKey::B, keys, true));
+    frame(rt);
+}
+
+#[test]
+fn a_selected_relation_shows_its_sketch() {
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [2.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    rt.workspace_mut().select_sketch_constraint(7, false);
+    find_with_key(&mut rt);
+    let row = GuiBrowserRow::Sketch(rt.active_sketch().expect("an open sketch"));
+    assert_eq!(found(&rt).map(|found| found.row), Some(row));
+    rt.workspace_mut().clear_selection();
+    assert_eq!(found(&rt), None, "the row is for the relation only");
+}
+
+#[test]
+fn a_selected_feature_or_sketch_of_the_model_shows_its_own_row() {
+    let mut rt = runtime_over_box();
+    let browser = rt.build_frame_commands().browser.expect("a browser");
+    let (feature, sketch) = (browser.features[0].id, browser.sketches[0].id);
+    choose_feature(&mut rt, feature.0);
+    find_with_key(&mut rt);
+    let row = |rt: &Runtime| found(rt).map(|found| found.row);
+    assert_eq!(row(&rt), Some(GuiBrowserRow::Feature(feature)));
+    let document = rt.workspace().active_document_id().expect("a part").raw();
+    rt.handle_shell_action(&GuiShellAction::SelectBrowserSketch {
+        document,
+        sketch,
+        toggle: false,
+    });
+    assert_eq!(row(&rt), None, "a different selection");
+    find_with_key(&mut rt);
+    assert_eq!(row(&rt), Some(GuiBrowserRow::Sketch(sketch)));
 }
 
 #[test]

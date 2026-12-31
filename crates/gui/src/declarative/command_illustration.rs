@@ -60,6 +60,7 @@ fn draw_window(ui: &Ui, title: &str, help: &str, picture: &Illustration) {
     let Some(_popup) = window.begin_popup() else {
         return;
     };
+    crate::accessibility::record_dialog(ui, title);
     draw_text_and_picture(ui, help, picture);
     if ui.push_button("Close") || ui.is_key_pressed_no_repeat(Key::Escape) {
         ui.close_current_popup();

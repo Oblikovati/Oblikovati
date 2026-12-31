@@ -100,6 +100,7 @@ mod simplify_view_4433;
 mod sketch3d_and_shapes_coverage;
 mod sketch3d_command_line;
 mod sketch3d_curved_faces_4426;
+mod sketch3d_flat_faces_4430;
 mod sketch3d_references;
 mod sketch_annotations;
 mod sketch_api_inference;

@@ -5,7 +5,7 @@
 use super::super::{
     measure_tool,
     pick::{self, Target},
-    primitives_group::rect_tool,
+    primitives_group::{point_tool, rect_tool},
     shared::{click_ui, open_ribbon_tool, press_ctrl, tap_key, type_value},
     shared_asserts::active_sketch_entities,
 };
@@ -27,8 +27,9 @@ const TRIAD_OFFSET: i16 = 10;
 const TITLE_MIDDLE: i16 = 10;
 const PROMPT: &str = "Select center point";
 
-/// Start Point from the ribbon.
+/// Start Point from the ribbon. Its prompt in the scenarios is that of the Center Point format.
 pub(super) fn start(world: &mut BddWorld) {
+    point_tool::set_format(world, true);
     if active_sketch_entities(world).len() <= 1 {
         pick::look_at_area(world, [0.0; 2], rect_tool::EMPTY_VIEW);
     }

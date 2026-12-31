@@ -336,7 +336,9 @@ fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
     let mut rt = open_sketch();
     let toggle = GuiShellAction::ToggleCenterPointFormat;
     rt.start_command("Sketch.Point").expect("point tool");
+    assert_eq!(rt.status_message(), "Select Sketch Point");
     click(&mut rt, [1.0, 1.0]);
+    assert_eq!(rt.status_message(), "Select Sketch Point");
     press(&mut rt, &[ViewportPhysicalKey::Escape]);
     assert_eq!(center_points(&rt), 0);
     click(&mut rt, [1.0, 1.0]);
@@ -348,8 +350,14 @@ fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
     rt.handle_shell_action(&toggle);
     assert!(rt.build_frame_commands().center_point_format);
     rt.start_command("Sketch.Point").expect("point tool");
+    assert_eq!(rt.status_message(), "Select center point");
     click(&mut rt, [-1.0, 1.0]);
     assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+    // Precise-input-06: the format stays while the tool asks for the next point.
+    assert_eq!(rt.status_message(), "Select center point");
+    rt.enter_precise_point("5,6").expect("a typed position");
+    assert_eq!(center_points(&rt), 2, "{}", rt.status_message());
+    assert_eq!(rt.status_message(), "Select center point");
 }
 
 #[test]

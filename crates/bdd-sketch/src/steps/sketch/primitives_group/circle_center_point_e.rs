@@ -17,7 +17,7 @@ fn zero_and_return(world: &mut BddWorld) {
 
 #[then("the size field remains red with 0 and Select point on circle remains active")]
 fn zero_red(world: &mut BddWorld) {
-    rect_tool::zero_is_red(world, "Radius", "Select point on circle");
+    rect_tool::zero_is_red(world, "Diameter", "Select point on circle");
 }
 
 #[then("no modal error dialog appears")]
@@ -34,7 +34,7 @@ fn escape_pressed(world: &mut BddWorld) {
 #[then("the numeric entry clears and a mouse-driven circle preview remains active")]
 fn entry_cleared(world: &mut BddWorld) {
     expect::status(world, &["Select point on circle"]);
-    rect_tool::typed_size_is_gone(world, "Radius");
+    rect_tool::typed_size_is_gone(world, "Diameter");
 }
 
 #[then("Ready appears and the preview disappears")]

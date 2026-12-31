@@ -4,6 +4,7 @@
 use super::{
     super::{
         dimensions_group::{annotation, round_tool},
+        format_text_group::snap_tool,
         measure_tool,
         pick::{self, Target},
     },
@@ -15,6 +16,8 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 const RECORDED_CENTER_CM: [f64; 2] = [0.6553, -1.2440];
+/// In a view of this width a pixel is less than the last digit of the recorded center.
+const NEAR_CENTER_CM: f64 = 0.03;
 
 #[given(
     "The MCAD Software has the metric sketch in `fixtures/cad/center-point-circle/construction-line.opd` open for editing with a centered construction line"
@@ -25,6 +28,8 @@ fn given_construction_line_fixture(world: &mut BddWorld) {
         "fixtures/cad/center-point-circle/construction-line.opd",
         "RIGHT",
     );
+    // The scenario gives a center that is not on the grid.
+    snap_tool::turn(world, false);
 }
 
 #[given(
@@ -69,13 +74,15 @@ fn when_invoked_shortcut(world: &mut BddWorld) {
 
 #[when("the recorded free center at (0.000, 6.553, -12.440) mm is selected")]
 fn when_recorded_center_selected(world: &mut BddWorld) {
-    pick::look_at_area(world, RECORDED_CENTER_CM, 3.0);
+    pick::look_at_area(world, RECORDED_CENTER_CM, NEAR_CENTER_CM);
     pick::click(world, Target::At(RECORDED_CENTER_CM));
     expect::status(world, &["Select point on circle"]);
 }
 
 #[when("6 is entered in the active size field")]
 fn when_six_entered(world: &mut BddWorld) {
+    // The near view of the center has no room for the circle and its dimension.
+    pick::look_at_area(world, RECORDED_CENTER_CM, 3.0);
     rect_tool::keys(world, &["6", "Return"]);
 }
 
@@ -196,7 +203,7 @@ fn when_zero_and_return(world: &mut BddWorld) {
 #[then("numeric entry clears and a mouse-driven circle preview remains active")]
 fn then_entry_cleared(world: &mut BddWorld) {
     expect::status(world, &["Select point on circle"]);
-    rect_tool::typed_size_is_gone(world, "Radius");
+    rect_tool::typed_size_is_gone(world, "Diameter");
 }
 
 #[then("the retained circle and centered construction line remain visible")]

@@ -153,7 +153,7 @@ fn still_asking(world: &mut BddWorld) {
 
 #[then("the displayed radius is 0.000 mm")]
 fn zero_shown(world: &mut BddWorld) {
-    expect::field_value(world, "Radius", "0.000 mm");
+    expect::text_shown(world, &["Radius 0.000 mm"]);
 }
 
 #[then("no error dialog or new circle appears")]

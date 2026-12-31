@@ -86,13 +86,20 @@ fn create_edit_freelines(world: &mut BddWorld) {
     add_line_3d(world, sid, [0.0, 2.0, 0.0], [4.0, 2.0, 0.0], false);
 }
 
+/// The two lines of the scenarios with a finished sketch, in centimeters.
+pub(in crate::steps::sketch3d) const CONNECTED: [[[f64; 3]; 2]; 2] = [
+    [[0.0, 0.0, 0.0], [3.0, 0.0, 0.0]],
+    [[3.0, 0.0, 0.0], [3.0, 3.0, 0.0]],
+];
+
 #[given(
     "the user creates a 3D sketch with two connected straight segments and finishes the sketch"
 )]
 fn create_connected_3d_and_finish(world: &mut BddWorld) {
     let sid = start_3d_sketch(world, "3D Sketch1");
-    add_line_3d(world, sid, [0.0, 0.0, 0.0], [3.0, 0.0, 0.0], false);
-    add_line_3d(world, sid, [3.0, 0.0, 0.0], [3.0, 3.0, 0.0], false);
+    for [start, end] in CONNECTED {
+        add_line_3d(world, sid, start, end, false);
+    }
     finish_3d_sketch(world);
     world.sketch.entity_count = sketch3d_count(world);
 }

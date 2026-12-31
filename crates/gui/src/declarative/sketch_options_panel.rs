@@ -27,7 +27,7 @@ type CountField = (
     fn(&mut SketchSettings) -> &mut i64,
 );
 
-const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 9] = [
+const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 10] = [
     ("grid_visible", "Show Grid", |options| {
         &mut options.grid_visible
     }),
@@ -42,6 +42,10 @@ const APPLICATION_SWITCHES: [Switch<SketchApplicationOptions>; 9] = [
     }),
     ("snap_to_grid", "Snap to Grid", |options| {
         &mut options.snap_to_grid
+    }),
+    // The sizes at the pointer in the fields of a drawing tool.
+    ("heads_up_display", "HUD", |options| {
+        &mut options.heads_up_display
     }),
     (
         "create_dimensions",

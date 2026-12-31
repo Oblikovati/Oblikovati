@@ -129,8 +129,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The items that were selected before a tool started must not keep Cancel from the tool.
     fn clear_selection_without_tool(&mut self) -> bool {
-        let cleared = self.workspace.repl().active_tool().is_none()
-            && (self.clear_sketch_selection() || self.clear_model_selection());
+        let is_idle = self.workspace.repl().active_tool().is_none();
+        let had_beside = is_idle && self.clear_geometry_beside_mark();
+        let cleared = is_idle && (self.clear_sketch_selection() || self.clear_model_selection())
+            || had_beside;
         if cleared {
             // The status bar must not count items that are not selected now.
             self.status_message = self.resting_status();

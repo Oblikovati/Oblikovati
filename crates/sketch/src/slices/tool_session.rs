@@ -7,6 +7,7 @@ use super::{
     chamfer_shape::{self, follow_field},
     equation_shape, offset_stage, pattern_stage,
     polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
+    tool_cartesian::{mark_distances, takes_setting},
     tool_fields::{ToolPicks, fields_for, picks_for, unknown_choice},
     tool_meta::meta_for,
     tool_panel::{blends_corner, build_tool_panel, panel_has_control},
@@ -15,7 +16,7 @@ use super::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
     },
     tool_steps::{missing_picks, step_fields},
-    transform_policy::{keep_base_policies, takes_base_policy},
+    transform_policy::keep_base_policies,
     transform_stage as stage,
 };
 use oblikovati_command_core::{
@@ -131,7 +132,7 @@ impl SketchInteractiveTool {
                 "expected a line before the tangent arc, got {picks} points"
             ));
         }
-        let sizes = ["primary", "angle"].map(|id| self.recipe.text(id));
+        let sizes = ["primary", "angle", "dx", "dy"].map(|id| self.recipe.text(id));
         if let Some(size) = sizes.into_iter().find(|size| !size.is_empty()) {
             return self.reject(format_args!(
                 "expected no typed size for a tangent arc, got {size:?}"
@@ -147,6 +148,7 @@ impl SketchInteractiveTool {
         if self.kind() != SketchToolKind::Line || self.recipe.points.is_empty() {
             return point;
         }
+        point = mark_distances(&mut self.recipe, point);
         for (id, mark) in [("primary", TYPED_LENGTH), ("angle", TYPED_ANGLE)] {
             let typed = self.recipe.text(id).to_owned();
             if !typed.is_empty() {
@@ -400,8 +402,8 @@ impl InteractiveTool for SketchInteractiveTool {
             self.recipe.points.clone_from(points);
             return self.proceed("Point kept");
         }
-        if takes_base_policy(&mut self.recipe, field_id, &value) {
-            return self.proceed("Policy kept");
+        if takes_setting(&mut self.recipe, field_id, &value) {
+            return self.proceed("Setting kept");
         }
         if !has_panel_field(self, field_id) {
             return self.reject(format_args!(

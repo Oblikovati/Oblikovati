@@ -2,7 +2,7 @@
 
 //! The strokes at the cursor while a sketch is open, and the view of a sketch that opens (#4308).
 
-use super::{DesktopRuntime, scene_upload};
+use super::{DesktopRuntime, scene_upload, window_state::STATUS_SIZES};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
@@ -266,10 +266,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok()
             .and_then(|(point, radius)| self.workspace.sketch_sizes_at(point, radius).ok())
             .unwrap_or_default();
-        self.shell
-            .property_panel_mut()
-            .show_live_values(sizes.clone());
         self.frame.sketch_preview.sizes = sizes;
+        let shown = self.sizes_for_fields();
+        self.shell.property_panel_mut().show_live_values(shown);
+    }
+
+    /// The sizes at the pointer for the fields of the tool. Without size input only the
+    /// status line has them (#4430).
+    pub(super) fn sizes_for_fields(&self) -> BTreeMap<String, String> {
+        if !self.takes_size_input() {
+            return BTreeMap::new();
+        }
+        let mut sizes = self.frame.sketch_preview.sizes.clone();
+        // This text is for the status line only; no field has its name.
+        sizes.remove(STATUS_SIZES);
+        sizes
     }
 
     /// Take the strokes at the cursor that the window does not show yet.

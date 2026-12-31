@@ -167,7 +167,7 @@ fn draw_temporary_group(
     // Work Features stays a button after its Plane choices are grouped again; a new
     // width of the ribbon measures the group again.
     let known = layout.panel_width(tab, panel).unwrap_or(0.);
-    let keeps = is_full && panel == RibbonPanel::PartWorkFeatures && width < known;
+    let keeps = is_full && panel.has_plane_group() && width < known;
     if !(combines || keeps || (ctx.side_groups && panel == RibbonPanel::PartModify)) {
         layout.record_width(tab, panel, width);
     }

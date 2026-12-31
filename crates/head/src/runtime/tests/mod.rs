@@ -65,6 +65,7 @@ mod frame_command_guard_tests;
 mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod geometry_beside_mark_tests;
 mod gizmo_tests;
 mod hidden_datums_tests;
 mod in_place_edit_tests;
@@ -146,6 +147,7 @@ mod sketch_window_tests;
 mod slow_frame_click_tests;
 mod spatial_delete_tests;
 mod spatial_mark_tests;
+mod spatial_polygon_tests;
 mod spatial_relation_tests;
 mod spatial_sketch_tests;
 mod spatial_work_feature_tests;
