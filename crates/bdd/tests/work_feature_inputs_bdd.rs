@@ -63,10 +63,10 @@ fn axis_from_the_view(world: &mut BddWorld) {
     panel::press(world, "Axis", "button");
     click_space(world, [1.6, FRAME[1], FRAME[2]]);
     expect::field_value(world, "Axis", "1/1");
-    panel::press(world, "Point", "button");
+    panel::press(world, "Points", "button");
     let corner = [4.0, 0.0, 4.0];
     click_space(world, corner);
-    expect::field_value(world, "Point", "1/1");
+    expect::field_value(world, "Points", "1/2");
     accept(world, "Work Axis from Geometry");
     let axis = newest_axis(world);
     assert_near(axis.direction.as_deref(), [1.0, 0.0, 0.0]);
@@ -143,9 +143,9 @@ fn meeting_of_an_edge_and_a_face(world: &mut BddWorld) {
 
 fn normal_of_the_top(world: &mut BddWorld) {
     open(world, "WorkAxis.FromGeometry", "Work Axis from Geometry");
-    panel::press(world, "Point", "button");
+    panel::press(world, "Points", "button");
     click_space(world, TOP);
-    expect::field_value(world, "Point", "1/1");
+    expect::field_value(world, "Points", "1/2");
     panel::press(world, "Face", "button");
     let above = [TOP[0], TOP[1], 5.0];
     preview_changes(world, above, |world| {
