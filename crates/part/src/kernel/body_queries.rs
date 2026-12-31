@@ -50,6 +50,8 @@ mod geometry_readback;
 #[cfg(test)]
 mod hex_key_tests;
 pub(crate) mod iso_curves;
+pub(crate) mod joined_faces;
+pub(crate) mod knot_lines;
 pub(crate) mod locator_geometry;
 pub(crate) mod mesh_deviation;
 pub(crate) mod nurbs_extract;

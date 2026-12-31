@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How smooth the surfaces of a part are where they share an edge (#4405).
 
-use super::{build_seam_ctx, collect_seam_samples, evaluate_edge_tangents};
+use super::{RatedSample, build_seam_ctx, collect_seam_samples, evaluate_edge_tangents};
 use crate::{
     eval::EvaluatedPart,
     features::wire_continuity_curve::CurvatureNormMode,
@@ -16,7 +16,6 @@ use crate::{
     surfacing::tool_contract::ClassAContinuityTolerances,
     vec3::dist,
 };
-use oblikovati_api::wire::ContinuitySample;
 use oblikovati_foundation::DomainError;
 
 /// The number of places on each edge.
@@ -36,6 +35,10 @@ pub struct EdgeStation {
     pub angle_deg: f64,
     /// The difference of the curvatures as a part of the larger one.
     pub curvature_ratio: f64,
+    /// The unit normal of the first surface.
+    pub(crate) normal: [f64; 3],
+    /// The curvature (1/cm) of each surface across the edge, positive to the side of `normal`.
+    pub(crate) curvatures: [f64; 2],
 }
 
 impl EdgeStation {
@@ -63,8 +66,11 @@ impl EdgeStation {
         checks.into_iter().take(level + 1).flatten().next()
     }
 
-    fn of_sample(sample: &ContinuitySample) -> Self {
+    fn of_sample(rated: &RatedSample) -> Self {
+        let sample = &rated.sample;
         Self {
+            normal: rated.normal,
+            curvatures: rated.joint.curvatures,
             at: sample.point_a,
             gap_mm: sample.g0_gap * MM_PER_CM,
             angle_deg: sample.g1_angle_deg,
@@ -106,6 +112,7 @@ impl SharedEdge {
             gap_mm: worst.gap_mm.max(it.gap_mm),
             angle_deg: worst.angle_deg.max(it.angle_deg),
             curvature_ratio: worst.curvature_ratio.max(it.curvature_ratio),
+            ..worst
         })
     }
 }
@@ -236,7 +243,7 @@ impl EvaluatedPart {
         let face = faces.0.clone();
         let seam = build_seam_ctx(a, b, self, faces, edge_b, CurvatureNormMode::Max);
         let samples = collect_seam_samples(&seam, edge_a, &parts)?;
-        let stations = samples.iter().map(|(at, _)| EdgeStation::of_sample(at));
+        let stations = samples.iter().map(EdgeStation::of_sample);
         let stations = stations.collect();
         Ok(SharedEdge { face, stations })
     }

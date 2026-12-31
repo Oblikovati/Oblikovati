@@ -8,7 +8,6 @@ use crate::{
         NamedSolid,
         body_queries::{EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT},
     },
-    surfacing::surface_joint::relative_difference,
     tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
     vec3::{dist, dot, norm as length_of},
 };
@@ -112,8 +111,8 @@ fn build_curve_sample(
     };
     // The rates of two curves are vectors, which can also have different directions.
     let larger = length_of(rate_a).max(length_of(rate_b));
-    let ratio = relative_difference([larger, larger - sample.g3_rate_diff]);
-    (sample, ratio)
+    let rates = [larger, larger - sample.g3_rate_diff];
+    RatedSample::of_sides(sample, [0.0; 3], [ka, kb], rates)
 }
 
 type EndpointPair = ((f64, bool), (f64, bool));
