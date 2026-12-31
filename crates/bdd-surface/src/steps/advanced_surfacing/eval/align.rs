@@ -29,7 +29,7 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 const ALIGN: &str = "Surface.Align";
-const PICKS: &str = "Fixed and Moved Surface";
+pub(crate) const PICKS: &str = "First and Second Surface";
 const TWO_PATCHES: &str = "fixtures/cad/advanced-surfacing/two-patch-g0-gap.opd";
 /// The middle in cm of P1, which stays, and of P2, which moves. They meet at x = 10 cm.
 const MIDDLES: [Point3; 2] = [[5.0, 5.0, 0.0], [15.0, 5.0, 0.0]];
@@ -93,12 +93,12 @@ pub(crate) fn open_align(world: &mut BddWorld, continuity: &str) {
     set_open_choice(world, "Continuity", continuity);
 }
 
-/// Pick P1, which stays, and then P2, which moves.
+/// Pick P2, which moves, and then P1, which stays.
 ///
 /// # Example
 /// `pick_sides(world);`
 pub(crate) fn pick_sides(world: &mut BddWorld) {
-    for middle in MIDDLES {
+    for middle in MIDDLES.into_iter().rev() {
         pick_at(world, PICKS, middle);
     }
     expect::field_value(world, PICKS, "2/2");
@@ -115,7 +115,7 @@ fn given_align_g2_active(world: &mut BddWorld) {
     open_align(world, "G2");
 }
 
-/// The panel takes the fixed surface first. It uses the shared edges without a change of its fields.
+/// The panel uses the shared edges without a change of its fields.
 #[when("I select the shared edge of P2 and then the shared edge of P1")]
 fn when_select_shared_edge_p2_then_p1(world: &mut BddWorld) {
     pick_sides(world);
@@ -174,7 +174,7 @@ fn given_align_project_view_vector(world: &mut BddWorld) {
     ];
     create_cv_curve(world, "FreeCurve1", &end);
     begin(world, ALIGN);
-    set_open_choice(world, "Modify", "Project");
+    set_open_choice(world, "Rows to Modify", "Project");
 }
 
 #[when("I select a free curve end and then a surface")]
@@ -229,13 +229,13 @@ fn given_trimmed_surface_edge(world: &mut BddWorld) {
     add_facing(world, "FixedSrf", 12.0, true);
 }
 
-/// The two trims leave the part from x = 2 cm to x = 8 cm. The panel takes the fixed surface first,
-/// and the side at the lowest U of the other one is its edge to modify.
+/// The two trims leave the part from x = 2 cm to x = 8 cm. The panel takes the surface
+/// to modify first, and its side at the lowest U is the edge to modify.
 #[when("I pick it as the edge to modify")]
 fn when_pick_trimmed_edge_to_modify(world: &mut BddWorld) {
     begin(world, ALIGN);
-    pick_at(world, PICKS, [14.5, 2.5, 0.0]);
     pick_at(world, PICKS, [5.0, 5.0, 0.0]);
+    pick_at(world, PICKS, [14.5, 2.5, 0.0]);
     expect::field_value(world, PICKS, "2/2");
 }
 

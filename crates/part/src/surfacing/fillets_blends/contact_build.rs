@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The surface of a fillet that starts at a contact line, and what the user must know of it (#4405).
 
-use super::super::{
-    fit_axis::FitAxis, primary_surfaces::NurbsSurfacePatch, section_along_rail::section_along_rail,
-};
+use super::super::{fit_axis::FitAxis, primary_surfaces::NurbsSurfacePatch};
 use super::fillet_contact::{ContactTrace, FilletContact};
 use super::fillet_solver::FilletStation;
 use super::surface_fillet::{FilletPath, FilletTrimType, SurfaceFilletSpec, build_fillet_section};
@@ -76,7 +74,7 @@ pub(super) fn build_contact_fillet(
     let section = FitAxis::new(first.degree, &first.knots);
     let rail = FitAxis::through(equal_parts(spec.u_samples.max(4)));
     let poles_at = |part: f64| Ok(section_at(part)?.to_homogeneous());
-    let fillet = section_along_rail(rail, &section, CONTACT_FIT_TOL_CM, &poles_at)?;
+    let fillet = (spec.spans).surface(rail, &section, CONTACT_FIT_TOL_CM, &poles_at)?;
     let path = path_at(fillet.places, &solved.into_inner());
     Ok((fillet.patch, path))
 }

@@ -3,6 +3,7 @@
 //! macOS Accessibility), label lookup, and accessible text extraction for `crates/bdd` (#4301).
 
 use serde::{Deserialize, Serialize};
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 use std::process::Command;
 
 fn default_enabled() -> bool {

@@ -54,7 +54,10 @@ pub(in crate::steps::advanced_surfacing) fn edit_last_feature(world: &mut BddWor
 }
 
 /// Save and reopen the document, then open the panel of the last feature that `word` names.
-fn reopen_and_edit(world: &mut BddWorld, word: &str) {
+///
+/// # Example
+/// `reopen_and_edit(world, "Fillet");`
+pub(in crate::steps::advanced_surfacing) fn reopen_and_edit(world: &mut BddWorld, word: &str) {
     save_close_and_reopen_active_part(world);
     let features = list_model_features(world);
     let feature = features.iter().rev().find(|f| f.name.contains(word));

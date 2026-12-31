@@ -88,14 +88,10 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
     list: &["setA", "setB", "radiusStations"],
     object: &["flowControl"],
     limited: &[
-        ("crownMode", &["proportional"]),
-        ("crownValue", &["0"]),
         ("flowControl", &["free"]),
         ("rangeStart", &["0"]),
         ("rangeEnd", &["1"]),
         ("minimumRadius", &[]),
-        ("spanRule", &[]),
-        ("maxSpans", &["0"]),
     ],
     ..NO_ARGS
 };
@@ -158,9 +154,8 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         ("intersection", &["fixed", "free"]),
     ],
     limited: &[
-        ("modify", &["slave", "both"]),
-        ("alignmentType", &["default"]),
-        ("alignmentVector", &[]),
+        ("modify", &["slave", "master", "both"]),
+        ("alignmentType", &["default", "colinear", "directional"]),
         ("blendRows", &["0"]),
         ("partialMode", &["off"]),
         ("partialStart", &["0"]),

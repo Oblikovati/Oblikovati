@@ -56,9 +56,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
     I choose Edit Feature, turn Bridge Curve off and accept|\
-    I choose the vector option View|\
-    I choose the vector option X|\
-    I choose the vector option Z|\
     I clear the layer colours, save the document and reopen it\
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
@@ -216,7 +213,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     I save the document, close it and open it again|\
     I save the document, close it, open it again and untrim with Untrim Stages Last|\
     I save the document, reopen it and choose Edit Feature on the accelerated surface|\
-    I save the document, reopen it and choose Edit Feature on the alignment|\
     I save the document, reopen it and choose Edit Feature on the array|\
     I save the document, reopen it and choose Edit Feature on the ball corner|\
     I save the document, reopen it and choose Edit Feature on the blend|\
@@ -326,8 +322,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I select the split curve-on-surface and build|\
     I select the three fillets and then that surface as the primary surface|\
     I set Blend Type to Cubic|\
-    I set Crown Mode to Absolute|\
-    I set Crown Mode to Proportional|\
     I set Flow Control Start to Edge align, Interior to Free and End to Extend|\
     I set Modify Interior Allowed to Both Start And End|\
     I set Modify Interior Allowed to Only End|\
@@ -354,7 +348,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\
-    I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
     I turn Deviation Check on|\
     I turn Double Sided on and accept|\

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The measured results of an accepted surface tool, for the edit panel (#4405): how far a rebuild or
 //! a smoothing moved its surface or its curve, and how smooth an alignment is.
-use super::{achieved_curve::moved_curve_distance, curve_edit};
+use super::{achieved_curve::moved_curve_distance, align_panel, curve_edit};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -49,7 +49,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 /// The rows of results in the panel of `command`. Nobody can type in them.
 pub(crate) fn disabled(command: &str) -> &'static [&'static str] {
     match command {
-        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" | curve_edit::COMMAND => FIELDS,
+        "Surface.Rebuild" | "Surface.Fair" | align_panel::COMMAND | curve_edit::COMMAND => FIELDS,
         _ => &[],
     }
 }

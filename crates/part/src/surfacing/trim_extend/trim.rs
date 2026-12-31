@@ -110,7 +110,7 @@ fn collect_trim_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
     Ok(all)
 }
 
-fn bspline_face_with_loops(
+pub(super) fn bspline_face_with_loops(
     bspline: &crate::feature::non_parametric_base::BsplineSurfaceModel,
     loops: Vec<BrepLoopModel>,
 ) -> BrepFaceModel {
@@ -126,7 +126,7 @@ fn bspline_face_with_loops(
     }
 }
 
-fn sheet_body_from_faces(faces: Vec<BrepFaceModel>) -> BrepBodyModel {
+pub(super) fn sheet_body_from_faces(faces: Vec<BrepFaceModel>) -> BrepBodyModel {
     let shells = (0..faces.len())
         .map(|i| BrepShellModel {
             faces: vec![i as i32],
@@ -316,7 +316,7 @@ pub(crate) fn pcurve_loop_from_polygon(polygon: &[[f64; 2]]) -> BrepLoopModel {
     BrepLoopModel { uses }
 }
 
-fn linear_pcurve_use(a: [f64; 2], b: [f64; 2]) -> BrepEdgeUseModel {
+pub(super) fn linear_pcurve_use(a: [f64; 2], b: [f64; 2]) -> BrepEdgeUseModel {
     BrepEdgeUseModel {
         edge: 0,
         opposed: false,

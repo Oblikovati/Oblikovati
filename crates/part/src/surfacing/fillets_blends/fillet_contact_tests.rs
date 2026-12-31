@@ -5,8 +5,12 @@ use crate::surfacing::{
     ContinuityOrder,
     fillets_blends::{
         FilletCurvatureSide, FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec, contact_result,
+        edge_eval::{SurfaceEdgeSide, extract_edge_curve},
         measured_sides,
     },
+};
+use crate::{
+    feature::non_parametric_base::BrepBodyModel, surfacing::trim_extend::CurveOnSurface2D,
 };
 
 /// A cubic patch through `place` of the parts 0, 1/3, 2/3, and 1 as poles.
@@ -239,5 +243,55 @@ fn the_contact_curves_of_a_trim_have_the_parameter_of_the_fillet() {
     let curves = [made.contact_cos_a, made.contact_cos_b].map(Option::unwrap);
     let gaps = curves.map(|curve| curve.max_3d_residual);
     let limit = 2.0 * tolerances::CONTACT_FIT_TOL_CM;
+    assert!(gaps.iter().all(|gap| *gap < limit), "{gaps:?} cm");
+}
+
+/// The largest distance in cm from the first side of the trimmed face to its fillet. The side is
+/// measured between the sections too, where a polygon through the sections leaves the fillet.
+fn trim_gap(surface: &NurbsSurfacePatch, trimmed: &BrepBodyModel, contact: &NurbsCurve3D) -> f64 {
+    let side = trimmed.faces[0].loops[0].uses[0].pcurve.as_ref().unwrap();
+    let boundary = CurveOnSurface2D {
+        degree: side.degree as usize,
+        control_points: side.poles.iter().map(|pole| [pole.x, pole.y]).collect(),
+        knots: side.knots.clone(),
+        max_3d_residual: 0.0,
+    };
+    let place = |step: i32| {
+        let [u, v] = boundary.eval(f64::from(step) / 1000.0);
+        surface.eval(u, v)
+    };
+    let gaps = (0..=1000).map(|step| nearest_on(contact, place(step)));
+    gaps.fold(0.0, f64::max)
+}
+
+/// The line starts and ends at right angles to the ends of the two surfaces, thus the fillet goes
+/// from edge to edge.
+fn waves_from_edge_to_edge() -> SurfaceFilletSpec {
+    let ([floor, _], [_, wall]) = (flat(), curved());
+    let across = [6.0, 6.0, 6.6, 5.4, 6.6, 5.4, 6.0, 6.0];
+    let along = [0.0, 0.8, 2.4, 4.0, 6.0, 7.6, 9.2, 10.0];
+    let points = across.iter().zip(along).map(|(x, y)| [*x, y, 0.0]);
+    let knots = [0.0, 0.0, 0.0, 0.0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.0, 1.0, 1.0];
+    let line = NurbsCurve3D::from_explicit(3, points.collect(), None, knots.to_vec()).unwrap();
+    SurfaceFilletSpec::from_contact([floor, wall], FilletContact::along(vec![line]))
+}
+
+#[test]
+fn a_trimmed_surface_ends_at_the_contact_line_between_the_sections() {
+    let mut spec = waves_from_edge_to_edge();
+    spec.trim_type = FilletTrimType::Automatic;
+    let made = spec.build_with_trim().unwrap();
+    let edge = |side| extract_edge_curve(&made.fillet_patch, side).unwrap();
+    let line = &spec.contact.as_ref().unwrap().curves[0];
+    let trims = [made.trimmed_surface_a, made.trimmed_surface_b].map(Option::unwrap);
+    for trim in &trims {
+        assert_eq!(trim.faces[0].loops[0].uses.len(), 4, "sides of the trim");
+    }
+    let gaps = [
+        trim_gap(&spec.surface_a, &trims[0], line),
+        trim_gap(&spec.surface_a, &trims[0], &edge(SurfaceEdgeSide::VMin)),
+        trim_gap(&spec.surface_b, &trims[1], &edge(SurfaceEdgeSide::VMax)),
+    ];
+    let limit = tolerances::CONTACT_FIT_TOL_CM;
     assert!(gaps.iter().all(|gap| *gap < limit), "{gaps:?} cm");
 }

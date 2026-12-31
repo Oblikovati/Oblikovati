@@ -23,7 +23,7 @@ fn an_alignment_reports_what_it_reached() {
     let mut part = fixture();
     let [fixed, moved] = [(0.0, 0.0), (6.5, 0.5)].map(|(x, z)| part.add_surface(x, z));
     let values = [
-        ("surfaces", selected([&fixed, &moved])),
+        ("surfaces", selected([&moved, &fixed])),
         ("continuity", chosen("G3")),
     ];
     let made = outputs(&mut part, Kind::AlignSurface, &values);
