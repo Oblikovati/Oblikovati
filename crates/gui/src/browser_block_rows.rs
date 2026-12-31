@@ -87,7 +87,7 @@ fn instance_label(block: &GuiBrowserBlockInstance) -> String {
 }
 
 /// One row; the label is drawn separately, thus a name with ## stays complete.
-fn block_row(ui: &Ui, label: &str, selected: bool) -> bool {
+pub(super) fn block_row(ui: &Ui, label: &str, selected: bool) -> bool {
     let place = ui.cursor_screen_pos();
     let pressed = crate::widget_abi::selectable(ui, "##block-row", selected, true);
     let color = ui.style_color(StyleColor::Text);

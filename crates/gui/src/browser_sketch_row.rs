@@ -60,6 +60,7 @@ fn sketch_children(
     equation_curves(ui, state, sketch, actions);
     curves_on_face(ui, state, sketch, actions);
     super::block_rows::instance_rows(ui, state, sketch, actions);
+    super::image_rows::image_rows(ui, state, sketch, actions);
 }
 fn curves_on_face(
     ui: &Ui,

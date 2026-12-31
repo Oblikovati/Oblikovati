@@ -59,6 +59,7 @@ pub(crate) struct WorkspaceAuxState {
     pub(crate) copied_geometry: Option<crate::workspace_sketch_clipboard::CopiedGeometry>,
     pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
     pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
+    pub(crate) sketch_pictures: crate::sketch_pictures::SketchPictureStore,
 }
 
 /// Auxiliary sketch session maps held inside [`WorkspaceSessionScalars`].

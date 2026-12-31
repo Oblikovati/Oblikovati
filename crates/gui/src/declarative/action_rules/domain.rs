@@ -218,6 +218,7 @@ fn is_sketch_input_action(action: &Action) -> bool {
                 | Action::Line(_)
                 | Action::SketchPattern(_)
                 | Action::Offset(_)
+                | Action::SketchImage(_)
                 | Action::SketchPickCue(_)
                 | Action::Measure(_)
         )

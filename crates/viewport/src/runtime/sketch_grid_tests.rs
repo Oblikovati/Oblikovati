@@ -11,7 +11,7 @@ fn color(r: f32, g: f32, b: f32) -> Rgba {
 }
 
 /// Red lines so near to each other that they fill the middle of the view.
-fn red_grid(z: f64) -> Vec<ViewportGridLines> {
+pub(super) fn red_grid(z: f64) -> Vec<ViewportGridLines> {
     let lines = (-20..=20).map(|step| {
         let y = f64::from(step) * 0.05;
         [[-1., y, z], [1., y, z]]

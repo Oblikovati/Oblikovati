@@ -5,6 +5,7 @@ use super::{common, offset_tool};
 use crate::steps::{
     expect,
     sketch::{
+        blocks_proj_group::{cut_edges_tool, new_sketch_tool},
         curve_format,
         dimensions_group::annotation,
         model_checks,
@@ -19,11 +20,8 @@ use crate::steps::{
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
-    json::{EmptyObject, JsonValue},
-    wire::{
-        AddFeatureArgs, AddSketchEntityArgs, BodySetVisibleArgs, CreateSketchArgs,
-        ProjectCutEdgesArgs,
-    },
+    json::JsonValue,
+    wire::{AddFeatureArgs, AddSketchEntityArgs},
 };
 
 /// The distance that the scenarios type, in centimeters.
@@ -36,6 +34,7 @@ const POINTER_PART: f64 = 1.5;
 const RADIUS_CM: f64 = 1.0;
 const RESULT_CM: f64 = 0.8;
 const SAME_CM: f64 = 1.0e-6; // tol:test
+const XY: &str = "XY Plane";
 
 fn source_oval(world: &BddWorld) -> Oval {
     let fixture = world.sketch.kv.get(ellipse_draw::FIXTURE);
@@ -260,42 +259,32 @@ fn draw_circle_and_extrude(world: &mut BddWorld) {
     model_checks::bodies_are_shown(world, true);
 }
 
-/// Create a sketch on the XY plane and open it.
-fn add_sketch(world: &mut BddWorld) {
-    let on_xy = CreateSketchArgs {
-        plane: "xy".into(),
-        ..Default::default()
-    };
-    let client = world.client().expect("wire client");
-    let created = client.sketch().create(&on_xy).expect("sketch.create(xy)");
-    common::edit_and_sync(world, created.sketch_index);
+fn open_new_sketch(world: &mut BddWorld, name: &str) {
+    new_sketch_tool::start_on(world, XY);
+    new_sketch_tool::note_open_sketch(world);
+    new_sketch_tool::is_new(world, name);
 }
 
 #[given("the user creates and finishes an empty Sketch2")]
 fn create_empty_sketch2(world: &mut BddWorld) {
-    add_sketch(world);
-    common::open_ribbon_tool(world, "Sketch", "Finish Sketch");
+    open_new_sketch(world, "Sketch2");
+    new_sketch_tool::finish(world);
 }
 
 #[given("the user creates and edits Sketch3 on the original XY plane through the cylinder")]
 fn create_and_edit_sketch3(world: &mut BddWorld) {
-    add_sketch(world);
+    open_new_sketch(world, "Sketch3");
     assert_eq!(common::active_sketch_index(world), 2, "index of Sketch3");
 }
 
 #[given("the user invokes Project Cut Edges to create the circular section in Sketch3")]
 fn invoke_project_cut_edges(world: &mut BddWorld) {
-    let sketch_index = common::active_sketch_index(world);
-    let client = world.client().expect("wire client");
-    let section = client
-        .sketch()
-        .project_cut_edges(&ProjectCutEdgesArgs { sketch_index });
-    section.expect("sketch.projectCutEdges");
+    cut_edges_tool::invoke(world);
+    expect::sketch_has(world, "circle", 1);
     let circles = offset_tool::circles(world);
-    let is_section = circles.len() == 1 && (circles[0].1 - RADIUS_CM).abs() < SAME_CM;
     assert!(
-        is_section,
-        "section: expected one circle of 1 cm, got {circles:?}"
+        (circles[0].1 - RADIUS_CM).abs() < SAME_CM,
+        "section: expected a circle of 1 cm, got {circles:?}"
     );
 }
 
@@ -330,19 +319,7 @@ fn two_mm_annotation_and_requests_curve(world: &mut BddWorld) {
 #[when("the user press Escape and hide the solid body")]
 fn escape_and_hide_solid_body(world: &mut BddWorld) {
     offset_tool::leave(world);
-    let client = world.client().expect("wire client");
-    let listed = client
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list");
-    for body in listed.bodies.unwrap_or_default() {
-        let hidden = BodySetVisibleArgs {
-            body_index: body.index,
-            visible: false,
-        };
-        client.body().set_visible(&hidden).expect("body.setVisible");
-    }
-    model_checks::bodies_are_shown(world, false);
+    cut_edges_tool::hide_solid(world);
 }
 
 #[then("the inner circle is visible and remains in the sketch")]

@@ -53,6 +53,8 @@ pub struct GuiModelBrowser {
     /// The row of this placed block is selected.
     pub selected_block_instances: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
+    /// The images of each sketch.
+    pub images: Vec<GuiBrowserImage>,
     /// Rectangular patterns owned by each sketch.
     pub rectangular_patterns: Vec<GuiBrowserSketchPattern>,
     /// Circular patterns owned by each sketch.
@@ -164,6 +166,16 @@ pub struct GuiBrowserBlockInstance {
     pub definition: String,
     pub ordinal: u64,
     pub style: crate::GuiSketchLineStyle,
+}
+/// An image of a sketch, and its state for the menu of its row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserImage {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
+    pub name: String,
+    /// The image follows its file.
+    pub linked: bool,
+    pub visible: bool,
 }
 /// One 3D Sketch Curve On Face entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
