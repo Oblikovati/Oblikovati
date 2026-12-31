@@ -47,6 +47,19 @@ impl<'a> SourceArgs<'a> {
         eval_length_expr_cm(doc, self.required(key)?, &self.label(key), 0.0)
     }
 
+    /// As [`Self::length`], but `default` (cm) when the request has no `key`.
+    pub(super) fn length_or(
+        self,
+        doc: &PartDocument,
+        key: &str,
+        default: f64,
+    ) -> Result<f64, DomainError> {
+        match self.text(key) {
+            None => Ok(default),
+            Some(_) => self.length(doc, key),
+        }
+    }
+
     pub(super) fn count(self, key: &str, default: usize) -> Result<usize, DomainError> {
         let Some(count) = optional_index_arg(self.args, key)? else {
             return Ok(default);

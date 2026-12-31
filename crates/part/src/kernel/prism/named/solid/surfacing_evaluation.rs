@@ -122,10 +122,27 @@ impl CertifiedNamedSolidEvaluator<'_> {
             let edges = (shape, &numbers[..]);
             return BlendNamedTopology::from_renumbered_surface(h, (d, feature), edges, res);
         }
-        // An additional body has the name of its role in its keys (#4405).
-        if let Some(tag) = input.role.map(OutputRole::tag) {
-            return BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res);
+        self.name_surfacing_shape(feature, input, (shape, kind, has_faces), res)
+    }
+
+    fn name_surfacing_shape(
+        &self,
+        feature: FeatureId,
+        input: &ResolvedSurfacingFeature,
+        (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+        res: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        let (h, d) = (self.history, self.document);
+        let tag = input.role.map(OutputRole::tag);
+        match (tag, input.operation.curve_parents()) {
+            // An additional body has the name of its role in its keys (#4405).
+            (Some(tag), _) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
+            (_, Some(from)) => {
+                BlendNamedTopology::from_section_curves(h, (d, feature), &from, shape, res)
+            }
+            _ => BlendNamedTopology::from_non_parametric_base(
+                h, d, feature, kind, has_faces, shape, res,
+            ),
         }
-        BlendNamedTopology::from_non_parametric_base(h, d, feature, kind, has_faces, shape, res)
     }
 }

@@ -31,6 +31,16 @@ fn cylinder() -> Shape {
     made.shape().unwrap().clone()
 }
 
+/// The curves of a projection, each on a face that is known.
+fn projected(source: &NurbsCurve3D, target: &Shape, rule: ProjectionRule) -> Vec<NurbsCurve3D> {
+    let found = project_on_shape(source, target, rule).unwrap().into_iter();
+    let curve = |made: CurveOnFace| {
+        assert!(made.face.is_some(), "expected the face of the projection");
+        made.curve
+    };
+    found.map(curve).collect()
+}
+
 fn along(direction: [f64; 3], reach: Option<[f64; 2]>) -> ProjectionRule {
     ProjectionRule::Along { direction, reach }
 }
@@ -43,7 +53,7 @@ fn middle(curve: &NurbsCurve3D) -> [f64; 3] {
 #[test]
 fn a_line_across_a_cylinder_hits_the_front_and_the_back() {
     let source = line([-1.0, -5.0, 5.0], [1.0, -5.0, 6.0]);
-    let made = project_on_shape(&source, &cylinder(), along([0.0, 1.0, 0.0], None)).unwrap();
+    let made = projected(&source, &cylinder(), along([0.0, 1.0, 0.0], None));
     let sides = |sign: f64| {
         made.iter()
             .filter(move |curve| sign * middle(curve)[1] > 0.0)
@@ -60,7 +70,7 @@ fn a_line_across_a_cylinder_hits_the_front_and_the_back() {
 fn the_part_beside_the_face_is_dropped() {
     let (low, _) = plate_range();
     let source = line([low - 3.0, low + 2.0, 3.0], [low + 2.0, low + 2.0, 3.0]);
-    let made = project_on_shape(&source, &plate(), along([0.0, 0.0, -1.0], None)).unwrap();
+    let made = projected(&source, &plate(), along([0.0, 0.0, -1.0], None));
     let length: f64 = made.iter().map(|curve| curve.arc_length(32)).sum();
     assert!((length - 2.0).abs() < TOLERANCE_CM, "{length}");
 }
@@ -79,7 +89,7 @@ fn a_limit_refuses_a_face_that_is_too_far() {
 fn a_normal_projection_is_below_the_curve_on_a_flat_face() {
     let (low, _) = plate_range();
     let source = line([low + 1.0, low + 1.0, 3.0], [low + 3.0, low + 2.0, 1.0]);
-    let made = project_on_shape(&source, &plate(), ProjectionRule::Normal).unwrap();
+    let made = projected(&source, &plate(), ProjectionRule::Normal);
     let [x, y, z] = middle(&made[0]);
     assert!(z.abs() < TOLERANCE_CM, "{z}");
     assert!(
@@ -105,7 +115,7 @@ fn a_curve_on_a_round_face_has_a_degree_that_a_later_tool_accepts() {
     ];
     let source = NurbsCurve3D::from_cvs(3, points, None).unwrap();
     let rule = along([0.0, 1.0, 0.0], None);
-    let made = project_on_shape(&source, &cylinder(), rule).unwrap();
+    let made = projected(&source, &cylinder(), rule);
     assert!(made.len() >= 2, "{}", made.len());
     for curve in &made {
         assert!(curve.degree <= MAX_DEGREE, "{}", curve.degree);

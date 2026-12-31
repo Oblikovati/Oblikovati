@@ -18,7 +18,8 @@ impl SpatialSketch {
     /// use oblikovati_api::wire::AddSketch3DEntityArgs;
     /// use oblikovati_sketch::Sketch3D;
     /// let request = AddSketch3DEntityArgs {
-    ///     points: Some(vec![Some(vec![0.0; 3])]),
+    ///     // The start of the axis, and the side on which the curve starts.
+    ///     points: Some(vec![Some(vec![0.0; 3]), Some(vec![1.0, 0.0, 0.0])]),
     ///     radius: "5 mm".into(),
     ///     pitch: "10 mm".into(),
     ///     revolutions: 1.0,

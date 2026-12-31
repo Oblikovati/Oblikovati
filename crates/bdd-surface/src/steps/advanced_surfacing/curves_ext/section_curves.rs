@@ -1,8 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sections of a surface (#4405).
-//!
-//! The application has no Dynamic Section tool yet. The step starts the tool by its name, thus the
-//! failure names the tool that is not there.
+//! Sections of a surface: the curves of Contour, and the ones that Dynamic Section leaves (#4405).
 use crate::{
     steps::{
         advanced_surfacing::{

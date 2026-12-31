@@ -146,6 +146,7 @@ impl PartFeatureSlice {
         let mut copy = part_before(doc, id)?;
         sizes.take_values(&mut copy, self.kind(), linked, &mut edited)?;
         let changed = self.rebuild(&mut copy, eval, &edited, SizeLinks::Make)?;
+        let changed = changed.with_curve_key_type_of(definition(doc, id)?);
         replace_checked(doc, eval, id, (&copy, &sizes), changed)
     }
 
@@ -164,7 +165,7 @@ impl PartFeatureSlice {
         let again = self.rebuild(&mut before, eval, shown, SizeLinks::Keep);
         let again = again.map_err(|cause| wire_err(&subject, format!("{expected} ({cause})")))?;
         let current = definition(doc, id)?;
-        match same_definition(current, &again) {
+        match same_definition(current, &again.with_curve_key_type_of(current)) {
             true => Ok(()),
             false => Err(wire_err(subject, expected)),
         }
@@ -329,7 +330,10 @@ fn use_document_lengths(
     }
 }
 
-fn definition(doc: &PartDocument, id: FeatureId) -> Result<&PartFeatureDefinition, DomainError> {
+pub(super) fn definition(
+    doc: &PartDocument,
+    id: FeatureId,
+) -> Result<&PartFeatureDefinition, DomainError> {
     let feature = doc.features().get(id);
     let feature = feature.map_err(|cause| wire_err(format!("edit of feature {}", id.0), cause))?;
     Ok(feature.definition())
