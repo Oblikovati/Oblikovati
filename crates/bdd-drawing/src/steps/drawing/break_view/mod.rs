@@ -19,6 +19,13 @@ use crate::{
 const PANEL: &str = "Break";
 const GUIDE: &str = "Break Guide";
 const PROPAGATE: &str = "Propagate to parent view";
+
+/// The box is the last field of a panel that is longer than its window, thus the user scrolls to it
+/// (#4405).
+fn expect_propagation(world: &mut BddWorld, checked: bool) {
+    oblikovati_bdd_core::steps::part::panel_scroll::reveal(world, PROPAGATE);
+    expect::widget_checked(world, &[PROPAGATE], checked);
+}
 const SELECT_VIEW: &str = "Select a view or view sketch";
 const SELECT_START: &str = "Select the start point of material to be removed";
 const SELECT_END: &str = "Select the end point of material to be removed";
