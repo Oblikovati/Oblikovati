@@ -213,9 +213,10 @@ impl Sketch2D {
 }
 
 /// The value of a length parameter in centimeters when a pattern can use it.
+/// The evaluated size of a tolerance does not move the copies.
 /// Example: `length_of(&parameters, 4)` is 1.0 for "10 mm".
 pub(crate) fn length_of(parameters: &ParameterCollection<u64>, id: u64) -> Option<f64> {
-    let value = parameters.model_value(id).ok()?;
+    let value = super::nominal_size(parameters, id).ok()?;
     let is_length = value.dimension == crate::quantity::Dimension::Length;
     (is_length && value.value.is_finite() && value.value > 0.0).then_some(value.value)
 }

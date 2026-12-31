@@ -264,8 +264,7 @@ fn parameter_unit_powers(
     let id = parameters
         .find(name)
         .ok_or_else(|| format!("unknown identifier {name:?}"))?;
-    let qty = parameters
-        .model_value(id)
+    let qty = super::nominal_size(parameters, id)
         .map_err(|_| format!("unknown identifier {name:?}"))?;
     Ok(match qty.dimension {
         Dimension::Length => (1, 0),
@@ -438,7 +437,7 @@ fn eval_var(
     }
     parameters
         .find(name)
-        .and_then(|id| parameters.model_value(id).ok())
+        .and_then(|id| super::nominal_size(parameters, id).ok())
         .map(|qty| parameters.units().to_preferred(qty))
         .ok_or_else(|| format!("unknown identifier {name:?}"))
 }

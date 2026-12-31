@@ -61,9 +61,8 @@ fn evaluate_bound_text_parameter(
     parameters: &ParameterCollection<u64>,
 ) -> Result<String, SketchError> {
     let parameter_id = find_bound_parameter(field, bindings)?;
-    let amount = parameters
-        .model_value(parameter_id)
-        .map_err(field_value_error)?;
+    // The text is geometry of the sketch, thus it shows the size that the sketch has.
+    let amount = super::nominal_size(parameters, parameter_id).map_err(field_value_error)?;
     let digits = field
         .precision
         .as_deref()

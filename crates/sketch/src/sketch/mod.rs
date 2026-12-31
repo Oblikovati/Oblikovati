@@ -421,6 +421,9 @@ pub use split::SketchSplitEdit;
 mod trim;
 pub use trim::SketchTrimEdit;
 
+#[cfg(test)]
+mod nominal_readers_tests;
+
 // Names that only the tests use.
 #[cfg(test)]
 pub(crate) use conditional_affine::{
