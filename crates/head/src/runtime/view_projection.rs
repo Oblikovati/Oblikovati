@@ -2,21 +2,42 @@
 //! The direction of the camera for a surface tool that projects along the view (#4405).
 
 use super::DesktopRuntime;
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_workspace::DocumentFiles;
 
-/// The tools with this choice, and the hidden field that takes the direction.
-const TOOLS: [&str; 1] = ["Surface.PlanarizeCurve"];
-const CHOICE: (&str, &str) = ("projection", "View");
+/// A tool that can project along the view.
+struct ViewTool {
+    command: &'static str,
+    /// The field with the choice "View".
+    choice: &'static str,
+    /// The tool projects along the view before the user makes a choice.
+    is_default: bool,
+}
+
+const TOOLS: [ViewTool; 2] = [
+    ViewTool {
+        command: "Surface.PlanarizeCurve",
+        choice: "projection",
+        is_default: false,
+    },
+    ViewTool {
+        command: "Surface.ProjectCos",
+        choice: "vectorOptions",
+        is_default: true,
+    },
+];
+const VIEW: &str = "View";
+/// The hidden field that takes the direction.
 const DIRECTION: &str = "viewDirection";
+/// The button that reads the camera again.
+const REFRESH: &str = "refreshVector";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// The tool keeps the direction that the camera has when the user chooses the view.
-    pub(super) fn follow_view_projection(&mut self, field: &str, value: &PanelValue) {
+    /// The tool keeps the direction that the camera has when the user chooses the view. `field` is
+    /// the field that changed, or an empty text at the start of the tool.
+    pub(super) fn follow_view_projection(&mut self, field: &str) {
         let tool = self.workspace.repl().active_tool();
-        let has_choice = tool.is_some_and(|tool| TOOLS.contains(&tool.command_id()));
-        let is_view = matches!(value, PanelValue::Choice(choice) if choice == CHOICE.1);
-        if !has_choice || field != CHOICE.0 || !is_view {
+        if !tool.is_some_and(|tool| needs_direction(tool, field)) {
             return;
         }
         let camera = self.workspace.camera();
@@ -26,4 +47,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace
             .edit_active_tool_field(DIRECTION, PanelValue::Text(text));
     }
+}
+
+fn needs_direction(tool: &dyn InteractiveTool, field: &str) -> bool {
+    let Some(kind) = TOOLS.iter().find(|kind| kind.command == tool.command_id()) else {
+        return false;
+    };
+    let values = tool.commit_values();
+    let is_view = values.get(kind.choice).map_or(
+        kind.is_default,
+        |value| matches!(value, PanelValue::Choice(choice) if choice == VIEW),
+    );
+    // Reset removes the direction, and the tool goes back to its first choice.
+    is_view && (field == kind.choice || field == REFRESH || !values.contains_key(DIRECTION))
 }
