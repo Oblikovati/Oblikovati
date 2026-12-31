@@ -7,6 +7,7 @@ use super::{
         source_args::{SourceArgs, finalize_from_sources},
     },
     KIND_PLANARIZE, NORMALS, PRINCIPAL_PLANES, PROJECTIONS,
+    stored_plane::StoredPlane,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -57,9 +58,11 @@ pub(crate) fn add_flat_curve(
         args,
         kind: KIND_PLANARIZE,
     };
-    let recipe = recipe(source)?;
+    let (recipe, stored) = recipe(source)?;
     let (curve, mut refs) = followed_curves(doc, eval, source, ("curve", &[]))?;
-    refs.face_refs.extend(source.plane(doc, "plane")?);
+    if stored.is_none() {
+        refs.face_refs.extend(source.plane(doc, "plane")?);
+    }
     let kind = SurfacingCurveKind::PlanarizeCurve;
     let op = SurfacingOperation::Curve3D { kind, curve };
     let opts = (Some(recipe), SurfacingEvalOptions::default());
@@ -68,18 +71,20 @@ pub(crate) fn add_flat_curve(
 }
 
 /// Read the arguments of one projection, and refuse the arguments of the others.
-fn recipe(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+fn recipe(source: SourceArgs<'_>) -> Result<(CurveEditRecipe, Option<StoredPlane>), DomainError> {
+    let stored = StoredPlane::of(source)?;
     let projection = match source.text("projection") {
         None => "best",
         Some(_) => source.choice("projection", &PROJECTIONS)?,
     };
     let normal = given_normal(source, projection)?;
-    Ok(CurveEditRecipe::Planarize {
-        plane_origin: None,
-        plane_normal: normal,
+    let recipe = CurveEditRecipe::Planarize {
+        plane_origin: stored.map(|plane| plane.origin),
+        plane_normal: normal.or(stored.map(|plane| plane.normal)),
         lock_ends: projection == "best" && source.switch("lockEnds", true)?,
         from_view: projection == "view",
-    })
+    };
+    Ok((recipe, stored))
 }
 
 /// The normal that the projection gives. The best plane and a selected plane give none here.

@@ -119,7 +119,10 @@ pub(crate) fn picked_refs(world: &BddWorld) -> Result<Vec<String>, String> {
 }
 
 /// The feature that made the picked item `text`: a body, one of its faces or edges, or its row.
-fn owner(bodies: &[BodyInfo], text: &str) -> Option<String> {
+///
+/// # Example
+/// `let name = owner(&live_bodies(world), "body/0");`
+pub(super) fn owner(bodies: &[BodyInfo], text: &str) -> Option<String> {
     let prefixes = ["face:", "edge:", "body:"];
     let key = prefixes.iter().find_map(|start| text.strip_prefix(start));
     let key = key.unwrap_or(text).to_owned();

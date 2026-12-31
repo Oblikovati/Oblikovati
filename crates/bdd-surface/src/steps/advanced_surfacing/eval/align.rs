@@ -145,9 +145,9 @@ fn then_p1_unchanged(world: &mut BddWorld) {
 #[given("an align preview at G1 Tangent with Lock Position Row enabled")]
 fn given_align_preview_g1_lock_pos_row(world: &mut BddWorld) {
     preview_two_patches(world, "G1");
-    reveal(world, "Lock Position Row");
-    click_ui_widget(world, "Lock Position Row");
-    expect::widget_checked(world, &["Lock Position Row"], true);
+    reveal(world, "Lock Position");
+    click_ui_widget(world, "Lock Position");
+    expect::widget_checked(world, &["Lock Position"], true);
 }
 
 #[when("I change Continuity to G2 Curvature")]

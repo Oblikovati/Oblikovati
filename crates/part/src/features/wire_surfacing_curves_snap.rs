@@ -10,6 +10,7 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
+        wire_surfacing_curves::limits::require_curved_parent,
         wire_surfacing_refs::{
             ResolvedCurveInput, eval_scalar_expr_or, is_empty_ref, parse_continuity_str,
             resolve_curve_input,
@@ -108,6 +109,8 @@ pub(super) fn resolve_endpoint_snap(
     };
     let res = resolve_snap_target(doc, eval, &snap.target, label)?;
     let (c, at) = build_snap_constraint(doc, &res.curve, snap, anchor_pt, is_start, label)?;
+    let parent = (&res.curve, res.geom_ref.as_ref());
+    require_curved_parent(doc, parent, c.continuity, label)?;
     Ok(Some(ResolvedCurveSnap::new(c, res.geom_ref, at, snap.flip)))
 }
 

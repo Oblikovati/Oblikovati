@@ -18,6 +18,7 @@ use crate::{
             tool_windows::fill_field,
         },
         expect,
+        part::panel_scroll::reveal,
     },
     world::BddWorld,
 };
@@ -177,7 +178,8 @@ fn given_deg3_locked_rows(world: &mut BddWorld) {
     given_two_patches_g0_only(world);
     assert_edge_shape(world, "PatchG0B", 3, 1);
     begin(world, ALIGN);
-    for row in ["Lock Position CV Row", "Lock Tangent CV Row"] {
+    for row in ["Lock Position", "Lock Tangent"] {
+        reveal(world, row);
         click_ui_widget(world, row);
         expect::widget_checked(world, &[row], true);
     }

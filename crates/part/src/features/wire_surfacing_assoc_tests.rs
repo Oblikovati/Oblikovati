@@ -106,7 +106,7 @@ fn blend_curve_recomputes_associatively_when_parent_curve_edits() {
         &mut eval,
         vec![
             [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
+            [1.0, 0.5, 0.0],
             [2.0, 0.0, 0.0],
             [3.0, 0.0, 0.0],
         ],
@@ -116,7 +116,7 @@ fn blend_curve_recomputes_associatively_when_parent_curve_edits() {
         &mut eval,
         vec![
             [6.0, 2.0, 0.0],
-            [7.0, 2.0, 0.0],
+            [7.0, 2.5, 0.0],
             [8.0, 2.0, 0.0],
             [9.0, 2.0, 0.0],
         ],
@@ -153,7 +153,7 @@ fn blend_curve_recomputes_associatively_when_parent_curve_edits() {
         fid_a,
         vec![
             [0.0, 0.0, 4.0],
-            [1.0, 0.0, 4.0],
+            [1.0, 0.5, 4.0],
             [2.0, 0.0, 4.0],
             [3.0, 0.0, 4.0],
         ],

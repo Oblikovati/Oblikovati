@@ -170,12 +170,14 @@ fn curves_deserialize_canonical_cv_edit_point_and_blend_dtos() {
     let (fid_a, key_a) = add_cv_curve(
         &mut doc,
         &mut eval,
-        (0..4).map(|i| [i as f64, 0.0, 0.0]).collect(),
+        (0..4).map(|i| [i as f64, (i % 2) as f64, 0.0]).collect(),
     );
     let (fid_b, key_b) = add_cv_curve(
         &mut doc,
         &mut eval,
-        (6..10).map(|i| [i as f64, 2.0, 0.0]).collect(),
+        (6..10)
+            .map(|i| [i as f64, 2.0 + (i % 2) as f64, 0.0])
+            .collect(),
     );
     let ep = json!({"degree":3,"points":[[0.0,1.0,0.0],[2.0,1.5,0.3],[4.0,1.2,0.6],[6.0,1.0,0.0]]});
     assert!(matches!(
