@@ -3,10 +3,6 @@
 
 use super::trace;
 use crate::{KEYSYM_CONTROL_L, KEYSYM_SHIFT_L, world::BddWorld};
-use std::time::Duration;
-
-/// Time for the window to use one shortcut before the next key.
-const KEY_TIME: Duration = Duration::from_millis(150);
 
 /// Press Ctrl+Z in the live window.
 ///
@@ -35,7 +31,6 @@ pub(super) fn press_ctrl(world: &mut BddWorld, key: char) {
     world
         .key_combo(&[KEYSYM_CONTROL_L], key as u32)
         .unwrap_or_else(|cause| panic!("press Ctrl+{key}: {cause}"));
-    std::thread::sleep(KEY_TIME);
 }
 
 pub(super) fn undo_step(world: &mut BddWorld) {

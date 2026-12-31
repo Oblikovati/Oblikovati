@@ -125,6 +125,7 @@ mod shell_panel_apply;
 mod shell_panel_apply_assets;
 mod shell_panels;
 mod shown_sheets;
+mod sketch3d_datum_rows;
 mod sketch3d_dimension_commit;
 mod sketch3d_include;
 mod sketch3d_line_helpers;

@@ -468,6 +468,7 @@ pub(super) fn parse_entity_id(raw: &str) -> Result<u64, String> {
         .trim_start_matches("entity:")
         .trim_start_matches("line:")
         .trim_start_matches("vertex:")
+        .trim_start_matches("point:")
         .trim_start_matches("spline:");
     trimmed
         .trim_start_matches("doc:")

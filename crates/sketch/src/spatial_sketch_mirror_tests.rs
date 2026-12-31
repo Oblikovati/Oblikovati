@@ -30,11 +30,11 @@ fn sketches(geometry: Value) -> (DocumentSketches, RecipeIdAllocator) {
 }
 
 fn mirror(geometry: Value, ids: &[u64], plane: [[f64; 3]; 2]) -> (SpatialSketch, Vec<u64>) {
-    let (mut sketches, mut allocator) = sketches(geometry);
+    let (sketches, mut allocator) = sketches(geometry);
     let ids = ids.iter().copied().collect();
-    let created = sketches.mirror_spatial_entities(&ids, plane, &mut allocator);
-    let created = created.expect("mirrored");
-    (sketches.spatial_sketches()[0].clone(), created)
+    let source = &sketches.spatial_sketches()[0];
+    let mirrored = source.with_mirrored_entities(&ids, plane, &mut allocator);
+    mirrored.expect("mirrored")
 }
 
 /// The place on the other side of `plane`, computed with the foot on the plane.
@@ -191,14 +191,13 @@ fn the_copy_of_a_curve_of_the_model_does_not_follow_the_model() {
 }
 
 #[test]
-fn a_wrong_plane_or_entity_changes_nothing() {
+fn a_wrong_plane_or_entity_is_refused() {
     let line = json!({"lines": [{"id": 10, "endpoints": [1, 2]}]});
     let refused = |ids: &[u64], plane| {
-        let (mut sketches, mut allocator) = sketches(line.clone());
-        let before = sketches.spatial_sketches()[0].clone();
+        let (sketches, mut allocator) = sketches(line.clone());
         let ids = ids.iter().copied().collect();
-        let result = sketches.mirror_spatial_entities(&ids, plane, &mut allocator);
-        assert_eq!(sketches.spatial_sketches()[0], before);
+        let source = &sketches.spatial_sketches()[0];
+        let result = source.with_mirrored_entities(&ids, plane, &mut allocator);
         result.expect_err("refused").to_string()
     };
     assert!(refused(&[10, 99], YZ).contains("99"));

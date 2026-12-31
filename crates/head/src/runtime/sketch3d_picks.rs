@@ -159,8 +159,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.handle_sketch3d_viewport_pick(&item, at);
         self.include_clicked_item(kind);
-        self.maybe_note_line_overlap_cue(kind, position, at);
+        self.note_clicked_item(kind, &field.id, position, (&item, at));
         self.start_face_curve_at(kind, &field.id, position)
+    }
+
+    fn note_clicked_item(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field: &str,
+        position: [i32; 2],
+        (item, at): (&str, [f64; 3]),
+    ) {
+        self.note_mirrored_pick(field, position, item);
+        self.maybe_note_line_overlap_cue(kind, position, at);
     }
 
     fn maybe_note_line_overlap_cue(
@@ -201,13 +212,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.point_on_selected_face(position);
         }
         let wanted = pick_kind(field);
-        if let Some(item) = self.pick_spatial_at(wanted, position)? {
+        if let Some(item) = self.spatial_item_for(kind, field, position)? {
             return Ok(item);
         }
         if field.id == "points" {
             return self.snap_or_free_sketch3d_point(kind, position);
         }
         Err(missing_spatial_item(&field.label, wanted))
+    }
+
+    /// Mirror copies the points and the curves of the sketch, but not the edges of a body.
+    fn spatial_item_for(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field: &SelectorSlot,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        match (kind, field.id.as_str()) {
+            (Sketch3DPanelKind::Mirror, "entities") => self.pick_spatial_geometry(position),
+            _ => self.pick_spatial_at(pick_kind(field), position),
+        }
     }
 
     fn snap_or_free_sketch3d_point(

@@ -105,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.maybe_lock_dynamic_field(kind, field, text);
         self.status_message = match kind {
+            Sketch3DPanelKind::Mirror => self.spatial_mirror_prompt().into(),
             Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
             _ => format!("{}: updated {field}", kind.title()),
         };
@@ -170,6 +171,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<SelectorSlot> {
+        // Mirror takes many curves, thus only the user leaves a field of its palette.
+        let explicit = explicit || self.is_spatial_mirror();
         let panel = self.shell.property_panel();
         let slots = selector_slots(panel.active_spec()?);
         let idx = pick_target_selector(&slots, panel.active_selector(), explicit)?;
@@ -191,7 +194,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let panel = self.shell.property_panel_mut();
         panel.clear_diagnostics();
         if let Some(id) = target {
-            advance_sketch3d_selector_pick(panel, id, selected);
+            advance_sketch3d_selector_pick(panel, (kind, id), selected);
         }
         if kind == Sketch3DPanelKind::Dimension {
             self.sync_spatial_dimension_panel(true);
@@ -479,17 +482,18 @@ fn find_other_selector(
 
 fn advance_sketch3d_selector_pick(
     panel: &mut GenericPropertyPanel,
-    target_id: &str,
+    (kind, target_id): (Sketch3DPanelKind, &str),
     selected: Vec<String>,
 ) {
-    let Some(slots) = panel.active_spec().map(selector_slots) else {
-        return;
-    };
+    let slots = panel.active_spec().map(selector_slots).unwrap_or_default();
     let Some(idx) = slots.iter().position(|s| s.id == target_id) else {
         return;
     };
     let next_count = selected.len();
     drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
-    let next_active = next_active_selector_after_pick(&slots, idx, next_count);
+    let next_active = match kind {
+        Sketch3DPanelKind::Mirror => target_id.to_owned(),
+        _ => next_active_selector_after_pick(&slots, idx, next_count),
+    };
     panel.set_active_selector(Some(next_active));
 }

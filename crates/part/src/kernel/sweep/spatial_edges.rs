@@ -19,7 +19,7 @@ use martensite_tktopalgo::brep_builder_api::{
 
 /// Build a validated single- or multi-segment 3D spine wire from `SpatialSketch` entities.
 /// Example: `build_spatial_spine(spatial, input.traversal)?`.
-pub(super) fn build_spatial_spine(
+pub(in crate::kernel) fn build_spatial_spine(
     spatial: &SpatialSketch,
     traversal: &[SketchDirectedCurve],
 ) -> Result<NativePath, EvaluationFailure> {

@@ -69,8 +69,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         strokes.collect()
     }
 
-    /// A curve that a click in the view selected has a chosen row too.
-    pub(in crate::runtime) fn mark_face_curve_rows(&self, browser: &mut GuiModelBrowser) {
+    /// What a click in the view gave to a 3D sketch or to its panel has a chosen row too.
+    pub(in crate::runtime) fn mark_spatial_rows(&self, browser: &mut GuiModelBrowser) {
+        self.mark_mirror_plane_row(browser);
         let selected = self.selected_model_items();
         for row in &mut browser.curves_on_face {
             let item = format!("entity:{}", row.id.0);

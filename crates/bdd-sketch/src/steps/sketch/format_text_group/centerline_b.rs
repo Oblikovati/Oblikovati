@@ -279,12 +279,9 @@ fn menu_closes_without_changing_circle(world: &mut BddWorld) {
 
 #[given("the user exits the command, selects the top edge and chooses Centerline")]
 fn exit_select_top_and_centerline(world: &mut BddWorld) {
-    round_tool::leave(world);
-    ops::ensure_rectangle_parallel_constraint(world);
+    curve_format::convert_top_edge(world, CENTERLINE);
     ops::tap_key(world, "F8");
-    pick::click(world, Target::Edge(Side::Top));
-    expect::selected(world, 1);
-    ops::set_format_mode(world, None, Some(true), None);
+    expect::constraint_glyphs(world, true);
 }
 
 #[given("the Parallel glyph, dimension text and centerline body are independently pickable")]
@@ -299,7 +296,10 @@ fn click_top_parallel_glyph(world: &mut BddWorld) {
 
 #[then("both related edges are highlighted")]
 fn both_related_edges_highlighted(world: &mut BddWorld) {
-    relation_checks::edges_are_green(world, [Side::Top, Side::Bottom]);
+    // The glyph below the pointer shows its geometry in green. The top edge was selected before the
+    // click on the glyph, and it keeps the color of the selection.
+    relation_checks::edges_are_green(world, [Side::Bottom]);
+    pick::target_has_selection_color(world, Target::Edge(Side::Top), true);
 }
 
 #[when("the user clicks the top edge's length dimension text without a modifier")]
