@@ -15,6 +15,8 @@ pub(crate) struct GuiScalePreferences {
     sketch_draft: crate::sketch_options_ui::SketchOptionsDraft,
     /// The user applied edits; Cancel can then take nothing back, and its name is Close.
     applied: bool,
+    /// The key of Apply was pressed. The next frame uses it as a click.
+    apply_key: bool,
     #[cfg(test)]
     pub(crate) scale_200_bounds: Option<[[f32; 2]; 2]>,
 }
@@ -75,6 +77,12 @@ impl GuiScalePreferences {
         was_open
     }
 
+    /// Press Apply with its key; false when the window is not open.
+    pub(crate) fn press_apply(&mut self) -> bool {
+        self.apply_key = self.open.is_open();
+        self.apply_key
+    }
+
     fn close_options(&mut self) {
         self.open.set_open(false);
         self.clear_drafts();
@@ -85,6 +93,7 @@ impl GuiScalePreferences {
         self.prompts_draft.clear();
         self.sketch_draft.clear();
         self.applied = false;
+        self.apply_key = false;
     }
 
     fn draw_options_contents(
@@ -197,7 +206,9 @@ impl GuiScalePreferences {
     ) {
         ui.same_line_with_spacing(0., 6.);
         let _disabled = ui.begin_disabled(disabled);
-        if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
+        // A disabled button also ignores its key.
+        let by_key = std::mem::take(&mut self.apply_key) && !disabled;
+        if crate::theme::secondary_button(ui, "Apply", [68., 28.]) || by_key {
             self.apply_drafts(state, actions);
             self.applied = true;
         }

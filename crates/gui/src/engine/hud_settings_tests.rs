@@ -116,6 +116,26 @@ fn the_polar_choice_of_each_input_goes_to_the_options_with_apply() {
     assert!(!sent.pointer_input_cartesian && !sent.dimension_input_cartesian);
 }
 
+/// Stretch-32: the key of Apply does the work of the button, thus Cancel becomes Close.
+#[test]
+fn the_key_of_apply_presses_the_button_of_the_application_options() {
+    let mut options = Options::open_hud();
+    options.click("OK", 0);
+    assert!(options.engine.press_apply_of_options());
+    options.send(Vec::new());
+    assert!(options.sent().is_none(), "Apply is gray without an edit");
+    options.click("HUD Settings", 0);
+    options.click("Polar Coordinates", 0);
+    options.click("OK", 0);
+    assert!(options.engine.press_apply_of_options());
+    options.send(Vec::new());
+    let sent = options.sent().expect("the options").clone();
+    options.request.commands.sketch_options = Some(sent);
+    assert_eq!(options.all("Close").len(), 1);
+    assert!(options.engine.dismiss_application_options());
+    assert!(!options.engine.press_apply_of_options());
+}
+
 #[test]
 fn an_input_that_is_off_makes_its_modes_gray() {
     let mut options = Options::open_hud();

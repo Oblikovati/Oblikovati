@@ -82,7 +82,9 @@ fn context_of(scope: &BindingScope) -> KeymapContext {
         BindingScope::Environment(SKETCH_ENVIRONMENT) => KeymapContext::Sketch2D,
         BindingScope::Environment(SKETCH3_D_ENVIRONMENT) => KeymapContext::Sketch3D,
         BindingScope::Environment(_) => KeymapContext::Part,
-        BindingScope::Global | BindingScope::ActiveTool(_) => KeymapContext::Global,
+        BindingScope::Global | BindingScope::ActiveTool(_) | BindingScope::Dialog(_) => {
+            KeymapContext::Global
+        }
     }
 }
 

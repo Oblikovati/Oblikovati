@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 }
             }
             "Tools.CommandBar" | "View.CommandWindow" => self.toggle_builtin_command_window(),
+            "Tools.ApplyApplicationOptions" => return self.shell.press_apply_of_options(),
             "Manage.Parameters" => self.open_parameters_panel(),
             "Tools.AppearanceBrowser" => {
                 self.appearance_action(&oblikovati_gui::GuiAppearanceAction::OpenBrowser);
