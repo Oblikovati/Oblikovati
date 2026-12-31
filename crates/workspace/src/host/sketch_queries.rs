@@ -16,7 +16,7 @@ pub(super) fn constrain_add(ws: &mut WorkspaceState, request: &[u8]) -> Result<V
     let (reply, _) = ws
         .edit_part(id, "Add Constraint", |doc| {
             let sketch = resolve_sketch_id(doc, args.sketch_index)?;
-            crate::workspace_sketch_commit::add_program_constraint(doc, sketch, &args)
+            crate::workspace_sketch_relation::add_program_constraint(doc, sketch, &args)
         })
         .map_err(|e| Error(e.to_string()))?;
     encode_wire_reply(&reply)

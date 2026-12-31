@@ -7,8 +7,9 @@ use super::{
 };
 use oblikovati_api::{
     types::{
-        SketchTextLineSpacing, SketchTextStyle, TEXT_LINE_SPACING_EXACTLY,
-        TEXT_LINE_SPACING_MULTIPLE, TextLineSpacingMode,
+        SketchTextLineSpacing, SketchTextStyle, TEXT_LINE_SPACING_DOUBLE,
+        TEXT_LINE_SPACING_EXACTLY, TEXT_LINE_SPACING_MULTIPLE, TEXT_LINE_SPACING_ONE_AND_HALF,
+        TextLineSpacingMode,
     },
     wire::{AddTextArgs, EditTextArgs},
 };
@@ -82,6 +83,19 @@ fn shown_spacing(spacing: &SketchTextLineSpacing, units: &UnitsOfMeasure) -> Str
     }
 }
 
+/// The distance between two rows, as a multiple of the usual distance. An exact distance is
+/// compared with the height of the letters.
+fn row_pitch(spacing: &SketchTextLineSpacing, size_cm: f64) -> f32 {
+    let pitch = match &spacing.mode {
+        mode if *mode == TEXT_LINE_SPACING_DOUBLE => 2.0,
+        mode if *mode == TEXT_LINE_SPACING_ONE_AND_HALF => 1.5,
+        mode if *mode == TEXT_LINE_SPACING_MULTIPLE => spacing.value,
+        mode if *mode == TEXT_LINE_SPACING_EXACTLY => spacing.value / size_cm,
+        _ => 1.0,
+    };
+    pitch as f32
+}
+
 /// The row of the list that has this size, or the size in the unit of the document.
 fn shown_size(size_cm: f64, rows: &[String], units: &UnitsOfMeasure) -> String {
     /// tol:metric — a stored size is the same as a row of the list, in centimeters.
@@ -106,6 +120,7 @@ pub(super) fn shown_letters(content: &TextContent, units: UnitsOfMeasure) -> Gui
         vertical: name_of(&VERTICAL, &content.vertical),
         line_spacing: name_of(&SPACINGS, &content.spacing.mode),
         line_spacing_value: shown_spacing(&content.spacing, &units),
+        row_pitch: row_pitch(&content.spacing, content.size_cm),
         rotation: quarter_turn(content.turn),
         units: Arc::new(units),
         ..fixed

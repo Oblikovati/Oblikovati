@@ -220,6 +220,42 @@ fn curvature_colour_honours_radius_limits_and_bands() {
 }
 
 #[test]
+fn a_curvature_range_has_the_first_and_the_last_colour_at_its_ends() {
+    let ranged = CurvatureColorConfig {
+        value_range: Some([-2.0, 6.0]),
+        ..CurvatureColorConfig::default()
+    };
+    for is_gaussian in [true, false] {
+        let colour = |k| Ds::eval_curvature_color_rgba(k, is_gaussian, &ranged);
+        assert_eq!(colour(-2.0), [0.0, 0.0, 1.0, 1.0]);
+        assert_eq!(colour(2.0), [0.0, 1.0, 0.0, 1.0]);
+        assert_eq!(colour(6.0), [1.0, 0.0, 0.0, 1.0]);
+        assert_eq!(colour(60.0), colour(6.0), "a value outside the range");
+    }
+}
+
+/// The colours that the picture had before the range, and a stored configuration without it.
+#[test]
+fn a_curvature_colour_without_a_range_is_the_same_as_before() {
+    let text = r#"{"colorScale":1.0,"useBands":false,"minRadiusLimit":null,"maxRadiusLimit":null}"#;
+    let stored: CurvatureColorConfig = serde_json::from_str(text).unwrap();
+    assert_eq!(stored, CurvatureColorConfig::default());
+    assert_eq!(serde_json::to_string(&stored).unwrap(), text);
+    let hsv = |hue: f64| Ds::hsv_to_rgba(hue, 0.92, 0.99);
+    for k in [-1e-3, 0.0, 3.5e-4] {
+        let (gaussian, other) = (
+            Ds::gaussian_curvature_hue_deg(k, 1.0),
+            Ds::curvature_hue_deg(k, 1.0),
+        );
+        assert_eq!(
+            Ds::eval_curvature_color_rgba(k, true, &stored),
+            hsv(gaussian)
+        );
+        assert_eq!(Ds::eval_curvature_color_rgba(k, false, &stored), hsv(other));
+    }
+}
+
+#[test]
 fn hsv_and_false_colour_hit_every_sector() {
     let primaries = [
         (0.0, [1.0, 0.0, 0.0, 1.0]),

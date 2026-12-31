@@ -6,7 +6,7 @@ use crate::{
     feature::non_parametric_base::{
         BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepShellModel, BsplinePoint2,
     },
-    surfacing::primary_surfaces::NurbsSurfacePatch,
+    surfacing::{SurfaceBoundaryEdge, primary_surfaces::NurbsSurfacePatch},
     tolerances::CURVE_PARAM_KNOT_TOL,
 };
 
@@ -104,6 +104,45 @@ pub fn with_trims_of(
         ));
     }
     Ok(sheet_of_parts(changed, parts.faces.iter()))
+}
+
+/// Refuse a change of the side `edge` when the trims of `parts` removed that side. A trim keeps its
+/// place in U and V, thus the moved side would not be in the surface.
+///
+/// # Example
+/// `refuse_trimmed_side(&parts, SurfaceBoundaryEdge::UMin)?;`
+pub fn refuse_trimmed_side(parts: &BrepBodyModel, edge: SurfaceBoundaryEdge) -> Result<(), String> {
+    for face in &parts.faces {
+        let surface = surface_of(face)?;
+        if !has_effect(face, &surface)? || keeps_side(face, &surface, edge) {
+            return Ok(());
+        }
+    }
+    Err(format!(
+        "the edge {edge:?} of a trimmed surface: expected an edge that no trim removed. Untrim or \
+         use a natural boundary"
+    ))
+}
+
+/// Whether a loop curve is on the side `edge` for its full length.
+fn keeps_side(
+    face: &BrepFaceModel,
+    surface: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+) -> bool {
+    let ((u_min, u_max), (v_min, v_max)) = (surface.u_domain(), surface.v_domain());
+    let is_on = |at: &BsplinePoint2| {
+        let gap = match edge {
+            SurfaceBoundaryEdge::UMin => at.x - u_min,
+            SurfaceBoundaryEdge::UMax => at.x - u_max,
+            SurfaceBoundaryEdge::VMin => at.y - v_min,
+            SurfaceBoundaryEdge::VMax => at.y - v_max,
+        };
+        gap.abs() <= CURVE_PARAM_KNOT_TOL
+    };
+    let uses = face.loops.iter().flat_map(|one| &one.uses);
+    let mut curves = uses.filter_map(|one| one.pcurve.as_ref());
+    curves.any(|curve| curve.poles.iter().all(is_on))
 }
 
 /// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.

@@ -27,7 +27,7 @@ use std::{
 };
 
 #[derive(Default)]
-struct SeqGuids(u64);
+pub(crate) struct SeqGuids(pub(crate) u64);
 
 impl GuidSource for SeqGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {

@@ -489,11 +489,5 @@ impl FakeTextHost {
     }
 }
 
-#[test]
-fn a_new_revision_replaces_the_text_in_the_window() {
-    let mut host = FakeTextHost::new("ab");
-    host.state.text_editor.as_mut().unwrap().text = GuiRichText::plain("1/2");
-    assert_eq!(host.value(Role::TextInput, "Text"), "ab");
-    host.controls().revision = 1;
-    assert_eq!(host.value(Role::TextInput, "Text"), "1/2");
-}
+#[path = "spacing_tests.rs"]
+mod spacing_tests;

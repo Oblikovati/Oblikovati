@@ -212,8 +212,9 @@ pub(crate) fn measured_item(
     let Some((document, sketch)) = open_sketch(state) else {
         return Ok(None);
     };
-    let geometry = measured_sketches(state, document)?.measure_geometry(sketch);
-    Ok(geometry.map_err(refused)?.item_at(point, radius))
+    let sketches = measured_sketches(state, document)?;
+    let item = sketches.measured_item_at(sketch, point, radius);
+    item.map_err(refused)
 }
 
 fn measured_sketches(

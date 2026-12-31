@@ -2,8 +2,8 @@
 //! The components that an open assembly needs in memory, without a window of their own (#4433).
 
 use crate::{
-    types::WorkspaceError, workspace::Workspace, workspace_edits::collect_document_references,
-    workspace_state::WorkspaceState,
+    types::WorkspaceError, workspace::Workspace,
+    workspace_document_lookup::collect_document_references, workspace_state::WorkspaceState,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, GuidSource};
 use oblikovati_storage::DocumentFiles;

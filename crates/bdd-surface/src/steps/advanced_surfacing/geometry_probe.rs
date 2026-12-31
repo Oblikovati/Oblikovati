@@ -10,8 +10,8 @@ use oblikovati_api::{
     wire::{
         BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyInfo,
         EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EditFeatureArgs, FACE_EVAL_CLOSEST_POINT,
-        FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FaceEvaluateArgs, FaceEvaluateResult,
-        ScalarEdit,
+        FACE_EVAL_CURVATURE, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM, FaceEvaluateArgs,
+        FaceEvaluateResult, ScalarEdit,
     },
 };
 use serde_json::Value;
@@ -325,6 +325,23 @@ pub(crate) fn nearest_on_surface(
         largest(&gaps(&points(hit.points), targets)),
         points(normals),
     )
+}
+
+/// The Gaussian curvature in 1/cm2 of the first face of the feature `name`, at the places of the
+/// face that are nearest to `targets`, and these places.
+///
+/// # Example
+/// `let (places, curvatures) = gaussian_near(world, "Bowl1", &[[5.0, 5.0, 0.0]]);`
+pub(crate) fn gaussian_near(
+    world: &BddWorld,
+    name: &str,
+    targets: &[Point3],
+) -> (Vec<Point3>, Vec<f64>) {
+    let hit = eval_face(world, name, FACE_EVAL_CLOSEST_POINT, targets.concat());
+    let uvs = hit.u_vs.unwrap_or_default();
+    let read = eval_face(world, name, FACE_EVAL_CURVATURE, uvs).curvature;
+    let samples = read.unwrap_or_default().into_iter();
+    (points(hit.points), samples.map(|it| it.gaussian).collect())
 }
 
 /// The place on one face that is nearest to `at`, and the unit normal of the face there.

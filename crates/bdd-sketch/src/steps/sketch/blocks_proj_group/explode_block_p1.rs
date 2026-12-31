@@ -133,6 +133,8 @@ fn click_lower_left_edge(world: &mut BddWorld) {
 
 #[then("only that edge is highlighted among the rectangle edges and inner circle")]
 fn only_left_edge_highlighted(world: &mut BddWorld) {
+    // An entity below the pointer has the color of the pointer, also when it is selected.
+    pick::hover(world, Target::Empty);
     let [top, left, right, circle] = outline();
     placed_block::places_are_selected(world, &[left], true);
     placed_block::places_are_selected(world, &[top, right, circle], false);

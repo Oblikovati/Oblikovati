@@ -88,6 +88,9 @@ pub(super) enum PlanarEquation {
         target: f64,
         inward: bool,
     },
+    EqualOffset {
+        opposite: bool,
+    },
     ScalarLength {
         target: f64,
         domain: super::scalar_length::LengthVariableDomain,
@@ -168,7 +171,7 @@ impl PreparedConstraint {
             PlanarEquation::PointOnCircle => 5,
             PlanarEquation::LineEllipseTangent(_) => 9,
             PlanarEquation::PointLineSymmetric => 10,
-            PlanarEquation::LineSymmetric => 12,
+            PlanarEquation::LineSymmetric | PlanarEquation::EqualOffset { .. } => 12,
             _ => self.fixed_variable_count_mid(),
         }
     }
@@ -230,6 +233,7 @@ impl PreparedConstraint {
             PlanarEquation::PointOnCircle
                 | PlanarEquation::EqualRadius
                 | PlanarEquation::CircleOffset { .. }
+                | PlanarEquation::EqualOffset { .. }
                 | PlanarEquation::ScalarLength { .. }
                 | PlanarEquation::Distance { .. }
                 | PlanarEquation::ArcLength { .. }

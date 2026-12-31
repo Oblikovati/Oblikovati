@@ -11,6 +11,7 @@ mod cage_revolve;
 mod cage_thicken;
 mod curve_shapes;
 pub mod cv_sculpt;
+mod cv_sculpt_symmetry;
 mod definition;
 mod detach;
 mod edited_surface;
@@ -392,5 +393,8 @@ pub enum SurfacingOperation {
         /// `offsets` move.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         falloff: Option<CvSculptReach>,
+        /// The other side of this plane gets the same moves.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        symmetry: Option<crate::surfacing::SymmetryPlane>,
     },
 }

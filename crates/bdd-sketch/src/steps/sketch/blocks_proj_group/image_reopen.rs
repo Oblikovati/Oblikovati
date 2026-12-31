@@ -68,7 +68,10 @@ fn reopen_working_document(world: &mut BddWorld) {
 #[then("Resolve Link identifies i.bmp and its containing saved native document")]
 fn resolve_link_identifies_missing_i_bmp(world: &mut BddWorld) {
     expect::panel_open(world, &["Resolve Link"], true);
-    expect::text_shown(world, &["i.bmp", ".opd"]);
+    let document = world.shell.active_document_path.clone();
+    let document = document.expect("the file of the document");
+    let name = document.file_name().expect("the name of the file");
+    expect::text_shown(world, &["i.bmp", &name.to_string_lossy()]);
 }
 
 #[when("the user click Skip")]

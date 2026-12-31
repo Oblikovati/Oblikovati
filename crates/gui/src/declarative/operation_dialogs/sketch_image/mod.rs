@@ -3,6 +3,7 @@
 //! one.
 
 mod chooser;
+mod missing;
 mod properties;
 #[cfg(test)]
 mod tests;
@@ -36,6 +37,12 @@ pub enum GuiSketchImageAction {
     SetVisible(u64, bool),
     /// Read the file of a linked image again.
     Update(u64),
+    /// The file that takes the place of the missing one.
+    ResolveLink(String),
+    /// Continue without the missing file.
+    SkipLink,
+    /// Continue without this missing file and the ones after it.
+    SkipAllLinks,
 }
 
 /// One of the four orientation buttons.
@@ -53,6 +60,31 @@ pub enum GuiSketchImageWindow {
     /// The user selects the file of a new image.
     File,
     Properties(GuiImageProperties),
+    /// The file of a linked image is not at its place.
+    Missing(GuiMissingImage),
+}
+
+impl GuiSketchImageWindow {
+    fn properties(&self) -> Option<&GuiImageProperties> {
+        match self {
+            Self::Properties(shown) => Some(shown),
+            _ => None,
+        }
+    }
+
+    fn missing(&self) -> Option<&GuiMissingImage> {
+        match self {
+            Self::Missing(missing) => Some(missing),
+            _ => None,
+        }
+    }
+}
+
+/// The missing file of a linked image, and the document that has the image.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiMissingImage {
+    pub file: String,
+    pub document: String,
 }
 
 /// The properties of a placed image.
@@ -68,6 +100,7 @@ pub struct GuiImageProperties {
 #[derive(Default)]
 pub(crate) struct SketchImageUi {
     chooser: chooser::ImageChooser,
+    missing: missing::MissingImageUi,
     properties: properties::ImagePropertiesUi,
 }
 
@@ -82,11 +115,10 @@ impl SketchImageUi {
         let mut asked = Vec::new();
         let chooses = matches!(window, Some(GuiSketchImageWindow::File));
         self.chooser.draw(ui, chooses, &mut asked);
-        let shown = match window {
-            Some(GuiSketchImageWindow::Properties(shown)) => Some(shown),
-            _ => None,
-        };
+        let shown = window.and_then(GuiSketchImageWindow::properties);
         self.properties.draw(ui, shown, &mut asked);
+        let missing = window.and_then(GuiSketchImageWindow::missing);
+        self.missing.draw(ui, missing, &mut asked);
         actions.extend(asked.into_iter().map(GuiShellAction::SketchImage));
     }
 }

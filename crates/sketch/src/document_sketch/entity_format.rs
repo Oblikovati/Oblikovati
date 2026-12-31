@@ -9,8 +9,8 @@ impl DocumentSketches {
         !self.hide_format_display
     }
 
-    /// Show or hide the formats in the next picture. The switch belongs to the session of the
-    /// document, which gives it to the copy that a picture uses (#4430); it is not an undo step.
+    /// Show or hide the formats in the next picture. A file does not keep the switch, thus an opened
+    /// document shows its formats. The edit that calls this makes the undo step (#4430).
     ///
     /// # Example
     /// ```

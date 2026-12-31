@@ -5,6 +5,7 @@ use super::{
     SketchToolKind, SketchWireSession, tool_eval::draws_shape, tool_recipe::SketchToolRecipe,
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchError};
+use oblikovati_api::types::SketchEntityFormat;
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeSet;
 
@@ -33,14 +34,35 @@ impl<'a> NewCurveFormat<'a> {
         let Some(Self { session, known }) = waiting else {
             return Ok(());
         };
-        let all = sketch.entity_ids().iter().copied();
-        let mut added: Vec<_> = all.filter(|id| !known.contains(id)).collect();
-        added.retain(|id| sketch.point(*id).is_err());
-        let format = session.curve_format();
-        let mut added = added.into_iter();
-        added
-            .try_for_each(|curve| sketch.set_entity_format(curve, format.clone()))
+        sketch
+            .format_new_curves(&known, session.curve_format())
             .map_err(SketchError::into_domain_error)
+    }
+}
+
+impl Sketch2D {
+    /// Give `format` to each curve that is not in `known`. A point keeps its look, and the default
+    /// format changes nothing.
+    ///
+    /// # Example
+    /// ```
+    /// let mut sketch = oblikovati_sketch::Sketch2D::default();
+    /// sketch.format_new_curves(&Default::default(), &Default::default()).unwrap();
+    /// assert!(sketch.entity_format_overrides().is_empty());
+    /// ```
+    pub fn format_new_curves(
+        &mut self,
+        known: &BTreeSet<SketchEntityId>,
+        format: &SketchEntityFormat,
+    ) -> Result<(), SketchError> {
+        if *format == Default::default() {
+            return Ok(());
+        }
+        let all = self.entity_ids().iter().copied();
+        let mut added: Vec<_> = all.filter(|id| !known.contains(id)).collect();
+        added.retain(|id| self.point(*id).is_err());
+        let mut added = added.into_iter();
+        added.try_for_each(|curve| self.set_entity_format(curve, format.clone()))
     }
 }
 

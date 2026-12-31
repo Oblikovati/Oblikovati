@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the control-vertex sculpt and the surface deform as API arguments (#4308).
-use super::panel_parts::{
-    choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
+use super::{
+    cut_panels::shown_tool,
+    panel_parts::{choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces},
 };
 use crate::{
     feature::surfacing_feature::{
         CvSculptOffset, CvSculptReach, SurfacingDeformKind, SurfacingOperation,
     },
     features::{
+        field::note,
         panel_input::{PanelInput, PanelRequest, point_text},
         spec::prelude::*,
     },
     surfacing::cv_edit::ProportionalFalloff,
 };
 use oblikovati_api::wire::featureargs::{KIND_CV_SCULPT, KIND_DEFORM};
-use serde_json::json;
+use serde_json::{Value, json};
 
 const MODES: &[(&str, &str)] = &[
     ("Bend", "bend"),
@@ -27,6 +29,9 @@ pub(super) const MODE_OPTS: &[&str] = &["Bend", "Twist", "Taper", "Stretch", "La
 const AXES: &[&str] = &["X", "Y", "Z"];
 const DIRECTIONS: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
 
+const SYMMETRY: &str = "symmetryPlane";
+/// Without a value the vertex keeps its weight.
+const WEIGHT: &str = "weight";
 /// Only the selected vertex moves.
 const NO_FALLOFF: &str = "None";
 const FALLOFF_OPTS: &[&str] = &[NO_FALLOFF, "Linear", "Smooth", "Bell"];
@@ -55,6 +60,14 @@ pub(super) const SCULPT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         quantity("deltaN", "Along Normal", Dimension::Length, "0.5 cm"),
         choice("falloff", "Falloff", FALLOFF_OPTS, NO_FALLOFF),
         quantity("falloffRadius", "Falloff Radius", Dimension::Length, "3 cm"),
+        FieldBlueprint::Selector {
+            id: SYMMETRY,
+            label: "Symmetry Plane",
+            kind: SelectorKind::WorkPlane,
+            min_count: 0,
+            max_count: Some(1),
+        },
+        note(WEIGHT, "Weight"),
     ],
 }];
 
@@ -98,8 +111,8 @@ fn vertex(input: &mut PanelInput<'_>, id: &'static str) -> Result<i64, DomainErr
     }
 }
 
-pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let moved = json!({
+fn moved_vertex(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
+    let mut moved = json!({
         "u": vertex(input, "u")?,
         "v": vertex(input, "v")?,
         "delta": [0.0, 0.0, 0.0],
@@ -109,7 +122,19 @@ pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
             input.expression("deltaN")?,
         ],
     });
-    let mut args = json!({ "targetFaceKey": target(input)?, "deltas": [moved] });
+    if let Some(weight) = input.note(WEIGHT)? {
+        moved["weight"] = json!(input.evaluate(WEIGHT, &weight)?.value);
+    }
+    Ok(moved)
+}
+
+pub(super) fn sculpt_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let moved = moved_vertex(input)?;
+    let mut args = json!({
+        "targetFaceKey": target(input)?,
+        "deltas": [moved],
+        "symmetryWorkPlaneRef": input.plane_links(SYMMETRY)?.first(),
+    });
     let shape = input.choice_as("falloff", FALLOFFS)?;
     if shape.is_empty() {
         input.not_applicable(&["falloffRadius"]);
@@ -165,13 +190,16 @@ pub(super) fn hydrate_sculpt(def: &PartFeatureDefinition, _: &PartDocument) -> I
     };
     let mut shown = shown_offset(moved);
     shown.insert("surfaces".into(), shown_surfaces(def));
+    shown.insert(SYMMETRY.into(), shown_tool(def));
     shown.extend(falloff.map(shown_reach).into_iter().flatten());
     shown
 }
 
 fn shown_offset(moved: &CvSculptOffset) -> InitialPanelValues {
     let [along_u, along_v, along_normal] = moved.delta_uvn;
+    let weight = moved.weight.map(|value| value.to_string());
     panel_map([
+        (WEIGHT, PanelValue::Text(weight.unwrap_or_default())),
         ("u", number(moved.u_index as f64)),
         ("v", number(moved.v_index as f64)),
         ("deltaU", expr_val(along_u, "cm")),
