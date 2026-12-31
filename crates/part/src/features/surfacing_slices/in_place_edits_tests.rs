@@ -319,3 +319,17 @@ fn a_trim_and_an_untrim_of_an_imported_trimmed_surface_keep_the_others() {
         assert_eq!(faces(&mut part).len(), 3, "{kind}");
     }
 }
+
+/// Without a merge the extension is a new body, and the surface and its body do not change.
+#[test]
+fn an_extension_without_a_merge_is_a_separate_surface() {
+    for mode in ["linear", "extrapolate", "circular", "alongEdge"] {
+        let (mut part, before) = part_with_three_surfaces();
+        let edge = part.edge([12.5, 3.0, 0.0]);
+        let args = json!({ "edgeRef": edge, "distance": "5 mm", "extendMode": mode });
+        part.add("extend", args);
+        assert_kept(&mut part, &before, &[], mode);
+        assert_eq!(faces(&mut part).len(), before.len() + 1, "{mode}");
+        assert_eq!(part.body_count(), 2, "{mode}");
+    }
+}
