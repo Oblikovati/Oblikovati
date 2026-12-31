@@ -14,6 +14,7 @@ use super::network::{
     refresh_network, refresh_planar_loops, refresh_rail_curves, refresh_ruled_profile,
     refresh_skin_sections,
 };
+use super::object_copy::refresh_instance;
 use super::parameter_links::apply_parameter_links;
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
@@ -434,6 +435,7 @@ fn refresh_surface_op_inputs(
             refresh_single_surface(base_surface, ctx)?;
         }
         SurfacingOperation::Flange { spec } => refresh_single_surface(&mut spec.base_surface, ctx)?,
+        SurfacingOperation::PlacedCopy { body, .. } => refresh_instance(body, ctx)?,
         _ => return refresh_surface_pair_op_inputs(op, ctx),
     }
     Ok(true)
