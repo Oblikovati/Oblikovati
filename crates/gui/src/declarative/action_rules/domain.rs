@@ -208,6 +208,7 @@ fn is_part_feature_action(action: &Action) -> bool {
 
 fn is_sketch_input_action(action: &Action) -> bool {
     is_precise_input_action(action)
+        || is_sketch_file_action(action)
         || matches!(
             action,
             Action::OpenInferenceScope
@@ -219,13 +220,16 @@ fn is_sketch_input_action(action: &Action) -> bool {
                 | Action::Line(_)
                 | Action::SketchPattern(_)
                 | Action::Offset(_)
-                | Action::SketchImage(_)
-                | Action::SketchImport(_)
                 | Action::CurveFormat(_)
                 | Action::PathText(_)
                 | Action::SketchPickCue(_)
                 | Action::Measure(_)
         )
+}
+
+/// The user brings a file into the sketch.
+fn is_sketch_file_action(action: &Action) -> bool {
+    matches!(action, Action::SketchImage(_) | Action::SketchImport(_))
 }
 
 fn is_precise_input_action(action: &Action) -> bool {
