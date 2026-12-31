@@ -113,6 +113,7 @@ mod application_options_ui;
 #[cfg(test)]
 mod context_parallel_tests;
 pub mod declarative;
+mod hud_settings_ui;
 mod icons;
 mod part_options_ui;
 mod popup_press;

@@ -89,7 +89,12 @@ fn set_hud_options(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
     let args: HeadsUpDisplayOptionsView =
         decode_wire_arguments(METHOD_APPLICATION_SET_HUD_OPTIONS, request)?;
     let now = sketch_options::hud_view(&ws.shell.sketch_options);
-    let used = ["createDimensionsOnValueInput"];
+    let used = [
+        "pointerInputEnabled",
+        "pointerInputInCartesianCoordinates",
+        "dimensionInputEnabled",
+        "createDimensionsOnValueInput",
+    ];
     refuse_unused_changes(METHOD_APPLICATION_SET_HUD_OPTIONS, (&now, &args), &used)?;
     ws.shell.sketch_options = sketch_options::with_hud(&ws.shell.sketch_options, &args);
     ws.shell.status_text = format!("HUD enabled={}", args.enabled);

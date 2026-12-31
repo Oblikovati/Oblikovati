@@ -110,11 +110,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn type_character(&mut self, character: char) {
-        if self.keeps_selected_zero(character) {
+        if self.keeps_selected_zero(character) || self.ignores_typed_sizes() {
             return;
         }
         self.frame.sketch_input.typing.add_character(character);
         self.show_typed_size();
+    }
+
+    /// Without Dimension Input in the HUD Settings, a size goes only into a field that the user
+    /// clicked. A text is not a size.
+    fn ignores_typed_sizes(&self) -> bool {
+        let is_text = |field: &SizeField| field.id == TEXT_FIELD;
+        !self.workspace.sketch_options().dimension_input
+            && !self.typed_field().is_some_and(|field| is_text(&field))
     }
 
     /// The zero of Rotate is selected before the user types. A minus in place of the zero has no
