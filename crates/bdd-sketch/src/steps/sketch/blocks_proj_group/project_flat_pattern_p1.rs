@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-flat-pattern` (#4306).
 
-use super::ops;
+use super::{cut_edges_tool, ops};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -9,7 +9,7 @@ use cucumber::{given, then, when};
 #[when("the user opens the Sketch projection dropdown")]
 #[when("the user expands the projection dropdown")]
 fn when_open_projection_dropdown(world: &mut BddWorld) {
-    ops::project_geometry(world, "edge");
+    cut_edges_tool::open_flyout(world);
 }
 
 #[then("Project Flat Pattern is disabled")]

@@ -6,8 +6,9 @@ use crate::{
     host::{ProjectionSources, projection_sources},
     workspace_state::WorkspaceState,
 };
-use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_sketch::{DocumentSketches, SketchError};
+use oblikovati_foundation::{Document, DocumentId, DomainError, RecipeIdError};
+use oblikovati_part::PartDocument;
+use oblikovati_sketch::{DocumentSketches, SketchEntityId, SketchError};
 
 impl WorkspaceState {
     /// Update the projections in the sketches of a part. A projection can be the source of the
@@ -35,25 +36,39 @@ impl WorkspaceState {
         let Some(OpenDocument::Part(session)) = self.documents.get_mut(&id) else {
             return Ok(false);
         };
-        // An edit of the part makes a new generation, thus a part without a moved source gets none.
-        let mut trial = session.document().sketches().clone();
-        if move_projections(&mut trial, &sources)? == 0 {
+        if !needs_move(session.document(), &sources)? {
             return Ok(false);
         }
         let mut moved = Ok(0);
         session.sync_derived_in_place(|part| {
-            moved = part.edit_sketches(|sketches, _, _| move_projections(sketches, &sources));
+            moved = part.edit_sketches(|sketches, ids, _| {
+                let mut reserve = || ids.allocate().map(SketchEntityId);
+                move_projections(sketches, &sources, &mut reserve)
+            });
         });
         Ok(moved? > 0)
     }
+}
+
+/// True when a projection of the part is not at its source. An edit of the part makes a new
+/// generation, thus only a trial, which takes no identity of the part, can tell it.
+fn needs_move(part: &PartDocument, sources: &ProjectionSources) -> Result<bool, DomainError> {
+    let mut next = part.base().reservations().high_water();
+    let mut trial_ids = || {
+        next += 1;
+        Ok(SketchEntityId(next))
+    };
+    let mut trial = part.sketches().clone();
+    Ok(move_projections(&mut trial, sources, &mut trial_ids)? > 0)
 }
 
 /// The number of projections that were not at their sources.
 fn move_projections(
     sketches: &mut DocumentSketches,
     (planes, strokes): &ProjectionSources,
+    reserve: &mut dyn FnMut() -> Result<SketchEntityId, RecipeIdError>,
 ) -> Result<usize, DomainError> {
-    let curves = sketches.refresh_sketch_entity_projections(planes);
+    let curves = sketches.refresh_sketch_entity_projections(planes, reserve);
     let solids = sketches.refresh_solid_projections(planes, strokes);
     let failed = |cause: SketchError| DomainError::Validation {
         subject: "linked projections".into(),

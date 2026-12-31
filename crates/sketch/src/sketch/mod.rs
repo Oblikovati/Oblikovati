@@ -359,6 +359,7 @@ mod turned_relations;
 pub(crate) use commit::*;
 pub(crate) use relation_shape::relation_shape;
 mod line_endpoint;
+mod projected_curve;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;
 pub use rectangular_pattern::SketchRectangularPattern;

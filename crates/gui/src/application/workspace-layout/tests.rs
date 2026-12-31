@@ -84,6 +84,9 @@ fn selected_origin_plane_is_consumed_and_does_not_cross_documents() {
         Some(crate::GuiOriginPlaneKind::Yz)
     );
     assert_eq!(layout.take_selected_origin_plane(), None);
+    layout.view.selected_origin_row = Some(0);
+    layout.forget_origin_row();
+    assert_eq!(layout.take_selected_origin_plane(), None, "forgotten");
     layout.view.selected_origin_row = Some(1);
     layout.sync_origin_document(Some(1));
     assert_eq!(

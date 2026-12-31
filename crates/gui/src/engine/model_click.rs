@@ -22,6 +22,12 @@ impl GuiFrameEngine {
         self.ribbon.display.temporary = None;
     }
 
+    /// A panel that took the chosen row of the Origin branch is closed; example:
+    /// `engine.forget_origin_row()` after Cancel.
+    pub fn forget_origin_row(&mut self) {
+        self.workspace.forget_origin_row();
+    }
+
     /// Resolve a deferred ribbon click from the owner's model pick; example: `engine.resolve_ribbon_model_pick(true)`.
     pub fn resolve_ribbon_model_pick(&mut self, face: bool) {
         if self.ribbon.panels.resolve_model_pick(face) && !face {

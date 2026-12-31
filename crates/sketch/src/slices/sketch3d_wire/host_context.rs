@@ -2,6 +2,7 @@
 //! Evaluated host body/plane context and plane-frame resolution for `sketch3d.*` wire commands.
 
 use super::*;
+use crate::spatial_sketch::SpatialProjectFacePlane;
 use std::rc::Rc;
 
 /// Evaluated body from the workspace host: the keys of its faces, and its exact outline.
@@ -127,6 +128,18 @@ impl SpatialHostGeometry {
         Some([plane.origin, plane.u_axis, plane.v_axis, plane.normal])
     }
 
+    /// The plane of a face, a work plane, or an origin plane as the target of a projection.
+    /// Example: `geometry.projection_target("origin/plane/xy")?`.
+    pub(crate) fn projection_target(
+        &self,
+        reference: &str,
+    ) -> Result<SpatialProjectFacePlane, String> {
+        let frame = resolve_plane_frame(reference, self);
+        frame
+            .map(super::model_curves::project_face_plane)
+            .map_err(|cause| cause.0)
+    }
+
     fn plane(&self, alias: &str) -> Option<&SpatialPlaneInput> {
         let is_named = |it: &String| it.eq_ignore_ascii_case(alias.trim());
         let mut planes = self.planes.iter();
@@ -166,7 +179,7 @@ pub(super) fn resolve_plane_frame(
 
 fn unknown_plane_error(reference: &str) -> Error {
     Error(format!(
-        "sketch3d.addSurfaceCurve: unknown plane or face ref {reference:?} (expected xy|xz|yz, origin/plane/<xy|xz|yz>, or an existing work plane/face ref)"
+        "unknown plane or face ref {reference:?} (expected xy|xz|yz, origin/plane/<xy|xz|yz>, or an existing work plane/face ref)"
     ))
 }
 

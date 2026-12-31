@@ -137,6 +137,8 @@ pub struct SpatialSketchProjectedFrom2d {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub line_ids: Vec<SketchEntityId>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arc_ids: Vec<SketchEntityId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub point_ids: Vec<SketchEntityId>,
 }
 
@@ -146,16 +148,23 @@ impl SpatialSketchProjectedFrom2d {
         format!("Project from {}", self.source_sketch_name)
     }
 
+    /// The curves and the points of the projection; example: `link.entity_ids().count()`.
+    pub fn entity_ids(&self) -> impl Iterator<Item = SketchEntityId> + '_ {
+        let curves = self.circle_ids.iter().chain(&self.line_ids);
+        curves.chain(&self.arc_ids).chain(&self.point_ids).copied()
+    }
+
     /// Validate identity, source sketch metadata, and linked entity references.
     pub fn validate(
         &self,
         circle_ids: &BTreeSet<SketchEntityId>,
-        line_ids: &BTreeSet<SketchEntityId>,
+        (line_ids, arc_ids): (&BTreeSet<SketchEntityId>, &BTreeSet<SketchEntityId>),
         point_ids: &BTreeSet<SketchEntityId>,
     ) -> Result<(), String> {
         self.validate_header()?;
         validate_linked_ids(self.id, "circle", &self.circle_ids, circle_ids)?;
         validate_linked_ids(self.id, "line", &self.line_ids, line_ids)?;
+        validate_linked_ids(self.id, "arc", &self.arc_ids, arc_ids)?;
         validate_linked_ids(self.id, "point", &self.point_ids, point_ids)
     }
 
@@ -187,6 +196,7 @@ impl SpatialSketchProjectedFrom2d {
             && self.target_face.same_recipe(&other.target_face)
             && self.circle_ids == other.circle_ids
             && self.line_ids == other.line_ids
+            && self.arc_ids == other.arc_ids
             && self.point_ids == other.point_ids
     }
 }
@@ -218,6 +228,17 @@ fn project_center_onto_face(
             project_point_onto_plane_along_vector(center_3d, face.origin, face.normal, face.normal)
         })
         .ok_or_else(|| "project to 3D sketch: target face plane has degenerate normal".to_owned())
+}
+
+fn require_unique_links(entries: &[SpatialSketchProjectedFrom2d]) -> Result<(), String> {
+    let mut ids = BTreeSet::new();
+    let twice = entries.iter().find(|entry| !ids.insert(entry.id));
+    twice.map_or(Ok(()), |entry| {
+        Err(format!(
+            "projected 2D sketch link {:?}: expected a unique identity",
+            entry.id
+        ))
+    })
 }
 
 impl SpatialSketch {
@@ -309,16 +330,11 @@ impl SpatialSketch {
     ) -> Result<(), String> {
         let circle_ids: BTreeSet<_> = self.extended.circles.iter().map(|c| c.id).collect();
         let line_ids: BTreeSet<_> = self.lines.iter().map(|l| l.id).collect();
+        let arc_ids: BTreeSet<_> = self.arcs().iter().map(|a| a.id).collect();
         let point_ids: BTreeSet<_> = self.points.iter().map(|p| p.id).collect();
-        let mut ids = BTreeSet::new();
+        require_unique_links(&entries)?;
         for entry in &entries {
-            if !ids.insert(entry.id) {
-                return Err(format!(
-                    "projected 2D sketch link {:?}: expected a unique identity",
-                    entry.id
-                ));
-            }
-            entry.validate(&circle_ids, &line_ids, &point_ids)?;
+            entry.validate(&circle_ids, (&line_ids, &arc_ids), &point_ids)?;
         }
         self.extended.projected_from_2d = entries;
         Ok(())

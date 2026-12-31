@@ -8,9 +8,10 @@ use crate::{
 use imgui::Ui;
 
 const POPUP: &str = "##projection-choices";
-const COMMANDS: [(&str, &str); 2] = [
+const COMMANDS: [(&str, &str); 3] = [
     ("Project Geometry", "Sketch.ProjectGeometry"),
     ("Project Cut Edges", "Sketch.ProjectCutEdges"),
+    ("Project to 3D Sketch", "Sketch.ProjectTo3DSketch"),
 ];
 
 /// `size` is for the button; its arrow is beside it.
@@ -44,4 +45,8 @@ fn projection_rows(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellA
             actions.push(action);
         }
     }
+    // Only a sheet metal part with a flat pattern can have it, and the application makes none.
+    ui.menu_row_config("Project Flat Pattern")
+        .enabled(false)
+        .build();
 }

@@ -114,6 +114,8 @@ mod curve_menu;
 mod curve_style;
 pub use curve_style::SpatialCurveFormat;
 
+#[path = "spatial_sketch_from_planar.rs"]
+mod from_planar;
 #[path = "spatial_sketch_import.rs"]
 mod import;
 

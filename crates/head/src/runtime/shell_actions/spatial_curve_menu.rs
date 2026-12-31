@@ -4,7 +4,7 @@
 
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_foundation::SketchLocalEntityId;
-use oblikovati_gui::{GuiBrowserCurveOnFace, GuiModelBrowser};
+use oblikovati_gui::{GuiBrowserCurveOnFace, GuiBrowserProjected2dSketch, GuiModelBrowser};
 use oblikovati_workspace::DocumentFiles;
 
 pub(super) const BREAK_LINK: &str = "Sketch3D.BreakLink";
@@ -30,6 +30,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             })
         });
         browser.curves_on_face = rows.collect();
+        browser.projected_2d_sketches = self.projected_sketch_rows();
+    }
+
+    /// The links of the 3D sketches to the 2D sketches that they come from.
+    fn projected_sketch_rows(&self) -> Vec<GuiBrowserProjected2dSketch> {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let rows = sketches.into_iter().flatten().flat_map(|sketch| {
+            let links = sketch.projected_from_2d().iter();
+            links.map(|link| GuiBrowserProjected2dSketch {
+                sketch: sketch.id(),
+                id: SketchLocalEntityId(link.id.0),
+                label: link.display_name(),
+                selected: false,
+            })
+        });
+        rows.collect()
+    }
+
+    /// The sketch and the number of each curve of a projected 2D sketch. Its row can be selected
+    /// also while the 3D sketch is closed.
+    pub(in crate::runtime) fn projection_strokes(&self, item: &str) -> Vec<(u64, u64)> {
+        let id = item
+            .strip_prefix("entity:")
+            .and_then(|id| id.parse::<u64>().ok());
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let (Some(id), Some(part)) = (id, part) else {
+            return Vec::new();
+        };
+        let sketches = part.document().sketches().spatial_sketches().iter();
+        let strokes = sketches.flat_map(|sketch| {
+            let links = sketch.projected_from_2d().iter();
+            let link = links.filter(move |link| link.id.0 == id);
+            link.flat_map(|link| link.entity_ids())
+                .map(|entity| (sketch.id().0, entity.0))
+        });
+        strokes.collect()
     }
 
     /// A curve that a click in the view selected has a chosen row too.
@@ -39,15 +76,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let item = format!("entity:{}", row.id.0);
             row.selected = selected.contains(&item);
         }
+        for row in &mut browser.projected_2d_sketches {
+            row.selected = selected.contains(&format!("entity:{}", row.id.0));
+        }
     }
 
     /// The menu of the row has the same commands as the menu of the curve in the view, and they
     /// work on the selection.
     pub(super) fn select_spatial_curve(&mut self, id: SketchLocalEntityId) -> Result<(), String> {
-        if self.open_spatial_sketch().is_none() {
+        let item = format!("entity:{}", id.0);
+        if self.open_spatial_sketch().is_none() && self.projection_strokes(&item).is_empty() {
             return Err(format!("curve {}: expected an open 3D sketch", id.0));
         }
-        self.select_model_item(format!("entity:{}", id.0), [0; 2], ClickMode::Replace)
+        self.select_model_item(item, [0; 2], ClickMode::Replace)
     }
 
     /// Run a command of the curve menu on the selected curve; false for each other command.

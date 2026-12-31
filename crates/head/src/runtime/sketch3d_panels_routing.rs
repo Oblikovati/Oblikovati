@@ -137,7 +137,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn route_sketch3d_origin_row(&mut self, kind: Sketch3DPanelKind, reference: &str) -> bool {
         let accepted = match kind {
-            Sketch3DPanelKind::IntersectionCurve => reference.starts_with("origin/plane/"),
+            Sketch3DPanelKind::IntersectionCurve | Sketch3DPanelKind::ProjectTo3DSketch => {
+                reference.starts_with("origin/plane/")
+            }
             Sketch3DPanelKind::SilhouetteCurve | Sketch3DPanelKind::ProjectToSurface => {
                 reference.starts_with("origin/axis/") || reference.starts_with("origin/plane/")
             }
@@ -470,6 +472,7 @@ fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'s
             K::IntersectionCurve
             | K::SilhouetteCurve
             | K::ProjectToSurface
+            | K::ProjectTo3DSketch
             | K::IncludeGeometry
             | K::Transform,
             "Work Plane",

@@ -79,3 +79,4 @@ mod region_props_p3;
 mod region_props_p4;
 pub(super) mod region_tool;
 mod source_sketch;
+mod spatial_projection_tool;

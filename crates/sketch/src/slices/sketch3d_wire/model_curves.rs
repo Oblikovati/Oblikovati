@@ -321,7 +321,7 @@ pub(super) fn build_projected_curve(
     }
 }
 
-fn project_face_plane(f: ResolvedPlane) -> SpatialProjectFacePlane {
+pub(super) fn project_face_plane(f: ResolvedPlane) -> SpatialProjectFacePlane {
     SpatialProjectFacePlane {
         face_index: f.face_index,
         origin: f.origin,
