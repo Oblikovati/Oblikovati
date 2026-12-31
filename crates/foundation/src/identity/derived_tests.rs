@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Limits and refusals of names derived from parent names.
 use super::{
-    DerivedReferenceName, DocumentGuid, ReferenceEnvelope, ReferenceScheme, SemanticReferenceName,
-    topology_reference_document,
+    CheckedParent, DerivedReferenceName, DocumentGuid, ReferenceEnvelope, ReferenceScheme,
+    SemanticReferenceName, topology_reference_document,
 };
 
 fn document(digit: char) -> DocumentGuid {
@@ -140,4 +140,40 @@ fn only_topology_names_have_an_owning_document() {
         &current.encode_current().unwrap(),
     ));
     assert!(error.contains("expected semantic or derived"), "{error}");
+}
+
+#[test]
+fn numbered_names_have_the_bytes_of_single_names() {
+    let owner = document('1');
+    let single = |sources: &[u64]| {
+        let name = SemanticReferenceName::new(owner, 3, 2, "mesh", "edge", sources);
+        name.unwrap()
+    };
+    let names = single(&[4, 1]).numbered().unwrap();
+    for number in [1, 255, 256, u64::MAX] {
+        assert_eq!(names.name(number), single(&[4, number]).encode());
+    }
+    assert!(names.name(0).unwrap_err().contains("nonzero"));
+    assert!(refusal(single(&[]).numbered()).contains("last source"));
+}
+
+/// More than 16 parents become one digest, and a deep parent becomes a digest too.
+#[test]
+fn a_name_from_checked_parents_has_the_same_bytes_in_one_step() {
+    let owner = document('1');
+    let mut deep = face(owner, 1);
+    for _ in 0..7 {
+        deep = edge("rim", &[deep]).unwrap();
+    }
+    for count in [1_u64, 16, 17] {
+        let faces = (2..=count).map(|local| face(owner, local));
+        let parents: Vec<_> = [deep.clone()].into_iter().chain(faces).collect();
+        let checked: Vec<_> = parents
+            .iter()
+            .map(|key| CheckedParent::new(key).unwrap())
+            .collect();
+        let checked: Vec<_> = checked.iter().collect();
+        let direct = DerivedReferenceName::encode_checked((owner, 2, 2), "rim", &checked);
+        assert_eq!(direct, edge("rim", &parents));
+    }
 }

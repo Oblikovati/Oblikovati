@@ -370,18 +370,8 @@ pub(super) fn bind_derived_entries(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     entries: Vec<(Vec<u8>, Shape)>,
-) -> Result<(ExactReferenceBindings<Shape>, Vec<Vec<u8>>), String> {
-    let bindings = ExactReferenceBindings::from_entries(
-        document,
-        history.evaluation_scope(),
-        entries.clone(),
-    )?;
-    verify_round_trip(&bindings, history, document, &entries)?;
-    let live = bindings
-        .encoded_keys(history, document)?
-        .map(<[u8]>::to_vec)
-        .collect();
-    Ok((bindings, live))
+) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+    verified_bindings((history, document), history.evaluation_scope(), entries)
 }
 
 fn collect_derived_entries(
@@ -407,15 +397,11 @@ fn tag_derived_entities(
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let (ref_kind, role) = derived_kind_role(kind)?;
     let (doc, fid) = (spec.document, spec.feature.0);
-    shapes(&spec.shape, kind)?
-        .into_iter()
-        .enumerate()
-        .map(|(index, entity)| {
-            let ordinals = entity_ordinals(spec.ordinal, index);
-            let name =
-                SemanticReferenceName::new(doc, fid, ref_kind, tag, role, &ordinals)?.encode()?;
-            Ok((name, entity))
-        })
+    let first = entity_ordinals(spec.ordinal, 0);
+    let names = SemanticReferenceName::new(doc, fid, ref_kind, tag, role, &first)?.numbered()?;
+    (1..)
+        .zip(shapes(&spec.shape, kind)?)
+        .map(|(number, entity)| Ok((names.name(number)?, entity)))
         .collect()
 }
 

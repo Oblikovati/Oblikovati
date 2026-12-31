@@ -127,7 +127,7 @@ fn primitives_and_option_builders_invariants_and_refusals() {
             [0.0, 1.0, 0.0],
             2.0,
             2.0,
-            Some(9),
+            Some(10),
             None
         )
         .is_err()

@@ -12,11 +12,10 @@ use super::curves_snap::snap_cv_curve_endpoints;
 pub(crate) use super::curves_snap::{
     build_cv_base_curve_opts, extract_snap_endpoint_state, pin_endpoint_points,
 };
+use super::curves_validate::{MAX_DEGREE, MIN_DEGREE};
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
-const MIN_DEGREE: usize = 1;
-const MAX_DEGREE: usize = 7;
 const GEOM_EPS: f64 = 1e-12;
 
 /// Parameterization / knot spacing strategy for CV Curve and Edit-Point Curve construction.

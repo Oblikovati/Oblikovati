@@ -7,9 +7,8 @@ use crate::{
             assert_keypoint_circle_radius_cm, assert_keypoint_curve_healthy, create_keypoint_arc,
             create_keypoint_circle, create_keypoint_line,
         },
-        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         geometry_probe::{distance, dot, edge_poles, largest, minus},
-        shared::{assert_live_ui_text, click_ui_widget, exec_cmd, submit_line_raw},
+        shared::{click_ui_widget, exec_cmd},
         tool_windows::{enter, open_tool},
     },
     world::BddWorld,
@@ -34,13 +33,6 @@ fn given_keypoint_tools_available(world: &mut BddWorld) {
 #[given("a keypoint line is present")]
 fn given_single_keypoint_line_present(world: &mut BddWorld) {
     create_keypoint_line(world, "KpLine1", [0.0, 0.0, 0.0], [10.0, 0.0, 0.0]);
-}
-
-#[given("two keypoint lines that meet end to end")]
-#[given("two lines whose ends are 0.5 mm apart")]
-#[given("a single keypoint polyline")]
-fn given_keypoint_line_present(world: &mut BddWorld) {
-    ensure_cv_curve(world, "KpLine1");
 }
 
 #[given("a keypoint line-arc chain")]
@@ -96,21 +88,6 @@ fn when_type_radius_15_above_chord(world: &mut BddWorld) {
         "KpArcR15",
         [[0.0, 0.0, 0.0], [10.0, sagitta, 0.0], [20.0, 0.0, 0.0]],
     );
-}
-
-#[when("I join them")]
-fn when_join_kp_curves(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "KPJOIN");
-}
-
-#[then("the join is refused")]
-fn then_join_refused(world: &mut BddWorld) {
-    assert_live_ui_text(world, "refused");
-}
-
-#[when("I break it at an interior keypoint")]
-fn when_break_at_interior_kp(world: &mut BddWorld) {
-    rebuild_live_document(world);
 }
 
 #[when("I place a centre point and then a point 10 mm away")]
@@ -189,10 +166,4 @@ fn then_arc_remains_tangent_to_line(world: &mut BddWorld) {
         (cosine - 1.0).abs() < 1e-8,
         "expected a tangent arc, got the cosine {cosine}"
     );
-}
-
-#[then("one curve replaces the two")]
-#[then("two separate curves remain")]
-fn then_keypoint_result_valid(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented("keypoint curve join/break/drag edit verification");
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Whether the vertices of a wire are in one plane.
+//! Whether the corners of a wire are in one plane (#4217).
 use super::collect_unique_shapes;
 use crate::vec3::{cross as cross3, dot as dot3, sub as sub3};
 use martensite_tkbrep::{
@@ -32,7 +32,7 @@ fn wire_vertex_points(wire: &Shape) -> Result<Vec<[f64; 3]>, String> {
     Ok(pts)
 }
 
-fn first_noncollinear_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
+pub(super) fn first_noncollinear_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
     let p0 = pts[0];
     for i in 1..pts.len() {
         let a = sub3(pts[i], p0);

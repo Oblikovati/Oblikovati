@@ -117,7 +117,7 @@ pub fn surface_plane_section_curve(
             "plane section curve collapsed to a single 3D point".into(),
         ));
     }
-    let eff_degree = degree.clamp(1, (pts.len() - 1).min(7));
+    let eff_degree = degree.clamp(1, (pts.len() - 1).min(crate::surfacing::MAX_DEGREE));
     NurbsCurve3D::interpolate_edit_points(eff_degree, &pts).map_err(TrimExtendError::GeometryError)
 }
 

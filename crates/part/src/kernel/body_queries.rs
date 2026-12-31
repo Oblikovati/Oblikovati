@@ -61,6 +61,8 @@ mod strokes;
 #[cfg(test)]
 mod w2a_tests;
 mod wire_plane;
+#[cfg(test)]
+mod wire_plane_tests;
 pub use definition_readback::shape_to_brep_model;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
@@ -448,13 +450,12 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
     Ok(())
 }
 
-/// Encode raw reference key bytes as a lowercase hexadecimal string.
+/// Encode raw reference key bytes as lowercase hexadecimal text. A large mesh has millions of keys.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut digits = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        digits.push(char::from(HEX[usize::from(byte >> 4)]));
-        digits.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    let mut digits = vec![0; bytes.len() * 2];
+    for (pair, byte) in digits.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
+        *pair = [byte >> 4, byte & 0x0f].map(|half| HEX[usize::from(half)]);
     }
-    digits
+    String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }

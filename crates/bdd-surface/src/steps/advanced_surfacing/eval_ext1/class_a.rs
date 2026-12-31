@@ -4,6 +4,7 @@
 use crate::steps::advanced_surfacing::{
     audit::{collections::add_level_patch, drawn_panels::look_down_at},
     domain_checks::create_keypoint_line,
+    drawn_marks::{StationMark, assert_station_mark},
     edit_panel::set_open_choice,
     eval::blackbox::{ensure_part_doc, failed_feature},
     geometry_probe::Point3,
@@ -143,14 +144,18 @@ fn given_blend_g2_fails_some_stations(world: &mut BddWorld) {
     set_open_choice(world, "Requested Continuity", "G2");
 }
 
+/// The mark is a drawing without a name, thus the step reads its shape in the picture.
 #[then("each failing station shows a hollow triangle with its percentage deviation")]
 fn then_failing_station_hollow_triangle(world: &mut BddWorld) {
-    look_down_at(world, [BORDERS[0], 5.0, 0.0]);
-    assert_label_at(world, "hollow triangle", [BORDERS[0], 10.0, 0.0]);
-    expect::text_shown(world, &["%"]);
+    let worst = [BORDERS[0], 10.0, 0.0];
+    look_down_at(world, worst);
+    assert_label_at(world, "%", worst);
+    assert_station_mark(world, worst, StationMark::HollowTriangle);
 }
 
 #[then("each passing station shows a filled circle")]
 fn then_passing_station_filled_circle(world: &mut BddWorld) {
-    assert_label_at(world, "filled circle", [BORDERS[0], 0.0, 0.0]);
+    let straight = [BORDERS[0], 0.0, 0.0];
+    look_down_at(world, straight);
+    assert_station_mark(world, straight, StationMark::FilledCircle);
 }

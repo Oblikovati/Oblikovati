@@ -119,7 +119,7 @@ fn twisted_cubic_has_nonzero_curvature_and_torsion() {
 #[test]
 fn validates_degree_bounds_and_rejects_invalid_inputs() {
     assert!(NurbsCurve3D::from_cvs(0, vec![[0.0; 3], [1.0, 0.0, 0.0]], None).is_err());
-    assert!(NurbsCurve3D::from_cvs(8, vec![[0.0; 3]; 9], None).is_err());
+    assert!(NurbsCurve3D::from_cvs(10, vec![[0.0; 3]; 11], None).is_err());
     assert!(NurbsCurve3D::from_cvs(3, vec![[0.0; 3]; 3], None).is_err());
     assert!(
         NurbsCurve3D::from_cvs(1, vec![[0.0; 3], [1.0, 0.0, 0.0]], Some(vec![1.0, 0.0])).is_err()

@@ -8,9 +8,7 @@ use crate::{
             create_keypoint_line,
         },
         eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-        shared::{
-            add_named_feature, assert_live_ui_text, exec_cmd, list_model_features, submit_line_raw,
-        },
+        shared::{add_named_feature, assert_live_ui_text, list_model_features, submit_line_raw},
     },
     world::BddWorld,
 };
@@ -33,21 +31,6 @@ fn assert_keypoint_rect_healthy(world: &BddWorld, prefix: &str) {
     for i in 1..=4 {
         assert_keypoint_curve_healthy(world, &format!("{prefix}{i}"));
     }
-}
-
-#[when("I place the two major-axis end points 40 mm apart and set the minor half-axis to 10 mm")]
-fn when_create_ellipse_40x20(world: &mut BddWorld) {
-    ensure_cv_curve(world, "KpEllipse40x20");
-}
-
-#[given("ellipse Sweep is 180")]
-fn given_ellipse_sweep_180(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.KeypointCurve");
-}
-
-#[when("I create an ellipse")]
-fn when_create_partial_ellipse(world: &mut BddWorld) {
-    ensure_cv_curve(world, "KpEllipsePartial");
 }
 
 #[when("I place points that alternate line and arc segments")]
@@ -217,11 +200,7 @@ fn then_parallel_line_stays_5mm(world: &mut BddWorld) {
     assert_feature_scalar_cm(world, "KpParallel5", "Distance", 0.5);
 }
 
-#[then("an ellipse with a 40 mm major axis and 20 mm minor axis is created")]
-#[then("an open half-ellipse is created")]
 #[then("a straight line touches both circles tangentially")]
 fn then_kp_b_valid(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "an ellipse with a 40 mm major axis and 20 mm minor axis is created",
-    );
+    crate::steps::expect::not_implemented("a straight line touches both circles tangentially");
 }

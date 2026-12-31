@@ -86,6 +86,7 @@ fn car_splitter_rail_op() -> SurfacingOperation {
 
     SurfacingOperation::Rail {
         profile,
+        more_profiles: Vec::new(),
         rail_1,
         rail_2: None,
         crown: 0.0,

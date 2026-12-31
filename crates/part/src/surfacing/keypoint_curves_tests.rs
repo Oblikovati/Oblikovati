@@ -25,6 +25,22 @@ fn keypoint_circle_has_exact_radius_and_curvature() {
 }
 
 #[test]
+fn an_ellipse_is_exact_and_ends_at_its_sweep() {
+    let (center, major, minor) = ([1.0, 2.0, 3.0], [2.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    for (turns, end) in [(1.0, [3.0, 2.0, 3.0]), (0.5, [-1.0, 2.0, 3.0])] {
+        let ellipse = keypoint_ellipse(center, major, minor, turns * TAU).unwrap();
+        assert!(vec3::dist(ellipse.eval(0.0), [3.0, 2.0, 3.0]) < 1e-12);
+        assert!(vec3::dist(ellipse.eval(1.0), end) < 1e-12);
+        for step in 0..=40 {
+            let [x, y, z] = vec3::sub(ellipse.eval(f64::from(step) / 40.0), center);
+            assert!(((x / 2.0).powi(2) + z * z - 1.0).abs() < 1e-12 && y.abs() < 1e-12);
+        }
+    }
+    let refused = keypoint_ellipse(center, major, [0.0; 3], TAU).unwrap_err();
+    assert!(refused.contains("minor half axis"), "{refused}");
+}
+
+#[test]
 fn keypoint_arc_three_point_hits_all_points_and_exact_radius() {
     let radius = 5.0;
     let p0 = [radius, 0.0, 2.0];

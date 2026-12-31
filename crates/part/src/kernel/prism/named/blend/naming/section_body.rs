@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{result_names::require_unique, *};
+use super::{
+    result_names::{require_different_neighbors, require_unique},
+    *,
+};
 use crate::identity::CheckedParent;
 
 pub(super) struct SectionBodyTarget<'a> {
@@ -36,7 +39,7 @@ pub(super) fn empty_blend_data(shape: Shape, body: Vec<u8>) -> BlendNamedData {
     BlendNamedData {
         resolution: None,
         achieved_tolerance: None,
-        live: Vec::new(),
+        live: LiveNames::default(),
         deleted: Vec::new(),
         splits: BTreeMap::new(),
         active_body: body.clone(),
@@ -115,12 +118,7 @@ pub(super) fn bind_section_body(
         .chain(subentities)
         .collect();
     let scope = target.history.evaluation_scope();
-    let bindings = ExactReferenceBindings::from_entries(target.document, scope, entries.clone())?;
-    verify_round_trip(&bindings, target.history, target.document, &entries)?;
-    let live = bindings
-        .encoded_keys(target.history, target.document)?
-        .map(<[u8]>::to_vec)
-        .collect();
+    let (bindings, live) = verified_bindings((target.history, target.document), scope, entries)?;
     let data = build_section_data(target, live);
     Ok(BlendNamedTopology {
         data: std::sync::Arc::new(data),
@@ -128,7 +126,7 @@ pub(super) fn bind_section_body(
     })
 }
 
-fn build_section_data(target: SectionBodyTarget<'_>, live: Vec<Vec<u8>>) -> BlendNamedData {
+fn build_section_data(target: SectionBodyTarget<'_>, live: LiveNames) -> BlendNamedData {
     let mut data = empty_blend_data(target.shape, target.body);
     data.resolution = Some(target.resolution);
     data.achieved_tolerance = target.achieved;
@@ -152,12 +150,18 @@ pub(super) fn incident_names(
         .map(|s| name_incident_entity(ctx, &incidence, &checked, s))
         .collect::<Result<Vec<_>, _>>()?;
     disambiguate_incident_names(ctx, &mut names)?;
-    require_unique(&names)?;
+    sort_different_names(&mut names)?;
     Ok(names)
 }
 
+/// The index of the body needs the names in this order, and equal names are neighbors in it.
+fn sort_different_names(names: &mut [(Vec<u8>, Shape)]) -> Result<(), String> {
+    names.sort_by(|(one, _), (other, _)| one.cmp(other));
+    require_different_neighbors(names)
+}
+
 fn checked_parents(parents: &[(Vec<u8>, Shape)]) -> Result<Vec<CheckedParent<'_>>, String> {
-    parents.iter().map(|(n, _)| CheckedParent::new(n)).collect()
+    CheckedParent::list(parents.iter().map(|(name, _)| name.as_slice()))
 }
 
 fn name_incident_entity(
@@ -173,8 +177,8 @@ fn name_incident_entity(
         ));
     }
     let names: Vec<_> = indices.iter().map(|&idx| &checked[idx]).collect();
-    let key =
-        DerivedReferenceName::from_checked(doc, feat.0, ref_kind, "incidence", &names)?.encode()?;
+    let owner = (doc, feat.0, ref_kind);
+    let key = DerivedReferenceName::encode_checked(owner, "incidence", &names)?;
     Ok((key, shape))
 }
 
@@ -182,14 +186,17 @@ pub(super) fn disambiguate_incident_names(
     ctx: (DocumentGuid, FeatureId, u32),
     names: &mut [(Vec<u8>, Shape)],
 ) -> Result<(), String> {
-    let mut groups: BTreeMap<Vec<u8>, Vec<usize>> = BTreeMap::new();
-    for (idx, (name, _)) in names.iter().enumerate() {
-        groups.entry(name.clone()).or_default().push(idx);
-    }
-    for (base, indices) in groups {
-        if indices.len() > 1 {
-            disambiguate_incident_group(ctx, &base, indices, names)?;
-        }
+    // Equal names are neighbors in this order, and they keep their sequence.
+    let mut order: Vec<usize> = (0..names.len()).collect();
+    order.sort_by(|one, other| names[*one].0.cmp(&names[*other].0));
+    let groups = order.chunk_by(|one, other| names[*one].0 == names[*other].0);
+    let repeated: Vec<Vec<usize>> = groups
+        .filter(|group| group.len() > 1)
+        .map(<[usize]>::to_vec)
+        .collect();
+    for indices in repeated {
+        let base = names[indices[0]].0.clone();
+        disambiguate_incident_group(ctx, &base, indices, names)?;
     }
     Ok(())
 }

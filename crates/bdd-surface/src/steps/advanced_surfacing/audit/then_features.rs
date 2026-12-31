@@ -198,7 +198,6 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     each of its two points is attached to the surface at the position where it was placed|\
     each of the four region edges has Divisions 4 and Snap Distance is 10|\
     each of the six corner settings shows the value it had when the round was accepted|\
-    each part has its own start, end and middle keypoints|\
     each part remembers its own region pin|\
     each passive CV moves by more than 0 mm and by less than 10 mm|\
     each surface is still on the layer it was on before\

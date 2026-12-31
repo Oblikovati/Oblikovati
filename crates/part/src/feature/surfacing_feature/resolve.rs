@@ -341,21 +341,20 @@ fn refresh_primary_inputs(
 }
 
 fn refresh_rail_or_ruled(op: &mut SurfacingOperation, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    match op {
-        SurfacingOperation::Rail {
-            profile,
-            rail_1,
-            rail_2: None,
-            parallel: true,
-            ..
-        } => refresh_ruled_profile(profile, rail_1, ctx),
-        SurfacingOperation::Rail {
-            profile,
-            rail_1,
-            rail_2,
-            ..
-        } => refresh_rail_curves(profile, rail_1, rail_2, ctx),
-        _ => Ok(()),
+    let SurfacingOperation::Rail {
+        profile,
+        more_profiles,
+        rail_1,
+        rail_2,
+        parallel,
+        ..
+    } = op
+    else {
+        return Ok(());
+    };
+    match rail_2 {
+        None if *parallel => refresh_ruled_profile(profile, rail_1, ctx),
+        _ => refresh_rail_curves((profile, more_profiles), (rail_1, rail_2), ctx),
     }
 }
 
