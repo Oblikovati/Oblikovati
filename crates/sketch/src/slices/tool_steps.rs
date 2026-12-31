@@ -100,7 +100,8 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
     match (kind, aimed_share(kind)) {
         (K::Rectangle, _) => side_sizes(base, 1.0),
         (K::CenterRectangle, _) => side_sizes(base, 2.0),
-        (K::Circle | K::Polygon | K::Ellipse, _) => vec![aimed_sizes(base, 1.0)[0]],
+        (K::Circle, _) => vec![aimed_sizes(base, 0.5)[0]],
+        (K::Polygon | K::Ellipse, _) => vec![aimed_sizes(base, 1.0)[0]],
         (K::Line, _) => aimed_sizes(base, 1.0).into(),
         (_, Some(share)) => match &points[2..] {
             [] => aimed_sizes(base, share).into(),

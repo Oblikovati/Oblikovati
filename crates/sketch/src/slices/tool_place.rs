@@ -93,7 +93,10 @@ impl Drawing<'_> {
             K::MidpointLine => SketchPlacementRecipe::midpoint_line(self.at(0)?, self.at(1)?),
             K::Circle => {
                 let center = self.at(0)?;
-                SketchPlacementRecipe::circle(center, self.radius(center, 1)?)
+                // The typed size of a circle is its diameter (#4430).
+                let radius = self.primary.map(|diameter| Ok(0.5 * diameter));
+                let radius = radius.unwrap_or_else(|| self.radius(center, 1))?;
+                SketchPlacementRecipe::circle(center, radius)
             }
             K::Ellipse => return self.ellipse(),
             K::Polygon => return self.polygon(),

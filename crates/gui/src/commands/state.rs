@@ -23,6 +23,8 @@ pub struct GuiCommandState {
     pub keymap: Option<std::sync::Arc<oblikovati_command_core::Keymap>>,
     /// Pointer coordinates in the current document’s displayed length unit.
     pub viewport_coordinates: Option<[f64; 2]>,
+    /// The sizes at the pointer that the active drawing tool gives to the status line.
+    pub sketch_sizes: Option<String>,
     /// Camera magnification as a percentage of the default camera scale.
     pub viewport_zoom_percent: Option<u64>,
     pub document_units: Option<oblikovati_api::wire::DocumentUnitsInfo>,

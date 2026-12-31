@@ -61,7 +61,7 @@ fn makes_center_points(world: &BddWorld) -> bool {
 ///
 /// # Example
 /// `point_tool::set_format(world, true)`
-pub(super) fn set_format(world: &mut BddWorld, on: bool) {
+pub(in crate::steps::sketch) fn set_format(world: &mut BddWorld, on: bool) {
     if makes_center_points(world) != on {
         let at = shown_format_button(world).center();
         let at = at.expect("bounds of the control");

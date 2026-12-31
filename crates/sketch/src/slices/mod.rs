@@ -56,6 +56,9 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod split_places;
+mod status_sizes;
+#[cfg(test)]
+mod status_sizes_tests;
 #[cfg(test)]
 pub(crate) mod test_pattern_support;
 mod text_markup;

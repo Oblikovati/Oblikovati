@@ -285,7 +285,7 @@ fn normalize_size_binding(
     binding: SketchPlacementBinding,
 ) -> SketchPlacementBinding {
     match (kind, binding) {
-        (SketchToolKind::Circle | SketchToolKind::Polygon, SketchPlacementBinding::Diameter(c)) => {
+        (SketchToolKind::Polygon, SketchPlacementBinding::Diameter(c)) => {
             SketchPlacementBinding::Radius(c)
         }
         (_, other) => other,

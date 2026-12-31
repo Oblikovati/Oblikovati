@@ -465,8 +465,11 @@ fn a_parameter_name_is_a_valid_size() {
         bench.sheet.evaluate_expression("width").unwrap().dimension,
         Dimension::Length
     );
-    let radius = values(&["0,0"], &[], &[("primary", "width * 2")]);
-    let circle = bench.run(K::Circle, &radius).unwrap()[0];
+    let diameter = values(&["0,0"], &[], &[("primary", "width * 2")]);
+    let circle = bench.run(K::Circle, &diameter).unwrap()[0];
     let radius = bench.sketch.circle(SketchEntityId(circle)).unwrap().radius;
-    assert!((radius - 5.0).abs() < EXACT);
+    assert!(
+        (radius - 2.5).abs() < EXACT,
+        "half of the diameter: {radius}"
+    );
 }
