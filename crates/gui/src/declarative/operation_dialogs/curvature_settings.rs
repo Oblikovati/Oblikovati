@@ -33,6 +33,7 @@ pub enum GuiCurvatureChange {
 #[derive(Default)]
 pub(crate) struct CurvatureSettingsUi {
     staged: Option<CurvatureCombLook>,
+    veil: crate::widget_abi::ModalVeil,
 }
 
 impl CurvatureSettingsUi {
@@ -42,10 +43,21 @@ impl CurvatureSettingsUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(applied) = state.curvature_settings else {
-            self.staged = None;
-            return;
-        };
+        // The user compares the combs with their curve while a slider moves, thus the sketch must
+        // keep its own colors behind the window (#4430).
+        self.veil.lift(ui, state.curvature_settings.is_some());
+        match state.curvature_settings {
+            Some(applied) => self.draw_window(ui, applied, actions),
+            None => self.staged = None,
+        }
+    }
+
+    fn draw_window(
+        &mut self,
+        ui: &Ui,
+        applied: CurvatureCombLook,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if self.staged.is_none() {
             ui.open_popup(TITLE);
         }
