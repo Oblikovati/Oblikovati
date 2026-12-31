@@ -169,7 +169,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
 
 #[when(regex = "^(?:\
     I path-array the bead along both curves|\
-    I pick the shared blend point|\
     I pick the shared edge for Stitch and Seam and build with stitches enabled|\
     I pick the whole body and the plane surface and intersect them|\
     I pick the whole body, place a region pin and choose Divide|\

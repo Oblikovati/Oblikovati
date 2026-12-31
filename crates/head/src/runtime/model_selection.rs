@@ -226,7 +226,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let Some(placed) = self.take_click_for_open_tool(pixel) {
+        if let Some(placed) = self.take_click_for_open_tool(pixel, mode) {
             return placed;
         }
         self.close_select_other();

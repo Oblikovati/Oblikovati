@@ -6,8 +6,7 @@ use crate::{
         assertions::assert_feature_healthy,
         eval::blackbox::rebuild_live_document,
         shared::{
-            add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd,
-            list_model_features, submit_line_raw,
+            add_named_feature, assert_min_features, create_cv_curve, exec_cmd, list_model_features,
         },
     },
     world::BddWorld,
@@ -37,10 +36,7 @@ fn feature_id_by_name(world: &BddWorld, name: &str) -> u64 {
 }
 
 #[given("a degree 3 blend curve")]
-#[given("a blend curve with G3 ends at degree 7")]
 #[given("a blend curve attached to another curve at G1 is present")]
-#[given("a blend point attached to a curve")]
-#[given("an active blend point")]
 fn given_blend_curve_present(world: &mut BddWorld) {
     create_cv_curve(world, "BlendExtA", &BLEND_EXT_A);
     create_cv_curve(world, "BlendExtB", &BLEND_EXT_B);
@@ -65,8 +61,6 @@ fn given_blend_curve_present(world: &mut BddWorld) {
 }
 
 #[then("the curve changes shape through that point while the attachment stays G1")]
-#[then("the point stays on the curve")]
-#[then("the tangent length stays at 0.01 mm and direction is unchanged")]
 fn then_blend_curve_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
         "the curve changes shape through that point while the attachment stays G1",
@@ -77,11 +71,6 @@ fn then_blend_curve_valid(_world: &mut BddWorld) {
 fn then_blend_curve_rebuilt_deg5(world: &mut BddWorld) {
     assert_feature_healthy(world, "BlendDeg5");
     assert_min_features(world, 4);
-}
-
-#[then("the change is refused")]
-fn then_change_refused(world: &mut BddWorld) {
-    assert_live_ui_text(world, "refused");
 }
 
 #[when("I set its degree to 5")]
@@ -100,22 +89,7 @@ fn when_set_blend_degree_5(world: &mut BddWorld) {
     );
 }
 
-#[when("I set degree 3")]
-fn when_set_degree_3(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "BLENDDEGREE 3");
-}
-
 #[when("I drag the tangent-direction handle of its middle blend point")]
 fn when_drag_middle_tangent_handle(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when("I drag its position handle")]
-fn when_drag_position_handle(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when("I drag its tangent length handle past zero")]
-fn when_drag_tangent_length_past_zero(world: &mut BddWorld) {
     rebuild_live_document(world);
 }

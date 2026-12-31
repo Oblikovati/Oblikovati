@@ -11,7 +11,9 @@ use crate::{
             },
             domain_checks::create_keypoint_line,
             eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-            geometry_probe::{edit_arguments, feature_id},
+            geometry_probe::{
+                SAME_POINT_CM, edge_samples, edit_arguments, feature_id, gaps, largest, points,
+            },
             shared::{
                 add_named_feature, click_ui_widget, create_cv_curve, ensure_part_doc, exec_cmd,
                 list_model_features, start_named_tool,
@@ -32,6 +34,15 @@ const PLANAR_A: [[f64; 3]; 4] = [
     [6.0, 0.0, 0.0],
 ];
 const PLANAR_B: [[f64; 3]; 2] = [[12.0, 0.0, 0.0], [18.0, 3.0, 0.0]];
+
+/// Key of the note with the shape of the locked curve.
+const LOCKED_SHAPE: &str = "locked-shape";
+const BENT: [[f64; 3]; 4] = [
+    [0.0, 0.0, 0.0],
+    [4.0, 3.0, 1.0],
+    [8.0, -1.0, 3.0],
+    [12.0, 2.0, 2.0],
+];
 
 fn create_planar_blend_curve(world: &mut BddWorld, name: &str) -> u64 {
     create_cv_curve(world, "BlendPlanarA", &PLANAR_A);
@@ -123,10 +134,13 @@ fn given_blend_curve_and_cplane(world: &mut BddWorld) {
 #[given("a planar-locked blend curve")]
 fn given_planar_locked_blend_curve(world: &mut BddWorld) {
     ensure_part_doc(world);
-    let _ = create_planar_blend_curve(world, "BlendPlanar1");
+    // No plane has all these points, thus the lock changes the shape.
+    let curve = json!({ "points": BENT, "degree": 3 });
+    add_named_feature(world, "editPointCurve", curve, "BlendPlanar1");
     planarize_blend_curve(world);
-    let corners = body_box(world, "BlendPlanarLocked").concat();
-    remember(world, "locked-box", &corners);
+    assert_blend_curve_flat(world);
+    let shape = edge_samples(world, "BlendPlanarLocked", 0, 21).concat();
+    remember(world, LOCKED_SHAPE, &shape);
 }
 
 #[when("I planarize the blend curve to the plane")]
@@ -165,9 +179,20 @@ fn then_blend_points_lie_on_plane(world: &mut BddWorld) {
 
 #[then("the lock is removed and the shape is unchanged")]
 fn then_planar_lock_removed(world: &mut BddWorld) {
-    let corners = body_box(world, "BlendPlanar1").concat();
-    assert_eq!(corners, recall(world, "locked-box"), "corners of the curve");
     expect::browser_rows(world, &["BlendPlanarLocked"], false);
+    let free = edge_samples(world, "BlendPlanar1", 0, 21);
+    let locked = points(Some(recall(world, LOCKED_SHAPE)));
+    let gap = largest(&gaps(&free, &locked));
+    assert!(gap <= SAME_POINT_CM, "the shape changed by {gap} cm");
+    // A point can go out of the plane again.
+    let mut moved = BENT;
+    moved[1][2] = 5.0;
+    edit_arguments(world, "BlendPlanar1", &json!({ "points": moved }));
+    let [_, high] = body_box(world, "BlendPlanar1");
+    assert!(
+        high[2] > 4.9,
+        "expected the point at z = 5 cm, got {high:?}"
+    );
 }
 
 #[then(

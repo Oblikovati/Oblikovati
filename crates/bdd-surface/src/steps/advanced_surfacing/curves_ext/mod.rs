@@ -3,6 +3,7 @@
 
 mod attach_joints;
 mod blend_curve_bases;
+mod blend_curve_handles;
 mod blend_curve_points;
 mod blend_curves;
 mod blend_curves_b;

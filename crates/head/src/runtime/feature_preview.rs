@@ -61,7 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.offer_workspace_preview();
-        self.refresh_distance_handles();
+        self.refresh_handles();
         self.offer_edge_chain();
         self.refresh_badges();
         self.refresh_locators();

@@ -317,7 +317,6 @@ fn given_audit_group_29(_world: &mut BddWorld, step: &Step) {
     three small bead surfaces are picked|\
     two adjacent surfaces whose combined outline has four sides|\
     two blend curves sharing a point, curve A with G2 and curve B with G1 at that point|\
-    two blend curves that share one blend point|\
     two blend curves through the same points, one set to Relaxed and one set to Tight|\
     two blend curves, one set to Chord and one set to Uniform knot spacing|\
     two crossing surfaces intersected with Create Curves on Surface set to On First Surface|\

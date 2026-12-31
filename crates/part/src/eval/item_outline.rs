@@ -21,9 +21,11 @@ type ResolvedSketchFrame<'a> = (
     &'a crate::document_sketch::PlacedSketch,
 );
 
-/// An item that the definition of a feature stores, such as a plane.
+/// An item that the definition of a feature stores: a point of a curve, or a plane.
 fn stored_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
-    Ok(part.stored_plane_outline(item))
+    let point = part.blend_point_place(item)?;
+    let point = point.map(|at| vec![[at, at]]);
+    Ok(point.or_else(|| part.stored_plane_outline(item)))
 }
 
 impl EvaluatedPart {

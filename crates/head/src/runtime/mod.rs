@@ -19,6 +19,8 @@ mod assembly_panels_helpers;
 mod assembly_simplify;
 mod auto_dimension;
 mod bill_window;
+mod blend_curve_tools;
+mod blend_drags;
 mod blend_points;
 mod builtin_commands;
 mod client_graphics;

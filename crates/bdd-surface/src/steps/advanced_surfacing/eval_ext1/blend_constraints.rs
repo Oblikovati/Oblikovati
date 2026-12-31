@@ -4,9 +4,7 @@
 use crate::steps::advanced_surfacing::{
     assertions::assert_feature_healthy,
     audit::{
-        blend_points::{
-            BLEND, CURVE_A, CURVE_B, TARGET, add_attached_blend, add_curves_with_shared_point,
-        },
+        blend_points::{BLEND, CURVE_A, CURVE_B, TARGET, add_attached_blend},
         notes::{recall, remember},
     },
     domain_checks::create_keypoint_line,
@@ -29,6 +27,10 @@ use serde_json::json;
 /// Key of the note with the curve of a free point before a change of its options.
 const FREE_CURVE: &str = "free-point-curve";
 const SHAPE: &str = "blend-shape";
+/// The notes with the shapes of two curves that share a point.
+const SHAPES: [(&str, &str); 2] = [("shape-of-a", CURVE_A), ("shape-of-b", CURVE_B)];
+/// The place in cm of the shared point.
+pub(crate) const SHARED: Point3 = [10.0, 0.0, 0.0];
 const INTERIOR: &str = "InteriorPointCurve";
 /// Places in cm that the curve with interior points goes through.
 const THROUGH: [Point3; 4] = [
@@ -129,7 +131,7 @@ fn when_set_to_g2(world: &mut BddWorld) {
 
 #[then("the request is refused and the point stays G1")]
 fn then_refused_stays_g1(world: &mut BddWorld) {
-    expect::red_text(world, "G2");
+    expect::text_shown(world, &["at most G1 at a straight curve"]);
     let change = change_of_shape(world, BLEND);
     assert!(change < SAME_CM, "the curve changed by {change} cm");
 }
@@ -166,10 +168,18 @@ fn then_control_is_greyed(world: &mut BddWorld) {
     expect::widget_enabled(world, &["Curvature Type"], false);
 }
 
+const BENT_TARGET: [Point3; 4] = [
+    [0.0, 0.0, 0.0],
+    [2.0, 1.0, 0.0],
+    [4.0, 1.0, 0.0],
+    [6.0, 0.0, 0.0],
+];
+
 #[given("a blend point attached to an edge")]
 #[given("a blend point attached G2 to a curve")]
 fn given_blend_point_attached_g2(world: &mut BddWorld) {
-    create_keypoint_line(world, TARGET, [0.0; 3], [6.0, 0.0, 0.0]);
+    // A straight curve has no curvature for G2.
+    create_cv_curve(world, TARGET, &BENT_TARGET);
     create_keypoint_line(world, CURVE_B, [12.0, 3.0, 0.0], [18.0, 6.0, 0.0]);
     let curve = |name| json!({ "featureId": feature_id(world, name) });
     let args = json!({
@@ -195,7 +205,7 @@ fn first_point_moved(world: &BddWorld) -> f64 {
 
 #[then("moving the edge no longer moves the blend point")]
 fn then_moving_edge_does_not_move_point(world: &mut BddWorld) {
-    let moved = json!({ "points": [[0.0, 5.0, 2.0], [6.0, 5.0, 2.0]] });
+    let moved = json!({ "points": BENT_TARGET.map(|[x, y, _]| [x, y + 5.0, 2.0]) });
     edit_arguments(world, TARGET, &moved);
     let gap = first_point_moved(world);
     assert!(gap < SAME_CM, "the blend point moved by {gap} cm");
@@ -303,27 +313,44 @@ fn then_request_refused(world: &mut BddWorld) {
 
 #[given("two blend curves share a dependent blend point")]
 #[given("two blend curves sharing a point where curve A is master")]
+#[given("two blend curves that share one blend point")]
 fn given_two_blend_curves_sharing_point(world: &mut BddWorld) {
-    add_curves_with_shared_point(world);
-    keep_shape(world, CURVE_A);
+    add_blends_with_shared_point(world);
+    for (note, name) in SHAPES {
+        let shape = edge_samples(world, name, 0, 21).concat();
+        remember(world, note, &shape);
+    }
+}
+
+/// The start of curve B follows the end of curve A, thus A is the master.
+fn add_blends_with_shared_point(world: &mut BddWorld) {
+    let own = json!({ "points": [[0.0, 0.0, 0.0], [5.0, 3.0, 0.0], SHARED], "degree": 3 });
+    add_named_feature(world, "editPointCurve", own, CURVE_A);
+    let snap = json!({
+        "target": { "featureId": feature_id(world, CURVE_A) }, "at": "end", "continuity": "g0"
+    });
+    let follows = json!({
+        "points": [[11.0, 1.0, 0.0], [14.0, 2.0, 0.0], [18.0, 0.0, 1.0]],
+        "degree": 3,
+        "startSnap": snap
+    });
+    add_named_feature(world, "editPointCurve", follows, CURVE_B);
 }
 
 /// Pick the shared point with the tool, and choose the curve whose point becomes the master.
 #[when("I make the dependent point the master")]
 #[when("I make curve B master at that point")]
 fn when_make_b_master(world: &mut BddWorld) {
-    let shared = edge_samples(world, CURVE_B, 0, 2)[0];
-    pick_place_with(world, "Blend Pt Make Master", shared);
+    pick_place_with(world, "Blend Pt Make Master", SHARED);
+    expect::status(world, &["follows now"]);
 }
 
-/// A move of the end of curve A moves the start of curve B.
-fn assert_curve_a_drives(world: &BddWorld) {
+/// A move of the start of curve B moves the end of curve A.
+fn assert_curve_b_drives(world: &BddWorld) {
     let to = [10.0, 2.0, 1.0];
-    let points = json!({
-        "points": [[0.0, 0.0, 0.0], [3.0, 1.0, 0.0], [6.0, 1.0, 0.0], to]
-    });
-    edit_arguments(world, CURVE_A, &points);
-    let follows = edge_samples(world, CURVE_B, 0, 2)[0];
+    let points = json!({ "points": [to, [14.0, 2.0, 0.0], [18.0, 0.0, 1.0]] });
+    edit_arguments(world, CURVE_B, &points);
+    let follows = edge_samples(world, CURVE_A, 0, 2)[1];
     let gap = distance(follows, to);
     assert!(
         gap < SAME_CM,
@@ -333,28 +360,32 @@ fn assert_curve_a_drives(world: &BddWorld) {
 
 #[then("editing that point now drives the other curve's point")]
 fn then_editing_drives_other_curve(world: &mut BddWorld) {
-    assert_curve_a_drives(world);
+    assert_curve_b_drives(world);
 }
 
-/// The Given makes the point of one curve follow the other one, and the tool turns this around.
 #[then("both curves are geometrically unchanged and B now drives the point")]
 fn then_curves_unchanged_b_drives(world: &mut BddWorld) {
-    let change = change_of_shape(world, CURVE_A);
-    assert!(change < SAME_CM, "curve A changed by {change} cm");
-    assert_curve_a_drives(world);
+    for (note, name) in SHAPES {
+        let now = edge_samples(world, name, 0, 21).concat();
+        let before = recall(world, note);
+        let changes = before.iter().zip(&now).map(|(a, b)| (a - b).abs());
+        let change = changes.fold(0.0, f64::max);
+        assert!(change < SAME_CM, "{name} changed by {change} cm");
+    }
+    assert_curve_b_drives(world);
 }
 
 const FREEFORM_BLEND_A: [[f64; 3]; 4] = [
     [0.0, 0.0, 0.0],
-    [2.0, 0.0, 0.0],
-    [4.0, 0.0, 0.0],
+    [2.0, 1.0, 0.0],
+    [4.0, 1.0, 0.0],
     [6.0, 0.0, 0.0],
 ];
 const FREEFORM_BLEND_B: [[f64; 3]; 4] = [
     [12.0, 0.0, 0.0],
     [14.0, 1.0, 0.0],
-    [16.0, 2.0, 0.0],
-    [18.0, 3.0, 0.0],
+    [16.0, 1.0, 0.0],
+    [18.0, 0.0, 0.0],
 ];
 
 #[given("two separated curves are present")]
