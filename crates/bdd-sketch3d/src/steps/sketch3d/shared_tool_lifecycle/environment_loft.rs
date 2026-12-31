@@ -13,8 +13,12 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::{
+    json::JsonValue,
     types::SKETCH3_D_ENTITY_SPLINE,
-    wire::{AddSketch3DEntityArgs, Sketch3DArgs},
+    wire::{
+        AddFeatureArgs, AddSketch3DEntityArgs, Profile3DInfo, Sketch3DArgs,
+        featureargs::{KIND_LOFT, Loft, LoftSection},
+    },
 };
 
 fn add_interp_spline(world: &BddWorld, sid: i64, pts: [[f64; 3]; 3]) {
@@ -39,17 +43,46 @@ fn given_loft_five_sections(world: &mut BddWorld) {
         .into_iter()
         .find(|it| it.name == "3D Sketch1")
         .expect("3D Sketch1 of the fixture");
-    let loops = sketch3d_entities(world, sketch.index).len();
-    assert!(
-        loops >= 5,
-        "3D Sketch1: expected five section loops, got {loops} curves"
-    );
-    // The contract has no field for a loop of a 3D sketch: LoftSection names a profile of a 2D
-    // sketch, a point, a face, or an edge (#4430).
-    panic!(
-        "solid loft: LoftSection cannot name a loop of the 3D sketch {:?}",
-        sketch.name
-    );
+    let client = world.client().expect("wire client");
+    let args = Sketch3DArgs {
+        sketch_index: sketch.index,
+    };
+    let loops = client
+        .sketch3_d()
+        .profiles(&args)
+        .expect("sketch3d.profiles");
+    let loops = loops.profiles.unwrap_or_default();
+    assert_eq!(loops.len(), 5, "3D Sketch1: expected five section loops");
+    let section = |found: &Profile3DInfo| LoftSection {
+        sketch3_d_index: Some(Box::new(sketch.index)),
+        profile_index: found.index,
+        ..Default::default()
+    };
+    let loft = Loft {
+        sections: Some(loops.iter().map(section).collect()),
+        ..Default::default()
+    };
+    add_solid_loft(world, &loft);
+}
+
+/// The loft is a second body: the fixture has one already.
+fn add_solid_loft(world: &mut BddWorld, loft: &Loft) {
+    let client = world.client().expect("wire client");
+    let before = lofted_bodies(world);
+    let args = serde_json::to_string(loft).expect("loft arguments");
+    let request = AddFeatureArgs {
+        kind: KIND_LOFT.into(),
+        args: JsonValue::parse(&args).expect("loft arguments"),
+    };
+    let added = client.features().add(&request);
+    added.expect("features.add(loft)");
+    assert_eq!(lofted_bodies(world), before + 1, "bodies after the loft");
+}
+
+/// The visible bodies of the part, by the wire.
+fn lofted_bodies(world: &BddWorld) -> usize {
+    let bodies = crate::steps::sketch3d::constraint_ops::bodies_list(world);
+    bodies.iter().filter(|body| body.visible).count()
 }
 
 #[given("the browser shows the sketch both independently and beneath the loft")]
@@ -84,12 +117,19 @@ fn then_section_outlines_visible(world: &mut BddWorld) {
 }
 
 #[then("the part returns to the modeling environment with the lofted model visible")]
-#[then("the modeling environment and the developed solid are displayed again")]
 fn then_returns_to_modeling_env(world: &mut BddWorld) {
     assert!(
         !any_sketch3d_editing(world),
         "expected active 3D sketch editing ended"
     );
+    // The solid of the fixture and the loft.
+    assert_eq!(lofted_bodies(world), 2, "visible bodies");
+}
+
+#[then("the modeling environment and the developed solid are displayed again")]
+fn then_developed_solid_displayed_again(world: &mut BddWorld) {
+    then_returns_to_modeling_env(world);
+    super::loft_look::is_shown(world, true);
 }
 
 #[given(
@@ -131,6 +171,7 @@ fn given_longitudinal_splines_verified(world: &mut BddWorld) {
 #[given("the lofted solid is visible in the modeling environment")]
 fn given_lofted_solid_visible(world: &mut BddWorld) {
     assert!(!any_sketch3d_editing(world));
+    super::loft_look::remember(world);
 }
 
 #[when("the user opens 3D Sketch2 for editing from its browser entry")]
@@ -158,4 +199,5 @@ fn then_developed_solid_hidden_in_edit(world: &mut BddWorld) {
         .get(&Sketch3DArgs { sketch_index: sid })
         .expect("sketch3d.get");
     assert!(info.editing, "expected active 3D sketch edit view");
+    super::loft_look::is_shown(world, false);
 }

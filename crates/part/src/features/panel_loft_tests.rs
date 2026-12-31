@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A Loft through closed profiles that are not two circles (#4425).
+#[path = "panel_loft_loop_tests.rs"]
+mod loops;
+
 use super::PartFeatureKind as Kind;
 use super::test_args_fixture::{Fixture, ON, chosen, fixture, selected};
 use crate::feature::part::PartFeatureDefinition as Definition;
