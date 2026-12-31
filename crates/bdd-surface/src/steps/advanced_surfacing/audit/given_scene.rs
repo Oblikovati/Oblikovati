@@ -23,7 +23,6 @@ use cucumber::{gherkin::Step, given};
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
     a group whose children are \"k1\" then \"k2\"|\
     a half subdivision body on a layer with symmetry on|\
-    a keypoint arc of radius 10 mm with a sweep of 120 degrees|\
     a keypoint arc of radius 15 mm with a sweep of 200 degrees|\
     a keypoint circle of radius 10 mm|\
     a keypoint line from 0 0 0 to 20 0 0|\

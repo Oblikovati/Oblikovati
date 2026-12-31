@@ -28,7 +28,6 @@ use cucumber::{gherkin::Step, when};
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
     I apply the group to a surface|\
-    I break it at its middle keypoint|\
     I build a ball corner from the three fillets and the primary surface|\
     I build an accelerated surface from the curve-on-surface without changing an option|\
     I change Blend Control to Form Factor, set Form Factor 1\\.5 and change Blend Control back to Shape|\
