@@ -70,6 +70,8 @@ pub(crate) trait AccessibleControls {
     fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
     /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
     fn tell_field(&self, name: &str, value: &str);
+    /// Tell the number of the slider that was drawn last; example: `ui.tell_slider("Tension", "50")`.
+    fn tell_slider(&self, name: &str, value: &str);
 }
 
 impl AccessibleControls for Ui {
@@ -268,6 +270,10 @@ impl AccessibleControls for Ui {
 
     fn tell_field(&self, name: &str, value: &str) {
         record_input(self, name, value, true);
+    }
+
+    fn tell_slider(&self, name: &str, value: &str) {
+        record_last_value(self, Role::Slider, name, value, true);
     }
 }
 

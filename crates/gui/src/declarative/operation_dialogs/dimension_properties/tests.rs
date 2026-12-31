@@ -92,6 +92,28 @@ fn a_fit_starts_with_a_hole_and_one_class_replaces_the_other() {
     assert_eq!(texts(&draft), ["29.993 mm", "29.980 mm"]);
 }
 
+/// Dimension-settings-08 and -10 with a decimal comma.
+#[test]
+fn a_decimal_comma_is_in_each_size_and_the_document_gets_the_same_numbers() {
+    let mut shown = shown(12.0);
+    shown.decimal_comma = true;
+    shown.tolerance = Tolerance {
+        type_: TOLERANCE_DEVIATION,
+        upper: 1.0,
+        lower: -2.0,
+        ..Tolerance::default()
+    };
+    shown.settings.linear_standard_tolerance = "3=0.5 mm".into();
+    let mut draft = DimensionDraft::of(&shown);
+    assert_eq!(draft.value_text(&shown), "12,000 mm");
+    assert_eq!(texts(&draft), ["1,000 mm", "2,000 mm"]);
+    draft.upper.text = "1,25".into();
+    assert_eq!(draft.change(&shown).unwrap().tolerance.upper, 1.25);
+    let document = DocumentDraft::shown_in(&shown);
+    assert_eq!(document.linear.rows[0].tolerance, "0,5 mm");
+    assert_eq!(document.change().linear_standard_tolerance, "0.123=0.5 mm");
+}
+
 /// The middle of the zone needs more decimals than the document has.
 #[test]
 fn the_value_follows_the_applied_evaluated_size() {

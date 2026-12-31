@@ -23,7 +23,7 @@ pub(crate) use chooser::{
 };
 pub(super) use framing::{
     from_view, look_above_menu, look_at_area, look_at_curves, look_at_scale, look_at_sketch,
-    look_beside_menu, look_closer, to_view,
+    look_beside_menu, look_closer, look_far_above_menu, to_view,
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
@@ -34,8 +34,9 @@ pub(super) use ink::{
     point_is_cross, target_has_selection_color, target_is_green,
 };
 pub(super) use seed::{
-    seed_circle, seed_crossed_rectangle, seed_dimensioned_arc, seed_dimensioned_arc_at,
-    seed_level_ellipse, seed_parallel_rectangle, seed_rectangle, seed_separate_line,
+    DRAWN_TOP, dimension_top_side, draw_rectangle, seed_circle, seed_crossed_rectangle,
+    seed_dimensioned_arc, seed_dimensioned_arc_at, seed_level_ellipse, seed_rectangle,
+    seed_separate_line,
 };
 pub(super) use shapes::Side;
 pub(super) use tint::{has_selection_tint, note_background};

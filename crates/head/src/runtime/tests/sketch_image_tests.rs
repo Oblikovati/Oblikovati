@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The user selects a picture, places it, and changes it in the window (#4430).
 
-use super::sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch};
+use crate::runtime::tests::sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch};
 use oblikovati_gui::{
     GuiBrowserImage, GuiImageTurn, GuiShellAction, GuiSketchImageAction as Ask,
     GuiSketchImageWindow,

@@ -20,6 +20,8 @@ pub struct GuiDimensionProperties {
     pub tolerance: Tolerance,
     pub evaluated: ModelValueType,
     pub settings: ParameterSettingsInfo,
+    /// The user reads and types a decimal comma.
+    pub decimal_comma: bool,
     /// Why the document did not take the last change.
     pub refusal: Option<String>,
 }
@@ -71,7 +73,14 @@ impl GuiDimensionProperties {
         } else {
             &number
         };
-        format!("{number} {}", self.unit)
+        self.localized(format!("{number} {}", self.unit))
+    }
+
+    fn localized(&self, text: String) -> String {
+        if self.decimal_comma {
+            return crate::with_decimal_comma(&text);
+        }
+        text
     }
 
     /// A size that needs more decimals gets them, for example the middle of a tolerance zone.
@@ -81,7 +90,7 @@ impl GuiDimensionProperties {
         let long = format!("{value:.MOST_DECIMALS$}");
         let long = long.trim_end_matches('0').trim_end_matches('.');
         if self.is_angle || long.len() > short.len() {
-            return format!("{long} {}", self.unit);
+            return self.localized(format!("{long} {}", self.unit));
         }
         self.text(value, decimals)
     }

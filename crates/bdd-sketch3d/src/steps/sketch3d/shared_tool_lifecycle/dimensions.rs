@@ -6,8 +6,8 @@ use super::state::{
     BLANK_PART_FIXTURE, add_length_dim, assert_menu_absent, assert_menu_has, open_fixture,
     setup_two_segments, start_3d_sketch, toggle_constraints_key,
 };
-use crate::steps::expect;
 use crate::steps::sketch::equation_planar;
+use crate::steps::sketch::pick::{Target, planar};
 use crate::steps::sketch3d::assertions::{
     assert_any_glyph_selected, assert_no_glyph_selected, assert_sketch3d_constraints,
     assert_sketch3d_dimensions, assert_sketch3d_entities,
@@ -59,6 +59,9 @@ fn given_axis_and_dim_visible(world: &mut BddWorld) {
 #[given("the user is editing that sketch with no sketch command active and no selection")]
 #[given("no sketch item is selected")]
 fn given_editing_3d_no_cmd(world: &mut BddWorld) {
+    if world.sketch.active_sketch_index.is_some() && !world.is_sketch3d() {
+        return planar::clear_selection(world);
+    }
     let sid = crate::steps::sketch3d::shared_live::ensure_active_sketch3d(world, None);
     let info = world
         .client()
@@ -93,7 +96,9 @@ fn when_right_click_dim_line(world: &mut BddWorld) {
 )]
 fn then_dim_annotation_selected(world: &mut BddWorld) {
     length_is_selected(world);
-    assert_sketch3d_dimensions(world, 1);
+    if world.is_sketch3d() {
+        assert_sketch3d_dimensions(world, 1);
+    }
 }
 
 #[then("the constraint glyph appears red and its associated line appears blue")]
@@ -147,7 +152,7 @@ fn length_is_plain(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return aim::has_selection_color(world, Aim::Length, false);
     }
-    then_sketch_geometry_and_dims_present(world);
+    planar::dimension_is_plain(world);
 }
 
 #[then("the other segment remains in its unselected color")]
@@ -161,12 +166,15 @@ fn geometry_remains(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return assert_sketch3d_entities(world, 2);
     }
-    then_sketch_geometry_and_dims_present(world);
+    planar::geometry_is_unchanged(world);
 }
 
 #[then("the geometry and dimension remain in place")]
 #[then("the connected geometry and linear dimension remain in place")]
 fn then_sketch_geometry_and_dims_present(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return planar::geometry_and_dimension_remain(world);
+    }
     assert_sketch3d_entities(world, 2);
     assert_sketch3d_dimensions(world, 1);
 }
@@ -186,7 +194,7 @@ fn length_is_selected(world: &mut BddWorld) {
         let clicked = aim::clicked_length(world);
         return aim::is_selected(world, clicked);
     }
-    expect::selected(world, 1);
+    planar::dimension_is_selected(world);
 }
 
 #[then("the context list offers Dimension Properties")]
@@ -245,12 +253,15 @@ fn then_context_construction_and_show(world: &mut BddWorld) {
     regex = r"^the user clicks the (dimension line|left extension line) of the length dimension$"
 )]
 fn when_click_dim_component(world: &mut BddWorld, comp: String) {
-    let aim = if comp == "left extension line" {
-        Aim::LengthExtension
+    let (spatial, flat) = if comp == "left extension line" {
+        (Aim::LengthExtension, Target::DimensionExtension)
     } else {
-        Aim::LengthLine
+        (Aim::LengthLine, Target::DimensionLine)
     };
-    aim::click(world, aim);
+    if world.is_sketch3d() {
+        return aim::click(world, spatial);
+    }
+    planar::click_part(world, flat);
 }
 
 #[when("the user presses Escape and clicks empty viewport space")]

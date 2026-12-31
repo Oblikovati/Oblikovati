@@ -30,29 +30,43 @@ pub(crate) fn frequency_list(
 
 /// The frequency that a person chose in an open prompt; it counts only when the answer is OK.
 #[derive(Default)]
-pub(crate) struct WaitingFrequency(PromptFrequency);
+pub(crate) struct WaitingFrequency {
+    chosen: PromptFrequency,
+    /// The list is open now, or was open in the frame before.
+    list_open: [bool; 2],
+}
 
 impl WaitingFrequency {
     /// Start with the frequency in use when the prompt opens.
     ///
     /// Example: `WaitingFrequency::of(state, ApplicationPrompt::SuppressComponent)`.
     pub(crate) fn of(state: &GuiCommandState, prompt: ApplicationPrompt) -> Self {
-        Self(state.prompts.frequency(prompt))
+        Self {
+            chosen: state.prompts.frequency(prompt),
+            list_open: [false; 2],
+        }
     }
 
     /// Draw the list of the choices; a choice changes only this value.
     pub(crate) fn draw(&mut self, ui: &Ui, prompt: ApplicationPrompt) {
-        let shown = self.0.label();
+        let shown = self.chosen.label();
+        self.list_open = [false, self.list_open[0]];
         let list = ui.drop_list(format!("##waiting-{prompt:?}"), shown);
         let Some(_list) = list.name(shown).open() else {
             return;
         };
+        self.list_open[0] = true;
         for frequency in PromptFrequency::ALL {
             let row = ui.choice_row_config(frequency.label());
-            if row.selected(frequency == self.0).build() {
-                self.0 = frequency;
+            if row.selected(frequency == self.chosen).build() {
+                self.chosen = frequency;
             }
         }
+    }
+
+    /// Escape closes the prompt. While the list is open, Escape closes only the list.
+    pub(crate) fn escapes_prompt(&self, ui: &Ui) -> bool {
+        self.list_open == [false; 2] && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
     }
 
     /// The change to keep after OK; `None` when the frequency is the one in use.
@@ -61,7 +75,7 @@ impl WaitingFrequency {
         state: &GuiCommandState,
         prompt: ApplicationPrompt,
     ) -> Option<GuiShellAction> {
-        let frequency = self.0;
+        let frequency = self.chosen;
         (frequency != state.prompts.frequency(prompt))
             .then_some(GuiShellAction::SetPromptFrequency { prompt, frequency })
     }

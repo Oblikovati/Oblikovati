@@ -22,7 +22,8 @@ fn cancel_pending_line(world: &mut BddWorld) {
 
 #[then("the pending preview is removed")]
 fn preview_is_removed(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    expect::status(world, &["Ready"]);
+    trace::has_new(world, "line", 1);
 }
 
 #[then("previously accepted geometry remains in the sketch")]
@@ -127,7 +128,7 @@ fn line_unselected_glyph_not_red(world: &mut BddWorld) {
     "the user creates a Two Point Rectangle and a separate circle, then exits the creation command"
 )]
 fn create_rect_and_circle(world: &mut BddWorld) {
-    pick::seed_parallel_rectangle(world);
+    pick::draw_rectangle(world);
     pick::seed_circle(world);
 }
 

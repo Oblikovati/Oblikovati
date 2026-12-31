@@ -181,6 +181,24 @@ impl<F: DocumentFiles> Workspace<F> {
         let meta = ((sketch, plane), params, (&session, sketch_id.0));
         Some(run_preview_click(cmd, pick.as_ref(), selected, meta))
     }
+
+    /// The strokes with `entities` in the color of the item below the pointer.
+    ///
+    /// # Example
+    /// `workspace.point_out_sketch_entities(strokes, plane, &related)`
+    pub fn point_out_sketch_entities(
+        &self,
+        strokes: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        entities: &[u64],
+    ) -> Arc<dyn SketchOverlaySampler> {
+        match self.edited_geometry() {
+            Some(sketch) if !entities.is_empty() => {
+                SketchKernelService::point_out(strokes, plane, sketch, entities)
+            }
+            _ => strokes,
+        }
+    }
 }
 
 /// The entities, the relations and the parts of splines that are selected.

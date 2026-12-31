@@ -65,6 +65,10 @@ fn reopen_displays(world: &mut BddWorld) {
 
 #[when(regex = r"^the user choose (Value|Expression|Precise Value)$")]
 fn choose_display(world: &mut BddWorld, display: String) {
+    let nodes = world.query_widgets().expect("query widgets");
+    if !nodes.iter().any(|node| node.name == MENU) {
+        open_displays(world);
+    }
     annotation::choose_row(world, &display);
 }
 
@@ -151,6 +155,6 @@ fn standard_rows(world: &mut BddWorld) {
 
 #[then("the unchanged dialog closes")]
 fn window_closes(world: &mut BddWorld) {
-    expect::text_absent(world, &[window::FIELDS]);
+    window::is_closed(world);
     expect::label_shown(world, FORMULA);
 }

@@ -176,6 +176,14 @@ pub trait Document: Clone + Sized {
     fn base(&self) -> &DocumentBase;
     fn base_mut(&mut self) -> &mut DocumentBase;
     fn on_parameters_changed(&mut self, changed: &[ParameterId]) -> Result<(), DomainError>;
+
+    /// Keep the names and numbers that `live` already gave, when the history puts this snapshot
+    /// in its place. The recipe ids of [`DocumentBase`] are kept already; a document with more
+    /// reservations adds them here.
+    ///
+    /// # Example
+    /// `snapshot.keep_reservations_of(&live);`
+    fn keep_reservations_of(&mut self, _live: &Self) {}
 }
 
 /// Opaque identifier of a named rollback checkpoint inside [`EditHistory`].
@@ -383,4 +391,5 @@ fn preserve_high_water<D: Document>(live: &D, target: &mut D) {
     let max_hw = live_hw.max(target_hw);
     *target.base_mut().reservations_mut() =
         RecipeIdAllocator::restore(Some(max_hw), &[]).expect("high-water mark restores cleanly");
+    target.keep_reservations_of(live);
 }

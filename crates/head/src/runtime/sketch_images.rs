@@ -209,3 +209,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         browser.images.extend(rows);
     }
 }
+
+#[cfg(test)]
+#[path = "tests/sketch_image_tests.rs"]
+mod tests;

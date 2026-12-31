@@ -79,11 +79,11 @@ impl DimensionPropertiesUi {
             }
             Some(old) if key(old) == key(new) => {
                 self.dimension.applied(new);
-                self.document = DocumentDraft::of(&new.settings);
+                self.document = DocumentDraft::shown_in(new);
             }
             _ => {
                 self.dimension = DimensionDraft::of(new);
-                self.document = DocumentDraft::of(&new.settings);
+                self.document = DocumentDraft::shown_in(new);
                 (self.focus_name, self.show_dimension) = (true, true);
             }
         }

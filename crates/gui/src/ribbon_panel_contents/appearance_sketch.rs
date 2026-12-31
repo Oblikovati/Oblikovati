@@ -103,7 +103,8 @@ fn draw_constrain_tail(
     let show = GuiShellAction::Command("Sketch.ShowConstraints");
     let cell = icons.cell(size);
     let shown = state.sketch_constraints_shown;
-    crate::chrome::command_control(ui, "Show Constraints", show, state, actions, || {
+    let toggle = (state, shown);
+    crate::chrome::command_toggle_control(ui, "Show Constraints", show, toggle, actions, || {
         crate::widget_abi::toggle_button(ui, "Show Constraints", cell, shown)
     });
 }

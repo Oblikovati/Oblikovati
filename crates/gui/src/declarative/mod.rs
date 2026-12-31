@@ -159,6 +159,7 @@ pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
 };
+pub use operation_dialogs::spline_tension::GuiTensionChange;
 pub use operation_dialogs::style_editor::{GuiStyleEditor, GuiStyleEditorAction};
 pub use operation_dialogs::table_editor::{
     GuiTableAction, GuiTableEditor, GuiTableExport, GuiTableFormat,

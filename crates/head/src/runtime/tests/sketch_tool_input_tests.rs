@@ -15,7 +15,7 @@ pub(in crate::runtime) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 const EXTENT: [u32; 2] = [1920, 800];
 
 /// A part with an open XY sketch. The view looks at the sketch from above.
-pub(super) fn open_sketch() -> Runtime {
+pub(in crate::runtime) fn open_sketch() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     let part = json!({"type": "part", "name": "Sketching"});
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, part);
@@ -29,7 +29,7 @@ pub(super) fn open_sketch() -> Runtime {
     rt
 }
 
-pub(super) fn frame(rt: &mut Runtime) {
+pub(in crate::runtime) fn frame(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
@@ -42,14 +42,14 @@ pub(super) fn pixel(rt: &Runtime, at: [f64; 2]) -> [i32; 2] {
     ]
 }
 
-pub(super) fn click(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn click(rt: &mut Runtime, at: [f64; 2]) {
     let [x, y] = pixel(rt, at);
     let body = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, body);
     frame(rt);
 }
 
-pub(super) fn hover(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn hover(rt: &mut Runtime, at: [f64; 2]) {
     let position = pixel(rt, at);
     let modifiers = ViewportModifiers::default();
     let motion = ViewportInput::Motion {

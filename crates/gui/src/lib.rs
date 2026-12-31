@@ -101,6 +101,8 @@ pub use oblikovati_viewport::{
 pub use sketch_tools::GuiSketchTool;
 mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
+mod decimal_comma;
+pub use decimal_comma::with_decimal_comma;
 mod dimensions;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
 mod feature_properties;

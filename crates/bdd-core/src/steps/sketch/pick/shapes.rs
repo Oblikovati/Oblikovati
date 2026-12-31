@@ -205,7 +205,9 @@ impl ScreenSketch {
         let below = [text[0], text[1] + gap(size[1])];
         // The application compares the distances from the start of the leader, not from the text.
         let [across, down] = [0, 1].map(|axis| (below[axis] - first[0][axis]).abs());
-        Ok(if down > across {
+        // At 45 degrees the rounded bounds of the text cannot tell the larger one, and the
+        // application puts the text above its leader (#4430).
+        Ok(if down > across + SAME_PLACE {
             [text[0] - gap(size[0]), text[1]]
         } else {
             below
@@ -253,20 +255,24 @@ impl ScreenSketch {
 
     pub fn freest(
         &self,
-        [left, top, width, height]: [f64; 4],
+        window: [f64; 4],
         taken: &[Pixel],
         fits: impl Fn(&Pixel) -> bool,
     ) -> Option<Pixel> {
+        let room = |at: &Pixel| self.clearance(*at, taken);
+        let fitting = Self::net(window).filter(fits);
+        fitting.max_by(|a, b| room(a).total_cmp(&room(b)))
+    }
+
+    /// The places of a coarse net over the free part of the window.
+    pub fn net([left, top, width, height]: [f64; 4]) -> impl Iterator<Item = Pixel> {
         let net = (0..9).flat_map(|row| (0..9).map(move |column| [column, row]));
-        let places = net.map(|[column, row]| {
+        net.map(move |[column, row]| {
             [
                 left + width * (0.52 + 0.04 * f64::from(column)),
                 top + height * (0.35 + 0.05 * f64::from(row)),
             ]
-        });
-        let room = |at: &Pixel| self.clearance(*at, taken);
-        let fitting = places.filter(fits);
-        fitting.max_by(|a, b| room(a).total_cmp(&room(b)))
+        })
     }
 
     /// The place in `bounds` that is farthest from each curve.

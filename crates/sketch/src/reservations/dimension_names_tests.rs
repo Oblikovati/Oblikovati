@@ -83,3 +83,18 @@ fn explicit_stale_ordinal_still_fails_while_missing_sketch_entry_seeds() {
         }
     ));
 }
+
+#[test]
+fn the_higher_mark_of_each_sketch_stays() {
+    let marked = |marks: &[(u64, u64)]| {
+        let saved = marks.iter().copied().collect();
+        let (sketches, sheet) = (
+            DocumentSketches::default(),
+            ParameterSheet::new(UnitsOfMeasure::default()),
+        );
+        SketchDimensionNameReservations::restore(&sketches, &sheet, 9, Some(&saved)).unwrap()
+    };
+    let mut restored = marked(&[(1, 2), (2, 7)]);
+    restored.keep_marks_of(&marked(&[(1, 5), (2, 3), (4, 1)]));
+    assert_eq!(restored.marks(), BTreeMap::from([(1, 5), (2, 7), (4, 1)]));
+}

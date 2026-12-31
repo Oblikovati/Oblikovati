@@ -73,7 +73,8 @@ fn given_shared_junction_point_selected(world: &mut BddWorld) {
 #[then("the shared point is the only selected item")]
 fn shared_junction_point_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
-    view::selected(world, Target::Junction);
+    // The menu of the right click is on the point. Only the menu of a point has this row.
+    expect::text_shown(world, &["Center Point"]);
 }
 
 #[then("context actions for the selected target are shown")]

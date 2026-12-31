@@ -95,6 +95,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = CHANGE.into();
     }
 
+    /// Close the window. The status bar tells the name of a change only while the window is open.
+    pub(super) fn close_dimension_properties(&mut self) {
+        self.frame.dimension_properties = None;
+        if self.status_message == CHANGE {
+            self.status_message = "Ready".into();
+        }
+    }
+
     fn record_dimension_refusal(&mut self, cause: &str) {
         if let Some(open) = &mut self.frame.dimension_properties {
             open.refusal = Some(cause.to_owned());
@@ -132,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = document.ok_or("Dimension Properties: expected an open document")?;
         let mut values = values_of(self.sheet_of_front()?, parameter)?;
         values.document = document.raw();
+        values.decimal_comma = self.workspace.sketch_options().decimal_comma;
         Ok(values)
     }
 }

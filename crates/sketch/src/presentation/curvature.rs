@@ -42,15 +42,13 @@ impl Sketch2D {
     /// ```
     pub fn is_open_curve(&self, id: SketchEntityId) -> bool {
         let index = self.read_index();
-        index.entity(id).is_ok_and(|entity| {
-            matches!(
-                entity,
-                OwnedSketchGeometry::Line(_)
-                    | OwnedSketchGeometry::Arc(_)
-                    | OwnedSketchGeometry::Spline(_)
-                    | OwnedSketchGeometry::OffsetSpline(_)
-                    | OwnedSketchGeometry::EquationCurve(_)
-            )
+        index.entity(id).is_ok_and(|entity| match entity {
+            OwnedSketchGeometry::Spline(spline) => !spline.closed(),
+            OwnedSketchGeometry::Line(_)
+            | OwnedSketchGeometry::Arc(_)
+            | OwnedSketchGeometry::OffsetSpline(_)
+            | OwnedSketchGeometry::EquationCurve(_) => true,
+            _ => false,
         })
     }
 }

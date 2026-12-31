@@ -36,7 +36,3 @@ mod radius_2;
 mod radius_3;
 mod radius_4;
 pub(super) mod round_tool;
-mod settings_1;
-mod settings_2;
-mod settings_3;
-mod settings_4;

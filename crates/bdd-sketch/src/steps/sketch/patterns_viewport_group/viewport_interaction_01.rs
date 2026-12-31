@@ -6,7 +6,6 @@ use super::viewport_checks as view;
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::{self, Side, Target};
-use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -132,8 +131,7 @@ fn chooser_closed_arc_blue(world: &mut BddWorld) {
     "the user creates a rectangle with separate Parallel relations between each pair of opposite sides"
 )]
 fn create_rect_with_parallels(world: &mut BddWorld) {
-    pick::seed_parallel_rectangle(world);
-    trace::note_start(world);
+    pick::draw_rectangle(world);
 }
 
 #[given("geometric constraint glyphs are visible and no sketch command is active")]

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Metadata of the tools that format, measure, and check a sketch, of the sketch frame (#4395), and
-//! of the tool that adds a point to a spline (#4430).
+//! of the tools that add a point to a spline and close a loop (#4430).
 
 use super::tool_meta::ToolMeta;
 use oblikovati_api::wire::*;
 
-pub(crate) const INSPECT_TOOL_META: [ToolMeta; 5] = [
+pub(crate) const INSPECT_TOOL_META: [ToolMeta; 6] = [
     ToolMeta {
         command_id: "Sketch.Format",
         label: "Geometry Format",
@@ -74,6 +74,20 @@ pub(crate) const INSPECT_TOOL_META: [ToolMeta; 5] = [
         default_chord: None,
         wire_method: METHOD_SKETCH_ADD_ENTITY,
         wire_desc: "Add a fit point or a control vertex to a spline",
+        supports_dim_input: false,
+    },
+    ToolMeta {
+        command_id: "Sketch.CloseLoop",
+        label: "Close Loop",
+        category: "Modify",
+        primary_word: "CLOSELOOP",
+        aliases: &[],
+        syntax: "CLOSELOOP <curves>",
+        prompt: "Select sketch geometry until the loop is closed, then press Enter",
+        options: &["Done", "Undo"],
+        default_chord: None,
+        wire_method: METHOD_SKETCH_ADD_CONSTRAINT,
+        wire_desc: "Keep the ends of curves that are at one place together",
         supports_dim_input: false,
     },
 ];

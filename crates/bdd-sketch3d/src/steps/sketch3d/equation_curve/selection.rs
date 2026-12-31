@@ -401,6 +401,9 @@ fn choose_planar_sketch_curve_entry(world: &mut BddWorld) {
 
 #[then("the rectangle edge appears in the selection color")]
 fn rectangle_edge_appears_in_selection_color(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::pick::planar::top_edge_is_selected(world);
+    }
     expect::selected(world, 1);
     look_aside(world);
     move_pointer_away(world);

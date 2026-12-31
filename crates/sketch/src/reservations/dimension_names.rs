@@ -99,6 +99,16 @@ impl SketchDimensionNameReservations {
             }
         }
     }
+    /// Take the higher next ordinal of each sketch, also of a sketch that is not here (#4430).
+    ///
+    /// # Example
+    /// `restored.keep_marks_of(&live);`
+    pub fn keep_marks_of(&mut self, other: &Self) {
+        for (&sketch, &next) in &other.next_ordinals {
+            let mark = self.next_ordinals.entry(sketch).or_default();
+            *mark = next.max(*mark);
+        }
+    }
     /// Capture sorted nonzero next ordinals, retaining retired sketch namespaces.
     /// Example: `let marks = names.marks();` when saving a document copy.
     pub fn marks(&self) -> BTreeMap<u64, u64> {

@@ -23,6 +23,8 @@ pub struct SketchApplicationOptions {
     pub suppress_format_overrides: bool,
     pub auto_scale_on_initial_dimension: bool,
     pub show_constraints_for_selected_objects: bool,
+    /// The texts of the dimensions have a decimal comma. The document always has a point.
+    pub decimal_comma: bool,
 }
 const DEFAULT_SKETCH_OPTIONS: SketchApplicationOptions = SketchApplicationOptions {
     grid_spacing_cm: 1.0,
@@ -44,6 +46,7 @@ const DEFAULT_SKETCH_OPTIONS: SketchApplicationOptions = SketchApplicationOption
     suppress_format_overrides: false,
     auto_scale_on_initial_dimension: false,
     show_constraints_for_selected_objects: false,
+    decimal_comma: false,
 };
 
 impl Default for SketchApplicationOptions {

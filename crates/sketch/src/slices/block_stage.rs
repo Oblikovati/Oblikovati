@@ -51,7 +51,7 @@ pub(super) fn set_insertion(recipe: &mut SketchToolRecipe, point: String) {
 pub(super) fn toggles_picks(kind: SketchToolKind) -> bool {
     matches!(
         kind,
-        SketchToolKind::CreateBlock | SketchToolKind::AutoDimension
+        SketchToolKind::CreateBlock | SketchToolKind::AutoDimension | SketchToolKind::CloseLoop
     )
 }
 

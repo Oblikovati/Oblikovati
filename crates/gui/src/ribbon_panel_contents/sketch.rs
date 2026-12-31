@@ -84,7 +84,8 @@ fn draw_show_constraints_toggle(
     let show = GuiShellAction::Command("Sketch.ShowConstraints");
     let cell = icons.cell([124., 20.]);
     let shown = state.sketch_constraints_shown;
-    crate::chrome::command_control(ui, "Show Constraints", show, state, actions, || {
+    let toggle = (state, shown);
+    crate::chrome::command_toggle_control(ui, "Show Constraints", show, toggle, actions, || {
         crate::widget_abi::toggle_button(ui, "Show Constraints", cell, shown)
     });
     if ui.is_item_hovered() {

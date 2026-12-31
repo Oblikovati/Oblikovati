@@ -168,9 +168,17 @@ fn open_glyphs_and_dimension_sketch1(world: &mut BddWorld) {
     pick::look_at_sketch(world);
 }
 
+/// Open the Constrain panel if it is folded: a command in a folded panel closes it.
+fn show_toggle(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("query widgets");
+    if !nodes.iter().any(|node| node.name == SHOW_CONSTRAINTS) {
+        common::click_ui(world, "Constrain");
+    }
+}
+
 #[given("a Show Constraints toggle is available in the sketch ribbon")]
 fn show_constraints_toggle_available(world: &mut BddWorld) {
-    common::click_ui(world, "Constrain");
+    show_toggle(world);
     expect::widget_enabled(world, &[SHOW_CONSTRAINTS], true);
 }
 
@@ -183,15 +191,17 @@ fn horizontal_and_vertical_glyphs_visible(world: &mut BddWorld) {
 #[when("the user clicks the Show Constraints toggle")]
 #[when("the user clicks the Show Constraints toggle again")]
 fn click_show_constraints_toggle(world: &mut BddWorld) {
+    show_toggle(world);
     common::click_ui(world, SHOW_CONSTRAINTS);
 }
 
-fn marks_and_toggle_are(world: &BddWorld, shown: bool) {
+fn marks_and_toggle_are(world: &mut BddWorld, shown: bool) {
     if shown {
         expect::text_shown(world, &MARKS);
     } else {
         expect::text_absent(world, &MARKS);
     }
+    show_toggle(world);
     expect::widget_checked(world, &[SHOW_CONSTRAINTS], shown);
 }
 

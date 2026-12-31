@@ -5,74 +5,18 @@ use super::super::{
     format_text_group::curve_format::drawn_share,
     shared_asserts::{active_sketch_entities, entity_points_cm},
 };
-use super::{Target, locate, pixel_at, rounded, screen_sketch, shapes::ScreenSketch};
+use super::{Target, locate, pixel_at};
 use crate::{wait::wait_for, world::BddWorld};
-use oblikovati_bdd_core::steps::sketch::menu_covers;
 pub(crate) use oblikovati_bdd_core::steps::sketch::pick::ink::{
     INK_TIME, has_selection_color, pixel_has_selection_color, pixel_is_green, pixel_is_selected,
     selection_color,
 };
+pub(crate) use oblikovati_bdd_core::steps::sketch::pick::target_has_selection_color;
 
 /// The arms of a cross are longer than this, and a dot is smaller, in pixels.
 const ARM: i16 = 6;
 /// The first point of each sketch is its origin.
 const ORIGIN: u64 = 1;
-
-/// The view shows the curve or the point `target` in the color of the selection, or in another one.
-/// The pointer goes to an empty place first, because it changes the color below it.
-///
-/// # Example
-/// `pick::target_has_selection_color(world, Target::Edge(Side::Top), true)`
-pub(in crate::steps::sketch) fn target_has_selection_color(
-    world: &mut BddWorld,
-    target: Target,
-    chosen: bool,
-) {
-    let at = visible_place(world, target);
-    super::hover(world, Target::Empty);
-    pixel_has_selection_color(world, at, chosen);
-}
-
-/// A place of `target` that no menu and no cue covers. The picture shows only the menu at a covered
-/// place, thus a check there tells nothing about the sketch (#4430).
-fn visible_place(world: &BddWorld, target: Target) -> [i16; 2] {
-    let usual = locate(world, target);
-    let (shapes, _) = screen_sketch(world);
-    let others = other_places(&shapes, target).into_iter().map(rounded);
-    let mut places = std::iter::once(usual).chain(others);
-    let seen = places.find(|at| !menu_covers(world, *at));
-    seen.unwrap_or_else(|| panic!("{target:?}: expected a part that no menu covers"))
-}
-
-/// More places on a side, on the separate line, or on the circle.
-fn other_places(shapes: &ScreenSketch, target: Target) -> Vec<[f64; 2]> {
-    let line = match target {
-        Target::Edge(side) => shapes.edge_line(side),
-        Target::Line => shapes.loose_line(),
-        Target::CirclePerimeter => return around_circle(shapes),
-        _ => return Vec::new(),
-    };
-    let parts = [0.15, 0.35, 0.6, 0.7, 0.85, 0.93];
-    let on_line = |[from, to]: [[f64; 2]; 2]| {
-        parts.map(|part| [0, 1].map(|axis| from[axis] + part * (to[axis] - from[axis])))
-    };
-    line.map(on_line).into_iter().flatten().collect()
-}
-
-fn around_circle(shapes: &ScreenSketch) -> Vec<[f64; 2]> {
-    let Some([center, edge]) = shapes.circles.first() else {
-        return Vec::new();
-    };
-    let radius = (edge[0] - center[0]).hypot(edge[1] - center[1]);
-    let turns = (0..12).map(|step| f64::from(step) * std::f64::consts::TAU / 12.0 + 0.2);
-    let place = |turn: f64| {
-        [
-            center[0] + radius * turn.cos(),
-            center[1] + radius * turn.sin(),
-        ]
-    };
-    turns.map(place).collect()
-}
 
 /// The view shows the curve `target` in green. The pointer stays, because it makes this color.
 ///

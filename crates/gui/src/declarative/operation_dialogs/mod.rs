@@ -3,6 +3,7 @@
 //! Create Constraint notice, Create In-Place Component, and the menu of the viewport (#4308).
 pub mod appearance;
 pub mod bom_window;
+mod close_loop_notice;
 pub mod component_creation;
 pub mod component_properties;
 pub mod conflict_analysis;
@@ -32,6 +33,7 @@ pub mod sheet_notice;
 pub mod simplify_window;
 pub mod sketch_image;
 pub mod sketch_move;
+pub(super) mod spline_tension;
 pub mod style_editor;
 mod suppression_notice;
 pub mod table_editor;
@@ -58,6 +60,8 @@ pub(crate) struct OperationDialogs {
     constraint: constraint_dialog::ConstraintDialogUi,
     visibility: constraint_visibility::ConstraintVisibilityUi,
     curvature: curvature_settings::CurvatureSettingsUi,
+    tension: spline_tension::SplineTensionUi,
+    close_loop: close_loop_notice::CloseLoopNoticeUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_image: sketch_image::SketchImageUi,
@@ -182,24 +186,26 @@ impl OperationDialogs {
         constraint_dialog::draw_tool_aids(ui, request);
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
-        self.draw_sketch_property_dialogs(ui, state, actions);
+        self.visibility.draw(ui, state, actions);
+        self.draw_curve_and_image_dialogs(ui, state, actions);
+        self.drawing_prompt.draw(ui, state, actions);
+        self.format_text.draw(ui, state, actions);
         self.apply_precise_toggle(self.sketch_move.draw(ui, state, actions));
         self.viewport_menu.draw(ui, state, look, actions);
         self.inference_scope.draw(ui, state, actions);
         self.precise_input.draw(ui, request, look.icons, actions);
     }
 
-    fn draw_sketch_property_dialogs(
+    fn draw_curve_and_image_dialogs(
         &mut self,
         ui: &imgui::Ui,
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.visibility.draw(ui, state, actions);
         self.curvature.draw(ui, state, actions);
+        self.tension.draw(ui, state, actions);
+        self.close_loop.draw(ui, state, actions);
         self.sketch_image.draw(ui, state, actions);
-        self.drawing_prompt.draw(ui, state, actions);
-        self.format_text.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {
