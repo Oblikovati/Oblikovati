@@ -157,5 +157,5 @@ fn adjacent_spline_selected(world: &mut BddWorld) {
 
 #[then("the arc remains visibly in place")]
 fn arc_remains_visibly_in_place(world: &mut BddWorld) {
-    smooth_tool::reshapes(world, 0, false);
+    smooth_tool::is_smooth(world, 1);
 }

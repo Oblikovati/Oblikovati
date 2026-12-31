@@ -52,6 +52,7 @@ mod symmetric_lines_a;
 mod symmetric_lines_b;
 mod symmetric_tool;
 mod tangent_circles;
+mod tangent_contact;
 mod tangent_ellipse;
 mod tangent_fixtures;
 mod vertical_fixtures;

@@ -147,6 +147,7 @@ mod sketch_move_question;
 mod sketch_overlay;
 mod sketch_patterns;
 mod sketch_pick_cue;
+mod sketch_pick_rows;
 mod sketch_polygon;
 mod sketch_preview;
 mod sketch_region_panel;
