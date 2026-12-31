@@ -38,11 +38,24 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // The file window of a sketch image waits for one answer. The properties stay in front until
     // the user accepts them, because each of their controls changes the image (#4430).
     (
-        "declarative/operation_dialogs/sketch_image/chooser.rs",
-        "modal:WINDOW",
+        "declarative/operation_dialogs/file_chooser.rs",
+        "modal:self.title",
     ),
     (
         "declarative/operation_dialogs/sketch_image/properties.rs",
+        "modal:WINDOW",
+    ),
+    // The windows of an import wait for one answer before the sketch changes (#4430).
+    (
+        "declarative/operation_dialogs/sketch_import/mod.rs",
+        "modal:REFUSED",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_import/point_options.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_import/drawing_options.rs",
         "modal:WINDOW",
     ),
     // The question about unapplied changes and the picture chooser wait for one answer (#4429).

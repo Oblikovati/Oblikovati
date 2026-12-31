@@ -202,7 +202,14 @@ pub(super) fn are_drawn(world: &mut BddWorld, places: &[Place]) {
 /// # Example
 /// `placed_block::top_is_broken(world, &placed_block::TWO_CIRCLES, [0.0, 0.0], true)`
 pub(super) fn top_is_broken(world: &mut BddWorld, shape: &Shape, at: Place, broken: bool) {
-    let [from, to] = shape.top_side(at);
+    line_is_broken(world, shape.top_side(at), broken);
+}
+
+/// The view shows the straight line between two places as a broken line, or as a continuous one.
+///
+/// # Example
+/// `placed_block::line_is_broken(world, [[0.0, 0.0], [4.0, 0.0]], true)`
+pub(super) fn line_is_broken(world: &mut BddWorld, [from, to]: [Place; 2], broken: bool) {
     let sample = |index: usize| {
         let part = index as f64 / SAMPLES as f64;
         [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * part)
@@ -220,7 +227,7 @@ pub(super) fn top_is_broken(world: &mut BddWorld, shape: &Shape, at: Place, brok
     });
     assert!(
         settled.is_some(),
-        "side of the block: expected broken = {broken}, but {share:.2} of it is drawn"
+        "line {from:?} {to:?}: expected broken = {broken}, but {share:.2} of it is drawn"
     );
 }
 

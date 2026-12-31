@@ -122,6 +122,9 @@ fn draw_additional_button(
     let ui = context.ui;
     let _disabled = ui.begin_disabled(disabled);
     let icons = context.owners.icons;
+    let is_on = label == SHOW_FORMAT && !context.state.sketch_formats.suppress_format_overrides;
+    let lit = ui.style_color(imgui::StyleColor::ButtonActive);
+    let _highlight = is_on.then(|| ui.push_style_color(imgui::StyleColor::Button, lit));
     let pressed = match cell {
         Cell::Icon(size) => icons.button(ui, label, glyph, size),
         Cell::Text(size) => icons.cell_button(ui, label, glyph, size, true),
@@ -273,6 +276,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
     (
         RibbonPanel::Format,
         &[
+            (SHOW_FORMAT, Glyph::SketchVisibility),
             ("Geometry Format", Glyph::Customize),
             ("Region Properties", Glyph::Measure),
             ("Sketch Doctor", Glyph::Find),
@@ -329,10 +333,10 @@ fn additional_tooltip_text(label: &'static str, available: bool) -> String {
         "Shell" => "Shell\nRemove faces to create a hollow solid.".into(),
         "Move Bodies" => "Move Bodies\nMove a solid body using parameter-driven offsets.".into(),
         _ => {
-            let help = if label == "Edit Coordinate System" {
-                "Change the sketch origin and coordinate axes.\n"
-            } else {
-                ""
+            let help = match label {
+                "Edit Coordinate System" => "Change the sketch origin and coordinate axes.\n",
+                SHOW_FORMAT => "Show the assigned formats of the curves, or the default look.\n",
+                _ => "",
             };
             if available {
                 format!("{label}\n{help}")
@@ -348,6 +352,9 @@ fn has_visible_sketch(state: &GuiCommandState) -> bool {
         .as_ref()
         .is_some_and(|browser| browser.sketches.iter().any(|sketch| sketch.visible))
 }
+
+/// This command stays on, thus its button is lit while the formats are visible.
+const SHOW_FORMAT: &str = "Show Format";
 
 const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Coil", "Create.Coil"),
@@ -368,6 +375,7 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Mark", "Modify.Mark"),
     ("Finish", "Modify.Finish"),
     ("Create Block", "Sketch.CreateBlock"),
+    (SHOW_FORMAT, "Sketch.ShowFormat"),
     ("Geometry Format", "Sketch.Format"),
     ("Region Properties", "Sketch.RegionProperties"),
     ("Sketch Doctor", "Sketch.Doctor"),

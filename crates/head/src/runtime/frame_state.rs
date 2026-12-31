@@ -129,6 +129,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) transform: super::sketch_transform_session::TransformSession,
     pub(super) blocks: super::sketch_blocks::SketchBlockSession,
     pub(super) images: super::sketch_images::SketchImageSession,
+    pub(super) sketch_import: super::sketch_import::SketchImportSession,
     pub(super) curve_format: super::shell_actions::CurveFormatSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
@@ -183,6 +184,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_approved_geom: bool,
     /// The user answered No for this move.
     pub(super) sketch_move_declined_geom: bool,
+    /// The relations that the approved move removes. Their marks go away before the user gives the
+    /// end point (fix-09).
+    pub(super) sketch_move_released: Vec<u64>,
     /// The settings of the last Move session.
     pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,

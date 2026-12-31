@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exhaustive registration and enums for all 52 2D sketch tools and 13 sketch constraints.
 
+#[cfg(test)]
+mod arc_slot_edit_tests;
 mod auto_dimension_tool;
 mod block_stage;
 #[cfg(test)]
@@ -18,6 +20,8 @@ mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod drawing_file;
+mod drawing_insert;
 mod equation_shape;
 mod fillet_memory;
 mod line_inference;

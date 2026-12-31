@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The start of an edited distance keeps its place (#4430).
+//! The start of an edited distance or angle keeps its place (#4430).
 //!
 //! The solver changes all free coordinates as little as possible, thus a new width moves the two
 //! sides of a free rectangle by one half each. A user expects that the first measured point stays
-//! and that the other end goes to the new size.
+//! and that the other end goes to the new size. In the same way, a new angle turns its second leg
+//! about the vertex: the center of an arc slot stays when its sweep changes (slot-center-point-arc-22).
 
 use super::PlacedSketch;
 use crate::{
@@ -14,7 +15,7 @@ use crate::{
 use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::collections::BTreeSet;
 
-/// Take `solved` to the place where the starts of the edited distances did not move. A sketch
+/// Take `solved` to the place where the starts of the edited sizes did not move. A sketch
 /// whose relations move a start anyway keeps `solved`.
 pub(super) fn keep_measured_starts(
     placed: &PlacedSketch,
@@ -37,7 +38,8 @@ pub(super) fn keep_measured_starts(
         .unwrap_or(solved)
 }
 
-/// The first points of the distances that got a new size, at their place before the edit.
+/// The first points of the distances and the first legs of the angles that got a new size, at their
+/// place before the edit.
 fn measured_starts(
     placed: &PlacedSketch,
     parameters: &ParameterCollection<u64>,
@@ -45,15 +47,39 @@ fn measured_starts(
     let edited = placed.edited_parameters(parameters);
     let relations = placed.geometry.constraints().iter();
     let starts: BTreeSet<SketchEntityId> = relations
-        .filter_map(|row| match row.relation {
-            PlanarConstraint::Distance {
-                points, parameter, ..
-            } => edited.contains(&parameter).then_some(points[0]),
-            _ => None,
-        })
+        .filter_map(|row| start_of(&placed.geometry, &row.relation))
+        .filter(|(parameter, _)| edited.contains(parameter))
+        .flat_map(|(_, points)| points)
         .collect();
     let place = |start| placed.geometry.point(start).ok().copied();
     starts.into_iter().filter_map(place).collect()
+}
+
+/// The parameter of a size, and the points from which the user measures it.
+fn start_of(
+    geometry: &Sketch2D,
+    relation: &PlanarConstraint,
+) -> Option<(u64, Vec<SketchEntityId>)> {
+    use PlanarConstraint::{ArcSweep, Distance, ThreePointAngle};
+    let (parameter, starts) = match relation {
+        Distance {
+            points, parameter, ..
+        } => (parameter, vec![points[0]]),
+        ThreePointAngle {
+            vertex,
+            points,
+            parameter,
+            ..
+        } => (parameter, vec![*vertex, points[0]]),
+        ArcSweep { arc, parameter } => (parameter, center_and_start(geometry, *arc)?),
+        _ => return None,
+    };
+    Some((*parameter, starts))
+}
+
+fn center_and_start(geometry: &Sketch2D, arc: SketchEntityId) -> Option<Vec<SketchEntityId>> {
+    let arc = geometry.arc(arc).ok()?;
+    Some(vec![arc.center, arc.start])
 }
 
 fn keeps(outcome: &SketchSolveOutcome, starts: &[SketchPoint2D]) -> bool {

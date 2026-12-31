@@ -67,4 +67,21 @@ impl PartDocument {
             .entity_infos(id, self.parameters(), &anchors, self.guid());
         rows.map_err(|cause| validation_err("sketch entities", cause))
     }
+
+    /// Why the last solve of a sketch found no geometry for its sizes; nothing when it found one,
+    /// or when the solve waits for the user.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn is_impossible(part: &oblikovati_part::PartDocument, id: oblikovati_sketch::DocumentSketchId) -> bool {
+    ///     part.failed_sketch_solve(id).is_some()
+    /// }
+    /// ```
+    #[must_use]
+    pub fn failed_sketch_solve(&self, id: DocumentSketchId) -> Option<String> {
+        let anchors = self.to_eval_snapshot().resolve_sketch_projected_points(id);
+        let placed = self.sketches().get(id).ok()?;
+        let failure = placed.solve_failure(self.parameters(), &anchors);
+        failure.map(|failure| failure.to_string())
+    }
 }

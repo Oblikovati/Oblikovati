@@ -150,11 +150,13 @@ pub(super) fn has_center(recipe: &SketchToolRecipe) -> bool {
     takes_value(recipe.kind) && !recipe.points.is_empty()
 }
 
-/// The user looks at the value after the center of Rotate or Scale. A value that came before the
-/// center needs no more input. True when the tool now waits for the value.
-pub(super) fn waits_for_angle(recipe: &mut SketchToolRecipe) -> bool {
-    let waits = has_center(recipe) && recipe.text(ANGLE).is_empty();
-    if waits {
+/// The user looks at the value after the center of Rotate or Scale. A value of the command line that
+/// came before the center (`is_typed`) needs no more input. A value from the menu of the field stays
+/// in the panel until Apply (scale-18). True when the tool now waits for the value.
+pub(super) fn waits_for_angle(recipe: &mut SketchToolRecipe, is_typed: bool) -> bool {
+    let is_empty = recipe.text(ANGLE).is_empty();
+    let waits = has_center(recipe) && (is_empty || !is_typed);
+    if waits && is_empty {
         recipe.fields.insert(ANGLE.into(), "0".into());
     }
     waits

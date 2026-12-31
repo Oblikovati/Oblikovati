@@ -216,3 +216,35 @@ fn held_arc_points_with_two_radii_stay_a_conflict() {
     let found = held_arc([-0.7, 0.9]).analyze(&parameters, 1e-9).unwrap();
     assert_eq!(found.status, ConstraintStatus::OverConstrained);
 }
+
+/// A line with fixed ends at `heights`, and a Horizontal relation of this line.
+fn held_level_line(heights: [f64; 2]) -> Sketch2D {
+    use crate::sketch::{PlanarConstraint, SketchConstraintId};
+    let mut sketch = Sketch2D::default();
+    let ends = [1, 2].map(SketchEntityId);
+    for (point, position) in ends.into_iter().zip([[0.0, heights[0]], [3.0, heights[1]]]) {
+        sketch.add_point(point, position).unwrap();
+        let fix = PlanarConstraint::Fix { point, position };
+        let id = SketchConstraintId(point.0);
+        sketch.add_constraint(id, fix).unwrap();
+    }
+    let line = SketchEntityId(3);
+    sketch.add_line(line, ends).unwrap();
+    let level = PlanarConstraint::LineHorizontal { line };
+    sketch.add_constraint(SketchConstraintId(3), level).unwrap();
+    sketch
+}
+
+/// Slot-center-point-arc-12: Fix on both ends made each horizontal line over-constrained.
+#[test]
+fn fixed_ends_do_not_make_a_satisfied_relation_redundant() {
+    use oblikovati_solve::diagnostics::ConstraintStatus;
+    let parameters = ParameterCollection::new(UnitsOfMeasure::default());
+    for (heights, status) in [
+        ([1.0, 1.0], ConstraintStatus::WellConstrained),
+        ([1.0, 2.0], ConstraintStatus::OverConstrained),
+    ] {
+        let found = held_level_line(heights).analyze(&parameters, 1e-9).unwrap();
+        assert_eq!(found.status, status, "{heights:?}");
+    }
+}
