@@ -62,6 +62,10 @@ pub(crate) fn checked_bounded_int(value: f64, min: i64, max: i64) -> Result<i64,
 /// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`1000 * LENGTH_TOLERANCE_CM`).
 pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:planarity-sew — 1e-4 cm independent-source sew/planarity floor
 
+/// Largest distance of a fillet from its contact line in centimeters. Trim and Stitch join the edge
+/// of the fillet to the surface there, thus it must be below the sew distance (#4405).
+pub(crate) const CONTACT_FIT_TOL_CM: f64 = 0.5 * PLANARITY_SEW_TOL; // tol:contact-fit — 5e-5 cm between a fillet edge and its contact line
+
 /// Default model-relative angular tolerance for Part evaluation policies (`1e-4 rad`, matching wrapped-cylinder and assembly policies).
 pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angular — 1e-4 rad default Part evaluation angular bound
 

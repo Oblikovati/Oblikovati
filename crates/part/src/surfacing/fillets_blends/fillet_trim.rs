@@ -12,7 +12,7 @@ use super::super::{
 use super::contact_build::divides_both;
 use super::edge_eval::{SurfaceEdgeSide, extract_edge_curve};
 use super::fillet_solver::FilletStation;
-use super::surface_fillet::{FilletTrimType, SurfaceFilletSpec};
+use super::surface_fillet::{FilletPath, FilletTrimType, SurfaceFilletSpec};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
@@ -39,7 +39,7 @@ pub struct SurfaceFilletResult {
 pub(crate) fn assemble_fillet_result(
     spec: &SurfaceFilletSpec,
     fillet: NurbsSurfacePatch,
-    stations: &[FilletStation],
+    FilletPath { places, stations }: &FilletPath,
 ) -> Result<SurfaceFilletResult, String> {
     // A fillet that ends inside a surface cannot divide it; the report of the result tells it.
     let is_open = spec.contact.is_some() && !divides_both(spec, stations);
@@ -49,8 +49,8 @@ pub(crate) fn assemble_fillet_result(
     }
     let uvs_a: Vec<_> = stations.iter().map(|s| [s.ua, s.va]).collect();
     let uvs_b: Vec<_> = stations.iter().map(|s| [s.ub, s.vb]).collect();
-    let cos_a = fit_contact_cos(&spec.surface_a, &fillet, 0.0, &uvs_a)?;
-    let cos_b = fit_contact_cos(&spec.surface_b, &fillet, 1.0, &uvs_b)?;
+    let cos_a = fit_contact_cos(&spec.surface_a, &fillet, 0.0, (places, &uvs_a))?;
+    let cos_b = fit_contact_cos(&spec.surface_b, &fillet, 1.0, (places, &uvs_b))?;
     if spec.trim_type == FilletTrimType::Manual {
         return fillet_with_contact_curves(fillet, cos_a, cos_b);
     }
@@ -156,12 +156,12 @@ fn fit_contact_cos(
     surface: &NurbsSurfacePatch,
     fillet: &NurbsSurfacePatch,
     fillet_v: f64,
-    uvs: &[[f64; 2]],
+    (places, uvs): (&[f64], &[[f64; 2]]),
 ) -> Result<CurveOnSurface2D, String> {
     if uvs.len() < 2 {
         return Err("contact COS requires at least 2 stations".into());
     }
-    let (degree, knots, control_points) = fit_uv_bspline(uvs)?;
+    let (degree, knots, control_points) = fit_uv_bspline(places, uvs)?;
     let mut cos = CurveOnSurface2D {
         degree,
         control_points,
@@ -174,12 +174,12 @@ fn fit_contact_cos(
 
 type FittedUvBspline = (usize, Vec<f64>, Vec<[f64; 2]>);
 
-fn fit_uv_bspline(uvs: &[[f64; 2]]) -> Result<FittedUvBspline, String> {
-    let n = uvs.len();
-    let degree = (n - 1).min(3);
-    let params: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
-    let knots = averaged_clamped_knots(&params, degree);
-    let mat = collocation_matrix(&params, degree, &knots);
+/// The curve has each contact at the parameter that the fillet has there. The places are not at
+/// equal distances after a refinement.
+fn fit_uv_bspline(places: &[f64], uvs: &[[f64; 2]]) -> Result<FittedUvBspline, String> {
+    let degree = (uvs.len() - 1).min(3);
+    let knots = averaged_clamped_knots(places, degree);
+    let mat = collocation_matrix(places, degree, &knots);
     let rhs: Vec<[f64; 3]> = uvs.iter().map(|&[u, v]| [u, v, 0.0]).collect();
     let solved = solve_linear_system(mat, rhs).map_err(|e| e.to_string())?;
     Ok((

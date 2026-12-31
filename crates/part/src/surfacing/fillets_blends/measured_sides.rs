@@ -7,7 +7,7 @@ use super::super::{
     tool_contract::ContinuityOrder, trim_extend::cos::closest_point_on_patch,
 };
 use super::fillet_solver::surface_normal_curvature;
-use super::surface_fillet::{SurfaceFilletSpec, build_fillet_patch_and_stations, requested_orders};
+use super::surface_fillet::{SurfaceFilletSpec, build_fillet_patch_and_path, requested_orders};
 use crate::vec3;
 
 /// The number of places along the fillet.
@@ -31,7 +31,7 @@ pub struct FilletSide {
 /// # Example
 /// `let [first, second] = measured_sides(&spec)?;`
 pub fn measured_sides(spec: &SurfaceFilletSpec) -> Result<[FilletSide; 2], String> {
-    let (fillet, _) = build_fillet_patch_and_stations(spec)?;
+    let (fillet, _) = build_fillet_patch_and_path(spec)?;
     let [first, second] = requested_orders(spec);
     Ok([
         side(&fillet, SurfaceBoundaryEdge::VMin, &spec.surface_a, first)?,
