@@ -98,7 +98,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.escape_command_line();
     /// ```
     pub fn escape_command_line(&mut self) -> CommandLineResult {
-        self.leave_fillet();
+        self.leave_corner_tool();
         let ended = self.state.repl.escape();
         self.commit_finished_tool(ended)
     }
