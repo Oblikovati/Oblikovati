@@ -109,7 +109,6 @@ pub struct SketchWireSession {
     #[serde(skip)]
     curve_format: SketchEntityFormat,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
-    pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
     #[serde(skip)]
     pub(super) fillets: BTreeMap<u64, super::fillet_memory::FilletMemory>,
@@ -138,7 +137,6 @@ impl Default for SketchWireSession {
             format_modes: SketchFormatModes::default(),
             curve_format: SketchEntityFormat::default(),
             inference_scopes: BTreeMap::new(),
-            shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
             fillets: BTreeMap::new(),
             chamfers: BTreeMap::new(),

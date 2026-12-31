@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
-struct MeshGuids(u64);
+pub(crate) struct MeshGuids(u64);
 
 impl GuidSource for MeshGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -27,7 +27,7 @@ impl GuidSource for MeshGuids {
     }
 }
 
-fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
+pub(crate) fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
     let reply = host
         .call(method, &raw)
@@ -35,7 +35,7 @@ fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     serde_json::from_slice(&reply).expect("decode")
 }
 
-fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
+pub(crate) fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
     let raw = serde_json::to_vec(&payload).expect("encode");
     host.call(method, &raw)
         .expect_err("expected error")

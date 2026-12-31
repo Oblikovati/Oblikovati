@@ -15,6 +15,9 @@ use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::ViewRay;
 use oblikovati_workspace::DocumentFiles;
 
+#[path = "dynamic_section_plane.rs"]
+mod plane;
+
 const SECTION: [f32; 4] = [0.2, 0.95, 0.45, 1.0];
 const COMB: [f32; 4] = [0.95, 0.55, 0.2, 1.0];
 /// How near to a section, in pixels, a press takes the planes.
@@ -242,6 +245,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.running_section_tool().is_none() || self.view_is_covered(position) {
             return false;
         }
+        if self.section_awaits_plane() {
+            self.pick_section_plane(position);
+        } else {
+            self.press_section(position);
+        }
+        true
+    }
+
+    /// Hold the planes at the pixel, or select the surface there.
+    fn press_section(&mut self, position: [i32; 2]) {
         // The planes leave the work plane that they followed, and they start at its place.
         let shown = &self.frame.dynamic_sections.shown;
         let from = self.section_settings().map(|from| shown.moved(from, 0.0));
@@ -255,7 +268,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.dynamic_sections.drag.is_none() {
             self.pick_section_surface(position);
         }
-        true
     }
 
     /// The place of a section under the pointer.
@@ -395,7 +407,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let front = self.workspace.active_document();
         let part = front.and_then(|document| document.as_part());
         let part = part.ok_or("expected an open part")?.document();
-        let edited = part.edited_dynamic_section(field, value);
+        let config = self.section_settings().ok_or("expected shown sections")?;
+        // A new direction, and a removed plane, keep the place of the planes.
+        let before = match field {
+            "direction" | "plane" => self.frame.dynamic_sections.shown.moved(config, 0.0),
+            _ => config.clone(),
+        };
+        let edited = part.edited_dynamic_section(before, field, value);
         self.change_sections(edited.map_err(|cause| cause.to_string())?)
     }
 

@@ -43,7 +43,7 @@ struct SketchConstraintTool {
     entities: Vec<String>,
     /// How many of the picks are sketch points.
     points: usize,
-    /// The picked lines that stand for their midpoint.
+    /// The picked lines and arcs that stand for their midpoint.
     midpoints: Vec<String>,
     /// The typed dimension; empty means the measured size.
     value: String,
@@ -80,12 +80,24 @@ impl SketchConstraintTool {
 
     /// A line that is fixed, or that comes after a point, cannot be horizontal by itself.
     fn takes_midpoint(&self, role: &str) -> bool {
-        let is_useful = match role {
-            SketchConstraintSlice::FIXED_MIDPOINT_ROLE => true,
-            SketchConstraintSlice::MIDPOINT_ROLE => self.points > 0,
+        match role {
+            SketchConstraintSlice::FIXED_MIDPOINT_ROLE => self.gives_direction(),
+            SketchConstraintSlice::MIDPOINT_ROLE => self.gives_direction() && self.points > 0,
+            SketchConstraintSlice::ARC_MIDPOINT_ROLE => {
+                self.is_dimension() || self.gives_direction()
+            }
             _ => false,
-        };
-        is_useful && self.gives_direction()
+        }
+    }
+
+    /// The midpoint of an arc and the arc itself are two different picks.
+    fn has_pick(&self, id: &String, is_midpoint: bool) -> bool {
+        let picks = self.entities.iter().filter(|held| *held == id).count();
+        let midpoints = self.midpoints.iter().filter(|held| *held == id).count();
+        match is_midpoint {
+            true => midpoints > 0,
+            false => picks > midpoints,
+        }
     }
 
     /// One line can be horizontal or vertical, but one point can not.
@@ -98,12 +110,12 @@ impl SketchConstraintTool {
 
     fn select(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let id = id.split('@').next().unwrap_or(id).to_owned();
-        if self.entities.contains(&id) {
+        let is_midpoint = self.takes_midpoint(role);
+        if self.has_pick(&id, is_midpoint) {
             return self.reject(format_args!(
                 "expected a different entity, got {id:?} again"
             ));
         }
-        let is_midpoint = self.takes_midpoint(role);
         if is_midpoint {
             self.midpoints.push(id.clone());
         }

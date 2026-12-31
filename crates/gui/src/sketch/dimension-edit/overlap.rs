@@ -183,6 +183,7 @@ mod tests {
     fn label(id: u64, line: Option<[[i32; 2]; 2]>) -> GuiDimensionLabel {
         GuiDimensionLabel {
             pixel: [100, 100],
+            placed: false,
             line,
             bend: Vec::new(),
             witnesses: None,

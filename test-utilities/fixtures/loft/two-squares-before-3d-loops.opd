@@ -1,0 +1,355 @@
+schemaVersion: 3
+documentType: 1
+displayName: Arguments
+model:
+  units:
+    angle: deg
+    angleFormat: decimal
+    anglePrecision: '2'
+    area: mm^2
+    length: mm
+    lengthFormat: decimal
+    lengthPrecision: '3'
+    mass: kg
+    time: s
+    volume: mm^3
+  parameters: []
+  parameterGroups: []
+  parameterSettings:
+    linearStandardTolerance: ''
+    angularStandardTolerance: ''
+    useStandardTolerances: false
+    exportStandardTolerances: false
+    linearDimensionPrecision: 3
+    angularDimensionPrecision: 2
+    dimensionDisplayType: value
+    displayParameterAsExpression: false
+  derivedParameterTables: []
+  parameterIds: {}
+  parameterHighWater: 0
+  planarSketches:
+    recipe:
+      version: 1
+      sketches:
+      - id: 2
+        name: Sketch1
+        plane:
+          origin:
+          - 0.0
+          - 0.0
+          - 0.0
+          x_axis:
+          - 1.0
+          - 0.0
+          - 0.0
+          y_axis:
+          - 0.0
+          - 1.0
+          - 0.0
+        plane_options:
+          version: 1
+          unit_deviation: 1e-9
+          angular_deviation: 1e-9
+        geometry:
+          version: 3
+          points:
+          - id: 1
+            position:
+            - 1.0
+            - 0.0
+          - id: 2
+            position:
+            - 2.0
+            - 0.0
+          - id: 3
+            position:
+            - 2.0
+            - 1.0
+          - id: 4
+            position:
+            - 1.0
+            - 1.0
+          - id: 10
+            position:
+            - 0.0
+            - 0.0
+          - id: 11
+            position:
+            - 0.0
+            - 1.0
+          lines:
+          - id: 5
+            endpoints:
+            - 1
+            - 2
+          - id: 6
+            endpoints:
+            - 2
+            - 3
+          - id: 7
+            endpoints:
+            - 3
+            - 4
+          - id: 8
+            endpoints:
+            - 4
+            - 1
+          - id: 9
+            endpoints:
+            - 10
+            - 11
+          circles: []
+          arcs: []
+          constraints: []
+          entity_order:
+          - 1
+          - 2
+          - 3
+          - 4
+          - 5
+          - 6
+          - 7
+          - 8
+          - 10
+          - 11
+          - 9
+          construction_curves:
+          - 9
+      - id: 3
+        name: Section at 0
+        plane:
+          origin:
+          - 0.0
+          - 0.0
+          - 0.0
+          x_axis:
+          - 1.0
+          - 0.0
+          - 0.0
+          y_axis:
+          - 0.0
+          - 1.0
+          - 0.0
+        plane_options:
+          version: 1
+          unit_deviation: 1e-9
+          angular_deviation: 1e-9
+        geometry:
+          version: 1
+          points:
+          - id: 100
+            position:
+            - -1.0
+            - -1.0
+          - id: 101
+            position:
+            - 1.0
+            - -1.0
+          - id: 102
+            position:
+            - 1.0
+            - 1.0
+          - id: 103
+            position:
+            - -1.0
+            - 1.0
+          lines:
+          - id: 104
+            endpoints:
+            - 100
+            - 101
+          - id: 105
+            endpoints:
+            - 101
+            - 102
+          - id: 106
+            endpoints:
+            - 102
+            - 103
+          - id: 107
+            endpoints:
+            - 103
+            - 100
+          circles: []
+          arcs: []
+          constraints: []
+      - id: 4
+        name: Section at 3
+        plane:
+          origin:
+          - 0.0
+          - 0.0
+          - 3.0
+          x_axis:
+          - 1.0
+          - 0.0
+          - 0.0
+          y_axis:
+          - 0.0
+          - 1.0
+          - 0.0
+        plane_options:
+          version: 1
+          unit_deviation: 1e-9
+          angular_deviation: 1e-9
+        geometry:
+          version: 1
+          points:
+          - id: 200
+            position:
+            - -0.5
+            - -0.5
+          - id: 201
+            position:
+            - 0.5
+            - -0.5
+          - id: 202
+            position:
+            - 0.5
+            - 0.5
+          - id: 203
+            position:
+            - -0.5
+            - 0.5
+          lines:
+          - id: 204
+            endpoints:
+            - 200
+            - 201
+          - id: 205
+            endpoints:
+            - 201
+            - 202
+          - id: 206
+            endpoints:
+            - 202
+            - 203
+          - id: 207
+            endpoints:
+            - 203
+            - 200
+          circles: []
+          arcs: []
+          constraints: []
+    sketchHighWater: 5
+    entityHighWater: 207
+    constraintHighWater: {}
+  workPlanes:
+    recipe:
+      version: 100
+      features:
+      - id: 5
+        name: Loft1
+        definition:
+          version: 90
+          definition: !SketchLoft
+            sections:
+            - sketch: 3
+              boundary:
+              - curve: 104
+                reversed: false
+              - curve: 105
+                reversed: false
+              - curve: 106
+                reversed: false
+              - curve: 107
+                reversed: false
+            - sketch: 4
+              boundary:
+              - curve: 204
+                reversed: false
+              - curve: 205
+                reversed: false
+              - curve: 206
+                reversed: false
+              - curve: 207
+                reversed: false
+        suppressed: false
+        condition: null
+        definition_reads:
+          keys:
+          - !Sketch 3
+          - !Sketch 4
+          unattributed: false
+      end_of_part: null
+    featureHighWater: 5
+partModelStates:
+  members:
+  - id: 1
+    name: Primary
+  active: 1
+  scope: SingleMember
+partDesignViews:
+  views:
+  - id: 1
+    name: Primary
+    built_in: true
+    active: true
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 0
+    camera: null
+    hidden_body_keys: []
+  - id: 2
+    name: Isometric
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10759
+    camera: null
+    hidden_body_keys: []
+  - id: 3
+    name: Front
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10764
+    camera: null
+    hidden_body_keys: []
+  - id: 4
+    name: Top
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10754
+    camera: null
+    hidden_body_keys: []
+  - id: 5
+    name: Right
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10755
+    camera: null
+    hidden_body_keys: []
+identity:
+  internalName: 00000001-0000-4000-8000-000000000001

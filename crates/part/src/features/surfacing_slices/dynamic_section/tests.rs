@@ -4,7 +4,7 @@
 use super::{DynamicSectionConfig, try_dispatch_dynamic_section};
 use crate::{
     PartCodec,
-    features::test_args_fixture::{Fixture, chosen, fixture, typed},
+    features::test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::PanelValue;
 use serde_json::{Value, json};
@@ -33,7 +33,8 @@ fn config(part: &Fixture) -> DynamicSectionConfig {
 }
 
 fn edit(part: &mut Fixture, field: &str, value: &PanelValue) {
-    let edited = part.doc.edited_dynamic_section(field, value).unwrap();
+    let edited = part.doc.edited_dynamic_section(config(part), field, value);
+    let edited = edited.unwrap();
     part.doc.set_dynamic_section(Some(edited)).unwrap();
 }
 
@@ -131,7 +132,10 @@ fn the_middle_of_the_planes_stays_when_the_user_changes_the_count_or_the_step() 
     assert_eq!(config(&part).origin.unwrap(), [2.0, 0.0, 0.0]);
     edit(&mut part, "direction", &chosen("Z"));
     assert_eq!(config(&part).origin.unwrap(), [3.0, 0.0, -1.0]);
-    let wrong = part.doc.edited_dynamic_section("planeCount", &typed("x"));
+    let before = config(&part);
+    let wrong = part
+        .doc
+        .edited_dynamic_section(before, "planeCount", &typed("x"));
     assert!(wrong.unwrap_err().to_string().contains("planeCount"));
 }
 
@@ -185,6 +189,70 @@ fn the_planes_follow_a_plane_of_the_part() {
         .map(|at| at[0].abs())
         .collect();
     assert!(!places.is_empty() && places.iter().all(|x| (x - 1.0).abs() < 1e-6));
+}
+
+#[test]
+fn the_origin_fields_move_the_first_plane_and_a_picked_plane_replaces_them() {
+    let (mut part, args) = part_with_pipe();
+    call(&mut part, "set", args).unwrap();
+    edit(&mut part, "originX", &typed("4 cm"));
+    edit(&mut part, "originZ", &typed("-5 mm"));
+    assert_eq!(config(&part).origin.unwrap(), [4.0, 0.0, -0.5]);
+    assert!(shown_panel(&part).contains("\"40 mm\""));
+    edit(&mut part, "plane", &selected(["origin/plane/yz"]));
+    let on_plane = config(&part);
+    assert_eq!(on_plane.plane_ref, "origin/plane/yz");
+    assert_eq!((on_plane.origin, on_plane.normal), (None, None));
+    assert!(!shown_panel(&part).contains("originX"));
+    edit(&mut part, "stepSize", &typed("1 mm"));
+    assert_eq!(config(&part).origin, None, "the planes follow the plane");
+    let reply = call(&mut part, "get", json!({})).unwrap();
+    assert!(!reply["curves"].as_array().unwrap().is_empty());
+    edit(&mut part, "direction", &chosen("X"));
+    assert_eq!(config(&part).plane_ref, "");
+    let refused = part
+        .doc
+        .edited_dynamic_section(config(&part), "originY", &typed("x mm"));
+    assert!(refused.unwrap_err().to_string().contains("originY"));
+}
+
+fn shown_panel(part: &Fixture) -> String {
+    let panel = part.doc.dynamic_section_panel("Inspect.DynamicSection");
+    format!("{:?}", panel.unwrap().sections)
+}
+
+/// A mesh of a roof: two rectangles of 4 by 3 cm that meet at a height of 3 cm.
+#[test]
+fn a_mesh_gives_a_section_with_its_corners() {
+    let mut part = fixture();
+    let corners = [
+        [0, 0, 0],
+        [0, 4, 0],
+        [4, 4, 3],
+        [4, 0, 3],
+        [8, 0, 0],
+        [8, 4, 0],
+    ];
+    let facets = [[0, 1, 2], [0, 2, 3], [3, 2, 5], [3, 5, 4]].map(|facet| {
+        let vertex = |[x, y, z]: [i32; 3]| format!("vertex {x} {y} {z}\n");
+        let own = facet.map(|corner: usize| vertex(corners[corner])).concat();
+        format!("facet normal 0 0 1\nouter loop\n{own}endloop\nendfacet\n")
+    });
+    let stl = format!("solid roof\n{}endsolid roof\n", facets.concat());
+    let roof = part.add("mesh", json!({ "path": stl, "solid": false }));
+    let args = json!({ "surfaces": [{ "featureId": roof["id"] }], "origin": [0, 1, 0],
+        "normal": [0, 1, 0], "planeCount": 2, "stepSize": "1 cm" });
+    let reply = call(&mut part, "set", args.clone()).unwrap();
+    let curves = reply["curves"].as_array().unwrap();
+    assert_eq!(curves.len(), 2, "{reply}");
+    // Each side of the roof is 5 cm long: 4 cm along X and 3 cm along Z.
+    let is_roof = |it: &Value| (it["length"].as_f64().unwrap() - 10.0).abs() < 1e-9;
+    assert!(curves.iter().all(is_roof), "{reply}");
+    let made = part.add("contourSections", args);
+    let sections = made["outputs"]["surfaceReport"]["sections"].as_array();
+    let keys = |it: &Value| it["curveKeys"].as_array().map_or(0, Vec::len);
+    let keys: Vec<usize> = sections.unwrap().iter().map(keys).collect();
+    assert_eq!(keys, [1, 1]);
 }
 
 #[test]

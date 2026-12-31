@@ -105,18 +105,10 @@ fn turn_range(pattern: &SketchCircularPatternDefinition) -> [f64; 2] {
 /// A label that only shows its text, without a place.
 fn angle_label(text: String) -> SketchDimensionLabel {
     SketchDimensionLabel {
-        sketch: 0,
-        constraint: 0,
-        at: [0.0; 3],
-        line: None,
-        bend: Vec::new(),
-        witnesses: None,
         text,
         unit: "deg".into(),
-        basic_box: false,
         driven: true,
-        parameter: String::new(),
-        expression: String::new(),
+        ..Default::default()
     }
 }
 

@@ -331,17 +331,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return None;
         };
-        let value = visible.to_string();
-        let Some(sketch_index) = self.spatial_index(*sketch) else {
-            let index = self.sketch_index(*sketch);
-            return Some(index.and_then(|i| requests::sketch_property(i, "visible", value)));
+        Some(self.sketch_property_request(*sketch, "visible", *visible))
+    }
+
+    /// The call that sets a property that a 2D and a 3D sketch have.
+    pub(super) fn sketch_property_request(
+        &self,
+        sketch: DocumentSketchId,
+        property: &str,
+        value: bool,
+    ) -> Request {
+        let value = value.to_string();
+        let Some(sketch_index) = self.spatial_index(sketch) else {
+            return requests::sketch_property(self.sketch_index(sketch)?, property, value);
         };
         let args = SetSketch3DPropertyArgs {
             sketch_index,
-            property: "visible".into(),
+            property: property.into(),
             value,
         };
-        Some(WireRequest::new(METHOD_SKETCH3_D_SET_PROPERTY, &args))
+        WireRequest::new(METHOD_SKETCH3_D_SET_PROPERTY, &args)
     }
 
     /// The calls that delete these 2D and 3D sketches. The API counts the sketches, thus the last
