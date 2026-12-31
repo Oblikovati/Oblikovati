@@ -36,6 +36,23 @@ pub enum ExtendMode {
     Circular,
 }
 
+impl ExtendMode {
+    /// The mode for an extension that becomes a part of its surface. An extrapolation continues the
+    /// polynomials of the surface, thus it needs no knot at the old edge. Each other shape needs one,
+    /// and it stays the shape that the user selected.
+    ///
+    /// # Example
+    /// ```ignore
+    /// assert_eq!(ExtendMode::Linear.merged(), ExtendMode::Linear);
+    /// ```
+    pub fn merged(self) -> Self {
+        match self {
+            Self::Extrapolate => Self::Merge,
+            other => other,
+        }
+    }
+}
+
 /// Extend a NURBS surface patch along `edge_side` (`UMin`, `UMax`, `VMin`, `VMax`) by `distance`
 /// (database units `cm`) using `mode`, preserving boundary position, tangent continuity, and
 /// valid clamped knot vectors.
