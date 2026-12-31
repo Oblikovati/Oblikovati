@@ -355,7 +355,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\
-    I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
     I turn Deviation Check on|\
     I turn Double Sided on and accept|\

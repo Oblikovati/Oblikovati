@@ -180,7 +180,6 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a vector from 0 0 0 to 0 3 4|\
     a working document with a second stage that refers to a geometry file|\
     an Align 2008 preview between two surfaces with Alignment Type Directional|\
-    an Align 2008 preview between two surfaces with Continuity Curvature and Modify Both|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
     an accepted Align 2008 feature with Modify Second, Continuity Curvature, Alignment Type Colinear and Lock Position CV Row ticked|\

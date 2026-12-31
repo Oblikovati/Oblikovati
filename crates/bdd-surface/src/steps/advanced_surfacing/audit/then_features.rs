@@ -89,7 +89,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
     Modify Range is on with start 0\\.1 and end 0\\.8|\
     Modify range is on|\
     Modify range is on and the path range shows 0\\.25 to 0\\.75|\
-    Modify shows First|\
     Modify, Continuity, Alignment Type and Lock Position CV Row show the values I set|\
     Number shows 7|\
     P2 differs from its shape before the alignment only in the edge CV row|\

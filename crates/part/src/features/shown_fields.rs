@@ -2,6 +2,9 @@
 //! The fields that a panel shows for the choices of the user. A field that has no effect for the
 //! chosen type stays out of the panel (#4432).
 
+mod refusals;
+pub(crate) use refusals::refusal;
+
 use super::{
     body_name, chamfer, decal, emboss, extrude,
     field::NEW_SOLID,
@@ -13,9 +16,9 @@ use super::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        achieved, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels, detach,
-        fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize,
-        project_curve, refine_panels, shape_panels, symmetric_fillet, symmetry_align,
+        achieved, align_panel, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels,
+        detach, fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken,
+        planarize, project_curve, shape_panels, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -119,7 +122,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
         symmetry_align::COMMAND => symmetry_align::is_shown(field, shown.0),
         "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
-        "Surface.Align" => refine_panels::align_shows(field, shown.0),
+        align_panel::COMMAND => align_panel::align_shows(field, shown.0),
         _ => true,
     }
 }
@@ -320,91 +323,6 @@ pub(crate) fn disabled_fields(
         }
         _ => achieved::disabled(command),
     }
-}
-
-/// Why the feature cannot have the value of a field, when the reason needs other fields.
-pub(crate) fn refusal(
-    command: &str,
-    field: &str,
-    values: &InitialPanelValues,
-    parameters: &ParameterSheet,
-) -> Option<String> {
-    match command {
-        extrude::COMMAND => extrude::ends::missing_face(field, values),
-        derive_panel::COMMAND => derive_panel::missing_plane(field, values),
-        hole::COMMAND | "Modify.Slot" => hole::refusal(field, values, parameters),
-        "Modify.CopyObject" => copy_object_refusal(field, values),
-        revolve::COMMAND => revolve_refusal(field, values),
-        sweep::COMMAND => sweep_refusal(field, values),
-        loft::COMMAND => loft_refusal(field, values),
-        thicken_offset::COMMAND => thicken_refusal(field, values),
-        _ => surface_refusal(command, field, values),
-    }
-}
-
-fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> Option<String> {
-    match command {
-        "Surface.Extend" => extend_refusal(field, values),
-        "Surface.RuledSurface" => ruled_refusal(field, values),
-        planarize::COMMAND => planarize::refusal(field, values),
-        project_curve::COMMAND => project_curve::refusal(field, values),
-        detach::COMMAND => detach::refusal(field, values),
-        attach::COMMAND => attach::refusal(field, values),
-        contour::COMMAND => contour::refusal(field, values),
-        symmetry_align::COMMAND => symmetry_align::refusal(field, values),
-        "Surface.Align" => refine_panels::align_refusal(field, values),
-        _ => None,
-    }
-}
-
-fn thicken_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    if field != "approx_percent" || !thicken_shows("approx_percent", Shown(values)) {
-        return None;
-    }
-    let raw = match values.get("approx_percent") {
-        Some(PanelValue::Expression(s)) => s.trim(),
-        _ => "",
-    };
-    let ok = raw
-        .parse::<f64>()
-        .is_ok_and(|p| p.is_finite() && p > 0.0 && p <= 100.0);
-    (!ok).then(|| "enter a percentage in (0, 100]".into())
-}
-
-fn copy_object_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let join = Shown(values).choice("output", "Surface") == "Join Existing";
-    (field == "target" && join && missing_selection("target", values))
-        .then(|| "select an existing surface target".into())
-}
-
-fn extend_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let to_extent = Shown(values).choice("extent", "Distance") == "To";
-    (field == "target" && to_extent && missing_selection("target", values))
-        .then(|| "select a termination target".into())
-}
-
-fn ruled_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let sweep = Shown(values).choice("type", "Normal") == "Sweep";
-    (field == "direction" && sweep && missing_selection("direction", values))
-        .then(|| "select a sweep direction".into())
-}
-
-fn revolve_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let to_extent = Shown(values).choice("extent", "Angle") == "To";
-    (field == "to_face" && to_extent && missing_selection("to_face", values))
-        .then(|| "select a termination face".into())
-}
-
-fn sweep_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let guide = Shown(values).choice("orientation", sweep::FOLLOW_PATH) == sweep::GUIDE;
-    (field == "guide" && guide && missing_selection("guide", values))
-        .then(|| "select a guide rail or surface".into())
-}
-
-fn loft_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
-    let needs_line = is_shown(loft::COMMAND, "centerline", values);
-    (field == "centerline" && needs_line && missing_selection("centerline", values))
-        .then(|| "select a center line".into())
 }
 
 /// A line with a computed size, and the field above it.

@@ -51,12 +51,12 @@ fn a_surface_fillet_uses_all_its_fields() {
 }
 
 #[test]
-fn an_align_moves_the_second_surface_to_the_first() {
+fn an_align_moves_the_first_surface_to_the_second() {
     let mut part = fixture();
     let fixed = part.add_surface(0.0, 0.0);
     let moved = part.add_surface(6.5, 0.5);
     let mut values = vec![
-        ("surfaces", selected([&fixed, &moved])),
+        ("surfaces", selected([&moved, &fixed])),
         ("continuity", chosen("G1")),
     ];
     values.push(("modifyMode", chosen("Project")));
@@ -92,7 +92,7 @@ fn the_edit_panel_shows_the_continuity_that_an_align_reached() {
         let dome = add_dome(&mut part, 1.0);
         let moved = part.add_surface(6.5, 0.5);
         let values = [
-            ("surfaces", selected([&format!("body:{}", dome.0), &moved])),
+            ("surfaces", selected([&moved, &format!("body:{}", dome.0)])),
             ("continuity", chosen(requested)),
         ];
         part.panel(Kind::AlignSurface, &values);

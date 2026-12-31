@@ -40,6 +40,7 @@ pub(crate) fn wire_add_align_surface(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: AlignSurface =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_ALIGN_SURFACE, e))?;
+    let args = with_moved_slave(args);
     let (master, slave) = resolve_align_pair(doc, eval, &args)?;
     let op = build_align_op(doc, &args, master.patch, slave.patch)?;
     let refs = SurfacingInputRefs {
@@ -47,6 +48,23 @@ pub(crate) fn wire_add_align_surface(
         ..Default::default()
     };
     finalize_with_refs(doc, KIND_ALIGN_SURFACE, op, refs)
+}
+
+/// `modify` "master" is the same alignment with exchanged surfaces. The recipe keeps which one the
+/// caller gave first.
+fn with_moved_slave(mut args: AlignSurface) -> AlignSurface {
+    if args.modify == "master" {
+        std::mem::swap(&mut args.master_feature_id, &mut args.slave_feature_id);
+        std::mem::swap(&mut args.master_face_key, &mut args.slave_face_key);
+        let edge = |key: String, default: &str| match key.trim() {
+            "" => default.to_owned(),
+            _ => key,
+        };
+        let master_edge = edge(args.master_edge_key, "uMax");
+        args.master_edge_key = edge(args.slave_edge_key, "uMin");
+        args.slave_edge_key = master_edge;
+    }
+    args
 }
 
 type AlignSurfacePair = (ResolvedSurfaceInput, ResolvedSurfaceInput);
@@ -120,6 +138,7 @@ fn parse_align_options(
         lock_tangent: args.lock_tangent_row,
         both: parse_both(args)?,
         position_influence: parse_influence(doc, args)?,
+        moves_second: args.modify == "master",
         part: None,
     };
     // The default values and no values are one recipe, so an edit finds no difference.
@@ -160,7 +179,7 @@ fn parse_influence(doc: &PartDocument, args: &AlignSurface) -> Result<Option<f64
     if order != ContinuityOrder::G0Position || args.modify == "both" {
         return Err(wire_err(
             format!("{label} {part}"),
-            "0, because only g0 with modify slave uses it",
+            "0, because only g0 with one modified surface uses it",
         ));
     }
     Ok(Some(part))

@@ -40,6 +40,9 @@ pub struct AlignSurfaceOptions {
     /// The fixed surface goes this part of the way to the middle of the gap, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position_influence: Option<f64>,
+    /// The caller gave the moved surface as the second one. The alignment is the same.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub moves_second: bool,
     /// The surface goes only this part of the way to its aligned shape. No recipe has it.
     #[serde(skip)]
     pub part: Option<f64>,
@@ -55,6 +58,7 @@ impl Default for AlignSurfaceOptions {
             lock_tangent: false,
             both: None,
             position_influence: None,
+            moves_second: false,
             part: None,
         }
     }
