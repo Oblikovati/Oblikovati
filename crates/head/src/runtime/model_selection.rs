@@ -91,12 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiShellAction as A;
         Some(match action {
             A::SelectBrowserFeature { document, feature } => {
-                let row = GuiBrowserChoice::ToggleFeatureSelection(*feature);
-                if let Some(taken) = self.take_pick_for_open_tool(ToolPick::Row(&row)) {
-                    return Some(taken);
-                }
-                let row = format!("feature:{}", feature.0);
-                self.click_row(*document, row, ClickMode::Replace)
+                self.click_feature_row(*document, *feature)
             }
             A::SelectBrowserSketch {
                 document,
@@ -107,6 +102,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.click_row(*document, row, mode_of(*toggle))
             }
             _ => return None,
+        })
+    }
+
+    fn click_feature_row(&mut self, document: u64, feature: DatumFeatureId) -> Result<(), String> {
+        let row = GuiBrowserChoice::ToggleFeatureSelection(feature);
+        let taken = self.take_pick_for_open_tool(ToolPick::Row(&row));
+        taken.unwrap_or_else(|| {
+            let row = format!("feature:{}", feature.0);
+            self.click_row(document, row, ClickMode::Replace)
         })
     }
 
