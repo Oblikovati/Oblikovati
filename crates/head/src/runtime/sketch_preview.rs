@@ -140,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_triad_pick_with_tool();
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
+        self.end_format_with_sketch();
         self.end_notice_without_sketch();
         self.end_doctor_without_sketch();
         self.show_block_geometry();
@@ -170,15 +171,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    fn tool_and_values(&self) -> Option<(String, BTreeMap<String, PanelValue>)> {
-        let tool = self.workspace.repl().active_tool()?;
-        Some((tool.command_id().to_owned(), tool.commit_values()))
-    }
-
     /// The document and its generation, which changes with each edit.
     fn previewed_document(&self) -> Option<(DocumentId, u64)> {
         let document = self.workspace.active_document()?;
         Some((document.id(), document.generation()))
+    }
+
+    fn tool_and_values(&self) -> Option<(String, BTreeMap<String, PanelValue>)> {
+        let tool = self.workspace.repl().active_tool()?;
+        Some((tool.command_id().to_owned(), tool.commit_values()))
     }
 
     /// The typed position of the active tool. Move has its own preview.

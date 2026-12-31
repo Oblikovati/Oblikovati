@@ -96,13 +96,8 @@ pub(super) const REBUILD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         quantity("spansU", "Spans U", Dimension::Unitless, "2"),
         quantity("spansV", "Spans V", Dimension::Unitless, "2"),
         toggle("nonRational", "Non-Rational", false),
-        // Zero means that the spans stay as they are.
-        quantity(
-            "maxDeviation",
-            "Maximum Deviation (0 = No Limit)",
-            Dimension::Length,
-            "0 cm",
-        ),
+        // Zero means that the spans stay as they are. A longer label leaves no space for the value.
+        quantity("maxDeviation", "Max Deviation", Dimension::Length, "0 cm"),
     ],
 }];
 

@@ -120,6 +120,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.dismiss_insert_cue()
             || self.escape_triad()
             || self.clear_typed_size()
+            || self.escape_curve_format()
             || self.clear_selection_without_tool()
     }
 

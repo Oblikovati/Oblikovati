@@ -175,6 +175,38 @@ fn a_sculpt_moves_the_selected_vertex() {
     part.assert_panel_refused(Kind::CvSculpt, &outside, "0 or more");
 }
 
+/// The vertices of the test surface are 2 cm apart. The panel of the sculpt opens with its falloff,
+/// and a new size moves the neighbours too (#4405).
+#[test]
+fn a_falloff_moves_the_neighbours_of_the_selected_vertex() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    let values = [
+        ("surfaces", selected([&surface])),
+        ("u", typed("0")),
+        ("v", typed("0")),
+        ("deltaN", typed("10 mm")),
+        ("falloff", chosen("Linear")),
+        ("falloffRadius", typed("40 mm")),
+    ];
+    part.panel(Kind::CvSculpt, &values);
+    assert_eq!(part.shown("falloff"), chosen("Linear"));
+    let made = surfacing(&part).operation().build_patch().unwrap();
+    let heights = made.cv_grid.iter().map(|row| row[0][2]);
+    let expected = [1.0, 0.5, 0.0, 0.0];
+    let is_same = heights
+        .clone()
+        .zip(expected)
+        .all(|(z, at)| (z - at).abs() < 1e-9);
+    assert!(is_same, "{:?}", heights.collect::<Vec<_>>());
+    let no_area = [
+        ("falloff", chosen("Bell")),
+        ("falloffRadius", typed("0 mm")),
+    ];
+    let values = [&[("surfaces", selected([&surface]))], &no_area[..]].concat();
+    part.assert_panel_refused(Kind::CvSculpt, &values, "positive finite radius");
+}
+
 #[test]
 fn a_deform_uses_its_axis_origin_range_and_lattice() {
     let mut part = fixture();

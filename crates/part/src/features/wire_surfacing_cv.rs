@@ -7,7 +7,7 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::surfacing_feature::{
-        CvSculptOffset, SurfacingInputRefs, SurfacingOperation, local_cv_uvn_frame,
+        CvSculptOffset, CvSculptReach, SurfacingInputRefs, SurfacingOperation, local_cv_uvn_frame,
     },
     features::{
         feature_args::refuse_unused,
@@ -46,9 +46,11 @@ pub(super) fn parse_cv_sculpt_args(
     let (fid, fkey) = (args.target_feature_id, args.target_face_key.as_str());
     let resolved = resolve_canonical_surface(doc, eval, fid, fkey, "", KIND_CV_SCULPT)?;
     let offsets = collect_cv_offsets(doc, &args, &resolved.patch, world_frame)?;
+    let falloff = args.falloff.as_deref();
     let op = SurfacingOperation::CvSculpt {
         base_surface: resolved.patch,
         offsets,
+        falloff: falloff.map(|it| sculpt_reach(doc, it)).transpose()?,
     };
     Ok((op, single_body_refs(resolved.geom_ref)))
 }
@@ -78,10 +80,10 @@ fn collect_cv_offsets(
     if anchors.is_empty() {
         return Err(wire_err(KIND_CV_SCULPT, "at least one CV delta in deltas"));
     }
-    let Some(falloff) = args.falloff.as_deref() else {
-        return Ok(anchors);
-    };
-    expand_falloff_offsets(doc, patch, &anchors, falloff)
+    for moved in &anchors {
+        resolve_anchor_cv(patch, moved.u_index, moved.v_index)?;
+    }
+    Ok(anchors)
 }
 
 fn delta_to_offset(
@@ -143,12 +145,10 @@ fn world_to_uvn(
     ])
 }
 
-fn expand_falloff_offsets(
+fn sculpt_reach(
     doc: &PartDocument,
-    patch: &NurbsSurfacePatch,
-    anchors: &[CvSculptOffset],
     falloff: &CvSculptFalloff,
-) -> Result<Vec<CvSculptOffset>, DomainError> {
+) -> Result<CvSculptReach, DomainError> {
     let radius = eval_length_expr(doc, &falloff.radius, "cvSculpt.falloff.radius")?;
     if !radius.is_finite() || radius <= 0.0 {
         return Err(wire_err(
@@ -157,11 +157,7 @@ fn expand_falloff_offsets(
         ));
     }
     let shape = parse_falloff_shape(&falloff.shape)?;
-    let mut out = Vec::new();
-    for anchor in anchors {
-        expand_single_anchor(patch, anchor, radius, shape, &mut out)?;
-    }
-    Ok(out)
+    Ok(CvSculptReach { radius, shape })
 }
 
 fn parse_falloff_shape(raw: &str) -> Result<ProportionalFalloff, DomainError> {
@@ -174,20 +170,6 @@ fn parse_falloff_shape(raw: &str) -> Result<ProportionalFalloff, DomainError> {
             format!("linear|smooth|gaussian|bell, got {other:?}"),
         )),
     }
-}
-
-fn expand_single_anchor(
-    patch: &NurbsSurfacePatch,
-    anchor: &CvSculptOffset,
-    radius: f64,
-    shape: ProportionalFalloff,
-    out: &mut Vec<CvSculptOffset>,
-) -> Result<(), DomainError> {
-    let origin = resolve_anchor_cv(patch, anchor.u_index, anchor.v_index)?;
-    for (u_index, row) in patch.cv_grid.iter().enumerate() {
-        append_row_falloff(u_index, row, origin, anchor.delta_uvn, radius, shape, out);
-    }
-    Ok(())
 }
 
 fn resolve_anchor_cv(
@@ -206,25 +188,4 @@ fn resolve_anchor_cv(
                 format!("in-range CV ({u_index}, {v_index})"),
             )
         })
-}
-
-fn append_row_falloff(
-    u_index: usize,
-    row: &[[f64; 3]],
-    origin: [f64; 3],
-    delta_uvn: [f64; 3],
-    radius: f64,
-    shape: ProportionalFalloff,
-    out: &mut Vec<CvSculptOffset>,
-) {
-    for (v_index, cv) in row.iter().enumerate() {
-        let w = shape.weight(vec3::dist(*cv, origin), radius);
-        if w > 0.0 {
-            out.push(CvSculptOffset {
-                u_index,
-                v_index,
-                delta_uvn: vec3::scale(delta_uvn, w),
-            });
-        }
-    }
 }

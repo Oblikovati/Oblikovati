@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The text that tells the user why a feature has no result.
-use super::EvaluatedPart;
+use super::{EvaluatedPart, PartEvaluationService};
 use crate::{
     document::PartDocument,
-    feature::{FeatureEvaluationStatus, FeatureId},
+    feature::{FeatureEvaluationStatus, FeatureId, part::PartFeatureFailure},
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Defect, DomainError};
 use std::{collections::BTreeMap, sync::Arc};
 
 /// The names that the features had at the evaluation.
@@ -70,6 +70,26 @@ impl EvaluatedPart {
         }
     }
 
+    /// The entities of the model that stop `feature`, such as the edges that a fillet cannot
+    /// follow. The entity of each defect is the text that a selection field has for it.
+    ///
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.feature_defects(DatumFeatureId(7)).is_empty());
+    /// ```
+    pub fn feature_defects(&self, feature: FeatureId) -> Vec<Defect> {
+        let record = self.health().iter().find(|it| it.feature == feature);
+        match record.map(|it| &it.status) {
+            Some(FeatureEvaluationStatus::Failed(PartFeatureFailure::Kernel(cause))) => {
+                cause.defects().to_vec()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// Why a datum has no geometry: the cause of its failure, or else `missing`.
     pub(crate) fn datum_reason(&self, feature: FeatureId, missing: &DomainError) -> String {
         let cause = self.feature_health_summary(feature);
@@ -77,6 +97,23 @@ impl EvaluatedPart {
             true => self.names.put_in(&missing.to_string()),
             false => cause,
         }
+    }
+}
+
+impl PartEvaluationService {
+    /// [`EvaluatedPart::feature_defects`] of the last feature in the newest result. A panel makes
+    /// its feature last, thus these are the defects of a feature that the panel could not make.
+    ///
+    /// ```
+    /// use oblikovati_part::PartEvaluationService;
+    /// assert!(PartEvaluationService::new().last_defects().is_empty());
+    /// ```
+    pub fn last_defects(&self) -> Vec<Defect> {
+        let Some(result) = &self.published_result else {
+            return Vec::new();
+        };
+        let last = result.health().last();
+        last.map_or_else(Vec::new, |record| result.feature_defects(record.feature))
     }
 }
 

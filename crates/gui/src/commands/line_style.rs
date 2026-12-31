@@ -9,10 +9,10 @@ pub struct GuiSketchLineStyle {
     pub scale: Option<f32>,
 }
 
-/// Active selected sketch entity format override shown in the expanded Format panel.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct GuiSketchEntityFormatState {
-    pub line_type: Option<String>,
-    pub line_weight: Option<f64>,
-    pub color: Option<[u8; 3]>,
+/// The parts of a style that are different in the selected lines.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GuiStyleVaries {
+    pub color: bool,
+    pub line_type: bool,
+    pub weight: bool,
 }

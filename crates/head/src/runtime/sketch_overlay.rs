@@ -20,7 +20,7 @@ struct StrokeFilter {
     left_out: BTreeSet<(u64, u64)>,
     /// The window shows this sketch only.
     only: Option<u64>,
-    /// The window shows no tangent handles of splines.
+    /// The window does not show the tangent handles of the splines.
     handles_hidden: bool,
 }
 
@@ -30,6 +30,18 @@ impl StrokeFilter {
             !self.left_out.contains(&key) && self.only.is_none_or(|only| only == key.0)
         };
         key.map_or(self.only.is_none(), is_shown)
+    }
+
+    fn sample(
+        &self,
+        sampler: &dyn SketchOverlaySampler,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        match self.handles_hidden {
+            true => sampler.sample_without_handles(deflection, palette),
+            false => sampler.sample(deflection, palette),
+        }
     }
 }
 
@@ -80,6 +92,18 @@ impl SketchOverlayState {
             self.revision += 1;
             self.dirty = true;
         }
+    }
+
+    fn shown_strokes(
+        &self,
+        sampler: Arc<dyn SketchOverlaySampler>,
+    ) -> Box<dyn ViewportSketchOverlaySource> {
+        Box::new(RevisionedSketches {
+            sampler,
+            revision: self.revision,
+            filter: self.filter.clone(),
+            hover: self.hover.strokes().to_vec(),
+        })
     }
 
     /// Model points of all strokes. A sketch that cannot be sampled adds no points.
@@ -197,10 +221,9 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let mut batch = match self.filter.handles_hidden {
-            true => self.sampler.sample_without_handles(deflection, palette)?,
-            false => self.sampler.sample(deflection, palette)?,
-        };
+        let mut batch = self
+            .filter
+            .sample(self.sampler.as_ref(), deflection, palette)?;
         batch
             .items
             .retain(|item| self.filter.shows(item.entity_key));
@@ -221,26 +244,12 @@ pub(super) fn strokes_of(
     shown: &oblikovati_workspace::WorkspaceDisplaySnapshot,
 ) -> SketchOverlayUpdate {
     let sampler = shown.sketches.clone()?;
-    Some(shown_strokes(
+    Some(Box::new(RevisionedSketches {
         sampler,
-        1,
-        StrokeFilter::default(),
-        Vec::new(),
-    ))
-}
-
-fn shown_strokes(
-    sampler: Arc<dyn SketchOverlaySampler>,
-    revision: u64,
-    filter: StrokeFilter,
-    hover: Vec<SketchRenderPrimitive>,
-) -> Box<dyn ViewportSketchOverlaySource> {
-    Box::new(RevisionedSketches {
-        sampler,
-        revision,
-        filter,
-        hover,
-    })
+        revision: 1,
+        filter: StrokeFilter::default(),
+        hover: Vec::new(),
+    }))
 }
 
 /// The new strokes for the window; the inner value is empty when the window must clear them.
@@ -258,11 +267,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         state.revision += u64::from(changed);
-        let revision = state.revision;
         let sampler = state.sampler.clone().filter(|_| !hidden);
-        let filter = state.filter.clone();
-        let hover = state.hover.strokes().to_vec();
-        Some(sampler.map(|sampler| shown_strokes(sampler, revision, filter, hover)))
+        Some(sampler.map(|sampler| state.shown_strokes(sampler)))
     }
 
     /// Tell the user about strokes that the window cannot draw.

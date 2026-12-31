@@ -16,7 +16,7 @@ mod planar;
 mod round;
 mod set_blends;
 pub(super) mod shells;
-mod surface_edit;
+pub(super) mod surface_edit;
 pub(super) mod surface_results;
 mod sweep_combine;
 mod tubes;

@@ -45,6 +45,7 @@ impl EvaluationPhase {
             prefix: None,
             message,
             cause: None,
+            defects: Vec::new(),
         }))
     }
     /// Build a kernel-level failure wrapping a native Martensite `Failure`.

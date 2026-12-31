@@ -197,6 +197,34 @@ fn format_contour_edges(
     }
 }
 
+/// The names of the edges in the contours that failed, or all selected edges when the kernel names
+/// no contour.
+fn limiting_edges(
+    builder: &ChFi3dBuilder,
+    local: &impl BRepFilletAPILocalOperation,
+    sources: &[(Vec<u8>, Shape)],
+    selected: &[Vec<u8>],
+) -> Vec<Vec<u8>> {
+    let contours = (1..=builder.nb_faulty_contours().max(0)).map(|i| builder.faulty_contour(i));
+    let edges = contours.flat_map(|ic| {
+        let count = local.nb_edges(ic).unwrap_or(0).max(0);
+        (1..=count).filter_map(move |j| local.edge(ic, j).ok())
+    });
+    let names = edges.filter_map(|edge| name_of(&edge.to_shape(), sources));
+    let mut names: Vec<Vec<u8>> = names.collect();
+    names.sort();
+    names.dedup();
+    match names.is_empty() {
+        true => selected.to_vec(),
+        false => names,
+    }
+}
+
+fn name_of(shape: &Shape, sources: &[(Vec<u8>, Shape)]) -> Option<Vec<u8>> {
+    let mut named = sources.iter().filter(|(_, source)| source.is_same(shape));
+    named.next().map(|(key, _)| key.clone())
+}
+
 fn append_faulty_vertices(builder: &ChFi3dBuilder, details: &mut Vec<String>) {
     for iv in 1..=builder.nb_faulty_vertices().clamp(0, 4) {
         if let Ok(v) = builder.faulty_vertex(iv) {
@@ -214,7 +242,7 @@ fn finish_with_diagnostics<M: BRepBuilderAPIMakeShape + BRepFilletAPILocalOperat
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     (operation, distance_cm): (&str, f64),
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     let meta = (
         operation,
         blend_param_label(operation),
@@ -244,19 +272,16 @@ fn extract_blend_shape<M: BRepBuilderAPIMakeShape + BRepFilletAPILocalOperation>
     builder_fn: impl Fn(&M) -> &ChFi3dBuilder,
     (sources, edges): SourcesAndEdges<'_>,
     meta: (&str, &str, f64),
-) -> Result<Shape, String> {
+) -> Result<Shape, BlendRefusal> {
     if maker.nb_contours() == 0 {
-        return Err(no_contours_error(meta.0, meta.1, meta.2, edges, sources));
+        let text = no_contours_error(meta.0, meta.1, meta.2, edges, sources);
+        return Err(BlendRefusal::on_edges(text, edges));
     }
     maker.shape().cloned().map_err(|c| {
-        format_shape_failure(
-            builder_fn(maker),
-            maker,
-            sources,
-            edges,
-            meta,
-            &c.to_string(),
-        )
+        let builder = builder_fn(maker);
+        let cause = c.to_string();
+        let text = format_shape_failure(builder, maker, sources, edges, meta, &cause);
+        BlendRefusal::on_edges(text, &limiting_edges(builder, maker, sources, edges))
     })
 }
 
@@ -265,10 +290,11 @@ fn require_blend_geometry(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     (operation, param, value_mm): (&str, &str, f64),
-) -> Result<(), String> {
+) -> Result<(), BlendRefusal> {
     crate::kernel::checked_shape::require_geometry(shape, operation).map_err(|cause| {
         let edge_list = format_selected_edge_list(edges, sources);
-        format!("{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {cause}")
+        let text = format!("{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {cause}");
+        BlendRefusal::on_edges(text, edges)
     })
 }
 
@@ -311,7 +337,7 @@ pub(super) fn finish_fillet_blend(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     radius_cm: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     finish_with_diagnostics(
         maker,
         |m| m.builder_of_fillets().builder_base(),
@@ -327,7 +353,7 @@ pub(super) fn finish_chamfer_blend(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     distance_cm: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     finish_with_diagnostics(
         maker,
         |m| m.builder_of_chamfers().builder_base(),
@@ -346,7 +372,7 @@ pub(super) fn check_blend_tolerance_budget(
     edges: &[Vec<u8>],
     operation: &str,
     distance_cm: f64,
-) -> Result<Option<PrismAchievedTolerance>, String> {
+) -> Result<Option<PrismAchievedTolerance>, BlendRefusal> {
     let Some(res) = resolution else {
         return Ok(None);
     };
@@ -366,12 +392,15 @@ type ValidatedBudgetArgs<'a> = (
     (&'a str, f64),
 );
 
-fn check_validated_budget(args: ValidatedBudgetArgs<'_>) -> Result<PrismAchievedTolerance, String> {
+fn check_validated_budget(
+    args: ValidatedBudgetArgs<'_>,
+) -> Result<PrismAchievedTolerance, BlendRefusal> {
     let ((source, result), res, inputs, op) = args;
     let val = res.validate()?;
     let max_mm = val.maximum_tolerance * CM_TO_MM;
     tolerances::check_budget(source, result, Some(val), op.0)
         .map_err(|c| format_tolerance_failure(result, max_mm, op, inputs, &c))
+        .map_err(|text| BlendRefusal::on_edges(text, inputs.1))
 }
 
 fn format_tolerance_failure(

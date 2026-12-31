@@ -16,31 +16,56 @@ use oblikovati_sketch::DocumentSketchId;
 use oblikovati_storage::DocumentFiles;
 use std::borrow::Cow;
 
-impl WorkspaceState {
+/// How the window shows the sketches, where that is different from the document.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SketchView {
     /// The sketch that the user edits, when it is hidden. The user must see it during the edit, and
     /// it is hidden again after Finish Sketch, thus the document does not change (#4430).
-    pub(crate) fn hidden_open_sketch(&self, id: DocumentId) -> Option<DocumentSketchId> {
+    opened: Option<DocumentSketchId>,
+    /// Show Format is off.
+    formats_hidden: bool,
+}
+
+impl WorkspaceState {
+    pub(crate) fn sketch_view(&self, id: DocumentId) -> SketchView {
+        let sessions = &self.session_scalars.sketch.sketch_wire_sessions;
+        let modes = sessions.get(&id).map(|session| session.format_modes());
+        SketchView {
+            opened: self.hidden_open_sketch(id),
+            formats_hidden: modes.is_some_and(|modes| modes.suppress_format_overrides),
+        }
+    }
+
+    fn hidden_open_sketch(&self, id: DocumentId) -> Option<DocumentSketchId> {
         let opened = edited_sketch(self, id).ok()?;
         let sketch = self.sketches_of(id)?.get(opened).ok()?;
         (!sketch.visible()).then_some(opened)
     }
 }
 
-/// The part as the window shows it: `opened` is visible.
+fn not_shown(cause: &impl ToString) -> DomainError {
+    DomainError::Validation {
+        subject: "the sketch in edit".into(),
+        expected: cause.to_string(),
+    }
+}
+
+/// The part as the window shows it.
 pub(crate) fn with_shown_sketch(
     part: &PartDocument,
-    opened: Option<DocumentSketchId>,
+    view: SketchView,
 ) -> Result<Cow<'_, PartDocument>, DomainError> {
-    let Some(opened) = opened else {
+    if view == SketchView::default() {
         return Ok(Cow::Borrowed(part));
-    };
+    }
     let mut shown = part.clone();
     shown.edit_sketches(|sketches, _, _| {
+        sketches.set_show_format(!view.formats_hidden);
+        let Some(opened) = view.opened else {
+            return Ok(());
+        };
         let set = sketches.set_visible(opened, true);
-        set.map_err(|cause| DomainError::Validation {
-            subject: "the sketch in edit".into(),
-            expected: cause.to_string(),
-        })
+        set.map_err(|cause| not_shown(&cause))
     })?;
     Ok(Cow::Owned(shown))
 }
@@ -65,9 +90,9 @@ impl<F: DocumentFiles> Workspace<F> {
         }) {
             return Ok(Vec::new());
         }
-        let opened = self.state.hidden_open_sketch(id);
+        let view = self.state.sketch_view(id);
         self.state.read_sketch_owner(id, |evaluated, part| {
-            let shown = with_shown_sketch(part, opened)?;
+            let shown = with_shown_sketch(part, view)?;
             Ok(evaluated.sketch_annotations(&shown))
         })
     }

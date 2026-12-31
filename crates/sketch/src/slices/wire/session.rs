@@ -26,6 +26,43 @@ impl SketchWireSession {
         &self.format_modes
     }
 
+    /// The line type, the weight, and the color that the next drawn curves get.
+    ///
+    /// # Example
+    /// ```
+    /// let session = oblikovati_sketch::SketchWireSession::default();
+    /// assert_eq!(session.curve_format().line_weight, 0.0);
+    /// ```
+    pub fn curve_format(&self) -> &SketchEntityFormat {
+        &self.curve_format
+    }
+
+    /// Set the format of the next drawn curves.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::types::SketchEntityFormat;
+    /// let mut session = oblikovati_sketch::SketchWireSession::default();
+    /// let thick = SketchEntityFormat { line_weight: 0.61, ..Default::default() };
+    /// session.set_curve_format(thick);
+    /// assert_eq!(session.curve_format().line_weight, 0.61);
+    /// ```
+    pub fn set_curve_format(&mut self, format: SketchEntityFormat) {
+        self.curve_format = format;
+    }
+
+    /// The name and the description of each line type in the text of a `.lin` file.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchWireSession;
+    /// let listed = SketchWireSession::line_types_in("*BORDER,Border __ .\nA,.5,-.25,0,-.25");
+    /// assert_eq!(listed, [("BORDER".to_owned(), "Border __ .".to_owned())]);
+    /// ```
+    pub fn line_types_in(content: &str) -> Vec<(String, String)> {
+        super::line_types::headers(content)
+    }
+
     /// The sketch settings after the last request.
     ///
     /// # Example

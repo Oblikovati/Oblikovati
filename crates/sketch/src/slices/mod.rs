@@ -21,6 +21,7 @@ mod doctor;
 mod equation_shape;
 mod fillet_memory;
 mod line_inference;
+mod new_curve_format;
 mod offset_shape;
 mod offset_stage;
 mod pattern_circular;
