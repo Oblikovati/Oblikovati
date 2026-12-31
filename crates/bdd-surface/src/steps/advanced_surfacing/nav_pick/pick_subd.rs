@@ -13,7 +13,9 @@ use crate::steps::{
             drawn_panels::{click_place, look_down_at},
         },
         eval::blackbox::{ensure_cv_curve, ensure_subd_body},
-        geometry_probe::{Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id},
+        geometry_probe::{
+            Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id, live_faces,
+        },
         shared::{click_ui_widget, create_nurbs_primitive, list_model_features, start_named_tool},
         shared_steps::show_tool_icon,
         transform::known_patch::{cvs, flat_patch},
@@ -24,7 +26,7 @@ use crate::steps::{
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{FreeformCageFace, FreeformGetCageArgs, SelectArgs};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The binding of "a patch with hulls displayed" in `shared_steps.rs` makes this surface.
 const HULLED: &str = "Patch1";
@@ -35,6 +37,8 @@ const NURBS: &str = "NurbsSurface";
 /// next CVs on the corners of the square around it.
 const SEAM_CV: Point3 = [7.0, 0.0, 0.0];
 const BESIDE_SEAM: [Point3; 2] = [[7.0, 7.0, 0.0], [7.0, -7.0, 0.0]];
+/// The largest part along an axis of a unit normal that is perpendicular to it.
+const FLAT: f64 = 1e-6;
 /// Distance in cm from a block of CVs to the box around it.
 const BLOCK_EDGE_CM: f64 = 0.4;
 
@@ -313,24 +317,26 @@ fn then_only_subd_picked(world: &mut BddWorld) {
     assert_picked(world, &[SUBD]);
 }
 
-/// Each of the six sides of the box has n by n faces, and a loop goes over four sides.
+/// The loop over the middle of the box goes around the X axis or around the Y axis.
 #[then("all faces around the loop are picked")]
 fn then_all_faces_loop_picked(world: &mut BddWorld) {
-    let name = subd_name(world);
-    let keys = feature_body(world, &name).face_keys.unwrap_or_default();
-    let along = ((keys.len() / 6) as f64).sqrt() as usize;
-    assert_eq!(6 * along * along, keys.len(), "faces of a divided box");
-    let around = 4 * along;
+    let loops = [0, 1].map(|axis| faces_around(world, axis));
+    assert!(
+        loops.iter().all(|keys| keys.len() >= 4),
+        "expected two loops of faces, got {loops:?}"
+    );
     eventually("picked faces", || {
-        let refs = picked_refs(world)?;
-        let is_face = |text: &String| {
-            let key = text.strip_prefix("face:");
-            key.is_some_and(|key| keys.iter().any(|face| face == key))
-        };
-        let is_loop = refs.len() == around && refs.iter().all(is_face);
-        let message = || format!("expected {around} faces of {name:?} picked, got {refs:?}");
-        is_loop.then_some(()).ok_or_else(message)
+        let picked: BTreeSet<String> = picked_refs(world)?.into_iter().collect();
+        let message = || format!("expected one of {loops:?} picked, got {picked:?}");
+        loops.contains(&picked).then_some(()).ok_or_else(message)
     });
+}
+
+/// The items of the faces that go around `axis`: their normals have no part along it.
+fn faces_around(world: &BddWorld, axis: usize) -> BTreeSet<String> {
+    let faces = live_faces(world).into_iter();
+    let own = faces.filter(|face| face.normal[axis].abs() < FLAT);
+    own.map(|face| format!("face:{}", face.key)).collect()
 }
 
 /// See `given_subd_with_pentagon`.
