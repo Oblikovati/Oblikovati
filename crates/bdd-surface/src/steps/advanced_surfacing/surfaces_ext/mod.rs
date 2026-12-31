@@ -11,6 +11,7 @@ mod corners_bridge;
 mod eval_flanges;
 pub(super) mod faces;
 mod flanges;
+mod geometric_orientation;
 mod insert_isoparm;
 mod offsets;
 pub(super) mod orientation;

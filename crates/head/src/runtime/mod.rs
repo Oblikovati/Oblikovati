@@ -23,6 +23,7 @@ mod blend_curve_tools;
 mod blend_drags;
 mod blend_points;
 mod builtin_commands;
+mod camera_orientation;
 mod client_graphics;
 mod close_loop_menu;
 mod command_start;

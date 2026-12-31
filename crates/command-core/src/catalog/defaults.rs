@@ -210,6 +210,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.DeleteModel", "Delete Model"),
     ("Edit.DeleteNullNodes", "Delete Null Nodes"),
     ("Surface.PlanarizeCurve", "Curve Planarize"),
+    ("Surface.GeometricOrientation", "Geometric Orientation"),
     ("Surface.BlendCurveAddPoints", "Blend Curve Add Points"),
     ("Surface.BlendCurveEdit", "Blend Curve Edit"),
     ("Surface.BlendCurvePlanarize", "Blend Curve Planarize"),
