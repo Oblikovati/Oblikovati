@@ -17,7 +17,6 @@ use crate::{
     },
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 
 /// Where a feature divides its source.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

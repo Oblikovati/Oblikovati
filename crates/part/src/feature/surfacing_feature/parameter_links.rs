@@ -8,7 +8,7 @@ use super::{
     resolve_params::apply_single_parameter,
 };
 use crate::parameter::ParameterCollection;
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 type Links = BTreeMap<String, ParameterId>;
 type Parameters = ParameterCollection<u64>;

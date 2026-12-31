@@ -13,7 +13,6 @@ use crate::{
         primary_surfaces::NurbsSurfacePatch,
     },
 };
-use std::sync::Arc;
 
 impl AttachRecipe {
     pub(crate) fn joined_curves(

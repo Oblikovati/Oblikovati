@@ -8,7 +8,6 @@ use crate::{
     eval_source::PartEvalSource,
     feature::{FeatureId, FeatureReadKey},
 };
-use std::sync::Arc;
 
 impl SurfacingFeatureDefinition {
     /// The same flat curve with the current place of `plane` in its recipe, and without the
