@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The help of a command that needs a picture: its text, the picture, and a footer (#4430).
+//! The help of a command that needs a picture: its text, the picture, and a window for F1 (#4430).
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAccessibleRole, GuiAccessibleWidget};
-use imgui::{DrawListMut, Ui};
+use imgui::{DrawListMut, Key, Ui};
 
 const FOOTER: &str = "Press F1 for more help";
 const SIZE: [f32; 2] = [200., 90.];
@@ -37,16 +37,38 @@ pub(crate) fn illustration(command: &str) -> Option<Illustration> {
     Some(Illustration { name, paint })
 }
 
-/// Draw the help below the pointer.
+/// Draw the help below the pointer while it is on the last button, and the window that F1 opens.
 ///
 /// # Example
-/// `command_illustration::draw_tip(ui, "Split\nSplits a curve.", &picture)`
-pub(crate) fn draw_tip(ui: &Ui, help: &str, picture: &Illustration) {
-    ui.tooltip(|| {
-        help.lines().for_each(|line| ui.plain_text(line));
-        draw_picture(ui, picture);
-        ui.plain_text(FOOTER);
-    });
+/// `command_illustration::draw(ui, "Split\nSplits a curve.", &picture, true)`
+pub(crate) fn draw(ui: &Ui, help: &str, picture: &Illustration, hovered: bool) {
+    let title = format!("{} Help", help.lines().next().unwrap_or_default());
+    let shown = hovered && !crate::widget_abi::any_popup_open(ui);
+    if shown && ui.is_key_pressed_no_repeat(Key::F1) {
+        ui.open_popup(&title);
+    } else if shown {
+        ui.tooltip(|| {
+            draw_text_and_picture(ui, help, picture);
+            ui.plain_text(FOOTER);
+        });
+    }
+    draw_window(ui, &title, help, picture);
+}
+
+fn draw_window(ui: &Ui, title: &str, help: &str, picture: &Illustration) {
+    let window = ui.modal_popup_config(title).always_auto_resize(true);
+    let Some(_popup) = window.begin_popup() else {
+        return;
+    };
+    draw_text_and_picture(ui, help, picture);
+    if ui.push_button("Close") || ui.is_key_pressed_no_repeat(Key::Escape) {
+        ui.close_current_popup();
+    }
+}
+
+fn draw_text_and_picture(ui: &Ui, help: &str, picture: &Illustration) {
+    help.lines().for_each(|line| ui.plain_text(line));
+    draw_picture(ui, picture);
 }
 
 fn draw_picture(ui: &Ui, picture: &Illustration) {

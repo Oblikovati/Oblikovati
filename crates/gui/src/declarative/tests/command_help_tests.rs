@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::browser_rows_tests::Probe;
 use crate::declarative::command_help::command_help;
-use crate::{GuiAuthoringContext, GuiCommandState, GuiInputEvent};
+use crate::{GuiAuthoringContext, GuiCommandState, GuiInputEvent, GuiKey};
 use oblikovati_foundation::DocumentSketchId;
 
 #[test]
@@ -69,6 +69,18 @@ fn shows_help_with_picture(state: GuiCommandState, name: &str, picture: &str) {
     }
     let picture = probe.find(picture).bounds;
     assert!(picture[2] - picture[0] >= 200. && picture[3] - picture[1] >= 90.);
+    opens_and_closes_its_window(&mut probe);
+}
+
+fn opens_and_closes_its_window(probe: &mut Probe) {
+    let has_close = |probe: &mut Probe| probe.labels().contains(&"Close".to_owned());
+    for (key, is_open) in [(GuiKey::F1, true), (GuiKey::Escape, false)] {
+        for pressed in [true, false] {
+            probe.frame(vec![GuiInputEvent::Key { key, pressed }]);
+        }
+        probe.frame(Vec::new());
+        assert_eq!(has_close(probe), is_open, "{key:?}: {:?}", probe.labels());
+    }
 }
 
 #[test]

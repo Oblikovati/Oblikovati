@@ -67,6 +67,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     ("dockable_window.rs", "label"),
     ("dockable_window.rs", "title"),
     ("dockable_window.rs", "title"),
+    ("declarative/command_illustration.rs", "modal:title"),
     ("ribbon_reset.rs", "modal:RESET_TITLE"),
     (
         "application/document-creation/chooser_modal.rs",
