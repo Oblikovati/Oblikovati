@@ -14,7 +14,7 @@ mod construction_c;
 pub(crate) mod curve_format;
 mod doctor_tool;
 mod format_picture;
-mod format_tool;
+pub(super) mod format_tool;
 mod geometry_format_a;
 mod geometry_format_b;
 mod geometry_format_c;

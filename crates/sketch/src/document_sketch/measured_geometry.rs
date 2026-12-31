@@ -76,13 +76,65 @@ impl DocumentSketches {
         &self,
         sketch: DocumentSketchId,
     ) -> Result<SketchMeasureGeometry<'_>, SketchError> {
+        self.geometry_with(sketch, |_, _| true)
+    }
+
+    /// The item of `sketch` at `query`, at most `radius` away. A click on a free place in a sketch
+    /// with many blocks makes no copy of a block.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::DocumentSketches;
+    /// let sketches = DocumentSketches::default();
+    /// assert!(sketches.measured_item_at(DocumentSketchId(1), [0.0, 0.0], 0.1).is_err());
+    /// ```
+    pub fn measured_item_at(
+        &self,
+        sketch: DocumentSketchId,
+        query: [f64; 2],
+        radius: f64,
+    ) -> Result<Option<SketchMeasureItem>, SketchError> {
+        let near = self.geometry_with(sketch, |instance, definition| {
+            is_near(instance, definition.geometry(), (query, radius))
+        });
+        Ok(near?.item_at(query, radius))
+    }
+
+    /// The geometry of `sketch` with a copy of the placed blocks `instances`, and the entities of
+    /// the copies. The view draws them as selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::DocumentSketches;
+    /// assert!(DocumentSketches::default().geometry_with_blocks(DocumentSketchId(1), &[2]).is_err());
+    /// ```
+    pub fn geometry_with_blocks(
+        &self,
+        sketch: DocumentSketchId,
+        instances: &[u64],
+    ) -> Result<(Sketch2D, Vec<u64>), SketchError> {
+        let shown = self.geometry_with(sketch, |it, _| instances.contains(&it.id().0))?;
+        let copies = shown.members.keys().map(|copy| copy.0).collect();
+        Ok((shown.geometry.into_owned(), copies))
+    }
+
+    fn geometry_with(
+        &self,
+        sketch: DocumentSketchId,
+        takes: impl Fn(&SketchBlockInstance, &SketchBlockDefinition) -> bool,
+    ) -> Result<SketchMeasureGeometry<'_>, SketchError> {
         let placed = self.get(sketch)?;
         let mut measured = SketchMeasureGeometry {
             geometry: Cow::Borrowed(placed.geometry()),
             members: BTreeMap::new(),
         };
         for instance in placed.block_instances() {
-            measured.add_block(instance, self.definition_of(instance)?)?;
+            let definition = self.definition_of(instance)?;
+            if takes(instance, definition) {
+                measured.add_block(instance, definition)?;
+            }
         }
         Ok(measured)
     }
@@ -121,18 +173,6 @@ impl SketchMeasureGeometry<'_> {
                 pick,
             },
         })
-    }
-
-    /// The geometry, and the entities in it that show the placed blocks `instances`; the view
-    /// draws them as selected.
-    ///
-    /// # Example
-    /// `sketches.measure_geometry(id)?.with_blocks(&[12])` has each curve of the block 12.
-    pub fn with_blocks(self, instances: &[u64]) -> (Sketch2D, Vec<u64>) {
-        let members = self.members.iter();
-        let shown = members.filter(|(_, (instance, _))| instances.contains(&instance.0));
-        let copies = shown.map(|(copy, _)| copy.0).collect();
-        (self.geometry.into_owned(), copies)
     }
 
     /// The item of a selected entity of the sketch itself; example: `Curve` for a line.
@@ -209,6 +249,21 @@ fn copied_entities(source: &Sketch2D) -> Vec<SketchEntityId> {
     let is_offset = |id: &SketchEntityId| source.offset_splines().iter().any(|it| it.id() == *id);
     let entities = source.entity_ids().iter().copied();
     entities.filter(|id| !is_offset(id)).collect()
+}
+
+/// A similarity keeps the order of the distances, thus the definition itself tells if the placed
+/// block has an item at the place.
+fn is_near(
+    instance: &SketchBlockInstance,
+    definition: &Sketch2D,
+    (query, radius): ([f64; 2], f64),
+) -> bool {
+    let (sin, cos) = instance.rotation().sin_cos();
+    let at = instance.position();
+    let [x, y] = [query[0] - at[0], query[1] - at[1]];
+    let scale = instance.scale();
+    let local = [(x * cos + y * sin) / scale, (y * cos - x * sin) / scale];
+    SketchMeasurePick::at(definition, local, radius / scale.abs()).is_some()
 }
 
 fn placement(instance: &SketchBlockInstance) -> SketchSelectionTransform {

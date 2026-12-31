@@ -198,13 +198,13 @@ fn question_closes_lock_disappears_preview_follows(world: &mut BddWorld) {
     let [from, to] = line_tool::ends(world, 0);
     let middle = [0, 1].map(|axis| (from[axis] + to[axis]) * 0.5 + DISTANCE[axis]);
     assert!(
-        !relation_flow::has_ink(world, middle),
+        !relation_flow::has_colored_ink(world, middle),
         "preview before the pointer is there"
     );
     let end = destination(world);
     pick::hover(world, end);
     let seen = wait_for(Duration::from_secs(3), || {
-        relation_flow::has_ink(world, middle).then_some(())
+        relation_flow::has_colored_ink(world, middle).then_some(())
     });
     assert!(
         seen.is_some(),

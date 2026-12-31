@@ -63,7 +63,7 @@ fn user_hides_show_format(world: &mut BddWorld) {
 #[then("continuous default-format connecting segments are visible")]
 fn default_format_connecting_segments_visible(world: &mut BddWorld) {
     points_tool::places_have(world, "line");
-    points_tool::lines_are_drawn(world);
+    points_tool::lines_have_format(world, false);
 }
 
 #[then(
@@ -83,6 +83,7 @@ fn user_undoes_once(world: &mut BddWorld) {
 #[then("assigned formatting returns and status remains 249")]
 fn assigned_formatting_returns_status_249(world: &mut BddWorld) {
     format_tool::formats_shown(world, true);
+    points_tool::lines_have_format(world, true);
     expect::dimensions_needed(world, 249);
 }
 

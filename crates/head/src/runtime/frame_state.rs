@@ -129,6 +129,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) transform: super::sketch_transform_session::TransformSession,
     pub(super) blocks: super::sketch_blocks::SketchBlockSession,
     pub(super) images: super::sketch_images::SketchImageSession,
+    pub(super) image_links: super::image_links::ImageLinkSession,
     pub(super) sketch_import: super::sketch_import::SketchImportSession,
     pub(super) curve_format: super::shell_actions::CurveFormatSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,

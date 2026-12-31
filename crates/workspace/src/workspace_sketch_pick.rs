@@ -8,13 +8,15 @@
 use crate::{
     types::WorkspaceError,
     workspace::Workspace,
-    workspace_sketch_commit::{edited_sketch, tool_session},
+    workspace_sketch_commit::{constraint_of, edited_sketch, tool_session},
     workspace_sketch_spline_part::SplinePart,
 };
 use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
-use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
+use oblikovati_command_core::{PanelValue, SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchKernelService};
+use oblikovati_sketch::{
+    PlacedSketch, Sketch2D, SketchConstraintSlice, SketchEntityId, SketchKernelService,
+};
 use oblikovati_storage::DocumentFiles;
 use std::{borrow::Cow, sync::Arc};
 
@@ -130,9 +132,81 @@ impl<F: DocumentFiles> Workspace<F> {
             return step;
         }
         let pick = self.sketch_pick_at(point, radius);
+        let pick = self.beside_taken_curve(pick, (point, radius));
+        let pick = self.with_midpoint_role(pick, (point, radius));
         let step = self.state.repl.apply_viewport_pick(pick);
         let step = self.commit_finished_tool(step);
+        let step = self.with_repeated_pair(step);
         self.place_line_segments(step)
+    }
+
+    /// The step with the refusal of Symmetric for two picks that are symmetric already.
+    fn with_repeated_pair(&self, step: CommandLineResult) -> CommandLineResult {
+        let tool = self.state.repl.active_tool();
+        let relation = tool.and_then(|tool| constraint_of(tool.command_id()));
+        let picks = tool.map(|tool| tool.commit_values()).unwrap_or_default();
+        let checked = relation
+            .zip(self.edited_geometry())
+            .map(|(relation, sketch)| relation.refuse_repeated_pair(&picks, sketch));
+        match checked {
+            Some(Err(cause)) if step.error.is_empty() => CommandLineResult {
+                error: cause.to_string(),
+                ..step
+            },
+            _ => step,
+        }
+    }
+
+    /// Collinear lines can lie on each other, and rounding then decides which one is nearest. A
+    /// relation that has one of them takes the other one (`collinear-07`).
+    fn beside_taken_curve(&self, pick: ToolPick, place: ([f64; 2], f64)) -> ToolPick {
+        let other = || {
+            let ToolPick::Entity { id, .. } = &pick else {
+                return None;
+            };
+            let id = id.split('@').next()?.parse().ok()?;
+            let taken = self.entities_of_relation_tool();
+            let sketch = self.edited_geometry().filter(|_| taken.contains(&id))?;
+            SketchKernelService::overlapping_curve(sketch, place, (id, &taken))
+        };
+        match other() {
+            Some((id, at)) => entity_at(id, at, CURVE_ROLE),
+            None => pick,
+        }
+    }
+
+    fn entities_of_relation_tool(&self) -> Vec<u64> {
+        let tool = self.state.repl.active_tool();
+        let relation = tool.filter(|tool| constraint_of(tool.command_id()).is_some());
+        let values = relation.map(|tool| tool.commit_values());
+        match values.unwrap_or_default().get("entities") {
+            Some(PanelValue::Selection(ids)) => {
+                ids.iter().filter_map(|id| id.parse().ok()).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+
+    /// A pick of a line near its midpoint tells that place, because a relation can use it as a point.
+    fn with_midpoint_role(&self, pick: ToolPick, (point, radius): ([f64; 2], f64)) -> ToolPick {
+        let line = self.sketch_midpoint_entity_near(point, radius);
+        match (pick, line) {
+            (ToolPick::Entity { id, role }, Some(line))
+                if role == CURVE_ROLE && id.split('@').next() == Some(&line.to_string()) =>
+            {
+                let role = self.midpoint_role(line).into();
+                ToolPick::Entity { id, role }
+            }
+            (pick, _) => pick,
+        }
+    }
+
+    fn midpoint_role(&self, line: u64) -> &'static str {
+        let is_fixed = self.edited_placed_sketch();
+        match is_fixed.is_some_and(|sketch| sketch.has_only_fixed_geometry(&[line])) {
+            true => SketchConstraintSlice::FIXED_MIDPOINT_ROLE,
+            false => SketchConstraintSlice::MIDPOINT_ROLE,
+        }
     }
 
     /// True when the view must turn to a sketch that the user opens (part options).
@@ -199,6 +273,22 @@ impl<F: DocumentFiles> Workspace<F> {
             _ => strokes,
         }
     }
+
+    /// The strokes with `entities` at the place where a move by `by` centimeters puts them.
+    ///
+    /// # Example
+    /// `workspace.preview_sketch_move(strokes, plane, (&picked, [1.0, 0.0]))`
+    pub fn preview_sketch_move(
+        &self,
+        strokes: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        moved: (&[u64], [f64; 2]),
+    ) -> Arc<dyn SketchOverlaySampler> {
+        match self.edited_geometry() {
+            Some(sketch) => SketchKernelService::preview_move(strokes, plane, sketch, moved),
+            None => strokes,
+        }
+    }
 }
 
 /// The entities, the relations and the parts of splines that are selected.
@@ -249,10 +339,9 @@ impl<F: DocumentFiles> Workspace<F> {
         let geometry = self.state.active_document_id().and_then(|document| {
             let edited = edited_sketch(&self.state, document).ok()?;
             let sketches = self.state.sketches_of(document)?;
-            sketches.measure_geometry(edited).ok()
+            sketches.geometry_with_blocks(edited, &blocks).ok()
         });
-        let shown = geometry.map(|geometry| geometry.with_blocks(&blocks));
-        shown.map_or((Cow::Borrowed(sketch), Vec::new()), |(all, copies)| {
+        geometry.map_or((Cow::Borrowed(sketch), Vec::new()), |(all, copies)| {
             (Cow::Owned(all), copies)
         })
     }
@@ -276,10 +365,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     pub(crate) fn edited_geometry(&self) -> Option<&Sketch2D> {
+        self.edited_placed_sketch().map(PlacedSketch::geometry)
+    }
+
+    fn edited_placed_sketch(&self) -> Option<&PlacedSketch> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
-        let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
-        Some(placed.geometry())
+        self.state.sketches_of(document)?.get(sketch).ok()
     }
 }
 
@@ -305,10 +397,14 @@ pub(crate) fn entity_pick(
         EntityOrder::Nearest => SketchKernelService::pick_nearest(sketch, point, radius)?,
         EntityOrder::Spline => near().find(|it| sketch.spline(it.entity).is_ok())?,
     };
-    let [x, y] = found.position;
     let is_curve = found.curve.is_some();
-    Some(ToolPick::Entity {
-        id: format!("{}@{x} cm,{y} cm", found.entity.0),
-        role: if is_curve { CURVE_ROLE } else { POINT_ROLE }.into(),
-    })
+    let role = if is_curve { CURVE_ROLE } else { POINT_ROLE };
+    Some(entity_at(found.entity.0, found.position, role))
+}
+
+fn entity_at(id: u64, [x, y]: [f64; 2], role: &str) -> ToolPick {
+    ToolPick::Entity {
+        id: format!("{id}@{x} cm,{y} cm"),
+        role: role.into(),
+    }
 }

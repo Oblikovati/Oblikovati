@@ -11,11 +11,13 @@ use oblikovati_api::{
     },
     wire::PlanSketchMoveResult,
 };
+use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane};
 use oblikovati_foundation::{ApplicationPrompt, Dimension};
 use oblikovati_gui::{
     GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage, GuiSketchMoveStatus,
 };
 use oblikovati_workspace::DocumentFiles;
+use std::sync::Arc;
 
 /// The two directions of the sketch, in centimeters. The end point is not known when Move asks,
 /// thus a relation that stops one of them can stop the move.
@@ -75,6 +77,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let placed = part.sketches().get(self.active_sketch()?).ok()?;
         let row = placed.geometry().geometric_constraints().nth(index)?;
         Some(row.id.0)
+    }
+
+    /// The base point of Move, while it waits for the end point.
+    pub(super) fn base_of_waiting_move(&self) -> Option<[f64; 2]> {
+        let status = self.frame.sketch_move?;
+        let base = self.frame.sketch_move_base;
+        base.filter(|_| status.stage == GuiSketchMoveStage::Target)
+    }
+
+    /// The strokes with the moved geometry at the pointer, while Move waits for the end point.
+    pub(super) fn with_moved_geometry(
+        &self,
+        strokes: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        pointer: Option<([f64; 2], f64)>,
+    ) -> Arc<dyn SketchOverlaySampler> {
+        let (Some(base), Some((at, radius))) = (self.base_of_waiting_move(), pointer) else {
+            return strokes;
+        };
+        let end = self.snapped_to_point(at, radius);
+        let by = [end[0] - base[0], end[1] - base[1]];
+        let moved = (self.frame.sketch_move_picked.as_slice(), by);
+        self.workspace.preview_sketch_move(strokes, plane, moved)
     }
 
     fn trial_move(&mut self, by: [f64; 2]) -> Option<PlanSketchMoveResult> {

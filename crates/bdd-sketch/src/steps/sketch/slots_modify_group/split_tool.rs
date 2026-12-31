@@ -56,6 +56,17 @@ pub(super) fn round_side(world: &BddWorld, up: f64) -> Target {
     Target::At([x + 0.6 * round.radius, y + 0.8 * up * round.radius])
 }
 
+/// The center of the first circle, in centimeters.
+///
+/// # Example
+/// `split_tool::circle_center(world)`
+pub(super) fn circle_center(world: &BddWorld) -> [f64; 2] {
+    let rows = common::active_sketch_entities(world);
+    let circle = rows.iter().find(|row| row.kind == "circle");
+    let circle = circle.unwrap_or_else(|| panic!("sketch: expected a circle, got {rows:?}"));
+    common::entity_points_cm(circle)[0]
+}
+
 /// End Split, and measure only `target`.
 ///
 /// # Example

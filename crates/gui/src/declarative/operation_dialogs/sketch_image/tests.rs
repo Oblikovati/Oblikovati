@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The windows of the sketch images ask the host only for what the user pressed.
 
-use super::{GuiImageProperties, GuiSketchImageAction as Ask, GuiSketchImageWindow, SketchImageUi};
+use super::{
+    GuiImageProperties, GuiMissingImage, GuiSketchImageAction as Ask, GuiSketchImageWindow,
+    SketchImageUi,
+};
 use crate::{GuiCommandState, GuiInputEvent, GuiShellAction};
 
 const DISPLAY: [f32; 2] = [1200., 800.];
@@ -76,4 +79,14 @@ fn escape_in_the_properties_only_closes_them() {
     };
     let mut fixture = ImageFixture::new(GuiSketchImageWindow::Properties(shown));
     assert_eq!(fixture.escape(), [Ask::CloseProperties]);
+}
+
+#[test]
+fn escape_in_the_missing_file_window_skips_all_files() {
+    let missing = GuiMissingImage {
+        file: "/pictures/i.bmp".into(),
+        document: "/parts/a.opd".into(),
+    };
+    let mut fixture = ImageFixture::new(GuiSketchImageWindow::Missing(missing));
+    assert_eq!(fixture.escape(), [Ask::SkipAllLinks]);
 }

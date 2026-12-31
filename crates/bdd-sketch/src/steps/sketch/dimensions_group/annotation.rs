@@ -223,6 +223,18 @@ pub(in crate::steps::sketch) fn shape_unmoved(world: &BddWorld) {
     );
 }
 
+/// The sketch has less geometry than at the last [`note_shape`], as after an Undo of its last curve
+/// or text.
+pub(in crate::steps::sketch) fn shape_smaller(world: &BddWorld) {
+    let count = noted_shape(world).len();
+    let smaller = wait_for(LABEL_TIME, || (shape(world).len() < count).then_some(()));
+    let now = shape(world);
+    assert!(
+        smaller.is_some(),
+        "sketch shape: expected less than {count} numbers, got {now:?}"
+    );
+}
+
 fn noted_shape(world: &BddWorld) -> Vec<f64> {
     let before = world.sketch.kv.get(SHAPE_BEFORE);
     let before = before.expect("shape before the action: expected a step that keeps it");

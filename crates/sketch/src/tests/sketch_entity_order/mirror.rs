@@ -99,6 +99,20 @@ fn oblique_reflection_turns_ellipse_axis_once_and_can_copy_the_axis_itself() {
     );
 }
 #[test]
+fn mirror_makes_no_copy_of_its_own_mirror_line() {
+    let mut sketch = mirror_fixture([-2.0, 1.0], [2.0, 1.0]);
+    let before = sketch.clone();
+    let mut ids = RecipeIdAllocator::restore(Some(99), &[]).unwrap();
+    let mut reserve = || ids.allocate().map(SketchEntityId);
+    let axis = SketchEntityId(23);
+    let own = sketch.mirror_entities(&[axis], axis, &mut reserve).unwrap();
+    assert_eq!(own, SketchCopyReport::default());
+    assert!(sketch.same_recipe(&before));
+    let mixed = [SketchEntityId(11), axis];
+    let mixed = sketch.mirror_entities(&mixed, axis, &mut reserve).unwrap();
+    assert_eq!(mixed.copies.len(), 1);
+}
+#[test]
 fn reflection_direction_handles_subnormal_and_overflowing_endpoint_differences() {
     for (start, end) in [
         ([0.0; 2], [f64::from_bits(1), 0.0]),

@@ -116,8 +116,9 @@ pub(super) fn marks_are_gone(world: &mut BddWorld, tool: &str) {
 /// # Example
 /// `relation_tool::open_mark_menu(world, "Tangent")`
 pub(super) fn open_mark_menu(world: &mut BddWorld, tool: &str) {
-    pick::look_above_menu(world);
-    right_click_mark(world, tool);
+    common::tap_key_step(world, "F8");
+    pick::right_click_clearest_glyph(world, &mark(tool));
+    expect::menu_open(world, true);
 }
 
 /// Show the marks in the present view, and right-click the first one of the relation `tool`.

@@ -123,7 +123,8 @@ fn exited(world: &mut BddWorld) {
 
 #[then("the last feature transaction is undone")]
 fn undone(world: &mut BddWorld) {
-    arc_draw::added(world, 0);
+    // The feature can be an arc or a text.
+    annotation::shape_smaller(world);
 }
 
 #[when("I press Ctrl+Y once")]
@@ -134,7 +135,7 @@ fn redo_once(world: &mut BddWorld) {
 
 #[then("that transaction is restored")]
 fn restored(world: &mut BddWorld) {
-    arc_draw::added(world, 1);
+    annotation::shape_unmoved(world);
 }
 
 #[then("the arc and surrounding geometry are visible again")]

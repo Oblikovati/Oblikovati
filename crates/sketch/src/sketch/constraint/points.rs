@@ -58,6 +58,9 @@ impl Sketch2D {
             C::Midpoint { point, line }
             | C::PointOnLine { point, line }
             | C::Offset { point, line, .. } => self.point_and_line_ends(*point, *line)?,
+            C::EqualOffset {
+                reference, pair, ..
+            } => self.equal_offset_points([*reference, *pair])?,
             _ => return Ok(None),
         }))
     }

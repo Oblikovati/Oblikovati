@@ -48,6 +48,7 @@ macro_rules! dispatch_equation {
                 parameter, inward, ..
             } => positive_length_target(c, parameter, p, "circle offset")
                 .map(|target| E::CircleOffset { target, inward }),
+            C::EqualOffset { opposite, .. } => Ok(E::EqualOffset { opposite }),
             C::CornerSetback { parameter, .. } => {
                 positive_length_target(c, parameter, p, "corner setback")
                     .map(|target| E::CornerSetback { target })

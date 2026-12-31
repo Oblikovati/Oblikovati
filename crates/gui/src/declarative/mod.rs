@@ -160,7 +160,7 @@ pub use operation_dialogs::sketch_doctor::{
     GuiDoctorPage, GuiDoctorStep, GuiDoctorTreatment, GuiSketchDoctor,
 };
 pub use operation_dialogs::sketch_image::{
-    GuiImageProperties, GuiImageTurn, GuiSketchImageAction, GuiSketchImageWindow,
+    GuiImageProperties, GuiImageTurn, GuiMissingImage, GuiSketchImageAction, GuiSketchImageWindow,
 };
 pub use operation_dialogs::sketch_import::{
     GuiDrawingImport, GuiPointForm, GuiSketchImportAction, GuiSketchImportPage,

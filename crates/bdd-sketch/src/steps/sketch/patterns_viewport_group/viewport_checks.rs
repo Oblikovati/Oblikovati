@@ -20,6 +20,7 @@ pub(super) const PARALLEL: &str = "Parallel constraint";
 pub(super) const HORIZONTAL: &str = "Horizontal constraint";
 pub(super) const LEVEL: [Side; 2] = [Side::Top, Side::Bottom];
 pub(super) const UPRIGHT: [Side; 2] = [Side::Left, Side::Right];
+const ALL_SIDES: [Side; 4] = [Side::Top, Side::Bottom, Side::Left, Side::Right];
 
 /// # Example
 /// `view::selected(world, Target::Arc)`
@@ -57,6 +58,7 @@ pub(super) fn relation_of(world: &mut BddWorld, related: [Side; 2]) {
 /// One pair of sides that the relation can join is blue, and the other two sides are not.
 pub(super) fn one_pair_is_blue(world: &mut BddWorld) {
     expect::selected(world, 1);
+    pick::look_past_open_menu(world, &ALL_SIDES.map(Target::Edge));
     let is_level = side_is_blue(world, Side::Top);
     let [related, other] = if is_level {
         [LEVEL, UPRIGHT]
@@ -235,26 +237,14 @@ pub(super) fn right_click(world: &mut BddWorld, target: Target) {
         Target::Junction => look_beside_menu_of_junction(world),
         // A closer view does not show the text at the end of the leader.
         Target::RadiusLeader => pick::look_above_menu(world),
-        _ => look_beside_its_menu(world, |world| pick::hidden_by_menu_on(world, target)),
+        _ => pick::look_beside_its_menu(world, |world| pick::hidden_by_menu_on(world, target)),
     }
     pick::right_click(world, target);
 }
 
-/// The parts of the usual distance that a user tries until no complete curve is below the menu, and
-/// the places of the sketch beside the middle of the view.
-const DISTANCES: [f64; 5] = [1.0, 0.8, 0.65, 0.5, 0.4];
-const BESIDE: [f64; 3] = [0.0, 0.35, -0.35];
-
-fn closer_views() -> impl Iterator<Item = (f64, [f64; 2])> {
-    let places = || BESIDE.iter().flat_map(|x| BESIDE.map(|y| [*x, y]));
-    let views = DISTANCES.into_iter();
-    views.flat_map(move |part| places().map(move |beside| (part, beside)))
-}
-
-/// Right-click the first mark `label` in a view that shows a part of each curve beside the menu.
+/// Right-click a mark `label` in a view that shows a part of each curve beside the menu.
 pub(super) fn right_click_mark(world: &mut BddWorld, label: &str) {
-    look_beside_its_menu(world, |world| pick::hidden_by_menu_of_glyph(world, label));
-    pick::right_click_glyph(world, label, None);
+    pick::right_click_clearest_glyph(world, label);
 }
 
 /// Look so near that the second branch line, which starts at the junction, is wider than the menu.
@@ -267,18 +257,6 @@ fn look_beside_menu_of_junction(world: &BddWorld) {
     let line = lines.nth(branch.expect("junction: expected a second branch line"));
     let ends = entity_points_cm(line.expect("sketch: expected the branch line"));
     pick::look_beside_menu(world, [ends[0], ends[1]]);
-}
-
-/// Look at the sketch so that `hidden`, the number of curves without a visible part, is zero.
-fn look_beside_its_menu(world: &BddWorld, hidden: impl Fn(&BddWorld) -> usize) {
-    pick::look_above_menu(world);
-    let mut views = closer_views();
-    while hidden(world) > 0 {
-        let Some((part, beside)) = views.next() else {
-            return pick::look_above_menu(world);
-        };
-        pick::look_at_curves_by(world, part, beside);
-    }
 }
 
 /// Places on the second branch line of the junction. The second one is its middle.
