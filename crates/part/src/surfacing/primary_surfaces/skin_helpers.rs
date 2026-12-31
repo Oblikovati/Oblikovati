@@ -122,7 +122,10 @@ fn rebuild_skin_sections(
     let eff = effective_rebuild_spans(requested, min_arc, opt.min_span_length);
     for c in out {
         let base_deg = if opt.explicit_control { 3 } else { 1 };
-        let own = c.degree.max(base_deg).clamp(1, 7);
+        let own = c
+            .degree
+            .max(base_deg)
+            .clamp(1, crate::surfacing::MAX_DEGREE);
         let deg = opt.degree_u.unwrap_or(own);
         *c = rebuild_curve(c, deg, eff)
             .map_err(PrimarySurfaceError::InvalidInput)?

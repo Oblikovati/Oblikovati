@@ -12,11 +12,9 @@ use super::curves_snap::{
     CurveSnapConstraint, continuity_rank, pin_endpoint_points, rational_basis_ders, snap_rank,
     snap_target_derivatives, validate_snap_degree, validate_snap_scale,
 };
+use super::curves_validate::{MAX_DEGREE, MIN_DEGREE};
 use crate::tolerances::CURVE_PARAM_KNOT_TOL;
 use crate::vec3;
-
-const MIN_DEGREE: usize = 1;
-const MAX_DEGREE: usize = 7;
 
 struct EpSystemCtx<'a> {
     degree: usize,
