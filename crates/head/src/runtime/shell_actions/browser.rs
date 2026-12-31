@@ -24,6 +24,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.edit_sketch_pattern(*id);
         }
         let delegated = self.curve_choice(choice);
+        let delegated = delegated.or_else(|| self.locator_choice(choice));
         let delegated = delegated.or_else(|| self.block_choice(choice));
         let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));
         if let Some(done) = delegated {

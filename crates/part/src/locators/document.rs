@@ -28,51 +28,31 @@ impl PartDocument {
         options: &[(String, PanelValue)],
         view: [f64; 3],
     ) -> Result<u64, DomainError> {
-        let (tool, anchors) = read_request(command, anchors)?;
-        let options = LocatorOptions::chosen(options, view)?;
-        Ok(self.push_locator(tool, anchors, options))
-    }
-
-    fn push_locator(
-        &mut self,
-        tool: &LocatorTool,
-        anchors: Vec<LocatorAnchor>,
-        options: LocatorOptions,
-    ) -> u64 {
-        let id = self.next_locator_id();
-        let name = self.free_locator_name(tool.name);
-        self.extras.locators.push(Locator {
-            id,
-            name,
-            kind: tool.kind,
-            anchors,
-            options,
-            hidden: false,
-            label_offsets: Default::default(),
-        });
+        let locator = self.draft_locator(command, anchors, options, view)?;
+        let id = locator.id;
+        self.extras.locators.push(locator);
         self.bump_generation();
-        id
+        Ok(id)
     }
 
-    /// Give the locator all `options` of the panel of its tool, as in [`Self::add_locator`].
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::PartDocument;
-    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// assert!(doc.set_locator_options(7, &[], [0.0, 0.0, 1.0]).is_err());
-    /// ```
-    pub fn set_locator_options(
-        &mut self,
-        id: u64,
+    /// The locator that [`Self::add_locator`] adds.
+    pub(super) fn draft_locator(
+        &self,
+        command: &str,
+        anchors: &[String],
         options: &[(String, PanelValue)],
         view: [f64; 3],
-    ) -> Result<(), DomainError> {
-        let options = LocatorOptions::chosen(options, view)?;
-        self.locator_mut(id)?.options = options;
-        self.bump_generation();
-        Ok(())
+    ) -> Result<Locator, DomainError> {
+        let (tool, anchors) = read_request(command, anchors)?;
+        Ok(Locator {
+            id: self.next_locator_id(),
+            name: self.free_locator_name(tool.name),
+            kind: tool.kind,
+            anchors,
+            options: LocatorOptions::chosen(options, view)?,
+            hidden: false,
+            label_offsets: Default::default(),
+        })
     }
 
     fn next_locator_id(&self) -> u64 {

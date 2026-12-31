@@ -9,7 +9,7 @@ use oblikovati_command_core::PanelValue;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 const DISTANCE: &str = "Inspect.MeasureDistance";
 
 fn runtime_with_line() -> Runtime {
@@ -27,13 +27,13 @@ fn click(rt: &mut Runtime, at: [f64; 3]) {
     frame(rt);
 }
 
-fn labels(rt: &Runtime) -> Vec<String> {
+pub(super) fn labels(rt: &Runtime) -> Vec<String> {
     let lines = rt.build_frame_commands().gizmo_lines.into_iter();
     let labels = lines.map(|(_, _, label)| label);
     labels.filter(|label| !label.is_empty()).collect()
 }
 
-fn measured() -> Runtime {
+pub(super) fn measured() -> Runtime {
     let mut rt = runtime_with_line();
     rt.start_command(DISTANCE).unwrap();
     assert_eq!(rt.status_message(), "Select the first point");
@@ -43,7 +43,7 @@ fn measured() -> Runtime {
     rt
 }
 
-fn step(rt: &mut Runtime, redo: bool) {
+pub(super) fn step(rt: &mut Runtime, redo: bool) {
     let part = rt.workspace().active_document_id().unwrap();
     let done = if redo {
         rt.workspace.redo(part)
@@ -86,10 +86,20 @@ fn a_projected_length_uses_the_direction_of_the_view() {
     assert!((shown - expected).abs() < 0.01, "{label}, not {expected}");
 }
 
+pub(super) fn steps(rt: &mut Runtime) -> usize {
+    let part = rt.workspace().active_document_id().unwrap();
+    let undone = std::iter::from_fn(|| rt.workspace.undo(part).ok()).count();
+    for _ in 0..undone {
+        rt.workspace.redo(part).unwrap();
+    }
+    undone
+}
+
 #[test]
 fn a_new_locator_is_one_step_of_the_history() {
     let _lease = crate::test_context::acquire();
     let mut rt = measured();
+    assert!(rt.commit_head_owned_contextual_panel(false));
     step(&mut rt, false);
     assert!(labels(&rt).is_empty());
     step(&mut rt, true);
@@ -97,12 +107,52 @@ fn a_new_locator_is_one_step_of_the_history() {
 }
 
 #[test]
-fn cancel_removes_the_new_value() {
+fn cancel_after_the_last_click_leaves_no_step() {
     let _lease = crate::test_context::acquire();
-    let mut rt = measured();
+    let mut rt = runtime_with_line();
+    let before = steps(&mut rt);
+    rt.start_command(DISTANCE).unwrap();
+    for at in [[0.0; 3], [1.0, 0.0, 0.0]] {
+        click(&mut rt, at);
+    }
+    change(&mut rt, "prefix", PanelValue::Toggle(true));
+    assert_eq!(labels(&rt), ["Distance: 10 mm"]);
     assert!(rt.cancel_head_contextual_panel());
     frame(&mut rt);
     assert!(labels(&rt).is_empty());
+    assert_eq!(steps(&mut rt), before);
+}
+
+#[test]
+fn the_next_measurement_and_another_command_keep_the_finished_one() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    let before = steps(&mut rt);
+    click(&mut rt, [1.0, 0.0, 0.0]);
+    assert_eq!(steps(&mut rt), before + 1);
+    click(&mut rt, [0.0; 3]);
+    rt.start_command("Inspect.MeasureRadius").unwrap();
+    frame(&mut rt);
+    assert_eq!(steps(&mut rt), before + 2);
+    assert_eq!(labels(&rt), ["10 mm", "10 mm"]);
+}
+
+#[test]
+fn an_annotation_shows_its_words_beside_its_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    rt.start_command("Inspect.Annotate").unwrap();
+    click(&mut rt, [0.0; 3]);
+    change(&mut rt, "text", PanelValue::Text("datum A".into()));
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    frame(&mut rt);
+    let lines = rt.build_frame_commands().gizmo_lines;
+    let note = lines.iter().find(|line| line.2 == "datum A").unwrap();
+    let at = rt.badge_pixel([0.0; 3]).unwrap();
+    assert!(
+        note.0.len() == 2 && note.0[1] == at && note.0[0] != at,
+        "{note:?}"
+    );
 }
 
 #[test]

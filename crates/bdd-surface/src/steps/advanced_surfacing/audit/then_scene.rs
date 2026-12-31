@@ -7,7 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     the local-axis angles of the surface read \"10 20 30\"|\
     the locator has Check Radius 25, Samples 30 and Show Min Gap off|\
-    the locator is listed as \"wheelbase\"|\
     the locator is present at the joint with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
     the locator is present on the P1/P2 edge without running the check again|\
     the locator measures the \"from\" curve between 0\\.25 and 0\\.75 only|\
@@ -31,7 +30,6 @@ fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     the locator still reports the deviation projected onto the plane of the top view|\
     the maximum label is at the dragged position and the minimum label is at its default position|\
     the maximum label moves and the minimum label stays where it was|\
-    the measurement is not drawn|\
     the mesh has no link back to the repair|\
     the mesh has the same vertices, triangles and normals as after the repair|\
     the mesh has the same vertices, triangles, normals and texture coordinates|\

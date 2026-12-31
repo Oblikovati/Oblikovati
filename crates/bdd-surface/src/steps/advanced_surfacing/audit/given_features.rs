@@ -259,10 +259,6 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a disposable surface patch is open|\
-    a distance locator from a point on a curve to a point on a surface|\
-    a distance locator renamed to \"wheelbase\"|\
-    a distance locator whose label was dragged aside|\
-    a distance measurement that I have made invisible|\
     a document with one referenced file|\
     a document with one referenced file that has been moved away on disk|\
     a draft flange preview on two curves|\

@@ -163,6 +163,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.MeasureDiameter", "Measure Diameter"),
     ("Inspect.MeasureAngle", "Measure Angle"),
     ("Inspect.ClosestPoint", "Closest Point"),
+    ("Inspect.Annotate", "Annotate"),
+    ("Inspect.MoveLocator", "Move Locator"),
     ("View.Flip", "View Flip"),
     ("View.Both", "View Both"),
     ("View.HideUnselected", "Hide Unselected"),

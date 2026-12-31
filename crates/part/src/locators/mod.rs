@@ -27,6 +27,8 @@ pub(crate) enum LocatorKind {
     Diameter,
     Angle,
     ClosestPoint,
+    /// A text with a leader; it has no value.
+    Annotation,
 }
 
 /// What one click gives to a locator.
@@ -53,7 +55,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 5] = [
+const TOOLS: [LocatorTool; 6] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -105,6 +107,13 @@ const TOOLS: [LocatorTool; 5] = [
             (LocatorSlot::Target, "Select the target curve or surface"),
         ],
     },
+    LocatorTool {
+        kind: LocatorKind::Annotation,
+        command: "Inspect.Annotate",
+        name: "Annotation",
+        panel: Some("Annotate Options"),
+        slots: &[(LocatorSlot::Place, "Select the point for the text")],
+    },
 ];
 
 impl LocatorKind {
@@ -127,6 +136,9 @@ pub(crate) struct LocatorOptions {
     pub(crate) projected_along: Option<[f64; 3]>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) show_prefix: bool,
+    /// The words of an annotation; empty until the user types them.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) text: String,
 }
 
 /// A measurement in the document.

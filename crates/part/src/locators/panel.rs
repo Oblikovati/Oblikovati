@@ -9,6 +9,7 @@ use oblikovati_foundation::DomainError;
 const MODE: &str = "mode";
 const PREFIX: &str = "prefix";
 const RESET: &str = "reset";
+const TEXT: &str = "text";
 const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
@@ -31,6 +32,7 @@ impl LocatorOptions {
                 self.projected_along = (mode == PROJECTED).then_some(view);
             }
             (PREFIX, PanelValue::Toggle(shown)) => self.show_prefix = *shown,
+            (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
             _ => {
                 let subject = format!("locator option {field:?} with {value:?}");
@@ -61,23 +63,42 @@ impl LocatorTool {
     }
 
     fn controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
+        if self.kind == LocatorKind::Annotation {
+            return vec![text_field(&options.text)];
+        }
         let has_prefix = self.kind != LocatorKind::ClosestPoint;
-        let selected = options.projected_along.map_or(TRUE, |_| PROJECTED);
-        let mode = PanelControlSpec::EnumChoice {
-            id: MODE.into(),
-            label: self.mode_label().into(),
-            options: [TRUE, PROJECTED].map(String::from).to_vec(),
-            selected: selected.into(),
-            radio: false,
-        };
         let prefix = PanelControlSpec::Toggle {
             id: PREFIX.into(),
             label: "Show Prefix".into(),
             checked: options.show_prefix,
         };
         let prefix = has_prefix.then_some(prefix);
-        let shown = [Some(mode), prefix, Some(reset_button())];
+        let shown = [
+            Some(self.mode_choice(options)),
+            prefix,
+            Some(reset_button()),
+        ];
         shown.into_iter().flatten().collect()
+    }
+
+    fn mode_choice(&self, options: &LocatorOptions) -> PanelControlSpec {
+        let selected = options.projected_along.map_or(TRUE, |_| PROJECTED);
+        PanelControlSpec::EnumChoice {
+            id: MODE.into(),
+            label: self.mode_label().into(),
+            options: [TRUE, PROJECTED].map(String::from).to_vec(),
+            selected: selected.into(),
+            radio: false,
+        }
+    }
+}
+
+fn text_field(words: &str) -> PanelControlSpec {
+    PanelControlSpec::TextInput {
+        id: TEXT.into(),
+        label: "Text".into(),
+        value: words.into(),
+        required: false,
     }
 }
 

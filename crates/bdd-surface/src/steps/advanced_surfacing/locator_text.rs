@@ -34,9 +34,16 @@ fn values_with_unit(text: &str, units: &[&str]) -> Vec<f64> {
     values
 }
 
-/// Text and value of each visible node.
+/// The browser has a row for each value and each place of a locator. A check of a label in the view
+/// must not accept such a row (#4405).
+fn is_browser_row(node: &A11yNode) -> bool {
+    node.role == "tree item"
+}
+
+/// Text and value of each visible node that is not a row of the browser.
 fn shown_values(nodes: &[A11yNode], units: &[&str]) -> Vec<f64> {
     let on_screen = nodes.iter().filter(|node| node.bounds.is_some());
+    let on_screen = on_screen.filter(|node| !is_browser_row(node));
     let texts = on_screen.flat_map(|node| [&node.name, &node.value]);
     texts
         .flat_map(|text| values_with_unit(text, units))
@@ -66,7 +73,9 @@ pub(crate) fn assert_value_shown(world: &BddWorld, expected: f64, units: &[&str]
 
 /// Middle in pixels of each visible node whose text has `words`.
 fn labels(nodes: &[A11yNode], words: &str) -> Vec<[f64; 2]> {
-    let has_words = |node: &&A11yNode| node.name.to_lowercase().contains(&words.to_lowercase());
+    let has_words = |node: &&A11yNode| {
+        !is_browser_row(node) && node.name.to_lowercase().contains(&words.to_lowercase())
+    };
     let found = nodes.iter().filter(has_words).filter_map(A11yNode::center);
     found.map(|middle| middle.map(f64::from)).collect()
 }
@@ -84,6 +93,59 @@ pub(crate) fn assert_label_at(world: &BddWorld, words: &str, at: Point3) {
         let message = || format!("expected {words:?} near the pixel {place:?}, got {found:?}");
         found.iter().any(near).then_some(()).ok_or_else(message)
     });
+}
+
+/// No label with `words` is beside the place `at` of the model. The status bar can have the words.
+///
+/// # Example
+/// `assert_no_label_at(world, "50 mm", [2.5, 0.0, 0.0]);`
+pub(crate) fn assert_no_label_at(world: &BddWorld, words: &str, at: Point3) {
+    let place = pixel_of(world, at).map(f64::from);
+    eventually("no label in the view", || {
+        let mut found = labels(&nodes(world), words).into_iter();
+        let near = found.find(|it| (it[0] - place[0]).hypot(it[1] - place[1]) <= LABEL_REACH);
+        let message = |at| format!("expected no {words:?} near the pixel {place:?}, got {at:?}");
+        near.map_or(Ok(()), |at| Err(message(at)))
+    });
+}
+
+/// The middle in pixels of the label with `words` that is nearest to the place `at` of the model.
+///
+/// # Example
+/// `let middle = label_middle(world, "50 mm", [2.5, 0.0, 0.0]);`
+pub(crate) fn label_middle(world: &BddWorld, words: &str, at: Point3) -> [f64; 2] {
+    let place = pixel_of(world, at).map(f64::from);
+    let far = |label: &[f64; 2]| (label[0] - place[0]).hypot(label[1] - place[1]);
+    eventually("a label in the view", || {
+        let found = labels(&nodes(world), words).into_iter();
+        let nearest = found.min_by(|a, b| far(a).total_cmp(&far(b)));
+        nearest.ok_or_else(|| format!("expected a label with {words:?}, got none"))
+    })
+}
+
+/// The browser has a row such as "Point Locator at 0 mm, 5 mm, 0 mm" for the place `at` in cm.
+/// The pointer stops at a full pixel, thus the difference is at most 1 mm.
+///
+/// # Example
+/// `assert_row_at(world, "Point Locator", [0.0, 0.5, 0.0]);`
+pub(crate) fn assert_row_at(world: &BddWorld, kind: &str, at: Point3) {
+    let wanted = at.map(|value| value * 10.0);
+    eventually("a row of the browser", || {
+        let found = row_places(&nodes(world), kind);
+        let is_near = |place: &Vec<f64>| {
+            let pairs = place.iter().zip(&wanted);
+            place.len() == 3 && pairs.map(|(a, b)| (a - b).abs()).all(|gap| gap <= 1.0)
+        };
+        let message = || format!("expected {kind:?} at {wanted:?} mm, got {found:?}");
+        found.iter().any(is_near).then_some(()).ok_or_else(message)
+    });
+}
+
+/// The places in mm of the browser rows of the ends of the `kind`.
+pub(crate) fn row_places(nodes: &[A11yNode], kind: &str) -> Vec<Vec<f64>> {
+    let rows = nodes.iter().filter(|node| is_browser_row(node));
+    let places = rows.filter_map(|node| node.name.strip_prefix(kind)?.strip_prefix(" at "));
+    places.map(|text| values_with_unit(text, MM)).collect()
 }
 
 /// The window shows `count` labels with `words`.
@@ -125,5 +187,12 @@ mod tests {
         };
         let shown = [node("Constant 0.1", 40), node("Radius", 0)];
         assert_eq!(labels(&shown, "constant"), [[50.0, 5.0]]);
+        let row = A11yNode {
+            role: "tree item".into(),
+            ..node("Point Locator at 50 mm, -5.5 mm, 0 mm", 0)
+        };
+        assert!(labels(std::slice::from_ref(&row), "mm").is_empty());
+        assert!(shown_values(std::slice::from_ref(&row), MM).is_empty());
+        assert_eq!(row_places(&[row], "Point Locator"), [[50.0, -5.5, 0.0]]);
     }
 }

@@ -95,6 +95,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.MeasureDiameter", "MEASUREDIAMETER", &[], CommandCategory::Manage, CommandContext::Part, "Keep the diameter of a circle in the view.", "MEASUREDIAMETER"),
     CommandSpec::new("Inspect.MeasureAngle", "MEASUREANGLE", &[], CommandCategory::Manage, CommandContext::Part, "Keep the angle between three points in the view.", "MEASUREANGLE"),
     CommandSpec::new("Inspect.ClosestPoint", "CLOSESTPOINT", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least distance from a point to a curve or a surface in the view.", "CLOSESTPOINT"),
+    CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),
+    CommandSpec::new("Inspect.MoveLocator", "MOVELOCATOR", &[], CommandCategory::Manage, CommandContext::Part, "Move the label of a measurement in the view.", "MOVELOCATOR"),
     CommandSpec::new("Inspect.CurvatureComb", "CURVATURECOMB", &["Surface.CurvatureComb"], CommandCategory::Manage, CommandContext::Part, "Toggle curvature comb display on selected sketch curves.", "CURVATURECOMB"),
     CommandSpec::new("Inspect.EdgeContinuityBadges", "CONTINUITYBADGES", &[], CommandCategory::Manage, CommandContext::Part, "Show the continuity at the edges that two surfaces share.", "CONTINUITYBADGES"),
     CommandSpec::new("Inspect.Zebra", "ZEBRA", &["Surface.ZebraAnalysis", "Inspect.ZebraAnalysis"], CommandCategory::Manage, CommandContext::Part, "Toggle zebra stripes on the faces of the part.", "ZEBRA"),

@@ -142,6 +142,16 @@ pub enum GuiBrowserChoice {
     },
     /// Remove an attached point cloud from the part.
     DeleteScan(String),
+    /// Show or hide a locator in the view.
+    LocatorVisible {
+        id: u64,
+        visible: bool,
+    },
+    RenameLocator {
+        id: u64,
+        name: String,
+    },
+    DeleteLocator(u64),
     /// Show or hide the bodies of a collection.
     LayerVisible {
         id: String,

@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The measurement locators in the Model Browser (#4405).
+
+use super::browser_rows_tests::{Probe, asks};
+use crate::*;
+
+fn part_with(locators: Vec<GuiBrowserLocator>) -> Probe {
+    Probe::new(GuiCommandState {
+        document: Some(12),
+        browser: Some(GuiModelBrowser {
+            name: "Hull".into(),
+            locators,
+            ..Default::default()
+        }),
+        ..Default::default()
+    })
+}
+
+#[test]
+fn a_locator_has_a_row_with_its_values_whose_menu_changes_it() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part_with(vec![GuiBrowserLocator {
+        id: 3,
+        name: "Distance1".into(),
+        visible: true,
+        details: vec!["Distance: 10 mm".into()],
+        problem: None,
+    }]);
+    probe.find("Locators");
+    probe.find("Distance: 10 mm");
+    let hide = GuiBrowserChoice::LocatorVisible {
+        id: 3,
+        visible: false,
+    };
+    for (row, expected) in [
+        ("Visibility", hide),
+        ("Delete", GuiBrowserChoice::DeleteLocator(3)),
+    ] {
+        assert!(asks(&probe.choose("Distance1", row), &expected), "{row}");
+    }
+}
+
+#[test]
+fn a_part_without_locators_has_no_branch() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = part_with(Vec::new());
+    assert!(!probe.labels().iter().any(|it| it == "Locators"));
+}

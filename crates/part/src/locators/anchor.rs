@@ -96,7 +96,7 @@ fn read_part(source: &str) -> Option<f64> {
 
 impl LocatorAnchor {
     /// The name of an end that is on geometry, for the list of the locators in the browser.
-    pub(crate) fn point_name(&self) -> &'static str {
+    pub(super) fn point_name(&self) -> &'static str {
         match self {
             Self::Vertex(_) | Self::Work(_) => "Point Locator",
             Self::OnEdge(..) | Self::Edge(_) => "Point-on-Curve Locator",

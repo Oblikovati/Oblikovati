@@ -238,15 +238,13 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     it has the same keypoints as before|\
     it is a checkbox that is off|\
     it is still listed among the curves-on-surface of the patch|\
-    it is still periodic after I save the document, close it and open it again|\
-    it lists a distance locator between the two points\
+    it is still periodic after I save the document, close it and open it again\
     )$")]
 fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    it lists a point-on-surface locator at the foot point|\
     it reports the form periodic, five spans and five different CVs|\
     it reports the tangent in u, the tangent in v and the normal of the surface at its position, each of unit length|\
     it reports the tangent, the normal and the binormal of the curve at its position|\

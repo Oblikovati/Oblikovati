@@ -83,9 +83,7 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a profile sweep preview with two profiles on one path|\
-    a radius locator whose label was dragged aside|\
     a reference plane rotated 30 degrees is the active construction plane|\
-    a reference point above a surface|\
     a reference with one alternative named \"Alt A\"|\
     a referenced file tessellated with a curve tolerance of 0\\.001 and a surface tolerance of 0\\.01|\
     a referenced file whose reference has been moved by \"100 0 0\"|\
@@ -233,10 +231,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted seam with Seam Depth 1 mm|\
     an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
-    an angle locator whose label was dragged aside|\
-    an annotation reading \"datum A\" anchored at a point on a surface|\
-    an annotation that I have hidden|\
-    an annotation whose label was dragged away from its anchor|\
     an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
     an instance of a group of two surfaces|\

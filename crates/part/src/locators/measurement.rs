@@ -57,9 +57,8 @@ enum Resolved {
 impl EvaluatedPart {
     /// Measure again. The error tells why the locator has no value now.
     pub(crate) fn read_locator(&self, locator: &Locator) -> Result<LocatorReading, String> {
-        let kind = locator.kind;
         let along = locator.options.projected_along;
-        match (kind, locator.anchors.as_slice()) {
+        match (locator.kind, locator.anchors.as_slice()) {
             (LocatorKind::Distance, [from, to]) => {
                 let ends = [self.place_of(from)?, self.place_of(to)?];
                 Ok(length_reading(ends, along, false))
@@ -71,7 +70,10 @@ impl EvaluatedPart {
             (LocatorKind::Radius, [OnEdge(key, part)]) => self.radius_reading(key, *part),
             (LocatorKind::Diameter, [OnEdge(key, part)]) => self.diameter_reading(key, *part),
             (LocatorKind::ClosestPoint, [from, to]) => self.closest_reading(from, to, along),
-            (_, anchors) => Err(wrong_items(kind, anchors)),
+            (LocatorKind::Annotation, [at]) => {
+                Ok(place_reading("Annotation", None, self.place_of(at)?))
+            }
+            (kind, anchors) => Err(wrong_items(kind, anchors)),
         }
     }
 

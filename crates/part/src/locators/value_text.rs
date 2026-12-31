@@ -1,18 +1,40 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The text of the label of a measured value (#4405).
 
-use super::{Locator, measurement::LocatorValue};
+use super::{Locator, LocatorKind, measurement::LocatorValue};
 use oblikovati_foundation::{Quantity, UnitsOfMeasure};
+
+/// What an annotation shows until the user types its words.
+const NEW_NOTE: &str = "Text";
 
 impl LocatorValue {
     /// The value in the units of the document. A star tells that a different place is as near.
     pub(crate) fn text(&self, units: &UnitsOfMeasure, locator: &Locator) -> String {
-        let number = self.number_text(units);
-        let star = if self.is_tie { " *" } else { "" };
-        if locator.options.show_prefix {
-            return format!("{}: {number}{star}", self.name);
+        if locator.kind == LocatorKind::Annotation {
+            let words = locator.options.text.as_str();
+            return if words.is_empty() { NEW_NOTE } else { words }.to_owned();
         }
-        format!("{number}{star}")
+        if locator.options.show_prefix {
+            return self.named_text(units);
+        }
+        self.starred_number(units)
+    }
+
+    /// The text of the row in the browser, which always has the name of the value.
+    pub(crate) fn row_text(&self, units: &UnitsOfMeasure, locator: &Locator) -> String {
+        if locator.kind == LocatorKind::Annotation {
+            return self.text(units, locator);
+        }
+        self.named_text(units)
+    }
+
+    fn named_text(&self, units: &UnitsOfMeasure) -> String {
+        format!("{}: {}", self.name, self.starred_number(units))
+    }
+
+    fn starred_number(&self, units: &UnitsOfMeasure) -> String {
+        let star = if self.is_tie { " *" } else { "" };
+        format!("{}{star}", self.number_text(units))
     }
 
     fn number_text(&self, units: &UnitsOfMeasure) -> String {
