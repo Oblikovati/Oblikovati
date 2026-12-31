@@ -48,6 +48,7 @@ pub(in crate::runtime) mod spatial_edit;
 mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;
 pub(in crate::runtime) mod spatial_pick_cue;
+mod spatial_polygon;
 pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
 mod spline_tension;
