@@ -148,6 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.pixel_is_over_ui(position) {
             return false;
         }
+        self.clear_geometry_beside_mark();
         self.note_cursor(position);
         !self.click_is_for_dimension_line(position) && self.dispatch_sketch_click(position, extend)
     }

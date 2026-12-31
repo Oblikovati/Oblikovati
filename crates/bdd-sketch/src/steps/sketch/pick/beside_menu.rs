@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A view in which the menu of a right click leaves a part of each curve free (#4430).
 
-use super::{Target, look_above_menu, look_at_curves_by, places_on, screen_sketch};
+use super::{Target, look_above_menu, look_at_curves_by, places_on};
 use crate::world::BddWorld;
-use oblikovati_bdd_core::steps::sketch::{menu_covers, pick::menu_room::is_in_view};
+use oblikovati_bdd_core::steps::sketch::pick::uncovered::VisibleArea;
 
 /// The parts of the usual distance that a user tries until no complete curve is below the menu, and
 /// the places of the sketch beside the middle of the view.
@@ -58,9 +58,9 @@ const PAST_MENU: [[f64; 2]; 4] = [[0.9, 0.0], [-0.9, 0.0], [0.0, 0.9], [0.0, -0.
 /// `pick::look_past_open_menu(world, &[Target::CirclePerimeter])`
 pub(in crate::steps::sketch) fn look_past_open_menu(world: &BddWorld, targets: &[Target]) {
     let is_seen = |target: &Target| {
-        let window = screen_sketch(world).1.window();
+        let area = VisibleArea::of(world);
         let mut places = places_on(world, *target).into_iter();
-        places.any(|at| is_in_view(window, at.map(f64::from)) && !menu_covers(world, at))
+        places.any(|at| area.shows(at))
     };
     let views = PAST_DISTANCES.into_iter();
     let mut views = views.flat_map(|part| PAST_MENU.map(|beside| (part, beside)));

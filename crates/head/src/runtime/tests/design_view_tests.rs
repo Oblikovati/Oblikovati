@@ -127,6 +127,6 @@ fn finish_sketch_leaves_a_sketch_of_an_assembly() {
     assert!(desktop.frame.in_sketch);
     desktop.run_action(&GuiShellAction::FinishSketch).unwrap();
     desktop.sync_display_from_workspace().unwrap();
-    assert_eq!(desktop.status_message(), "Finished sketch");
+    assert_eq!(desktop.status_message(), "Ready");
     assert!(!desktop.frame.in_sketch);
 }

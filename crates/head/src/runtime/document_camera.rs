@@ -272,7 +272,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         sketch: Option<oblikovati_foundation::DocumentSketchId>,
     ) {
-        self.status_message = "Finished sketch".into();
+        // The sketch is closed and no command runs, as at the start (construction-05).
+        self.status_message = "Ready".into();
         let Some(kind) = self.frame.pending_part_panel.take() else {
             return;
         };

@@ -2,15 +2,27 @@
 //! The typed length and angle of a tool that takes a direction with its second pick (#4430).
 
 use super::{
-    tool_recipe::{SketchToolRecipe, ToolPoint},
+    tool_cartesian::{aim_by_distances, end_at_marks, is_cartesian, marked_distances},
+    tool_recipe::{SketchToolRecipe, ToolPoint, typed_parts},
     tool_steps::aimed_share,
 };
-use crate::tolerances::DIRECTION_TOL;
+use crate::{sketch::Sketch2D, tolerances::DIRECTION_TOL};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 
-/// The typed length and angle replace what the pointer gives for the second point.
+/// The typed sizes replace what the pointer gives for the second point.
 pub(super) fn aim_second_point(
+    recipe: &SketchToolRecipe,
+    points: &mut [ToolPoint],
+    sheet: &ParameterSheet,
+) -> Result<(), DomainError> {
+    match is_cartesian(recipe) {
+        true => aim_by_distances(recipe, points, sheet),
+        false => aim_by_direction(recipe, points, sheet),
+    }
+}
+
+fn aim_by_direction(
     recipe: &SketchToolRecipe,
     points: &mut [ToolPoint],
     sheet: &ParameterSheet,
@@ -27,6 +39,29 @@ pub(super) fn aim_second_point(
         *end = ToolPoint::exact(typed_end(recipe, [start.at, end.at], typed)?);
     }
     Ok(())
+}
+
+impl SketchToolRecipe {
+    /// The end of a line with the sizes that the user typed for it; `None` when it has none.
+    pub(super) fn resolve_typed_end(
+        &self,
+        raw: &str,
+        before: Option<[f64; 2]>,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<ToolPoint>, DomainError> {
+        if let Some((toward, typed)) = marked_distances(raw) {
+            let picked = self.resolve_point(toward, before, sketch, sheet)?;
+            let ends = [before.unwrap_or_default(), picked.at];
+            return end_at_marks(self, ends, typed, sheet).map(Some);
+        }
+        let (toward, typed) = typed_parts(raw);
+        if toward == raw {
+            return Ok(None);
+        }
+        let picked = self.resolve_point(toward, before, sketch, sheet)?;
+        self.at_typed_sizes(picked, before, typed, sheet).map(Some)
+    }
 }
 
 /// The end of a line with the typed length and the typed angle; the picked end gives the others.

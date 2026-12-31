@@ -105,17 +105,29 @@ const fn choice(
 }
 
 /// The fields for a second pick that the user can also give as a length and a direction.
-const AIMED_FIELDS: &[ToolField] = &[length("primary", "Length", ""), angle("angle", "Angle", "")];
+/// A tool shows either the length and the angle, or the two distances.
+const AIMED_FIELDS: &[ToolField] = &[
+    length("primary", "Length", ""),
+    angle("angle", "Angle", ""),
+    HORIZONTAL,
+    VERTICAL,
+];
+const HORIZONTAL: ToolField = length("dx", "Horizontal", "");
+const VERTICAL: ToolField = length("dy", "Vertical", "");
 
 const AIMED_WIDTH_FIELDS: &[ToolField] = &[
     length("primary", "Length", ""),
     angle("angle", "Angle", ""),
+    HORIZONTAL,
+    VERTICAL,
     length("secondary", "Width", ""),
 ];
 
 const AIMED_ARC_FIELDS: &[ToolField] = &[
     length("primary", "Length", ""),
     angle("angle", "Angle", ""),
+    HORIZONTAL,
+    VERTICAL,
     length("secondary", "Radius", ""),
 ];
 
@@ -143,6 +155,8 @@ pub(super) const CENTER_ARC_SIZE: &str = "curve";
 const ARC_SLOT_FIELDS: &[ToolField] = &[
     length("primary", "Length", ""),
     angle("angle", "Angle", ""),
+    HORIZONTAL,
+    VERTICAL,
     length(CENTER_ARC_SIZE, "Radius", ""),
     length("secondary", "Width", ""),
 ];

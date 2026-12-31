@@ -13,32 +13,49 @@ use crate::steps::{
         trace,
     },
 };
-use crate::world::BddWorld;
-use oblikovati_bdd_core::steps::sketch::menu_covers;
+use crate::{wait::wait_for, world::BddWorld};
+use oblikovati_bdd_core::steps::sketch::{menu_covers, pick::uncovered::VisibleArea};
+use std::time::Duration;
 
 pub(super) const PARALLEL: &str = "Parallel constraint";
 pub(super) const HORIZONTAL: &str = "Horizontal constraint";
 pub(super) const LEVEL: [Side; 2] = [Side::Top, Side::Bottom];
 pub(super) const UPRIGHT: [Side; 2] = [Side::Left, Side::Right];
+/// The waits for a new frame of the window: its lists tell about the frame before (#4430).
+const REST_TIME: Duration = Duration::from_secs(5);
+const SAME_READS: usize = 5;
+/// The middle and the size, in centimeters, of a view with the drawn ellipse at the origin and the
+/// leader of the arc at 40 mm.
+const LEADER_AND_ELLIPSE: [f64; 2] = [3.1, 0.9];
+const LEADER_AREA: f64 = 4.6;
+/// The number in `pick::places_on` of a place that is away from the arc, and whose menu leaves the
+/// upper end of the leader free.
+const ON_LEADER: usize = 4;
 const ALL_SIDES: [Side; 4] = [Side::Top, Side::Bottom, Side::Left, Side::Right];
 
 /// # Example
 /// `view::selected(world, Target::Arc)`
 pub(super) fn selected(world: &mut BddWorld, target: Target) {
-    pick::target_has_selection_color(world, target, true);
+    has_color(world, target, true);
 }
 
 /// # Example
 /// `view::free(world, Target::Arc)`
 pub(super) fn free(world: &mut BddWorld, target: Target) {
-    pick::target_has_selection_color(world, target, false);
+    has_color(world, target, false);
+}
+
+/// An open menu can cover the item, or the item can be outside of the view: look past the menu then.
+fn has_color(world: &mut BddWorld, target: Target, chosen: bool) {
+    pick::look_past_open_menu(world, &[target]);
+    pick::target_has_selection_color(world, target, chosen);
 }
 
 /// # Example
 /// `view::sides(world, view::LEVEL, true)`
 pub(super) fn sides(world: &mut BddWorld, sides: [Side; 2], chosen: bool) {
     for side in sides {
-        pick::target_has_selection_color(world, Target::Edge(side), chosen);
+        has_color(world, Target::Edge(side), chosen);
     }
 }
 
@@ -127,7 +144,7 @@ pub(super) fn cue_names(world: &mut BddWorld, kind: &str) {
 
 /// The seeded ellipse has the color of the selection on its curve, or it has a different one.
 pub(super) fn ellipse_is(world: &mut BddWorld, chosen: bool) {
-    // Places away from the ends of the two axes of 20 mm and 10 mm; the first one that no menu covers.
+    // Places away from the ends of the two axes of 20 mm and 10 mm; the first visible one.
     let (_, view) = pick::screen_sketch(world);
     let places = [2.2_f64, 1.4, 1.2, 0.9, 1.8, 1.5, 1.6, 3.5, 5.5].map(|turn| {
         let (sine, cosine) = turn.sin_cos();
@@ -138,7 +155,8 @@ pub(super) fn ellipse_is(world: &mut BddWorld, chosen: bool) {
     });
     let mut places = places.into_iter();
     let top = places.clone().min_by_key(|at| at[1]);
-    let free = places.find(|at| !menu_covers(world, *at));
+    let area = VisibleArea::of(world);
+    let free = places.find(|at| area.shows(*at));
     // The menu of the mark leaves only some pixels of the top free. No menu has the color of the
     // selection, thus this place can prove a selected ellipse, but not a free one.
     let at = free.or(top.filter(|_| chosen));
@@ -236,10 +254,57 @@ pub(super) fn right_click(world: &mut BddWorld, target: Target) {
         Target::Empty => pick::look_far_above_menu(world),
         Target::Junction => look_beside_menu_of_junction(world),
         // A closer view does not show the text at the end of the leader.
-        Target::RadiusLeader => pick::look_above_menu(world),
+        Target::RadiusLeader => {
+            pick::look_above_menu(world);
+            rests(world, "radius leader", |world| {
+                Some(pick::locate(world, target))
+            });
+        }
         _ => pick::look_beside_its_menu(world, |world| pick::hidden_by_menu_on(world, target)),
     }
     pick::right_click(world, target);
+}
+
+/// Right-click the lower part of the radius leader. Its low end is so near to the arc in a view of the
+/// complete sketch that the click takes the arc; this view is closer, and shows the ellipse too.
+pub(super) fn right_click_leader_beside_ellipse(world: &mut BddWorld) {
+    pick::look_at_area(world, LEADER_AND_ELLIPSE, LEADER_AREA);
+    let place = |world: &BddWorld| {
+        let places = pick::places_on(world, Target::RadiusLeader);
+        places.get(ON_LEADER).copied()
+    };
+    let at = rests(world, "radius leader", place);
+    world.right_click_at(at).expect("right-click the leader");
+}
+
+/// The menu is open at its last place. The window measures a new menu in a first frame, and the
+/// place from that frame is not the one that the user sees.
+pub(super) fn menu_is_ready(world: &BddWorld) {
+    expect::menu_open(world, true);
+    rests(world, "menu", |world| {
+        let nodes = world.query_widgets().ok()?.into_iter();
+        nodes.rev().find(|node| node.role == "menu")?.bounds
+    });
+}
+
+/// Wait until `place` gives the same answer in [`SAME_READS`] reads in succession.
+fn rests<const N: usize>(
+    world: &BddWorld,
+    name: &str,
+    place: impl Fn(&BddWorld) -> Option<[i16; N]>,
+) -> [i16; N] {
+    let (mut last, mut same) = (None, 0);
+    let still = wait_for(REST_TIME, || {
+        let now = place(world);
+        same = if now.is_some() && now == last {
+            same + 1
+        } else {
+            0
+        };
+        last = now;
+        now.filter(|_| same >= SAME_READS)
+    });
+    still.unwrap_or_else(|| panic!("{name}: expected a place that rests, got {last:?}"))
 }
 
 /// Right-click a mark `label` in a view that shows a part of each curve beside the menu.
@@ -282,7 +347,8 @@ pub(super) fn select_second_branch(world: &mut BddWorld) {
 /// different color.
 pub(super) fn second_branch_is(world: &mut BddWorld, chosen: bool) {
     let mut places = second_branch(world).into_iter();
-    let free = places.find(|at| !menu_covers(world, *at));
+    let area = VisibleArea::of(world);
+    let free = places.find(|at| area.shows(*at));
     let at = free.expect("second branch: expected a part that no menu covers");
     pick::hover(world, Target::Empty);
     pick::pixel_has_selection_color(world, at, chosen);

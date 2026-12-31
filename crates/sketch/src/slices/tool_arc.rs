@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The typed radius of the 3-point arc and of the center arc of a 3-point slot (#4430). The third
-//! pick then gives only the side of the arc.
+//! pick then gives only the side of the arc. The picks that a tangent arc cannot use are here too.
 
 use super::{
     SketchToolKind,
@@ -8,7 +8,10 @@ use super::{
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_steps::side_of,
 };
-use crate::{sketch::Sketch2D, tolerances::DIRECTION_TOL};
+use crate::{
+    sketch::{Sketch2D, SketchPointInput, can_commit_tangent_arc, has_tangent_arc_start},
+    tolerances::DIRECTION_TOL,
+};
 use oblikovati_command_core::SketchPickCheck;
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
@@ -179,4 +182,35 @@ pub(super) fn polar(center: Place, radius: f64, angle: f64) -> Place {
         center[0] + radius * angle.cos(),
         center[1] + radius * angle.sin(),
     ]
+}
+
+/// True when a `TangentArc` pick is not a valid curve endpoint (step 0) or cannot form a valid
+/// tangent continuation arc (step 1).
+pub(super) fn invalid_tangent_arc_pick(
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> bool {
+    if after.kind != SketchToolKind::TangentArc {
+        return false;
+    }
+    let Ok(points) = after.resolve_points(sketch, sheet) else {
+        return true;
+    };
+    !valid_tangent_arc_points(sketch, &points)
+}
+
+fn valid_tangent_arc_points(sketch: &Sketch2D, points: &[ToolPoint]) -> bool {
+    match points {
+        [first] => first
+            .owned
+            .is_some_and(|start| has_tangent_arc_start(sketch, start)),
+        [first, second] => first.owned.is_some_and(|start| {
+            let end = second
+                .owned
+                .map_or(SketchPointInput::New(second.at), SketchPointInput::Owned);
+            can_commit_tangent_arc(sketch, start, end)
+        }),
+        _ => true,
+    }
 }

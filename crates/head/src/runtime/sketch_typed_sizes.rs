@@ -6,15 +6,17 @@
 //! size at the pointer. A size that no shape can have stays in its field in red.
 
 use super::{DesktopRuntime, sketch_tool_input::panel_controls};
-use oblikovati_command_core::SketchPickCheck;
 use oblikovati_command_core::{
     KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec,
+    SketchApplicationOptions, SketchPickCheck,
 };
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
 
 /// The field for a text, a name, or an equation; the other fields are sizes and counts.
 const TEXT_FIELD: &str = "text";
+/// The switch between a length with an angle and two distances.
+const INPUT_MODE: &str = "cartesian";
 
 /// The keys that the user typed for the active tool.
 #[derive(Default)]
@@ -128,6 +130,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn ignores_typed_sizes(&self) -> bool {
         let is_text = |field: &SizeField| field.id == TEXT_FIELD;
         !self.takes_size_input() && !self.typed_field().is_some_and(|field| is_text(&field))
+    }
+
+    /// HUD Settings: a tool with a length and an angle takes a horizontal and a vertical distance
+    /// in Cartesian Coordinates.
+    pub(super) fn follow_dimension_input_mode(&mut self) {
+        let options = self.workspace.sketch_options();
+        let is_shown = options.heads_up_display && options.dimension_input;
+        let is_cartesian = is_shown && options.dimension_input_cartesian;
+        let shown = self.size_field_ids();
+        if self.active_sketch_tool().is_none() || shown.is_empty() {
+            return;
+        }
+        let mode = PanelValue::Toggle(is_cartesian);
+        self.workspace.edit_active_tool_field(INPUT_MODE, mode);
+        if self.size_field_ids() != shown {
+            self.show_sketch_tool_panel();
+        }
+    }
+
+    fn size_field_ids(&self) -> Vec<String> {
+        let fields = self.size_fields().into_iter();
+        fields.map(|field| field.id).collect()
+    }
+
+    /// The active tool also follows the new choice.
+    pub(super) fn change_sketch_options(
+        &mut self,
+        options: &SketchApplicationOptions,
+    ) -> Result<(), String> {
+        self.workspace.set_sketch_options(options.clone())?;
+        self.follow_dimension_input_mode();
+        Ok(())
     }
 
     /// The zero of Rotate is selected before the user types. A minus in place of the zero has no
