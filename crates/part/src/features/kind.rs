@@ -116,6 +116,8 @@ pub enum PartFeatureKind {
     Attach,
     WorkPlaneFromGeometry,
     WorkPointFromGeometry,
+    ContourSections,
+    CurveOnSurface,
     SymmetricFillet,
 }
 
@@ -230,6 +232,8 @@ impl PartFeatureKind {
         Self::Attach,
         Self::WorkPlaneFromGeometry,
         Self::WorkPointFromGeometry,
+        Self::ContourSections,
+        Self::CurveOnSurface,
         Self::SymmetricFillet,
     ];
 

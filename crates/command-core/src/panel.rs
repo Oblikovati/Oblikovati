@@ -26,6 +26,17 @@ pub enum SelectorKind {
     Occurrence,
 }
 
+impl SelectorKind {
+    /// The identifier of a [`Self::Vertex`] field whose points can be at each place of a surface,
+    /// not only at a vertex (#4405).
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_command_core::SelectorKind::SURFACE_POINTS, "surface_points");
+    /// ```
+    pub const SURFACE_POINTS: &str = "surface_points";
+}
+
 /// Typed value written into a property panel control by the UI, tool, or headless test.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PanelValue {

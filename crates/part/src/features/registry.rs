@@ -16,10 +16,10 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
-            freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
-            keypoint_curve, planarize, project_curve, subdiv_revolve, surface_primitive,
-            surface_repair, symmetric_fillet,
+            self, attach, contour, curve_edit, curve_fillet, curve_surface, detach,
+            freeform_bridge, freeform_edits, freeform_face, freeform_mirror, freeform_round,
+            freeform_thicken, keypoint_curve, planarize, project_curve, subdiv_revolve,
+            surface_curve, surface_primitive, surface_repair, symmetric_fillet,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -428,6 +428,11 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::WorkPointFromGeometry,
         &work_point::general::SPEC,
+    ),
+    (PartFeatureKind::ContourSections, &contour::CONTOUR_SPEC),
+    (
+        PartFeatureKind::CurveOnSurface,
+        &surface_curve::SURFACE_CURVE_SPEC,
     ),
     (
         PartFeatureKind::SymmetricFillet,
