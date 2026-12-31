@@ -84,6 +84,28 @@ fn a_refused_file_keeps_the_window_for_a_correction() {
 }
 
 #[test]
+fn a_3d_sketch_has_its_own_file_windows_and_needs_to_be_open() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_file("/drawings/a.dxf", CORNER);
+    let refused = rt.start_command("Sketch3D.InsertAcad").unwrap_err();
+    assert!(refused.contains("expected an open 3D sketch"), "{refused}");
+    rt.finish_active_sketch_shell_action();
+    let drawn = rt.workspace.submit_command_line("POINT3D 9,9,9");
+    assert_eq!(drawn.error, "");
+    frame(&mut rt);
+    rt.start_command("Sketch3D.ImportPoints").expect("points");
+    assert_eq!(page(&rt), Some(Page::SpatialPoints));
+    rt.start_command("Sketch3D.InsertAcad").expect("a drawing");
+    assert_eq!(page(&rt), Some(Page::SpatialDrawing));
+    ask(&mut rt, Ask::OpenDrawing(PATH.into()));
+    ask(&mut rt, Ask::ImportDrawing(GuiDrawingImport::default()));
+    assert_eq!((page(&rt), rt.status_message()), (None, "Ready"));
+    let part = rt.workspace.active_document().and_then(|it| it.as_part());
+    let sketches = part.expect("a part").document().sketches();
+    assert_eq!(sketches.spatial_sketches()[0].recipe().lines.len(), 2);
+}
+
+#[test]
 fn the_import_needs_an_open_sketch() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();

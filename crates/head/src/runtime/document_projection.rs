@@ -214,6 +214,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
         let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
         browser.sketches.extend(spatial);
+        self.read_face_curve_rows(browser);
         // The rows have no use for the entity keys of `body.list`, and a mesh has very many (#4410).
         let bodies = self.active_body_rows();
         let bodies = bodies.map_err(|issue| issues.push(issue)).ok();

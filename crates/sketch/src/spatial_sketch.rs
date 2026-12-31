@@ -105,6 +105,12 @@ mod split;
 #[path = "spatial_sketch_remove_relations.rs"]
 mod remove_relations;
 
+#[path = "spatial_sketch_curve_menu.rs"]
+mod curve_menu;
+
+#[path = "spatial_sketch_import.rs"]
+mod import;
+
 #[path = "spatial_sketch_delete_entities.rs"]
 pub(crate) mod delete_entities;
 
@@ -448,8 +454,6 @@ fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
 pub(crate) use dimension::format_rounded_mm;
 #[cfg(test)]
 pub(crate) use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
-#[cfg(test)]
-pub(crate) use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
 #[cfg(test)]
 pub(crate) use split::{
     SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split_with_planes,

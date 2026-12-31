@@ -48,7 +48,9 @@ fn require_known(recipe: &SpatialSketchRecipe, selected: &Ids) -> Result<(), Ske
 }
 
 /// Each curve with the points that hold it.
-fn curve_points(recipe: &SpatialSketchRecipe) -> Vec<(SketchEntityId, Vec<SketchEntityId>)> {
+pub(super) fn curve_points(
+    recipe: &SpatialSketchRecipe,
+) -> Vec<(SketchEntityId, Vec<SketchEntityId>)> {
     let mut rows = Vec::new();
     rows.extend(recipe.lines.iter().map(|it| (it.id, it.endpoints.into())));
     let arcs = recipe.arcs.iter();

@@ -9,8 +9,9 @@ use crate::{
     open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_blocks::group_block,
+    workspace_sketch_chamfer::add_tool_sizes,
     workspace_sketch_choice::RefusedDimension,
-    workspace_sketch_fillet::note_fillet,
+    workspace_sketch_fillet::{note_fillet, sketch_session},
     workspace_sketch_pattern::place_pattern,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
@@ -189,13 +190,14 @@ pub(crate) fn place(
 ) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
     let keeps_sizes = keeps_sizes_of(state, &tool);
-    let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
-        let (made, sizes) = change(part, sketch, (tool, values, &session))?;
-        for size in sizes.iter().filter(|_| keeps_sizes) {
-            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
-        }
-        Ok(made)
+    let ((made, kept), _) = state.edit_part(document, tool.undo_step_name(), |part| {
+        let (made, mut sizes) = change(part, sketch, (tool, values, &session))?;
+        sizes.retain(|_| keeps_sizes);
+        let source = (&tool, values, &session);
+        let kept = add_tool_sizes(part, sketch, source, (&sizes, over_constrained))?;
+        Ok((made, kept))
     })?;
+    sketch_session(state, document).note_chamfer(sketch.0, (&tool, values), kept);
     note_fillet(state, (document, sketch), (&tool, values), made)
 }
 

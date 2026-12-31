@@ -13,15 +13,24 @@ pub(crate) fn command_help(command: &str) -> Option<String> {
         "Sketch3D.ParallelXY" => Some(parallel_help("XY Plane")),
         "Sketch3D.ParallelYZ" => Some(parallel_help("YZ Plane")),
         "Sketch3D.ParallelXZ" => Some(parallel_help("XZ Plane")),
-        "Sketch3D.Coincident" => Some(COINCIDENT.to_owned()),
-        "Sketch3D.Parallel" => Some(PARALLEL.to_owned()),
-        "Sketch3D.Perpendicular" => Some(PERPENDICULAR.to_owned()),
-        "Sketch3D.ShowConstraints" => Some(SHOW_CONSTRAINTS.to_owned()),
-        "Sketch3D.Trim" => Some(TRIM.to_owned()),
-        "Sketch3D.Extend" => Some(EXTEND.to_owned()),
-        "Sketch3D.Bend" => Some(BEND.to_owned()),
-        "Sketch3D.SilhouetteCurve" => Some(SILHOUETTE_CURVE.to_owned()),
-        "Sketch3D.CenterPoint" => Some(CENTER_POINT.to_owned()),
+        _ => fixed_help(command).map(str::to_owned),
+    }
+}
+
+/// The texts that name no axis and no plane.
+fn fixed_help(command: &str) -> Option<&'static str> {
+    match command {
+        "Sketch3D.Coincident" => Some(COINCIDENT),
+        "Sketch3D.Parallel" => Some(PARALLEL),
+        "Sketch3D.Perpendicular" => Some(PERPENDICULAR),
+        "Sketch3D.ShowConstraints" => Some(SHOW_CONSTRAINTS),
+        "Sketch3D.Trim" => Some(TRIM),
+        "Sketch3D.Extend" => Some(EXTEND),
+        "Sketch3D.Bend" => Some(BEND),
+        "Sketch3D.SilhouetteCurve" => Some(SILHOUETTE_CURVE),
+        "Sketch3D.CurveOnFace" => Some(CURVE_ON_FACE),
+        "Sketch3D.IncludeGeometry" => Some(INCLUDE_GEOMETRY),
+        "Sketch3D.CenterPoint" => Some(CENTER_POINT),
         _ => None,
     }
 }
@@ -56,6 +65,14 @@ const BEND: &str = "Bend\n\
 const SILHOUETTE_CURVE: &str = "Silhouette Curve\n\
     Creates an associative 3D curve along the outer boundary determined by a direction vector.\n\
     Select a work plane, planar face, edge, or axis as the direction; faces in the pull direction are ignored.";
+const CURVE_ON_FACE: &str = "Curve on Face\n\
+    Creates an associative 3D curve directly on a face.\n\
+    Use constraints to associate the curve with edges or vertices.\n\
+    The curve is constrained to the face of the part.";
+const INCLUDE_GEOMETRY: &str = "Include Geometry\n\
+    Copies model edges, 2D sketch geometry, and imported wireframe data into a 3D sketch.\n\
+    The copies are associative, and a 3D sweep can use them as paths.\n\
+    In a 2D sketch, Project Geometry does the equivalent work.";
 const CENTER_POINT: &str = "Point, Center Point\n\
     The Point command creates a sketch point or center point according to the Center Point switch.\n\
     The switch also applies to points imported from Excel, and center points serve as hole locations.\n\

@@ -2,6 +2,7 @@
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
 use super::{
+    spatial_curve_menu::BREAK_LINK,
     spatial_delete::DELETE_IN_SPATIAL_SKETCH,
     spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
     spatial_sketches::CONSTRUCTION,
@@ -346,10 +347,7 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
 fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     let repeat = GuiShellAction::Command("Sketch3D.IncludeGeometry");
     rows.insert(0, row("Repeat Include Geometry", repeat));
-    rows.push(row(
-        "Break Link",
-        GuiShellAction::Command("Sketch3D.BreakLink"),
-    ));
+    rows.push(row("Break Link", GuiShellAction::Command(BREAK_LINK)));
     rows.push(row(
         "Find in Browser",
         GuiShellAction::Command("View.FindInBrowser"),

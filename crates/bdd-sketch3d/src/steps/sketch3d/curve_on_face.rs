@@ -17,6 +17,8 @@ const ADDITIONAL_POINTS: [[i16; 2]; 2] = [[-24, 6], [-8, -14]];
 /// A place over the face of the solid that looks to positive Z.
 const FACE_PLACE: [f64; 3] = [-2.5, -1.25, 0.0];
 const CURVE_TIME: std::time::Duration = std::time::Duration::from_secs(3);
+/// The longest time between the presses of one double-click, and some more.
+const DOUBLE_CLICK_TIME: std::time::Duration = std::time::Duration::from_millis(600);
 const DUP_POINT_ERR: &str = "Failed to create a spline because two adjoining points were the same";
 
 #[given("the user creates and enters an empty 3D Sketch3")]
@@ -105,6 +107,8 @@ fn then_curve_on_face_visual_feedback(world: &mut BddWorld) {
 #[when("the user double-clicks a new endpoint on the face")]
 #[when("the user double-clicks that same endpoint")]
 fn when_double_click_endpoint_on_face(world: &mut BddWorld) {
+    // A press soon after the last click is the end of a double-click there, and not a new one.
+    std::thread::sleep(DOUBLE_CLICK_TIME);
     super::shared_live::double_click_viewport_offset(world, 20, 0);
 }
 
@@ -161,9 +165,15 @@ fn when_click_two_distinct_points_on_face(world: &mut BddWorld) {
 
 #[then("a Create Curve on Face error dialog opens")]
 fn then_create_curve_on_face_error_dialog_opens(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Create Curve on Face")
-        .expect("error dialog");
+    let shown = wait_until_or_last(
+        CURVE_TIME,
+        || crate::steps::sketch3d::shared_live::accessible_text(world),
+        |text| text.contains("Create Curve on Face"),
+    );
+    assert!(
+        shown.contains("Create Curve on Face"),
+        "error dialog: expected its title, got {shown:?}"
+    );
 }
 
 #[then("the dialog says \"Failed to create a spline because two adjoining points were the same\"")]
@@ -237,14 +247,23 @@ fn given_sketch3d_tab_active_no_command(world: &mut BddWorld) {
 
 #[when("the pointer hovers over the Curve On Face ribbon command")]
 fn when_hover_curve_on_face_ribbon_command(world: &mut BddWorld) {
-    let _ = world
-        .find_widget("Curve on Face")
-        .expect("find Curve on Face");
+    super::constraint_ops::hover_panel_button(world, "Draw", "Curve on Face");
 }
 
 #[then("the tooltip says it creates an associative 3D curve directly on a face")]
+fn then_tooltip_tells_the_result(world: &mut BddWorld) {
+    let wanted = "associative 3d curve directly on a face";
+    assert_tooltip_any(world, "Curve On Face", &[wanted]);
+}
+
 #[then("the tooltip says the curve can be associated with edges or vertices using constraints")]
+fn then_tooltip_tells_the_constraints(world: &mut BddWorld) {
+    assert_tooltip_any(world, "Curve On Face", &["edges or vertices"]);
+    assert_tooltip_any(world, "Curve On Face", &["use constraints"]);
+}
+
 #[then("the tooltip says the curve is constrained to the part face")]
-fn then_curve_on_face_tooltip(world: &mut BddWorld) {
-    assert_tooltip_any(world, "Curve On Face", &["face", "curve", "constraint"]);
+fn then_tooltip_tells_the_face(world: &mut BddWorld) {
+    let wanted = "constrained to the face of the part";
+    assert_tooltip_any(world, "Curve On Face", &[wanted]);
 }

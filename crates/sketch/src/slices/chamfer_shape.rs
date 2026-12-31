@@ -13,6 +13,8 @@ use oblikovati_parameters::ParameterSheet;
 pub(super) const METHOD: &str = "method";
 /// The switch for the dimensions of a new chamfer.
 pub(super) const CREATE_DIMENSIONS: &str = "create_dimensions";
+/// The switch with the equal sign. While it is on, new corners follow the sizes of the first one.
+pub(super) const LINKED_CORNERS: &str = "equal";
 pub(super) const METHODS: &[&str] = &["Single Distance", "Two Distances", "Distance and Angle"];
 /// The text of a switch that is on, as `is_on` reads it.
 const ON: &str = "on";
@@ -45,7 +47,7 @@ pub(super) fn method_of(recipe: &SketchToolRecipe) -> ChamferMethod {
 }
 
 pub(super) fn has_switch(kind: SketchToolKind, id: &str) -> bool {
-    kind == SketchToolKind::Chamfer && id == CREATE_DIMENSIONS
+    kind == SketchToolKind::Chamfer && matches!(id, CREATE_DIMENSIONS | LINKED_CORNERS)
 }
 
 /// A new Chamfer makes dimensions until the user changes the switch.
@@ -91,9 +93,19 @@ pub(super) fn method_choice(recipe: &SketchToolRecipe) -> Option<PanelControlSpe
     })
 }
 
-pub(super) fn dimensions_switch(recipe: &SketchToolRecipe) -> PanelControlSpec {
-    let on = is_on(recipe, CREATE_DIMENSIONS);
-    toggle(CREATE_DIMENSIONS, "Create Dimensions", on)
+/// The two switches of the panel. Without dimensions, a corner has no size that can follow.
+pub(super) fn switches(recipe: &SketchToolRecipe) -> Vec<PanelControlSpec> {
+    if recipe.kind != SketchToolKind::Chamfer {
+        return Vec::new();
+    }
+    let shown = [
+        (CREATE_DIMENSIONS, "Create Dimensions"),
+        (LINKED_CORNERS, "Equal"),
+    ];
+    let shown = shown.into_iter();
+    shown
+        .map(|(id, label)| toggle(id, label, is_on(recipe, id)))
+        .collect()
 }
 
 /// The panel shows only the values of the selected method.
