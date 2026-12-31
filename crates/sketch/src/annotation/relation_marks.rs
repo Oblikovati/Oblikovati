@@ -99,7 +99,8 @@ fn point_mark(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<Relation
     })
 }
 
-/// A ground relation lists points; the mark stands on the circle or the line that they define.
+/// A ground relation lists points; the mark stands on the circle or the line that they define. A
+/// spline has a mark at each of its points.
 fn ground_mark(sketch: &Sketch2D, points: &[SketchPoint2D]) -> RelationMark {
     let grounded = |id: SketchEntityId| points.iter().any(|point| point.id == id);
     let mut circles = sketch.circles().iter();
@@ -111,8 +112,14 @@ fn ground_mark(sketch: &Sketch2D, points: &[SketchPoint2D]) -> RelationMark {
         return RelationMark::at("Fix", on_entity(sketch, owner), &[owner]);
     }
     let ids: Vec<_> = points.iter().map(|point| point.id).collect();
-    let first = ids.first().and_then(|id| point_at(sketch, *id));
-    RelationMark::at("Fix", first, &ids)
+    let mut splines = sketch.splines().iter();
+    let places = match splines.any(|spline| spline.points().contains(&ids[0])) {
+        // The user must see each fit point that cannot move.
+        true => ids.len(),
+        false => 1,
+    };
+    let places = ids[..places].iter().map(|id| point_at(sketch, *id));
+    RelationMark::on_each("Fix", places, &ids)
 }
 
 fn direction_mark(sketch: &Sketch2D, relation: &PlanarConstraint) -> Option<RelationMark> {
