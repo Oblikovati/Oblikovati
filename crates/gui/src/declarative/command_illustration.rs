@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The help of a command that needs a picture: its text, the picture, and a window for F1 (#4430).
+//! A panel can also have a picture.
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAccessibleRole, GuiAccessibleWidget};
 use imgui::{DrawListMut, Key, Ui};
@@ -12,6 +13,12 @@ const WIRE: [f32; 4] = [0.55, 0.58, 0.64, 1.];
 const BLUE: [f32; 4] = [0.25, 0.55, 0.95, 1.];
 /// The corners of the wireframe plane of Split, as parts of the picture.
 const PLANE: [[f32; 2]; 4] = [[0.36, 0.3], [0.56, 0.06], [0.64, 0.7], [0.44, 0.94]];
+/// The two sheets of Intersection Curve, as parts of the picture. They have `CROSSING` in common.
+const SHEETS: [([[f32; 2]; 4], [f32; 4]); 2] = [
+    ([[0.1, 0.55], [0.3, 0.2], [0.9, 0.45], [0.7, 0.8]], WIRE),
+    ([[0.4, 0.1], [0.6, 0.1], [0.6, 0.9], [0.4, 0.9]], BLUE),
+];
+const CROSSING: [[f32; 2]; 2] = [[0.4, 0.675], [0.6, 0.325]];
 /// The ends and the handles of the curve, which goes through the middle of the plane.
 const PATH: [[f32; 2]; 4] = [[0.05, 0.8], [0.35, 0.8], [0.65, 0.2], [0.95, 0.2]];
 
@@ -35,6 +42,18 @@ pub(crate) fn illustration(command: &str) -> Option<Illustration> {
         _ => return None,
     };
     Some(Illustration { name, paint })
+}
+
+/// Draw the picture of the panel of `command`. Most panels have none. Call it after the fields, thus
+/// each field stays in the view.
+///
+/// # Example
+/// `command_illustration::draw_in_panel(ui, "Sketch3D.IntersectionCurve")`
+pub(crate) fn draw_in_panel(ui: &Ui, command: &str) {
+    if command == "Sketch3D.IntersectionCurve" {
+        let (name, paint) = ("Intersecting geometry illustration", paint_crossing);
+        draw_picture(ui, &Illustration { name, paint });
+    }
 }
 
 /// Draw the help below the pointer while it is on the last button, and the window that F1 opens.
@@ -91,6 +110,23 @@ fn paint_split(list: &DrawListMut<'_>, at: Place<'_>) {
     curve.thickness(3.).build();
     let middle = at([0.5, 0.5]);
     list.add_circle(middle, 5., YELLOW).filled(true).build();
+}
+
+/// Two sheets, and the curve that they have in common.
+fn paint_crossing(list: &DrawListMut<'_>, at: Place<'_>) {
+    for (corners, color) in SHEETS {
+        let [first, second, third, fourth] = corners.map(at);
+        for (from, to) in [
+            (first, second),
+            (second, third),
+            (third, fourth),
+            (fourth, first),
+        ] {
+            list.add_line(from, to, color).thickness(1.5).build();
+        }
+    }
+    let [start, end] = CROSSING.map(at);
+    list.add_line(start, end, RED).thickness(3.).build();
 }
 
 /// A gray and a blue component; the line joins their origins.
