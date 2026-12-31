@@ -179,6 +179,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.MeasureDiameter", "Measure Diameter"),
     ("Inspect.MeasureAngle", "Measure Angle"),
     ("Inspect.ClosestPoint", "Closest Point"),
+    ("Inspect.DynamicSection", "Dynamic Section"),
+    ("Inspect.VisualClip", "Visual Clip"),
     ("Inspect.Deviation", "Deviation"),
     ("Inspect.CurveDeviation", "Curve to Curve"),
     ("Inspect.CurveSurfaceDeviation", "Curve to Surface"),

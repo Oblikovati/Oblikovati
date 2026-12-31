@@ -336,7 +336,7 @@ fn renumber(edges: &mut [(Vec<u8>, Shape)], numbers: &[usize]) {
     }
 }
 
-fn new_derived_spec<'a>(
+pub(super) fn new_derived_spec<'a>(
     history: &'a DocumentEditHistory,
     (document, feature, tag, ordinal): (DocumentGuid, FeatureId, &'a str, u64),
     shape: Shape,

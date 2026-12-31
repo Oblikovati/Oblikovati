@@ -18,11 +18,14 @@ pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
 mod curve_input;
 pub(crate) mod curve_kept;
+#[cfg(test)]
+mod curve_key_tests;
 pub(crate) mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
 pub(crate) mod detach;
+pub(crate) mod dynamic_section;
 mod edge_loops;
 mod edits;
 #[cfg(test)]

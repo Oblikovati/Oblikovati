@@ -63,8 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.offer_workspace_preview();
         self.refresh_handles();
         self.offer_edge_chain();
-        self.refresh_badges();
-        self.refresh_locators();
+        self.refresh_evaluations();
         let drawn = self.refresh_workspace_preview();
         // The panel gets new fields after each change, and these do not have the reason.
         let refusal = self.frame.feature_preview.refusal.as_deref();
@@ -75,6 +74,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         panel.set_result_lines(&state.result_lines);
         panel.set_defects(&state.defects, fields, &mut state.marked_fields);
         drawn
+    }
+
+    /// Measure again what the view shows about the model.
+    fn refresh_evaluations(&mut self) {
+        self.refresh_badges();
+        self.refresh_locators();
+        self.refresh_dynamic_section();
     }
 
     /// The edges and the faces that stop the previewed feature. The view draws
