@@ -27,12 +27,13 @@ const REACH: i16 = 4;
 /// than half of this from the top to the bottom of the view.
 const SEEN: i32 = 12;
 /// The solid goes from -12.5 to 12.5 mm in Y, and to 20 mm in Z.
+const ON_FACE: Space = [0.0, 0.4, 2.0];
 const FACE_EDGES: [Space; 2] = [[0.0, 1.25, 2.0], [0.0, -1.25, 2.0]];
 /// A place that no plane covers in this view.
 const BESIDE_PLANES: Space = [9.0, 0.0, -3.0];
 
 /// The top and the bottom edge of the front face have the selection color. No other face has both.
-/// The surface of the face keeps its own color while the panel is open (#4430).
+/// Its surface has a mix of its own gray and that color.
 ///
 /// # Example
 /// `intersection_look::front_face_is_selected(world)`
@@ -42,6 +43,12 @@ pub(super) fn front_face_is_selected(world: &mut BddWorld) {
         let area = area_at(world, edge);
         area_has_selection_color(world, area, true);
     }
+    is_mixed(world, ON_FACE, gray_of);
+}
+
+/// The solid is gray, thus only the selection gives a hue to its face.
+fn gray_of(color: Color) -> [i32; 3] {
+    [color.map(i32::from).iter().sum::<i32>() / 3; 3]
 }
 
 /// The view has the color of the plane at each of these places beside the solid, in centimeters.
@@ -54,7 +61,7 @@ pub(super) fn plane_is_a_sheet(world: &mut BddWorld, places: [Space; 2]) {
     let area = area_at(world, BESIDE_PLANES);
     let background = colors_at(world, area)[0].map(i32::from);
     for place in places {
-        is_mixed(world, place, background);
+        is_mixed(world, place, |_| background);
     }
 }
 
@@ -68,13 +75,14 @@ fn area_at(world: &BddWorld, at: Space) -> [i16; 4] {
     [x - REACH, y - REACH, 2 * REACH + 1, 2 * REACH + 1]
 }
 
-/// Each color at `place` goes a visible part of the way from `own` to the selection color, and not
+/// Each color at `place` goes a visible part of the way from its `own` one to the selection color, and not
 /// all of it.
-fn is_mixed(world: &mut BddWorld, place: Space, own: [i32; 3]) {
+fn is_mixed(world: &mut BddWorld, place: Space, own: impl Fn(Color) -> [i32; 3]) {
     let (area, wanted) = (area_at(world, place), selection_color(world));
     eventually("a translucent selection color", || {
         let seen = colors_at(world, area);
-        let is_mix = |color: &Color| *color != wanted && change(own, *color, wanted) >= SEEN;
+        let is_mix =
+            |color: &Color| *color != wanted && change(own(*color), *color, wanted) >= SEEN;
         let message =
             || format!("{place:?}, {area:?}: expected a part of {wanted:?}, got {seen:?}");
         seen.iter().all(is_mix).then_some(()).ok_or_else(message)
