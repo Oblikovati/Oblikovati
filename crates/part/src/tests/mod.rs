@@ -61,7 +61,7 @@ mod model_state_table_4432;
 mod offset_from_cone_extrude;
 mod pattern_mirror_sources_4367;
 mod primary_surfaces_m49;
-mod prism;
+pub(crate) mod prism;
 mod profile_regions;
 mod release_probe;
 mod repair_bodies;

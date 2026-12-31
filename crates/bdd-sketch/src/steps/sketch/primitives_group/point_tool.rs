@@ -61,8 +61,10 @@ fn makes_center_points(world: &BddWorld) -> bool {
 ///
 /// # Example
 /// `point_tool::set_format(world, true)`
-pub(super) fn set_format(world: &mut BddWorld, on: bool) {
+pub(in crate::steps::sketch) fn set_format(world: &mut BddWorld, on: bool) {
     if makes_center_points(world) != on {
+        // The format stays on in the application, thus the next scenario must not get this window.
+        world.shell.isolated_profile = true;
         let at = shown_format_button(world).center();
         let at = at.expect("bounds of the control");
         world.click_at(at).expect("click the control");

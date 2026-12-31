@@ -176,7 +176,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             A::SetSketchLineStyle { .. } | A::SetBlockStyle { .. } => self.set_line_style(action),
             A::BrowserChoice { document, choice } => self.run_browser_choice(*document, choice),
             A::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
-            A::SetSketchOptions(opts) => self.workspace.set_sketch_options(opts.clone()),
+            A::SetSketchOptions(opts) => self.change_sketch_options(opts),
             A::PickSheet(pick) => self.pick_on_sheet(pick),
             A::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
             A::EditText(edit) => self.edit_text(edit),

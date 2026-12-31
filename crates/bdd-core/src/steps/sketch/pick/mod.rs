@@ -28,6 +28,7 @@ use crate::steps::sketch::splines_ellipse_group::ellipse_pick::covered_areas;
 use crate::world::BddWorld;
 use oblikovati_api::wire::SketchCoordinateFrameArgs;
 
+pub mod bends;
 pub mod chooser;
 pub mod dimension;
 pub mod framing;

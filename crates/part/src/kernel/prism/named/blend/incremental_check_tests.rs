@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use martensite_tkbo::brep_algo_api::BRepAlgoAPICut;
+use martensite_tkmath::gp::Point3;
 use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeBox, BRepPrimAPIMakeCylinder};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 

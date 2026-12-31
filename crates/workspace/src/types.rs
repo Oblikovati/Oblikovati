@@ -33,6 +33,8 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) doc_generation: u64,
     pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
     pub(crate) certified: oblikovati_sketch::Sketch2D,
+    /// The images that move, and how far in centimeters. No relation can hold an image.
+    pub(crate) moved_images: (Vec<oblikovati_sketch::SketchEntityId>, [f64; 2]),
     pub(crate) changed: bool,
     pub(crate) scope: CertifiedMoveScope,
     pub(crate) max_constraint_residual: f64,

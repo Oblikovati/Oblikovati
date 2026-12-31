@@ -31,6 +31,12 @@ fn undo_and_redo_spline_import(world: &mut BddWorld) {
 )]
 fn right_click_upper_spline_segment(world: &mut BddWorld) {
     points_tool::look_at_import(world);
+    // The commands of the menu must not change the imported geometry.
+    trace::note_start(world);
+    open_spline_menu(world);
+}
+
+fn open_spline_menu(world: &mut BddWorld) {
     let at = spline_draw::curve_pick_cm(world);
     pick::right_click(world, Target::At(at));
 }
@@ -44,10 +50,18 @@ fn context_menu_offers_spline_core_commands(world: &mut BddWorld) {
 
 #[then("it also offers curvature, handle, closure and tension commands")]
 fn context_menu_offers_curvature_handle_closure_tension(world: &mut BddWorld) {
-    curve_format::row_is_offered(world, "Display Curvature");
+    for name in ["Display Curvature", "Close Spline", "Spline Tension"] {
+        curve_format::row_is_offered(world, name);
+    }
+    // A handle belongs to a fit point, thus its command is in the menu of that point.
+    ops::tap_key(world, "Escape");
+    expect::menu_open(world, false);
+    spline_draw::open_end_handle_menu(world);
     curve_format::row_is_offered(world, "Activate Handle");
-    curve_format::row_is_offered(world, "Close Loop");
-    curve_format::row_is_offered(world, "Spline Tension");
+    ops::tap_key(world, "Escape");
+    expect::menu_open(world, false);
+    points_tool::look_at_import(world);
+    open_spline_menu(world);
 }
 
 #[when("the user dismiss the context menu")]

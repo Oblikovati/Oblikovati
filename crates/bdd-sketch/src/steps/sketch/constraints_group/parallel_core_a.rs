@@ -11,7 +11,7 @@ use cucumber::{given, then, when};
 use std::time::Duration;
 
 const SOLVE_TIME: Duration = Duration::from_secs(3);
-/// The sine of the largest angle between two parallel lines.
+/// The sine of the largest angle between two parallel lines, and the cosine for a right angle.
 const PARALLEL_SINE: f64 = 1.0e-6;
 
 /// The first two lines of the sketch have the same direction, or not.
@@ -25,6 +25,20 @@ pub(super) fn lines_are_parallel(world: &BddWorld, parallel: bool) {
         wait_for(SOLVE_TIME, settled).is_some(),
         "lines: expected parallel = {parallel}, got the sine {} between them",
         sine()
+    );
+}
+
+/// The first two lines of the sketch have a right angle between them, or not.
+pub(super) fn lines_are_perpendicular(world: &BddWorld, perpendicular: bool) {
+    let cosine = || {
+        let [a, b] = [0, 1].map(|number| direction(line_tool::ends(world, number)));
+        (a[0] * b[0] + a[1] * b[1]).abs()
+    };
+    let settled = || ((cosine() < PARALLEL_SINE) == perpendicular).then_some(());
+    assert!(
+        wait_for(SOLVE_TIME, settled).is_some(),
+        "lines: expected perpendicular = {perpendicular}, got the cosine {} between them",
+        cosine()
     );
 }
 

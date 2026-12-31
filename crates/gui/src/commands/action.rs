@@ -147,8 +147,10 @@ pub enum GuiShellAction {
         block: crate::GuiBlockTarget,
         style: GuiSketchLineStyle,
     },
-    /// Open Geometry Properties for curves of the open 3D sketch.
+    /// Open Geometry Properties for the selected curves of the open 3D sketch, or for the selected
+    /// points and curves of the open 2D sketch.
     OpenSpatialCurveStyle(GuiSpatialCurveStyle),
+    /// Give the style of Geometry Properties to its items in the open 3D or 2D sketch.
     SetSpatialCurveStyle {
         document: u64,
         change: GuiSpatialCurveStyle,

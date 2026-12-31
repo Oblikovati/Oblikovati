@@ -56,12 +56,18 @@ mod sketch3d_slice;
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
 mod split_places;
+mod status_sizes;
+#[cfg(test)]
+mod status_sizes_tests;
 #[cfg(test)]
 pub(crate) mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
 #[cfg(test)]
 mod tool_arc_tests;
+mod tool_cartesian;
+#[cfg(test)]
+mod tool_cartesian_tests;
 #[cfg(test)]
 mod tool_chamfer_arc_tests;
 mod tool_close_loop;
@@ -72,6 +78,7 @@ mod tool_fields;
 mod tool_fillet_mirror_tests;
 mod tool_format;
 mod tool_frame;
+mod tool_measures;
 mod tool_meta;
 mod tool_meta_ext;
 mod tool_meta_inspect;

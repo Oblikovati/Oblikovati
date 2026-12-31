@@ -13,6 +13,7 @@ use crate::{
     workspace_sketch_choice::RefusedDimension,
     workspace_sketch_dimension::add_new_dimension,
     workspace_sketch_fillet::{note_fillet, sketch_session},
+    workspace_sketch_image_change::{has_picks, scale_picked_images},
     workspace_sketch_pattern::place_pattern,
     workspace_sketch_relation::add_new_constraint,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
@@ -239,6 +240,22 @@ fn name_steps(
 
 /// The entities that the tool made or changed, and the sizes that can become dimensions.
 fn change(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    if let Some((mut images, others)) = scale_picked_images(part, sketch, (&tool, values))? {
+        if !has_picks(&others) {
+            return Ok((images, Vec::new()));
+        }
+        let (made, sizes) = change_geometry(part, sketch, (tool, &others, session))?;
+        images.extend(made);
+        return Ok((images, sizes));
+    }
+    change_geometry(part, sketch, (tool, values, session))
+}
+
+fn change_geometry(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),

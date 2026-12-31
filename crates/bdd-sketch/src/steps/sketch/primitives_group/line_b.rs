@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `line` (line_b) Cucumber steps (#4306).
 
 use super::super::{measure_tool, shared::close_and_reopen};
-use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
+use super::{common, line_arc_history, line_draw, line_fixture, line_status, rect_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given, then, when};
@@ -55,12 +55,12 @@ fn upper_source_separate_28(world: &mut BddWorld) {
 
 #[then("a straight pending preview remains")]
 fn straight_pending_preview_remains(world: &mut BddWorld) {
-    line_draw::pending(world);
+    line_status::is_pending(world);
 }
 
 #[then("the status bar displays length 10.271 mm and angle 229.88 degrees")]
 fn status_bar_length_angle(world: &mut BddWorld) {
-    expect::status(world, &["10.271", "229.88"]);
+    line_status::has_recorded_sizes(world);
 }
 
 #[given(

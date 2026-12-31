@@ -65,6 +65,7 @@ mod frame_command_guard_tests;
 mod free_move_tests;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod front_picture_tests;
+mod geometry_beside_mark_tests;
 mod gizmo_tests;
 mod hidden_datums_tests;
 mod in_place_edit_tests;
@@ -125,6 +126,7 @@ mod sketch_equation_tests;
 mod sketch_format_rows_tests;
 mod sketch_grid_tests;
 mod sketch_hover_tests;
+mod sketch_image_transform_tests;
 mod sketch_item_menu_tests;
 mod sketch_marks_tests;
 mod sketch_measure_tests;

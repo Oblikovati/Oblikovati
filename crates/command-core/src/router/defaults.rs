@@ -86,6 +86,13 @@ const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, ShortcutChord)] = &[
         ShortcutChord::constant(PhysicalKey::F6, PLAIN),
     ),
     (
+        "View.FindInBrowser",
+        "View.FindInBrowser",
+        "Find in Browser",
+        TriggerMode::PressOnce,
+        ShortcutChord::constant(PhysicalKey::B, CTRL),
+    ),
+    (
         "File.New",
         "File.New",
         "New",

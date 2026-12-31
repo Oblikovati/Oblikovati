@@ -118,11 +118,13 @@ pub(super) fn pinned_circular_tangent(
     variables: &[DualNumber],
     contact: CircleContact,
 ) -> Result<Vec<DualNumber>, ResidualError> {
-    if !has_collapsed_curve(variables) {
+    let is_collapsed = has_collapsed_curve(variables);
+    if !is_collapsed {
         require_shared_circular_branch(variables, contact)?;
     }
-    // A small curve gives a bad direction, and one of radius zero gives none (#4430).
-    let wide = usize::from(variables[5].value() > variables[4].value());
+    // The first curve gives the direction, as in each older file. One of radius zero has none, thus
+    // the wider curve replaces it (#4430).
+    let wide = usize::from(is_collapsed && variables[5].value() > variables[4].value());
     let touch = point(variables, 6)?;
     let direction = unit_direction(&touch.minus(&point(variables, 2 * wide)?)?)?;
     let center = point(variables, 2 * (1 - wide))?;

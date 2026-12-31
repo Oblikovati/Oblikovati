@@ -8,12 +8,15 @@ use super::{
     sketch_drag::decode_vector_cm,
     sketch_entity_input::resolve_sketch_id,
 };
-use crate::workspace_state::WorkspaceState;
+use crate::{
+    workspace_sketch_image_change::{ImageChange, change_images, split_images},
+    workspace_state::WorkspaceState,
+};
 use oblikovati_api::{Error, wire::*};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, Document, DomainError};
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{SketchEntityId, SketchToolKind, SketchToolSlice};
+use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchToolKind, SketchToolSlice};
 use std::collections::BTreeMap;
 
 enum ExactTransformOp {
@@ -170,15 +173,39 @@ fn commit_exact_op(
     op: ExactTransformOp,
 ) -> Result<TransformSketchResult, DomainError> {
     let sketch_id = resolve_sketch_id(part, sketch_index)?;
-    let mut geom = part
-        .sketches()
-        .get(sketch_id)
-        .map_err(sketch_err)?
-        .geometry()
-        .clone();
-    let created = apply_op_to_sketch(part, &mut geom, entities, op)?;
+    let placed = part.sketches().get(sketch_id).map_err(sketch_err)?;
+    let mut geom = placed.geometry().clone();
+    let (images, entities) = split_images(placed, entities);
+    let copies = apply_op_to_images(part, sketch_id, &images, &op)?;
+    if entities.is_empty() && !images.is_empty() {
+        return Ok(TransformSketchResult { created: copies });
+    }
+    let created = apply_op_to_sketch(part, &mut geom, &entities, op)?;
     part.replace_sketch_geometry(sketch_id, geom)?;
+    let created = created.map(|created| [created, copies.unwrap_or_default()].concat());
     Ok(TransformSketchResult { created })
+}
+
+/// Returns the new images of a copy, as the other copies.
+fn apply_op_to_images(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    images: &[SketchEntityId],
+    op: &ExactTransformOp,
+) -> Result<Option<Vec<u64>>, DomainError> {
+    let (change, copy) = match *op {
+        ExactTransformOp::Move(by) => (ImageChange::Move(by), false),
+        ExactTransformOp::Copy(by) => (ImageChange::Move(by), true),
+        ExactTransformOp::Scale { base, factor } => (ImageChange::Scale { base, factor }, false),
+        _ if images.is_empty() => return Ok(None),
+        _ => {
+            return Err(sketch_err(format!(
+                "sketch images {images:?}: expected move, copy, or scale"
+            )));
+        }
+    };
+    let changed = change_images(part, sketch, images, (change, copy))?;
+    Ok(copy.then_some(changed))
 }
 
 fn apply_op_to_sketch(

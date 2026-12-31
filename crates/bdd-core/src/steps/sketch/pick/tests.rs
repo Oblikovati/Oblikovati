@@ -176,6 +176,22 @@ fn an_empty_place_is_away_from_each_curve() {
     );
 }
 
+/// Scenario equation-curve-28: the right click on an empty place was on the equation curve (#4430).
+#[test]
+fn an_empty_place_is_away_from_an_equation_curve_and_a_spline() {
+    let view = right_view();
+    let usual = ScreenSketch::default().empty_place(WINDOW.map(f64::from), &[]);
+    // The curve goes through the place that an empty sketch gives.
+    let [x, y] = [(usual[0] - 500.0) / 10.0, (350.0 - usual[1]) / 10.0];
+    for kind in ["equationCurve", "spline", "controlSpline"] {
+        let curve = entity(kind, &[[x - 5.0, y - 5.0], [x + 5.0, y + 5.0]], 0.0);
+        let shapes = ScreenSketch::new(&[curve], &view);
+        assert!(shapes.clearance(usual, &[]) < 1.0, "{kind}");
+        let place = shapes.empty_place(WINDOW.map(f64::from), &[]);
+        assert!(shapes.clearance(place, &[]) > 28.0, "{kind}: {place:?}");
+    }
+}
+
 #[test]
 fn a_sketch_with_no_circle_has_no_pick() {
     let shapes = ScreenSketch::new(&rectangle_and_line(), &right_view());
