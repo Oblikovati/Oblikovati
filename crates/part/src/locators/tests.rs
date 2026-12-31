@@ -51,7 +51,7 @@ impl Model {
         let pick = |(index, [x, y]): (usize, &[f64; 2])| {
             let line = [[*x, *y, 10.0], DOWN];
             let sight = (line, [([0.0, 100.0], false)].as_slice(), [0.05, 0.0]);
-            let found = evaluated.pick_locator_anchor(&self.doc, (command, index), sight);
+            let found = evaluated.pick_locator_anchor(&self.doc, (command, index, &[]), sight);
             let found = found.map_err(|cause| cause.to_string())?;
             found.ok_or_else(|| format!("nothing at {x}, {y}"))
         };

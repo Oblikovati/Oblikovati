@@ -16,6 +16,7 @@ use crate::{
         deviation_range::{Deviation, DeviationRange, deviation_range},
         deviation_target::DeviationTarget,
         locator_geometry::is_beyond_border,
+        mesh_deviation::mesh_plane::mesh_plane_deviation,
     },
     vec3::{add, lerp, scale},
 };
@@ -74,10 +75,8 @@ impl EvaluatedPart {
             return Err(wrong_items(locator.kind, &locator.anchors));
         };
         let pair = [self.resolve(from)?, self.resolve(to)?];
-        let (source, target, face) = measured_pair(pair, &locator.options)
+        let (found, face) = measured_range(pair, &locator.options)
             .map_err(|cause| format!("{from} and {to}: {cause}"))?;
-        let range = locator.options.range.unwrap_or([0.0, 1.0]);
-        let found = deviation_range(&source, range, &target)?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
             let comb = comb_lines(&found.comb, face.as_ref())?;
@@ -85,6 +84,21 @@ impl EvaluatedPart {
         }
         Ok(reading)
     }
+}
+
+/// The deviation, and the face of the target if it has one.
+fn measured_range(
+    pair: [Resolved; 2],
+    options: &LocatorOptions,
+) -> Result<(DeviationRange, Option<Shape>), String> {
+    if let [Resolved::Body(mesh), Resolved::Plane(plane)]
+    | [Resolved::Plane(plane), Resolved::Body(mesh)] = &pair
+    {
+        return Ok((mesh_plane_deviation(mesh, *plane)?, None));
+    }
+    let (source, target, face) = measured_pair(pair, options)?;
+    let range = options.range.unwrap_or([0.0, 1.0]);
+    Ok((deviation_range(&source, range, &target)?, face))
 }
 
 /// The source, the target, and the face of the target if it has one. A plane is always the target.

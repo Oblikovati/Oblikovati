@@ -7,6 +7,8 @@
 
 #[path = "mesh_limits.rs"]
 mod mesh_limits;
+#[path = "mesh_plane.rs"]
+pub(crate) mod mesh_plane;
 #[path = "mesh_vertices.rs"]
 pub(crate) mod mesh_vertices;
 

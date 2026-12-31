@@ -32,8 +32,8 @@ use oblikovati_foundation::UnitsOfMeasure;
 pub(super) const CHAIN_SELECT: &str = "Chain Select";
 /// The largest corner between two edges of a chain.
 const CHAIN_DEGREES: f64 = 1.0; // tol:chain-angle
-const UNPICK: &str = "unpick";
-const NEXT: &str = "next";
+pub(super) const UNPICK: &str = "unpick";
+pub(super) const NEXT: &str = "next";
 
 /// The controls of the panel after `picked` clicks.
 pub(super) fn angular_sections(
@@ -46,13 +46,17 @@ pub(super) fn angular_sections(
         spacing_field(options, ANGLE_STEP).control(options, units),
         shown(options, CHAIN_SELECT, CHAIN_SELECT),
     ];
-    let unpick = button(UNPICK, "Unpick", picked > 0);
-    let picks = vec![reset_button(), unpick, button(NEXT, "Next", true)];
     vec![
         section("check", "Check", check),
         section("display", "Display", display_controls(options, units)),
-        section("picks", "Selection", picks),
+        section("picks", "Selection", pick_buttons(picked)),
     ]
+}
+
+/// Reset, Unpick for the last one of the `picked` items, and Next for a new locator.
+pub(super) fn pick_buttons(picked: usize) -> Vec<PanelControlSpec> {
+    let unpick = button(UNPICK, "Unpick", picked > 0);
+    vec![reset_button(), unpick, button(NEXT, "Next", true)]
 }
 
 fn display_controls(options: &LocatorOptions, units: &UnitsOfMeasure) -> Vec<PanelControlSpec> {

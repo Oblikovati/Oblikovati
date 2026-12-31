@@ -4,6 +4,7 @@
 use super::{
     Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool,
     continuity::{PERSISTENCE, keep_limits},
+    list_field::PICK,
     tool_of_command,
 };
 use crate::document::PartDocument;
@@ -105,6 +106,7 @@ impl PartDocument {
         if tool_of_command(command).is_some_and(|tool| tool.kind.is_continuity()) {
             keep_limits(&mut options);
         }
+        options.choices.remove(PICK.id);
         Ok(options)
     }
 

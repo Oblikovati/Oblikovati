@@ -4,13 +4,13 @@
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
     angle_comb::AUTO_SCALE,
-    angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields},
+    angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
-    list_field::is_choice,
+    list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
     number_field::number_field,
     tool_of_command,
@@ -178,11 +178,21 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::AngularDeviation => angular_sections(options, units, picked),
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
         }
+    }
+
+    fn plane_section(&self, options: &LocatorOptions, picked: usize) -> PanelSection {
+        let mut controls = self.range_controls(options);
+        controls.insert(0, PICK.control(options));
+        // The buttons for the items have Reset too.
+        controls.pop();
+        controls.extend(pick_buttons(picked));
+        section("options", "Options", controls)
     }
 
     fn mode_label(&self) -> &'static str {

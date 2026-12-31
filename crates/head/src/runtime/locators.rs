@@ -170,7 +170,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         };
         let sight = ([ray.origin, ray.direction], spans.as_slice(), aperture);
-        let item = (tool.command.as_str(), tool.anchors.len());
+        let item = (
+            tool.command.as_str(),
+            tool.anchors.len(),
+            tool.options.as_slice(),
+        );
         let found = self.workspace.pick_locator_anchor(item, sight);
         tool.view = view;
         tool.anchors

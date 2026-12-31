@@ -4,6 +4,7 @@ use super::{
     tests::{DOWN, Model},
 };
 use crate::kernel::body_queries::hex_key;
+use oblikovati_command_core::PanelValue;
 use serde_json::{Value, json};
 use std::{fmt::Write, time::Instant};
 
@@ -145,4 +146,59 @@ fn time_with_200_000_triangles() {
             );
         }
     }
+}
+
+const TO_PLANE: &str = "Inspect.PlaneDeviation";
+
+/// The place is on a side of two triangles, and the full mesh is measured.
+#[test]
+fn a_mesh_has_an_exact_mean_to_a_plane() {
+    let mut model = Model::with("mesh", &mesh(10, |x, _| 0.1 + 0.02 * x));
+    let mesh = model.clicks(TO_PLANE, &[[5.0, 4.5]]).unwrap().remove(0);
+    assert!(mesh.starts_with("body:"), "{mesh}");
+    let both = [mesh, "origin/plane/xy".to_owned()];
+    model.doc.add_locator(TO_PLANE, &both, &[], DOWN).unwrap();
+    model.reopen();
+    let texts: Vec<_> = model.shown().labels.into_iter().map(|it| it.1).collect();
+    assert_eq!(texts, ["Min: 1 mm", "Mean: 2 mm", "Max: 3 mm"]);
+}
+
+/// The list Pick lets a user take the mesh or the curve that is above it.
+#[test]
+fn a_click_takes_only_the_chosen_type() {
+    let mut model = Model::with("mesh", &mesh(4, |_, _| 0.1));
+    let above = json!({ "shape": "line", "points": [[0.0, 3.0, 1.0], [10.0, 3.0, 1.0]] });
+    model.add("keypointCurve", &above);
+    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
+    let taken = |kind: &str| {
+        let pick = [("pick".to_owned(), PanelValue::Choice(kind.into()))];
+        let sight = (
+            [[4.0, 3.0, 10.0], DOWN],
+            [([0.0, 100.0], false)].as_slice(),
+            [0.05, 0.0],
+        );
+        let found = evaluated.pick_locator_anchor(&model.doc, (TO_PLANE, 0, &pick), sight);
+        let found = found.unwrap();
+        found.map(|it| it.split(':').next().unwrap_or_default().to_owned())
+    };
+    let kinds = ["All", "Curve", "Mesh", "Surface"].map(taken);
+    assert_eq!(
+        kinds,
+        [
+            Some("edge".into()),
+            Some("edge".into()),
+            Some("body".into()),
+            None
+        ]
+    );
+}
+
+/// The filter of the clicks is not a part of the measurement.
+#[test]
+fn a_locator_does_not_keep_the_filter() {
+    let mut model = Model::with("mesh", &mesh(2, |_, _| 0.1));
+    let pick = [("pick".to_owned(), PanelValue::Choice("Mesh".into()))];
+    let both = ["body:00", "origin/plane/xy"].map(String::from);
+    model.doc.add_locator(TO_PLANE, &both, &pick, DOWN).unwrap();
+    assert!(model.doc.extras.locators[0].options.choices.is_empty());
 }

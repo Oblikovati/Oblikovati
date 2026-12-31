@@ -2,20 +2,30 @@
 //! What a click gives to a tool that measures, and what the view shows of the locators (#4405).
 
 use super::{
-    Locator, LocatorAnchor, LocatorCache, LocatorKind, LocatorSlot, document::refused,
-    measurement::LocatorReading, tool_of_command,
+    Locator, LocatorAnchor, LocatorCache, LocatorKind, LocatorOptions, LocatorSlot,
+    document::refused,
+    list_field::{PICK, PICK_ALL},
+    measurement::LocatorReading,
+    tool_of_command,
 };
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
-    kernel::body_queries::locator_geometry::{edge_circle, edge_part_near, face_uv_near},
+    kernel::body_queries::{
+        collect_unique_shapes,
+        locator_geometry::{edge_circle, edge_part_near, face_uv_near},
+    },
     vec3::add,
 };
+use martensite_tkg3d::top_abs::ShapeEnum;
 use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
 
 /// The view line, its visible parts, and the pick radius, as in `EvaluatedPart::pick_item`.
 type SightArgs<'a> = ([[f64; 3]; 2], &'a [([f64; 2], bool)], [f64; 2]);
+
+/// The command, the index of the wanted item, and the changed fields of the panel.
+pub type LocatorItem<'a> = (&'a str, usize, &'a [(String, PanelValue)]);
 
 /// What the view draws of one locator, in centimeters.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -56,13 +66,13 @@ impl EvaluatedPart {
     /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
     /// let line = [[5.0, 5.0, 10.0], [0.0, 0.0, -1.0]];
     /// let sight = (line, [([0.0, 100.0], false)].as_slice(), [0.1, 0.0]);
-    /// let found = evaluated.pick_locator_anchor(&part, ("Inspect.MeasureRadius", 0), sight);
+    /// let found = evaluated.pick_locator_anchor(&part, ("Inspect.MeasureRadius", 0, &[]), sight);
     /// assert_eq!(found.unwrap(), None);
     /// ```
     pub fn pick_locator_anchor(
         &self,
         part: &PartDocument,
-        (command, index): (&str, usize),
+        (command, index, options): LocatorItem<'_>,
         sight: SightArgs<'_>,
     ) -> Result<Option<String>, DomainError> {
         let slot = tool_of_command(command).and_then(|tool| tool.slot(index));
@@ -70,13 +80,14 @@ impl EvaluatedPart {
             let subject = format!("item {index} of {command:?}");
             refused(subject, "an item that the tool needs")
         })?;
-        let anchor = self.slot_anchor(*slot, part, sight)?;
+        let options = LocatorOptions::shown(options, part.parameters().units());
+        let anchor = self.slot_anchor((*slot, PICK.chosen(&options)), part, sight)?;
         Ok(anchor.map(|anchor| anchor.to_string()))
     }
 
     fn slot_anchor(
         &self,
-        slot: LocatorSlot,
+        (slot, wants): (LocatorSlot, &str),
         part: &PartDocument,
         sight: SightArgs<'_>,
     ) -> Result<Option<LocatorAnchor>, DomainError> {
@@ -90,7 +101,7 @@ impl EvaluatedPart {
             LocatorSlot::Curve => self.curve_anchor(part, sight).map(whole),
             LocatorSlot::Surface => self.surface_anchor(part, sight.0, sight.1).map(whole),
             LocatorSlot::Mesh => self.mesh_at(part, sight),
-            LocatorSlot::PlaneOrObject => self.plane_or_object_anchor(part, sight),
+            LocatorSlot::PlaneOrObject => self.plane_or_object_anchor(part, sight, wants),
         }
     }
 
@@ -199,22 +210,62 @@ impl EvaluatedPart {
         Ok(found.map(LocatorAnchor::whole))
     }
 
-    /// A curve, then a work plane that no surface covers, then a surface.
+    /// A curve, a work plane that no surface covers, a mesh, or a surface: the first one that the
+    /// user `wants`. The sides of the triangles of a mesh are no curves.
     fn plane_or_object_anchor(
         &self,
         part: &PartDocument,
         sight: SightArgs<'_>,
+        wants: &str,
     ) -> Result<Option<LocatorAnchor>, DomainError> {
-        let (line, spans, aperture) = sight;
-        if let Some(curve) = self.curve_anchor(part, sight)? {
-            return Ok(Some(curve.whole()));
-        }
+        let takes = |kind: &str| [PICK_ALL, kind].contains(&wants);
+        let [mesh, curve] = self.mesh_or_curve(part, sight)?;
+        let plane = self.work_plane_anchor(part, sight)?;
+        let surface = match mesh {
+            Some(_) => None,
+            None => self.surface_anchor(part, sight.0, sight.1)?,
+        };
+        let kinds = ["Curve", "Plane", "Mesh", "Surface"];
+        let found = kinds.into_iter().zip([curve, plane, mesh, surface]);
+        let mut wanted = found.filter(|(kind, _)| takes(kind));
+        let first = wanted.find_map(|(_, anchor)| anchor);
+        Ok(first.map(LocatorAnchor::whole))
+    }
+
+    fn work_plane_anchor(
+        &self,
+        part: &PartDocument,
+        (line, spans, aperture): SightArgs<'_>,
+    ) -> Result<Option<LocatorAnchor>, DomainError> {
         let plane = self.pick_item(part, SelectorKind::WorkPlane, line, spans, aperture)?;
-        if let Some(plane) = plane.filter(|item| item.contains('/')) {
-            return Ok(Some(LocatorAnchor::Work(plane)));
-        }
-        let surface = self.surface_anchor(part, line, spans)?;
-        Ok(surface.map(LocatorAnchor::whole))
+        let plane = plane.filter(|item| item.contains('/'));
+        Ok(plane.map(LocatorAnchor::Work))
+    }
+
+    /// The mesh below the cursor, and the curve at the cursor that is not a side of its triangles.
+    fn mesh_or_curve(
+        &self,
+        part: &PartDocument,
+        sight: SightArgs<'_>,
+    ) -> Result<[Option<LocatorAnchor>; 2], DomainError> {
+        let below = self.pick_surface(part, sight.0, sight.1)?;
+        let mesh = below.and_then(|pick| self.mesh_anchor(&pick.face_key).ok());
+        let curve = self.curve_anchor(part, sight)?;
+        let is_own = |curve: &LocatorAnchor| match &mesh {
+            Some(mesh) => self.is_side_of(curve, mesh).unwrap_or(false),
+            None => false,
+        };
+        let curve = curve.filter(|curve| !is_own(curve));
+        Ok([mesh, curve])
+    }
+
+    fn is_side_of(&self, curve: &LocatorAnchor, mesh: &LocatorAnchor) -> Result<bool, String> {
+        let (LocatorAnchor::OnEdge(edge, _), LocatorAnchor::Body(mesh)) = (curve, mesh) else {
+            return Ok(false);
+        };
+        let (edge, mesh) = (self.locator_edge(edge)?, self.locator_body(mesh)?);
+        let sides = collect_unique_shapes(&mesh, ShapeEnum::Edge, ShapeEnum::Shape)?;
+        Ok(sides.iter().any(|side| side.is_same(&edge)))
     }
 
     /// The value of each locator of `part` on the geometry that it has now. A measurement stays until

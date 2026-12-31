@@ -3,7 +3,13 @@
 //!
 //! The changes go on the kept options, because the panel shows some of them with fewer digits.
 
-use super::{Locator, document::refused, pick::ShownLocator};
+use super::{
+    Locator,
+    angular::{NEXT, UNPICK},
+    document::refused,
+    list_field::PICK,
+    pick::ShownLocator,
+};
 use crate::{document::PartDocument, eval::EvaluatedPart};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DomainError;
@@ -44,10 +50,13 @@ impl PartDocument {
         let locator = self.locator(id).ok()?;
         let units = self.parameters().units();
         let options = locator.options.clone().with_correct(changes, units);
-        locator
-            .kind
-            .tool()
-            .panel_spec(&options, units, locator.anchors.len())
+        let tool = locator.kind.tool();
+        let mut panel = tool.panel_spec(&options, units, locator.anchors.len())?;
+        // The items of a locator do not change here.
+        for field in [PICK.id, UNPICK, NEXT] {
+            panel.set_enabled(field, false);
+        }
+        Some(panel)
     }
 
     /// Keep the changed options of a locator. Its name, its items, and its moved labels stay.

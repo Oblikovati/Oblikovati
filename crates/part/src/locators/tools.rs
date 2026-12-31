@@ -155,7 +155,7 @@ const TOOLS: [LocatorTool; 18] = [
         slots: &[
             (
                 LocatorSlot::PlaneOrObject,
-                "Select a plane OR select a curve or surface",
+                "Select a plane OR select a curve, surface, or mesh",
             ),
             (
                 LocatorSlot::PlaneOrObject,
