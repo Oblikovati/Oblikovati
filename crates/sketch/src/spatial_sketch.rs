@@ -449,8 +449,6 @@ pub(crate) use dimension::format_rounded_mm;
 #[cfg(test)]
 pub(crate) use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
 #[cfg(test)]
-pub(crate) use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
-#[cfg(test)]
 pub(crate) use split::{
     SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split_with_planes,
     segment_plane_intersection_3d,
