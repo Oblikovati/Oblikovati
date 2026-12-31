@@ -216,6 +216,85 @@ fn the_swap_button_exchanges_the_two_distances() {
     assert!(!values.contains_key("swap"));
 }
 
+/// The removed volume of rounds with these radii in cm, on edges with a length of 2 cm.
+fn rounds(radii: [f64; 2]) -> f64 {
+    let squares: f64 = radii.iter().map(|radius| radius * radius).sum();
+    2.0 * (1.0 - std::f64::consts::FRAC_PI_4) * squares
+}
+
+#[test]
+fn a_fillet_with_one_edge_set_has_no_list() {
+    let mut tool = tool(Kind::Fillet);
+    let has_list = |tool: &dyn InteractiveTool| control_ids(tool).contains(&"sets".to_owned());
+    assert!(!has_list(&*tool));
+    accept(&mut *tool, "sets/add", ON);
+    assert!(has_list(&*tool));
+}
+
+fn fillet_of_two_sets(part: &mut Fixture) {
+    let [first, second] = [[1.0, 0.0, 1.0], [2.0, 1.0, 1.0]].map(|at| part.edge(at));
+    let mut tool = tool(Kind::Fillet);
+    accept(&mut *tool, "edges", selected([&format!("edge:{first}")]));
+    accept(&mut *tool, "radius", typed("1 mm"));
+    accept(&mut *tool, "sets/add", ON);
+    accept(&mut *tool, "edges", selected([&format!("edge:{second}")]));
+    accept(&mut *tool, "radius", typed("3 mm"));
+    committed(part, Kind::Fillet, &*tool);
+}
+
+#[test]
+fn each_edge_set_of_a_fillet_has_a_radius_in_the_panel() {
+    let mut part = box_part();
+    fillet_of_two_sets(&mut part);
+    part.assert_volume(2.0 - rounds([0.1, 0.3]));
+    assert_eq!(part.shown("radius"), typed("1 mm"));
+    let PanelValue::Text(sets) = part.shown("sets") else {
+        panic!("the panel has the edge sets");
+    };
+    assert!(sets.contains("1 mm") && sets.contains("3 mm"), "{sets}");
+    // The fields show the first set, thus only its radius changes.
+    let id = last_id(&part);
+    let edited = [("radius".to_owned(), typed("2 mm"))].into();
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    let changed = super::PartFeatureSlice::edit_from_panel(doc, eval, id, &edited);
+    assert_eq!(changed, Ok(true));
+    part.assert_volume(2.0 - rounds([0.2, 0.3]));
+}
+
+#[test]
+fn an_edge_set_needs_edges_and_the_constant_type() {
+    let mut part = box_part();
+    let mut tool = tool(Kind::Fillet);
+    accept(&mut *tool, "edges", selected([&long_edge(&mut part)]));
+    accept(&mut *tool, "sets/add", ON);
+    let mut values: Vec<_> = tool.commit_values().into_iter().collect();
+    values.push(("type".into(), chosen("Variable")));
+    let refused = |part: &mut Fixture, values: &[(String, PanelValue)], reason: &str| {
+        let values: Vec<_> = values
+            .iter()
+            .map(|(id, v)| (id.as_str(), v.clone()))
+            .collect();
+        part.assert_panel_refused(Kind::Fillet, &values, reason);
+    };
+    refused(&mut part, &values, "Constant for more than one edge set");
+    values.pop();
+    refused(&mut part, &values, "edges");
+}
+
+/// The API reads and changes the radius of each set.
+#[test]
+fn the_scalars_of_a_fillet_have_each_edge_set() {
+    let mut part = box_part();
+    fillet_of_two_sets(&mut part);
+    let second = json!({ "scalars": [{ "index": 1, "value": "0.2" }] });
+    let detail = part.edit_last(second).unwrap();
+    assert_eq!(detail["scalars"][1]["label"], "Radius 2", "{detail}");
+    assert_eq!(detail["scalars"][1]["value"], 0.2, "{detail}");
+    part.assert_volume(2.0 - rounds([0.1, 0.2]));
+    let absent = json!({ "scalars": [{ "index": 2, "value": "0.2" }] });
+    assert!(part.edit_last(absent).is_err());
+}
+
 #[test]
 fn the_moves_of_a_body_occur_in_sequence() {
     let mut part = box_part();

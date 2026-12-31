@@ -22,6 +22,7 @@ pub(super) const MOVES: StepSpec = StepSpec {
     titles: ["Move", "Value"],
     summary: step_summary,
     is_optional: false,
+    lists_one: true,
 };
 
 fn step_summary(values: &InitialPanelValues) -> [String; 2] {
