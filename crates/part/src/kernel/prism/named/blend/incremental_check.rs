@@ -10,11 +10,10 @@ use martensite_tkbrep::{
 };
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::gp::Point3;
 use martensite_tktopalgo::{brep_builder_api::BRepBuilderAPICopy, brep_check::BRepCheckAnalyzer};
 use std::sync::Arc;
 
-/// Cached per-face analytic volume contribution relative to the world XY plane (z = 0).
+/// Cached per-face analytic volume contribution relative to the plane of its [`FaceVolumeCache`].
 #[derive(Clone)]
 pub(in crate::kernel::prism::named) struct FaceVolumeEntry {
     pub(crate) shape: Shape,
@@ -22,10 +21,22 @@ pub(in crate::kernel::prism::named) struct FaceVolumeEntry {
     pub(crate) props: GProps,
 }
 
+impl FaceVolumeEntry {
+    fn new(face: &Shape, props: GProps) -> Self {
+        Self {
+            shape: face.clone(),
+            orientation: face.orientation(),
+            props,
+        }
+    }
+}
+
 /// Reusable per-face volume cache attached to a validated solid topology.
 #[derive(Clone, Default)]
 pub(in crate::kernel::prism::named) struct FaceVolumeCache {
     entries: Vec<FaceVolumeEntry>,
+    /// The height of the plane of all the entries.
+    height: Option<f64>,
 }
 
 impl std::fmt::Debug for FaceVolumeCache {
@@ -56,7 +67,10 @@ impl FaceVolumeCache {
                 });
             }
         }
-        Self { entries }
+        Self {
+            entries,
+            height: self.height,
+        }
     }
 }
 
@@ -303,25 +317,33 @@ struct IncrementalVolumeContext<'a> {
 }
 
 /// Compute exact analytic volume & centroid incrementally by reusing cached per-face
-/// world-XY-plane Gauss-Kronrod integrals for faces unchanged from `target`.
+/// Gauss-Kronrod integrals for faces unchanged from `target`.
 pub(crate) fn incremental_analytic_properties(
     result: &Shape,
     remapped_cache: Option<&FaceVolumeCache>,
     context: &str,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
-    let (cached_map, cached_entries) = build_cached_face_map(remapped_cache);
-    let mut result_faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut result_faces)
-        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
+    let previous = remapped_cache.and_then(|cache| cache.height);
+    let reference = FaceVolumeReference::outside(result, previous, context)?;
+    let usable = remapped_cache.filter(|cache| cache.height == Some(reference.height()));
+    let (cached_map, cached_entries) = build_cached_face_map(usable);
+    let result_faces = faces_of(result, context)?;
     let ctx = IncrementalVolumeContext {
         result,
         result_faces: &result_faces,
         cached_map: &cached_map,
         cached_entries,
-        reference: FaceVolumeReference::outside(result, context)?,
+        reference,
         context,
     };
     accumulate_incremental_faces(&ctx)
+}
+
+fn faces_of(result: &Shape, context: &str) -> Result<IndexedMapOfShape, String> {
+    let mut faces = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut faces)
+        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
+    Ok(faces)
 }
 
 fn build_cached_face_map(
@@ -340,7 +362,6 @@ fn build_cached_face_map(
 fn accumulate_incremental_faces(
     ctx: &IncrementalVolumeContext<'_>,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
-    let mut total = GProps::with_location(Point3::new(0.0, 0.0, 0.0));
     let mut entries = Vec::with_capacity(ctx.result_faces.extent());
     for index in 1..=ctx.result_faces.extent() {
         let face = ctx
@@ -350,28 +371,12 @@ fn accumulate_incremental_faces(
         let Some(props) = resolve_face_volume_props(face, ctx) else {
             return fallback_full_properties(ctx.result, ctx.context);
         };
-        record_face_volume(&mut total, &mut entries, face, props, ctx.context)?;
+        entries.push(FaceVolumeEntry::new(face, props));
     }
+    let total = ctx.reference.sum(entries.iter().map(|it| &it.props));
     let props = crate::kernel::analytic_body::geometry_integrals(&total, ctx.context)?;
-    Ok((props, Arc::new(FaceVolumeCache { entries })))
-}
-
-fn record_face_volume(
-    total: &mut GProps,
-    next_entries: &mut Vec<FaceVolumeEntry>,
-    face: &Shape,
-    props: GProps,
-    context: &str,
-) -> Result<(), String> {
-    total
-        .add(&props, 1.0)
-        .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
-    next_entries.push(FaceVolumeEntry {
-        shape: face.clone(),
-        orientation: face.orientation(),
-        props,
-    });
-    Ok(())
+    let height = Some(ctx.reference.height());
+    Ok((props, Arc::new(FaceVolumeCache { entries, height })))
 }
 
 fn fallback_full_properties(
