@@ -93,6 +93,27 @@ fn an_align_moves_the_second_surface_to_the_first() {
     assert_eq!(*options, Some(expected));
 }
 
+/// The measured continuity is not the requested one: it comes from the result (#4405).
+#[test]
+fn the_edit_panel_shows_the_continuity_that_an_align_reached() {
+    for requested in ["G0", "G3"] {
+        let mut part = fixture();
+        let dome = add_dome(&mut part, 1.0);
+        let moved = part.add_surface(6.5, 0.5);
+        let values = [
+            ("surfaces", selected([&format!("body:{}", dome.0), &moved])),
+            ("continuity", chosen(requested)),
+        ];
+        part.panel(Kind::AlignSurface, &values);
+        let shown = |field| match part.shown(field) {
+            PanelValue::Text(text) => text,
+            other => panic!("expected a text in {field}, got {other:?}"),
+        };
+        assert_eq!(shown(achieved::REACHED), requested);
+        assert!(shown(achieved::RATE).ends_with("% difference"));
+    }
+}
+
 #[test]
 fn a_rebuild_uses_the_degrees_and_the_spans() {
     let mut part = fixture();

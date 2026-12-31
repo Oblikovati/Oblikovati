@@ -9,19 +9,18 @@ use crate::{
     input_actions::{KEYSYM_CONTROL_L, KEYSYM_SHIFT_L},
     steps::{
         advanced_surfacing::{
-            assertions::{
-                assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
-            },
+            assertions::{assert_active_tool_running, assert_feature_healthy},
             audit::{
                 collections::add_flat_patch,
                 drawn_panels::{click_place, look_down_at},
-                notes::{recall, remember},
+                notes::{recall, remember, start_not_made},
             },
             domain_checks::{assert_feature_scalar_cm, create_keypoint_line, edit_feature_scalar},
-            eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
-            geometry_probe::{Point3, edge_key, face_key},
-            nav_pick::view_pick::{assert_reported, box_around},
+            eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+            geometry_probe::{Point3, edge_key, edge_samples, face_key},
+            nav_pick::view_pick::{assert_reported, box_around, drag_places},
             shared::{add_named_feature, click_ui_widget, list_model_features},
+            surfaces_ext::surface_results::{SIDE_CURVES, create_surface_from_boundaries},
             tool_windows::{choose_in_tool, enter, open_tool},
         },
         expect,
@@ -34,6 +33,7 @@ use serde_json::json;
 /// The theme of a new profile.
 const FACTORY_THEME: &str = "Dark";
 const SELECTION_OPTIONS: &str = "Selection Options";
+const DEPENDENT: &str = "DependentSurface";
 const PICKABLE: &str = "PickableSurface";
 /// Middle in cm of the hole in the trimmed surface.
 const IN_HOLE: Point3 = [5.0, 5.0, 0.0];
@@ -153,17 +153,28 @@ fn then_dependents_update_only_on_release(world: &mut BddWorld) {
 
 #[given("During Transform is On Release")]
 fn given_during_transform_on_release(world: &mut BddWorld) {
-    ensure_surface_patch(world, "DependentSurface");
+    create_surface_from_boundaries(world, DEPENDENT);
+    choose_in_tool(
+        world,
+        "Performance Options",
+        "During Transform",
+        "On Release",
+    );
 }
 
 #[when("I drag an input curve")]
 fn when_drag_input_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
+    let [start, .., end] = &edge_samples(world, SIDE_CURVES[0], 0, 3)[..] else {
+        panic!("expected three places on {:?}", SIDE_CURVES[0]);
+    };
+    let middle: Point3 = std::array::from_fn(|axis| (start[axis] + end[axis]) / 2.0);
+    look_down_at(world, middle);
+    drag_places(world, middle, [middle[0], middle[1] - 1.0, middle[2]]);
 }
 
 #[then("the dependent surface is drawn dashed until I release")]
-fn then_dependent_surface_dashed_until_release(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+fn then_dependent_surface_dashed_until_release(_world: &mut BddWorld) {
+    start_not_made("read the dashes of a surface while the button is down");
 }
 
 #[given("default selection options")]

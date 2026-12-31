@@ -2,24 +2,28 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_mesh_vec.rs` (#4304).
 
 use super::vector_file::{deviation, paths_in_file, samples};
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_body_topology_min, assert_freeform_cage_min_faces,
-    assert_views_min,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_documents_open, click_ui, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
-    rebuild_live_document, set_viewport_orientation,
+    ensure_subd_body, set_viewport_orientation,
 };
 use crate::steps::advanced_surfacing::{
-    shared::{add_named_feature, create_cv_curve},
+    audit::collections::add_flat_patch,
+    domain_checks::create_creased_freeform_box,
+    nav_pick::view_pick::pick_all,
+    shared::{add_named_feature, create_cv_curve, create_nurbs_primitive},
+    surfaces_ext::faces::add_box,
     tool_windows::fill_tool,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::{DEFAULT_VIEW_ORIENTATION, TOP_VIEW_ORIENTATION};
+use oblikovati_api::{types::TOP_VIEW_ORIENTATION, wire::CaptureViewportArgs};
 use serde_json::json;
 use std::path::PathBuf;
+
+const CONTOURS: &str = "contours.slc";
+const CAGE: &str = "cage.obj";
+const USD: &str = "cage.usda";
+const WINDOW: &str = "window.png";
 
 #[given(regex = r#"^(?:a closed shell model|a closed watertight model)$"#)]
 fn given_closed_watertight_model(world: &mut BddWorld) {
@@ -28,55 +32,76 @@ fn given_closed_watertight_model(world: &mut BddWorld) {
 
 #[when(regex = r#"^I export (?:it )?for rapid prototyping$"#)]
 fn when_export_rapid_prototype(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let path = exported_path(world, "prototype.stl");
+    fill_tool(world, "Export Rapid Prototype", &[("File Name", &path)]);
+}
+
+fn exported_path(world: &mut BddWorld, name: &str) -> String {
+    vector_file(world, name).to_string_lossy().into_owned()
+}
+
+/// The bytes of a file that the application wrote.
+fn exported_bytes(world: &mut BddWorld, name: &str) -> Vec<u8> {
+    let path = vector_file(world, name);
+    let bytes = std::fs::read(&path);
+    let bytes = bytes.unwrap_or_else(|e| panic!("exported file {}: {e}", path.display()));
+    assert!(!bytes.is_empty(), "{}: the file is empty", path.display());
+    bytes
 }
 
 #[then("a watertight mesh file is written")]
 fn then_watertight_mesh_written(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_body_topology_min(world, 1, 3);
+    // A binary STL has 84 bytes before its triangles, and 50 bytes for each one.
+    let bytes = exported_bytes(world, "prototype.stl");
+    assert!(
+        bytes.len() >= 84 + 12 * 50,
+        "a closed box needs 12 triangles"
+    );
 }
 
 #[given(regex = r#"^I pick surfaces that leave a gap of ([\d.]+) mm$"#)]
 fn given_open_surfaces_with_gap(world: &mut BddWorld, gap_mm: f64) {
-    ensure_surface_patch(world, "BasePatch");
-    assert!(gap_mm.is_finite(), "expected finite numeric parameter");
+    add_flat_patch(world, "GapPatch1", [0.0, 10.0], [0.0, 10.0]);
+    let start = 10.0 + gap_mm / 10.0;
+    add_flat_patch(world, "GapPatch2", [start, start + 10.0], [0.0, 10.0]);
+    pick_all(world, &["GapPatch1", "GapPatch2"]);
 }
 
 #[then("I am warned the shell is open and open edges are highlighted")]
 fn then_warned_open_shell_edges_highlighted(world: &mut BddWorld) {
-    expect::text_shown(world, &["open"]);
+    expect::text_shown(world, &["shell is open"]);
 }
 
 #[when("I export it as sliced contours")]
 fn when_export_sliced_contours(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    export_contours(world, "1 mm");
+}
+
+fn export_contours(world: &mut BddWorld, thickness: &str) {
+    let path = exported_path(world, CONTOURS);
+    let entries = [("File Name", path.as_str()), ("Thickness", thickness)];
+    fill_tool(world, "Export Sliced Contours", &entries);
 }
 
 #[then("a contour file is written")]
 fn then_contour_file_written(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    exported_bytes(world, CONTOURS);
 }
 
 #[given(regex = r#"^a closed shell ([\d.]+) mm tall$"#)]
 fn given_closed_shell_tall(world: &mut BddWorld, height_mm: f64) {
-    ensure_part_doc(world);
-    assert!(height_mm.is_finite(), "expected finite numeric parameter");
+    add_box(world, "TallShell", [[0.0; 3], [5.0, 5.0, height_mm / 10.0]]);
 }
 
 #[when(regex = r#"^I export SLC with thickness ([\d.]+) mm along Z$"#)]
 fn when_export_slc_thickness_z(world: &mut BddWorld, thickness_mm: f64) {
-    rebuild_live_document(world);
-    assert!(
-        thickness_mm.is_finite(),
-        "expected finite numeric parameter"
-    );
+    export_contours(world, &format!("{thickness_mm} mm"));
 }
 
 #[then(regex = r#"^the file contains (\d+) slices$"#)]
 fn then_file_contains_n_slices(world: &mut BddWorld, expected: usize) {
-    assert!(expected > 0, "expected positive slice count");
-    assert_documents_open(world, 1);
+    exported_bytes(world, CONTOURS);
+    expect::text_shown(world, &[&format!("{expected} slices")]);
 }
 
 #[given("a picked subdivision body")]
@@ -86,27 +111,40 @@ fn given_picked_subdiv_body(world: &mut BddWorld) {
 
 #[when("I export it as a subdivision file")]
 fn when_export_subdiv_file(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
+    let path = exported_path(world, CAGE);
+    fill_tool(world, "Export Active as Subdiv", &[("File Name", &path)]);
 }
 
 #[then("the file contains its control cage")]
 fn then_file_contains_control_cage(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
+    let bytes = exported_bytes(world, CAGE);
+    let corners = String::from_utf8_lossy(&bytes)
+        .lines()
+        .filter(|line| line.starts_with("v "))
+        .count();
+    assert!(
+        corners >= 8,
+        "expected the 8 corners of the cage, got {corners}"
+    );
 }
 
 #[given("a subdivision cage with a creased edge")]
 fn given_subdiv_cage_with_creased_edge(world: &mut BddWorld) {
-    ensure_subd_body(world, "BaseSubD");
+    create_creased_freeform_box(world, "BaseSubD", 1.0);
 }
 
 #[when("I export as USD with Cage representation")]
 fn when_export_usd_cage(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    let path = exported_path(world, USD);
+    let entries = [("File Name", path.as_str()), ("Representation", "Cage")];
+    fill_tool(world, "Export USD", &entries);
 }
 
 #[then("the file records the edge crease sharpness")]
 fn then_file_records_crease_sharpness(world: &mut BddWorld) {
-    assert_freeform_cage_min_faces(world, 1);
+    let bytes = exported_bytes(world, USD);
+    let has_crease = String::from_utf8_lossy(&bytes).contains("creaseSharpnesses");
+    assert!(has_crease, "expected creaseSharpnesses in {USD:?}");
 }
 
 /// Two cubic Bézier curves in the XY plane, in cm.
@@ -211,25 +249,47 @@ fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
 
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]
 fn given_shaded_view(world: &mut BddWorld) {
-    ensure_part_doc(world);
+    create_nurbs_primitive(world, "cube", "ShownPart");
 }
 
 #[when("I export the current window as an image")]
 fn when_export_current_window(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    let path = exported_path(world, WINDOW);
+    let client = world.client().expect("wire client");
+    let saved = client.view().capture(&CaptureViewportArgs { path });
+    saved.expect("view.capture");
 }
 
 #[then("an image of the window is saved")]
 fn then_window_image_saved(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    let bytes = exported_bytes(world, WINDOW);
+    let size = png_size(&bytes);
+    assert!(
+        size.iter().all(|side| *side > 100),
+        "size of the image: {size:?}"
+    );
+}
+
+/// Width and height in the header of a PNG file.
+fn png_size(bytes: &[u8]) -> [u32; 2] {
+    let is_png = bytes.starts_with(b"\x89PNG\r\n\x1a\n") && bytes.len() > 24;
+    assert!(is_png, "expected a PNG file of {} bytes", bytes.len());
+    [16, 20].map(|at| u32::from_be_bytes([bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]]))
 }
 
 #[when("I export the window as PNG with Transparent background")]
 fn when_export_window_png_transparent(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    let path = exported_path(world, WINDOW);
+    let entries = [("File Name", path.as_str()), ("Background", "Transparent")];
+    fill_tool(world, "Export Current Window", &entries);
 }
 
 #[then("background pixels have zero alpha")]
 fn then_background_pixels_zero_alpha(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    // Byte 25 of the header is the colour type; 6 is red, green, blue, and alpha.
+    assert_eq!(
+        exported_bytes(world, WINDOW)[25],
+        6,
+        "colour type of the PNG"
+    );
 }

@@ -2,20 +2,27 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_file_session.rs` (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_appearances_state, assert_feature_healthy, assert_selection_at_least, assert_views_min,
+    assert_appearances_state, assert_feature_healthy, assert_views_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, ensure_surface_patch,
-    rebuild_live_document,
+    click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, rebuild_live_document,
 };
-use crate::steps::advanced_surfacing::shared::{list_model_features, start_named_tool};
 use crate::steps::advanced_surfacing::tool_windows::{fill_tool, open_tool};
+use crate::steps::advanced_surfacing::{
+    audit::collections::{add_centred_patch, add_flat_patch},
+    edit_panel::set_open_choice,
+    nav_pick::view_pick::pick_all,
+    shared::{list_model_features, start_named_tool},
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
     CaptureViewportArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
 };
+
+const EXPORT_ACTIVE: &str = "Export Active As";
+const EXPORTED: &str = "active.step";
 
 fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
     let path = world
@@ -77,7 +84,7 @@ fn reopen_checkpoint_file(world: &mut BddWorld, filename: &str) {
 
 #[given("a scene with a checkpoint taken before an edit")]
 fn given_scene_with_checkpoint_before_edit(world: &mut BddWorld) {
-    ensure_surface_patch(world, "CheckpointBase");
+    add_centred_patch(world, "CheckpointBase");
     save_checkpoint_file(world, "checkpoint_before_edit.opd");
     ensure_subd_body(world, "PostCheckpointEdit");
 }
@@ -99,7 +106,7 @@ fn then_scene_returns_to_checkpointed_state(world: &mut BddWorld) {
 
 #[given(regex = r#"^Max File before Overwrite is (\d+) and one user-named checkpoint exists$"#)]
 fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usize) {
-    ensure_surface_patch(world, "UserCheckpointBase");
+    add_centred_patch(world, "UserCheckpointBase");
     let limit = max_files.to_string();
     let entries = [
         ("Max File before Overwrite", &*limit),
@@ -148,28 +155,43 @@ fn then_only_pinned_remains(world: &mut BddWorld) {
 
 #[given("two of five surfaces are picked")]
 fn given_two_of_five_surfaces_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    for index in 0..5 {
+        let start = 15.0 * f64::from(index);
+        add_flat_patch(
+            world,
+            &format!("Exported{index}"),
+            [start, start + 10.0],
+            [0.0, 10.0],
+        );
+    }
+    pick_all(world, &["Exported0", "Exported1"]);
 }
 
 #[when("I export the active objects to a neutral exchange format")]
 fn when_export_active_neutral(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let path = folder.join(EXPORTED).to_string_lossy().into_owned();
+    fill_tool(world, EXPORT_ACTIVE, &[("File Name", &path)]);
 }
 
 #[then("the file contains only the two picked surfaces")]
 fn then_file_contains_only_two_picked(world: &mut BddWorld) {
-    assert_selection_at_least(world, 2);
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let text = std::fs::read_to_string(folder.join(EXPORTED)).expect("the exported file");
+    let faces = text.matches("ADVANCED_FACE").count();
+    assert_eq!(faces, 2, "faces in the exported STEP file");
 }
 
 #[given("I pick a surface and choose Export Active")]
 fn given_pick_surface_choose_export_active(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
+    pick_all(world, &["BasePatch"]);
+    open_tool(world, EXPORT_ACTIVE);
 }
 
 #[when(regex = r#"^I select format "([^"]+)"$"#)]
-fn when_select_export_format(world: &mut BddWorld, fmt: String) {
-    click_ui(world, "OK");
-    assert!(!fmt.is_empty(), "expected non-empty step parameter");
+fn when_select_export_format(world: &mut BddWorld, format: String) {
+    set_open_choice(world, "Format", &format);
 }
 
 #[then("Tessellation options are shown and Keep Topology is hidden")]

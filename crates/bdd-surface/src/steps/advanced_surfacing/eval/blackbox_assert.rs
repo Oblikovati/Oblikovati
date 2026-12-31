@@ -3,39 +3,13 @@
 //! delegating shared assertions to `shared.rs`.
 
 use crate::{steps::advanced_surfacing::shared, world::BddWorld};
-use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, SymmetryGetArgs};
+use oblikovati_api::wire::{FeatureInfo, ListViewsArgs};
 
 pub(crate) use crate::steps::live_checks::assert_camera_valid;
-
-/// Assert live symmetry state via `symmetry.get`.
-pub(crate) fn assert_live_symmetry(world: &BddWorld, expected_enabled: bool) {
-    let state = world
-        .client()
-        .expect("wire client")
-        .symmetry()
-        .get(&SymmetryGetArgs::default())
-        .expect("symmetry.get");
-    assert_eq!(state.enabled, expected_enabled);
-}
 
 /// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
 pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
     shared::assert_live_ui_text(world, needle);
-}
-
-/// Assert that live document list has at least `min_docs` open documents.
-pub(crate) fn assert_documents_open(world: &BddWorld, min_docs: usize) {
-    let docs = world
-        .client()
-        .expect("wire client")
-        .documents()
-        .list()
-        .expect("documents.list");
-    let count = docs.documents.unwrap_or_default().len();
-    assert!(
-        count >= min_docs,
-        "expected >= {min_docs} open documents, got {count}"
-    );
 }
 
 /// Assert that live `model.selection` succeeds and has at least `min_selected` items.

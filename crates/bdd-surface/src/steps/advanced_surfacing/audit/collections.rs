@@ -40,6 +40,14 @@ pub(crate) fn add_level_patch(
     add_named_feature(world, "networkSurface", args, name);
 }
 
+/// Add a flat surface of 12 cm by 12 cm with its middle at the origin.
+///
+/// # Example
+/// `add_centred_patch(world, "BasePatch");`
+pub(crate) fn add_centred_patch(world: &mut BddWorld, name: &str) {
+    add_flat_patch(world, name, [-6.0, 6.0], [-6.0, 6.0]);
+}
+
 fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
         .client()
