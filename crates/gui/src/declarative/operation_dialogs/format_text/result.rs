@@ -9,7 +9,8 @@ use imgui::{StyleColor, Ui};
 
 const FIELD_SHADE: [f32; 4] = [0.5, 0.5, 0.5, 0.35];
 
-pub(super) fn formatted(ui: &Ui, text: &GuiRichText) {
+/// Show the rows of `text`. A `row_pitch` of 2 gives each row the height of two rows.
+pub(super) fn formatted(ui: &Ui, text: &GuiRichText, row_pitch: f32) {
     let mut starts_line = true;
     for run in &text.runs {
         for (index, piece) in run.text.split('\n').enumerate() {
@@ -17,12 +18,20 @@ pub(super) fn formatted(ui: &Ui, text: &GuiRichText) {
             if piece.is_empty() {
                 continue;
             }
-            if !std::mem::take(&mut starts_line) {
-                ui.same_line_with_spacing(0., 0.);
+            match std::mem::take(&mut starts_line) {
+                true => lead_row(ui, row_pitch),
+                false => ui.same_line_with_spacing(0., 0.),
             }
             styled_piece(ui, piece, run);
         }
     }
+}
+
+/// The letters stand at the bottom of their row, thus the additional room is above them.
+fn lead_row(ui: &Ui, row_pitch: f32) {
+    let [x, y] = ui.cursor_pos();
+    let room = (row_pitch - 1.0) * ui.text_line_height_with_spacing();
+    ui.set_cursor_pos([x, y + room.max(0.0)]);
 }
 
 fn styled_piece(ui: &Ui, piece: &str, run: &GuiTextRun) {

@@ -2,8 +2,8 @@
 //! Presets, section inspection, size exclusion, viewport picking, and status bar steps for `assembly-simplify` (#4302).
 
 use super::{
-    bring_into_view, button_is_on, choose_in_list, click_button, field_shows, open_list,
-    open_section, rows_of_open_list,
+    bring_into_view, button_is_on, choose_in_list, click_button, field_shows, open_section,
+    rows_of_open_list,
 };
 use crate::{
     steps::{
@@ -203,11 +203,6 @@ fn max_diagonal_200(world: &mut BddWorld) {
 #[then("Max. Diagonal shows \"400 mm\"")]
 fn max_diagonal_400(world: &mut BddWorld) {
     field_shows(world, "Max. Diagonal", "400 mm");
-}
-
-#[when("the user opens the preset list")]
-fn user_opens_preset_list(world: &mut BddWorld) {
-    open_list(world, "Preset");
 }
 
 #[when("the user selects \"No Preset\"")]

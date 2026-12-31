@@ -45,7 +45,15 @@ fn a_tapered_profile_keeps_its_corners_inside() {
     let [low, high] = ends(&sketch, made[0]);
     assert_near(low, [0.3, 0.05]);
     assert_near(high, [0.3, 1.05]);
-    assert_eq!(sketch.constraints().len(), 4);
+    // Four parallel lines, and three lines with the distance of the first one.
+    let equal = |row: &&crate::sketch::SketchConstraint| {
+        matches!(
+            row.relation,
+            crate::sketch::PlanarConstraint::EqualOffset { .. }
+        )
+    };
+    assert_eq!(sketch.constraints().iter().filter(equal).count(), 3);
+    assert_eq!(sketch.constraints().len(), 7);
     assert_eq!(
         sketch.line(made[1]).unwrap().endpoints[1],
         sketch.line(made[0]).unwrap().endpoints[0]

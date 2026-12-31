@@ -187,14 +187,19 @@ impl FormatTextUi {
         closes.then_some(GuiTextEdit::Cancel)
     }
 
+    fn formatted_rows(&self, ui: &Ui, sketch: Option<&GuiSketchTextControls>) {
+        let size = [TEXT_SIZE[0], RESULT_HEIGHT];
+        let row_pitch = sketch.map_or(1.0, |sketch| sketch.row_pitch);
+        ui.child_window("##format-text-result")
+            .size(size)
+            .build(|| result::formatted(ui, &self.draft.shown, row_pitch));
+    }
+
     fn contents(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
         let ShownText { editor, sketch } = *shown;
         let mut edit = self.format_controls(ui, shown);
         edit = text_area(ui, &mut self.draft, TEXT_SIZE).or(edit);
-        let size = [TEXT_SIZE[0], RESULT_HEIGHT];
-        ui.child_window("##format-text-result")
-            .size(size)
-            .build(|| result::formatted(ui, &self.draft.shown));
+        self.formatted_rows(ui, sketch);
         ui.separator();
         edit = choices(ui, &editor.property).or(edit);
         let source = sketch.map_or("", |sketch| &sketch.inserted_source);
