@@ -12,7 +12,7 @@ fn kept() -> Runtime {
 }
 
 fn label_at(rt: &Runtime) -> [i32; 2] {
-    let lines = rt.build_frame_commands().gizmo_lines;
+    let lines = rt.build_frame_commands().backed_labels;
     lines.iter().find(|line| line.2 == "10 mm").unwrap().0[0]
 }
 
@@ -98,7 +98,7 @@ fn a_dragged_annotation_follows_the_pointer() {
     assert!(rt.try_route_locator_click(place));
     assert!(rt.commit_head_owned_contextual_panel(false));
     let note = |rt: &Runtime| {
-        let lines = rt.build_frame_commands().gizmo_lines;
+        let lines = rt.build_frame_commands().backed_labels;
         lines.iter().find(|line| line.2 == "Text").unwrap().0[0]
     };
     let from = note(&rt);

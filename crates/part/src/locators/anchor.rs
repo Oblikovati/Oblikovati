@@ -17,6 +17,8 @@ pub(crate) enum LocatorAnchor {
     OnFace(String, [f64; 2]),
     Edge(String),
     Face(String),
+    /// A full mesh.
+    Body(String),
     /// A work feature such as `point/6` or `origin/point/center`.
     Work(String),
 }
@@ -29,6 +31,7 @@ impl fmt::Display for LocatorAnchor {
             Self::OnFace(key, [u, v]) => write!(out, "face:{key}@{u},{v}"),
             Self::Edge(key) => write!(out, "edge:{key}"),
             Self::Face(key) => write!(out, "face:{key}"),
+            Self::Body(key) => write!(out, "body:{key}"),
             Self::Work(item) => out.write_str(item),
         }
     }
@@ -40,7 +43,9 @@ impl FromStr for LocatorAnchor {
     fn from_str(source: &str) -> Result<Self, DomainError> {
         read(source).ok_or_else(|| DomainError::Validation {
             subject: format!("locator anchor {source:?}"),
-            expected: "vertex:<key>, edge:<key>[@part], face:<key>[@u,v], or a work feature".into(),
+            expected:
+                "vertex:<key>, edge:<key>[@part], face:<key>[@u,v], body:<key>, or a work feature"
+                    .into(),
         })
     }
 }
@@ -80,6 +85,7 @@ fn read_geometry(kind: &str, key: String, place: Option<&str>) -> Option<Locator
         ("vertex", None) => Some(LocatorAnchor::Vertex(key)),
         ("edge", None) => Some(LocatorAnchor::Edge(key)),
         ("face", None) => Some(LocatorAnchor::Face(key)),
+        ("body", None) => Some(LocatorAnchor::Body(key)),
         ("edge", Some(part)) => Some(LocatorAnchor::OnEdge(key, read_part(part)?)),
         ("face", Some(parts)) => {
             let (u, v) = parts.split_once(',')?;
@@ -109,7 +115,7 @@ impl LocatorAnchor {
         match self {
             Self::Vertex(_) | Self::Work(_) => "Point Locator",
             Self::OnEdge(..) | Self::Edge(_) => "Point-on-Curve Locator",
-            Self::OnFace(..) | Self::Face(_) => "Point-on-Surface Locator",
+            Self::OnFace(..) | Self::Face(_) | Self::Body(_) => "Point-on-Surface Locator",
         }
     }
 }

@@ -157,6 +157,8 @@ pub enum GuiBrowserChoice {
         name: String,
     },
     DeleteLocator(u64),
+    /// Open the options of a locator.
+    EditLocator(u64),
     /// Show or hide the bodies of a collection.
     LayerVisible {
         id: String,
