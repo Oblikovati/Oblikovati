@@ -88,13 +88,13 @@ impl PlacedSketch {
 
 impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
-        if !self.shared.is_empty() {
-            return sharing::SHARING_RECIPE_VERSION;
-        }
-        self.sketches
-            .iter()
-            .filter_map(|s| s.drafting.version())
-            .max()
+        self.newest_version()
+            .or_else(|| {
+                self.sketches
+                    .iter()
+                    .filter_map(|s| s.drafting.version())
+                    .max()
+            })
             .or_else(|| self.high_collection_version())
             .or_else(|| self.low_collection_version())
             .unwrap_or_else(|| {
@@ -104,6 +104,13 @@ impl DocumentSketches {
                     .max()
                     .unwrap_or(1)
             })
+    }
+
+    fn newest_version(&self) -> Option<u32> {
+        if self.has_varied_helix() {
+            return Some(helix_rows::HELIX_ROWS_RECIPE_VERSION);
+        }
+        (!self.shared.is_empty()).then_some(sharing::SHARING_RECIPE_VERSION)
     }
 
     fn high_collection_version(&self) -> Option<u32> {

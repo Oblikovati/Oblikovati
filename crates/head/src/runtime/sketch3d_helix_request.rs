@@ -5,6 +5,7 @@ use super::{
     assembly_panels_helpers::{
         spec_choice, spec_qty_expr, spec_scalar_cm, spec_scalar_raw, spec_text, spec_toggle,
     },
+    sketch3d_helix_rows::{helix_end, helix_rows},
     sketch3d_panels_helpers::Sketch3DPicks,
 };
 use oblikovati_api::{types::SKETCH3_D_ENTITY_HELICAL, wire::AddSketch3DEntityArgs};
@@ -21,14 +22,14 @@ pub(super) fn build_helix_entity_args(
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DEntityArgs, String> {
     let (points, axis) = helix_placement(picks)?;
-    let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
-    let sizes = helix_sizes(spec)?;
+    let sizes = helix_rows(spec)?.map_or_else(|| helix_sizes(spec), Ok)?;
     Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
         points: Some(points),
         axis: Some(axis),
-        radius: format!("{} cm", diameter * 0.5),
+        start: helix_end(spec, "start"),
+        end: helix_end(spec, "end"),
         clockwise: spec_toggle(spec, "clockwise", false),
         ..sizes
     })
@@ -37,24 +38,29 @@ pub(super) fn build_helix_entity_args(
 /// The mode with its sizes. A disabled field is not in the request, because its value is not the
 /// size of the curve.
 fn helix_sizes(spec: &PropertyPanelSpec) -> Result<AddSketch3DEntityArgs, String> {
-    let mode = helix_mode(&spec_choice(spec, "mode", "Pitch and Revolution"))?;
-    let length = |id: &str| spec_qty_expr(spec, id, "10 mm");
+    let mode = chosen_mode(spec)?;
     let mut sizes = AddSketch3DEntityArgs {
         mode: mode.into(),
+        radius: helix_radius(spec)?,
         ..Default::default()
     };
     if mode != "revolutionHeight" {
-        sizes.pitch = length("pitch");
+        sizes.pitch = spec_qty_expr(spec, "pitch", "10 mm");
     }
     if matches!(mode, "pitchHeight" | "revolutionHeight") {
         positive_value("height", spec_scalar_cm(spec, "height")?)?;
-        sizes.height = length("height");
+        sizes.height = spec_qty_expr(spec, "height", "10 mm");
     }
     if mode != "pitchHeight" {
         sizes.revolutions = parse_helix_revolutions(spec)?;
     }
     sizes.taper = growth_per_turn(spec, &sizes)?;
     Ok(sizes)
+}
+
+fn helix_radius(spec: &PropertyPanelSpec) -> Result<String, String> {
+    let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
+    Ok(format!("{} cm", diameter * 0.5))
 }
 
 /// The panel has the angle of the cone; the request has the growth of the radius in one turn.
@@ -74,8 +80,9 @@ fn growth_per_turn(
     Ok(format!("{} cm", pitch * angle.tan()))
 }
 
-fn helix_mode(definition: &str) -> Result<&'static str, String> {
-    match definition {
+/// The mode of the request that Definition selects.
+pub(super) fn chosen_mode(spec: &PropertyPanelSpec) -> Result<&'static str, String> {
+    match spec_choice(spec, "mode", "Pitch and Revolution").as_str() {
         "Pitch and Revolution" => Ok("pitchRevolution"),
         "Pitch and Height" => Ok("pitchHeight"),
         "Revolution and Height" => Ok("revolutionHeight"),

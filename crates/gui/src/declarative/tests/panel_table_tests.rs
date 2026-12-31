@@ -76,3 +76,31 @@ fn a_reopened_panel_draws_its_tables_at_each_scroll_position() {
         }
     }
 }
+
+/// A typed cell went back to its earlier text, and the command did not get it (#4405).
+#[test]
+fn a_cell_keeps_its_new_text() {
+    let cell = PanelControlSpec::TextInput {
+        id: "row1_Pitch".into(),
+        label: "Pitch".into(),
+        value: "10 mm".into(),
+        required: false,
+    };
+    let mut spec = full_test_panel_spec();
+    spec.sections[0].controls = vec![PanelControlSpec::Table {
+        id: "rows".into(),
+        columns: vec!["Pitch".into()],
+        rows: vec![("row1".into(), vec![cell])],
+        row_actions: Vec::new(),
+    }];
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    let typed = panel.edit_field("row1_Pitch", PanelValue::Text("5 mm".into()));
+    assert!(typed.is_some());
+    let PanelControlSpec::Table { rows, .. } =
+        &panel.active_spec().unwrap().sections[0].controls[0]
+    else {
+        panic!("a table");
+    };
+    assert!(matches!(&rows[0].1[0], PanelControlSpec::TextInput { value, .. } if value == "5 mm"));
+}
