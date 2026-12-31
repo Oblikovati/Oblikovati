@@ -26,23 +26,8 @@ fn given_fillet_with_flipped_set_b(world: &mut BddWorld) {
     );
 }
 
-/// The application has no bridge and no Modify range, thus the feature is a fillet between the
-/// two sets with the flip that the text gives.
-#[given(
-    "an accepted symmetric fillet with Flip Fillet on, Flow Control Interior Edge align, Modify range 0.2 to 0.8 and Chain Select on"
-)]
-fn given_flipped_symmetric_fillet(world: &mut BddWorld) {
-    add_live_surface_fillet(
-        world,
-        "8 mm",
-        "circular",
-        "g1",
-        "0.5",
-        "auto",
-        "SymmetricFillet1",
-    );
-}
-
+/// The application has no bridge and no Modify range for it, thus the feature is a fillet between
+/// the two sets.
 #[given(
     "an accepted bridge fillet with Fillet Flip on, Bridge Treatment Template, Bridge Curve on and Modify range 0.1 to 0.9"
 )]

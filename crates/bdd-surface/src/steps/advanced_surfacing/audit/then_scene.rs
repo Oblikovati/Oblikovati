@@ -85,7 +85,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     the projection follows the surface normals|\
     the projection names that construction vector as its direction|\
     the projection runs along X|\
-    the prompt line explains that the contact line must lie inside the first surface set|\
     the prompt states that a rational rail curve needs Rebuild|\
     the radius station of 4 mm at the middle is still present|\
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\

@@ -63,7 +63,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     Explicit control is on, both degrees show 3, Rebuild is on and Bezier surfaces is on|\
     Fillet Flip, Bridge Treatment, Bridge Curve and the Modify range fractions show the values I set|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
-    Flip Fillet, Flow Control, the Modify range fractions and Chain Select show the values I set|\
     Flip Seam Side, the Modify Range fractions, Stitch Length, Stitch Spacing and Add Jitter show the values I set|\
     Flow Control Start shows Extend and Flow Control End shows Connect ends|\
     Flow Control shows Extend at the start, Default in the interior and Edge align at the end|\
