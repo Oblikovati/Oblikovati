@@ -68,14 +68,21 @@ static NSString *copy_ax_name(AXUIElementRef el, NSString *role) {
     return name;
 }
 
+// AccessKit gives a tab the subrole AXTabButton and puts its state in the value (#4430).
 static BOOL copy_ax_checked(AXUIElementRef el, NSString *role) {
-    if ([role isEqualToString:@"AXCheckBox"] || [role isEqualToString:@"AXRadioButton"]) {
+    if ([role isEqualToString:@"AXCheckBox"] || [role isEqualToString:@"AXRadioButton"] ||
+        [role isEqualToString:@"AXTabButton"]) {
         id val = copy_ax_attr(el, kAXValueAttribute);
         if ([val isKindOfClass:[NSNumber class]] && [val integerValue] == 1) return YES;
         if ([val isKindOfClass:[NSString class]] && [(NSString *)val isEqualToString:@"1"]) return YES;
     }
     id sel = copy_ax_attr(el, kAXSelectedAttribute);
     return [sel respondsToSelector:@selector(boolValue)] ? [sel boolValue] : NO;
+}
+
+static BOOL copy_ax_focused(AXUIElementRef el) {
+    id focused = copy_ax_attr(el, kAXFocusedAttribute);
+    return [focused respondsToSelector:@selector(boolValue)] ? [focused boolValue] : NO;
 }
 
 static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
@@ -90,6 +97,7 @@ static void walk_ax(AXUIElementRef el, int depth, NSMutableArray *out) {
         @"bounds": copy_ax_bounds(el),
         @"enabled": @(enabled),
         @"checked": @(copy_ax_checked(el, role)),
+        @"focused": @(copy_ax_focused(el)),
         @"value": copy_ax_string(el, kAXValueAttribute) ?: @""
     }];
     id kids = copy_ax_attr(el, kAXChildrenAttribute);

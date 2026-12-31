@@ -17,6 +17,7 @@ mod features;
 mod ipart_author;
 mod ipart_factory;
 mod kernel;
+mod locators;
 mod model_state;
 mod origin_visibility;
 mod point_cloud;

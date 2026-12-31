@@ -194,7 +194,8 @@ fn encode_extras(
     let part_pkg = part_pkg
         .with_body_visibility(&shown)?
         .with_freeform_cages(&extras.freeform_cages)?
-        .with_collections(&extras.collections)?;
+        .with_collections(&extras.collections)?
+        .with_locators(&extras.locators)?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
 }
@@ -291,6 +292,7 @@ fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), 
     extras.surface_visibility = visibility.surfaces;
     extras.freeform_cages = pkg.restore_freeform_cages()?;
     extras.collections = pkg.restore_collections()?;
+    extras.locators = pkg.restore_locators()?;
     extras.next_collection_id = sections::collections::next_collection_id_from(&extras.collections);
     extras.sketch_settings = SketchCodec::restore_sketch_settings(&pkg.raw)?;
     Ok(())

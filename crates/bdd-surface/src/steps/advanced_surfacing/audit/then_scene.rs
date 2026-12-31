@@ -6,12 +6,6 @@ use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     the local-axis angles of the surface read \"10 20 30\"|\
-    the locator displays 10 mm at the middle of the arc|\
-    the locator displays 20 mm at the middle of the arc|\
-    the locator displays 20 mm on the same circle|\
-    the locator displays 5 mm and marks the same foot point|\
-    the locator displays 50 mm|\
-    the locator displays 90 degrees|\
     the locator has Check Radius 25, Samples 30 and Show Min Gap off|\
     the locator is listed as \"wheelbase\"|\
     the locator is present at the joint with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
@@ -35,9 +29,6 @@ fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     the locator shows the same deviation at the middle of the curve|\
     the locator still checks curvature continuity at 5 checkpoints per span|\
     the locator still reports the deviation projected onto the plane of the top view|\
-    the locator still reports the projected angle with its prefix|\
-    the locator still reports the projected length|\
-    the locator still reports the projected length with its prefix|\
     the maximum label is at the dragged position and the minimum label is at its default position|\
     the maximum label moves and the minimum label stays where it was|\
     the measurement is not drawn|\

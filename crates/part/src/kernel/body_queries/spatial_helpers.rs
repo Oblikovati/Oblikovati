@@ -135,16 +135,31 @@ pub(super) fn closest_point_on_shape(
     probe: &Shape,
     target: &Shape,
 ) -> Result<Option<(f64, [f64; 3])>, String> {
+    let nearest = nearest_places(probe, target)?;
+    Ok(nearest.map(|(distance, places)| (distance, places[0])))
+}
+
+/// A distance in cm and the places that have it.
+type NearestPlaces = (f64, Vec<[f64; 3]>);
+
+/// The least distance between two shapes in cm, and each place of `target` that has it. All
+/// measurements of a distance use this function (#4405).
+pub(super) fn nearest_places(
+    probe: &Shape,
+    target: &Shape,
+) -> Result<Option<NearestPlaces>, String> {
     let extrema = BRepExtremaDistShapeShape::with_shapes(probe, target, Default::default())
         .map_err(|cause| cause.to_string())?;
     if !extrema.is_done() || extrema.nb_solution() < 1 {
         return Ok(None);
     }
-    let dist = extrema.value().map_err(|cause| cause.to_string())?;
-    let pt = extrema
-        .point_on_shape2(1)
-        .map_err(|cause| cause.to_string())?;
-    Ok(Some((dist, [pt.x(), pt.y(), pt.z()])))
+    let distance = extrema.value().map_err(|cause| cause.to_string())?;
+    let places = (1..=extrema.nb_solution()).map(|index| {
+        let place = extrema.point_on_shape2(index);
+        let place = place.map_err(|cause| cause.to_string())?;
+        Ok([place.x(), place.y(), place.z()])
+    });
+    Ok(Some((distance, places.collect::<Result<_, String>>()?)))
 }
 
 pub(super) fn validate_probe_args(points: &[[f64; 3]], radius: f64) -> Result<(), String> {

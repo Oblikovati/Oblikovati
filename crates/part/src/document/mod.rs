@@ -92,6 +92,8 @@ pub(crate) struct PartExtras {
     pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
+    /// The measurements that stay with the model.
+    pub(crate) locators: Vec<crate::locators::Locator>,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,

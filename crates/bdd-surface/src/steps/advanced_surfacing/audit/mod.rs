@@ -15,6 +15,7 @@ pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;
 mod saved_features;
 mod saved_flanges;
+mod saved_locators;
 pub(super) mod saved_planes;
 mod saved_sets;
 mod saved_templates;

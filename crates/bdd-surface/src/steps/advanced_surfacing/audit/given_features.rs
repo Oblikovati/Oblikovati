@@ -79,8 +79,7 @@ fn given_audit_group_2(_world: &mut BddWorld, step: &Step) {
     a canvas plane with Opacity 0\\.5|\
     a closed curve that crosses the XZ plane at two places with symmetric modelling enabled on it|\
     a closed loop of four free curves|\
-    a closed shell made of six faces|\
-    a closest-point locator between a reference point and a surface that displays 5 mm\
+    a closed shell made of six faces\
     )$")]
 fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
     match step.value.as_str() {
@@ -94,7 +93,6 @@ fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a closest-point locator created with Length set to Projected|\
     a collar with Width 2\\.5, Spans Per Segment 1 and Periodic off between two picked points of a border|\
     a combine surfaces preview with Show Deviation on|\
     a committed Class-A surface feature built with a tangent tolerance of 0\\.1 degrees|\
@@ -258,10 +256,7 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a diameter locator on a circle of radius 10 mm|\
     a disposable surface patch is open|\
-    a distance locator between two construction points 50 mm apart|\
-    a distance locator created with Length set to Projected and Show Prefix on|\
     a distance locator from a point on a curve to a point on a surface|\
     a distance locator renamed to \"wheelbase\"|\
     a distance locator whose label was dragged aside|\

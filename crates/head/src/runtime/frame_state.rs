@@ -204,6 +204,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
+    pub(super) locators: super::locators::Locators,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_target: super::templates::PickTarget,
     pub(super) outlines: selection_presentation::ItemOutlines,
