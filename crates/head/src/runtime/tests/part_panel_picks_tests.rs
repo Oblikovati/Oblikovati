@@ -328,6 +328,8 @@ fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
     // The top face has four straight edges and four arcs now.
     click_at(&mut rt, [1.0, 0.0]);
     assert_eq!(selection(&rt, "edges").len(), 8);
+    let spec = rt.shell.property_panel().active_spec().unwrap();
+    assert!(!spec.disabled_fields.contains("chain"));
     change(&mut rt, "chain", PanelValue::Toggle(false));
     assert_eq!(selection(&rt, "edges").len(), 1);
     change(&mut rt, "chain", PanelValue::Toggle(true));
@@ -340,6 +342,24 @@ fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
     assert_eq!(selection(&rt, "edges").len(), 1);
     change(&mut rt, "edge_chain", PanelValue::Choice("Tangent".into()));
     assert_eq!(selection(&rt, "edges").len(), 8);
+}
+
+/// A block edge has no edge that continues it, thus the toggle has no effect (`fillet-02`, #4405).
+#[test]
+fn the_chain_toggle_is_grey_only_while_it_has_no_effect() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let is_grey = |rt: &Runtime| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        spec.disabled_fields.contains("chain")
+    };
+    start(&mut rt, "Modify.Fillet");
+    assert!(!is_grey(&rt), "no edge is selected");
+    click_at(&mut rt, [1.0, 0.0]);
+    assert_eq!(selection(&rt, "edges").len(), 1);
+    assert!(is_grey(&rt), "a block edge is a chain of one edge");
+    change(&mut rt, "edges", PanelValue::Selection(Vec::new()));
+    assert!(!is_grey(&rt), "the edge is not selected now");
 }
 
 #[test]
