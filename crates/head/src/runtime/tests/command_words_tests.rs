@@ -3,7 +3,7 @@
 
 use super::*;
 use oblikovati_api::{types::BASE_ENVIRONMENT, wire::*};
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandVocabulary, PanelValue};
 use oblikovati_gui::{GuiConstraintKind, GuiJointKind};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -41,6 +41,21 @@ fn no_word_of_the_command_manual_is_unknown() {
             spec.canonical,
             reply.error
         );
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+}
+
+/// One panel edits a curve, thus the word of a curve tool opens it with that tool chosen (#4405).
+#[test]
+fn a_curve_word_opens_the_curve_panel_with_its_operation() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for (word, operation) in [("TRIMCURVE", "Trim"), ("OFFSETCURVE", "Offset")] {
+        assert_eq!(rt.submit_repl_line(word).error, "", "{word}");
+        assert_eq!(active_tool(&rt), Some("Surface.EditCurve"), "{word}");
+        let values = rt.workspace().repl().active_tool().unwrap().commit_values();
+        assert_eq!(values["operation"], PanelValue::Choice(operation.into()));
         rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
         rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
     }
