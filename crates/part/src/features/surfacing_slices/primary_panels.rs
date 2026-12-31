@@ -78,27 +78,30 @@ pub(super) const RULED_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) const NETWORK_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "network_surface",
-    title: "Network Surface",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "uCurves",
-            label: "U Curves",
-            kind: SelectorKind::Edge,
-            min_count: 2,
-            max_count: None,
-        },
-        FieldBlueprint::Selector {
-            id: "vCurves",
-            label: "V Curves",
-            kind: SelectorKind::Edge,
-            min_count: 0,
-            max_count: None,
-        },
-    ],
-}];
+pub(super) const NETWORK_SECTIONS: &[SectionBlueprint] = &[
+    SectionBlueprint {
+        id: "network_surface",
+        title: "Network Surface",
+        collapsed: false,
+        fields: &[
+            FieldBlueprint::Selector {
+                id: "uCurves",
+                label: "U Curves",
+                kind: SelectorKind::Edge,
+                min_count: 2,
+                max_count: None,
+            },
+            FieldBlueprint::Selector {
+                id: "vCurves",
+                label: "V Curves",
+                kind: SelectorKind::Edge,
+                min_count: 0,
+                max_count: None,
+            },
+        ],
+    },
+    super::skin::SECTION,
+];
 
 pub(super) const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "fit_surface",
@@ -172,12 +175,15 @@ pub(super) fn network_request(input: &mut PanelInput<'_>) -> Result<PanelRequest
         true => Vec::new(),
         false => input.curves("vCurves")?,
     };
-    let args = json!({
+    let along = input.curves("uCurves")?;
+    let counts = (along.len(), across.len());
+    let mut args = json!({
         "uCurves": null,
         "vCurves": null,
-        "uCurveRefs": input.curves("uCurves")?,
+        "uCurveRefs": along,
         "vCurveRefs": across,
     });
+    super::skin::add_options(input, &mut args, counts)?;
     Ok(PanelRequest::feature(KIND_NETWORK_SURFACE, args))
 }
 

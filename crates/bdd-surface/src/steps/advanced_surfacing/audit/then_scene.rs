@@ -35,7 +35,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
     the offset surface has degree 3 in both directions and one span in both directions|\
-    the outer loop and the inner loop are listed as its boundary curves in the picked order|\
     the output is the same offset curve|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\

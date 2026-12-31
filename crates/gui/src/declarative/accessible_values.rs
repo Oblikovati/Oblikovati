@@ -116,6 +116,14 @@ pub(crate) fn record_last_value(
     record_value(ui, shown, enabled);
 }
 
+/// Draw `shown` as a secondary text, and tell the caption and the complete content instead of it. A
+/// text with only its own words has the same name as the object that it is about (#4405).
+/// Example: `draw_value_text(ui, "Picks of Faces", "Patch1, Patch2", "Patch1, ...")`.
+pub(crate) fn draw_value_text(ui: &imgui::Ui, label: &str, value: &str, shown: &str) {
+    ui.text_disabled(shown);
+    record_last_value(ui, GuiAccessibleRole::StaticText, label, value, true);
+}
+
 /// Tell the caption and the content of the text field that was drawn last.
 /// Example: `record_input(ui, "Distance A", "8 mm", true)`.
 pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bool) {

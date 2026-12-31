@@ -175,6 +175,22 @@ fn merge_knot_vectors(elevated: &[(Vec<f64>, Vec<[f64; 4]>)]) -> Vec<(f64, usize
     merged
 }
 
+/// The same curve with each inner knot as often as the degree, thus each span is a Bezier curve.
+pub(super) fn with_bezier_spans(curve: &NurbsCurve3D) -> NurbsCurve3D {
+    let (unique, counts) = compress_knots(&curve.knots);
+    let last = unique.len() - 1;
+    let full = |at: usize| {
+        if at == 0 || at == last {
+            counts[at]
+        } else {
+            curve.degree
+        }
+    };
+    let merged: Vec<_> = (0..unique.len()).map(|at| (unique[at], full(at))).collect();
+    let (knots, poles) = (curve.knots.clone(), curve.to_homogeneous());
+    refine_to_merged_knots(curve.degree, knots, poles, &merged, curve.weights.is_some())
+}
+
 fn refine_to_merged_knots(
     max_deg: usize,
     mut ek: Vec<f64>,

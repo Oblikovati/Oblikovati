@@ -124,3 +124,22 @@ fn then_two_trimmed_planar(world: &mut BddWorld) {
         &[[6.5, 10.01]],
     );
 }
+
+/// The inner loop is older than the outer one, thus the picked order is not the order of the model.
+#[given("a committed planar surface built from an outer loop and an inner loop")]
+fn given_planar_of_two_loops(world: &mut BddWorld) {
+    let loops = [("InnerLoop", HALVES[1]), ("OuterLoop", HALVES[0])];
+    for (name, half) in loops {
+        add_square_loop(world, name, half);
+    }
+    begin(world, SET_PLANAR);
+    for (_, half) in loops.into_iter().rev() {
+        pick_edge_near(world, LOOPS, [10.0 + half, 11.0, 0.0]);
+    }
+    accept(world);
+}
+
+#[then("the outer loop and the inner loop are listed as its boundary curves in the picked order")]
+fn then_loops_are_listed(world: &mut BddWorld) {
+    expect::field_value(world, &format!("Picks of {LOOPS}"), "OuterLoop, InnerLoop");
+}

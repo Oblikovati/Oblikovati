@@ -46,6 +46,7 @@ mod edits_network;
 #[cfg(test)]
 mod edits_network_tests;
 mod edits_stitch;
+pub(crate) mod fill_panel;
 pub(crate) mod fillet_panel;
 mod fillet_shape_panel;
 pub(crate) mod freeform_bridge;
@@ -74,6 +75,7 @@ pub(crate) mod reverse_uv;
 mod several_bodies_tests;
 pub(crate) mod shape_panels;
 mod sketch_loop;
+pub(crate) mod skin;
 mod source_args;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod surface_curve;

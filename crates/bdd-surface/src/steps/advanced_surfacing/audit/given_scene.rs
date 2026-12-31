@@ -246,7 +246,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
-    edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\
     four adjacent surfaces unified with Unify Type Visual|\
     four adjacent surfaces where two face inward, with known control point positions|\
     four fillets with natural side edges that meet at the apex of a pyramid|\

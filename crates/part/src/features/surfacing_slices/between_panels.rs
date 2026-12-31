@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The panels of the offset, bridge, and fill surfaces as API arguments (#4308).
+//! The panels of the offset and bridge surfaces as API arguments (#4308).
 use super::panel_parts::{continuity, operation, shown_continuity, shown_surfaces, surfaces};
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
@@ -7,22 +7,9 @@ use crate::{
         panel_input::{PanelInput, PanelRequest},
         spec::prelude::*,
     },
-    surfacing::tool_contract::ContinuityOrder,
 };
-use oblikovati_api::wire::featureargs::{
-    KIND_BRIDGE_SURFACE, KIND_FILL_SURFACE, KIND_SURFACE_OFFSET,
-};
+use oblikovati_api::wire::featureargs::{KIND_BRIDGE_SURFACE, KIND_SURFACE_OFFSET};
 use serde_json::json;
-
-pub(super) const FILL_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "fill_surface",
-    title: "Fill Surface",
-    collapsed: false,
-    fields: &[
-        surfaces("Boundary Surfaces", 3, 8),
-        continuity("continuity", "Continuity", "G1"),
-    ],
-}];
 
 pub(super) const BRIDGE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "bridge_surface",
@@ -50,19 +37,6 @@ pub(super) const OFFSET_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) fn fill_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let keys = input.surfaces("surfaces")?;
-    if keys.len() < 3 {
-        return Err(input.refuse("surfaces", "three or more surfaces around the opening"));
-    }
-    let args = json!({
-        "sides": keys.len(),
-        "surfaceKeys": keys,
-        "continuity": input.choice("continuity")?.to_lowercase(),
-    });
-    Ok(PanelRequest::feature(KIND_FILL_SURFACE, args))
-}
-
 pub(super) fn bridge_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let args = json!({
         "surfaceKeys": input.surfaces("surfaces")?,
@@ -78,20 +52,6 @@ pub(super) fn offset_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
         "distance": input.expression("distance")?,
     });
     Ok(PanelRequest::feature(KIND_SURFACE_OFFSET, args))
-}
-
-pub(super) fn hydrate_fill(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let order = match def {
-        PartFeatureDefinition::Surfacing(surface) => surface
-            .boundary_options()
-            .and_then(|options| options.constraints.first())
-            .map_or(ContinuityOrder::G0Position, |side| side.continuity),
-        _ => return InitialPanelValues::new(),
-    };
-    panel_map([
-        ("surfaces", shown_surfaces(def)),
-        ("continuity", shown_continuity(order)),
-    ])
 }
 
 pub(super) fn hydrate_bridge(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {

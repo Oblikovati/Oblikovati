@@ -137,7 +137,6 @@ fn given_audit_group_4(_world: &mut BddWorld, step: &Step) {
     a committed fillet flange with Wall Type Draft, Angle 5 degrees, wall Flip on, Shift Method Flange\\+Fillet, Radius 3 mm, fillet Flip on, Sweep Angle 60 degrees and Length 12 mm|\
     a committed linear array with Plane XZ, Axis 1 Number 4, Spacing 30 mm and Mirror on, and Axis 2 Number 2, Offset 5 mm and Scale 1\\.5|\
     a committed linear array with Scale Position on|\
-    a committed multi-edge blend of four surface edges|\
     a committed multi-edge blend whose Edge Split Type is User Defined|\
     a committed multi-edge blend whose Star Point Modification is User Defined\
     )$")]
@@ -150,7 +149,6 @@ fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
     a committed path array with Position 0, 2 and 0 mm, Rotation 0, 0 and 90 degrees and Incremental Rotation 10, 0 and 0 degrees|\
     a committed path array with Specify Number and Number 7|\
     a committed path array with Specify Spacing, Spacing 20 mm, Start 0\\.1, End 0\\.9, Scale 1\\.1 and Range Fit on|\
-    a committed planar surface built from an outer loop and an inner loop|\
     a committed profile blend with Explicit Control on, degree 7, Surface Type Single surface, Bezier Surfaces on and Interior Edge Align on|\
     a committed profile blend with one edge on side 1, one edge on side 2 and two profile curves|\
     a committed profile sweep whose second profile has Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\
@@ -197,10 +195,7 @@ fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     a committed tubular offset with Surface Groove, Flip on, Radius 3 mm, Tangent Offset 1 mm and Normal Offset -0\\.5 mm|\
     a committed tubular offset with the radius stations 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end of the curve|\
-    a committed two-section skin whose Crown Mode is Proportional with Crown Value 0\\.5|\
-    a committed two-section skin whose Crown Mode is Proportional with Crown Value 0\\.5, Crown Shape 2 and Crown Flip on|\
     a committed two-section skin whose Flow Control Start is Extend and whose Flow Control End is Connect ends|\
-    a committed two-section skin with Explicit Control on, degree 5 in U, 2 spans in U and Bezier surfaces on|\
     a committed two-section skin with Modify range on|\
     a conform rig that places a flat badge on a curved panel|\
     a conform rig whose destination is a curve on the curved panel|\

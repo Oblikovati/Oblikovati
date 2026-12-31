@@ -6,7 +6,7 @@ use crate::{
     steps::{
         advanced_surfacing::{
             audit::{collections::add_flat_patch, drawn_panels::area_at},
-            edit_panel::set_open_choice,
+            edit_panel::{self, set_open_choice},
             geometry_probe::{Point3, nearest_on_surface},
             joints::{assert_smooth_seams, assert_tangent_to_others},
             nav_pick::view_pick::{assert_drawn_picked, drag_places},
@@ -20,6 +20,7 @@ use crate::{
         },
         drawing::frame_probe::pictures_at,
         expect,
+        part::panel_scroll::reveal,
     },
     world::BddWorld,
 };
@@ -34,9 +35,9 @@ const HOLE_CM: f64 = 2.0;
 /// Places on the facing edges of S1 and S2, in the fixture and in the patches below.
 const FACING: [Point3; 2] = [[10.0, 7.0, 0.0], [12.0, 7.0, 0.0]];
 
-/// A place in the middle of patch `index` around the hole, `radius` cm from its centre.
-fn around_hole(index: usize, radius: f64) -> Point3 {
-    let angle = (index as f64 + 0.5) / 5.0 * TAU;
+/// A place in the middle of patch `index` of `sides` around the hole, `radius` cm from its centre.
+fn around_hole(index: usize, sides: usize, radius: f64) -> Point3 {
+    let angle = (index as f64 + 0.5) / sides as f64 * TAU;
     [radius * angle.cos(), radius * angle.sin(), 0.0]
 }
 
@@ -46,19 +47,19 @@ fn given_multi_edge_active(world: &mut BddWorld) {
 }
 
 /// Fill Surface takes the surface at each edge, thus the click is on the surface beside the edge.
-fn pick_around_hole(world: &mut BddWorld) {
-    for index in 0..5 {
+fn pick_around_hole(world: &mut BddWorld, sides: usize) {
+    for index in 0..sides {
         pick_at(
             world,
             "Boundary Surfaces",
-            around_hole(index, HOLE_CM + 0.8),
+            around_hole(index, sides, HOLE_CM + 0.8),
         );
     }
 }
 
 #[when("I select the five edges around the hole and confirm")]
 fn when_select_five_edges(world: &mut BddWorld) {
-    pick_around_hole(world);
+    pick_around_hole(world, 5);
     accept(world);
 }
 
@@ -74,14 +75,13 @@ fn then_outer_edges_are_continuous(world: &mut BddWorld) {
     assert_tangent_to_others(world, &made(world), 5);
 }
 
-/// Five flat patches around an opening with five sides, and the panel with all of them.
-#[given("a multi-edge blend preview")]
-fn given_multi_edge_preview(world: &mut BddWorld) {
+/// Flat patches around an opening with `sides` sides, and the panel with all of them.
+fn preview_fill(world: &mut BddWorld, sides: usize) {
     let corner = |index: usize, radius: f64| {
-        let angle = index as f64 / 5.0 * TAU;
+        let angle = index as f64 / sides as f64 * TAU;
         [radius * angle.cos(), radius * angle.sin(), 0.0]
     };
-    for index in 0..5 {
+    for index in 0..sides {
         let row = |radius: f64| {
             let [a, b] = [corner(index, radius), corner(index + 1, radius)];
             let middle: Point3 = std::array::from_fn(|axis| (a[axis] + b[axis]) / 2.0);
@@ -91,7 +91,37 @@ fn given_multi_edge_preview(world: &mut BddWorld) {
         add_named_feature(world, "networkSurface", args, &format!("HoleSide{index}"));
     }
     begin(world, FILL);
-    pick_around_hole(world);
+    pick_around_hole(world, sides);
+}
+
+#[given("a multi-edge blend preview")]
+fn given_multi_edge_preview(world: &mut BddWorld) {
+    preview_fill(world, 5);
+}
+
+#[given("a committed multi-edge blend of four surface edges")]
+fn given_four_edge_blend(world: &mut BddWorld) {
+    preview_fill(world, 4);
+    accept(world);
+}
+
+#[given("edge 2 has the continuity G0 Position and the other edges have G1 Tangent")]
+fn given_second_edge_is_g0(world: &mut BddWorld) {
+    let fill = made(world);
+    edit_panel::open(world, &fill);
+    expect::field_value(world, "Continuity", "G1");
+    click_ui_widget(world, "Continuity per Edge");
+    reveal(world, "Edge 2 Continuity");
+    edit_panel::set_open_choice(world, "Edge 2 Continuity", "G0");
+    edit_panel::close_with(world, "OK");
+}
+
+#[then("edge 2 shows G0 Position and edges 1, 3 and 4 show G1 Tangent")]
+fn then_second_edge_shows_g0(world: &mut BddWorld) {
+    reveal(world, "Edge 4 Continuity");
+    for (edge, order) in [(1, "G1"), (2, "G0"), (3, "G1"), (4, "G1")] {
+        expect::field_value(world, &format!("Edge {edge} Continuity"), order);
+    }
 }
 
 #[when("I set Seam Continuity to G2 Curvature")]

@@ -54,7 +54,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature on the surface array and change Primary Specify to Number|\
     I choose Edit Feature, change Continuity to G0 and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
-    I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
     I choose Edit Feature, turn Bridge Curve off and accept|\
     I clear the layer colours, save the document and reopen it\

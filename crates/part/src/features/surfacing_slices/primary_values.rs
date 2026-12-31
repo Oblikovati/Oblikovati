@@ -259,18 +259,25 @@ pub(super) fn hydrate_network(def: &PartFeatureDefinition, _: &PartDocument) -> 
         return InitialPanelValues::new();
     };
     let curves = surface.input_refs().sketch_curve_refs.as_slice();
-    let along = match surface.operation() {
+    let Some(along) = curves_along(surface.operation(), curves.len()) else {
+        return InitialPanelValues::new();
+    };
+    let (along, across) = curves.split_at(along.min(curves.len()));
+    let mut shown = super::skin::shown_options_of(surface.operation());
+    shown.insert("uCurves".into(), shown_list(along));
+    shown.insert("vCurves".into(), shown_list(across));
+    shown
+}
+
+/// How many of `count` curves go in the U direction.
+fn curves_along(operation: &SurfacingOperation, count: usize) -> Option<usize> {
+    match operation {
         SurfacingOperation::Network {
             u_curves,
             crown: 0.0,
             ..
-        } => u_curves.len(),
-        SurfacingOperation::Skin { options: None, .. } => curves.len(),
-        _ => return InitialPanelValues::new(),
-    };
-    let (along, across) = curves.split_at(along.min(curves.len()));
-    panel_map([
-        ("uCurves", shown_list(along)),
-        ("vCurves", shown_list(across)),
-    ])
+        } => Some(u_curves.len()),
+        SurfacingOperation::Skin { .. } => Some(count),
+        _ => None,
+    }
 }
