@@ -8,19 +8,23 @@ use crate::steps::advanced_surfacing::{
         notes::{recall, remember},
     },
     domain_checks::create_keypoint_line,
-    drawn_marks::{assert_marks, height_of_line, remember_places},
+    drawn_marks::{assert_marks, height_of_line, remember_places, view_area},
     geometry_probe::Point3,
-    shared::{click_ui_widget, create_cv_curve, send_key, start_named_tool},
-    tool_windows::{fill_field, open_tool},
+    shared::{click_ui_widget, create_cv_curve, send_key, start_named_tool, submit_line},
+    tool_windows::fill_field,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::SetCameraArgs};
+use oblikovati_api::{
+    types::{ORTHOGRAPHIC_PROJECTION, Point},
+    wire::SetCameraArgs,
+};
 
 const CLIPPING: &str = "Adjust Clipping Plane";
-const NEAR: &str = "Near Clipping Distance";
-const FAR: &str = "Far Clipping Distance";
+/// Pixels of one drag of the near plane, and the number of drags from its usual place to the eye.
+const PLANE_DRAG: i16 = 300;
+const PLANE_DRAGS: usize = 5;
 const DISTANT: &str = "DistantSrf";
 /// A place in cm on the half model, its mirror image across XZ, and the camera target between them.
 const HALF: Point3 = [5.0, 5.0, 0.0];
@@ -34,24 +38,34 @@ const TRUE_SCALE: &str = "Toggle 1:1";
 /// Length in mm that the user measures for the line of 100 mm in the calibration window.
 const MEASURED_MM: f64 = 80.0;
 
+/// The distances of the near and the far plane in mm.
+fn type_planes(world: &mut BddWorld, distances: &str) {
+    start_named_tool(world, CLIPPING);
+    submit_line(world, distances);
+}
+
 /// The camera is 40 cm above the surface, and the view ends 30 cm below the camera.
 #[given("a large scene where distant objects are clipped")]
 fn given_large_scene_clipped(world: &mut BddWorld) {
     add_flat_patch(world, DISTANT, [0.0, 10.0], [0.0, 10.0]);
-    start_named_tool(world, CLIPPING);
-    fill_field(world, FAR, "300");
+    type_planes(world, "1 300");
     assert_drawn(world, DISTANT, false);
 }
 
 #[when("I increase the far clipping distance")]
 fn when_increase_far_clip(world: &mut BddWorld) {
-    fill_field(world, FAR, "100000");
+    type_planes(world, "1 100000");
 }
 
 #[when("I drag the near plane to zero")]
 fn when_drag_near_plane_to_zero(world: &mut BddWorld) {
     start_named_tool(world, CLIPPING);
-    fill_field(world, NEAR, "0");
+    let [left, top, width, height] = view_area(world);
+    let from = [left + width / 2, top + height / 2 - PLANE_DRAG / 2];
+    for _ in 0..PLANE_DRAGS {
+        let dragged = world.drag_between(from, [from[0], from[1] + PLANE_DRAG], 8);
+        dragged.unwrap_or_else(|e| panic!("drag the near plane from {from:?}: {e}"));
+    }
 }
 
 #[then("the distant objects are drawn")]
@@ -61,8 +75,7 @@ fn then_distant_objects_drawn(world: &mut BddWorld) {
 
 #[then("it stays at 0.001 mm")]
 fn then_near_clip_0001_mm(world: &mut BddWorld) {
-    let near = expect::number_in_field(world, NEAR);
-    assert!((near - 0.001).abs() < 1e-9, "{NEAR}: got {near} mm");
+    expect::text_shown(world, &["near 0.001 mm"]);
 }
 
 /// Add a surface on one side of the XZ plane, and keep the picture of both sides.
@@ -144,9 +157,19 @@ fn given_ortho_side_view_section(world: &mut BddWorld) {
 fn set_orthographic(world: &BddWorld) {
     let client = world.client().expect("wire client");
     let camera = client.view().camera().expect("view.camera");
+    set_orthographic_from(world, camera.eye.z - camera.target.z);
+}
+
+/// An orthographic view with the eye `above` cm above the target.
+fn set_orthographic_from(world: &BddWorld, above: f64) {
+    let client = world.client().expect("wire client");
+    let camera = client.view().camera().expect("view.camera");
     let args = SetCameraArgs {
         document: 0,
-        eye: camera.eye,
+        eye: Point {
+            z: camera.target.z + above,
+            ..camera.eye
+        },
         target: camera.target,
         up: camera.up,
         fov: camera.fov,
@@ -229,17 +252,16 @@ fn visible_height(world: &BddWorld) -> f64 {
 fn given_ortho_height_500(world: &mut BddWorld) {
     given_window_calibrated(world);
     let distance = 25.0 / std::f64::consts::FRAC_PI_8.tan();
-    // The helper puts the camera 40 cm above its target.
-    look_down_at(world, [0.0, 0.0, distance - 40.0]);
-    set_orthographic(world);
+    set_orthographic_from(world, distance);
     let height = visible_height(world);
-    remember(world, "ortho-height", &[height]);
+    assert!((height - 50.0).abs() < 0.01, "expected 50 cm, got {height}");
 }
 
 /// The window shows a line for 100 mm, and the user enters the length that a ruler shows.
 #[when("I calibrate against a measured on-screen length")]
 fn when_calibrate_on_screen(world: &mut BddWorld) {
-    open_tool(world, CALIBRATE);
+    start_named_tool(world, CALIBRATE);
+    expect::panel_open(world, &["1:1 Control"], true);
     let nodes = world.query_widgets().expect("query AccessKit widgets");
     let line = nodes.iter().find(|node| node.name == "Reference Line");
     let bounds = line.and_then(|node| node.bounds);
@@ -286,7 +308,8 @@ fn assert_true_scale(world: &BddWorld) {
 
 #[then("I am prompted to calibrate display B")]
 fn then_prompted_calibrate_display_b(world: &mut BddWorld) {
-    expect::text_shown(world, &["Calibrate", "display"]);
+    // The panel of the calibration has the word "display" too.
+    expect::text_shown(world, &["calibrate this display"]);
 }
 
 #[then("the model is displayed at true size on the monitor")]

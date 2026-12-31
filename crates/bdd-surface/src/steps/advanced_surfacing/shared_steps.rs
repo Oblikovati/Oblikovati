@@ -230,6 +230,7 @@ pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
         ("Evaluate", "button"),
         ("View", "tab"),
         ("More Visibility commands", "button"),
+        ("More Navigate commands", "button"),
     ];
     for (opener, role) in openers {
         if is_shown(world) {

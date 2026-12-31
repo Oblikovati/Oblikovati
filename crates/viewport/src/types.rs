@@ -95,6 +95,8 @@ pub struct ViewportCamera {
     pub far: f64,
     /// Draw with depth foreshortening; `scale` stays the view's height at the target.
     pub perspective: bool,
+    /// How many times larger the vertical direction of the window is than the horizontal one.
+    pub stretch: f64,
 }
 impl Default for ViewportCamera {
     fn default() -> Self {
@@ -106,6 +108,7 @@ impl Default for ViewportCamera {
             near: 1.,
             far: 100.,
             perspective: false,
+            stretch: 1.,
         }
     }
 }
@@ -125,6 +128,11 @@ impl ViewportCamera {
         2. * (self.scale / 2. / distance).atan().to_degrees()
     }
     pub(crate) fn validate(&self) -> Result<(), String> {
+        if !self.stretch.is_normal() || self.stretch < 0. {
+            return Err(format!(
+                "viewport camera {self:?}: expected a positive finite stretch"
+            ));
+        }
         validate_part_camera(&self.part_view_camera())
             .map_err(|cause| format!("viewport camera {self:?}: {cause}"))
     }
@@ -161,6 +169,7 @@ impl ViewportCamera {
             near: camera.near,
             far: camera.far,
             perspective: camera.projection == oblikovati_api::types::PERSPECTIVE_PROJECTION,
+            ..Self::default()
         })
     }
 }

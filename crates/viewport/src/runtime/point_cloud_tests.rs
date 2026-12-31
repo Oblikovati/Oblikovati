@@ -22,6 +22,7 @@ fn view() -> (ViewportRuntime, Viewport) {
         near: 1.,
         far: 20.,
         perspective: false,
+        ..ViewportCamera::default()
     };
     view.set_camera(camera).expect("camera from above");
     (runtime, view)

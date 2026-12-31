@@ -47,7 +47,7 @@ fn a_camera_without_a_direction_does_not_move() {
         ..front()
     };
     assert!(ViewFrame::of(&broken).is_none());
-    assert_eq!(panned(&broken, [5, 5], EXTENT), broken);
+    assert_eq!(panned(&broken, [5.0, 5.0], EXTENT), broken);
     assert_eq!(orbited(&broken, 1.0, 1.0), broken);
     assert_eq!(rolled(&broken, 1.0), broken);
     assert_eq!(zoomed(&broken, 0.5, None, EXTENT), broken);
@@ -57,7 +57,7 @@ fn a_camera_without_a_direction_does_not_move() {
 #[test]
 fn pan_moves_the_model_with_the_pointer() {
     let before = pixel_of(&front(), [1.0, 2.0, 0.0]);
-    let after = pixel_of(&panned(&front(), [30, -20], EXTENT), [1.0, 2.0, 0.0]);
+    let after = pixel_of(&panned(&front(), [30.0, -20.0], EXTENT), [1.0, 2.0, 0.0]);
     assert!(
         (after[0] - before[0] - 30.0).abs() < 1e-6,
         "{before:?} {after:?}"
@@ -75,7 +75,7 @@ fn zoom_keeps_the_point_below_the_pointer() {
     // The anchor is a whole pixel, thus put the point there first.
     let anchor = before.map(|value| value.round() as i32);
     let shift = [0, 1].map(|axis| f64::from(anchor[axis]) - before[axis]);
-    let zoom = zoomed(&front(), 0.5, Some(anchor), EXTENT);
+    let zoom = zoomed(&front(), 0.5, Some(anchor.map(f64::from)), EXTENT);
     let after = pixel_of(&zoom, point);
     for axis in 0..2 {
         let expected = f64::from(anchor[axis]) - 2.0 * shift[axis];

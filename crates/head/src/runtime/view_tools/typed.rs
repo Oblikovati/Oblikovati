@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The numbers that the user types for a tool of the view, such as "30 20" or "r 15" (#4405).
+
+/// Absolute numbers, or numbers from the present state after the letter "r".
+#[derive(Clone, Debug, PartialEq)]
+pub(in crate::runtime) struct TypedNumbers {
+    pub(super) numbers: Vec<f64>,
+    pub(super) is_relative: bool,
+}
+
+impl TypedNumbers {
+    /// `None` for a line that has another word, because it is a command.
+    pub(super) fn read(line: &str) -> Option<Self> {
+        let line = line.trim();
+        let rest = line.strip_prefix(['r', 'R']);
+        let words = rest.unwrap_or(line).split([' ', ',']);
+        let words = words.filter(|word| !word.is_empty());
+        let numbers: Option<Vec<f64>> = words.map(number).collect();
+        let numbers = numbers.filter(|numbers| !numbers.is_empty())?;
+        Some(Self {
+            numbers,
+            is_relative: rest.is_some(),
+        })
+    }
+
+    /// The numbers from `present` for a relative entry. A number that is not typed keeps the
+    /// present one.
+    pub(super) fn over<const N: usize>(&self, present: [f64; N]) -> Result<[f64; N], String> {
+        let typed = &self.numbers;
+        if typed.len() > N {
+            return Err(format!("{typed:?}: expected not more than {N} numbers"));
+        }
+        Ok(std::array::from_fn(|index| match typed.get(index) {
+            Some(typed) if self.is_relative => present[index] + typed,
+            Some(typed) => *typed,
+            None => present[index],
+        }))
+    }
+}
+
+fn number(word: &str) -> Option<f64> {
+    word.parse().ok().filter(|value: &f64| value.is_finite())
+}
+
+#[cfg(test)]
+#[path = "typed_tests.rs"]
+mod tests;

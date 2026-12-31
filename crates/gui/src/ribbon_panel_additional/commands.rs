@@ -4,6 +4,8 @@ use super::*;
 use crate::accessible_controls::AccessibleControls;
 #[path = "coordinate_restriction.rs"]
 mod coordinate_restriction;
+#[path = "navigate_tools.rs"]
+mod navigate_tools;
 use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
 pub(super) fn options_flyout(
     ui: &Ui,
@@ -222,6 +224,7 @@ fn additional_icons(
 
 use crate::icons::IconGlyph as Glyph;
 const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
+    (RibbonPanel::Navigate, navigate_tools::ENTRIES),
     (
         RibbonPanel::PartCreate,
         &[
@@ -430,6 +433,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
         "Constraint Inference Scope" => Some(GuiShellAction::OpenInferenceScope),
         _ => ADDITIONAL_COMMANDS
             .iter()
+            .chain(navigate_tools::COMMANDS)
             .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),
     }
 }

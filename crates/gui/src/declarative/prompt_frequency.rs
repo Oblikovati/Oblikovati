@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The list in a prompt that says how often the prompt comes back.
+use super::reference_line;
 use crate::accessible_controls::AccessibleControls;
 use crate::{GenericPropertyPanel, GuiCommandState, GuiShellAction, PropertyPanelEvent};
 use imgui::{Key, Ui};
@@ -108,7 +109,9 @@ pub(crate) fn draw_question_panel(
 ) {
     let mut chosen = None;
     let mut list = |ui: &Ui, view: &CustomViewId| {
-        chosen = chosen.take().or(question_frequency_list(ui, view));
+        if !reference_line::draw(ui, view) {
+            chosen = chosen.take().or(question_frequency_list(ui, view));
+        }
     };
     panel.draw(ui, Some(&mut list), events);
     if chosen.is_some() {
