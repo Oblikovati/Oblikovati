@@ -226,6 +226,11 @@ fn existing_geometry_unchanged(world: &mut BddWorld) {
 
 #[given("the user creates a three-point arc through (10, 0, 0), (20, 10, 0), and (30, 0, 0) mm")]
 fn create_specific_three_point_arc(world: &mut BddWorld) {
+    // The application keeps the last method of the flyout.
+    ensure_active_sketch3d(world);
+    click_control(world, "Arc");
+    click_control(world, "Arc Three Point");
+    tap_key_checked(world, "Escape");
     add_arc_mm(world, [20.0, 0.0, 0.0], [10.0, 0.0, 0.0], [30.0, 0.0, 0.0]);
     record_entity_baseline(world);
 }
