@@ -122,7 +122,8 @@ impl SketchDoctorUi {
 
 fn draw_window(ui: &Ui, doctor: &GuiSketchDoctor, actions: &mut Vec<GuiShellAction>) {
     next_window_position(ui, [LEFT, ui.io().display_size[1] * TOP]);
-    let Some(_window) = ui.modal_dialog(doctor.page.title()) else {
+    let title = doctor.page.title();
+    let Some(_window) = ui.modal_dialog(title) else {
         return;
     };
     let step = match doctor.page {
