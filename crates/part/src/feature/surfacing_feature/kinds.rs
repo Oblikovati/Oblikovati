@@ -183,9 +183,16 @@ pub enum CurveEditRecipe {
         degree: usize,
         samples: usize,
     },
-    /// A parallel curve in the work plane of the feature.
+    /// A parallel curve in the work plane of the feature, or on its surface.
     Offset {
         distance: f64,
+        /// A bend with a smaller radius than the distance makes a loop, which the feature removes.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        cut_loops: bool,
+    },
+    /// The part of the first curve before or after its crossing with the second one.
+    Trim {
+        keep_end: bool,
     },
     /// An arc that is tangent to two curves.
     Fillet {
@@ -255,62 +262,6 @@ pub enum CurveEditRecipe {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_snap: Option<CurveSnapRecipe>,
     },
-}
-
-/// Curve authoring / editing tool kind stored on `SurfacingOperation::Curve3D`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SurfacingCurveKind {
-    CvCurve,
-    EditPointCurve,
-    BlendCurve,
-    KeypointCurve,
-    CurveFillet,
-    ReverseCurve,
-    RebuildCurve,
-    FairCurve,
-    PlanarizeCurve,
-    OffsetCurve,
-    SectionCurve,
-    ProjectedCurve,
-}
-
-impl SurfacingCurveKind {
-    /// Default Model Browser feature name prefix for this curve kind.
-    pub fn default_feature_prefix(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CvCurve",
-            Self::EditPointCurve => "EditPointCurve",
-            Self::BlendCurve => "BlendCurve",
-            Self::KeypointCurve => "KeypointCurve",
-            Self::CurveFillet => "CurveFillet",
-            Self::ReverseCurve => "ReverseCurve",
-            Self::RebuildCurve => "RebuildCurve",
-            Self::FairCurve => "FairCurve",
-            Self::PlanarizeCurve => "PlanarizeCurve",
-            Self::OffsetCurve => "OffsetCurve",
-            Self::SectionCurve => "SectionCurve",
-            Self::ProjectedCurve => "ProjectedCurve",
-        }
-    }
-
-    /// Model Browser display kind label for this curve kind.
-    pub fn browser_kind_name(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CV Curve",
-            Self::EditPointCurve => "Edit-Point Curve",
-            Self::BlendCurve => "Blend Curve",
-            Self::KeypointCurve => "Keypoint Curve",
-            Self::CurveFillet => "Curve Fillet",
-            Self::ReverseCurve => "Reverse Curve",
-            Self::RebuildCurve => "Rebuild Curve",
-            Self::FairCurve => "Fair Curve",
-            Self::PlanarizeCurve => "Planarize Curve",
-            Self::OffsetCurve => "Offset Curve",
-            Self::SectionCurve => "Section Curve",
-            Self::ProjectedCurve => "Projected Curve",
-        }
-    }
 }
 
 /// Deformation tool kind stored on `SurfacingOperation::DeformSurface`.

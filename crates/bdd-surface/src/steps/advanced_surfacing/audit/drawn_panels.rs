@@ -89,6 +89,15 @@ fn differs([a, b]: [[u8; 3]; 2]) -> bool {
 pub(crate) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
+    assert_drawn_around(world, centre, drawn);
+}
+
+/// The view shows something at `centre` when `drawn`, and the background there when not. The space
+/// 7.5 cm before it along X must be empty.
+///
+/// # Example
+/// `assert_drawn_around(world, [7.0, -8.0, 0.0], true);`
+pub(crate) fn assert_drawn_around(world: &mut BddWorld, centre: Point3, drawn: bool) {
     look_down_at(world, centre);
     let beside = [centre[0] - BESIDE_CM, centre[1], centre[2]];
     let places = [centre, beside].map(|at| area_at(world, at));
@@ -101,7 +110,7 @@ pub(crate) fn assert_drawn(world: &mut BddWorld, name: &str, drawn: bool) {
     });
     assert!(
         agrees.is_some(),
-        "{name:?}: expected drawn = {drawn}, got the colours {read:?}"
+        "{centre:?} cm: expected drawn = {drawn}, got the colours {read:?}"
     );
 }
 

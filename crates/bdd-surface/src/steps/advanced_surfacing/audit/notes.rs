@@ -22,6 +22,15 @@ pub(crate) fn recall(world: &BddWorld, name: &str) -> Vec<f64> {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("{text:?}: expected numbers: {e}"))
 }
 
+/// Fail a start or an action that no step makes in the live application (#4405). A flat patch in
+/// its place would let the later checks pass without the subject of the scenario.
+///
+/// # Example
+/// `start_not_made("a transformer rig with one target surface");`
+pub(crate) fn start_not_made(step: &str) -> ! {
+    panic!("step not implemented: {step:?}; expected a step that makes it in the live application")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

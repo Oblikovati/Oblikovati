@@ -5,7 +5,6 @@ use super::super::domain_checks::{
     create_aligned_patch_pair, create_creased_freeform_box, create_keypoint_arc,
     create_keypoint_circle, create_keypoint_line, create_live_curve_fillet,
 };
-use super::super::eval::blackbox::ensure_surface_patch;
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
 use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
 use super::checks::remember_quadrant;
@@ -14,6 +13,7 @@ use super::collections::{
     create_ungrouped_three_surfaces,
 };
 use super::curve_checks::arc_points;
+use super::notes::start_not_made;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
@@ -53,7 +53,7 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
         create_keypoint_arc(world, "AuditKpArc15", [through[0], through[1], through[2]]);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf20");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -77,8 +77,8 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a planar curve in the XZ plane mapped onto a curved target surface with Create History on|\
     a point on the target is added as a clamper\
     )$")]
-fn given_audit_group_21(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf21");
+fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -103,8 +103,8 @@ fn given_audit_group_21(world: &mut BddWorld) {
     a script that offsets a sent curve was run on one curve with Create History on|\
     a second surface is added as a free modifier\
     )$")]
-fn given_audit_group_22(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf22");
+fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -141,7 +141,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
             create_creased_freeform_box(world, "AuditSubD", 1.0);
         }
         _ => {
-            ensure_surface_patch(world, "AuditSrf23");
+            start_not_made(&step.value);
         }
     }
 }
@@ -166,8 +166,8 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface with a Contour evaluation whose plane origin is 50 40 15 mm and whose plane normal is 0 0 1|\
     a surface with a curvature evaluation in its construction history\
     )$")]
-fn given_audit_group_24(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf24");
+fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -187,8 +187,8 @@ fn given_audit_group_24(world: &mut BddWorld) {
     a twist rig with one target surface and an axis curve along it|\
     a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
     )$")]
-fn given_audit_group_25(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf25");
+fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -229,7 +229,7 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
         remember_quadrant(world);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf26");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -268,7 +268,7 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
         );
         return;
     }
-    ensure_surface_patch(world, "AuditSrf27");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -288,8 +288,8 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
-fn given_audit_group_28(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf28");
+fn given_audit_group_28(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -310,8 +310,8 @@ fn given_audit_group_28(world: &mut BddWorld) {
     the growth side of the second curve was reversed with its flip arrow|\
     the rig is neither committed nor reverted\
     )$")]
-fn given_audit_group_29(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf29");
+fn given_audit_group_29(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -338,13 +338,12 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
         create_chord_and_uniform_curves(world);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf30");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
     two surfaces on different layers|\
     two surfaces that meet along one sharp edge|\
-    two surfaces that meet at an edge|\
     two surfaces that share an edge|\
     two surfaces with facing edges and two straight profile curves that each touch both edges|\
     two untrimmed surfaces that share one edge within the stitching tolerance|\
@@ -364,5 +363,5 @@ fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
         create_adjacent_stitch_patches(world);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf31");
+    start_not_made(&step.value);
 }

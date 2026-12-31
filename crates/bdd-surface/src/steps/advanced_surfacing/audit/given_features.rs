@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
-use super::super::{
-    eval::blackbox::ensure_surface_patch,
-    shared::{add_named_feature, create_cv_curve, ensure_part_doc},
-};
+use super::super::shared::{add_named_feature, create_cv_curve, ensure_part_doc};
 use super::actions::{
     create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
 };
 use super::curve_checks::create_reference_curve;
+use super::notes::start_not_made;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 use serde_json::json;
@@ -25,7 +23,6 @@ use serde_json::json;
     Curvature evaluation is active with Create History on|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
     I created layers \"L1\" and \"L2\"|\
-    I have centred the pivot with CV Bounding Box|\
     I have zeroed its transforms|\
     Map Max Axis is U 20, V 5|\
     Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
@@ -39,7 +36,7 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
         ensure_part_doc(world);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf1");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -64,8 +61,8 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bead object and two separate path curves|\
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
-fn given_audit_group_2(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf2");
+fn given_audit_group_2(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -95,7 +92,7 @@ fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
             create_blend_deg7_uniform_snapped(world);
         }
         "a blend curve whose degree was set to 7" => create_blend_deg7_saved(world),
-        _ => ensure_surface_patch(world, "AuditSrf3"),
+        _ => start_not_made(&step.value),
     }
 }
 
@@ -119,8 +116,8 @@ fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
     a committed corner blend over three fillets and a base surface|\
     a committed corner blend over three fillets with Base Blend Control Shape, the shape lock off, Side A Shape 1\\.5 and Side B Shape 0\\.7\
     )$")]
-fn given_audit_group_4(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf4");
+fn given_audit_group_4(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -139,8 +136,8 @@ fn given_audit_group_4(world: &mut BddWorld) {
     a committed multi-edge blend whose Edge Split Type is User Defined|\
     a committed multi-edge blend whose Star Point Modification is User Defined\
     )$")]
-fn given_audit_group_5(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf5");
+fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -163,8 +160,8 @@ fn given_audit_group_5(world: &mut BddWorld) {
     a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Rotate no trim\"|\
     a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Scale\"\
     )$")]
-fn given_audit_group_6(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf6");
+fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -188,8 +185,8 @@ fn given_audit_group_6(world: &mut BddWorld) {
     a committed tubular offset along a closed curve with Trim Type Automatic and Periodic on|\
     a committed tubular offset along a free curve with one intersecting surface picked after the curve\
     )$")]
-fn given_audit_group_7(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf7");
+fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -211,8 +208,8 @@ fn given_audit_group_7(world: &mut BddWorld) {
     a cross-section group is applied to a surface and the document was saved and reopened|\
     a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
     )$")]
-fn given_audit_group_8(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf8");
+fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -226,7 +223,6 @@ fn given_audit_group_8(world: &mut BddWorld) {
     a curve above a curved patch and Create set to Curves|\
     a curve above a subdivision body|\
     a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
-    a curve crossed by a cutting curve at a quarter of its parameter range|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
     a curve near a curved patch and Vector Options set to Normal|\
@@ -262,14 +258,13 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
         );
         return;
     }
-    ensure_surface_patch(world, "AuditSrf9");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
     a curve projected onto a surface along a picked construction vector|\
     a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history|\
     a curve that spans the XZ plane with symmetric modelling enabled on it|\
-    a curve trimmed by a cutting curve, with the part from its start to the crossing kept|\
     a curve trimmed with Trim Type Range, Segment on and Display Original Template|\
     a curve whose CVs span 0 to 100 in X with both pivots at the origin|\
     a curve whose end lies near the symmetry plane|\
@@ -291,7 +286,7 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
         create_blend_deg5_four_points(world);
         return;
     }
-    ensure_surface_patch(world, "AuditSrf10");
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -315,8 +310,8 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     a folder that contains layers A and B, and layer C outside it|\
     a folder that contains layers A, B and C in the order B, A, C\
     )$")]
-fn given_audit_group_11(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AuditSrf11");
+fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -344,5 +339,5 @@ fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
         );
         return;
     }
-    ensure_surface_patch(world, "AuditSrf12");
+    start_not_made(&step.value);
 }

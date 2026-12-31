@@ -8,7 +8,8 @@ use super::{
 };
 use crate::runtime::model_selection::ClickMode;
 use oblikovati_api::wire::{
-    METHOD_BODY_LIST, METHOD_DOCUMENTS_EXPORT, METHOD_SYMMETRY_GET, METHOD_WORK_PLANES_CREATE,
+    METHOD_BODY_LIST, METHOD_DOCUMENTS_EXPORT, METHOD_SYMMETRY_GET, METHOD_TRANSACTION_UNDO,
+    METHOD_WORK_PLANES_CREATE,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{GuiMeasureChoice, GuiMeasurePanel, GuiShellAction, PropertyPanelEvent};
@@ -108,11 +109,38 @@ fn symmetry_takes_the_selected_plane_and_makes_the_mirror_body() {
     let state = call_wire(&mut rt, METHOD_SYMMETRY_GET, json!({}));
     assert_eq!(state["enabled"], true);
     assert_eq!(state["workPlaneRef"], format!("plane/{identity}"));
+    rt.start_command("Surface.SuspendSymmetry").unwrap();
+    assert!(!is_symmetry_on(&mut rt));
+    rt.start_command("Surface.Symmetry").unwrap();
+    assert!(is_symmetry_on(&mut rt));
     rt.start_command("Surface.RealizeMirror").unwrap();
     assert_eq!(body_count(&mut rt), 2);
-    rt.start_command("Surface.SuspendSymmetry").unwrap();
-    let state = call_wire(&mut rt, METHOD_SYMMETRY_GET, json!({}));
-    assert_eq!(state["enabled"], json!(false));
+}
+
+fn is_symmetry_on(rt: &mut Runtime) -> bool {
+    call_wire(rt, METHOD_SYMMETRY_GET, json!({}))["enabled"] == json!(true)
+}
+
+/// The view would draw the mirrored half over the real one (#4405).
+#[test]
+fn a_real_mirror_body_ends_the_symmetry_until_undo() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/yz"], "offset": "-10 mm"});
+    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
+    let identity = plane["ref"].as_str().unwrap().strip_prefix("plane/");
+    choose_feature(&mut rt, identity.unwrap().parse().unwrap());
+    rt.start_command("Surface.Symmetry").unwrap();
+    rt.start_command("Surface.RealizeMirror").unwrap();
+    assert!(!is_symmetry_on(&mut rt));
+    let refused = rt.start_command("Surface.SuspendSymmetry").unwrap_err();
+    assert!(
+        refused.contains("expected symmetry that is on"),
+        "{refused}"
+    );
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, json!({}));
+    assert_eq!(body_count(&mut rt), 1);
+    assert!(is_symmetry_on(&mut rt));
 }
 
 fn import(rt: &mut Runtime, path: &str) {
