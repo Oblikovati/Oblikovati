@@ -129,7 +129,7 @@ mod tests {
             1
         );
         assert_eq!(
-            line_at(600.0).hidden_by_menu((window, OfCurve), [650.0, 200.0]),
+            line_at(700.0).hidden_by_menu((window, OfCurve), [650.0, 200.0]),
             (0, 0)
         );
         assert_eq!(
