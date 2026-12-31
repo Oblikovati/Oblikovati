@@ -288,11 +288,11 @@ fn parameters_near(surface: &Handle<dyn GeomSurface>, at: Vec3) -> Result<(f64, 
     })
 }
 
-fn surface_of(face: &Shape) -> Result<Handle<dyn GeomSurface>, String> {
+pub(super) fn surface_of(face: &Shape) -> Result<Handle<dyn GeomSurface>, String> {
     BRepTool::surface(&topods::face(face).map_err(text)?).map_err(text)
 }
 
-fn value(surface: &Handle<dyn GeomSurface>, u: f64, v: f64) -> Result<Vec3, String> {
+pub(super) fn value(surface: &Handle<dyn GeomSurface>, u: f64, v: f64) -> Result<Vec3, String> {
     Ok(*surface.value(u, v).map_err(text)?.coordinates())
 }
 

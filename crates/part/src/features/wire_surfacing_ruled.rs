@@ -18,13 +18,18 @@ use crate::{
         feature_args::refuse_unused,
         wire_helpers::{dto::decode_wire_ref, wire_err},
         wire_surfacing_refs::{
-            collect_refs, eval_length_expr, finalize_with_refs, parse_vec3_slice, single_body_refs,
+            collect_refs, eval_length_expr, finalize_with_refs, parse_vec3_slice,
+            resolve_canonical_surface, single_body_refs,
         },
         wire_surfacing_ruled_sketch::ruled_from_sketch,
         wire_surfacing_side::{is_on_single_face, resolve_side},
     },
     kernel::body_queries::hex_key,
-    surfacing::fillets_blends::{FlangeDirection, FlangeSpec},
+    surfacing::{
+        fillets_blends::{FlangeDirection, FlangeSpec, SurfaceEdgeSide},
+        iso_curve::IsoCurve,
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 use oblikovati_api::wire::featureargs::{KIND_RULED_SURFACE, RuledSurface};
 use oblikovati_foundation::{Dimension, DomainError};
@@ -61,8 +66,22 @@ pub(crate) fn wire_add_ruled_surface(
     let spec = ruled_spec(doc, &args, p)?;
     match args.edge_refs.as_deref().unwrap_or_default() {
         [] => ruled_from_sketch(doc, (p, &args), &spec),
-        [only] => ruled_from_edge(doc, eval, only, &spec),
-        many => ruled_from_edges(doc, eval, many, &spec),
+        keys => ruled_from_keys(doc, eval, keys, &spec),
+    }
+}
+
+fn ruled_from_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    keys: &[String],
+    spec: &RuledSpec,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    if let Some(curve) = iso_source(keys)? {
+        return ruled_from_iso(doc, eval, &curve, spec);
+    }
+    match keys {
+        [only] => ruled_from_edge(doc, eval, only, spec),
+        many => ruled_from_edges(doc, eval, many, spec),
     }
 }
 
@@ -164,9 +183,53 @@ fn ruled_from_edge(
     finalize_with_refs(doc, KIND_RULED_SURFACE, op, refs)
 }
 
+/// The isoparametric curve of `edgeRefs`. It makes a flange alone, because the other edges can be
+/// on another surface.
+fn iso_source(keys: &[String]) -> Result<Option<IsoCurve>, DomainError> {
+    let mut curves = keys.iter().filter_map(|key| IsoCurve::parse(key));
+    let Some(first) = curves.next() else {
+        return Ok(None);
+    };
+    if keys.len() > 1 {
+        let subject = format!("ruledSurface.edgeRefs {keys:?}");
+        return Err(wire_err(subject, "one isoparametric curve, or only edges"));
+    }
+    let first = first.map_err(|cause| wire_err("ruledSurface.edgeRefs", cause))?;
+    Ok(Some(first))
+}
+
+fn ruled_from_iso(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    curve: &IsoCurve,
+    spec: &RuledSpec,
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let label = format!("ruledSurface.edgeRefs {curve}");
+    let base = resolve_canonical_surface(doc, eval, 0, &curve.face, "", &label)?;
+    if base.is_trimmed() {
+        return Err(wire_err(label, "a curve of a surface without trims"));
+    }
+    let flange = FlangeSpec {
+        iso_at: Some(curve.at),
+        ..build_flange_spec(base.patch, end_side(curve), spec)
+    };
+    let op = SurfacingOperation::Flange {
+        spec: Box::new(flange),
+    };
+    finalize_with_refs(doc, KIND_RULED_SURFACE, op, single_body_refs(base.geom_ref))
+}
+
+/// The side that the surface has at the curve when the surface ends there.
+fn end_side(curve: &IsoCurve) -> SurfaceEdgeSide {
+    match curve.constant_v {
+        true => SurfaceEdgeSide::VMax,
+        false => SurfaceEdgeSide::UMax,
+    }
+}
+
 fn build_flange_spec(
-    base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
-    edge: crate::surfacing::fillets_blends::SurfaceEdgeSide,
+    base_surface: NurbsSurfacePatch,
+    edge: SurfaceEdgeSide,
     spec: &RuledSpec,
 ) -> FlangeSpec {
     FlangeSpec {
@@ -177,6 +240,7 @@ fn build_flange_spec(
         length: spec.distance,
         crown: 0.0,
         flip: spec.flip,
+        iso_at: None,
     }
 }
 
@@ -271,3 +335,7 @@ fn body_with_edges(
         "existing edges of one body",
     ))
 }
+
+#[cfg(test)]
+#[path = "wire_surfacing_ruled_iso_tests.rs"]
+mod iso_tests;

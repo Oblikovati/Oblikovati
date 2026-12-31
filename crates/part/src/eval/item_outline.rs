@@ -28,6 +28,22 @@ fn stored_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segment
     Ok(point.or_else(|| part.stored_plane_outline(item)))
 }
 
+/// The outline of an item that needs no evaluated body: a part of a form or of a sketch.
+fn outline_without_body(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    if item.starts_with("freeform/") {
+        return form_part_outline(part, item).map(Some);
+    }
+    match spatial_item_outline(part, item)? {
+        Some(lines) => Ok(Some(lines)),
+        None => stored_item_outline(part, item),
+    }
+}
+
+fn form_part_outline(part: &PartDocument, item: &str) -> Result<Segments, DomainError> {
+    let missing = || eval_err(format!("selected item {item:?}"), "a part of a form");
+    part.form_part_lines(item).ok_or_else(missing)
+}
+
 impl EvaluatedPart {
     /// The border of a selected item as line segments; a point gives one segment without length.
     /// `item` is a panel reference, such as `edge:<key>`, `body/0`, or `sketch:2/profile/1`, or
@@ -49,17 +65,13 @@ impl EvaluatedPart {
         if let Some(axes) = self.coordinate_system_outline(part, item) {
             return Ok(axes);
         }
-        if let Some(lines) = spatial_item_outline(part, item)? {
+        if let Some(lines) = outline_without_body(part, item)? {
             return Ok(lines);
         }
-        if let Some(lines) = stored_item_outline(part, item)? {
-            return Ok(lines);
+        match self.iso_curve_lines(item)? {
+            Some(lines) => Ok(lines),
+            None => self.selected_item_outline(part, item, selected_item(part, self, item)?),
         }
-        if item.starts_with("freeform/") {
-            let missing = || eval_err(format!("selected item {item:?}"), "a part of a form");
-            return part.form_part_lines(item).ok_or_else(missing);
-        }
-        self.selected_item_outline(part, item, selected_item(part, self, item)?)
     }
 
     fn selected_item_outline(

@@ -14,6 +14,7 @@ fn automotive_flange_matches_exact_length_and_draft_angle() {
         length: 3.2,
         crown: 0.0,
         flip: false,
+        iso_at: None,
     };
     let flange = spec.build().expect("flange");
     let (u0, u1) = flange.u_domain();
@@ -35,6 +36,7 @@ fn surface_normal_flange_with_crown_and_flip_builds_cleanly() {
         length: 2.5,
         crown: 0.25,
         flip: true,
+        iso_at: None,
     };
     let flange = spec.build().expect("crowned flange");
     assert_eq!(flange.v_degree, 2);
@@ -49,6 +51,7 @@ fn flange_on(base: NurbsSurfacePatch, edge: SurfaceEdgeSide) -> FlangeSpec {
         length: 1.5,
         crown: 0.0,
         flip: false,
+        iso_at: None,
     }
 }
 
@@ -91,4 +94,34 @@ fn a_flange_on_an_arch_has_its_length_everywhere() {
     let spec = flange_on(arch, SurfaceEdgeSide::VMax);
     let error = worst_error(&spec, &spec.build().expect("a flange"));
     assert!(error < 1.2e-3, "{error} cm");
+}
+
+#[test]
+fn a_flange_inside_a_surface_starts_on_its_isoparametric_curve() {
+    let base =
+        primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 8.0, 4.0).expect("base plane");
+    let corner = base.eval(base.u_domain().0, base.v_domain().0);
+    let far = base.eval(base.u_domain().1, base.v_domain().1);
+    for (edge, axis) in [(SurfaceEdgeSide::UMax, 0), (SurfaceEdgeSide::VMax, 1)] {
+        let mut spec = flange_on(base.clone(), edge);
+        spec.iso_at = Some(0.3);
+        let flange = spec.build().expect("inner flange");
+        let start = flange.eval(flange.u_domain().1, flange.v_domain().0);
+        let wanted = corner[axis] + 0.3 * (far[axis] - corner[axis]);
+        assert!((start[axis] - wanted).abs() < 1e-9, "{edge:?}: {start:?}");
+    }
+}
+
+#[test]
+fn a_flange_on_a_closed_surface_starts_where_the_surface_has_no_edge() {
+    let base = primitive_cylinder([0.0; 3], [0.0, 0.0, 1.0], 2.0, 5.0);
+    let base = base.expect("cylinder");
+    let ((u0, u1), (v0, _)) = (base.u_domain(), base.v_domain());
+    let on_curve = base.eval(u0 + 0.4 * (u1 - u0), v0);
+    let mut spec = flange_on(base, SurfaceEdgeSide::UMax);
+    spec.direction = FlangeDirection::SurfaceNormal;
+    spec.iso_at = Some(0.4);
+    let flange = spec.build().expect("inner flange");
+    let start = flange.eval(flange.u_domain().0, flange.v_domain().0);
+    assert!(vec3::dist(start, on_curve) < 1e-9, "{start:?} {on_curve:?}");
 }

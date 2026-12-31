@@ -48,6 +48,7 @@ pub(crate) mod gap_sections;
 mod geometry_readback;
 #[cfg(test)]
 mod hex_key_tests;
+pub(crate) mod iso_curves;
 pub(crate) mod locator_geometry;
 pub(crate) mod nurbs_extract;
 mod range_box;

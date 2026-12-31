@@ -28,6 +28,7 @@ mod face_curves;
 mod face_wire;
 mod health_text;
 mod hlr_curves;
+mod iso_pick;
 mod item_outline;
 mod item_pick;
 #[cfg(test)]

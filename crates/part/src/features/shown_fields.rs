@@ -18,8 +18,8 @@ use super::{
     surfacing_slices::{
         achieved, align_panel, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels,
         detach, fill_panel, fillet_panel, freeform_edits, freeform_face, freeform_mirror,
-        freeform_thicken, planarize, project_curve, refine_panels, shape_panels, skin,
-        symmetric_fillet, symmetry_align,
+        freeform_thicken, planarize, project_curve, shape_panels, skin, symmetric_fillet,
+        symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };

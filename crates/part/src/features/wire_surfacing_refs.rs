@@ -47,6 +47,18 @@ pub(super) struct ResolvedSurfaceInput {
     pub(super) geom_ref: Option<SurfacingGeometryRef>,
 }
 
+impl ResolvedSurfaceInput {
+    /// Whether the selected face is only a part of its surface.
+    pub(super) fn is_trimmed(&self) -> bool {
+        let place = match &self.geom_ref {
+            Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
+            _ => 0,
+        };
+        let face = self.body.as_ref().and_then(|body| body.faces.get(place));
+        face.is_some_and(|face| !face.loops.is_empty())
+    }
+}
+
 /// Resolved 3D curve input with its bound `(FeatureId, ReferenceKey)` or sketch reference.
 pub(super) struct ResolvedCurveInput {
     pub(super) curve: NurbsCurve3D,

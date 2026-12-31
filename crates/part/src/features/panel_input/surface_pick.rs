@@ -9,6 +9,7 @@ use crate::{
     features::wire_helpers::{dto::resolve_body_selector, point_ref},
     kernel::body_queries::hex_key,
     sketch::{SketchEntityId, SketchPlane},
+    surfacing::iso_curve::IsoCurve,
 };
 use oblikovati_command_core::GeometryKind;
 use oblikovati_foundation::DomainError;
@@ -58,6 +59,18 @@ impl PanelInput<'_> {
         let reference = |item: &String| match item.starts_with("sketch:") {
             true => self.curve_number(id, item).map(|_| item.clone()),
             false => self.entity_key(id, item, "edge"),
+        };
+        items.iter().map(reference).collect()
+    }
+
+    /// Edges as keys, and isoparametric curves of a surface as `iso:<u or v>:<fraction>:<key>`.
+    pub(crate) fn edges_or_iso(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+        let items = self.required_picks(id)?;
+        let reference = |item: &String| match IsoCurve::parse(item) {
+            Some(curve) => curve
+                .map(|curve| curve.to_string())
+                .map_err(|cause| self.refuse(id, cause)),
+            None => self.entity_key(id, item, "edge"),
         };
         items.iter().map(reference).collect()
     }

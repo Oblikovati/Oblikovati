@@ -40,7 +40,7 @@ fn corners(part: &Fixture) -> [[f64; 3]; 4] {
     [(u0, v0), (u1, v0), (u0, v1), (u1, v1)].map(|(u, v)| patch.eval(u, v))
 }
 
-fn assert_corner(part: &Fixture, point: [f64; 3]) {
+pub(super) fn assert_corner(part: &Fixture, point: [f64; 3]) {
     let corners = corners(part);
     let is_at = |corner: &[f64; 3]| vec3::dist(*corner, point) < COARSE_SOLVER_TOL;
     assert!(corners.iter().any(is_at), "{point:?} in {corners:?}");

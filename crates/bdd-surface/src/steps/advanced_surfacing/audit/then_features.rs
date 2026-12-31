@@ -175,7 +175,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     a blend curve of degree 5 with one span is created|\
     a blend is built whose cross-section follows the first profile at its position and the second profile at its position|\
     a corner patch closes the corner|\
-    a flange is previewed along that isoparametric curve|\
     a passive CV that is farther along the hull moves by less than a nearer one|\
     a seam follows the shared edge across both surfaces|\
     a subdivision body is created from the region|\
