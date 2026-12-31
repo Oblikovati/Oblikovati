@@ -184,7 +184,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the vector reports the direction 0 0\\.6 0\\.8 and the length 5|\
     the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
-    there are two keypoint arcs of radius 10 mm with the same centre, each with a sweep of 60 degrees|\
     three blend surfaces and one base surface are listed as its inputs|\
     two influence factor fields are available|\
     two trimmed surfaces exist|\

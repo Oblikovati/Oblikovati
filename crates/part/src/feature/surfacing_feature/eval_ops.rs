@@ -6,6 +6,7 @@ use super::eval_ext::{DeformSurfaceInput, eval_deform_surface};
 use super::eval_helpers::{apply_crown_and_mode, resolve_extend_distance};
 use super::eval_mesh::eval_mesh_surface;
 use super::eval_primitives::body_only_err;
+use super::eval_rail::eval_rail_op;
 use super::eval_square::{SquarePatchInput, elevate_curve_min_degree, eval_square_with_options};
 use super::{MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation};
 use crate::surfacing::advanced_ops::offset_surface;
@@ -19,7 +20,7 @@ use crate::surfacing::primary_surfaces::basis::{
     basis_functions, find_span, greville_abscissae, solve_linear_system,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, rail_surface, revolve_nurbs_surface, skin_surface,
+    NurbsSurfacePatch, PrimarySurfaceError, revolve_nurbs_surface, skin_surface,
     skin_surface_with_options, square_coons_patch,
 };
 use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge, extension_of_edge};
@@ -47,7 +48,7 @@ pub(super) fn eval_primary(
             sections,
             options: None,
         } => skin_surface(sections),
-        SurfacingOperation::Rail { .. } => eval_rail_op(op),
+        SurfacingOperation::Rail { .. } => eval_rail_op(op, opts.boundary_options.as_ref()),
         SurfacingOperation::Square { .. } => eval_square_op(op, opts.boundary_options.as_ref()),
         SurfacingOperation::Revolve { .. } => eval_revolve_op(op),
         _ => unexpected_variant_err("primary"),
@@ -117,25 +118,6 @@ pub(super) fn eval_deform_mesh_or_sculpt_op(
         SurfacingOperation::CvSculpt { .. } => eval_cv_sculpt(op),
         _ => unexpected_variant_err("deform/mesh/sculpt"),
     }
-}
-
-fn eval_rail_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::Rail {
-        profile,
-        rail_1,
-        rail_2,
-        crown,
-        parallel,
-        ..
-    } = op
-    else {
-        return unexpected_variant_err("rail");
-    };
-    let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
-    if crown.abs() > crate::tolerances::CONFUSION_TOL || *parallel {
-        apply_crown_and_mode(&mut patch, *crown, *parallel);
-    }
-    Ok(patch)
 }
 
 fn eval_square_op(

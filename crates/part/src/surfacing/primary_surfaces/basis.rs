@@ -5,7 +5,8 @@
 use super::PrimarySurfaceError;
 
 const KNOT_TOL: f64 = 1e-10;
-pub(crate) const MAX_STACK_DEGREE: usize = 7;
+/// Each permitted degree has its arrays on the stack.
+pub(crate) const MAX_STACK_DEGREE: usize = crate::surfacing::MAX_DEGREE;
 
 /// Find the knot span index `i` such that `knots[i] <= t < knots[i + 1]`
 /// (clamping `t == knots[n]` to `n - 1`).

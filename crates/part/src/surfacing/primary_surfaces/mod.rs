@@ -13,6 +13,7 @@ pub mod primitives;
 mod primitives_caps;
 pub mod primitives_ext;
 pub mod rail;
+mod rail_contacts;
 mod rail_frames;
 pub mod revolve;
 pub mod skin;

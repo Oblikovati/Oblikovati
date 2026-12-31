@@ -311,7 +311,7 @@ fn the_first_body_gets_the_settings_that_waited_for_it() {
     assert!((first.origin.unwrap()[0] - 5.0).abs() < 1e-5);
 }
 
-/// The kernel gives a curve of degree 8 here, and a curve of the application has 7 at most.
+/// The kernel gives a curve of degree 8 here.
 #[test]
 fn a_section_of_a_free_surface_has_a_curvature() {
     let mut part = fixture();

@@ -52,6 +52,17 @@ impl<'a> CurveInputs<'a> {
     /// The curve of argument `key`. A value with control points is the curve itself.
     pub(super) fn curve(&mut self, key: &str) -> Result<NurbsCurve3D, DomainError> {
         let given = self.args.get(key).cloned().unwrap_or(Value::Null);
+        self.read_curve(key, given)
+    }
+
+    /// The curves of the list in argument `key`; none when the request has no such list.
+    pub(super) fn listed_curves(&mut self, key: &str) -> Result<Vec<NurbsCurve3D>, DomainError> {
+        let given = self.args.get(key).and_then(Value::as_array);
+        let given = given.cloned().unwrap_or_default().into_iter();
+        given.map(|curve| self.read_curve(key, curve)).collect()
+    }
+
+    fn read_curve(&mut self, key: &str, given: Value) -> Result<NurbsCurve3D, DomainError> {
         let label = format!("{} {key} {given}", self.kind);
         self.count += 1;
         let read = |cause| {
