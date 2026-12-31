@@ -26,6 +26,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .edit_feature_in_repl(doc_id, feature_id)
             .map_err(|e| e.to_string())?;
+        // A form opens in the Freeform environment, as it does when the user makes it.
+        self.note_contextual_environment(&spec.command_id);
         self.activate_repl_panel(spec);
         self.start_with_presets();
         self.name_edited_source(DatumFeatureId(feature_id.raw()));
