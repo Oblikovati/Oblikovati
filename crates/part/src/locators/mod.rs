@@ -5,6 +5,9 @@
 //! user selects, and the measurement reads the exact B-rep and never the mesh of the display.
 
 mod anchor;
+mod deviation;
+#[cfg(test)]
+mod deviation_tests;
 mod document;
 mod measurement;
 mod panel;
@@ -27,6 +30,14 @@ pub(crate) enum LocatorKind {
     Diameter,
     Angle,
     ClosestPoint,
+    /// A text with a leader; it has no value.
+    Annotation,
+    /// The distance from a place of a curve.
+    Deviation,
+    CurveDeviation,
+    CurveSurfaceDeviation,
+    SurfaceDeviation,
+    PlaneDeviation,
 }
 
 /// What one click gives to a locator.
@@ -40,6 +51,10 @@ pub(crate) enum LocatorSlot {
     Circle,
     /// An edge or a face as a whole.
     Target,
+    Curve,
+    Surface,
+    /// A plane, or an edge or a face as a whole.
+    PlaneOrObject,
 }
 
 /// The words of a tool and what it takes.
@@ -53,7 +68,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 5] = [
+const TOOLS: [LocatorTool; 11] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -105,6 +120,75 @@ const TOOLS: [LocatorTool; 5] = [
             (LocatorSlot::Target, "Select the target curve or surface"),
         ],
     },
+    LocatorTool {
+        kind: LocatorKind::Annotation,
+        command: "Inspect.Annotate",
+        name: "Annotation",
+        panel: Some("Annotate Options"),
+        slots: &[(LocatorSlot::Place, "Select the point for the text")],
+    },
+    LocatorTool {
+        kind: LocatorKind::Deviation,
+        command: "Inspect.Deviation",
+        name: "Deviation",
+        panel: None,
+        slots: &[
+            (
+                LocatorSlot::OnCurve,
+                "Select the place on the curve to measure from",
+            ),
+            (
+                LocatorSlot::Target,
+                "Select the curve or the surface to measure to",
+            ),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::CurveDeviation,
+        command: "Inspect.CurveDeviation",
+        name: "Curve Deviation",
+        panel: Some("Curve to Curve Deviation"),
+        slots: &[
+            (LocatorSlot::Curve, "Select a curve to measure from"),
+            (LocatorSlot::Curve, "Select a curve to measure to"),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::CurveSurfaceDeviation,
+        command: "Inspect.CurveSurfaceDeviation",
+        name: "Curve Surface Deviation",
+        panel: Some("Curve to Surface Deviation Options"),
+        slots: &[
+            (LocatorSlot::Curve, "Select a curve to measure from"),
+            (LocatorSlot::Surface, "Select a surface to measure to"),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::SurfaceDeviation,
+        command: "Inspect.SurfaceDeviation",
+        name: "Surface Deviation",
+        panel: Some("Surface to Surface Deviation Options"),
+        slots: &[
+            (LocatorSlot::Surface, "Select a surface to measure from"),
+            (LocatorSlot::Surface, "Select a surface to measure to"),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::PlaneDeviation,
+        command: "Inspect.PlaneDeviation",
+        name: "Plane Deviation",
+        panel: Some("Object to Plane Deviation Control"),
+        slots: &[
+            (
+                LocatorSlot::PlaneOrObject,
+                "Select a plane OR select a curve or surface",
+            ),
+            (
+                LocatorSlot::PlaneOrObject,
+                "Select the plane or the object that is missing",
+            ),
+        ],
+    },
 ];
 
 impl LocatorKind {
@@ -127,6 +211,15 @@ pub(crate) struct LocatorOptions {
     pub(crate) projected_along: Option<[f64; 3]>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub(crate) show_prefix: bool,
+    /// The words of an annotation; empty until the user types them.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) text: String,
+    /// Which of Min, Mean, Max, and Comb the user switched on or off.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) switched: BTreeMap<String, bool>,
+    /// The part (0 to 1) of the first curve that the locator measures.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) range: Option<[f64; 2]>,
 }
 
 /// A measurement in the document.

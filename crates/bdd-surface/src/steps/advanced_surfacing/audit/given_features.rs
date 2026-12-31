@@ -235,16 +235,7 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     a curve whose CVs span 0 to 100 in X with both pivots at the origin|\
     a curve whose end lies near the symmetry plane|\
     a curve-on-surface on a patch|\
-    a curve-to-curve locator created with Length Projected in the top view|\
-    a curve-to-curve locator that reports a minimum near 0 mm and a maximum near 2 mm|\
-    a curve-to-curve locator whose maximum label was dragged aside|\
-    a curve-to-curve locator whose range is limited to Start 0\\.25 and End 0\\.75|\
-    a curve-to-curve locator with Show Mean on and Show Comb off|\
-    a curve-to-surface locator on a curve lying near a surface|\
-    a curve-to-surface locator with Show Mean on and Show Comb off|\
-    a degree 5 blend curve with four blend points|\
-    a deviation locator placed at the middle of a curve|\
-    a deviation locator whose label was dragged aside\
+     a degree 5 blend curve with four blend points\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     if step.value == "a degree 5 blend curve with four blend points" {
@@ -256,10 +247,6 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a disposable surface patch is open|\
-    a distance locator from a point on a curve to a point on a surface|\
-    a distance locator renamed to \"wheelbase\"|\
-    a distance locator whose label was dragged aside|\
-    a distance measurement that I have made invisible|\
     a document with one referenced file|\
     a document with one referenced file that has been moved away on disk|\
     a draft flange preview on two curves|\

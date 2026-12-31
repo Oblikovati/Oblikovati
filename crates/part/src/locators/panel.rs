@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The option panel of the tools that measure (#4405).
 
-use super::{LocatorKind, LocatorOptions, LocatorTool, document::refused, tool_of_command};
+use super::{
+    LocatorKind, LocatorOptions, LocatorTool,
+    deviation::{COMB, MAX, MEAN, MIN},
+    document::refused,
+    tool_of_command,
+};
 use crate::document::PartDocument;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 
 const MODE: &str = "mode";
 const PREFIX: &str = "prefix";
 const RESET: &str = "reset";
+const TEXT: &str = "text";
+const START: &str = "start";
+const END: &str = "end";
 const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
@@ -31,7 +39,12 @@ impl LocatorOptions {
                 self.projected_along = (mode == PROJECTED).then_some(view);
             }
             (PREFIX, PanelValue::Toggle(shown)) => self.show_prefix = *shown,
+            (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
+            (MIN | MEAN | MAX | COMB, PanelValue::Toggle(shown)) => {
+                self.switched.insert(field.to_owned(), *shown);
+            }
+            (START | END, value) => self.set_range(field, value)?,
             _ => {
                 let subject = format!("locator option {field:?} with {value:?}");
                 return Err(refused(subject, "an option of the panel"));
@@ -39,7 +52,27 @@ impl LocatorOptions {
         }
         Ok(())
     }
+
+    fn set_range(&mut self, field: &str, value: &PanelValue) -> Result<(), DomainError> {
+        let typed = match value {
+            PanelValue::Expression(typed) | PanelValue::Text(typed) => typed.trim().parse().ok(),
+            PanelValue::Quantity(typed) => Some(typed.value),
+            _ => None,
+        };
+        let mut range = self.range.unwrap_or(WHOLE);
+        range[usize::from(field == END)] = typed.unwrap_or(f64::NAN);
+        let is_part = 0.0 <= range[0] && range[0] < range[1] && range[1] <= 1.0;
+        if !is_part {
+            let subject = format!("{field} of the range with {value:?}");
+            return Err(refused(subject, "0 <= start < end <= 1"));
+        }
+        self.range = (range != WHOLE).then_some(range);
+        Ok(())
+    }
 }
+
+/// The range of a full curve.
+const WHOLE: [f64; 2] = [0.0, 1.0];
 
 impl LocatorTool {
     fn panel_spec(&self, options: &LocatorOptions) -> Option<PropertyPanelSpec> {
@@ -61,23 +94,73 @@ impl LocatorTool {
     }
 
     fn controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
+        match self.kind {
+            LocatorKind::Annotation => vec![text_field(&options.text)],
+            kind if kind.has_range() => self.range_controls(options),
+            _ => self.value_controls(options),
+        }
+    }
+
+    fn value_controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
         let has_prefix = self.kind != LocatorKind::ClosestPoint;
-        let selected = options.projected_along.map_or(TRUE, |_| PROJECTED);
-        let mode = PanelControlSpec::EnumChoice {
-            id: MODE.into(),
-            label: self.mode_label().into(),
-            options: [TRUE, PROJECTED].map(String::from).to_vec(),
-            selected: selected.into(),
-            radio: false,
-        };
         let prefix = PanelControlSpec::Toggle {
             id: PREFIX.into(),
             label: "Show Prefix".into(),
             checked: options.show_prefix,
         };
         let prefix = has_prefix.then_some(prefix);
-        let shown = [Some(mode), prefix, Some(reset_button())];
+        let shown = [
+            Some(self.mode_choice(options)),
+            prefix,
+            Some(reset_button()),
+        ];
         shown.into_iter().flatten().collect()
+    }
+
+    fn range_controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
+        let switch = |item: &str| PanelControlSpec::Toggle {
+            id: item.into(),
+            label: format!("Show {item}"),
+            checked: self.kind.shows(options, item),
+        };
+        let mut controls = [MIN, MEAN, MAX, COMB].map(switch).to_vec();
+        if self.kind == LocatorKind::CurveDeviation {
+            controls.insert(0, self.mode_choice(options));
+            let [start, end] = options.range.unwrap_or(WHOLE);
+            controls.extend([(START, "Start", start), (END, "End", end)].map(part_field));
+        }
+        controls.push(reset_button());
+        controls
+    }
+
+    fn mode_choice(&self, options: &LocatorOptions) -> PanelControlSpec {
+        let selected = options.projected_along.map_or(TRUE, |_| PROJECTED);
+        PanelControlSpec::EnumChoice {
+            id: MODE.into(),
+            label: self.mode_label().into(),
+            options: [TRUE, PROJECTED].map(String::from).to_vec(),
+            selected: selected.into(),
+            radio: false,
+        }
+    }
+}
+
+fn part_field((id, label, part): (&str, &str, f64)) -> PanelControlSpec {
+    PanelControlSpec::QuantityInput {
+        id: id.into(),
+        label: label.into(),
+        dimension: Dimension::Unitless,
+        expression: format!("{part:.4}"),
+        parameter_menu: false,
+    }
+}
+
+fn text_field(words: &str) -> PanelControlSpec {
+    PanelControlSpec::TextInput {
+        id: TEXT.into(),
+        label: "Text".into(),
+        value: words.into(),
+        required: false,
     }
 }
 

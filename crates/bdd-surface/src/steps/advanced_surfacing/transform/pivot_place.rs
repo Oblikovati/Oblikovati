@@ -12,8 +12,8 @@ use crate::{
             edit_panel::set_open_choice,
             eval_ext2::locators::{add_points, measure},
             geometry_probe::{Point3, distance, edge_poles, minus, nearest_on_edge},
-            locator_text::{MM, assert_label_at, assert_value_shown, shown_with_unit},
-            nav_pick::view_pick::drag_places,
+            label_drag::{assert_label_dragged, drag_label},
+            locator_text::{MM, assert_value_shown, shown_with_unit},
             shared::{
                 assert_live_ui_text, click_ui_widget, create_cv_curve, exec_cmd, start_named_tool,
             },
@@ -41,7 +41,9 @@ const CHORD: &str = "profile-chord";
 const LOCATOR: &str = "locator-value";
 /// The measured places in cm on the surface.
 const LOCATOR_ENDS: [Point3; 2] = [[2.0, 0.0, 0.0], [6.0, 0.0, 0.0]];
-const LABEL_DRAG_CM: f64 = 4.0;
+/// The notes with the ends and with the middle in cm of the measured line.
+const LOCATOR_AT: &str = "locator-ends";
+const LABEL_AT: &str = "locator-middle";
 
 #[given("a surface with its pivot far from it")]
 #[given("a surface with its pivot at the origin")]
@@ -74,8 +76,14 @@ fn given_collinear_target_points(world: &mut BddWorld) {
 #[given("a distance locator whose label overlaps the model")]
 fn given_locator_label_on_model(world: &mut BddWorld) {
     given_pivot_surface(world);
-    measure(world, "Measure Distance", &LOCATOR_ENDS);
+    measure_ends(world, LOCATOR_ENDS);
     keep_locator_value(world);
+}
+
+fn measure_ends(world: &mut BddWorld, ends: [Point3; 2]) {
+    measure(world, "Measure Distance", &ends);
+    click_ui_widget(world, "OK");
+    remember(world, LOCATOR_AT, &ends.concat());
 }
 
 fn keep_locator_value(world: &mut BddWorld) {
@@ -160,12 +168,14 @@ fn chord(world: &BddWorld) -> f64 {
 
 #[then("the label moves and the measured value is unchanged")]
 fn then_label_moved_value_same(world: &mut BddWorld) {
-    let [x, y, z] = label_place();
-    assert_label_at(world, "mm", [x, y + LABEL_DRAG_CM, z]);
-    assert_eq!(
-        shown_with_unit(world, MM),
-        recall(world, LOCATOR),
-        "lengths in mm"
+    let place = recall(world, LABEL_AT);
+    assert_label_dragged(world, " mm", [place[0], place[1], place[2]]);
+    // The status bar has the value also, until the next tool starts.
+    let kept = recall(world, LOCATOR)[0];
+    let shown = shown_with_unit(world, MM);
+    assert!(
+        !shown.is_empty() && shown.iter().all(|value| *value == kept),
+        "expected {kept} mm, got {shown:?}"
     );
 }
 
@@ -311,23 +321,18 @@ fn when_transform_with_rotate_scale(world: &mut BddWorld) {
 #[given(regex = r#"^a distance locator showing (\d+(?:\.\d+)?)$"#)]
 fn given_distance_locator_showing(world: &mut BddWorld, val_mm: f64) {
     given_pivot_surface(world);
-    measure(
-        world,
-        "Measure Distance",
-        &[[0.0; 3], [val_mm / MM_IN_CM, 0.0, 0.0]],
-    );
+    let [start, _] = LOCATOR_ENDS;
+    let end = [start[0] + val_mm / MM_IN_CM, start[1], start[2]];
+    // The pointer stops at a full pixel, and only a point gives the exact distance.
+    add_points(world, &[start, end]);
+    measure_ends(world, [start, end]);
     assert_value_shown(world, val_mm, MM);
 }
 
 #[when(regex = r#"^I drag its label(?: aside)?$"#)]
 fn when_drag_locator_label(world: &mut BddWorld) {
-    start_named_tool(world, "Move Locator");
-    let [x, y, z] = label_place();
-    drag_places(world, [x, y, z], [x, y + LABEL_DRAG_CM, z]);
-}
-
-/// Middle in cm of the measured line, where the label is before the drag.
-fn label_place() -> Point3 {
-    let [start, end] = LOCATOR_ENDS;
-    std::array::from_fn(|axis| (start[axis] + end[axis]) / 2.0)
+    let ends = recall(world, LOCATOR_AT);
+    let place = [0, 1, 2].map(|axis| (ends[axis] + ends[axis + 3]) / 2.0);
+    drag_label(world, " mm", place);
+    remember(world, LABEL_AT, &place);
 }

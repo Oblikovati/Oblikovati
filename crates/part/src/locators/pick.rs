@@ -2,8 +2,8 @@
 //! What a click gives to a tool that measures, and what the view shows of the locators (#4405).
 
 use super::{
-    Locator, LocatorAnchor, LocatorSlot, document::refused, measurement::LocatorReading,
-    tool_of_command,
+    Locator, LocatorAnchor, LocatorKind, LocatorSlot, document::refused,
+    measurement::LocatorReading, tool_of_command,
 };
 use crate::{
     document::PartDocument,
@@ -11,8 +11,8 @@ use crate::{
     kernel::body_queries::locator_geometry::{edge_circle, edge_part_near, face_uv_near},
     vec3::add,
 };
-use oblikovati_command_core::SelectorKind;
-use oblikovati_foundation::{DomainError, UnitsOfMeasure};
+use oblikovati_command_core::{PanelValue, SelectorKind};
+use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
 
 /// The view line, its visible parts, and the pick radius, as in `EvaluatedPart::pick_item`.
 type SightArgs<'a> = ([[f64; 3]; 2], &'a [([f64; 2], bool)], [f64; 2]);
@@ -22,8 +22,13 @@ type SightArgs<'a> = ([[f64; 3]; 2], &'a [([f64; 2], bool)], [f64; 2]);
 pub struct ShownLocator {
     pub id: u64,
     pub name: String,
-    /// The names of the ends that are on geometry.
-    pub ends: Vec<&'static str>,
+    /// The user hid it, thus only the browser shows it.
+    pub hidden: bool,
+    /// A leader goes to a text also when nobody moved the text.
+    pub is_note: bool,
+    /// The values, such as "Distance: 5 mm", then the ends with their places, such as "Point Locator
+    /// at 0 mm, 5 mm, 0 mm".
+    pub details: Vec<String>,
     /// The name, the text, the place, and the measured place of each label.
     pub labels: Vec<(String, String, [f64; 3], [f64; 3])>,
     pub lines: Vec<Vec<[f64; 3]>>,
@@ -60,13 +65,26 @@ impl EvaluatedPart {
             let subject = format!("item {index} of {command:?}");
             refused(subject, "an item that the tool needs")
         })?;
-        let anchor = match slot {
-            LocatorSlot::Place => self.place_anchor(part, sight)?,
-            LocatorSlot::OnCurve => self.curve_anchor(part, sight)?,
-            LocatorSlot::Circle => self.circle_anchor(part, sight)?,
-            LocatorSlot::Target => self.target_anchor(part, sight)?,
-        };
+        let anchor = self.slot_anchor(*slot, part, sight)?;
         Ok(anchor.map(|anchor| anchor.to_string()))
+    }
+
+    fn slot_anchor(
+        &self,
+        slot: LocatorSlot,
+        part: &PartDocument,
+        sight: SightArgs<'_>,
+    ) -> Result<Option<LocatorAnchor>, DomainError> {
+        let whole = |found: Option<LocatorAnchor>| found.map(LocatorAnchor::whole);
+        match slot {
+            LocatorSlot::Place => self.place_anchor(part, sight),
+            LocatorSlot::OnCurve => self.curve_anchor(part, sight),
+            LocatorSlot::Circle => self.circle_anchor(part, sight),
+            LocatorSlot::Target => self.target_anchor(part, sight),
+            LocatorSlot::Curve => self.curve_anchor(part, sight).map(whole),
+            LocatorSlot::Surface => self.surface_anchor(part, sight.0, sight.1).map(whole),
+            LocatorSlot::PlaneOrObject => self.plane_or_object_anchor(part, sight),
+        }
     }
 
     /// The smallest thing at the cursor: a point, then an edge, then a face.
@@ -145,17 +163,32 @@ impl EvaluatedPart {
         part: &PartDocument,
         sight: SightArgs<'_>,
     ) -> Result<Option<LocatorAnchor>, DomainError> {
-        if let Some(LocatorAnchor::OnEdge(key, _)) = self.curve_anchor(part, sight)? {
-            return Ok(Some(LocatorAnchor::Edge(key)));
-        }
-        let surface = self.surface_anchor(part, sight.0, sight.1)?;
-        Ok(surface.map(|anchor| match anchor {
-            LocatorAnchor::OnFace(key, _) => LocatorAnchor::Face(key),
-            other => other,
-        }))
+        let found = match self.curve_anchor(part, sight)? {
+            None => self.surface_anchor(part, sight.0, sight.1)?,
+            curve => curve,
+        };
+        Ok(found.map(LocatorAnchor::whole))
     }
 
-    /// Measure each visible locator of `part` on the geometry that it has now.
+    /// A curve, then a work plane that no surface covers, then a surface.
+    fn plane_or_object_anchor(
+        &self,
+        part: &PartDocument,
+        sight: SightArgs<'_>,
+    ) -> Result<Option<LocatorAnchor>, DomainError> {
+        let (line, spans, aperture) = sight;
+        if let Some(curve) = self.curve_anchor(part, sight)? {
+            return Ok(Some(curve.whole()));
+        }
+        let plane = self.pick_item(part, SelectorKind::WorkPlane, line, spans, aperture)?;
+        if let Some(plane) = plane.filter(|item| item.contains('/')) {
+            return Ok(Some(LocatorAnchor::Work(plane)));
+        }
+        let surface = self.surface_anchor(part, line, spans)?;
+        Ok(surface.map(LocatorAnchor::whole))
+    }
+
+    /// Measure each locator of `part` on the geometry that it has now.
     ///
     /// # Example
     /// ```
@@ -168,9 +201,40 @@ impl EvaluatedPart {
     pub fn shown_locators(&self, part: &PartDocument) -> Vec<ShownLocator> {
         let units = part.parameters().units();
         let locators = part.extras.locators.iter();
-        let visible = locators.filter(|locator| !locator.hidden);
         let show = |locator| ShownLocator::new(locator, self.read_locator(locator), units);
-        visible.map(show).collect()
+        locators.map(show).collect()
+    }
+
+    /// Measure the locator that `PartDocument::add_locator` adds for the same arguments. The
+    /// document does not change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// let at = ["origin/point/center".to_owned()];
+    /// let view = [0.0, 0.0, -1.0];
+    /// let shown = evaluated.preview_locator(&part, "Inspect.Annotate", &at, &[], view);
+    /// assert_eq!(shown.unwrap().name, "Annotation1");
+    /// assert!(part.locator_names().is_empty());
+    /// ```
+    pub fn preview_locator(
+        &self,
+        part: &PartDocument,
+        command: &str,
+        anchors: &[String],
+        options: &[(String, PanelValue)],
+        view: [f64; 3],
+    ) -> Result<ShownLocator, DomainError> {
+        let locator = part.draft_locator(command, anchors, options, view)?;
+        let units = part.parameters().units();
+        Ok(ShownLocator::new(
+            &locator,
+            self.read_locator(&locator),
+            units,
+        ))
     }
 }
 
@@ -180,11 +244,11 @@ impl ShownLocator {
         reading: Result<LocatorReading, String>,
         units: &UnitsOfMeasure,
     ) -> Self {
-        let ends = locator.anchors.iter().map(LocatorAnchor::point_name);
         let mut shown = Self {
             id: locator.id,
             name: locator.name.clone(),
-            ends: ends.collect(),
+            hidden: locator.hidden,
+            is_note: locator.kind == LocatorKind::Annotation,
             ..Self::default()
         };
         match reading {
@@ -195,6 +259,17 @@ impl ShownLocator {
     }
 
     fn take(&mut self, locator: &Locator, reading: LocatorReading, units: &UnitsOfMeasure) {
+        let ends = locator.anchors.iter().zip(&reading.marks);
+        let ends = ends.map(|(anchor, at)| end_text(anchor, *at, units));
+        let values = reading.values.iter();
+        let values = values.map(|value| value.row_text(units, locator));
+        let spans = reading.spans.iter();
+        let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
+        let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
+        self.details = values.chain(spans).chain(tolerance).collect();
+        if reading.spans.is_empty() && reading.tolerance.is_none() {
+            self.details.extend(ends);
+        }
         (self.lines, self.marks) = (reading.lines, reading.marks);
         self.labels.extend(reading.values.iter().map(|value| {
             let offset = locator.label_offsets.get(value.name).copied();
@@ -204,3 +279,30 @@ impl ShownLocator {
         }));
     }
 }
+
+fn end_text(anchor: &LocatorAnchor, at: [f64; 3], units: &UnitsOfMeasure) -> String {
+    format!("{} at {}", anchor.point_name(), place_text(&at, units))
+}
+
+fn ends_text(ends: &[[f64; 3]; 2], units: &UnitsOfMeasure) -> String {
+    ends.each_ref().map(|at| place_text(at, units)).join(" to ")
+}
+
+fn place_text(at: &[f64; 3], units: &UnitsOfMeasure) -> String {
+    at.map(|part| length_text(part, units)).join(", ")
+}
+
+fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
+    let shown = units.display_rounded_expression(Quantity::new(length, Dimension::Length));
+    shown.unwrap_or_else(|cause| cause.to_string())
+}
+
+/// The error in full steps of 1 um, and never less than it is.
+fn tolerance_text(tolerance: f64, units: &UnitsOfMeasure) -> String {
+    let steps = (tolerance / STEP_CM - LEAST_STEP).ceil().max(0.0);
+    format!("Tolerance: {}", length_text(steps * STEP_CM, units))
+}
+
+const STEP_CM: f64 = 1.0e-4; // tol:display — 1 um, the last digit of a label in mm
+/// A rounding error of the arithmetic is not a full step.
+const LEAST_STEP: f64 = 1.0e-6; // tol:display — part of a step
