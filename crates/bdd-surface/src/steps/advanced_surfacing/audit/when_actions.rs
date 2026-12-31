@@ -82,7 +82,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I create an exclusive selection set named \"roof\" from that surface|\
-    I delete the construction plane and move one of the blend points|\
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\

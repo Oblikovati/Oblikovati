@@ -46,6 +46,7 @@ mod resolve_params;
 mod resolve_pieces;
 mod side_outputs;
 mod sketch_curves;
+mod stored_plane;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

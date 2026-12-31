@@ -87,7 +87,6 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the blend curve has degree 7|\
     the blend curve has degree 7 and Uniform knot spacing|\
     the blend point is at the same position as before the save and does not move with the surface|\
-    the blend point stays on the plane where the construction plane was|\
     the blend points of that curve are hidden again\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
