@@ -151,6 +151,7 @@ fn planar_circle_def(planarity_tol: f64) -> PartFeatureDefinition {
     let boundary = keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0).expect("circle");
     let op = SurfacingOperation::SetPlanar {
         boundary,
+        more_loops: Vec::new(),
         planarity_tol,
     };
     PartFeatureDefinition::Surfacing(Box::new(

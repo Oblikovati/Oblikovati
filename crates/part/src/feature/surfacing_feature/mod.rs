@@ -85,6 +85,7 @@ pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
 };
+pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
@@ -287,6 +288,9 @@ pub enum SurfacingOperation {
     },
     SetPlanar {
         boundary: NurbsCurve3D,
+        /// The other closed loops: holes, islands in holes, and surfaces beside the first one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_loops: Vec<NurbsCurve3D>,
         #[serde(default = "default_planarity_tol")]
         planarity_tol: f64,
     },

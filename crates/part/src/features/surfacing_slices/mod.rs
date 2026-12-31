@@ -3,6 +3,7 @@
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
 pub(crate) mod achieved;
+mod achieved_curve;
 mod achieved_report;
 #[cfg(test)]
 mod achieved_report_tests;
@@ -27,6 +28,7 @@ mod curves;
 mod cut_panels;
 pub(crate) mod detach;
 pub(crate) mod dynamic_section;
+mod edge_loops;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;
@@ -34,6 +36,9 @@ mod edits_ext;
 mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
+mod edits_network;
+#[cfg(test)]
+mod edits_network_tests;
 mod edits_stitch;
 pub(crate) mod fillet_panel;
 pub(crate) mod freeform_bridge;

@@ -186,7 +186,7 @@ pub(super) fn filter_holes_inside(
         .collect()
 }
 
-pub(super) fn point_in_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
+pub(crate) fn point_in_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
     let mut inside = false;
     let n = poly.len();
     let mut j = n.saturating_sub(1);

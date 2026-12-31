@@ -225,10 +225,12 @@ fn given_natural_trim(world: &mut BddWorld) {
         "trimMode": "keepInside"
     });
     add_named_feature(world, "trim", args, TRIMMED);
-    assert!(
-        feature_body(world, TRIMMED).edges > 4,
-        "expected a trim loop"
-    );
+    // The trim is a feature with a loop of its own. The loop has the four natural sides, because
+    // no part of the circle is on the patch.
+    assert_eq!(feature_body(world, TRIMMED).edges, 4, "sides of the trim");
+    let read = body_box(world, TRIMMED);
+    let gap = largest(&gaps(&read, &[[0.0; 3], [10.0, 10.0, 0.0]]));
+    assert!(gap <= FOLLOW_CM, "expected the full patch, got {read:?}");
 }
 
 #[when("I offset it by 5 mm with the default options")]

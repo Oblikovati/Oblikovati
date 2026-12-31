@@ -16,6 +16,7 @@ use crate::{
 };
 pub(in crate::features::surfacing_slices) use contact_input::bounds_a_face;
 pub(in crate::features) use contact_input::refused_pick;
+pub(in crate::features::surfacing_slices) use contact_input::{curve_edges, free_curves};
 pub(crate) use panel::{disabled, is_shown};
 pub(crate) use wire_add::{SYMMETRIC_FILLET_ARGS, add_symmetric_fillet};
 

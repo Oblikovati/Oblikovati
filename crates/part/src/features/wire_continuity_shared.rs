@@ -5,7 +5,14 @@ use super::{build_seam_ctx, collect_seam_samples, evaluate_edge_tangents};
 use crate::{
     eval::EvaluatedPart,
     features::wire_continuity_curve::CurvatureNormMode,
-    kernel::{NamedSolid, body_queries::hex_key},
+    features::wire_helpers::wire_err,
+    kernel::{
+        NamedSolid,
+        body_queries::{
+            edge_stations::{Spacing, station_parts},
+            hex_key,
+        },
+    },
     surfacing::tool_contract::ClassAContinuityTolerances,
     vec3::dist,
 };
@@ -38,7 +45,15 @@ impl EdgeStation {
     /// # Example
     /// `station.miss(1)` is `Some("3.00 deg")` at a break of 3 degrees.
     pub fn miss(&self, level: usize) -> Option<String> {
-        let limits = ClassAContinuityTolerances::default();
+        self.miss_with(level, ClassAContinuityTolerances::default())
+    }
+
+    /// As [`Self::miss`], with other tolerances.
+    pub(crate) fn miss_with(
+        &self,
+        level: usize,
+        limits: ClassAContinuityTolerances,
+    ) -> Option<String> {
         let checks = [
             (!limits.passes_g0(self.gap_mm)).then(|| format!("{:.3} mm", self.gap_mm)),
             (!limits.passes_g1(self.angle_deg)).then(|| format!("{:.2} deg", self.angle_deg)),
@@ -62,6 +77,15 @@ impl EdgeStation {
 #[derive(Clone, Debug, PartialEq)]
 pub struct SharedEdge {
     pub stations: Vec<EdgeStation>,
+}
+
+/// The keys of the face and of the edge on one side of a shared edge.
+pub(crate) type EdgeSide<'a> = [&'a str; 2];
+
+/// Which shared edges to measure, and at which places.
+pub(crate) struct EdgeSearch<'a> {
+    pub(crate) wants: &'a dyn Fn([EdgeSide<'_>; 2]) -> bool,
+    pub(crate) spacing: Spacing,
 }
 
 impl SharedEdge {
@@ -120,17 +144,25 @@ impl EvaluatedPart {
     /// assert!(part.shared_edges().edges.is_empty(), "the part has no surfaces");
     /// ```
     pub fn shared_edges(&self) -> SharedEdges {
+        self.find_shared_edges(&EdgeSearch {
+            wants: &|_| true,
+            spacing: Spacing::Count(STATIONS),
+        })
+    }
+
+    /// Measure only the shared edges that the `search` wants.
+    pub(crate) fn find_shared_edges(&self, search: &EdgeSearch<'_>) -> SharedEdges {
         let mut found = SharedEdges::default();
         let mut rims = Vec::new();
         let bodies = self.evaluation().ordered_bodies();
         for solid in bodies.filter(|body| body.is_surface()) {
             let keys = solid.edge_reference_keys(self.scope(), self.document_guid());
             for key in found.keep(keys).unwrap_or_default() {
-                let rim = self.read_edge(solid, hex_key(&key), &mut found);
+                let rim = self.read_edge(solid, hex_key(&key), (search, &mut found));
                 rims.extend(found.keep(rim).flatten());
             }
         }
-        self.measure_rims(&rims, &mut found);
+        self.measure_rims(&rims, (search, &mut found));
         found
     }
 
@@ -139,7 +171,7 @@ impl EvaluatedPart {
         &self,
         solid: &'a NamedSolid,
         key: String,
-        found: &mut SharedEdges,
+        (search, found): (&EdgeSearch<'_>, &mut SharedEdges),
     ) -> Result<Option<Rim<'a>>, String> {
         let (scope, guid) = (self.scope(), self.document_guid());
         let mut faces = solid.incident_face_keys_for_edge(scope, guid, &key)?;
@@ -147,8 +179,10 @@ impl EvaluatedPart {
             return Ok(None);
         };
         if let Some(other) = faces.pop() {
-            let edge = self.measure_edge([solid, solid], (face, other), [&key, ""]);
-            found.edges.push(edge.map_err(|cause| cause.to_string())?);
+            if (search.wants)([[&face, &key], [&other, &key]]) {
+                let edge = self.measure_edge([solid, solid], (face, other), [&key, ""], search);
+                found.edges.push(edge.map_err(|cause| cause.to_string())?);
+            }
             return Ok(None);
         }
         self.read_rim(solid, key, face).map(Some)
@@ -160,7 +194,7 @@ impl EvaluatedPart {
         key: String,
         face: String,
     ) -> Result<Rim<'a>, String> {
-        let read = evaluate_edge_tangents(solid, self, &key, 3);
+        let read = evaluate_edge_tangents(solid, self, &key, &[0.0, 0.5, 1.0]);
         let (_, places, _) = read.map_err(|cause| cause.to_string())?;
         let places = std::array::from_fn(|at| std::array::from_fn(|axis| places[at * 3 + axis]));
         Ok(Rim {
@@ -171,11 +205,14 @@ impl EvaluatedPart {
         })
     }
 
-    fn measure_rims(&self, rims: &[Rim<'_>], found: &mut SharedEdges) {
+    fn measure_rims(&self, rims: &[Rim<'_>], (search, found): (&EdgeSearch<'_>, &mut SharedEdges)) {
+        let is_wanted = |a: &Rim<'_>, b: &Rim<'_>| {
+            (search.wants)([[&a.face, &a.key], [&b.face, &b.key]]) && a.continues_in(b)
+        };
         for (index, a) in rims.iter().enumerate() {
-            for b in rims[index + 1..].iter().filter(|b| a.continues_in(b)) {
+            for b in rims[index + 1..].iter().filter(|b| is_wanted(a, b)) {
                 let faces = (a.face.clone(), b.face.clone());
-                let edge = self.measure_edge([a.solid, b.solid], faces, [&a.key, &b.key]);
+                let edge = self.measure_edge([a.solid, b.solid], faces, [&a.key, &b.key], search);
                 let edge = found.keep(edge.map_err(|cause| cause.to_string()));
                 found.edges.extend(edge);
             }
@@ -187,10 +224,15 @@ impl EvaluatedPart {
         [a, b]: [&NamedSolid; 2],
         faces: (String, String),
         [edge_a, edge_b]: [&str; 2],
+        search: &EdgeSearch<'_>,
     ) -> Result<SharedEdge, DomainError> {
+        let parts = self
+            .locator_edge(edge_a)
+            .and_then(|edge| station_parts(&edge, search.spacing));
+        let parts = parts.map_err(|cause| wire_err("shared edge", cause))?;
         // A ratio to the larger curvature stays a ratio also where one side is flat.
         let seam = build_seam_ctx(a, b, self, faces, edge_b, CurvatureNormMode::Max);
-        let samples = collect_seam_samples(&seam, edge_a, STATIONS)?;
+        let samples = collect_seam_samples(&seam, edge_a, &parts)?;
         let stations = samples.iter().map(EdgeStation::of_sample).collect();
         Ok(SharedEdge { stations })
     }

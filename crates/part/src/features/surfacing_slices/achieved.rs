@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The measured results of an accepted surface tool, for the edit panel (#4405): how far a rebuild or
-//! a smoothing moved its surface, and how smooth an alignment is.
+//! a smoothing moved its surface or its curve, and how smooth an alignment is.
+use super::{achieved_curve::moved_curve_distance, curve_edit};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -45,6 +46,14 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     !FIELDS.contains(&field) || values.get(field).is_some_and(measured)
 }
 
+/// The rows of results in the panel of `command`. Nobody can type in them.
+pub(crate) fn disabled(command: &str) -> &'static [&'static str] {
+    match command {
+        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" | curve_edit::COMMAND => FIELDS,
+        _ => &[],
+    }
+}
+
 /// A result is not an input, and it is not the result of changed inputs.
 pub(crate) fn forget(values: &mut InitialPanelValues) {
     values.retain(|field, _| !FIELDS.contains(&field.as_str()));
@@ -52,6 +61,9 @@ pub(crate) fn forget(values: &mut InitialPanelValues) {
 
 /// Add the measured results of a feature that has them.
 pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelValues) {
+    if let Some(distance) = moved_curve_distance(doc, id) {
+        show_distance(doc, distance, shown);
+    }
     let Some(operation) = current_operation(doc, None, (id, is_measured)) else {
         return;
     };

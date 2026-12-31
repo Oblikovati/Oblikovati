@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The work planes, work axes, and work points of a part as shapes that a window can draw (#4308).
 
-use super::{evaluated::EvaluatedPart, origin_shapes::origin_shapes};
+use super::{
+    evaluated::{EvaluatedPart, eval_err},
+    origin_shapes::origin_shapes,
+};
 use crate::{
     document::PartDocument,
     eval_source::PartEvalSnapshot,
@@ -11,6 +14,7 @@ use crate::{
     },
     sketch::SketchPlane,
 };
+use oblikovati_foundation::DomainError;
 
 /// The start of the reference of each part of a user coordinate system.
 pub(super) const UCS_REFERENCE: &str = "ucs/";
@@ -31,6 +35,19 @@ const UCS_AXIS_LENGTH: f64 = 2.0;
 pub(super) type DatumShape = (String, bool, Vec<[f64; 3]>);
 
 impl EvaluatedPart {
+    /// Read the evaluated orthonormal frame for a `Ucs` feature.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn frame(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_ucs(id); }
+    /// ```
+    pub fn datum_ucs(&self, feature: FeatureId) -> Result<ResolvedUcs, DomainError> {
+        self.evaluation()
+            .datum_evaluation()
+            .ucs(feature)
+            .map_err(|e| eval_err("ucs", e))
+    }
+
     /// The visible work planes (four corners), axes (two ends), and points (one position), each
     /// with the reference that a panel selector takes, for example `plane/4` or `origin/axis/z`.
     ///

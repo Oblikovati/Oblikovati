@@ -9,8 +9,8 @@ use crate::{
         geometry_probe::{edge_degree, edge_spans},
         nav_pick::view_pick::pick_place_with,
         shared::{
-            add_named_feature, assert_live_ui_text, create_cv_curve, ensure_part_doc, exec_cmd,
-            list_model_features, start_named_tool,
+            add_named_feature, create_cv_curve, ensure_part_doc, exec_cmd, list_model_features,
+            start_named_tool,
         },
     },
     world::BddWorld,
@@ -19,7 +19,6 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 #[given("a curve with stretch handles at both ends")]
-#[given("a dense curve from a cross-section")]
 fn given_curve_edit_b(world: &mut BddWorld) {
     ensure_cv_curve(world, "EditCrvB");
 }
@@ -52,12 +51,6 @@ fn when_duplicate_isoparm(world: &mut BddWorld) {
     start_named_tool(world, "Duplicate Curve");
 }
 
-#[then("a single-span degree 5 curve is created and its deviation from the input is reported")]
-fn then_fit_deg5_one_span_created(world: &mut BddWorld) {
-    assert_degree_and_spans(world, "FitCurve1", [5, 1]);
-    assert_live_ui_text(world, "Deviation");
-}
-
 #[then("the input curve itself becomes degree 5 with 2 spans")]
 fn then_fit_deg5_two_spans_created(world: &mut BddWorld) {
     assert_degree_and_spans(world, "FitCurve2", [5, 2]);
@@ -82,22 +75,6 @@ fn edit_curve_b_id(world: &BddWorld) -> u64 {
         .or_else(|| features.last())
         .expect("curve feature EditCrvB")
         .id
-}
-
-#[when("I fit a degree 5 curve with one span")]
-fn when_fit_deg5_one_span(world: &mut BddWorld) {
-    let id = edit_curve_b_id(world);
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id },
-            "operation": "rebuild",
-            "degree": 5,
-            "spans": 1
-        }),
-        "FitCurve1",
-    );
 }
 
 #[given(regex = r"^(?:Create History off and )?[Mm]odify target on$")]

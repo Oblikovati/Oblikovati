@@ -64,7 +64,7 @@ fn base_face_number(key: &[u8]) -> Option<usize> {
 }
 
 /// The feature that made the entity with this key.
-pub(super) fn producer_of_key(key: &str) -> Option<FeatureId> {
+pub(crate) fn producer_of_key(key: &str) -> Option<FeatureId> {
     let bytes = decode_hex_key(key).ok()?;
     let envelope = ReferenceEnvelope::decode(&bytes).ok()?;
     Some(FeatureId(envelope.context))

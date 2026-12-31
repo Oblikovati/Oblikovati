@@ -18,7 +18,6 @@ use super::notes::start_not_made;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
 #[given(regex = "^(?:\
-    a gap check locator whose range was shortened with Modify Range|\
     a group of three surfaces that I have ungrouped|\
     a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface|\
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
@@ -68,9 +67,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a periodic curve of degree 3 with five different CVs|\
     a persistent curve continuity locator made with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
     a persistent curve continuity locator made with a tangent tolerance of 0\\.1 degrees|\
-    a persistent surface continuity locator made with Find G2 and 5 checkpoints per span|\
-    a persistent surface continuity locator made with a gap tolerance of 0\\.01 mm|\
-    a persistent surface continuity locator with Show Max Labels on|\
     a planar curve in the XY plane mapped onto a curved target surface with Create History on|\
     a planar curve in the XZ plane mapped onto a curved target surface with Create History on|\
     a point on the target is added as a clamper\
@@ -88,7 +84,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
     a referenced file with one of its layers hidden and another given a local colour|\
     a retopo region of four edges, each with Divisions 4, and Snap Distance 10, with history|\
     a row of 5 cage CVs aligned to a curve with Projection Type Closest, Start 0 and End 1, with history|\
-    a saved document with a gap check locator between two panels 3 to 4 mm apart|\
     a saved document with a mesh-to-surface locator|\
     a saved script with a boolean input|\
     a saved script with an integer slider input from 0 to 100 in steps of 5|\

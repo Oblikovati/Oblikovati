@@ -33,6 +33,10 @@ pub struct ShownLocator {
     pub labels: Vec<(String, String, [f64; 3], [f64; 3])>,
     pub lines: Vec<Vec<[f64; 3]>>,
     pub marks: Vec<[f64; 3]>,
+    /// The places of a check, each with the difference that is too large.
+    pub stations: Vec<([f64; 3], Option<String>)>,
+    /// The results of the edges, each at its place, and whether the edge passes.
+    pub edges: Vec<([f64; 3], String, bool)>,
     /// Why the locator has no value now.
     pub problem: Option<String>,
 }
@@ -188,7 +192,8 @@ impl EvaluatedPart {
         Ok(surface.map(LocatorAnchor::whole))
     }
 
-    /// Measure each locator of `part` on the geometry that it has now.
+    /// The value of each locator of `part` on the geometry that it has now. A measurement stays until
+    /// its own geometry changes.
     ///
     /// # Example
     /// ```
@@ -201,7 +206,11 @@ impl EvaluatedPart {
     pub fn shown_locators(&self, part: &PartDocument) -> Vec<ShownLocator> {
         let units = part.parameters().units();
         let locators = part.extras.locators.iter();
-        let show = |locator| ShownLocator::new(locator, self.read_locator(locator), units);
+        let mut cache = self.locator_cache();
+        // The locator of the open tool has the next ID.
+        let next = part.next_locator_id();
+        cache.keep_only(|id| id == next || locators.clone().any(|locator| locator.id == id));
+        let show = |locator| ShownLocator::new(locator, cache.read(self, locator), units);
         locators.map(show).collect()
     }
 
@@ -232,7 +241,7 @@ impl EvaluatedPart {
         let units = part.parameters().units();
         Ok(ShownLocator::new(
             &locator,
-            self.read_locator(&locator),
+            self.locator_cache().read(self, &locator),
             units,
         ))
     }
@@ -259,25 +268,32 @@ impl ShownLocator {
     }
 
     fn take(&mut self, locator: &Locator, reading: LocatorReading, units: &UnitsOfMeasure) {
-        let ends = locator.anchors.iter().zip(&reading.marks);
-        let ends = ends.map(|(anchor, at)| end_text(anchor, *at, units));
-        let values = reading.values.iter();
-        let values = values.map(|value| value.row_text(units, locator));
-        let spans = reading.spans.iter();
-        let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
-        let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
-        self.details = values.chain(spans).chain(tolerance).collect();
-        if reading.spans.is_empty() && reading.tolerance.is_none() {
-            self.details.extend(ends);
-        }
-        (self.lines, self.marks) = (reading.lines, reading.marks);
+        self.details = detail_rows(locator, &reading, units);
         self.labels.extend(reading.values.iter().map(|value| {
             let offset = locator.label_offsets.get(value.name).copied();
             let at = add(value.at, offset.unwrap_or_default());
             let text = value.text(units, locator);
             (value.name.to_owned(), text, at, value.at)
         }));
+        (self.lines, self.marks) = (reading.lines, reading.marks);
+        (self.stations, self.edges) = (reading.stations, reading.edges);
     }
+}
+
+fn detail_rows(locator: &Locator, reading: &LocatorReading, units: &UnitsOfMeasure) -> Vec<String> {
+    let values = reading.values.iter();
+    let values = values.map(|value| value.row_text(units, locator));
+    let spans = reading.spans.iter();
+    let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
+    let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
+    let mut rows: Vec<_> = values.chain(spans).chain(tolerance).collect();
+    rows.extend(reading.notes.iter().cloned());
+    rows.extend(locator.option_rows(units));
+    if reading.spans.is_empty() && reading.tolerance.is_none() {
+        let ends = locator.anchors.iter().zip(&reading.marks);
+        rows.extend(ends.map(|(anchor, at)| end_text(anchor, *at, units)));
+    }
+    rows
 }
 
 fn end_text(anchor: &LocatorAnchor, at: [f64; 3], units: &UnitsOfMeasure) -> String {
@@ -288,12 +304,16 @@ fn ends_text(ends: &[[f64; 3]; 2], units: &UnitsOfMeasure) -> String {
     ends.each_ref().map(|at| place_text(at, units)).join(" to ")
 }
 
+fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
+    amount_text(length, Dimension::Length, units)
+}
+
 fn place_text(at: &[f64; 3], units: &UnitsOfMeasure) -> String {
     at.map(|part| length_text(part, units)).join(", ")
 }
 
-fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
-    let shown = units.display_rounded_expression(Quantity::new(length, Dimension::Length));
+pub(super) fn amount_text(amount: f64, dimension: Dimension, units: &UnitsOfMeasure) -> String {
+    let shown = units.display_rounded_expression(Quantity::new(amount, dimension));
     shown.unwrap_or_else(|cause| cause.to_string())
 }
 
