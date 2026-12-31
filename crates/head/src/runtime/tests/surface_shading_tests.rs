@@ -104,11 +104,11 @@ fn a_curvature_map_with_a_range_has_a_legend_until_the_shading_ends() {
     assert_eq!(shader.curvature.value_range, Some([-0.5, 1.5]));
     let legend = rt.shading_legend().unwrap();
     assert_eq!((legend.spec.min, legend.spec.max), (-0.5, 1.5));
-    let ends = [legend.colors.first(), legend.colors.last()];
-    assert_eq!(
-        ends,
-        [Some(&[0.0, 0.0, 1.0, 1.0]), Some(&[1.0, 0.0, 0.0, 1.0])]
-    );
+    // At 3/8 of the range the blue light is a half. The view shows it as 188 of 255.
+    for (step, color) in [(0, [0, 0, 255]), (12, [0, 255, 188]), (32, [255, 0, 0])] {
+        let [red, green, blue, _] = legend.colors[step].map(|it| (it * 255.0).round() as u8);
+        assert_eq!([red, green, blue], color, "step {step}");
+    }
     let title = "Gaussian Curvature [1/cm^2]".to_owned();
     let labels = shown_labels(&mut rt);
     assert!(labels.contains(&title), "{labels:?}");

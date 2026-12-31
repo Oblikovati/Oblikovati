@@ -164,6 +164,23 @@ fn shader_of(args: &DiagnosticShadingArgs) -> Option<ViewportDiagnosticShader> {
     Some(shader)
 }
 
+fn curvature_color(at: f64, is_gaussian: bool, shader: &ViewportDiagnosticShader) -> [f32; 4] {
+    let color = DiagnosticShader::eval_curvature_color_rgba(at, is_gaussian, &shader.curvature);
+    drawn_color(color)
+}
+
+/// The view takes the colors of a map as linear light, and a legend takes sRGB channels. Without
+/// this conversion the same value has two colors.
+fn drawn_color([red, green, blue, alpha]: [f32; 4]) -> [f32; 4] {
+    let encoded = |light: f32| {
+        if light <= 0.003_130_8 {
+            return 12.92 * light;
+        }
+        1.055 * light.powf(1.0 / 2.4) - 0.055
+    };
+    [encoded(red), encoded(green), encoded(blue), alpha]
+}
+
 fn value_range(args: &DiagnosticShadingArgs) -> Option<[f64; 2]> {
     Some([**args.min_value.as_ref()?, **args.max_value.as_ref()?])
 }
@@ -176,7 +193,7 @@ fn curvature_legend(args: &DiagnosticShadingArgs) -> Option<GuiViewportLegend> {
     let is_gaussian = shader.mode == DiagnosticShaderMode::GaussianCurvature;
     let color = |step: u32| {
         let at = min + (max - min) * f64::from(step) / f64::from(LEGEND_STEPS);
-        DiagnosticShader::eval_curvature_color_rgba(at, is_gaussian, &shader.curvature)
+        curvature_color(at, is_gaussian, &shader)
     };
     let spec = ViewportLegendSpec {
         id: "host.curvature".into(),
