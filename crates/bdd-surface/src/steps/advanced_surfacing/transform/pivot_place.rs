@@ -2,16 +2,25 @@
 //! Pivot placement and snapping steps (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::assert_bodies_finite,
-        shared::{
-            assert_live_ui_text, create_cv_curve, create_nurbs_primitive, exec_cmd, submit_line,
-            submit_line_raw,
+    steps::{
+        advanced_surfacing::{
+            assertions::assert_bodies_finite,
+            audit::collections::body_box,
+            geometry_probe::distance,
+            shared::{
+                assert_live_ui_text, create_cv_curve, create_nurbs_primitive, exec_cmd,
+                submit_line, submit_line_raw,
+            },
         },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+
+const MM_IN_CM: f64 = 10.0;
+/// Largest distance in mm between a shown place and the correct one.
+const SAME_PLACE_MM: f64 = 1e-3; // tol:display
 
 #[given("a surface with its pivot far from it")]
 #[given("a surface with its pivot at the origin")]
@@ -30,7 +39,22 @@ fn when_center_pivot(world: &mut BddWorld) {
     exec_cmd(world, "Surface.CenterPivot");
 }
 
+/// The place in mm of the pivot of the selected object, from the fields that show it.
+fn shown_pivot(world: &BddWorld) -> [f64; 3] {
+    ["Pivot X", "Pivot Y", "Pivot Z"].map(|field| expect::number_in_field(world, field))
+}
+
 #[then("the pivot lies at the centre of the surface's bounding box")]
+fn then_pivot_at_box_centre(world: &mut BddWorld) {
+    let [low, high] = body_box(world, "PivotSrf1");
+    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) * 0.5 * MM_IN_CM);
+    let pivot = shown_pivot(world);
+    assert!(
+        distance(pivot, centre) <= SAME_PLACE_MM,
+        "expected the pivot at {centre:?} mm, got {pivot:?} mm"
+    );
+}
+
 #[then("the object's geometry has not moved")]
 #[then("the local axes display rotated and the geometry is unchanged")]
 #[then("the geometry has not moved in world space")]
@@ -42,8 +66,10 @@ fn then_pivot_result_valid(world: &mut BddWorld) {
     assert_bodies_finite(world, 1);
 }
 
+/// The numbers of the scenario are in the unit of the document, mm; the CVs are in cm.
 #[given(regex = r#"^a curve whose CVs span (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) in X$"#)]
-fn given_curve_cvs_span_x(world: &mut BddWorld, x0: f64, x1: f64) {
+fn given_curve_cvs_span_x(world: &mut BddWorld, from_mm: f64, to_mm: f64) {
+    let (x0, x1) = (from_mm / MM_IN_CM, to_mm / MM_IN_CM);
     let mid1 = x0 + (x1 - x0) / 3.0;
     let mid2 = x0 + 2.0 * (x1 - x0) / 3.0;
     create_cv_curve(
@@ -58,9 +84,18 @@ fn given_curve_cvs_span_x(world: &mut BddWorld, x0: f64, x1: f64) {
     );
 }
 
+/// A "50" at another place of the window is not the pivot, thus only its field is read (#4405).
 #[then(regex = r#"^the pivot X is (\d+(?:\.\d+)?)$"#)]
+fn then_pivot_x(world: &mut BddWorld, expected: f64) {
+    let [x, ..] = shown_pivot(world);
+    assert!(
+        (x - expected).abs() <= SAME_PLACE_MM,
+        "expected the pivot X {expected} mm, got {x} mm"
+    );
+}
+
 #[then(regex = r#"^it still shows (\d+(?:\.\d+)?)$"#)]
-fn then_pivot_numeric_value(world: &mut BddWorld, expected: f64) {
+fn then_locator_still_shows(world: &mut BddWorld, expected: f64) {
     assert_live_ui_text(world, &expected.to_string());
 }
 

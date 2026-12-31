@@ -43,7 +43,7 @@ const fn pick(id: &'static str, label: &'static str, kind: SelectorKind) -> Fiel
 
 pub(super) const TRIM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "surface_trim",
-    title: "Surface Trim",
+    title: "Trim Surface",
     collapsed: false,
     fields: &[
         surfaces("Target Surface", 1, 1),

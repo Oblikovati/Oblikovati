@@ -13,8 +13,8 @@ use super::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        attach, curve_edit, curve_fillet, detach, freeform_edits, freeform_face, freeform_mirror,
-        freeform_thicken, planarize, shape_panels,
+        achieved, attach, curve_edit, curve_fillet, detach, freeform_edits, freeform_face,
+        freeform_mirror, freeform_thicken, planarize, shape_panels,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -104,6 +104,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
+        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
         _ => true,
     }
 }
@@ -296,6 +297,7 @@ pub(crate) fn disabled_fields(
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
+        "Surface.Rebuild" | "Surface.Fair" => &[achieved::FIELD],
         _ => &[],
     }
 }

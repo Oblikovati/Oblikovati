@@ -36,6 +36,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.PlanarizeCurve", "PLANARIZECURVE", &["PLANARIZE"], CommandCategory::Surface, CommandContext::Part, "Project and flatten a 3D curve onto a plane.", "PLANARIZECURVE (curve)"),
     CommandSpec::new("Surface.ProjectCos", "PROJECTCOS", &["COS"], CommandCategory::Surface, CommandContext::Part, "Project a curve onto a surface as a curve-on-surface.", "PROJECTCOS (curve) (surface)"),
     CommandSpec::new("Surface.OffsetCurve", "OFFSETCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Offset a 3D curve or curve-on-surface.", "OFFSETCURVE (curve) 2"),
+    CommandSpec::new("Surface.TrimCurve", "TRIMCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Trim a curve where a cutting curve crosses it.", "TRIMCURVE (curve) (cutting curve)"),
     // Surface — Sculpt, Deform & Mesh
     CommandSpec::new("Surface.EditCvs", "EDITCVS", &["CVMOVE"], CommandCategory::Surface, CommandContext::Part, "Interactively sculpt control vertices of curves or surfaces.", "EDITCVS (surface)"),
     CommandSpec::new("Surface.LatticeFfd", "LATTICEFFD", &["FFD"], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "LATTICEFFD (surface)"),
@@ -57,5 +58,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.ConstructionPlane", "CPLANE", &[], CommandCategory::Surface, CommandContext::Part, "Create a surfacing construction plane.", "CPLANE"),
     CommandSpec::new("Surface.ToggleConstructionPlane", "TOGGLECPLANE", &[], CommandCategory::Surface, CommandContext::Part, "Toggle active construction plane mode.", "TOGGLECPLANE"),
     CommandSpec::new("Surface.Symmetry", "SYMMETRY", &["SYMMETRICMODELING"], CommandCategory::Surface, CommandContext::Part, "Toggle symmetric surfacing modeling.", "SYMMETRY"),
+    CommandSpec::new("Surface.SymmetryPlane", "SYMMETRYPLANE", &[], CommandCategory::Surface, CommandContext::Part, "Set the selected plane as the symmetry plane.", "SYMMETRYPLANE (plane)"),
+    CommandSpec::new("Surface.SuspendSymmetry", "SUSPENDSYMMETRY", &[], CommandCategory::Surface, CommandContext::Part, "Turn the symmetry off and keep its plane.", "SUSPENDSYMMETRY"),
     CommandSpec::new("Surface.RealizeMirror", "REALIZEMIRROR", &[], CommandCategory::Surface, CommandContext::Part, "Materialize symmetric mirror surfacing geometry.", "REALIZEMIRROR"),
 ];

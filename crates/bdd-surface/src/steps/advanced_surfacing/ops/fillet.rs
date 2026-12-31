@@ -2,8 +2,8 @@
 //! Surfacing operations steps for Class-A surface fillet and workflow (#4304).
 
 use super::fillet_checks::{
-    FIXTURE_SETS, FilletSets, MADE_SETS, assert_circular_sections, assert_curvature_continuous,
-    assert_trimmed_to_contacts, section_edges,
+    FIXTURE_SETS, FilletSets, MADE_SETS, assert_circular_sections, assert_contact_curves,
+    assert_curvature_continuous, assert_sets_untrimmed, assert_trimmed_to_contacts, section_edges,
 };
 use crate::{
     steps::advanced_surfacing::{
@@ -243,10 +243,9 @@ fn when_set_trim_type_cos(world: &mut BddWorld) {
 }
 
 #[then("contact curves-on-surface are created and the input surfaces are not trimmed")]
-fn then_cos_created_inputs_untrimmed(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "contact curves-on-surface are created and the input surfaces are not trimmed",
-    );
+fn then_cos_created_inputs_untrimmed(world: &mut BddWorld) {
+    assert_contact_curves(world, "SurfaceFillet1", MADE_SETS, 0.8);
+    assert_sets_untrimmed(world);
 }
 
 #[when("I set Construction Type to Existing Theoretical and enter a contact width")]

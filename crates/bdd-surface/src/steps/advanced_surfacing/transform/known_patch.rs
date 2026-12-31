@@ -7,7 +7,7 @@ use crate::{
             assertions::live_bodies,
             audit::notes::{recall, remember},
             edit_panel::set_open_choice,
-            geometry_probe::{Point3, distance, live_faces, minus, nearest_on_face},
+            geometry_probe::{Point3, distance, eval_keyed_face, live_faces, minus, points},
             shared::{add_named_feature, click_ui_widget},
             surfaces_ext::surface_edit::{body_cvs, body_spline},
             tool_picks::{accept, begin, pick_at},
@@ -17,11 +17,16 @@ use crate::{
     },
     world::BddWorld,
 };
-use oblikovati_api::{types::BSplineSurfaceDef, wire::BodyInfo};
+use oblikovati_api::{
+    types::BSplineSurfaceDef,
+    wire::{BodyInfo, FACE_EVAL_CLOSEST_POINT},
+};
 use serde_json::json;
 
 const SHAPE: &str = "known-patch-shape";
 const NOTE: &str = "known-patch-cvs";
+/// Points for each side of the net of the CVs. A distance changes little in one step.
+const STEPS: usize = 6;
 /// Largest distance in cm between two positions of one CV that did not move.
 const SAME_CV_CM: f64 = 1e-6; // tol:display
 const AXIS: &str = "Direction or Rotation Axis";
@@ -80,27 +85,54 @@ pub(crate) fn spline(world: &BddWorld) -> BSplineSurfaceDef {
     body_spline(world, &only_body(world))
 }
 
-/// The place on the surface that is nearest to `at`.
-fn on_surface(world: &BddWorld, at: Point3) -> Point3 {
+/// The place on the surface that is nearest to each point of the list.
+fn on_surface(world: &BddWorld, near: &[Point3]) -> Vec<Point3> {
     let body = only_body(world);
     let face = body.face_keys.as_ref().and_then(|keys| keys.first());
-    nearest_on_face(world, &body.key, face.expect("a face"), at).0
+    let face = face.expect("a face");
+    let closest = FACE_EVAL_CLOSEST_POINT;
+    let found = points(eval_keyed_face(world, &body.key, face, closest, near.concat()).points);
+    assert_eq!(found.len(), near.len(), "one place for each point");
+    found
 }
 
-/// Keep a place on the surface near each of its CVs, for `deviation_mm`.
+/// Keep places on the whole surface, for `deviation_mm`. The largest distance is not at a CV, thus
+/// there are also places between the CVs.
 pub(crate) fn keep_shape(world: &mut BddWorld) {
-    let near = cvs(world).0.into_iter();
-    let places: Vec<_> = near.map(|at| on_surface(world, at)).collect();
+    let (net, columns) = cvs(world);
+    let places = on_surface(world, &between_cvs(&net, columns));
     remember(world, SHAPE, &places.concat());
+}
+
+/// Points on the net of the CVs, `STEPS` for each of its sides.
+fn between_cvs(net: &[Point3], columns: usize) -> Vec<Point3> {
+    let (last_row, last_column) = (net.len() / columns - 1, columns - 1);
+    let mix = |a: Point3, b: Point3, t: f64| [0, 1, 2].map(|i| a[i] + t * (b[i] - a[i]));
+    let along = |row: usize, column: usize| {
+        let (left, t) = side(column, last_column);
+        mix(net[row * columns + left], net[row * columns + left + 1], t)
+    };
+    let point = |row: usize, column: usize| {
+        let (low, t) = side(row, last_row);
+        mix(along(low, column), along(low + 1, column), t)
+    };
+    let line = |row| (0..=last_column * STEPS).map(move |column| (row, column));
+    let all = (0..=last_row * STEPS).flat_map(line);
+    all.map(|(row, column)| point(row, column)).collect()
+}
+
+/// The side of the net that has the step, and the part of that side before the step.
+fn side(step: usize, last: usize) -> (usize, f64) {
+    let start = (step / STEPS).min(last - 1);
+    (start, (step - start * STEPS) as f64 / STEPS as f64)
 }
 
 /// Largest distance in mm from the places of `keep_shape` to the surface that the part has now.
 pub(crate) fn deviation_mm(world: &BddWorld) -> f64 {
     let kept = recall(world, SHAPE);
     let (places, _) = kept.as_chunks::<3>();
-    let gaps = places
-        .iter()
-        .map(|at| distance(on_surface(world, *at), *at) * 10.0);
+    let now = on_surface(world, places);
+    let gaps = now.iter().zip(places).map(|(a, b)| distance(*a, *b) * 10.0);
     gaps.fold(0.0, f64::max)
 }
 
