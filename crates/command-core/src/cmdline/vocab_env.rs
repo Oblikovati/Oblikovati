@@ -95,6 +95,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.MeasureDiameter", "MEASUREDIAMETER", &[], CommandCategory::Manage, CommandContext::Part, "Keep the diameter of a circle in the view.", "MEASUREDIAMETER"),
     CommandSpec::new("Inspect.MeasureAngle", "MEASUREANGLE", &[], CommandCategory::Manage, CommandContext::Part, "Keep the angle between three points in the view.", "MEASUREANGLE"),
     CommandSpec::new("Inspect.ClosestPoint", "CLOSESTPOINT", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least distance from a point to a curve or a surface in the view.", "CLOSESTPOINT"),
+    CommandSpec::new("Inspect.DynamicSection", "DYNAMICSECTION", &[], CommandCategory::Manage, CommandContext::Part, "Show the sections of surfaces at parallel planes, with their curvature.", "DYNAMICSECTION"),
+    CommandSpec::new("Inspect.VisualClip", "VISUALCLIP", &[], CommandCategory::Manage, CommandContext::Part, "Hide the model on one side of the plane of the dynamic section.", "VISUALCLIP"),
     CommandSpec::new("Inspect.Deviation", "DEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the distance from a place of a curve to a curve or a surface in the view.", "DEVIATION"),
     CommandSpec::new("Inspect.CurveDeviation", "CURVEDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest distance from a curve to a curve in the view.", "CURVEDEVIATION"),
     CommandSpec::new("Inspect.CurveSurfaceDeviation", "CURVESURFACEDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest distance from a curve to a surface in the view.", "CURVESURFACEDEVIATION"),

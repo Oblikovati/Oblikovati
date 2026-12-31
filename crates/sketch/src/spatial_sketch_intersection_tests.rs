@@ -51,6 +51,36 @@ fn plane_outside_face_bounds_produces_no_intersection() {
     assert!(segs.is_empty());
 }
 
+/// An entity number names an intersection curve, and an entity number is never used again.
+#[test]
+fn an_intersection_curve_keeps_its_number_when_another_one_goes() {
+    let point = |id, x| SpatialSketchPoint {
+        id: SketchEntityId(id),
+        position: [x, 0.0, 0.0],
+    };
+    let curve = |id, ends: [u64; 2]| SpatialSketchIntersectionCurve {
+        id: SketchEntityId(id),
+        endpoints: ends.map(SketchEntityId),
+        path: Vec::new(),
+        construction: false,
+    };
+    let points = (1..5).map(|id| point(id, id as f64)).collect();
+    let sketch = SpatialSketch::new(DocumentSketchId(1), None, Vec::new(), Vec::new()).unwrap();
+    let curves = vec![curve(5, [1, 2]), curve(6, [3, 4])];
+    let sketch = sketch
+        .with_points_and_intersection_curves(points, curves)
+        .unwrap();
+    let mut recipe = sketch.recipe();
+    recipe.editing = true;
+    let mut sketches = crate::DocumentSketches::default();
+    let sketch = SpatialSketch::from_recipe(&recipe).unwrap();
+    sketches.add_spatial(sketch).unwrap();
+    sketches.delete_spatial_entities(&[5].into()).unwrap();
+    let left = sketches.spatial_sketches()[0].intersection_curves();
+    let left: Vec<_> = left.iter().map(|it| it.id).collect();
+    assert_eq!(left, [SketchEntityId(6)]);
+}
+
 #[test]
 fn persists_intersection_curve_in_recipe_round_trip() {
     let sketch = SpatialSketch::new(

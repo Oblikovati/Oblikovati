@@ -73,6 +73,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.mirror_panel_is_open()
             || self.badge_panel_is_open()
             || self.locator_panel_is_open()
+            || self.section_panel_is_open()
             || self.object_look_panel_is_open()
     }
 
@@ -85,6 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_mirror_panel(keep_open)
             || self.commit_badge_panel(keep_open)
             || self.commit_locator_panel(keep_open)
+            || self.commit_section_panel()
             || self.commit_object_look_panel(keep_open)
             || self.commit_analysis_panel(keep_open)
         {

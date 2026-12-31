@@ -15,6 +15,7 @@ use crate::{
 };
 pub(crate) use panel::{is_shown, refusal};
 pub(crate) use wire_add::{CONTOUR_ARGS, add_contour};
+pub(super) use wire_add::{plane_source, planes_of_request};
 
 pub(crate) const COMMAND: &str = "Surface.Contour";
 
