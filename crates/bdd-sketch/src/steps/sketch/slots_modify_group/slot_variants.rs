@@ -4,6 +4,7 @@
 use super::{
     super::{
         dimensions_group::round_tool,
+        format_text_group::snap_tool,
         measure_tool,
         pick::{self, Target},
         primitives_group::{
@@ -24,6 +25,14 @@ const END: Place = [0.6, 0.2];
 const ARC_MID_UPPER: Place = [0.05, 0.35];
 const ARC_MID_LOWER: Place = [0.05, -0.55];
 const ARC_SIDE: Place = [0.05, 0.55];
+/// The view shows a sweep with two decimals.
+const ANGLE_ROUNDED: f64 = 0.005; // tol:test
+/// A click on a curve gives its row in the report in this time.
+const PICK_TIME: std::time::Duration = std::time::Duration::from_millis(600);
+/// The recorded center. It is not on the grid.
+const RECORDED_CENTER: Place = [0.5079, 0.9113];
+/// Pixels for each millimeter: the full pixel of the pointer must not change the third decimal.
+const POINTER_SCALE: f64 = 4000.0;
 
 /// Start one of the Slot flyout variants (`Overall Slot`, `Center Point Slot`,
 /// `Three Point Arc Slot`, `Center Point Arc Slot`) from the ribbon and wait for `prompt`.
@@ -149,6 +158,11 @@ pub(super) fn note_arcs(world: &mut BddWorld) {
     world.sketch.kv.insert("arcs_before".into(), count);
 }
 
+/// True after an arc slot command started in this scenario.
+pub(in crate::steps::sketch) fn has_arc_slot_command(world: &BddWorld) -> bool {
+    world.sketch.kv.contains_key("arcs_before")
+}
+
 pub(super) fn no_new_arcs(world: &BddWorld) {
     let before: usize = world
         .sketch
@@ -163,7 +177,7 @@ pub(super) fn no_new_arcs(world: &BddWorld) {
     assert!(ok.is_some(), "arcs: expected {before}, got {now}");
 }
 
-pub(super) fn arc_slot_drawn(world: &BddWorld) {
+pub(in crate::steps::sketch) fn arc_slot_drawn(world: &BddWorld) {
     let ok = wait_for(CHANGE_TIME, || {
         let solid = arc_entities(world)
             .into_iter()
@@ -201,7 +215,12 @@ pub(super) fn point_on_arc(arc: &SketchEntityInfo, t: f64) -> Place {
     ]
 }
 
-fn measure_pick_arc(world: &mut BddWorld, arc: &SketchEntityInfo, t: f64, slot_num: usize) {
+fn measure_pick_arc(
+    world: &mut BddWorld,
+    arc: &SketchEntityInfo,
+    t: f64,
+    slot_num: usize,
+) -> Place {
     let want = format!("Selection {slot_num}: ");
     let candidates = [
         t,
@@ -218,7 +237,8 @@ fn measure_pick_arc(world: &mut BddWorld, arc: &SketchEntityInfo, t: f64, slot_n
         -0.7,
     ];
     for frac in candidates {
-        pick::click(world, Target::At(point_on_arc(arc, frac)));
+        let place = point_on_arc(arc, frac);
+        pick::click(world, Target::At(place));
         let hit = wait_for(std::time::Duration::from_millis(350), || {
             measure_tool::rows(world)
                 .iter()
@@ -226,7 +246,7 @@ fn measure_pick_arc(world: &mut BddWorld, arc: &SketchEntityInfo, t: f64, slot_n
                 .then_some(())
         });
         if hit.is_some() {
-            return;
+            return place;
         }
     }
     panic!("Measure: expected {want:?} after clicking arc {}", arc.id);
@@ -288,8 +308,84 @@ pub(super) fn measure_arc_slot_sides(world: &mut BddWorld) {
     let center = entity_points_cm(&outer)[0];
     pick::look_at_area(world, center, (outer.radius * 2.5).max(0.5));
     measure_tool::open(world);
-    measure_pick_arc(world, &outer, 0.4, 1);
-    measure_pick_arc(world, &inner, 0.4, 2);
+    measure_on_one_ray(world, [&outer, &inner]);
+}
+
+/// Select two arcs that have one center. A click beside a curve clears the selection, and the arcs
+/// can have different directions. Thus the two clicks are on one ray from the center, and a ray
+/// that a mark of the view covers is not used.
+fn measure_on_one_ray(world: &mut BddWorld, [first, second]: [&SketchEntityInfo; 2]) {
+    let center = entity_points_cm(first)[0];
+    let share = second.radius / first.radius;
+    for part in [0.4, 0.6, 0.2, 0.8, 0.3, 0.7] {
+        let hit = measure_pick_arc(world, first, part, 1);
+        let beside = [0, 1].map(|axis| center[axis] + (hit[axis] - center[axis]) * share);
+        pick::click(world, Target::At(beside));
+        let is_second = || {
+            let rows = measure_tool::rows(world);
+            let selected = |row: &String| row.starts_with("Selection 2: Curve");
+            rows.iter().any(selected).then_some(())
+        };
+        if wait_for(PICK_TIME, is_second).is_some() {
+            return;
+        }
+        // The next click selects the first curve of a new measurement.
+        pick::click(world, Target::Empty);
+    }
+    let rows = measure_tool::rows(world);
+    panic!("Measure: expected the curves {first:?} and {second:?}, got {rows:?}");
+}
+
+/// Measure the construction center arc and the outer side of the newest slot.
+pub(super) fn measure_center_arc_and_outer(world: &mut BddWorld) {
+    let arcs = arc_entities(world);
+    let center_arc = arcs.iter().rfind(|arc| arc.construction);
+    let center_arc = center_arc.expect("the construction center arc").clone();
+    let outer = arcs.iter().filter(|arc| !arc.construction);
+    let outer = outer.max_by(|a, b| a.radius.total_cmp(&b.radius));
+    let outer = outer.expect("the outer side").clone();
+    let center = entity_points_cm(&outer)[0];
+    pick::look_at_area(world, center, outer.radius * 2.5);
+    measure_tool::open(world);
+    measure_on_one_ray(world, [&center_arc, &outer]);
+}
+
+/// The two side curves of the newest slot turn by `degrees`, which is at most a half turn.
+pub(super) fn sides_turn_by(world: &BddWorld, degrees: f64) {
+    let turns = || {
+        let [_, _, inner, outer] = arc_slot_parts(world);
+        [inner, outer].map(|arc| {
+            let points = entity_points_cm(&arc);
+            let [from, to] = [points[1], points[2]]
+                .map(|end| (end[1] - points[0][1]).atan2(end[0] - points[0][0]));
+            let turn = (to - from).to_degrees().rem_euclid(360.0);
+            turn.min(360.0 - turn)
+        })
+    };
+    let fits = || {
+        turns()
+            .iter()
+            .all(|turn| (turn - degrees).abs() < ANGLE_ROUNDED)
+    };
+    let found = wait_for(CHANGE_TIME, || fits().then_some(()));
+    let turns = turns();
+    assert!(
+        found.is_some(),
+        "side curves: expected {degrees} deg, got {turns:?}"
+    );
+}
+
+/// The report has the same center for the two selected curves.
+pub(super) fn measured_centers_match(world: &BddWorld) {
+    let rows = measure_tool::rows(world);
+    let centers: Vec<_> = rows
+        .iter()
+        .filter(|row| row.starts_with("Center Point "))
+        .collect();
+    assert!(
+        matches!(centers[..], [first, second] if first == second),
+        "Measure: expected one center for the two curves, got {rows:?}"
+    );
 }
 
 pub(super) fn click_outer_arc_midpoint(world: &mut BddWorld) {
@@ -326,12 +422,11 @@ pub(super) fn draw_three_point_arc_slot(world: &mut BddWorld) {
 
 pub(super) fn start_three_point_arc_slot_to_width_r4(world: &mut BddWorld) {
     start_three_point_arc_slot(world);
-    // Chord 6 mm along 90 deg (sketch Y axis) with center radius 4 mm (0.4 cm).
     pick::click(world, Target::At([0.0, -0.3]));
     expect::status(world, &["Select end of center arc"]);
-    pick::click(world, Target::At([0.0, 0.3]));
+    rect_tool::keys(world, &["6", "Tab", "90", "Return"]);
     expect::status(world, &["Select point on center arc"]);
-    pick::click(world, Target::At([-0.664_575, 0.0]));
+    rect_tool::keys(world, &["4", "Return"]);
     slot_tool::asks_for_width(world);
 }
 
@@ -375,13 +470,24 @@ pub(super) fn draw_center_point_arc_slot_at(
     expect::status(world, &["Select center of center arc"]);
 }
 
+/// Start a center-point arc slot at the recorded center and type its center arc: radius 4 mm,
+/// start direction 0, and sweep 90 degrees. The snap to the grid would move the center.
+pub(super) fn start_recorded_arc_slot(world: &mut BddWorld) {
+    snap_tool::turn(world, false);
+    start_center_point_arc_slot(world);
+    pick::look_at_scale(world, RECORDED_CENTER, POINTER_SCALE);
+    pick::click(world, Target::At(RECORDED_CENTER));
+    expect::status(world, &["Select start point of center arc"]);
+    pick::look_at_area(world, RECORDED_CENTER, 3.0);
+    rect_tool::keys(world, &["4", "Tab", "0", "Return"]);
+    expect::status(world, &["Select end point of center arc"]);
+    rect_tool::keys(world, &["90", "Return"]);
+    slot_tool::asks_for_width(world);
+}
+
+/// Draw the recorded center-point arc slot with a typed width in millimeters.
 pub(super) fn draw_center_point_arc_slot_r4_90(world: &mut BddWorld, width: &str) {
-    // Center (5.079, 9.113) mm, radius 4 mm, start 0 deg, sweep 90 deg.
-    draw_center_point_arc_slot_at(
-        world,
-        [0.5079, 0.9113],
-        [0.9079, 0.9113],
-        [0.5079, 1.3113],
-        width,
-    );
+    start_recorded_arc_slot(world);
+    rect_tool::keys(world, &[width, "Return"]);
+    expect::status(world, &["Select center of center arc"]);
 }

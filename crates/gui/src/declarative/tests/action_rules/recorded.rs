@@ -140,8 +140,8 @@ pub(super) const RULES: &str = "\
 .#.###...#.... OpenChamfer
 .#.#.##.###.## SetSketchLineStyle
 ....#......... SetSketchLineStyle
-.#.#.##.###.## SetBlockDefinitionStyle
-....#......... SetBlockDefinitionStyle
+.#.#.##.###.## SetBlockStyle
+....#......... SetBlockStyle
 .#####....##.. ChooseSketchPlane
 .#####....##.. ChooseSketchPlaneForExtrude
 .#####....##.. StartSketchOn

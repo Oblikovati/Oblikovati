@@ -138,7 +138,20 @@ const POLYGON_FIELDS: &[ToolField] = &[
     number("sides", "Sides", "6"),
     length("primary", "Radius", ""),
 ];
-const ARC_SLOT_FIELDS: &[ToolField] = &[length("secondary", "Width", "")];
+/// The field for the size of the center arc of a slot: its radius, or its sweep.
+pub(super) const CENTER_ARC_SIZE: &str = "curve";
+const ARC_SLOT_FIELDS: &[ToolField] = &[
+    length("primary", "Length", ""),
+    angle("angle", "Angle", ""),
+    length(CENTER_ARC_SIZE, "Radius", ""),
+    length("secondary", "Width", ""),
+];
+const CENTER_ARC_SLOT_FIELDS: &[ToolField] = &[
+    length("primary", "Radius", ""),
+    angle("angle", "Start Angle", ""),
+    angle(CENTER_ARC_SIZE, "Sweep", ""),
+    length("secondary", "Width", ""),
+];
 const TEXT_FONTS: &[&str] = &["Tahoma", "Arial", "Times New Roman"];
 const TEXT_FIELDS: &[ToolField] = &[
     text("text", "Text", "Label"),
@@ -240,7 +253,8 @@ pub(crate) fn fields_for(kind: SketchToolKind) -> &'static [ToolField] {
 fn modify_fields(kind: SketchToolKind) -> &'static [ToolField] {
     use SketchToolKind as K;
     match kind {
-        K::ArcSlot | K::SlotCenterPointArc => ARC_SLOT_FIELDS,
+        K::ArcSlot => ARC_SLOT_FIELDS,
+        K::SlotCenterPointArc => CENTER_ARC_SLOT_FIELDS,
         K::Text => TEXT_FIELDS,
         K::EquationCurve => EQUATION_FIELDS,
         K::Fillet => FILLET_FIELDS,

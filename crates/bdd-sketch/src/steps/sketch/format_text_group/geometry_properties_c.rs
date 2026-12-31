@@ -44,7 +44,7 @@ fn color_dialog_shows_palettes(world: &mut BddWorld) {
 
 #[when("the user click Define Custom Colors")]
 fn click_define_custom_colors(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    ops::click_ui(world, "Define Custom Colors");
 }
 
 #[then("the dialog expands to show the spectrum and HSL and RGB fields")]
@@ -74,8 +74,18 @@ fn expand_format_and_choose_red(world: &mut BddWorld) {
     ops::invoke_command(world, "Sketch.Format");
 }
 
-#[when("the user clear selection with an empty-canvas click")]
+/// An open window keeps its change with OK; without one, a click on a free place is sufficient.
 #[when("the user clear selection")]
+fn clear_selection(world: &mut BddWorld) {
+    let nodes = world.query_widgets().expect("widgets of the window");
+    if nodes.iter().any(|node| node.name == "OK") {
+        return ops::click_ui(world, "OK");
+    }
+    pick::click(world, Target::Empty);
+    expect::selected(world, 0);
+}
+
+#[when("the user clear selection with an empty-canvas click")]
 #[when("the user click OK and clear the edge selection")]
 fn clear_or_ok_and_clear(world: &mut BddWorld) {
     ops::click_ui(world, "OK");
