@@ -186,6 +186,7 @@ pub struct GuiBrowserCurveOnFace {
     pub ordinal: u64,
     pub closed: bool,
     pub link_broken: bool,
+    pub selected: bool,
 }
 /// One 3D Sketch Project to Surface entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]

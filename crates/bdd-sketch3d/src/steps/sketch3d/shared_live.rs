@@ -3,7 +3,7 @@
 //! cross-platform OS input) (#4303).
 
 use crate::{
-    a11y::{collect_accessible_text, find_widget_by_name},
+    a11y::find_widget_by_name,
     steps::shell::{capture_and_verify_vulkan_frame, open_pinned_in_live_window},
     wait::wait_for,
     world::BddWorld,
@@ -305,6 +305,11 @@ fn then_ok_cancel_enabled_apply_disabled(world: &mut BddWorld) {
 
 #[then("a file picker opens")]
 #[then("the dialog title is \"Open\"")]
+fn then_file_picker_has_title(world: &mut BddWorld) {
+    // The button of the dialog has the same name, thus only the role tells the title.
+    crate::steps::expect::panel_open(world, &["Open"], true);
+}
+
 #[then("the picker offers Open and Cancel controls")]
 fn then_file_picker_open_controls(world: &mut BddWorld) {
     assert_widget_visible(world, "Open");
@@ -330,10 +335,8 @@ fn then_file_name_field_empty(world: &mut BddWorld) {
         .find(|n| n.name.eq_ignore_ascii_case("File name") && n.role == "text")
         .unwrap_or_else(|| panic!("expected File name text input in {nodes:?}"));
     assert!(field.enabled, "expected File name input field enabled");
-    assert!(
-        !collect_accessible_text(&nodes).contains(".xls"),
-        "expected no pre-filled spreadsheet path in Open picker"
-    );
+    // The file type also has the text ".xls", thus only the value of the field tells the name.
+    assert_eq!(field.value, "", "File name: expected an empty field");
 }
 
 #[when("the user clicks Cancel in the \"Open\" file picker")]

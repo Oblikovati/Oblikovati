@@ -5,7 +5,7 @@
 use super::{
     call_wire,
     sketch_annotation_tests::dimensioned_line,
-    sketch_tool_input_tests::{Runtime, entities, press},
+    sketch_tool_input_tests::{Runtime, entities, hover, press},
 };
 use oblikovati_api::wire::{METHOD_COMMANDS_EXECUTE, METHOD_SKETCH_ADD_CONSTRAINT};
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
@@ -216,4 +216,25 @@ fn the_triad_follows_the_steps_of_move() {
     rt.give_sketch_point(END, NEAR);
     let at_end = triad(&rt);
     assert!(at_end.step > reset.step && at_end.center[0] > at_line.center[0]);
+}
+
+/// The number of strokes of the preview with the pointer at `at`.
+fn strokes_at(rt: &mut Runtime, at: [f64; 2]) -> usize {
+    hover(rt, at);
+    rt.refresh_sketch_preview();
+    let shown = rt.take_sketch_preview().flatten().expect("new strokes");
+    let color = oblikovati_api::types::Rgba::default();
+    shown.sample_preview(0.01, &color).expect("strokes").len()
+}
+
+/// Fix-09: after the base point, the view shows the geometry at the pointer.
+#[test]
+fn the_moved_geometry_follows_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = moving(&[MIDDLE]);
+    assert_eq!(stage(&rt), Some(Stage::Base));
+    let before = strokes_at(&mut rt, [1.0, 2.0]);
+    rt.give_sketch_point(MIDDLE, NEAR);
+    assert_eq!(stage(&rt), Some(Stage::Target));
+    assert!(strokes_at(&mut rt, [1.2, 2.2]) > before);
 }

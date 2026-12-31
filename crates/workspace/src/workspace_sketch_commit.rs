@@ -5,23 +5,24 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
-    host::{sketch_rotate_dimensions::turned_dimension_updates, sketch_stretch::stretch},
+    host::{sketch_rotate_dimensions::turn, sketch_stretch::stretch},
     open_document::OpenDocument,
     types::WorkspaceError,
     workspace_sketch_blocks::group_block,
+    workspace_sketch_chamfer::add_tool_sizes,
     workspace_sketch_choice::RefusedDimension,
-    workspace_sketch_fillet::note_fillet,
+    workspace_sketch_fillet::{note_fillet, sketch_session},
     workspace_sketch_pattern::place_pattern,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
     types::{
-        GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT,
-        OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
+        GEO_CONSTRAINT_FIX, GEO_CONSTRAINT_GROUND, GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY,
+        OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior,
     },
     wire::{
-        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
+        AddConstraintArgs, AddConstraintResult, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
         METHOD_SKETCH_ADD_DIMENSION,
     },
 };
@@ -189,13 +190,14 @@ pub(crate) fn place(
 ) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
     let keeps_sizes = keeps_sizes_of(state, &tool);
-    let (made, _) = state.edit_part(document, tool.undo_step_name(), |part| {
-        let (made, sizes) = change(part, sketch, (tool, values, &session))?;
-        for size in sizes.iter().filter(|_| keeps_sizes) {
-            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
-        }
-        Ok(made)
+    let ((made, kept), _) = state.edit_part(document, tool.undo_step_name(), |part| {
+        let (made, mut sizes) = change(part, sketch, (tool, values, &session))?;
+        sizes.retain(|_| keeps_sizes);
+        let source = (&tool, values, &session);
+        let kept = add_tool_sizes(part, sketch, source, (&sizes, over_constrained))?;
+        Ok((made, kept))
     })?;
+    sketch_session(state, document).note_chamfer(sketch.0, (&tool, values), kept);
     note_fillet(state, (document, sketch), (&tool, values), made)
 }
 
@@ -275,29 +277,6 @@ fn draw(
     })
 }
 
-/// Rotate or scale, and give the dimensions their new values before the solver sees the new geometry;
-/// otherwise it turns the geometry back.
-fn turn(
-    part: &mut PartDocument,
-    sketch: DocumentSketchId,
-    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
-    policy: &SketchMoveDimensionPolicy,
-) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let mut turned = placed.geometry().clone();
-    let made = part.edit_sketches_and_parameters(|_, parameters, ids, _| {
-        let session = Some((session, sketch.0));
-        tool.edit_sketch(values, &mut turned, parameters, ids, session)
-    })?;
-    for (name, expression) in
-        turned_dimension_updates(part, &turned, (&made.0, tool.kind()), policy)?
-    {
-        part.set_parameter_expression(&name, &expression)?;
-    }
-    part.replace_sketch_geometry(sketch, turned)?;
-    Ok(made)
-}
-
 fn tool_label(tool: &SketchToolSlice) -> String {
     let descriptor = tool.command_descriptor().into_option();
     descriptor.map_or_else(|| format!("{:?}", tool.kind()), |found| found.display_name)
@@ -326,7 +305,8 @@ fn commit_constraint(
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
     state.edit_part(document, slice.undo_step_name(), |part| {
-        add_new_relation(part, sketch, (slice, values), over_constrained)
+        let values = with_midpoints(part, sketch, values)?;
+        add_new_relation(part, sketch, (slice, &values), over_constrained)
     })?;
     Ok(format!("Add {:?}", slice.kind()))
 }
@@ -353,28 +333,85 @@ fn add_new_relation(
     Ok(())
 }
 
-/// Add the constraint. The refusal tells when fixed geometry is the cause, because then the user
-/// must select other geometry.
+/// The values with a sketch point for each midpoint that the user picked.
+fn with_midpoints(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    values: &PanelValues,
+) -> Result<PanelValues, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, _, ids, _| {
+        let placed = sketches.get(sketch).map_err(sketch_error)?;
+        let mut geometry = placed.geometry().clone();
+        let known = geometry.points().len();
+        let changed = SketchConstraintSlice::with_midpoints(values, &mut geometry, ids)?;
+        if geometry.points().len() > known {
+            let replaced = sketches.replace_geometry(sketch, geometry);
+            replaced.map_err(sketch_error)?;
+        }
+        Ok(changed)
+    })
+}
+
+/// Add the constraint of a tool. The refusal tells when fixed geometry is the cause, because then the
+/// user must select other geometry.
 fn add_new_constraint(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     request: &AddConstraintArgs,
 ) -> Result<(), DomainError> {
-    let entities = request.entities.clone().unwrap_or_default();
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let is_fixed = placed.has_only_fixed_geometry(moved_by(request, &entities));
-    // Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each
-    // other relation of fixed geometry changes nothing, also when the geometry satisfies it.
-    let is_idle = is_fixed && request.kind != GEO_CONSTRAINT_SMOOTH.0;
+    let is_fixed = has_only_fixed_geometry(part, sketch, request)?;
     match part.add_new_sketch_constraint(sketch, request) {
-        Ok(_) if is_idle => Err(fixed_geometry(request, &entities)),
+        Ok(_) if is_fixed && !is_useful_when_fixed(request) => Err(fixed_geometry(request)),
         Ok(_) => Ok(()),
         Err(cause) if !is_fixed || cause.to_string().contains("already exists") => Err(cause),
-        Err(_) => Err(fixed_geometry(request, &entities)),
+        Err(_) => Err(fixed_geometry(request)),
     }
 }
 
-fn fixed_geometry(request: &AddConstraintArgs, entities: &[u64]) -> DomainError {
+/// Add the constraint of a program. It refuses fixed geometry as a tool does, but a constraint that
+/// the sketch already has gives its index and no error.
+pub(crate) fn add_program_constraint(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    request: &AddConstraintArgs,
+) -> Result<AddConstraintResult, DomainError> {
+    let is_fixed = has_only_fixed_geometry(part, sketch, request)? && !repeats_the_hold(request);
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let known = placed.geometry().geometric_constraints().count() as i64;
+    match part.add_sketch_constraint(sketch, request) {
+        Ok(reply) if is_fixed && reply.index >= known && !is_useful_when_fixed(request) => {
+            Err(fixed_geometry(request))
+        }
+        Err(_) if is_fixed => Err(fixed_geometry(request)),
+        other => other,
+    }
+}
+
+/// A program often fixes the first corner of its geometry, or joins two lines there. At the origin the
+/// sketch holds that point already, and what the program asks for is true (#4436).
+fn repeats_the_hold(request: &AddConstraintArgs) -> bool {
+    let is_fix = request.kind == GEO_CONSTRAINT_FIX.0 || request.kind == GEO_CONSTRAINT_GROUND.0;
+    is_fix || matches!(request.entities.as_deref(), Some([first, second]) if first == second)
+}
+
+fn has_only_fixed_geometry(
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+    request: &AddConstraintArgs,
+) -> Result<bool, DomainError> {
+    let entities = request.entities.as_deref().unwrap_or_default();
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    Ok(placed.has_only_fixed_geometry(moved_by(request, entities)))
+}
+
+/// Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each other
+/// relation of fixed geometry changes nothing, also when the geometry satisfies it.
+fn is_useful_when_fixed(request: &AddConstraintArgs) -> bool {
+    request.kind == GEO_CONSTRAINT_SMOOTH.0
+}
+
+fn fixed_geometry(request: &AddConstraintArgs) -> DomainError {
+    let entities = request.entities.as_deref().unwrap_or_default();
     let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
     crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
 }

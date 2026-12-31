@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the positions of the first sheet of a workbook (Office Open XML): one position in each row,
-//! X in the first column and Y in the second one (#4430).
+//! X in the first column, Y in the second one, and Z in the third one for a 3D sketch (#4430).
 
 use std::io::{Cursor, Read};
 use xml::reader::{EventReader, XmlEvent};
@@ -20,6 +20,21 @@ type Workbook<'a> = ZipArchive<Cursor<&'a [u8]>>;
 /// # Example
 /// `let points = read_point_rows(&bytes)?;`
 pub(crate) fn read_point_rows(bytes: &[u8]) -> Result<Vec<[f64; 2]>, String> {
+    read_rows(bytes)
+}
+
+/// The positions with three numbers, as `read_point_rows`.
+///
+/// # Errors
+/// Refuses also a row that has no number for Z.
+///
+/// # Example
+/// `let points = read_spatial_point_rows(&bytes)?;`
+pub(crate) fn read_spatial_point_rows(bytes: &[u8]) -> Result<Vec<[f64; 3]>, String> {
+    read_rows(bytes)
+}
+
+fn read_rows<const N: usize>(bytes: &[u8]) -> Result<Vec<[f64; N]>, String> {
     let mut workbook = ZipArchive::new(Cursor::new(bytes))
         .map_err(|cause| format!("expected a workbook (.xlsx): {cause}"))?;
     let sheet = first_sheet(&mut workbook)?;
@@ -27,7 +42,10 @@ pub(crate) fn read_point_rows(bytes: &[u8]) -> Result<Vec<[f64; 2]>, String> {
     let points: Result<Vec<_>, _> = rows.iter().filter_map(SheetRow::position).collect();
     let points = points?;
     if points.is_empty() {
-        return Err("expected at least one row with two numbers, found an empty sheet".into());
+        let expected = expected_cells(N);
+        return Err(format!(
+            "expected at least one row with {expected}, found an empty sheet"
+        ));
     }
     Ok(points)
 }
@@ -95,27 +113,39 @@ fn find<T>(text: &str, wanted: impl Fn(&Tag) -> Option<T>) -> Result<Option<T>, 
     Ok(None)
 }
 
-/// The first two cells of a row. A cell is `Err` with its text when it has no number.
+fn expected_cells(count: usize) -> &'static str {
+    match count {
+        2 => "two numbers in columns A and B",
+        _ => "three numbers in columns A, B, and C",
+    }
+}
+
+/// The first three cells of a row. A cell is `Err` with its text when it has no number.
 #[derive(Default)]
 struct SheetRow {
     number: usize,
-    cells: [Option<Result<f64, String>>; 2],
+    cells: [Option<Result<f64, String>>; 3],
 }
 
 impl SheetRow {
-    fn position(&self) -> Option<Result<[f64; 2], String>> {
-        let refused = |found: &str| {
-            let row = self.number;
-            Some(Err(format!(
-                "row {row}: expected two numbers in columns A and B, found {found}"
-            )))
-        };
-        match &self.cells {
-            [None, None] => None,
-            [Some(Ok(x)), Some(Ok(y))] => Some(Ok([*x, *y])),
-            [Some(Err(text)), _] | [_, Some(Err(text))] => refused(&format!("{text:?}")),
-            _ => refused("only one"),
+    /// The first `N` numbers; `None` for a row without a cell there.
+    fn position<const N: usize>(&self) -> Option<Result<[f64; N], String>> {
+        let cells: Vec<_> = self.cells.iter().take(N).flatten().collect();
+        if cells.is_empty() {
+            return None;
         }
+        let numbers: Result<Vec<f64>, _> = cells.into_iter().cloned().collect();
+        let found = match numbers {
+            Err(text) => format!("{text:?}"),
+            Ok(numbers) => match numbers.try_into() {
+                Ok(position) => return Some(Ok(position)),
+                Err(few) => format!("only {}", ["zero", "one", "two"][few.len()]),
+            },
+        };
+        let (row, expected) = (self.number, expected_cells(N));
+        Some(Err(format!(
+            "row {row}: expected {expected}, found {found}"
+        )))
     }
 }
 
@@ -177,7 +207,7 @@ impl SheetReader {
 }
 
 /// The letters of a cell place, for example 1 for "B3". A column after the limit of a sheet is
-/// far from the first two columns, thus the largest number is correct for it.
+/// far from the first three columns, thus the largest number is correct for it.
 fn column_of(place: &str) -> usize {
     let letters = place.bytes().take_while(u8::is_ascii_alphabetic);
     let number = letters.fold(0_usize, |sum, letter| {

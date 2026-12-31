@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! One sketch's browser row: choosing, opening and its menu.
+#[path = "browser_face_curve_rows.rs"]
+mod face_curve_rows;
 #[path = "browser_sketch_patterns.rs"]
 mod patterns;
 use super::*;
@@ -58,39 +60,9 @@ fn sketch_children(
     rectangular_patterns(ui, state, sketch, actions);
     circular_patterns(ui, state, sketch, actions);
     equation_curves(ui, state, sketch, actions);
-    curves_on_face(ui, state, sketch, actions);
+    face_curve_rows::draw(ui, state, sketch, actions);
     super::block_rows::instance_rows(ui, state, (sketch, view), actions);
     super::image_rows::image_rows(ui, state, sketch, actions);
-}
-fn curves_on_face(
-    ui: &Ui,
-    state: &GuiCommandState,
-    sketch: DocumentSketchId,
-    actions: &mut Vec<GuiShellAction>,
-) {
-    let Some(browser) = &state.browser else {
-        return;
-    };
-    ui.indent();
-    for row in browser.curves_on_face.iter().filter(|r| r.sketch == sketch) {
-        draw_curve_on_face_row(ui, row.id.0, row.ordinal, actions);
-    }
-    ui.unindent();
-}
-fn draw_curve_on_face_row(ui: &Ui, id: u64, ordinal: u64, actions: &mut Vec<GuiShellAction>) {
-    let _id = ui.push_id(format!("curve-on-face-{id}"));
-    let pos = ui.cursor_screen_pos();
-    let _ = crate::widget_abi::selectable(ui, "##curve-on-face", false, true);
-    let color = ui.style_color(StyleColor::Text);
-    crate::widget_abi::literal_text(ui, pos, color, &format!("Curve On Face{ordinal}"));
-    if let Some(_popup) = ui.item_menu(None) {
-        if ui.menu_row("Repeat Curve on Face") {
-            actions.push(GuiShellAction::Command("Sketch3D.CurveOnFace"));
-        }
-        if ui.menu_row("Finish 3D Sketch") {
-            actions.push(GuiShellAction::Command("Sketch3D.Finish"));
-        }
-    }
 }
 fn sketch_activation(
     ui: &Ui,

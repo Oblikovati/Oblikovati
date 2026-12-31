@@ -9,6 +9,7 @@ pub(crate) use oblikovati_bdd_core::steps::sketch::pick::{
     Target, clear_place, click, hidden_by_menu_on, hover, locate, pixel_at, pixels_at, places_on,
     right_click, rounded, screen_sketch,
 };
+mod beside_menu;
 mod chooser;
 mod framing;
 mod glyph;
@@ -17,6 +18,7 @@ mod seed;
 pub(crate) use oblikovati_bdd_core::steps::sketch::pick::shapes;
 mod tint;
 
+pub(super) use beside_menu::{look_beside_its_menu, look_past_open_menu};
 pub(super) use chooser::{candidate_count, click_chooser_area, cue_is_shown};
 pub(crate) use chooser::{
     choose_candidate, choose_row, chooser_closed, chooser_lists, chooser_open,
@@ -27,7 +29,7 @@ pub(super) use framing::{
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
-    click_same_glyph, hidden_by_menu_of_glyph, hide_glyph, right_click_glyph,
+    click_same_glyph, hide_glyph, right_click_clearest_glyph, right_click_glyph,
     right_click_glyph_near,
 };
 pub(super) use ink::{

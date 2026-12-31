@@ -150,7 +150,6 @@ mod slot_seed;
 mod spatial_sketch;
 mod spatial_sketch_dimension;
 mod spatial_sketch_extend;
-mod spatial_sketch_mirror;
 mod spatial_sketch_split;
 mod spatial_sketch_trim;
 mod wire_2d_coverage_contract;

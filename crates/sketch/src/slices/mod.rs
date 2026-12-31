@@ -7,6 +7,7 @@ mod auto_dimension_tool;
 mod block_stage;
 #[cfg(test)]
 mod block_stage_tests;
+mod chamfer_links;
 mod chamfer_shape;
 mod click_preview;
 mod constraint_meta;
@@ -25,9 +26,12 @@ mod drawing_insert;
 mod equation_shape;
 mod fillet_memory;
 mod line_inference;
+mod line_midpoint;
+mod move_preview;
 mod new_curve_format;
 mod offset_shape;
 mod offset_stage;
+mod overlapping_curve;
 mod pattern_circular;
 mod pattern_face;
 mod pattern_panel;
@@ -45,6 +49,7 @@ mod relation_edit;
 mod relation_edit_tests;
 mod relation_operands;
 mod relation_preserve;
+mod repeated_pair;
 mod sketch3d_meta;
 mod sketch3d_slice;
 #[cfg(test)]

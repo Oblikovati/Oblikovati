@@ -185,12 +185,12 @@ fn next_entity(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, SketchErro
     id.map_err(|cause| SketchError::Definition(cause.to_string()))
 }
 
-fn refused_file(path: &Path, cause: &str) -> WorkspaceError {
+pub(crate) fn refused_file(path: &Path, cause: &str) -> WorkspaceError {
     WorkspaceError::Invalid(format!("{}: {cause}", path.display()))
 }
 
 /// The centimeters of one length unit.
-fn centimeters(unit: &str) -> Result<f64, WorkspaceError> {
+pub(crate) fn centimeters(unit: &str) -> Result<f64, WorkspaceError> {
     convert_value(1.0, unit, "cm")
         .map_err(|cause| WorkspaceError::Invalid(format!("drawing unit {unit:?}: {cause}")))
 }

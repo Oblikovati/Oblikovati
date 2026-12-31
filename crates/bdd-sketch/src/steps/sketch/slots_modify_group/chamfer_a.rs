@@ -50,7 +50,9 @@ fn then_second_diagonal_with_fx1(world: &mut BddWorld) {
 
 #[then("the first diagonal remains")]
 fn then_first_diagonal_remains(world: &mut BddWorld) {
-    trace::has_result(world);
+    // Each chamfer trims its edges, thus the old lines are not equal. Four edges and two diagonals
+    // are in the sketch only when the first diagonal is still there.
+    trace::has_more(world, "line", 2);
 }
 
 #[then("both diagonals remain and the dialog closes")]

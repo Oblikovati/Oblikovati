@@ -96,6 +96,14 @@ impl FileChooser {
         self
     }
 
+    /// Offer the file types of another command the next time that the window opens.
+    ///
+    /// # Example
+    /// `chooser.offer(FileTypeList::drawings);`
+    pub(super) fn offer(&mut self, types: fn() -> FileTypeList) {
+        self.types = types;
+    }
+
     /// Open the window or forget it, as the application wants it.
     fn follow(&mut self, ui: &Ui, is_wanted: bool) {
         if !is_wanted {

@@ -152,6 +152,20 @@ impl FileTypeList {
             declared: Vec::new(),
         }
     }
+    /// The spreadsheets for a 3D sketch; example: `FileTypeList::spatial_workbooks()`. The reader
+    /// refuses the binary form with a message, as it does for each file that it cannot read.
+    pub(crate) fn spatial_workbooks() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "Excel Files (*.xls;*.xlsx)",
+                    FileFilter::Extensions(&["xls", "xlsx"]),
+                ),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+            declared: Vec::new(),
+        }
+    }
     /// The drawings that a sketch can import; example: `FileTypeList::drawings()`.
     pub(crate) fn drawings() -> Self {
         Self {

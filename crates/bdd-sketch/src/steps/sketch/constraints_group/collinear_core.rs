@@ -5,7 +5,7 @@ use super::super::{
     dimensions_group::{angle_tool, line_tool},
     measure_tool, pick,
 };
-use super::{common, overlapped_lines};
+use super::{common, overlapped_lines, relation_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::trace;
@@ -139,7 +139,8 @@ fn invoke_collinear_both_related_curves(world: &mut BddWorld) {
 
 #[then("the dialog closes and Collinear requests its first line again")]
 fn verify_dialog_closed_and_collinear_ready(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::text_absent(world, &["Create Constraint"]);
+    relation_tool::asks_first(world);
 }
 
 #[then("the command returns to Ready and the existing geometry remains visible")]
