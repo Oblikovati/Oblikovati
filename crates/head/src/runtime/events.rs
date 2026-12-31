@@ -220,6 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(reply) = self.try_command_word(line) {
             return reply;
         }
+        self.tell_tool_focus();
         let prev = self
             .workspace
             .repl()

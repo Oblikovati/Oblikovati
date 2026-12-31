@@ -373,6 +373,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The selector that the user activated takes the points of the next line.
+    pub(super) fn tell_tool_focus(&mut self) {
+        let focus = self.shell.property_panel().active_selector();
+        if let Some(tool) = self.workspace.repl_mut().active_tool_mut() {
+            tool.focus_selector(focus);
+        }
+    }
+
     /// Go to the next field that needs an item, when `field` has the items that it needs. With the
     /// option of the panel off, the clicks stay in `field` until the user selects another one.
     fn activate_next_selector(&mut self, field: &str) {
