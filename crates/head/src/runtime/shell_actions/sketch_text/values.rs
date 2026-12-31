@@ -17,13 +17,18 @@ const FILE_NAME: &str = "FILENAME";
 const LENGTH_DIGITS: u8 = 2;
 
 pub(super) fn shown_length(value: f64, units: &UnitsOfMeasure) -> String {
-    let length = Quantity {
-        value,
-        dimension: Dimension::Length,
-    };
-    let number = units.format_fixed_value(length, LENGTH_DIGITS);
+    shown_fixed((value, Dimension::Length), LENGTH_DIGITS, units)
+}
+
+/// A value with a fixed number of digits, in the unit of the document.
+pub(super) fn shown_fixed(
+    (value, dimension): (f64, Dimension),
+    digits: u8,
+    units: &UnitsOfMeasure,
+) -> String {
+    let number = units.format_fixed_value(Quantity { value, dimension }, digits);
     let number = number.unwrap_or_else(|_| value.to_string());
-    format!("{number} {}", units.preferred_name(Dimension::Length))
+    format!("{number} {}", units.preferred_name(dimension))
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -40,7 +45,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn text_of_entities(&self, mut entities: impl Iterator<Item = u64>) -> Option<u64> {
         let part = self.workspace.active_document()?.as_part()?;
         let sketch = part.document().sketches().get(self.active_sketch()?).ok()?;
-        let texts = sketch.geometry().texts();
+        // A text on a curve shares its anchor with the curve, thus a click there is for the curve.
+        let texts = sketch.geometry().texts().iter();
+        let texts: Vec<_> = texts.filter(|text| text.geometry_path.is_none()).collect();
         entities.find_map(|entity| {
             let mut texts = texts.iter();
             let text = texts.find(|text| [text.id.0, text.anchor.0].contains(&entity));

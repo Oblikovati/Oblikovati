@@ -143,7 +143,10 @@ pub(super) fn insert_controls(
 ) {
     draw_grid(
         (ui, origin, state, icons),
-        &[("Points", "Sketch3D.ImportPoints")],
+        &[
+            ("Points", "Sketch3D.ImportPoints"),
+            ("ACAD", "Sketch3D.InsertAcad"),
+        ],
         actions,
     );
 }

@@ -40,6 +40,7 @@ mod sketch_measure;
 mod sketch_selection;
 pub(in crate::runtime) mod sketch_spline_menu;
 pub(in crate::runtime) mod sketch_text;
+mod spatial_curve_menu;
 pub(in crate::runtime) mod spatial_delete;
 mod spatial_dimensions;
 pub(in crate::runtime) mod spatial_edit;
@@ -163,6 +164,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.curve_format_action(action))
             .or_else(|| self.spline_tension_action(action))
             .or_else(|| self.sketch_doctor_action(action))
+            .or_else(|| self.path_text_action(action))
     }
 
     fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {

@@ -9,6 +9,9 @@ pub use expr::eval_parametric_expr;
 use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
 
+/// The equations give lengths in millimeters, and the sketch keeps centimeters.
+pub(super) const LENGTH_SCALE: f64 = 0.1;
+
 fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -97,7 +100,7 @@ impl SpatialSketchEquationCurve {
             self.t_min,
             self.t_max,
             steps,
-            0.1,
+            LENGTH_SCALE,
         )
     }
 

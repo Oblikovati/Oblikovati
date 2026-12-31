@@ -9,9 +9,19 @@ use oblikovati_gui::{
 use oblikovati_workspace::{DocumentFiles, WorkspaceError};
 use std::path::Path;
 
-const COMMANDS: [(&str, &str, Page); 2] = [
+const COMMANDS: [(&str, &str, Page); 4] = [
     ("Sketch.ImportPoints", "Import Points", Page::Points),
     ("Sketch.InsertAcad", "Import AutoCAD Drawing", Page::Drawing),
+    (
+        "Sketch3D.ImportPoints",
+        "Import Points",
+        Page::SpatialPoints,
+    ),
+    (
+        "Sketch3D.InsertAcad",
+        "Import AutoCAD Drawing",
+        Page::SpatialDrawing,
+    ),
 ];
 
 /// The open window, the selected drawing, and why the application refused the last file.
@@ -19,6 +29,7 @@ const COMMANDS: [(&str, &str, Page); 2] = [
 pub(super) struct SketchImportSession {
     page: Option<Page>,
     drawing: String,
+    is_spatial: bool,
     refusal: Option<String>,
 }
 
@@ -29,19 +40,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((_, title, page)) = found else {
             return Ok(false);
         };
-        if self.active_sketch().is_none() {
-            return Err(format!(
-                "{title}: expected an open 2D sketch; edit a sketch first"
-            ));
-        }
+        let is_spatial = matches!(page, Page::SpatialPoints | Page::SpatialDrawing);
+        self.require_import_sketch(title, is_spatial)?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.frame.sketch_import = SketchImportSession {
             page: Some(*page),
+            is_spatial,
             ..Default::default()
         };
         self.status_message = (*title).into();
         Ok(true)
+    }
+
+    fn require_import_sketch(&self, title: &str, is_spatial: bool) -> Result<(), String> {
+        let (is_open, kind) = match is_spatial {
+            true => (self.open_spatial_sketch().is_some(), "3D"),
+            false => (self.active_sketch().is_some(), "2D"),
+        };
+        if !is_open {
+            return Err(format!(
+                "{title}: expected an open {kind} sketch; edit a sketch first"
+            ));
+        }
+        Ok(())
     }
 
     /// Use a control of the import windows; `None` for each other action.
@@ -67,10 +89,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn import_points(&mut self, path: &Path, form: GuiPointForm) -> Result<(), String> {
-        let imported = match form {
-            GuiPointForm::Points => self.workspace.import_sketch_points(path),
-            GuiPointForm::Lines => self.workspace.import_sketch_point_lines(path),
-            GuiPointForm::Spline => self.workspace.import_sketch_point_spline(path),
+        let ws = &mut self.workspace;
+        let imported = match (form, self.frame.sketch_import.is_spatial) {
+            (GuiPointForm::Points, false) => ws.import_sketch_points(path),
+            (GuiPointForm::Lines, false) => ws.import_sketch_point_lines(path),
+            (GuiPointForm::Spline, false) => ws.import_sketch_point_spline(path),
+            (GuiPointForm::Points, true) => ws.import_spatial_points(path),
+            (GuiPointForm::Lines, true) => ws.import_spatial_lines(path),
+            (GuiPointForm::Spline, true) => ws.import_spatial_spline(path),
         };
         self.end_sketch_import(imported)
     }
@@ -82,9 +108,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             options.relates_curves,
             options.parametric,
         ];
-        let imported =
-            self.workspace
-                .import_sketch_drawing(Path::new(&path), options.unit, conversion);
+        let (ws, path) = (&mut self.workspace, Path::new(&path));
+        let imported = match self.frame.sketch_import.is_spatial {
+            true => ws.import_spatial_drawing(path, options.unit, conversion),
+            false => ws.import_sketch_drawing(path, options.unit, conversion),
+        };
         self.end_sketch_import(imported)
     }
 

@@ -4,7 +4,7 @@
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::SketchFormatModes,
-    wire::{AddConstraintArgs, AddTextArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView},
+    wire::{AddConstraintArgs, SketchArgs, SketchFormatModesView},
 };
 
 pub(super) use super::super::shared::*;
@@ -58,66 +58,6 @@ fn merge_format_modes(
     SketchFormatModesView { modes }
 }
 
-pub(super) fn add_text(world: &mut BddWorld, text: &str, height: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_text(&AddTextArgs {
-            sketch_index: idx,
-            anchor: Some(vec![0.0, 0.0]),
-            text: text.into(),
-            height: height.into(),
-            ..Default::default()
-        })
-        .expect("sketch.addText");
-}
-
-pub(super) fn set_text_font(world: &mut BddWorld, family: &str) {
-    let idx = ensure_active_sketch(world);
-    let entity_id = first_text_entity_id(world, idx).unwrap_or_else(|| {
-        add_text(world, "Label", "5 mm");
-        first_text_entity_id(world, idx).unwrap_or(1)
-    });
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .set_text_font(&SetTextFontArgs {
-            sketch_index: idx,
-            entity_id,
-            family: family.into(),
-            path: String::new(),
-        })
-        .expect("sketch.setTextFont");
-}
-
-pub(super) fn close_text_panel(world: &mut BddWorld) {
-    if world.click_widget("Cancel").is_err() {
-        tap_key(world, "Escape");
-    }
-    let _ = crate::wait::wait_for(std::time::Duration::from_secs(2), || {
-        let nodes = world.query_widgets().ok()?;
-        nodes.iter().all(|n| n.name != "Cancel").then_some(())
-    });
-}
-
-pub(super) fn select_first_sketch_entity(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    let client = world.client().expect("wire client");
-    if let Some(entity) = active_sketch_entities(world)
-        .into_iter()
-        .find(|e| !e.reference)
-    {
-        let _ = client.model().select(&oblikovati_api::wire::SelectArgs {
-            refs: Some(vec![entity.reference_key]),
-            mode: "replace".into(),
-        });
-    }
-    let _ = idx;
-}
-
 /// Add a `parallel` constraint between the first and third non-construction lines of the active
 /// sketch (the opposite horizontal sides of a seeded rectangle) if none exists yet.
 pub(super) fn ensure_rectangle_parallel_constraint(world: &mut BddWorld) {
@@ -139,18 +79,4 @@ pub(super) fn ensure_rectangle_parallel_constraint(world: &mut BddWorld) {
                 ..Default::default()
             });
     }
-}
-
-fn first_text_entity_id(world: &BddWorld, idx: i64) -> Option<u64> {
-    let listed = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .entities(&SketchArgs { sketch_index: idx })
-        .expect("sketch.entities");
-    listed
-        .entities
-        .as_deref()
-        .and_then(|s| s.iter().find(|e| e.kind == "text"))
-        .map(|e| e.id)
 }

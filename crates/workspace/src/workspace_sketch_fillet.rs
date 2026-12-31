@@ -13,6 +13,7 @@ use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchToolSlice, Sketc
 use oblikovati_storage::DocumentFiles;
 
 const FILLET: &str = "Sketch.Fillet";
+const CHAMFER: &str = "Sketch.Chamfer";
 /// The switch of the tool for fillets that are not equal to the other ones.
 const OWN_RADIUS: &str = "equal";
 
@@ -39,7 +40,10 @@ pub(crate) fn note_fillet(
     Ok(made)
 }
 
-fn sketch_session(state: &mut WorkspaceState, document: DocumentId) -> &mut SketchWireSession {
+pub(crate) fn sketch_session(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+) -> &mut SketchWireSession {
     let sessions = &mut state.session_scalars.sketch.sketch_wire_sessions;
     sessions.entry(document).or_default()
 }
@@ -51,18 +55,23 @@ impl<F: DocumentFiles> Workspace<F> {
         command.is_some_and(|command| command.id == FILLET)
     }
 
-    fn fillet_is_active(&self) -> bool {
+    fn is_active(&self, command: &str) -> bool {
         let tool = self.state.repl.active_tool();
-        tool.is_some_and(|tool| tool.command_id() == FILLET)
+        tool.is_some_and(|tool| tool.command_id() == command)
     }
 
     /// A new fillet tool gets the last radius of the open sketch, and fillets stay independent.
-    /// Each other tool ends the group.
+    /// Each other tool ends the group of a corner tool.
     pub(crate) fn follow_tool_start(&mut self) {
         self.propose_block_name();
-        if !self.fillet_is_active() {
-            return self.end_fillet_groups();
+        let is_fillet = self.is_active(FILLET);
+        self.end_corner_groups(!is_fillet, !self.is_active(CHAMFER));
+        if is_fillet {
+            self.offer_last_radius();
         }
+    }
+
+    fn offer_last_radius(&mut self) {
         let Some((document, sketch)) = self.open_sketch() else {
             return;
         };
@@ -79,17 +88,20 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
-    /// Escape closes the fillet tool, thus the next arcs are a new group.
-    pub(crate) fn leave_fillet(&mut self) {
-        if self.fillet_is_active() {
-            self.end_fillet_groups();
-        }
+    /// Escape closes the corner tool, thus the next corners are a new group.
+    pub(crate) fn leave_corner_tool(&mut self) {
+        self.end_corner_groups(self.is_active(FILLET), self.is_active(CHAMFER));
     }
 
-    fn end_fillet_groups(&mut self) {
+    fn end_corner_groups(&mut self, fillets: bool, chamfers: bool) {
         let sessions = &mut self.state.session_scalars.sketch.sketch_wire_sessions;
         for session in sessions.values_mut() {
-            session.end_fillet_group();
+            if fillets {
+                session.end_fillet_group();
+            }
+            if chamfers {
+                session.end_chamfer_group();
+            }
         }
     }
 }
