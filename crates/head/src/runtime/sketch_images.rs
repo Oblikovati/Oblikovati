@@ -69,6 +69,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Ask::CancelFile => self.cancel_image_file(),
             Ask::OpenProperties(image) => self.frame.images.properties = Some(*image),
             Ask::CloseProperties => self.frame.images.properties = None,
+            Ask::ResolveLink(_) | Ask::SkipLink | Ask::SkipAllLinks => {
+                self.resolve_image_link(asked)?;
+            }
             change => {
                 let changed = self.change_sketch_image(change);
                 changed.map_err(|cause| cause.to_string())?;
@@ -189,6 +192,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The window of the sketch images that is open now.
     pub(super) fn sketch_image_window(&self) -> Option<GuiSketchImageWindow> {
+        if let Some(missing) = self.missing_image() {
+            return Some(GuiSketchImageWindow::Missing(missing));
+        }
         if self.frame.images.selects_file {
             return Some(GuiSketchImageWindow::File);
         }

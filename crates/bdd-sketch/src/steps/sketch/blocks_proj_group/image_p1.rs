@@ -5,6 +5,7 @@ use super::image_tool::{self, LOWER_RIGHT};
 use super::ops;
 use crate::steps::expect;
 use crate::steps::shell::browser_tree::tree;
+use crate::steps::shell::live_controls::click;
 use crate::steps::sketch::image_view;
 use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
@@ -33,7 +34,10 @@ fn verify_image1_linked(world: &mut BddWorld) {
 
 #[when("the controlled source fixture replaces the working i.bmp bytes with i-updated.bmp")]
 fn replace_i_bmp_with_updated(world: &mut BddWorld) {
+    // The user works in another program, and then comes back.
+    click(world, "button", "Minimize");
     image_tool::replace_file(world, "i.bmp", "i-updated.bmp");
+    world.activate_from_taskbar().expect("activate the window");
 }
 
 fn cyan_is_shown(world: &mut BddWorld) {

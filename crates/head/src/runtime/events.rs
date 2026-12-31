@@ -30,9 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.handle_close_requested();
             return true;
         }
-        if matches!(event, ViewportEvent::Focus(false)) {
-            self.end_held_view_command();
-        }
+        self.follow_focus(event);
         self.try_route_key_event(event)
             || self.try_route_gizmo_event(event)
             || self.try_route_grounded_triad(event)
@@ -40,6 +38,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_navigation_event(event)
             || self.try_route_pointer_event(event)
             || self.try_route_spatial_click(event)
+    }
+
+    fn follow_focus(&mut self, event: &ViewportEvent) {
+        match event {
+            ViewportEvent::Focus(false) => drop(self.end_held_view_command()),
+            ViewportEvent::Focus(true) => self.follow_image_files(),
+            _ => {}
+        }
     }
 
     fn try_route_spatial_click(&mut self, event: &ViewportEvent) -> bool {

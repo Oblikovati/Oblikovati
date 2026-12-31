@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `create-block` (#4306).
 
-use super::{block_tool, ops};
+use super::{block_tool, format_tool, ops};
 use crate::steps::expect;
 use crate::steps::sketch::{pick, view_colors};
 use crate::world::BddWorld;
@@ -30,9 +30,9 @@ fn then_disabled_and_a_remains(world: &mut BddWorld) {
 fn given_set_lower_right_circle_red(world: &mut BddWorld) {
     pick::look_at_sketch(world);
     block_tool::pick_circle(world);
-    ops::invoke_command(world, "Sketch.Format");
-    block_tool::type_field(world, "Color (#RRGGBB or Default)", "#FF0000");
-    ops::click_ui(world, "OK");
+    format_tool::assign_color(world, "Red");
+    // A selected curve has the color of the selection.
+    pick::click(world, pick::Target::Empty);
     view_colors::shows(world, view_colors::RED, true);
 }
 
