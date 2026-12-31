@@ -182,6 +182,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_move_approved_geom: bool,
     /// The user answered No for this move.
     pub(super) sketch_move_declined_geom: bool,
+    /// The relations that the approved move removes. Their marks go away before the user gives the
+    /// end point (fix-09).
+    pub(super) sketch_move_released: Vec<u64>,
     /// The settings of the last Move session.
     pub(super) sketch_move_settings: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) pick: viewport_pick::ViewportPickState,

@@ -97,6 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             chosen: self.workspace.selected_sketch_constraints(),
             hovered: self.hovered_mark().or(self.hovered_spatial_mark()),
             dragged: self.dragged_label(),
+            released: &self.frame.sketch_move_released,
             spatial: &self.frame.spatial_marks,
             created: &self.frame.created_marks,
             decimal_comma: self.workspace.sketch_options().decimal_comma,
@@ -277,6 +278,8 @@ struct MarkProjection<'a> {
     chosen: Vec<u64>,
     hovered: Option<u64>,
     dragged: Option<(u64, [i32; 2])>,
+    /// The relations that an approved move removes.
+    released: &'a [u64],
     spatial: &'a SpatialMarks,
     created: &'a CreatedMarks,
     decimal_comma: bool,
@@ -403,7 +406,8 @@ impl MarkProjection<'_> {
     ) -> bool {
         let of_selection = related.iter().any(|id| self.selected.contains(id));
         let shown = shown || of_selection || self.created.shows(sketch, constraint);
-        let in_open = self.open == Some(sketch) && shown;
+        let stays = !self.released.contains(&constraint);
+        let in_open = self.open == Some(sketch) && shown && stays;
         in_open || self.spatial.shows(sketch, constraint, text)
     }
 
