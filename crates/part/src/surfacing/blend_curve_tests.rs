@@ -157,3 +157,84 @@ fn blend_between_curves_param_mode_matches_interior_points_and_g1_g2() {
     assert!(build_blend_between_curves(&curve_a, &curve_b, &bad_b).is_err());
     assert!(BlendEndpointState::from_curve_at_param(&curve_a, 2.0, false).is_err());
 }
+
+fn mixed_spec(a: ContinuityOrder, b: ContinuityOrder) -> BlendCurveSpec {
+    let (curve_a, curve_b) = parent_curves();
+    BlendCurveSpec {
+        start: BlendEndpointState::from_curve_start(&curve_a, CurveEnd::End).expect("start"),
+        end: BlendEndpointState::from_curve_end(&curve_b, CurveEnd::Start).expect("end"),
+        continuity_a: a,
+        continuity_b: b,
+        scale_a: 0.75,
+        scale_b: 1.25,
+    }
+}
+
+/// The poles that the one common degree gives, with zero for each value that is not asked.
+fn common_degree_poles(spec: &BlendCurveSpec) -> Vec<[f64; 3]> {
+    let ranks = (
+        continuity_rank(spec.continuity_a),
+        continuity_rank(spec.continuity_b),
+    );
+    let max_rank = ranks.0.max(ranks.1);
+    let degree = 2 * max_rank + 1;
+    let chord = vec3::dist(spec.start.point, spec.end.point);
+    let mut poles = vec![[0.0; 3]; degree + 1];
+    fill_start_poles(&mut poles, spec, (ranks.0, max_rank, degree), chord).expect("start");
+    fill_end_poles(&mut poles, spec, (ranks.1, max_rank, degree), chord).expect("end");
+    poles
+}
+
+/// Regression test for #4405: the G1 side of a blend on curved parents was flat at its end.
+#[test]
+fn a_tangent_side_has_a_free_curvature_when_the_other_side_is_g2_or_g3() {
+    use ContinuityOrder::{G1Tangent, G2Curvature, G3CurvatureRate};
+    let (curve_a, curve_b) = parent_curves();
+    let tol = ClassAContinuityTolerances::default();
+    for high in [G2Curvature, G3CurvatureRate] {
+        for (a, b) in [(G1Tangent, high), (high, G1Tangent)] {
+            let blend = build_blend_curve(&mixed_spec(a, b)).expect("blend");
+            let start =
+                measure_curve_junction_continuity(&curve_a, CurveEnd::End, &blend, CurveEnd::Start);
+            let end =
+                measure_curve_junction_continuity(&blend, CurveEnd::End, &curve_b, CurveEnd::Start);
+            assert!(start.satisfies(a, tol), "{a:?}/{b:?}: {start:?}");
+            assert!(end.satisfies(b, tol), "{a:?}/{b:?}: {end:?}");
+            let free = if a == G1Tangent {
+                start.curvature_b
+            } else {
+                end.curvature_a
+            };
+            assert!(free > 1e-3, "{a:?}/{b:?}: the G1 side is flat ({free})");
+        }
+    }
+}
+
+#[test]
+fn all_other_continuity_pairs_keep_their_poles_bit_for_bit() {
+    use ContinuityOrder::{G0Position, G1Tangent, G2Curvature, G3CurvatureRate};
+    let orders = [G0Position, G1Tangent, G2Curvature, G3CurvatureRate];
+    let pairs = orders.iter().flat_map(|&a| orders.map(|b| (a, b)));
+    let mut kept = 0;
+    for (a, b) in pairs {
+        if a != b && (a == G1Tangent || b == G1Tangent) && a != G0Position && b != G0Position {
+            continue;
+        }
+        let spec = mixed_spec(a, b);
+        let built = build_blend_curve(&spec).expect("blend").control_points;
+        let bits = |poles: &[[f64; 3]]| -> Vec<u64> {
+            poles
+                .iter()
+                .flatten()
+                .map(|value| value.to_bits())
+                .collect()
+        };
+        assert_eq!(
+            bits(&built),
+            bits(&common_degree_poles(&spec)),
+            "{a:?}/{b:?}"
+        );
+        kept += 1;
+    }
+    assert_eq!(kept, 12);
+}
