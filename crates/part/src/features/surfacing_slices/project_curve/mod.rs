@@ -2,11 +2,13 @@
 //! Project: put a curve on surfaces or on a subdivision body, along a vector or along the normals
 //! of the surfaces (#4405). The result follows the curve, the target, and the selected axis.
 mod panel;
+mod vector_lines;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
 pub(crate) use panel::{disabled, is_shown, refusal};
+pub(crate) use vector_lines::vector_lines;
 pub(crate) use wire_add::{PROJECT_CURVE_ARGS, add_projected_curves};
 
 pub(crate) const KIND_PROJECT_CURVE: &str = "projectCurve";

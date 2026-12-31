@@ -9,7 +9,7 @@ use super::super::{
         Point3, SAME_POINT_CM, distance, edge_key, edge_samples, edit_arguments, eval_edge,
         feature_id,
     },
-    shared::add_named_feature,
+    shared::{add_named_feature, create_cv_curve},
 };
 use super::collections::add_flat_patch;
 use crate::{steps::expect, world::BddWorld};
@@ -49,13 +49,21 @@ fn given_blend_with_two_attachments(world: &mut BddWorld) {
     add_attached_blend(world, ["g3", "g1"]);
 }
 
-/// Add a curve from an edge of a flat surface to a line, with a continuity at each end.
+/// Add a curve from an edge of a flat surface to a second curve, with a continuity at each end.
 ///
 /// # Example
 /// `add_attached_blend(world, ["g2", "g1"]);`
 pub(crate) fn add_attached_blend(world: &mut BddWorld, [first, last]: [&str; 2]) {
     add_flat_patch(world, "AttachPatch", [0.0, 10.0], [0.0, 10.0]);
-    create_keypoint_line(world, TARGET, [14.0, 5.0, 2.0], [20.0, 5.0, 2.0]);
+    match last {
+        "g2" | "g3" => {
+            // A straight curve has no curvature that an end could follow.
+            let bent = [[14.0, 5.0], [16.0, 6.0], [18.0, 6.0], [20.0, 5.0]];
+            let bent = bent.map(|[x, y]| [x, y, 2.0]);
+            create_cv_curve(world, TARGET, &bent);
+        }
+        _ => create_keypoint_line(world, TARGET, [14.0, 5.0, 2.0], [20.0, 5.0, 2.0]),
+    }
     let args = json!({
         "curveA": { "referenceKey": edge_key(world, "AttachPatch", 2) },
         "curveB": curve_of(world, TARGET),

@@ -235,7 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let Some(placed) = self.take_pick_for_open_tool(ToolPick::Pixel(pixel)) {
+        if let Some(placed) = self.take_pick_for_open_tool(ToolPick::Pixel(pixel, mode)) {
             return placed;
         }
         self.close_select_other();
