@@ -11,6 +11,7 @@ mod cage_revolve;
 mod cage_thicken;
 mod contour_sections;
 mod curve_kind;
+mod curve_parents;
 mod curve_projection;
 mod curve_shapes;
 pub mod cv_sculpt;
@@ -63,9 +64,10 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
-pub(crate) use contour_sections::sectioned_surfaces;
 pub use contour_sections::{SectionCurve, SectionPlanes};
+pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
 pub use curve_kind::SurfacingCurveKind;
+pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
@@ -82,6 +84,7 @@ pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
 };
+pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
@@ -284,6 +287,9 @@ pub enum SurfacingOperation {
     },
     SetPlanar {
         boundary: NurbsCurve3D,
+        /// The other closed loops: holes, islands in holes, and surfaces beside the first one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_loops: Vec<NurbsCurve3D>,
         #[serde(default = "default_planarity_tol")]
         planarity_tol: f64,
     },
@@ -397,6 +403,9 @@ pub enum SurfacingOperation {
         curves: Vec<NurbsCurve3D>,
         /// The curves belong to the surface, and are not free curves in space.
         on_surface: bool,
+        /// The face of each curve, which gives its key. A file from before #4405 has none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parents: Vec<CurveParents>,
     },
     DeformSurface {
         kind: SurfacingDeformKind,

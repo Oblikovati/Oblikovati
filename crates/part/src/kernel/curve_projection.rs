@@ -10,6 +10,7 @@ use super::{
     body_queries::{collect_unique_shapes, extract_edge_geometry},
     curve_projection_sides::split_at_outline,
     overlap::shapes_bounds,
+    prism::named::work_point_queries::surface_normal_line,
     step_bodies::compound_of,
     transient_brep::build_model_definition_shape,
 };
@@ -58,29 +59,76 @@ pub(crate) enum ProjectionRule {
     Normal,
 }
 
+/// A projection and the face of the target that it is on. A curve on the border of two faces can
+/// have no face of its own.
+#[derive(Debug)]
+pub(crate) struct CurveOnFace {
+    pub(crate) curve: NurbsCurve3D,
+    pub(crate) face: Option<Shape>,
+    /// 1 where the projection leaves through the face, 0 where it comes in. A round face has both.
+    pub(crate) side: i64,
+}
+
 /// The projections of `curve` on the faces of `target`. A curve that misses the shape is refused.
 pub(crate) fn project_on_shape(
     curve: &NurbsCurve3D,
     target: &Shape,
     rule: ProjectionRule,
-) -> Result<Vec<NurbsCurve3D>, String> {
+) -> Result<Vec<CurveOnFace>, String> {
     let source = source_edge(curve)?;
     let ProjectionRule::Along { direction, reach } = rule else {
-        return space_curves(&normal_projection(&source, target)?);
+        return normal_projection(&source, target);
     };
     let reach = reach.map_or_else(|| full_reach(&source, target), Ok)?;
-    let found = section_with_sweep(&source, target, (direction, reach))?;
-    let curves = space_curves(&found)?.into_iter();
-    let sides = curves.map(|curve| split_at_outline(curve, direction));
-    Ok(sides.collect::<Result<Vec<_>, _>>()?.concat())
+    let found = section_with_sweep(&source, target, (direction, reach))?.into_iter();
+    let sides = found.map(|made| one_side_parts(made, direction));
+    Ok(sides
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .collect())
 }
 
-fn space_curves(found: &Shape) -> Result<Vec<NurbsCurve3D>, String> {
+/// Each part of a projection that is on one side of its face.
+fn one_side_parts(
+    CurveOnFace { curve, face, .. }: CurveOnFace,
+    direction: [f64; 3],
+) -> Result<Vec<CurveOnFace>, String> {
+    let sides = split_at_outline(curve, direction)?.into_iter();
+    let part = |curve| CurveOnFace {
+        side: hit_side(&curve, face.as_ref(), direction),
+        curve,
+        face: face.clone(),
+    };
+    Ok(sides.map(part).collect())
+}
+
+/// The side of the face that a part of the projection hits. `split_at_outline` gives parts on one
+/// side only, thus the middle tells the side of the full part.
+fn hit_side(curve: &NurbsCurve3D, face: Option<&Shape>, direction: [f64; 3]) -> i64 {
+    let (start, end) = curve.domain();
+    let middle = curve.eval(0.5 * (start + end));
+    let normal = face.and_then(|face| surface_normal_line(face, middle).ok());
+    i64::from(normal.is_some_and(|line| vec3::dot(line.direction(), direction) > 0.0))
+}
+
+fn curves_on_faces(
+    found: &Shape,
+    face_of: impl Fn(&Shape) -> Result<Option<Shape>, Failure>,
+) -> Result<Vec<CurveOnFace>, String> {
     let edges = collect_unique_shapes(found, ShapeEnum::Edge, ShapeEnum::Shape)?;
     if edges.is_empty() {
         return Err("projection missed all surfaces".into());
     }
-    edges.iter().map(space_curve).collect()
+    let read = |edge: &Shape| {
+        let face = face_of(edge).map_err(text)?;
+        Ok(CurveOnFace {
+            curve: space_curve(edge)?,
+            face,
+            side: 0,
+        })
+    };
+    edges.iter().map(read).collect()
 }
 
 impl NamedSolid {
@@ -118,7 +166,7 @@ fn section_with_sweep(
     source: &Shape,
     target: &Shape,
     (direction, [ahead, behind]): ([f64; 3], [f64; 2]),
-) -> Result<Shape, String> {
+) -> Result<Vec<CurveOnFace>, String> {
     let start = moved(source, scaled(direction, -behind))?;
     let sweep = BRepPrimAPIMakePrism::new(&start, scaled(direction, ahead + behind), false, true);
     let mut sweep = sweep.map_err(text)?;
@@ -129,7 +177,8 @@ fn section_with_sweep(
     if !section.is_done() {
         return Err("projection: the section of the sweep and the shape did not complete".into());
     }
-    Ok(section.shape().to_shape())
+    let found = section.shape().to_shape();
+    curves_on_faces(&found, |edge| section.has_ancestor_face_on1(edge))
 }
 
 fn scaled(direction: [f64; 3], length: f64) -> Vector3 {
@@ -146,15 +195,19 @@ fn moved(source: &Shape, by: Vector3) -> Result<Shape, String> {
     modifier.modified_shape(source).map_err(text)
 }
 
-fn normal_projection(source: &Shape, target: &Shape) -> Result<Shape, String> {
+fn normal_projection(source: &Shape, target: &Shape) -> Result<Vec<CurveOnFace>, String> {
     let mut projection = BRepOffsetAPINormalProjection::with_shape(target);
     projection.add(source).map_err(text)?;
     projection.set_limit(true);
     projection.build(&Default::default()).map_err(text)?;
-    Ok(projection.projection().clone())
+    curves_on_faces(projection.projection(), |edge| {
+        let face = projection.couple(&topods::edge(edge)?)?;
+        Ok(Some(face.clone()))
+    })
 }
 
-fn space_curve(edge: &Shape) -> Result<NurbsCurve3D, String> {
+/// The curve of an edge that the kernel approximates, with a degree that this application can use.
+pub(crate) fn space_curve(edge: &Shape) -> Result<NurbsCurve3D, String> {
     let spline = edge_spline(edge)?;
     if usize::try_from(spline.degree).is_ok_and(|degree| degree <= MAX_DEGREE) {
         return nurbs_from_bspline_curve(&spline);

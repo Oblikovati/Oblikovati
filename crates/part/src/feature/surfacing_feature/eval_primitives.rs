@@ -93,10 +93,9 @@ pub(super) fn eval_primitive_body(
         return Some(res);
     }
     match op {
-        SurfacingOperation::SetPlanar {
-            boundary,
-            planarity_tol,
-        } => Some(set_planar(boundary, *planarity_tol)),
+        SurfacingOperation::SetPlanar { planarity_tol, .. } => {
+            Some(set_planar(&op.planar_loops()?, *planarity_tol))
+        }
         SurfacingOperation::SurfaceFillet { spec } => {
             Some(build_surface_fillet_with_trim(spec).map(|r| r.stitched_shell))
         }

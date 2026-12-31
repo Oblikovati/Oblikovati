@@ -44,11 +44,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.cancel();
         self.frame.end_canvas_tools();
         self.frame.model_measure = None;
-        self.end_locator_tools();
-        self.frame.end_pointer_tools();
+        self.end_surface_tools();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
+    }
+
+    fn end_surface_tools(&mut self) {
+        self.end_locator_tools();
+        self.frame.end_pointer_tools();
+        self.end_dynamic_section();
     }
 
     pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {

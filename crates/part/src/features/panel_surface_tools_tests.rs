@@ -275,6 +275,27 @@ fn an_edited_curve_follows_its_source() {
     assert_at(curve.eval(curve.domain().1), [9.0, 1.0, 0.0]);
 }
 
+/// The panel of the last feature has a measured distance, or no row for it.
+fn assert_shows_deviation(part: &Fixture, expected: bool) {
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
+    let is_shown = super::shown_fields::is_shown("Surface.EditCurve", "achievedDeviation", &shown);
+    assert_eq!(is_shown, expected, "{shown:?}");
+}
+
+#[test]
+fn a_reversed_curve_shows_no_deviation() {
+    let mut part = fixture();
+    part.panel(
+        Kind::CvCurve,
+        &[("points", selected(["0,0,0", "1,2,1", "3,-1,2", "5,0,0"]))],
+    );
+    let source = part.doc.features().features().last().unwrap().id().0;
+    let args = json!({ "curve": { "featureId": source }, "operation": "reverse" });
+    part.add("editCurve", args);
+    assert_shows_deviation(&part, false);
+}
+
 #[test]
 fn a_curve_is_rebuilt_and_faired() {
     let mut part = fixture();
@@ -293,6 +314,7 @@ fn a_curve_is_rebuilt_and_faired() {
     ];
     part.panel(Kind::EditCurve, &rebuild);
     assert_eq!(curve(&part).control_points.len(), 9);
+    assert_shows_deviation(&part, true);
     part = before.clone_of();
     let fair = [base, ("operation", chosen("Fair")), ("lockEnds", OFF)];
     part.panel(Kind::EditCurve, &fair);

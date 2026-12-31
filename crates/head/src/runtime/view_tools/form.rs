@@ -145,8 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// open.
     pub(in crate::runtime) fn edit_window_panel(&mut self, name: &str, value: &PanelValue) -> bool {
         self.edit_mirror_panel(name, value)
-            || self.edit_badge_panel(name, value)
-            || self.edit_locator_panel(name, value)
+            || self.edit_evaluation_panel(name, value)
             || self.edit_view_form(name, value)
     }
 

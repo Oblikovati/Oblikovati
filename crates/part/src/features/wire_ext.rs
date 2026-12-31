@@ -7,6 +7,7 @@ mod wire_analysis_surface;
 mod wire_brep_ext;
 pub(super) use crate::features::wire_body_queries;
 
+use crate::features::surfacing_slices::dynamic_section::try_dispatch_dynamic_section;
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -103,6 +104,7 @@ fn try_dispatch_surfacing_family(
         })
         .or_else(|| crate::features::wire_freeform::try_dispatch_freeform(doc, eval, method, json))
         .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
+        .or_else(|| try_dispatch_dynamic_section(doc, eval, method, json))
 }
 
 /// Parse `features.add` for `kind = "stitch"`.

@@ -7,6 +7,7 @@ mod attach;
 mod attach_strip;
 pub mod curve_edit;
 pub(super) mod curve_math;
+pub(crate) use curve_math::closest_point_distance;
 mod detach;
 pub mod surface_align;
 mod surface_align_helpers;

@@ -73,13 +73,14 @@ use crate::{
     kernel::{
         EvaluationFailure, NamedSolid, PartKernelEvaluator, PrismResolution, PrismResolutionPolicy,
     },
+    locators::LocatorCache,
 };
 use oblikovati_api::wire::{FacetSetResult, StrokeSetResult};
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
 use std::{
     collections::BTreeMap,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
 };
@@ -98,6 +99,7 @@ pub struct PartEvaluationService {
     transient_brep: crate::kernel::TransientBrepRegistry,
     facet_cache: BTreeMap<(usize, u64), FacetSetResult>,
     stroke_cache: BTreeMap<(usize, u64), StrokeSetResult>,
+    locators: Arc<Mutex<LocatorCache>>,
 }
 
 pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
@@ -152,6 +154,7 @@ impl PartEvaluationService {
             transient_brep: crate::kernel::TransientBrepRegistry::new(),
             facet_cache: BTreeMap::new(),
             stroke_cache: BTreeMap::new(),
+            locators: Default::default(),
         }
     }
 
@@ -343,15 +346,16 @@ impl PartEvaluationService {
         evaluated_features: usize,
     ) -> EvaluatedPart {
         let stats = self.make_stats(checkpoints.result().health().len(), evaluated_features);
-        EvaluatedPart::new(
+        let mut result = EvaluatedPart::new(
             doc.generation(),
             doc.guid(),
             Arc::clone(&self.scope_owner),
             self.current_scope(),
             checkpoints.result().clone(),
             stats,
-        )
-        .with_names_of(doc)
+        );
+        result.locators = Arc::clone(&self.locators);
+        result.with_names_of(doc)
     }
 
     fn make_stats(&self, total: usize, evaluated_features: usize) -> EvaluationStats {

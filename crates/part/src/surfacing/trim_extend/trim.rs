@@ -58,6 +58,41 @@ pub fn trim_surface_with_uv_loop(
     Ok(sheet_body_from_faces(faces))
 }
 
+/// The boundary and the holes of one face, as polygons in the parameters of its surface.
+pub(crate) struct UvRegion {
+    pub(crate) outer: Vec<[f64; 2]>,
+    pub(crate) holes: Vec<Vec<[f64; 2]>>,
+}
+
+/// One face of `patch` for each region.
+pub(crate) fn trim_surface_to_regions(
+    patch: &NurbsSurfacePatch,
+    regions: &[UvRegion],
+) -> Result<BrepBodyModel, TrimExtendError> {
+    let bspline = patch.to_bspline_surface_model();
+    let mut faces = Vec::with_capacity(regions.len());
+    for region in regions {
+        let holes = region
+            .holes
+            .iter()
+            .map(|hole| trim_loop(patch, hole, false));
+        let loops = std::iter::once(trim_loop(patch, &region.outer, true)).chain(holes);
+        let loops = loops.collect::<Result<_, _>>()?;
+        faces.push(bspline_face_with_loops(&bspline, loops));
+    }
+    Ok(sheet_body_from_faces(faces))
+}
+
+fn trim_loop(
+    patch: &NurbsSurfacePatch,
+    polygon: &[[f64; 2]],
+    is_outer: bool,
+) -> Result<BrepLoopModel, TrimExtendError> {
+    let cleaned = validate_and_normalize_uv_loop(patch, polygon)?;
+    let oriented = orient_uv_polygon(&cleaned, is_outer);
+    Ok(pcurve_loop_from_polygon(&oriented))
+}
+
 fn collect_trim_faces<F: Fn(Vec<BrepLoopModel>) -> BrepFaceModel>(
     keep: TrimKeepRegion,
     nat: &[[f64; 2]],

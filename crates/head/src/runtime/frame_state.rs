@@ -206,6 +206,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) blend_drags: super::blend_drags::BlendDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
+    pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
     pub(super) view_tools: super::view_tools::ViewTools,

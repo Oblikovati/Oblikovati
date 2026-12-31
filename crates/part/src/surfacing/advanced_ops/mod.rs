@@ -4,6 +4,7 @@
 
 mod offset_fit;
 mod offset_trimmed;
+mod planar_loops;
 pub mod planar_offset;
 #[cfg(test)]
 mod tests;
@@ -12,4 +13,5 @@ pub use offset_trimmed::{
     is_trimmed, offset_trimmed_sheet, refuse_trimmed_side, surface_parts, trimmed_face_sheet,
     with_trims_of,
 };
+pub(crate) use planar_loops::{closed_loops, is_closed_curve};
 pub use planar_offset::{offset_surface, set_planar};

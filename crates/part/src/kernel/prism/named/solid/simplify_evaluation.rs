@@ -121,7 +121,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
     }
 }
 
-pub(super) fn shape_bounding_box(shape: &Shape) -> Result<[f64; 6], String> {
+pub(crate) fn shape_bounding_box(shape: &Shape) -> Result<[f64; 6], String> {
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(shape, &mut bounds, false, false)
         .map_err(|cause| format!("simplify bounds: {cause}"))?;
