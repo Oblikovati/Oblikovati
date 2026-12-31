@@ -236,11 +236,30 @@ pub(super) fn wait_until_cached_or_live(
     assert!(matched.is_some(), "{failure}");
 }
 
-#[then(
-    regex = r#"^(?:the tooltip is titled "Joint"|the tooltip footer says "Press F1 for more help"|the tooltip says joints determine component placement and motion|the tooltip says a joint fully defines component range of motion, placement, and behavior|the tooltip says all joint types except Rigid can be animated|the tooltip contains an illustration of two components joining)$"#
-)]
+#[then("the tooltip is titled \"Joint\"")]
 fn then_ribbon_tooltip(world: &mut BddWorld) {
     wait_for_widget(world, "Joint");
+}
+
+#[then("the tooltip says joints determine component placement and motion")]
+#[then("the tooltip says a joint fully defines component range of motion, placement, and behavior")]
+#[then("the tooltip says all joint types except Rigid can be animated")]
+fn then_joint_help_says(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
+    let said = step.value.trim_start_matches("the tooltip says ");
+    let (first, rest) = said.split_at(1);
+    let line = format!("{}{rest}.", first.to_uppercase());
+    expect::text_shown(world, &[line.as_str()]);
+}
+
+#[then("the tooltip contains an illustration of two components joining")]
+fn then_joint_help_has_picture(world: &mut BddWorld) {
+    expect::text_shown(world, &["Joint illustration"]);
+}
+
+/// The footer is a line of the tooltip, for each command that has one (#4430).
+#[then(expr = "the tooltip footer says {string}")]
+fn then_tooltip_footer(world: &mut BddWorld, footer: String) {
+    expect::text_shown(world, &[footer.as_str()]);
 }
 
 #[then(

@@ -12,6 +12,7 @@ const SEARCH_TIME: Duration = Duration::from_secs(3);
 /// # Example
 /// `command_search::search(world, "X Parallel")`
 pub(super) fn search(world: &mut BddWorld, query: &str) {
+    super::geometry_trace::note_first(world);
     open_search(world);
     type_query(world, query);
 }
