@@ -38,6 +38,8 @@ struct PreviewKey {
     marked: Vec<u64>,
     /// The entities of the mark below the pointer.
     pointed: Vec<u64>,
+    /// The entities of the problem that Sketch Doctor shows.
+    problem: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
     /// A new image waits for its place.
@@ -133,6 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
         self.end_notice_without_sketch();
+        self.end_doctor_without_sketch();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
@@ -142,22 +145,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch()?;
         let tool = self.workspace.repl().active_tool();
-        let document = self.workspace.active_document();
         Some(PreviewKey {
             cursor: self.previewed_cursor(),
             typed: self.typed_preview_place(),
             camera: self.current_camera,
-            document: document.map(|document| (document.id(), document.generation())),
+            document: self.previewed_document(),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
             selected: self.workspace.selected_sketch_entities(),
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
+            problem: self.entities_of_problem(),
             regions: self.frame.sketch_input.regions.count(),
             places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
+    }
+
+    /// The document and its generation, which changes with each edit.
+    fn previewed_document(&self) -> Option<(DocumentId, u64)> {
+        let document = self.workspace.active_document()?;
+        Some((document.id(), document.generation()))
     }
 
     /// The typed position of the active tool. Move has its own preview.
@@ -194,7 +203,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
-        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
+        let pointed = [key.pointed.as_slice(), &key.problem].concat();
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &pointed);
         Some(self.shade_region_loops(strokes, plane))
     }
 

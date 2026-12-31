@@ -48,16 +48,32 @@ fn is_strong(color: &Color) -> bool {
 
 /// The rows and the columns of the probes in a strong area. A line is not wide enough for one.
 fn strong_places(colors: &[Color]) -> Vec<[usize; 2]> {
+    places_in_area(colors, is_strong)
+}
+
+/// The rows and the columns of the probes that have the color together with the next probes to the
+/// right and down. A line is not wide enough for this.
+fn places_in_area(colors: &[Color], has_color: fn(&Color) -> bool) -> Vec<[usize; 2]> {
     let is_area = |row: usize, column: usize| {
         let around = [[0, 0], [0, 1], [1, 0], [1, 1]];
         let mut around = around.into_iter();
-        around.all(|[down, right]| is_strong(&colors[(row + down) * PROBES + column + right]))
+        around.all(|[down, right]| has_color(&colors[(row + down) * PROBES + column + right]))
     };
     let last = PROBES - 1;
     let places = (0..last).flat_map(|row| (0..last).map(move |column| [row, column]));
     places
         .filter(|[row, column]| is_area(*row, *column))
         .collect()
+}
+
+fn is_shade(color: &Color) -> bool {
+    color.iter().all(|part| *part > SHADE)
+}
+
+/// The part of the picture that a shaded area covers. The grid lines are bright too, but they are
+/// no area.
+fn shaded_part(colors: &[Color]) -> f64 {
+    places_in_area(colors, is_shade).len() as f64 / colors.len() as f64
 }
 
 fn has_bitmap(colors: &[Color]) -> bool {
@@ -156,11 +172,9 @@ pub(super) fn is_changed(world: &mut BddWorld, area: Area, changed: bool) {
 /// `image_view::body_is_shaded(world, false)`
 pub(super) fn body_is_shaded(world: &mut BddWorld, shaded: bool) {
     let area = view_colors::middle(world);
-    let is_shade = |color: &Color| color.iter().all(|part| *part > SHADE);
     let mut part = 0.0;
     let settled = wait_for(PICTURE_TIME, || {
-        let colors = probes(world, area);
-        part = colors.iter().filter(|color| is_shade(color)).count() as f64 / colors.len() as f64;
+        part = shaded_part(&probes(world, area));
         ((part > BODY_PART) == shaded).then_some(())
     });
     assert!(
@@ -214,7 +228,7 @@ pub(super) fn corners_are(world: &mut BddWorld, area: Area, wanted: [Color; 4]) 
 
 #[cfg(test)]
 mod tests {
-    use super::{Color, PROBES, bitmap_count, corners, has_bitmap};
+    use super::{BODY_PART, Color, PROBES, bitmap_count, corners, has_bitmap, shaded_part};
 
     #[test]
     fn the_corners_of_a_bitmap_have_their_own_colors() {
@@ -232,5 +246,21 @@ mod tests {
         assert_eq!(bitmap_count(&colors), 1);
         let wanted = [[255, 0, 255], [255, 0, 0], [0, 255, 255], [0, 255, 0]];
         assert_eq!(corners(&colors), Some(wanted));
+    }
+
+    /// Sketch-visibility: the bright lines of the grid covered more of the probes than the limit.
+    #[test]
+    fn grid_lines_are_no_body_and_an_area_is_one() {
+        let (dark, bright): (Color, Color) = ([28, 31, 39], [71, 79, 90]);
+        let grid = (0..PROBES * PROBES).map(|index| {
+            let on_line = index / PROBES % 5 == 0 || index % PROBES % 5 == 0;
+            if on_line { bright } else { dark }
+        });
+        let mut colors: Vec<Color> = grid.collect();
+        assert!(shaded_part(&colors) < BODY_PART);
+        for row in 0..PROBES / 2 {
+            colors[row * PROBES..][..PROBES / 2].fill(bright);
+        }
+        assert!(shaded_part(&colors) > BODY_PART);
     }
 }

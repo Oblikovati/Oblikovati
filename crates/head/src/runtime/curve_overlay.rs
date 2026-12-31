@@ -41,6 +41,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 .frame
                 .projection
                 .browser()
+                .filter(|_| !self.shows_only_sketch())
                 .map(curve_items)
                 .unwrap_or_default(),
         }
