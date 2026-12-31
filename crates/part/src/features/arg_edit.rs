@@ -48,13 +48,22 @@ pub(crate) fn edit_with_args(
     request: &EditFeatureArgs,
     scalars: &[ScalarArg],
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let id = FeatureId(request.id);
-    let (kind, mut args) = current_args(doc, eval, id)?;
-    let linked = args.clone();
+    let (kind, linked) = current_args(doc, eval, FeatureId(request.id))?;
+    let mut args = linked.clone();
     change_args(&mut args, request, (scalars, &kind))?;
+    make_again(doc, eval, FeatureId(request.id), (&kind, &linked, args))
+}
+
+/// Make the feature `id`, which has the arguments `linked`, with `args` as a new feature does.
+pub(crate) fn make_again(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: FeatureId,
+    (kind, linked, mut args): (&str, &Value, Value),
+) -> Result<PartFeatureDefinition, DomainError> {
     let (sizes, mut before) = (OwnSizes::of(doc, id), part_before(doc, id)?);
-    sizes.take_arguments(&mut before, &linked, &mut args)?;
-    let made = add_feature_definition(&mut before, eval, &kind, &args, SizeLinks::Make)?;
+    sizes.take_arguments(&mut before, linked, &mut args)?;
+    let made = add_feature_definition(&mut before, eval, kind, &args, SizeLinks::Make)?;
     let definition = made.1;
     adopt_parameters(doc, &before, &definition)?;
     sizes.follow(doc, &before)?;

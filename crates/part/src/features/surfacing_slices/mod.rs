@@ -29,6 +29,9 @@ mod edits_ext;
 mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
+mod edits_network;
+#[cfg(test)]
+mod edits_network_tests;
 mod edits_stitch;
 pub(crate) mod fillet_panel;
 pub(crate) mod freeform_bridge;
