@@ -74,7 +74,6 @@ fn given_audit_group_2(_world: &mut BddWorld, step: &Step) {
     a blend curve with a blend point attached to a curve and set to interpolation Direction|\
     a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
     a blend curve with a blend point attached to a curve and set to interpolation Location|\
-    a blend curve with three blend points and a fourth point inserted between the first and the second|\
     a blend point set to Directed along world X|\
     a blend point that was attached to a surface and then detached|\
     a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\
