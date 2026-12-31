@@ -4,8 +4,10 @@
 
 use super::{DesktopRuntime, sketch_transform_session::TransformPage};
 use oblikovati_command_core::{
-    PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue, PropertyPanelSpec,
+    ApplicationPrompt, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
+    PromptFrequency, PropertyPanelSpec,
 };
+use oblikovati_gui::{GuiShellAction, QUESTION_FREQUENCY, question_frequency_view};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 
 const DIMENSIONS: &str = "Relax Dimensions";
@@ -22,6 +24,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refine_transform_panel(&self, spec: &mut PropertyPanelSpec) {
         if let Some(page) = self.frame.transform.page {
             *spec = page_spec(page, &spec.command_id);
+            if let TransformPage::Question(answers) = page {
+                let prompt = prompt_of(answers);
+                let shown = self.frame.prompt_preferences.frequency(prompt);
+                spec.sections[0].controls.push(frequency_control(shown));
+            }
             return;
         }
         if let Some(field) = self.workspace.refused_sketch_tool_field() {
@@ -51,11 +58,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    /// Open the page of the next question that the tool has.
+    /// Open the page of the next question that the tool has. A question that the user suppressed
+    /// has the answer No (stretch-31, scale-27).
     pub(super) fn ask_transform_question(&mut self) {
-        if let Some(question) = self.workspace.sketch_tool_question() {
-            self.frame.transform.page = Some(TransformPage::Question(question));
+        while let Some(question) = self.workspace.sketch_tool_question() {
+            let prompt = prompt_of(question);
+            if !self.is_prompt_suppressed(prompt) {
+                self.consume_once_prompt(prompt);
+                self.frame.transform.page = Some(TransformPage::Question(question));
+                return;
+            }
+            let on = PanelValue::Toggle(true);
+            self.workspace.edit_active_tool_field(question[0], on);
+            if self.workspace.sketch_tool_question() == Some(question) {
+                return;
+            }
         }
+    }
+
+    /// The user chose in the list of the open question how often it comes back. False for each
+    /// other field.
+    pub(super) fn choose_question_frequency(&mut self, field: &str, value: &PanelValue) -> bool {
+        let (QUESTION_FREQUENCY, PanelValue::Choice(label)) = (field, value) else {
+            return false;
+        };
+        let mut all = PromptFrequency::ALL.into_iter();
+        let chosen = all.find(|it| it.label() == label);
+        if let (Some(TransformPage::Question(answers)), Some(frequency)) =
+            (self.frame.transform.page, chosen)
+        {
+            let prompt = prompt_of(answers);
+            self.handle_shell_action(&GuiShellAction::SetPromptFrequency { prompt, frequency });
+            self.show_sketch_tool_panel();
+        }
+        true
     }
 
     /// After a refusal, the next try starts with the geometry.
@@ -78,6 +114,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.transform.page = Some(TransformPage::Refused);
         self.show_sketch_tool_panel();
         true
+    }
+}
+
+/// The prompts of the question pages.
+pub(super) const QUESTIONS: [ApplicationPrompt; 2] = [
+    ApplicationPrompt::RelaxSketchDimensions,
+    ApplicationPrompt::RemoveSketchConstraintsOnMove,
+];
+
+/// The question about relations is the same as the one of Move.
+fn prompt_of([_, yes]: [&'static str; 2]) -> ApplicationPrompt {
+    match yes {
+        "relax" => ApplicationPrompt::RelaxSketchDimensions,
+        _ => ApplicationPrompt::RemoveSketchConstraintsOnMove,
+    }
+}
+
+fn frequency_control(shown: PromptFrequency) -> PanelControlSpec {
+    PanelControlSpec::CustomView {
+        id: QUESTION_FREQUENCY.into(),
+        label: "Show this message".into(),
+        view_id: question_frequency_view(shown),
     }
 }
 

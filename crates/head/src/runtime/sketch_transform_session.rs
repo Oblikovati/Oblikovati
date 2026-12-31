@@ -2,7 +2,7 @@
 //! What Copy, Rotate, Scale, and Stretch need around their steps (#4430): the settings for the next use, the
 //! selection of the sources, the place of the triad, Precise Input, and the clipboard.
 
-use super::{DesktopRuntime, edited_sketch::EditedSketch};
+use super::{DesktopRuntime, edited_sketch::EditedSketch, sketch_transform_pages::QUESTIONS};
 use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{GuiAccessibleRole, GuiShellAction};
 use oblikovati_workspace::{DocumentFiles, Workspace};
@@ -195,7 +195,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn end_transform_session(&mut self) {
         let session = &mut self.frame.transform;
-        session.step = None;
+        if session.step.take().is_some() {
+            // The next operation asks again.
+            for prompt in QUESTIONS {
+                self.frame.shown_once_prompts.remove(&prompt);
+            }
+        }
         session.asked_for_precise = false;
         session.precise_shown = false;
         session.page = None;

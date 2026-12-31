@@ -98,6 +98,7 @@ const fn prompt_name(prompt: ApplicationPrompt) -> &'static str {
         ApplicationPrompt::UpdateCenterOfGravity => "Update the center of gravity",
         ApplicationPrompt::OutdatedComponent => "Component that needs an update",
         ApplicationPrompt::CloseLoop => "Instructions of Close Loop",
+        ApplicationPrompt::RelaxSketchDimensions => "Relax dimensions in Scale and Stretch",
     }
 }
 

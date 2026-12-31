@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The list in a prompt that says how often the prompt comes back.
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiCommandState, GuiShellAction};
+use crate::{GenericPropertyPanel, GuiCommandState, GuiShellAction, PropertyPanelEvent};
 use imgui::Ui;
-use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
+use oblikovati_command_core::{CustomViewId, PanelValue};
+use oblikovati_foundation::{ApplicationPrompt, PromptFrequency, PromptFrequency as F};
 
 /// Wide enough for the longest choice: a clipped choice cannot be read or matched.
 const LIST_WIDTH: f32 = 280.;
@@ -26,6 +27,58 @@ pub(crate) fn frequency_list(
         prompt,
         frequency: PromptFrequency::ALL[chosen],
     })
+}
+
+/// The field of a question page in the property panel that gives the frequency of the question.
+pub const QUESTION_FREQUENCY: &str = "question_frequency";
+
+/// The identity of the view with this list, for a question that has the frequency `shown`.
+///
+/// # Example
+/// ```
+/// use oblikovati_foundation::PromptFrequency;
+/// let view = oblikovati_gui::question_frequency_view(PromptFrequency::AlwaysShow);
+/// assert_eq!(view.0, "question_frequency:Always show this message");
+/// ```
+pub fn question_frequency_view(shown: PromptFrequency) -> CustomViewId {
+    CustomViewId(format!("{QUESTION_FREQUENCY}:{}", shown.label()))
+}
+
+/// Draw the list of a question page, and give the change of its field. A page is a part of one
+/// operation, and its answer can always be wrong for the next sketch: thus the choices for one
+/// operation and for ever are gray (stretch-30, scale-26).
+fn question_frequency_list(ui: &Ui, view: &CustomViewId) -> Option<PropertyPanelEvent> {
+    let shown = view.0.strip_prefix(QUESTION_FREQUENCY)?.strip_prefix(':')?;
+    ui.set_next_item_width(LIST_WIDTH);
+    let list = ui.drop_list(format!("##{QUESTION_FREQUENCY}"), shown);
+    let _list = list.name(shown).open()?;
+    let mut chosen = None;
+    for frequency in PromptFrequency::ALL {
+        let is_gray = matches!(frequency, F::OncePerOperation | F::SuppressPermanently);
+        let row = ui.choice_row_config(frequency.label()).disabled(is_gray);
+        if row.selected(frequency.label() == shown).build() {
+            chosen = Some(frequency);
+        }
+    }
+    let value = PanelValue::Choice(chosen?.label().into());
+    Some(PropertyPanelEvent::FieldChanged {
+        field_id: QUESTION_FREQUENCY.into(),
+        value,
+    })
+}
+
+/// Draw the property panel, also when it shows a question with this list.
+pub(crate) fn draw_question_panel(
+    ui: &Ui,
+    panel: &mut GenericPropertyPanel,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    let mut chosen = None;
+    let mut list = |ui: &Ui, view: &CustomViewId| {
+        chosen = chosen.take().or(question_frequency_list(ui, view));
+    };
+    panel.draw(ui, Some(&mut list), events);
+    events.extend(chosen);
 }
 
 /// The frequency that a person chose in an open prompt; it counts only when the answer is OK.

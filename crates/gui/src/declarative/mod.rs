@@ -164,6 +164,7 @@ pub use operation_dialogs::table_editor::{
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
+pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
     GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };

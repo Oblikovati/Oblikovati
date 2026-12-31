@@ -193,3 +193,5 @@ fn a_triad_that_waits_for_a_click_does_not_take_the_click_of_the_next_tool() {
 
 #[path = "transform_menu_tests.rs"]
 mod transform_menu_tests;
+#[path = "transform_question_tests.rs"]
+mod transform_question_tests;
