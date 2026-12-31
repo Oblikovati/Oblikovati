@@ -3,8 +3,9 @@
 
 use crate::{types::WorkspaceError, workspace::Workspace};
 use oblikovati_foundation::{DocumentId, DocumentSketchId, DomainError, RecipeIdAllocator};
-use oblikovati_sketch::{PlacedSketch, Sketch3D, SketchEntityId};
+use oblikovati_sketch::{DocumentSketches, PlacedSketch, Sketch3D, SketchEntityId, SketchPlane};
 use oblikovati_storage::DocumentFiles;
+use std::cell::OnceCell;
 
 const SPATIAL_EDIT_TOL: f64 = 1e-3;
 /// tol:screen - a part of the pick radius of some pixels: a hand cannot point more exactly.
@@ -106,16 +107,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok((evaluated, part)) = part.and_then(|id| self.part_with_result(id)) else {
             return Vec::new();
         };
-        let sketches = part.sketches();
-        let planes = |placed: &PlacedSketch| evaluated.sketch_plane(part, placed.id()).ok();
-        let near = |at| share_of_pick_radius(line, aperture, at);
-        let points = sketches.visible_planar_points_at(&planes, near).into_iter();
-        let points = points.map(|(sketch, name, id, _)| ("Point", sketch, name, id));
-        let mut curves = sketches.visible_planar_curves_at(line, &planes, near);
-        sort_crossing_curves(&mut curves);
-        let curves = curves.into_iter();
-        let curves = curves.map(|(sketch, name, id, _)| ("Curve", sketch, name, id));
-        points.chain(curves).map(planar_row).collect()
+        let all = OnceCell::new();
+        let planes = |placed: &PlacedSketch| {
+            let all = all.get_or_init(|| evaluated.sketch_planes(part));
+            all.get(&placed.id()).copied()
+        };
+        planar_rows_near(part.sketches(), &planes, (line, aperture))
     }
 
     /// Return whether `a` and `b` are two lines in the open 3D sketch that share no endpoint.
@@ -274,6 +271,21 @@ fn alloc_id(ids: &mut RecipeIdAllocator) -> Result<SketchEntityId, String> {
     ids.allocate()
         .map(SketchEntityId)
         .map_err(|cause| cause.to_string())
+}
+
+/// The rows of [`Workspace::pick_visible_planar_items`] for a pick ray with its aperture.
+fn planar_rows_near(
+    sketches: &DocumentSketches,
+    planes: &dyn Fn(&PlacedSketch) -> Option<SketchPlane>,
+    (line, aperture): ([[f64; 3]; 2], [f64; 2]),
+) -> Vec<(String, String)> {
+    let near = |at| share_of_pick_radius(line, aperture, at);
+    let points = sketches.visible_planar_points_at(planes, near);
+    let mut curves = sketches.visible_planar_curves_at(line, planes, near);
+    sort_crossing_curves(&mut curves);
+    let points = points.into_iter().map(|it| ("Point", it.0, it.1, it.2));
+    let curves = curves.into_iter().map(|it| ("Curve", it.0, it.1, it.2));
+    points.chain(curves).map(planar_row).collect()
 }
 
 /// The panel reference of a 2D sketch item and its name in a list.
