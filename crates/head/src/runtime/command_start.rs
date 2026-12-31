@@ -3,7 +3,8 @@
 
 use super::{DesktopRuntime, shell_actions};
 use oblikovati_command_core::ToolLaunchMode;
-use oblikovati_foundation::FeatureId;
+use oblikovati_foundation::{DatumFeatureId, FeatureId};
+use oblikovati_gui::GuiSourceBreadcrumb;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -27,7 +28,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map_err(|e| e.to_string())?;
         self.activate_repl_panel(spec);
         self.start_with_presets();
+        self.name_edited_source(DatumFeatureId(feature_id.raw()));
         Ok(())
+    }
+
+    fn name_edited_source(&mut self, feature: DatumFeatureId) {
+        let browser = self.frame.projection.browser();
+        let source = browser.and_then(|it| GuiSourceBreadcrumb::of_feature(it, feature));
+        self.shell.property_panel_mut().name_source(source);
     }
 
     pub(super) fn dismiss_all_domain_panels(&mut self, escape_repl: bool) {
