@@ -29,7 +29,7 @@ fn click(rt: &mut Runtime, at: [f64; 3]) {
 }
 
 pub(super) fn labels(rt: &Runtime) -> Vec<String> {
-    let lines = rt.build_frame_commands().gizmo_lines.into_iter();
+    let lines = rt.build_frame_commands().backed_labels.into_iter();
     let labels = lines.map(|(_, _, label)| label);
     labels.filter(|label| !label.is_empty()).collect()
 }
@@ -93,7 +93,7 @@ fn the_labels_of_one_station_are_below_each_other() {
     let mut rt = runtime_with_sides(2.0);
     rt.edit_locator_panel("Show Max Labels", &PanelValue::Toggle(true));
     frame(&mut rt);
-    let lines = rt.build_frame_commands().gizmo_lines.into_iter();
+    let lines = rt.build_frame_commands().backed_labels.into_iter();
     let largest = lines.filter(|(_, _, label)| label.starts_with("Largest"));
     let places: Vec<_> = largest.map(|(path, _, _)| path[0]).collect();
     assert_eq!(places.len(), 3);
@@ -110,7 +110,7 @@ fn a_label_below_a_label_moves_from_its_own_line() {
     assert!(rt.commit_locator_panel(false));
     frame(&mut rt);
     let place = |rt: &Runtime| {
-        let mut lines = rt.build_frame_commands().gizmo_lines.into_iter();
+        let mut lines = rt.build_frame_commands().backed_labels.into_iter();
         let label = lines.find(|(_, _, label)| label.starts_with("Largest Angle"));
         label.unwrap().0[0]
     };
@@ -303,7 +303,7 @@ fn an_annotation_shows_its_words_beside_its_point() {
     change(&mut rt, "text", PanelValue::Text("datum A".into()));
     assert!(rt.commit_head_owned_contextual_panel(false));
     frame(&mut rt);
-    let lines = rt.build_frame_commands().gizmo_lines;
+    let lines = rt.build_frame_commands().backed_labels;
     let note = lines.iter().find(|line| line.2 == "datum A").unwrap();
     let at = rt.badge_pixel([0.0; 3]).unwrap();
     assert!(

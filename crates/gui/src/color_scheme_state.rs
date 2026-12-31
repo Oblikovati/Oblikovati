@@ -131,7 +131,7 @@ fn studio_background(
     };
     Some(ViewportBackground::VerticalGradient { top, bottom })
 }
-fn luminance(rgb: [f32; 3]) -> f32 {
+pub(crate) fn luminance(rgb: [f32; 3]) -> f32 {
     let linear = rgb.map(linear_channel);
     linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722
 }
@@ -142,7 +142,7 @@ pub(crate) fn linear_channel(value: f32) -> f32 {
         ((value + 0.055) / 1.055).powf(2.4)
     }
 }
-fn minimum_contrast(rgb: [f32; 3], backdrops: [f32; 2]) -> f32 {
+pub(crate) fn minimum_contrast(rgb: [f32; 3], backdrops: [f32; 2]) -> f32 {
     let ink = luminance(rgb);
     let ratio = |surface: f32| (ink.max(surface) + 0.05) / (ink.min(surface) + 0.05);
     ratio(backdrops[0]).min(ratio(backdrops[1]))

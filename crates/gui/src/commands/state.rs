@@ -173,6 +173,8 @@ pub struct GuiCommandState {
     pub addin_menu_rows: Vec<(String, oblikovati_api::wire::ContextMenuItemSpec)>,
     /// The lines of the add-in gizmos: window pixels, a color, and a name at the first pixel.
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
+    /// As `gizmo_lines`, and each name has a background, because it can be on a surface of any color.
+    pub backed_labels: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
     /// The running command of the drawing in front.
     pub sheet_tool: crate::GuiSheetTool,
     /// The view that the user selected on the sheet in front.

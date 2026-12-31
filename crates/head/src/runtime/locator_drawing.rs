@@ -128,7 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for locator in self.visible_locators() {
             self.draw_locator(locator, commands);
         }
-        self.draw_problems(&mut commands.gizmo_lines);
+        self.draw_problems(&mut commands.backed_labels);
     }
 
     /// A label of a locator is a text on the model, thus it does not take the click of a tool.
@@ -171,12 +171,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 lines.push((ends.to_vec(), VALUE, String::new()));
             }
         }
-        self.draw_locator_labels(locator, lines);
-        self.draw_check(locator, lines);
+        self.draw_locator_labels(locator, &mut commands.backed_labels);
+        self.draw_check(locator, commands);
     }
 
     /// The marks of a check are the ones of the continuity badges.
-    fn draw_check(&self, locator: &DrawnLocator, lines: &mut Vec<Line>) {
+    fn draw_check(&self, locator: &DrawnLocator, commands: &mut GuiCommandState) {
         let (stations, edges) = &locator.check;
         let values = locator.labels.iter();
         let values = values.filter_map(|label| self.label_pixels(locator, label));
@@ -184,15 +184,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for (at, text, passes) in edges {
             let at = self.badge_pixel(*at);
             if let Some(at) = at.filter(|at| has_label_space(*at, &labels)) {
-                lines.push((vec![at], if *passes { PASS } else { MISS }, text.clone()));
+                let color = if *passes { PASS } else { MISS };
+                let texts = &mut commands.backed_labels;
+                texts.push((vec![at], color, text.clone()));
                 labels.push(at);
             }
         }
-        for (at, miss) in stations {
-            if let Some(at) = self.badge_pixel(*at) {
-                lines.push(station_shape(at, miss.is_none()));
-                lines.extend(station_label(at, miss.as_deref(), &mut labels));
-            }
+        for station in stations {
+            self.draw_station(station, &mut labels, commands);
+        }
+    }
+
+    fn draw_station(
+        &self,
+        (at, miss): &Station,
+        labels: &mut Vec<[i32; 2]>,
+        commands: &mut GuiCommandState,
+    ) {
+        if let Some(at) = self.badge_pixel(*at) {
+            commands.gizmo_lines.push(station_shape(at, miss.is_none()));
+            let text = station_label(at, miss.as_deref(), labels);
+            commands.backed_labels.extend(text);
         }
     }
 
