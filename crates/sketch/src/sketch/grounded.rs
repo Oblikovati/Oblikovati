@@ -32,6 +32,10 @@ impl GroundedSketch {
             })
             .collect()
     }
+    /// The equation of the relation `source`, for a solve that goes to its target in steps.
+    pub fn equation_mut(&mut self, source: usize) -> &mut super::residual::PlanarEquation {
+        &mut self.sources[source].original.equation
+    }
     /// Collect per-constraint equation evidence rows mapped back to `sketch`.
     pub fn equation_evidence(
         &self,
