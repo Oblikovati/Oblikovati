@@ -6,6 +6,7 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_meta::constraint_meta,
     dimension_measure::{AUTOMATIC, MEASURE_FIELD, MEASURES},
+    line_midpoint::MIDPOINTS,
 };
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
@@ -27,6 +28,7 @@ pub(super) fn create_constraint_tool(
         mode,
         entities: Vec::new(),
         points: 0,
+        midpoints: Vec::new(),
         value: String::new(),
         driven: false,
         measure: AUTOMATIC.into(),
@@ -41,6 +43,8 @@ struct SketchConstraintTool {
     entities: Vec<String>,
     /// How many of the picks are sketch points.
     points: usize,
+    /// The picked lines that stand for their midpoint.
+    midpoints: Vec<String>,
     /// The typed dimension; empty means the measured size.
     value: String,
     /// The dimension shows the size and does not set it.
@@ -70,13 +74,23 @@ impl SketchConstraintTool {
         }
     }
 
+    fn gives_direction(&self) -> bool {
+        SketchConstraintSlice::new(self.kind).relates_handles()
+    }
+
+    /// A line that is fixed, or that comes after a point, cannot be horizontal by itself.
+    fn takes_midpoint(&self, role: &str) -> bool {
+        let is_useful = match role {
+            SketchConstraintSlice::FIXED_MIDPOINT_ROLE => true,
+            SketchConstraintSlice::MIDPOINT_ROLE => self.points > 0,
+            _ => false,
+        };
+        is_useful && self.gives_direction()
+    }
+
     /// One line can be horizontal or vertical, but one point can not.
     fn needed(&self) -> usize {
-        let direction = matches!(
-            self.kind,
-            SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical
-        );
-        if direction && self.points > 0 {
+        if self.gives_direction() && self.points > 0 {
             return 2;
         }
         constraint_meta(self.kind).min_entities
@@ -89,8 +103,12 @@ impl SketchConstraintTool {
                 "expected a different entity, got {id:?} again"
             ));
         }
+        let is_midpoint = self.takes_midpoint(role);
+        if is_midpoint {
+            self.midpoints.push(id.clone());
+        }
         self.entities.push(id);
-        self.points += usize::from(role == SKETCH_POINT_ROLE);
+        self.points += usize::from(is_midpoint || role == SKETCH_POINT_ROLE);
         self.dim_focused = self.is_dimension();
         // A dimension waits for its value, or for one more entity.
         if !self.is_dimension() && self.entities.len() >= self.needed() {
@@ -204,6 +222,9 @@ impl InteractiveTool for SketchConstraintTool {
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
         let entities = PanelValue::Selection(self.entities.clone());
         let mut values = BTreeMap::from([("entities".to_owned(), entities)]);
+        if !self.midpoints.is_empty() {
+            values.insert(MIDPOINTS.into(), PanelValue::Text(self.midpoints.join(",")));
+        }
         if self.is_dimension() {
             values.insert("value".into(), PanelValue::Expression(self.value.clone()));
             values.insert(
@@ -237,7 +258,8 @@ impl InteractiveTool for SketchConstraintTool {
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         if let ("entities", PanelValue::Selection(ids)) = (field_id, &value) {
             self.entities = ids.clone();
-            self.points = 0;
+            self.midpoints.retain(|line| ids.contains(line));
+            self.points = self.midpoints.len();
             self.dim_focused = self.is_dimension() && !self.entities.is_empty();
             return self.proceed("Selection changed");
         }

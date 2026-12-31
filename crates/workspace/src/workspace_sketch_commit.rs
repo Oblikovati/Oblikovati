@@ -326,7 +326,8 @@ fn commit_constraint(
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
     state.edit_part(document, slice.undo_step_name(), |part| {
-        add_new_relation(part, sketch, (slice, values), over_constrained)
+        let values = with_midpoints(part, sketch, values)?;
+        add_new_relation(part, sketch, (slice, &values), over_constrained)
     })?;
     Ok(format!("Add {:?}", slice.kind()))
 }
@@ -351,6 +352,25 @@ fn add_new_relation(
         other => return Err(unknown_relation(other)),
     }
     Ok(())
+}
+
+/// The values with a sketch point for each midpoint that the user picked.
+fn with_midpoints(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    values: &PanelValues,
+) -> Result<PanelValues, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, _, ids, _| {
+        let placed = sketches.get(sketch).map_err(sketch_error)?;
+        let mut geometry = placed.geometry().clone();
+        let known = geometry.points().len();
+        let changed = SketchConstraintSlice::with_midpoints(values, &mut geometry, ids)?;
+        if geometry.points().len() > known {
+            let replaced = sketches.replace_geometry(sketch, geometry);
+            replaced.map_err(sketch_error)?;
+        }
+        Ok(changed)
+    })
 }
 
 /// Add the constraint of a tool. The refusal tells when fixed geometry is the cause, because then the

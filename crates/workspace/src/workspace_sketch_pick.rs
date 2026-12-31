@@ -14,7 +14,9 @@ use crate::{
 use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
 use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchKernelService};
+use oblikovati_sketch::{
+    PlacedSketch, Sketch2D, SketchConstraintSlice, SketchEntityId, SketchKernelService,
+};
 use oblikovati_storage::DocumentFiles;
 use std::{borrow::Cow, sync::Arc};
 
@@ -130,9 +132,32 @@ impl<F: DocumentFiles> Workspace<F> {
             return step;
         }
         let pick = self.sketch_pick_at(point, radius);
+        let pick = self.with_midpoint_role(pick, (point, radius));
         let step = self.state.repl.apply_viewport_pick(pick);
         let step = self.commit_finished_tool(step);
         self.place_line_segments(step)
+    }
+
+    /// A pick of a line near its midpoint tells that place, because a relation can use it as a point.
+    fn with_midpoint_role(&self, pick: ToolPick, (point, radius): ([f64; 2], f64)) -> ToolPick {
+        let line = self.sketch_midpoint_entity_near(point, radius);
+        match (pick, line) {
+            (ToolPick::Entity { id, role }, Some(line))
+                if role == CURVE_ROLE && id.split('@').next() == Some(&line.to_string()) =>
+            {
+                let role = self.midpoint_role(line).into();
+                ToolPick::Entity { id, role }
+            }
+            (pick, _) => pick,
+        }
+    }
+
+    fn midpoint_role(&self, line: u64) -> &'static str {
+        let is_fixed = self.edited_placed_sketch();
+        match is_fixed.is_some_and(|sketch| sketch.has_only_fixed_geometry(&[line])) {
+            true => SketchConstraintSlice::FIXED_MIDPOINT_ROLE,
+            false => SketchConstraintSlice::MIDPOINT_ROLE,
+        }
     }
 
     /// True when the view must turn to a sketch that the user opens (part options).
@@ -292,10 +317,13 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     pub(crate) fn edited_geometry(&self) -> Option<&Sketch2D> {
+        self.edited_placed_sketch().map(PlacedSketch::geometry)
+    }
+
+    fn edited_placed_sketch(&self) -> Option<&PlacedSketch> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
-        let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
-        Some(placed.geometry())
+        self.state.sketches_of(document)?.get(sketch).ok()
     }
 }
 

@@ -23,6 +23,7 @@ mod doctor;
 mod equation_shape;
 mod fillet_memory;
 mod line_inference;
+mod line_midpoint;
 mod move_preview;
 mod new_curve_format;
 mod offset_shape;

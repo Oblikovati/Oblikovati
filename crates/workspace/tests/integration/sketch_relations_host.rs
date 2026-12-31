@@ -261,8 +261,7 @@ fn a_tool_and_a_program_refuse_a_relation_of_fixed_geometry() {
         let fixed = match kind {
             "parallel" => fixed_level_lines(&mut s).to_vec(),
             _ => {
-                s.constrain("ground", &s.lines.clone()[1..2])
-                    .expect("ground");
+                s.constrain("ground", &[s.lines[1]]).expect("ground");
                 vec![s.lines[1]]
             }
         };
@@ -288,4 +287,52 @@ fn a_program_gets_the_index_of_a_known_relation_of_fixed_geometry() {
     s.constrain("ground", &[line]).expect("ground");
     let again = s.constrain("vertical", &[line]).expect("the same relation");
     assert_eq!(again["index"], first["index"]);
+}
+
+/// Give `tool` a click at each of `places`; returns the refusal of the last one.
+fn click(s: &mut Shapes, tool: &str, places: &[[f64; 2]]) -> String {
+    s.bench.type_line(tool);
+    let answers = places
+        .iter()
+        .map(|at| s.bench.workspace.pick_with_sketch_tool(*at, 0.01));
+    let last = answers.last();
+    last.expect("a click").error
+}
+
+/// `horizontal-09`: the direction of a fixed line cannot change, but its midpoint is a point.
+#[test]
+fn the_midpoint_of_a_fixed_line_aligns_a_free_point() {
+    for (tool, kind) in [("GCHORIZONTAL", "horizontal"), ("GCVERTICAL", "vertical")] {
+        let mut s = Shapes::new();
+        let line = s.lines[1];
+        s.constrain("ground", &[line]).expect("ground");
+        let away = click(&mut s, tool, &[[0.1, 0.225]]);
+        assert!(away.contains("reference or fixed geometry"), "{away}");
+        let mut s = Shapes::new();
+        s.constrain("ground", &[line]).expect("ground");
+        assert_eq!(click(&mut s, tool, &[[0.2, 0.25]]), "");
+        let marks = s.annotations().len();
+        let second = s.bench.workspace.pick_with_sketch_tool([0.6, 0.1], 0.01);
+        assert_eq!(second.error, "");
+        assert!(s.annotations().len() > marks, "{kind}: expected its mark");
+        let level = usize::from(kind == "horizontal");
+        let near = [[0.2, 0.1], [0.6, 0.25]][level];
+        let found = s.bench.workspace.sketch_point_near(near, 1.0e-6);
+        assert!(found.is_some(), "{kind}: expected the point at {near:?}");
+    }
+}
+
+/// A free line takes the relation itself, thus its midpoint counts only after another point.
+#[test]
+fn the_midpoint_of_a_free_line_is_a_point_only_as_the_second_pick() {
+    let mut s = Shapes::new();
+    let points = s.bench.of_kind("point").len();
+    assert_eq!(click(&mut s, "GCHORIZONTAL", &[[0.2, 0.25]]), "");
+    assert_eq!(s.bench.of_kind("point").len(), points);
+    let mut s = Shapes::new();
+    assert_eq!(
+        click(&mut s, "GCHORIZONTAL", &[[0.6, 0.1], [0.2, 0.25]]),
+        ""
+    );
+    assert_eq!(s.bench.of_kind("point").len(), points + 1);
 }
