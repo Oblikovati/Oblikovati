@@ -3,8 +3,7 @@
 
 use super::{GenericPropertyPanel, inputs::PanelHints};
 use crate::{
-    GuiAccessibleRole, accessible_controls::AccessibleControls,
-    declarative::accessible_values::record_last_value,
+    accessible_controls::AccessibleControls, declarative::accessible_values::draw_value_text,
 };
 use imgui::Ui;
 use oblikovati_command_core::PanelControlSpec;
@@ -36,9 +35,8 @@ pub(super) fn draw_pick_names(ui: &Ui, control: &PanelControlSpec, hints: &Panel
         return;
     };
     let room = ui.content_region_avail()[0];
-    ui.text_disabled(shortened(names, |text| ui.calc_text_size(text)[0] <= room));
-    let spoken = format!("Picks of {label}");
-    record_last_value(ui, GuiAccessibleRole::StaticText, &spoken, names, true);
+    let shown = shortened(names, |text| ui.calc_text_size(text)[0] <= room);
+    draw_value_text(ui, &format!("Picks of {label}"), names, &shown);
     if ui.is_item_hovered() {
         ui.tip_text(names);
     }
