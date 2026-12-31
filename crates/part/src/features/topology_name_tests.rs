@@ -4,6 +4,7 @@
 //! large meshes became faster.
 use super::{Fixture, fixture};
 use crate::{
+    eval::EvaluatedPart,
     feature::{
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation},
@@ -14,12 +15,17 @@ use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::json;
 use std::fmt::Write;
 
-type Triangle = [[f64; 3]; 3];
+pub(super) type Triangle = [[f64; 3]; 3];
 
 /// The number of names of all bodies, and the FNV-1a digest of each name with the place of its
 /// entity in steps of 0.01 mm.
 fn names_of(part: &mut Fixture) -> (usize, u64) {
-    let part = part.eval.evaluate(&mut part.doc).unwrap();
+    let lines = name_lines(&part.eval.evaluate(&mut part.doc).unwrap());
+    (lines.len(), digest(&lines))
+}
+
+/// Each name with the place of its entity, for all bodies in their order.
+pub(super) fn name_lines(part: &EvaluatedPart) -> Vec<String> {
     let (scope, document) = (part.scope(), part.document_guid());
     let mut lines = Vec::new();
     for body in part.evaluation().ordered_bodies() {
@@ -36,7 +42,7 @@ fn names_of(part: &mut Fixture) -> (usize, u64) {
             lines.push(format!("{key:02x?} {:?}", steps(at)));
         }
     }
-    (lines.len(), digest(&lines))
+    lines
 }
 
 fn steps(at: [f64; 3]) -> [i64; 3] {
@@ -51,7 +57,7 @@ fn digest(lines: &[String]) -> u64 {
 }
 
 /// Waves on `cells` x `cells` squares of 1 cm from `x`, without the squares that `is_hole` names.
-fn sheet(cells: usize, x: f64, is_hole: fn(usize, usize) -> bool) -> Vec<Triangle> {
+pub(super) fn sheet(cells: usize, x: f64, is_hole: fn(usize, usize) -> bool) -> Vec<Triangle> {
     let at = |i: usize, j: usize| {
         let x = x + i as f64;
         [x, j as f64, 0.3 * (x * 0.7).sin()]
@@ -75,7 +81,7 @@ fn fan(x: f64) -> Vec<Triangle> {
     all.collect()
 }
 
-fn mesh_part(triangles: &[Triangle]) -> Fixture {
+pub(super) fn mesh_part(triangles: &[Triangle]) -> Fixture {
     let mut text = String::from("solid mesh\n");
     for corners in triangles {
         text.push_str("facet normal 0 0 0\nouter loop\n");

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Conservative recipe boundary; callers must separately certify retained outputs.
+use super::renamed::RenamedFeatures;
 use crate::{
     feature::{FeatureReadKey, FeatureReplayRange},
     history::DocumentSnapshot,
@@ -12,10 +13,12 @@ impl DocumentSnapshot {
         let previous = self.effective_work_geometry();
         let current = candidate.effective_work_geometry();
         let end = current.effective_end();
-        let mut start = first_feature_mismatch(self, candidate, &previous, &current);
+        let renamed = RenamedFeatures::between(&previous, &current);
+        let mut start = first_feature_mismatch((self, &previous), (candidate, &current), &renamed);
         start = merge_sketch_change(self, candidate, start)?;
         start = merge_parameter_change(self, candidate, start);
-        let start = start?;
+        // The result must get the new names, also when no feature is computed again.
+        let start = start.or_else(|| (!renamed.is_empty()).then_some(end))?;
         let unknown = has_unattributed_prefix(&previous, &current, start);
         Some(FeatureReplayRange {
             start: if unknown { 0 } else { start },
@@ -24,11 +27,15 @@ impl DocumentSnapshot {
     }
 }
 
+type Replayed<'a> = (
+    &'a DocumentSnapshot,
+    &'a crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+);
+
 fn first_feature_mismatch(
-    source: &DocumentSnapshot,
-    candidate: &DocumentSnapshot,
-    previous: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
-    current: &crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    (source, previous): Replayed<'_>,
+    (candidate, current): Replayed<'_>,
+    renamed: &RenamedFeatures<'_>,
 ) -> Option<usize> {
     let (old_end, end) = (previous.effective_end(), current.effective_end());
     let shared = old_end.min(end);
@@ -37,6 +44,7 @@ fn first_feature_mismatch(
         .zip(&current.features()[..shared])
         .position(|(old, new)| {
             !old.same_replay_recipe(new)
+                || renamed.can_change(candidate, new)
                 || source.freeform_cages.get(&old.id().0)
                     != candidate.freeform_cages.get(&new.id().0)
         })

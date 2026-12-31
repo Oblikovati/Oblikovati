@@ -70,6 +70,7 @@ pub use prefix_replay::BorrowedPartReplay;
 mod checkpoint_suffix;
 mod mirror_surfacing;
 mod non_parametric_base_evaluation;
+mod renamed;
 mod replay_boundary;
 mod replay_observer;
 mod ruled_surface_evaluation;
