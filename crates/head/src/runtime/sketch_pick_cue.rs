@@ -217,7 +217,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((document.id(), document.generation()))
     }
 
-    fn open_sketch_name(&self) -> String {
+    pub(super) fn open_sketch_name(&self) -> String {
         let open = self.active_sketch();
         let browser = self.frame.projection.browser();
         let mut rows = browser.iter().flat_map(|browser| &browser.sketches);
@@ -285,6 +285,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             list_open: pick.list_open,
         });
         commands.sketch_pick_cue = planar
+            .or_else(|| self.frame.sketch_preview.cue.clone())
             .or_else(|| self.spatial_pick_cue())
             .or_else(|| self.part_item_pick_cue());
     }
@@ -473,7 +474,7 @@ fn pick_entity_row(
     (PickedItem::Entity(*id), format!("{word} ({sketch})"))
 }
 
-fn is_point(kind: &SketchEntityKind) -> bool {
+pub(super) fn is_point(kind: &SketchEntityKind) -> bool {
     kind.0 == "point"
 }
 

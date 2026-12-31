@@ -9,7 +9,7 @@ use oblikovati_command_core::{
     SketchRenderPrimitive,
 };
 use oblikovati_foundation::{Dimension, DocumentId, SketchLocalEntityId as SketchEntityId};
-use oblikovati_gui::GuiPrecisePoint;
+use oblikovati_gui::{GuiPrecisePoint, GuiSketchPickCue};
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{
@@ -60,6 +60,8 @@ pub(super) struct SketchPreviewState {
     told: BTreeSet<DocumentId>,
     /// The position in the fields of Precise Input that the user did not accept.
     pub(super) typed: Option<GuiPrecisePoint>,
+    /// The name of the point below the pointer.
+    pub(super) cue: Option<GuiSketchPickCue>,
 }
 
 impl SketchPreviewState {
@@ -119,6 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.hide_replaced_copies();
         let hidden = key.as_ref().is_some_and(|key| key.handles_hidden);
         self.frame.sketches.hide_handles(hidden);
+        self.frame.sketch_preview.cue = None;
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
         // The triad needs the plane in each frame, also when a view without a preview shows it. A
         // plane that is not available is told by the next click.
@@ -196,6 +199,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if key.places_image {
             return self.image_outline(place.map(|(at, _)| at), plane);
         }
+        self.frame.sketch_preview.cue = self.cue_of_pointed_point(key.cursor, place);
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
         let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
