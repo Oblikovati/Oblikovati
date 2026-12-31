@@ -316,6 +316,8 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Draw Style", Glyph::Line),
             ("View Flip", Glyph::Mirror),
             ("View Both", Glyph::DirectionSymmetric),
+            ("Delete Model", Glyph::Delete),
+            ("Delete Null Nodes", Glyph::Delete),
         ],
     ),
 ];
@@ -424,6 +426,8 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Draw Style", "View.DrawStyle"),
     ("View Flip", "View.Flip"),
     ("View Both", "View.Both"),
+    ("Delete Model", "Edit.DeleteModel"),
+    ("Delete Null Nodes", "Edit.DeleteNullNodes"),
 ];
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {

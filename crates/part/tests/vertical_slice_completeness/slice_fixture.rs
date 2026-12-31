@@ -137,6 +137,10 @@ impl PartFixture {
             PartFeatureKind::DeleteBody => {
                 req.args = JsonValue(Some(json!({ "bodyKey": self.second_body_key_b64 })));
             }
+            PartFeatureKind::ZeroTransforms => {
+                let target = json!({ "bodyKey": self.body_key_b64 });
+                req.args = JsonValue(Some(json!({ "targets": [target] })));
+            }
             PartFeatureKind::RectangularPattern => req.scalars = one_scalar("2.0"),
             PartFeatureKind::CircularPattern => req.scalars = one_scalar("270.0"),
             PartFeatureKind::Mirror => req.scalars = one_scalar("8.0"),

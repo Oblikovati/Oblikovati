@@ -104,7 +104,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let anchor = anchor.map(|at| self.proportional_place(at));
                 camera_math::zoomed(camera, factor, anchor, extent)
             }
-            ViewportNavigation::Home { .. } => CameraState::default(),
+            ViewportNavigation::Home { .. } => CameraState {
+                optics: camera.optics,
+                ..CameraState::default()
+            },
             ViewportNavigation::Fit { .. } | ViewportNavigation::FitDepth => return,
         };
         self.show_view(next);
@@ -141,8 +144,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn show_home_view(&mut self) {
         self.remember_view();
+        let shown = self.workspace.camera();
         let home = CameraState {
-            orthographic: self.workspace.camera().orthographic,
+            orthographic: shown.orthographic,
+            optics: shown.optics,
             ..CameraState::default()
         };
         self.show_view(home);

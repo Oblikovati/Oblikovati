@@ -5,9 +5,9 @@
 //! ranges, thus an end stays an end when an edit makes the geometry larger.
 
 use super::{
+    curve_nearest::{nearest_on_curve, nearest_on_edge},
     differential::{curve_curvature_and_normal, edge_curve_and_range},
     differential_helpers::clamped_surface_bounds,
-    project_point_on_curve,
     spatial_helpers::{make_vertex_shape, nearest_places},
 };
 use crate::{
@@ -35,7 +35,7 @@ pub(crate) fn edge_place(edge: &Shape, part: f64) -> Result<Vec3, String> {
 /// The part (0 to 1) of the parameter range of an edge that is nearest to `at`.
 pub(crate) fn edge_part_near(edge: &Shape, at: Vec3) -> Result<f64, String> {
     let (curve, start, end) = edge_curve_and_range(edge)?;
-    let (found, _) = project_point_on_curve(&curve, at, start, end)?;
+    let found = nearest_on_curve(&curve, at, [start, end])?.parameter;
     Ok(((found - start) / (end - start)).clamp(0.0, 1.0))
 }
 
@@ -87,6 +87,9 @@ pub(crate) fn face_uv_near(face: &Shape, at: Vec3) -> Result<[f64; 2], String> {
 
 /// The nearest place of an edge or inside the borders of a face.
 pub(crate) fn nearest_place(shape: &Shape, at: Vec3) -> Result<Vec3, String> {
+    if topods::edge(shape).is_ok() {
+        return nearest_on_edge(shape, at).map(|foot| foot.place);
+    }
     places_near(shape, at).map(|(nearest, _)| nearest)
 }
 
@@ -115,7 +118,8 @@ fn places_near(shape: &Shape, at: Vec3) -> Result<(Vec3, bool), String> {
 /// The nearest place of an edge or inside the borders of a face, and whether a different place is as
 /// near.
 pub(crate) fn nearest_on(shape: &Shape, at: Vec3) -> Result<(Vec3, bool), String> {
-    let (nearest, is_tie) = places_near(shape, at)?;
+    let (_, is_tie) = places_near(shape, at)?;
+    let nearest = nearest_place(shape, at)?;
     // On the axis of a circle all its places are as near, and the kernel can give only one.
     Ok((nearest, is_tie || is_on_axis(shape, at)?))
 }

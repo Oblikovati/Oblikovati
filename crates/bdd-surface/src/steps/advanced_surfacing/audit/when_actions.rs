@@ -25,7 +25,6 @@ use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
-    I align its edge to a second surface with Continuity G3|\
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
     I apply the group to a surface|\
@@ -54,7 +53,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature on the surface array and change Primary Specify to Number|\
     I choose Edit Feature, change Continuity to G0 and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
-    I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
     I choose Edit Feature, turn Bridge Curve off and accept|\
     I clear the layer colours, save the document and reopen it\

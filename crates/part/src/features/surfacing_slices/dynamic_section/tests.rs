@@ -143,7 +143,9 @@ fn the_middle_of_the_planes_stays_when_the_user_changes_the_count_or_the_step() 
 fn the_tool_starts_with_each_visible_body_and_a_face_replaces_them() {
     let (mut part, _) = part_with_pipe();
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
-    let first = evaluated.first_dynamic_section(&part.doc, &[]).unwrap();
+    let first = evaluated
+        .first_dynamic_section(&part.doc, &[], Default::default())
+        .unwrap();
     assert_eq!(first.surfaces.as_ref().unwrap().len(), 1);
     let origin = first.origin.clone().unwrap();
     assert!((origin[0] - 5.0).abs() < 1e-5, "{origin:?}");
@@ -217,7 +219,9 @@ fn the_origin_fields_move_the_first_plane_and_a_picked_plane_replaces_them() {
 }
 
 fn shown_panel(part: &Fixture) -> String {
-    let panel = part.doc.dynamic_section_panel("Inspect.DynamicSection");
+    let panel = part
+        .doc
+        .dynamic_section_panel("Inspect.DynamicSection", None);
     format!("{:?}", panel.unwrap().sections)
 }
 
@@ -271,14 +275,40 @@ fn a_contour_keeps_the_sections() {
 fn the_panels_show_the_settings() {
     let (mut part, args) = part_with_pipe();
     call(&mut part, "set", args).unwrap();
-    let panel = part.doc.dynamic_section_panel("Inspect.DynamicSection");
-    let shown = format!("{:?}", panel.unwrap().sections);
+    let shown = shown_panel(&part);
     assert!(shown.contains("\"3\"") && shown.contains("1 cm"), "{shown}");
-    let clip = part
-        .doc
-        .dynamic_section_panel("Inspect.VisualClip")
-        .unwrap();
-    assert!(!clip.actions.can_cancel && clip.sections[0].controls.len() == 4);
+    let panel = |part: &Fixture, command: &str| {
+        let panel = part.doc.dynamic_section_panel(command, None).unwrap();
+        let sections = panel.sections.iter().map(|section| section.id.clone());
+        (sections.collect::<Vec<_>>(), panel)
+    };
+    let (order, sections) = panel(&part, "Inspect.DynamicSection");
+    assert_eq!(order, ["sections", "clip"]);
+    let waiting = ["clipFlip", "clipOffset", "persistentClip"].map(str::to_owned);
+    assert_eq!(sections.disabled_fields, waiting.into());
+    edit(&mut part, "visualClip", &PanelValue::Toggle(true));
+    let (order, clip) = panel(&part, "Inspect.VisualClip");
+    assert_eq!(order, ["clip", "sections"]);
+    assert!(clip.disabled_fields.is_empty() && !clip.actions.can_cancel);
+}
+
+#[test]
+fn the_first_body_gets_the_settings_that_waited_for_it() {
+    let (mut part, _) = part_with_pipe();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let empty = DynamicSectionConfig::default();
+    let edited = |before, field: &str, value: PanelValue| {
+        part.doc
+            .edited_dynamic_section(before, field, &value)
+            .unwrap()
+    };
+    let draft = edited(empty, "direction", chosen("Y"));
+    let draft = edited(draft, "stepSize", typed("7 mm"));
+    let first = evaluated.first_dynamic_section(&part.doc, &[], draft);
+    let first = first.unwrap();
+    assert_eq!(first.normal.as_deref(), Some([0.0, 1.0, 0.0].as_slice()));
+    assert_eq!(first.step_size, "7 mm");
+    assert!((first.origin.unwrap()[0] - 5.0).abs() < 1e-5);
 }
 
 /// The kernel gives a curve of degree 8 here, and a curve of the application has 7 at most.

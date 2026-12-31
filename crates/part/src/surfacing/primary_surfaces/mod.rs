@@ -16,6 +16,7 @@ pub mod rail;
 mod rail_frames;
 pub mod revolve;
 pub mod skin;
+mod skin_closed;
 mod skin_helpers;
 
 #[cfg(test)]

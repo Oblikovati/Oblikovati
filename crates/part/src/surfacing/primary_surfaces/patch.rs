@@ -75,7 +75,10 @@ impl NurbsSurfacePatch {
         (self.v_knots[self.v_degree], self.v_knots[self.poles_v()])
     }
 
-    fn clamped_spans(&self, u: f64, v: f64) -> (f64, f64, usize, usize) {
+    /// The place inside the domain, and the knot span of each direction there.
+    ///
+    /// Example: `let (u, v, row, column) = patch.clamped_spans(0.5, 0.5);`
+    pub(crate) fn clamped_spans(&self, u: f64, v: f64) -> (f64, f64, usize, usize) {
         let ((u0, u1), (v0, v1)) = (self.u_domain(), self.v_domain());
         let (uc, vc) = (u.clamp(u0, u1), v.clamp(v0, v1));
         let uspan = find_span(self.poles_u(), self.u_degree, uc, &self.u_knots);

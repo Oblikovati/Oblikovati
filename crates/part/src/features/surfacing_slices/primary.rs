@@ -5,15 +5,13 @@
 
 use super::{
     SurfacingSliceConfig,
-    between_panels::{
-        BRIDGE_SECTIONS, FILL_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_fill,
-        hydrate_offset,
-    },
+    between_panels::{BRIDGE_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_offset},
     edits::{
         boundary_patch_edit, boundary_patch_scalars, bridge_edit, bridge_scalars, fill_edit,
         fill_scalars, fit_edit, fit_scalars, network_edit, network_scalars, offset_edit,
         offset_scalars, ruled_edit, ruled_scalars,
     },
+    fill_panel::{FILL_SECTIONS, fill_request, hydrate_fill},
     primary_panels::{
         BOUNDARY_SECTIONS, FIT_SECTIONS, NETWORK_SECTIONS, RULED_SECTIONS, RULING_OPTS, hydrate_fit,
     },
@@ -108,7 +106,7 @@ pub(crate) const FILL_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fill,
     scalars: fill_scalars,
     apply_edit: fill_edit,
-    panel_request: super::between_panels::fill_request,
+    panel_request: fill_request,
 });
 
 pub(crate) const FIT_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

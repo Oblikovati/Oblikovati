@@ -33,6 +33,9 @@ pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
 };
 
 pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
+    integer: &["degreeU", "rebuildSpans"],
+    text: &["topology", "crownMode", "crownValue", "crownShape"],
+    boolean: &["crownFlip", "explicitControl", "bezier"],
     list: &["uCurves", "vCurves", "uCurveRefs", "vCurveRefs"],
     ..NO_ARGS
 };
@@ -40,7 +43,7 @@ pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
 pub(crate) const FILL_SURFACE: ArgTable = ArgTable {
     integer: &["sides"],
     text: &["continuity"],
-    list: &["surfaceKeys"],
+    list: &["surfaceKeys", "boundaryContinuities"],
     ..NO_ARGS
 };
 
@@ -153,17 +156,10 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
     limited: &[
         ("modify", &["slave", "master", "both"]),
         ("alignmentType", &["default", "colinear", "directional"]),
-        ("blendRows", &["0"]),
-        ("partialMode", &["off"]),
-        ("partialStart", &["0"]),
-        ("partialEnd", &["1"]),
+        ("partialMode", &["off", "general"]),
         ("interiorAllowed", &["both"]),
         ("startSkew", &["0"]),
         ("endSkew", &["0"]),
-        ("tangentScaleStart", &[]),
-        ("tangentScaleEnd", &[]),
-        ("explicitDegree", &["0"]),
-        ("explicitSpans", &["0"]),
     ],
     ..NO_ARGS
 };

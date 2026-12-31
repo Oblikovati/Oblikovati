@@ -46,10 +46,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_badge_command(command)?
             || self.try_locator_command(command)?
             || self.try_dynamic_section_command(command)?
+            || self.try_direct_body_command(command)?
             || self.try_object_look_command(command)?
             || self.try_template_command(command)?
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
+            || self.try_scene_delete_command(command)?
             || self.try_body_visibility_command(command)?)
     }
 

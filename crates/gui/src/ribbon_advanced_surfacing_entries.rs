@@ -81,6 +81,7 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Detach", "Surface.Detach"),
         entry("Reverse Surface UV", "Surface.ReverseUv"),
         entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
+        entry("Zero Transforms", "Surface.ZeroTransforms"),
     ]
 }
 
@@ -128,6 +129,7 @@ pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Align to C-Plane", "Surface.AlignCPlane"),
         entry("Suspend", "Surface.SuspendSymmetry"),
         entry("Realize Mirror", "Surface.RealizeMirror"),
+        entry("Grid Preset", "View.GridPreset"),
     ]
 }
 

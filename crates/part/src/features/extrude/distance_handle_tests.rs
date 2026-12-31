@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The lines of the distances of an extrusion (#4432).
-use super::distance_handle::DistanceHandle;
+use super::distance_handle::{DistanceHandle, HandleUnit};
 use crate::features::test_args_fixture::{chosen, fixture, selected, typed};
 use oblikovati_command_core::PanelValue;
 
@@ -22,6 +22,7 @@ fn line(field: &'static str, z: f64, length: f64, ratio: f64) -> DistanceHandle 
         direction,
         length,
         ratio,
+        unit: HandleUnit::Length,
     }
 }
 

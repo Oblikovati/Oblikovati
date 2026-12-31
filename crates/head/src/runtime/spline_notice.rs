@@ -2,7 +2,7 @@
 //! Enter for the spline tools, and the message for a spline with too few points (#4430).
 
 use super::DesktopRuntime;
-use oblikovati_gui::GuiSheetNotice;
+use oblikovati_gui::{GuiSheetNotice, notice_command};
 use oblikovati_workspace::DocumentFiles;
 
 const TOO_FEW_POINTS: &str =
@@ -42,6 +42,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             answer: "Cancel",
         });
         true
+    }
+
+    /// Enter is the first button of the message. False when no message is open.
+    pub(super) fn accept_sheet_notice(&mut self) -> bool {
+        let title = self.frame.sheet_notice.as_ref().map(|notice| notice.title);
+        let is_open = self.close_sheet_notice();
+        if let Some(command) = title.and_then(notice_command)
+            && let Err(cause) = self.start_command(command)
+        {
+            self.status_message = cause;
+        }
+        is_open
     }
 
     /// Close the message, and show the active sketch tool again. False when no message is open.

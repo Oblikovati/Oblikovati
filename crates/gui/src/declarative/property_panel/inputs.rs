@@ -23,6 +23,7 @@ pub(super) struct PanelHints<'a> {
     /// The field that gets the keyboard in this frame.
     pub(super) focus: Option<&'a str>,
     pub(super) trail: Option<&'a super::left_field::FieldTrail>,
+    pub(super) picks: Option<&'a super::pick_names::PickNames>,
 }
 
 impl<'a> PanelHints<'a> {
@@ -35,6 +36,15 @@ impl<'a> PanelHints<'a> {
             recent,
             focus,
             trail: Some(trail),
+            picks: None,
+        }
+    }
+
+    /// The same hints with the names of the picks.
+    pub(super) const fn with_picks(self, picks: &'a super::pick_names::PickNames) -> Self {
+        Self {
+            picks: Some(picks),
+            ..self
         }
     }
 

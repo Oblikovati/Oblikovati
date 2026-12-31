@@ -150,6 +150,11 @@ impl WebWindow {
         !self.state.borrow().events.is_empty()
     }
 
+    /// A browser does not tell a page its display. Example: `window.display_name()` is `None`.
+    pub fn display_name(&self) -> Option<String> {
+        None
+    }
+
     /// Read the active device pixel ratio as a backing scale factor.
     /// Example: `let scale = window.backing_scale();`.
     pub fn backing_scale(&self) -> f32 {

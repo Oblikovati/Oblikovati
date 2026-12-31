@@ -21,8 +21,6 @@ use cucumber::{gherkin::Step, then};
     CV Guide Edge shows None and Use Construction Options is on|\
     Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
     Closeout Flanges is on|\
-    Crown Mode shows Proportional, Crown Value shows 0\\.5, Crown Shape shows 2 and Crown Flip is on|\
-    Crown Value shows 0\\.5|\
     Curve Segments is on\
     )$")]
 fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
@@ -52,7 +50,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     Edit Feature still shows Deviation Tolerance 0\\.1 mm|\
-    Explicit Control is on, the degree in U shows 5, the spans in U show 2 and Bezier surfaces is on|\
     Explicit Control is on, the degree of the sides shows 5 and the degree of the pivot direction shows 3|\
     Explicit Control is on, the degree shows 5, Surface Type shows Single Surface and Bezier is on|\
     Explicit Control is on, the degree shows 7, Surface Type shows Single surface, Bezier Surfaces is on and Interior Edge Align is on|\
@@ -76,7 +73,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     Length shows 35 mm, Normal Distance shows -8 mm, Continuity shows G3 Curvature and Form Factor shows 2\\.5|\
     Lock 4th Edge Ratios is off, Start Edge Ratio shows 0\\.6, End Edge Ratio shows 0\\.8 and Continuity shows Curvature|\
-    Lock Position Row, the Blending row count, the Partial range and the tangent-length value show the values I set|\
     Map Max Axis is U 20, V 5|\
     Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
     Mapping Type is Arc Length Base|\
@@ -207,8 +203,7 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     each part has its own start, end and middle keypoints|\
     each part remembers its own region pin|\
     each passive CV moves by more than 0 mm and by less than 10 mm|\
-    each surface is still on the layer it was on before|\
-    edge 2 shows G0 Position and edges 1, 3 and 4 show G1 Tangent\
+    each surface is still on the layer it was on before\
     )$")]
 fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
@@ -239,7 +234,6 @@ fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
     it reports the tangent in u, the tangent in v and the normal of the surface at its position, each of unit length|\
     it reports the tangent, the normal and the binormal of the curve at its position|\
     it shows Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
-    it shows the continuity that was reached as a separate value|\
     it shows the same direction for each curve|\
     it still uses the symmetry plane of the same layer|\
     its control point positions and knot values are unchanged|\

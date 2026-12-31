@@ -3,11 +3,16 @@
 //! model millimeter as a millimeter of the display (#4405).
 
 use super::{MM_PER_CM, ViewTool, angles, form};
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, prompt_preferences};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::reference_line_view;
 use oblikovati_workspace::{CameraState, DocumentFiles};
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    time::{Duration, Instant},
+};
 
 pub(super) const CALIBRATION: &str = "View.CalibrateTrueScale";
 pub(super) const TOGGLE: &str = "View.ToggleTrueScale";
@@ -22,13 +27,21 @@ const REFERENCES: [(&str, f64); 3] = [("100", 100.0), ("10 cm", 100.0), ("4 in",
 const USUAL_DISPLAYED: &str = "10.0000";
 /// The scale of a display before the user measures the line: 96 pixels for one inch.
 const USUAL_PIXELS_PER_MM: f64 = 96.0 / 25.4;
+/// The key of the measured displays in `options.yaml`.
+const SECTION: &str = "display_scales";
 /// Two views with a smaller difference of their height have the same scale.
 const SAME_HEIGHT: f64 = 1e-9;
+/// The question to the window system takes time, and a window changes its display rarely.
+const DISPLAY_CHECK_PERIOD: Duration = Duration::from_millis(250);
 
 /// The scale of the display, and the view from before the true size.
 #[derive(Default)]
 pub(super) struct TrueScale {
-    pixels_per_mm: Option<f64>,
+    /// The pixels for one millimeter of each display that the user measured.
+    pixels_per_mm: BTreeMap<String, f64>,
+    /// The display that shows the window now; empty when the window system does not tell it.
+    display: String,
+    display_check: Option<Instant>,
     before: Option<(DocumentId, CameraState)>,
 }
 
@@ -104,8 +117,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if pixels <= 0.0 {
             return Err(format!("{LINE}: expected it on the screen, found none"));
         }
-        self.frame.view_tools.true_scale.pixels_per_mm = Some(pixels / displayed);
+        let known = &mut self.frame.view_tools.true_scale;
+        let display = known.display.clone();
+        known.pixels_per_mm.insert(display, pixels / displayed);
+        self.keep_display_scales()
+    }
+
+    /// The scale belongs to the display and not to a document, thus the user has it in each
+    /// session.
+    fn keep_display_scales(&self) -> Result<(), String> {
+        let Some(options) = &self.frame.prompt_prefs_path else {
+            return Ok(());
+        };
+        let known = &self.frame.view_tools.true_scale.pixels_per_mm;
+        prompt_preferences::save_section(options, SECTION, known)
+    }
+
+    /// Read the scales of the displays from the options of the user.
+    pub(in crate::runtime) fn load_display_scales(&mut self, options: &Path) -> Result<(), String> {
+        let stored = prompt_preferences::load_section(options, SECTION)?;
+        let mut known: BTreeMap<String, f64> = stored.unwrap_or_default();
+        known.retain(|_, scale| scale.is_finite() && *scale > 0.0);
+        self.frame.view_tools.true_scale.pixels_per_mm = known;
         Ok(())
+    }
+
+    /// Ask `display_name` for the display of the window, but not in each frame.
+    pub(in crate::runtime) fn watch_display(
+        &mut self,
+        display_name: impl FnOnce() -> Option<String>,
+    ) {
+        let known = &mut self.frame.view_tools.true_scale;
+        let is_recent = |at: Instant| at.elapsed() < DISPLAY_CHECK_PERIOD;
+        if known.display_check.is_some_and(is_recent) {
+            return;
+        }
+        known.display_check = Some(Instant::now());
+        known.display = display_name().unwrap_or_default();
     }
 
     /// Show the true size, or the view from before it. A zoom ends the true size, thus the next
@@ -119,7 +167,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return;
             }
         };
-        self.change_optics(|optics| optics.scales = None);
         self.remember_view();
         self.show_view(next);
         self.status_message = format!("{TOGGLE_NAME}: {state}");
@@ -133,7 +180,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> (CameraState, &'static str) {
         let document = self.workspace.active_document_id();
         let before = &mut self.frame.view_tools.true_scale.before;
-        let is_true = has_same_height(&next, &shown);
+        let is_true = shown.optics == next.optics && has_same_height(&next, &shown);
         match before
             .take()
             .filter(|(it, _)| is_true && Some(*it) == document)
@@ -150,11 +197,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !camera.orthographic {
             return Err("orthographic only".into());
         }
-        let pixels_per_mm = self.frame.view_tools.true_scale.pixels_per_mm;
+        let known = &self.frame.view_tools.true_scale;
+        let pixels_per_mm = known.pixels_per_mm.get(&known.display).copied();
         let pixels_per_mm =
             pixels_per_mm.ok_or("calibrate this display first with Calibrate 1:1")?;
         let height = f64::from(self.view_extent()[1]) / (pixels_per_mm * MM_PER_CM);
-        Ok(angles::dollied(camera, height / camera.frustum_bounds().0))
+        let mut shown = angles::dollied(camera, height / camera.frustum_bounds().0);
+        shown.optics.scales = None;
+        Ok(shown)
     }
 }
 

@@ -81,7 +81,19 @@ fn track_replacement(
         PartFeatureDefinition::Surfacing(surface) => {
             track_surfacing_replacement(owners, names, id, surface);
         }
+        PartFeatureDefinition::ZeroTransforms(zero) => track_zero_transforms(owners, id, zero),
         _ => track_effect(owners, id, replacement_effect(definition, surfacing_ids)),
+    }
+}
+
+/// The bodies stay, but a later motion starts at their new zero position.
+fn track_zero_transforms(
+    owners: &mut BTreeMap<FeatureId, FeatureId>,
+    id: FeatureId,
+    zero: &crate::feature::zero_transforms::ZeroTransformsDefinition,
+) {
+    for (source, _) in zero.bodies() {
+        reassign_owner(owners, source, id);
     }
 }
 

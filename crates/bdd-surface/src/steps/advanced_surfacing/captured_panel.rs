@@ -2,7 +2,10 @@
 //! The controls and defaults that a scenario captured from a panel, one line for each group, and
 //! their comparison with the open window (#4405).
 
-use super::accept_buttons::{accepts_panel, missing_selection};
+use super::{
+    accept_buttons::{accepts_panel, missing_selection},
+    captured_switch::read_switched,
+};
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -44,6 +47,9 @@ enum Captured {
 /// # Example
 /// `assert_captured(world, "- Quality: Faired\n- Maximum Hole Size 150");`
 pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
+    if let Some(switched) = read_switched(text) {
+        return switched.assert_live(world);
+    }
     let captured = read_panel(text);
     assert!(
         !captured.is_empty(),

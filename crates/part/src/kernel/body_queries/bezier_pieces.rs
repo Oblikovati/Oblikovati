@@ -9,7 +9,7 @@ pub(super) mod bernstein_net;
 
 use super::{
     differential::edge_curve_and_range,
-    nurbs_extract::{edge_to_bspline_model, face_to_bspline_model},
+    nurbs_extract::{clamped_edge_spline, face_to_bspline_model},
 };
 use crate::{
     feature::non_parametric_base::BsplinePoint3,
@@ -18,7 +18,7 @@ use crate::{
 };
 use bernstein_net::Net;
 use martensite_tkbrep::{
-    brep_adaptor::BRepAdaptorSurface,
+    brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topods::{self, Shape},
 };
 
@@ -51,6 +51,12 @@ impl Piece {
 
     pub(crate) fn control_points(&self) -> impl Iterator<Item = Vec3> {
         self.rows.iter().flatten().map(place)
+    }
+
+    /// No place of the piece is farther from `from` than this.
+    pub(crate) fn reach(&self, from: Vec3) -> f64 {
+        let far = self.control_points().map(|point| dist(point, from));
+        far.fold(0.0, f64::max)
     }
 
     /// Two parts of the piece, across its longer side.
@@ -100,11 +106,29 @@ impl Piece {
 /// The pieces of the part `range` (0 to 1) of an edge.
 pub(crate) fn edge_pieces(edge: &Shape, range: [f64; 2]) -> Result<Vec<Piece>, String> {
     let (curve, start, end) = edge_curve_and_range(edge)?;
-    let edge = topods::edge(edge).map_err(|cause| cause.to_string())?;
-    let model = edge_to_bspline_model(&edge, &curve, start, end)?;
+    let pieces = ranged_pieces(&curve, [start, end], range)?;
+    Ok(pieces.into_iter().map(|(_, piece)| piece).collect())
+}
+
+/// The pieces of the full curve, each with its two ends in the parameters of the spline.
+pub(super) fn curve_pieces(
+    curve: &BRepAdaptorCurve,
+    ends: [f64; 2],
+) -> Result<Vec<([f64; 2], Piece)>, String> {
+    ranged_pieces(curve, ends, [0.0, 1.0])
+}
+
+fn ranged_pieces(
+    curve: &BRepAdaptorCurve,
+    [start, end]: [f64; 2],
+    range: [f64; 2],
+) -> Result<Vec<([f64; 2], Piece)>, String> {
+    let model = clamped_edge_spline(&curve.edge(), curve, start, end)?;
     let row = homogeneous(&model.poles, model.weights.as_deref());
     let knots = Knots::new(&model.knots, model.degree, row.len())?;
-    Ok(knots.pieces(&Piece { rows: vec![row] }, range))
+    let spans = knots.spans(range).into_iter().map(|(_, ends)| ends);
+    let pieces = knots.pieces(&Piece { rows: vec![row] }, range);
+    Ok(spans.zip(pieces).collect())
 }
 
 /// The pieces of the full surface of a face, also outside its borders.

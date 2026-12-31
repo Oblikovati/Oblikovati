@@ -61,6 +61,7 @@ fn same_body_recipe(a: &WorkPlaneDefinition, b: &WorkPlaneDefinition) -> bool {
         (BendPart(x), BendPart(y)) => x == y,
         (Freeform(x), Freeform(y)) => x == y,
         (RepairBodies(x), RepairBodies(y)) => x == y,
+        (ZeroTransforms(x), ZeroTransforms(y)) => x == y,
         (Simplify(x), Simplify(y)) => x == y,
         _ => false,
     }

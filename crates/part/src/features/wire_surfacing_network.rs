@@ -2,7 +2,8 @@
 //! `features.add` of `networkSurface` (#4251, #4308).
 //!
 //! The contract has only lists of points. The host also reads `uCurveRefs` and `vCurveRefs`, lists
-//! of `SurfacingEntityRef`, so that the surface follows the curves that the user selects.
+//! of `SurfacingEntityRef`, so that the surface follows the curves that the user selects. A surface
+//! without V curves is a skin, and only this one takes the options of a skin.
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -11,14 +12,17 @@ use crate::{
         surfacing_feature::{SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation},
     },
     features::{
+        surfacing_slices::skin::options_of,
         wire_helpers::wire_err,
         wire_surfacing_refs::{finalize_with_refs, parse_canonical_points, resolve_curve_input},
     },
-    surfacing::NurbsCurve3D,
+    surfacing::{NurbsCurve3D, primary_surfaces::SkinOptions},
 };
 use oblikovati_api::wire::featureargs::{KIND_NETWORK_SURFACE, NetworkSurface, SurfacingEntityRef};
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
+
+const ONLY_SKIN: &str = "no V curves, because the options are for a skin";
 
 /// The curves of one direction, and their references when the user selected them.
 type CurveSet = (Vec<NurbsCurve3D>, Vec<SurfacingGeometryRef>);
@@ -51,22 +55,22 @@ pub(crate) fn wire_add_network_surface(
     let (v_curves, v_refs) = curve_set(doc, eval, (p, "vCurveRefs"), args.v_curves)?;
     refs.extend(v_refs);
     let input_refs = network_input_refs(refs, u_curves.len() + v_curves.len())?;
-    let op = network_op(u_curves, v_curves)?;
+    let options = options_of(doc, p)?;
+    let op = network_op((u_curves, v_curves), options)?;
     finalize_with_refs(doc, KIND_NETWORK_SURFACE, op, input_refs)
 }
 
 fn network_op(
-    u_curves: Vec<NurbsCurve3D>,
-    v_curves: Vec<NurbsCurve3D>,
+    (u_curves, v_curves): (Vec<NurbsCurve3D>, Vec<NurbsCurve3D>),
+    options: Option<SkinOptions>,
 ) -> Result<SurfacingOperation, DomainError> {
-    if u_curves.len() < 2 {
-        return Err(wire_err("networkSurface.uCurves", "at least 2 U curves"));
-    }
     match v_curves.len() {
+        _ if u_curves.len() < 2 => Err(wire_err("networkSurface.uCurves", "at least 2 U curves")),
         0 => Ok(SurfacingOperation::Skin {
             sections: u_curves,
-            options: None,
+            options,
         }),
+        _ if options.is_some() => Err(wire_err("networkSurface.vCurves", ONLY_SKIN)),
         1 => Err(wire_err("networkSurface.vCurves", "at least 2 V curves")),
         _ => Ok(SurfacingOperation::Network {
             u_curves,

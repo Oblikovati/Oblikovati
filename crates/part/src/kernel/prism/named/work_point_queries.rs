@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Points from the length of edges, the area of a face, and the meeting of a curve with a plane
 //! or a face, and the normal of a surface at a point (#4432).
-use super::{edge_normal_plane::nearest_on_edge, snapshot::PICK_TOLERANCE, *};
+use super::{snapshot::PICK_TOLERANCE, *};
 use crate::{
     feature::{work_axis::WorkAxisLine, work_point::intersect_plane_and_line},
+    kernel::body_queries::curve_nearest::nearest_on_edge,
     sketch::SketchPlane,
     tolerances::{DIRECTION_TOL, GEOMETRIC_COINCIDENCE_TOL},
     vec3,
@@ -186,13 +187,12 @@ fn edge_on_plane(edge: &Shape, plane: &SketchPlane) -> Result<Vec<Vec3>, String>
     let (curve, ..) = BRepTool::curve(&topods::edge(edge).map_err(text)?).map_err(text)?;
     let hits = IntCS::with_curve(&curve, &plane_surface(plane)?).map_err(text)?;
     let mut found = Vec::new();
-    let bounded = adaptor(edge)?;
     for index in 1..=hits.nb_points().map_err(text)? {
         let at = *hits.point(index).map_err(text)?.coordinates();
         // The curve of the edge has no ends, thus a point can be past the end of the edge.
-        let (parameter, nearest) = nearest_on_edge(&bounded, at)?;
-        if vec3::dist(nearest, at) <= GEOMETRIC_COINCIDENCE_TOL {
-            found.push((parameter, at));
+        let foot = nearest_on_edge(edge, at)?;
+        if vec3::dist(foot.place, at) <= GEOMETRIC_COINCIDENCE_TOL {
+            found.push((foot.parameter, at));
         }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0));

@@ -378,6 +378,8 @@ pub(super) fn align_edit(
     if let SurfacingOperation::AlignSurface { options, .. } = &mut op {
         let opts = options.get_or_insert_with(AlignSurfaceOptions::default);
         opts.tangent_scale = val;
+        // One value is for the complete edge.
+        opts.tangent_scale_ends = None;
     }
     rebuild_surfacing(s, op, "alignSurface.edit")
 }

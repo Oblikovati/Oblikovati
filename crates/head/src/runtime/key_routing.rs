@@ -88,7 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn intercept_physical_key(&mut self, key: ViewportPhysicalKey, pressed: bool) -> bool {
-        (pressed && is_enter(key) && self.close_sheet_notice())
+        (pressed && is_enter(key) && self.accept_sheet_notice())
             || (pressed && self.try_confirm_panel(key))
             || (!pressed && self.release_view_key(key))
             || (pressed && key == ViewportPhysicalKey::Escape && self.cancel_popup_escape())
