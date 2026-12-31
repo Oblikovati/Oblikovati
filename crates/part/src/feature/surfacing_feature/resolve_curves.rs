@@ -8,8 +8,8 @@ use super::inputs::{
 };
 use super::resolve::ResolveCtx;
 use super::resolve_curve_tools::{
-    live_plane, refresh_curve_fillet, refresh_offset_curve, refresh_projected_curve,
-    refresh_trimmed_curve,
+    live_plane, refresh_combined_curve, refresh_curve_fillet, refresh_offset_curve,
+    refresh_projected_curve, refresh_trimmed_curve,
 };
 use super::{CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SurfacingCurveKind};
 use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve};
@@ -51,8 +51,8 @@ pub(super) fn refresh_curve3d(
         K::CvCurve | K::EditPointCurve => refresh_snapped_curve(curve, ctx),
         K::KeypointCurve => refresh_direct_curve(curve, ctx),
         K::OffsetCurve => refresh_offset_curve(curve, ctx),
-        K::CurveFillet | K::TrimmedCurve => refresh_from_two_curves(kind, curve, ctx),
         K::ProjectedCurve => refresh_projected_curve(curve, ctx),
+        _ => refresh_from_two_curves(kind, curve, ctx),
     }
 }
 
@@ -63,6 +63,9 @@ fn refresh_from_two_curves(
 ) -> Result<(), String> {
     match kind {
         SurfacingCurveKind::TrimmedCurve => refresh_trimmed_curve(curve, ctx),
+        SurfacingCurveKind::CombinedCurve | SurfacingCurveKind::TangentLine => {
+            refresh_combined_curve(curve, ctx)
+        }
         _ => refresh_curve_fillet(curve, ctx),
     }
 }

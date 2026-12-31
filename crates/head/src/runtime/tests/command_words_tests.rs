@@ -51,7 +51,12 @@ fn no_word_of_the_command_manual_is_unknown() {
 fn a_curve_word_opens_the_curve_panel_with_its_operation() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with("part");
-    for (word, operation) in [("TRIMCURVE", "Trim"), ("OFFSETCURVE", "Offset")] {
+    for (word, operation) in [
+        ("TRIMCURVE", "Trim"),
+        ("OFFSETCURVE", "Offset"),
+        ("COMBINECURVES", "Combine"),
+        ("LINETANGENT", "Line Tangent"),
+    ] {
         assert_eq!(rt.submit_repl_line(word).error, "", "{word}");
         assert_eq!(active_tool(&rt), Some("Surface.EditCurve"), "{word}");
         let values = rt.workspace().repl().active_tool().unwrap().commit_values();

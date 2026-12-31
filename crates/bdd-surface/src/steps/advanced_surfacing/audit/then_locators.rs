@@ -9,7 +9,6 @@ use cucumber::{gherkin::Step, then};
     its geometry is displayed but is not stored inside the scene file|\
     its origin and axes are unchanged by the scaling|\
     its rotate pivot and its scale pivot are at the local origin|\
-    its settings read Plot Value Radius, Samples 40 and Display Comb|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
@@ -101,15 +100,13 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the circle has a keypoint at its centre and at its start point|\
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
     the collar still follows the same section of the border|\
-    the collar surface follows only the section of the border between the two points|\
-    the comb covers the curve from 0\\.25 to 0\\.75 only\
+    the collar surface follows only the section of the border between the two points\
     )$")]
 fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the comb is still attached to its curve|\
     the conform rig exists with the same badge, the same source rectangle and the same destination|\
     the construction history of the surface lists both evaluations|\
     the content of that file is not embedded in the working document|\

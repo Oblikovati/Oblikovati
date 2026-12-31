@@ -203,6 +203,8 @@ pub(crate) fn build_panel(
         .sections
         .iter()
         .map(|sec| build_section(spec.meta.command_id, sec, values))
+        // A title without a control tells nothing.
+        .filter(|section| !section.controls.is_empty())
         .collect();
     panel
 }

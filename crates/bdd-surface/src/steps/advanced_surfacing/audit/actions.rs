@@ -102,22 +102,6 @@ fn add_patch_span(world: &mut BddWorld, name: &str, x0: f64, x1: f64) {
     );
 }
 
-/// Create a 1-span degree-5 CV curve lying on the `z = 0` surface interior (`blend-curve-21`).
-pub(super) fn create_surface_blend_curve_deg5(world: &mut BddWorld) {
-    add_named_feature(
-        world,
-        "cvCurve",
-        json!({
-            "points": [
-                [2.0, 2.0, 0.0], [3.2, 3.0, 0.0], [4.4, 4.0, 0.0],
-                [5.6, 5.0, 0.0], [6.8, 6.0, 0.0], [8.0, 7.0, 0.0]
-            ],
-            "degree": 5
-        }),
-        "SurfBlendCurve5",
-    );
-}
-
 /// Create a degree-7 uniform curve snapped at G2 to `BlendRefCurve22` (`blend-curve-22`).
 pub(super) fn create_blend_deg7_uniform_snapped(world: &mut BddWorld) {
     add_named_feature(

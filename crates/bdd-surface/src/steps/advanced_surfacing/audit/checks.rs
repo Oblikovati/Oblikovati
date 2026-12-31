@@ -6,8 +6,8 @@ use super::super::{
     domain_checks::assert_feature_scalar_cm,
     edit_panel,
     geometry_probe::{
-        Point3, SAME_POINT_CM, distance, edge_degree, edge_poles, edge_samples, edge_spans,
-        eval_edge, feature_body, minus, points, surface_at,
+        Point3, SAME_POINT_CM, distance, edge_poles, edge_samples, eval_edge, feature_body, minus,
+        points, surface_at,
     },
     ops::fillet_checks::{MADE_SETS, assert_circular_sections},
 };
@@ -131,16 +131,6 @@ pub(super) fn assert_edge_fillet(world: &BddWorld) {
         round.faces, 3,
         "expected two trimmed sets and one fillet surface: {round:?}"
     );
-}
-
-/// The blend curve is one span of degree 5.
-///
-/// # Example
-/// `assert_one_span_blend(world);`
-pub(super) fn assert_one_span_blend(world: &BddWorld) {
-    let name = "SurfBlendCurve5";
-    let shape = (edge_degree(world, name, 0), edge_spans(world, name, 0));
-    assert_eq!(shape, (5, 1), "{name}: expected degree 5 and one span");
 }
 
 /// The unit tangent and the curvature (1/cm) of the edge of `name` at its start or its end.

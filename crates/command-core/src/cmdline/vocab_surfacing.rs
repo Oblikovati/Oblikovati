@@ -51,6 +51,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.ProjectCos", "PROJECTCOS", &["COS"], CommandCategory::Surface, CommandContext::Part, "Project a curve onto a surface as a curve-on-surface.", "PROJECTCOS (curve) (surface)"),
     CommandSpec::new("Surface.OffsetCurve", "OFFSETCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Offset a 3D curve or curve-on-surface.", "OFFSETCURVE (curve) 2"),
     CommandSpec::new("Surface.TrimCurve", "TRIMCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Trim a curve where a cutting curve crosses it.", "TRIMCURVE (curve) (cutting curve)"),
+    CommandSpec::new("Surface.CombineCurves", "COMBINECURVES", &[], CommandCategory::Surface, CommandContext::Part, "Make the 3D curve of a plan curve and an elevation curve.", "COMBINECURVES (plan) (elevation)"),
+    CommandSpec::new("Surface.LineTangent", "LINETANGENT", &[], CommandCategory::Surface, CommandContext::Part, "Make a line that touches two curves.", "LINETANGENT (curve) (curve)"),
     // Surface — Sculpt, Deform & Mesh
     CommandSpec::new("Surface.EditCvs", "EDITCVS", &["CVMOVE"], CommandCategory::Surface, CommandContext::Part, "Interactively sculpt control vertices of curves or surfaces.", "EDITCVS (surface)"),
     CommandSpec::new("Surface.LatticeFfd", "LATTICEFFD", &["FFD"], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "LATTICEFFD (surface)"),

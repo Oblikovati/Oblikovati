@@ -19,6 +19,9 @@ pub enum SurfacingCurveKind {
     TrimmedCurve,
     SectionCurve,
     ProjectedCurve,
+    /// The curve in space of two views.
+    CombinedCurve,
+    TangentLine,
 }
 
 impl SurfacingCurveKind {
@@ -38,6 +41,8 @@ impl SurfacingCurveKind {
             Self::TrimmedCurve => "TrimmedCurve",
             Self::SectionCurve => "SectionCurve",
             Self::ProjectedCurve => "ProjectedCurve",
+            Self::CombinedCurve => "CombinedCurve",
+            Self::TangentLine => "TangentLine",
         }
     }
 
@@ -57,6 +62,8 @@ impl SurfacingCurveKind {
             Self::TrimmedCurve => "Trimmed Curve",
             Self::SectionCurve => "Section Curve",
             Self::ProjectedCurve => "Projected Curve",
+            Self::CombinedCurve => "Combined Curve",
+            Self::TangentLine => "Tangent Line",
         }
     }
 }

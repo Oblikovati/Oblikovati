@@ -153,6 +153,79 @@ fn an_offset_of_a_projected_curve_converges() {
     );
 }
 
+/// An arch in the XY plane, and a wave over it in the XZ plane that is `beside` cm away along X.
+fn plan_and_elevation(beside: i32) -> (Fixture, [Field; 3]) {
+    let mut part = fixture();
+    let plan = curve(&mut part, ["0,0,0", "1,2,0", "3,2,0", "4,0,0"]);
+    let row = [(0, 0), (1, 3), (3, 1), (4, 2)].map(|(x, z)| format!("{},0,{z}", x + beside));
+    let elevation = curve(&mut part, row.each_ref().map(String::as_str));
+    let picks = [
+        ("curve", plan),
+        ("operation", chosen("Combine")),
+        ("second", elevation),
+    ];
+    (part, picks)
+}
+
+#[test]
+fn a_plan_and_an_elevation_give_one_curve() {
+    let (mut part, picks) = plan_and_elevation(0);
+    part.panel(Kind::EditCurve, &picks);
+    assert_ends(&part, [[0.0; 3], [4.0, 0.0, 2.0]]);
+    assert_eq!(part.shown("operation"), chosen("Combine"));
+    assert_eq!(part.shown("automaticDirection"), ON);
+}
+
+#[test]
+fn the_directions_of_a_combined_curve_stay() {
+    let (mut part, picks) = plan_and_elevation(0);
+    let more = [
+        ("automaticDirection", OFF),
+        ("direction1", chosen("Z")),
+        ("direction2", chosen("Y")),
+    ];
+    part.panel(Kind::EditCurve, &with(&picks, &more));
+    for (field, value) in more.clone() {
+        assert_eq!(part.shown(field), value, "{field}");
+    }
+    let same = with(
+        &picks,
+        &[
+            more[0].clone(),
+            more[1].clone(),
+            ("direction2", chosen("Z")),
+        ],
+    );
+    part.assert_panel_refused(Kind::EditCurve, &same, "not parallel");
+}
+
+#[test]
+fn views_beside_each_other_make_no_curve() {
+    let (mut part, picks) = plan_and_elevation(20);
+    part.assert_panel_refused(Kind::EditCurve, &picks, "projections do not overlap");
+}
+
+#[test]
+fn a_tangent_line_touches_two_circles() {
+    let mut part = fixture();
+    let mut circle = |x: f64| {
+        let args = json!({ "shape": "circle", "points": [[x, 0.0, 0.0]], "radius": "2 cm" });
+        part.add("keypointCurve", args);
+        selected([newest(&part).as_str()])
+    };
+    let picks = [
+        ("curve", circle(0.0)),
+        ("operation", chosen("Line Tangent")),
+        ("second", circle(10.0)),
+        ("solution", typed("3")),
+    ];
+    part.panel(Kind::EditCurve, &picks);
+    let [start, end] = ends(&part);
+    let is_outer = (start[1].abs() - 2.0).abs() < 1e-9 && (end[0] - start[0] - 10.0).abs() < 1e-9;
+    assert!(is_outer, "{start:?} to {end:?}");
+    assert_eq!(part.shown("solution"), typed("3"));
+}
+
 #[test]
 fn the_panel_shows_only_the_fields_of_the_operation() {
     let of = |tool: &str| InitialPanelValues::from([("operation".to_owned(), chosen(tool))]);
