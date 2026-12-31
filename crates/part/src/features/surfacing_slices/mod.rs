@@ -14,6 +14,8 @@ mod align_both_tests;
 pub(crate) mod align_panel;
 #[cfg(test)]
 mod align_panel_tests;
+#[cfg(test)]
+mod align_trims_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
