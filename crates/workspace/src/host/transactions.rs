@@ -62,7 +62,7 @@ fn tx_end(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.relink_document_references(id);
     ws.after_document_mutated(id, kind, Some(generation))
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -72,17 +72,17 @@ fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
         .rollback()
         .map_err(|e| Error(e.to_string()))?;
     ws.relink_document_references(id);
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_undo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.undo_step().map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_redo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.redo_step().map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -107,6 +107,13 @@ fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn tx_history(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransactionHistoryArgs = decode_wire_arguments(METHOD_TRANSACTION_HISTORY, request)?;
     let id = resolve_doc_id(ws, args.document)?;
+    history_reply(ws, id)
+}
+
+fn history_reply(
+    ws: &WorkspaceState,
+    id: oblikovati_foundation::DocumentId,
+) -> Result<Vec<u8>, Error> {
     let doc = ws
         .document(id)
         .ok_or_else(|| Error("transaction.history: document not open".into()))?;
@@ -143,7 +150,7 @@ fn tx_jump_to(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error>
     for _ in current..target {
         ws.redo(id).map_err(|e| Error(e.to_string()))?;
     }
-    tx_state(ws)
+    history_reply(ws, id)
 }
 
 fn resolve_jump_bounds(

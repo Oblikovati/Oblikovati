@@ -271,7 +271,7 @@ fn wave8d5_properties_interests_attachments_attributes_and_jump_to() {
     assert_eq!(del_set.removed, 1);
 
     // transaction.jumpTo: jump back to 0, then forward to 2, then invalid position.
-    let state0: UndoState = call_ok(
+    let start: TransactionHistory = call_ok(
         &host,
         METHOD_TRANSACTION_JUMP_TO,
         &TransactionJumpToArgs {
@@ -279,8 +279,9 @@ fn wave8d5_properties_interests_attachments_attributes_and_jump_to() {
             position: 0,
         },
     );
-    assert!(!state0.can_undo && state0.can_redo);
-    let state2: UndoState = call_ok(
+    let steps = start.entries.unwrap().len();
+    assert!(start.position == 0 && steps >= 2, "{steps} steps to redo");
+    let second: TransactionHistory = call_ok(
         &host,
         METHOD_TRANSACTION_JUMP_TO,
         &TransactionJumpToArgs {
@@ -288,7 +289,7 @@ fn wave8d5_properties_interests_attachments_attributes_and_jump_to() {
             position: 2,
         },
     );
-    assert!(state2.can_undo);
+    assert_eq!(second.position, 2);
     assert!(
         host.call(METHOD_TRANSACTION_JUMP_TO, br#"{"position":999}"#)
             .is_err()
