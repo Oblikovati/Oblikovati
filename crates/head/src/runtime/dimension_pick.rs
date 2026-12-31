@@ -177,6 +177,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.end_offered_dimension();
             return false;
         }
+        self.give_item_click(pick, position);
+        true
+    }
+
+    fn give_item_click(&mut self, pick: DimensionPick, position: [i32; 2]) {
         if pick.measures {
             self.measure_into_field(pick, position);
         } else if pick.takes_features {
@@ -184,7 +189,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         } else {
             self.status_message = format!("No dimension at this point. {}", pick.prompt());
         }
-        true
     }
 
     /// The next step while Select Feature Dimension waits. A sketch in the browser is no feature,

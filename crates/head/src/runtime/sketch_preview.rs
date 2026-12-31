@@ -147,14 +147,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch()?;
-        let tool = self.workspace.repl().active_tool();
         let document = self.workspace.active_document();
         Some(PreviewKey {
             cursor: self.previewed_cursor(),
             typed: self.typed_preview_place(),
             camera: self.current_camera,
             document: document.map(|document| (document.id(), document.generation())),
-            tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
+            tool: self.tool_and_values(),
             selected: self.workspace.selected_sketch_entities(),
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
@@ -165,6 +164,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
+    }
+
+    fn tool_and_values(&self) -> Option<(String, BTreeMap<String, PanelValue>)> {
+        let tool = self.workspace.repl().active_tool()?;
+        Some((tool.command_id().to_owned(), tool.commit_values()))
     }
 
     /// The typed position of the active tool. Move has its own preview.

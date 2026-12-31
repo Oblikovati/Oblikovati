@@ -157,11 +157,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn run_view_command(&mut self, command: &GuiViewCommand) {
         use GuiViewCommand as C;
         match command {
-            C::Prompt(text) => {
-                // Escape ends the navigation too, and a request for a feature goes on (scale-29).
-                let shown = text.or_else(|| self.feature_pick_prompt());
-                self.status_message = shown.unwrap_or("Ready").to_owned();
-            }
+            C::Prompt(text) => self.show_view_prompt(*text),
             C::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
             C::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
                 factor: *factor,
@@ -177,6 +173,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             C::MarkView => self.frame.navigation.marked = Some(self.workspace.camera().clone()),
             other => self.run_framing_command(other),
         }
+    }
+
+    /// Escape ends the navigation too, and a request for a feature goes on (scale-29).
+    fn show_view_prompt(&mut self, prompt: Option<&str>) {
+        let shown = prompt.or_else(|| self.feature_pick_prompt());
+        self.status_message = shown.unwrap_or("Ready").to_owned();
     }
 
     fn run_framing_command(&mut self, command: &GuiViewCommand) {

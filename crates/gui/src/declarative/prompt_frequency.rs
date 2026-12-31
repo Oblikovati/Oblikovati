@@ -69,14 +69,8 @@ fn question_frequency_list(ui: &Ui, view: &CustomViewId) -> Option<PropertyPanel
     let _list = list.name(shown).open()?;
     let mut chosen = None;
     for frequency in PromptFrequency::ALL {
-        let row = ui.choice_row_config(frequency.label());
-        let row = row.disabled(is_gray_on_page(frequency));
-        if row.selected(frequency.label() == shown).build() {
+        if is_row_chosen(ui, frequency, shown) {
             chosen = Some(frequency);
-        } else if ui.is_item_focused() && is_return_pressed(ui) {
-            // The list takes only the space bar from the keyboard (scale-26).
-            chosen = Some(frequency);
-            ui.close_current_popup();
         }
     }
     let value = PanelValue::Choice(chosen?.label().into());
@@ -84,6 +78,20 @@ fn question_frequency_list(ui: &Ui, view: &CustomViewId) -> Option<PropertyPanel
         field_id: QUESTION_FREQUENCY.into(),
         value,
     })
+}
+
+fn is_row_chosen(ui: &Ui, frequency: PromptFrequency, shown: &str) -> bool {
+    let row = ui.choice_row_config(frequency.label());
+    let row = row.disabled(is_gray_on_page(frequency));
+    if row.selected(frequency.label() == shown).build() {
+        return true;
+    }
+    // The list takes only the space bar from the keyboard (scale-26).
+    let is_taken = ui.is_item_focused() && is_return_pressed(ui);
+    if is_taken {
+        ui.close_current_popup();
+    }
+    is_taken
 }
 
 fn is_return_pressed(ui: &Ui) -> bool {

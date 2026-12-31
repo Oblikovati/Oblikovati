@@ -181,19 +181,22 @@ impl GuiDimensionValueEditor {
         let _gray = edit
             .driven
             .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
-        let follow = insertion::FollowSelection(&mut self.name_place);
-        let _changed = ui
-            .input_text("##dimension-value", &mut self.text)
-            .read_only(edit.driven)
-            .auto_select_all(true)
-            .callback(InputTextCallback::ALWAYS, follow)
-            .build();
+        self.draw_text_field(ui, edit.driven);
         ui.tell_field("Value", &self.text);
         let is_active = ui.is_item_active();
         let accepted = is_enter_accepted(ui, self.warning_active);
         self.focus |= refocus && !is_active;
         self.insert_waiting_name(is_active);
         accepted
+    }
+    fn draw_text_field(&mut self, ui: &Ui, is_driven: bool) {
+        let follow = insertion::FollowSelection(&mut self.name_place);
+        let _changed = ui
+            .input_text("##dimension-value", &mut self.text)
+            .read_only(is_driven)
+            .auto_select_all(true)
+            .callback(InputTextCallback::ALWAYS, follow)
+            .build();
     }
     fn window_text(&self, expression: &str) -> String {
         if self.decimal_comma {
@@ -310,22 +313,25 @@ impl GuiDimensionValueEditor {
             self.handle_pointer_hit(ui, state, hit);
         }
     }
+    /// The open edit takes the name of a different dimension below the pointer.
+    fn gives_name(&mut self, ui: &Ui, hit: &overlap::DimensionHit) -> bool {
+        let overlap::DimensionHit::One(clicked) = hit else {
+            return false;
+        };
+        if !self.takes_name_of(clicked) {
+            return false;
+        }
+        self.over_label = true;
+        if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+            self.take_name(clicked);
+        }
+        true
+    }
     fn handle_pointer_hit(&mut self, ui: &Ui, state: &GuiCommandState, hit: overlap::DimensionHit) {
-        if let overlap::DimensionHit::One(clicked) = &hit
-            && self.takes_name_of(clicked)
-        {
-            self.over_label = true;
-            if ui.is_mouse_clicked(imgui::MouseButton::Left) {
-                self.take_name(clicked);
-            }
+        if self.gives_name(ui, &hit) {
             return;
         }
-        // At rest a label opens on a double-click; the running command takes a single one.
-        let opens = if state.dimension_tool_active {
-            ui.is_mouse_clicked(imgui::MouseButton::Left)
-        } else {
-            ui.is_mouse_double_clicked(imgui::MouseButton::Left)
-        };
+        let opens = is_label_opened(ui, state.dimension_tool_active);
         self.over_label = state.dimension_tool_active || opens;
         if !opens {
             return;
@@ -337,6 +343,13 @@ impl GuiDimensionValueEditor {
                 self.overlap_chooser.request(choices, mouse, state);
             }
         }
+    }
+}
+/// At rest a label opens on a double-click; the running command takes a single one.
+fn is_label_opened(ui: &Ui, tool_is_active: bool) -> bool {
+    match tool_is_active {
+        true => ui.is_mouse_clicked(imgui::MouseButton::Left),
+        false => ui.is_mouse_double_clicked(imgui::MouseButton::Left),
     }
 }
 fn is_enter_accepted(ui: &Ui, warning_active: bool) -> bool {

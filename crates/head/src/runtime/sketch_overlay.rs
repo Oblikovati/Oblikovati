@@ -55,6 +55,19 @@ impl SketchOverlayState {
         }
     }
 
+    fn shown_strokes(
+        &self,
+        sampler: Arc<dyn SketchOverlaySampler>,
+    ) -> Box<dyn ViewportSketchOverlaySource> {
+        Box::new(RevisionedSketches {
+            sampler,
+            revision: self.revision,
+            left_out: self.left_out.clone(),
+            handles_hidden: self.handles_hidden,
+            hover: self.hover.strokes().to_vec(),
+        })
+    }
+
     /// Model points of all strokes. A sketch that cannot be sampled adds no points.
     pub(super) fn model_points(&self) -> Vec<[f64; 3]> {
         let palette = SketchOverlayPalette::default();
@@ -220,17 +233,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         state.revision += u64::from(changed);
         let sampler = state.sampler.clone().filter(|_| !hidden);
-        Some(
-            sampler.map(|sampler| -> Box<dyn ViewportSketchOverlaySource> {
-                Box::new(RevisionedSketches {
-                    sampler,
-                    revision: state.revision,
-                    left_out: state.left_out.clone(),
-                    handles_hidden: state.handles_hidden,
-                    hover: state.hover.strokes().to_vec(),
-                })
-            }),
-        )
+        Some(sampler.map(|sampler| state.shown_strokes(sampler)))
     }
 
     /// Tell the user about strokes that the window cannot draw.

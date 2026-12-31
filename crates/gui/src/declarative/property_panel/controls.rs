@@ -287,18 +287,27 @@ fn draw_lifecycle_buttons(
 ) {
     draw_panel_help_button(ui, spec);
     let ok = format!("{}##panel-ok", spec.actions.ok_label);
-    let cancel = format!("{}##panel-cancel", spec.actions.cancel_label);
     draw_action_button(ui, &ok, can_ok, PropertyPanelEvent::Ok, events);
     ui.same_line();
     let apply_ev = PropertyPanelEvent::Apply;
     draw_action_button(ui, "Apply##panel-apply", can_apply, apply_ev, events);
     ui.same_line();
-    let cancel_ev = PropertyPanelEvent::Cancel;
-    if focuses_last {
+    draw_cancel_button(ui, spec, focuses_last, events);
+    draw_driven_close_button(ui, spec, can_ok, events);
+}
+
+fn draw_cancel_button(
+    ui: &Ui,
+    spec: &PropertyPanelSpec,
+    has_focus: bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if has_focus {
         ui.set_keyboard_focus_here();
     }
-    draw_action_button(ui, &cancel, spec.actions.can_cancel, cancel_ev, events);
-    draw_driven_close_button(ui, spec, can_ok, events);
+    let label = format!("{}##panel-cancel", spec.actions.cancel_label);
+    let event = PropertyPanelEvent::Cancel;
+    draw_action_button(ui, &label, spec.actions.can_cancel, event, events);
 }
 
 fn draw_panel_help_button(ui: &Ui, spec: &PropertyPanelSpec) {
