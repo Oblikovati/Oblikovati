@@ -492,8 +492,8 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     let mut digits = vec![0; bytes.len() * 2];
-    for (pair, byte) in digits.chunks_exact_mut(2).zip(bytes) {
-        pair.copy_from_slice(&[byte >> 4, byte & 0x0f].map(|half| HEX[usize::from(half)]));
+    for (pair, byte) in digits.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
+        *pair = [byte >> 4, byte & 0x0f].map(|half| HEX[usize::from(half)]);
     }
     String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }
