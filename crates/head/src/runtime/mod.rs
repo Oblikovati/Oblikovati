@@ -127,6 +127,7 @@ mod sketch_blocks;
 mod sketch_chamfer;
 mod sketch_dimension_menu;
 mod sketch_equation;
+mod sketch_frame_tool;
 mod sketch_grid;
 mod sketch_images;
 mod sketch_marks;

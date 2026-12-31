@@ -61,6 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {
         self.track_pointer_motion_and_releases(event);
+        self.hover_sketch_frame(event);
         let Some(position) = input_routing::left_button_press_position(event) else {
             return false;
         };
@@ -68,6 +69,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_taken = self.try_route_pick_click(position)
             || self.try_pick_base_plane(position)
             || self.try_pick_primitive_plane(position)
+            || self.click_sketch_frame(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
             || self.try_route_dimension_click(position)
             || self.try_route_panel_click(position);

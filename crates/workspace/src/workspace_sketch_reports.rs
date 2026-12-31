@@ -5,12 +5,15 @@ use crate::{
     selection::{SelectionItem, SelectionKind},
     types::WorkspaceError,
     workspace::Workspace,
-    workspace_sketch_commit::{PanelValues, edited_sketch, sketch_error},
+    workspace_sketch_commit::{PanelValues, dispatch, edited_sketch, sketch_error, tool_of},
     workspace_sketch_selection::entity_prefix,
     workspace_state::WorkspaceState,
 };
-use oblikovati_api::wire::RegionPropertiesResult;
-use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane};
+use oblikovati_api::wire::{
+    METHOD_SKETCH_GET_COORDINATE_FRAME, METHOD_SKETCH_PREVIEW_COORDINATE_FRAME,
+    RegionPropertiesResult, SketchCoordinateFrameView,
+};
+use oblikovati_command_core::{PanelValue, SketchOverlaySampler, SketchRenderPlane};
 use oblikovati_foundation::{Dimension, DocumentId, Quantity, UnitsOfMeasure};
 use oblikovati_sketch::{DocumentSketchId, SketchKernelService, SketchToolKind, SketchToolSlice};
 use oblikovati_storage::DocumentFiles;
@@ -60,6 +63,33 @@ pub(crate) fn report_problems(
     Ok(report)
 }
 
+fn preview_frame(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    (tool, values): (&SketchToolSlice, &PanelValues),
+) -> Result<SketchCoordinateFrameView, WorkspaceError> {
+    let sketch = target_sketch(state, document, (tool, values))?;
+    let part = state.require_part(document)?.document();
+    let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
+    let (method, body) = if changes_frame(values) {
+        let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+        let geometry = placed.geometry();
+        let request = tool.contract_request(index, values, geometry, part.parameters())?;
+        (METHOD_SKETCH_PREVIEW_COORDINATE_FRAME, request.1)
+    } else {
+        let present = serde_json::json!({"sketchIndex": index});
+        (METHOD_SKETCH_GET_COORDINATE_FRAME, present)
+    };
+    let view = serde_json::from_slice(&dispatch(state, method, &body)?);
+    view.map_err(|cause| WorkspaceError::Invalid(format!("{method}: expected its result: {cause}")))
+}
+
+fn changes_frame(values: &PanelValues) -> bool {
+    ["origin", "axis"].iter().any(|field| {
+        matches!(values.get(*field), Some(PanelValue::Text(text)) if !text.trim().is_empty())
+    })
+}
+
 /// The measured region in the length unit of the document; the reply is in centimeters.
 pub(crate) fn region_report(
     units: &UnitsOfMeasure,
@@ -84,6 +114,31 @@ fn length_scale(units: &UnitsOfMeasure) -> (&str, f64) {
 pub type PickedSketchRegion = (RegionPropertiesResult, Vec<[[f64; 2]; 2]>);
 
 impl<F: DocumentFiles> Workspace<F> {
+    /// The frame that OK in Edit Coordinate System would give to its sketch, or the present frame
+    /// while the panel has no new origin and no axis. `None` for each other command.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(workspace.preview_sketch_frame().unwrap(), None);
+    /// ```
+    pub fn preview_sketch_frame(
+        &mut self,
+    ) -> Result<Option<SketchCoordinateFrameView>, WorkspaceError> {
+        let open = self.repl().active_tool();
+        let open = open.map(|tool| (tool_of(tool.command_id()), tool.commit_values()));
+        let Some((Some(tool), values)) = open else {
+            return Ok(None);
+        };
+        let document = self.active_document_id();
+        let is_frame = tool.kind() == SketchToolKind::EditCoordinateSystem;
+        let Some(document) = document.filter(|_| is_frame) else {
+            return Ok(None);
+        };
+        preview_frame(&mut self.state, document, (&tool, &values)).map(Some)
+    }
+
     /// The smallest closed region of the edited sketch at `point`, or at most `radius` (cm) away.
     ///
     /// # Example

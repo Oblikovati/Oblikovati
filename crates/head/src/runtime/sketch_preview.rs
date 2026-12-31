@@ -136,6 +136,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
+        self.follow_sketch_frame();
     }
 
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.

@@ -43,6 +43,8 @@ pub(super) enum OpenMenu {
     SplineInsert,
     /// OK and Cancel of Project Geometry.
     Projection,
+    /// OK, Flip Axis, and Cancel of Edit Coordinate System.
+    SketchFrame,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -90,7 +92,12 @@ impl ViewportMenuState {
         let menu = self.open;
         matches!(
             menu,
-            Some(OpenMenu::Trim | OpenMenu::SplineInsert | OpenMenu::Projection)
+            Some(
+                OpenMenu::Trim
+                    | OpenMenu::SplineInsert
+                    | OpenMenu::Projection
+                    | OpenMenu::SketchFrame
+            )
         )
     }
 }
@@ -170,6 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Offset if self.offset_is_active() => {
                 Some(self.menu_of(self.offset_sectors(), self.offset_rows()))
             }
+            OpenMenu::SketchFrame => self.edits_sketch_frame().then(|| self.sketch_frame_menu()),
             OpenMenu::Transform => self.transform_is_active().then(|| self.transform_menu()),
             _ => None,
         }

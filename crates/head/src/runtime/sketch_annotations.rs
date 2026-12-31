@@ -12,7 +12,11 @@ use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEnt
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiDimensionEdit, GuiDimensionLabel,
     GuiDimensionLabelRole, GuiFreedomMark,
-    declarative::view_models::sketch::GuiFreedomIndicatorKind, with_decimal_comma,
+    declarative::{
+        sketch3d_panels::transform_bar::GuiTransformBar,
+        view_models::sketch::GuiFreedomIndicatorKind,
+    },
+    with_decimal_comma,
 };
 use oblikovati_viewport::ViewportCamera;
 use oblikovati_workspace::DocumentFiles;
@@ -45,10 +49,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Only one command with a triad runs at a time.
+    fn triad_of_active_command(&self) -> Option<GuiTransformBar> {
+        let of_transform = self.spatial_transform_bar();
+        let of_point = of_transform.or_else(|| self.grounded_point_bar());
+        of_point.or_else(|| self.sketch_frame_bar())
+    }
+
     pub(super) fn apply_sketch_annotations(&self, commands: &mut GuiCommandState) {
-        commands.spatial_transform = self
-            .spatial_transform_bar()
-            .or_else(|| self.grounded_point_bar());
+        commands.spatial_transform = self.triad_of_active_command();
         let marks = self.mark_projection();
         let chosen = marks.chosen.iter();
         commands.selected_sketch_dimensions = marks.open.map_or_else(Vec::new, |sketch| {
