@@ -8,6 +8,7 @@ use oblikovati_gui::{
 fn request(count: usize, overlap: bool) -> GuiFrameRequest {
     let labels = (0..count)
         .map(|index| GuiDimensionLabel {
+            placed: false,
             pixel: if overlap {
                 [720, 450]
             } else {

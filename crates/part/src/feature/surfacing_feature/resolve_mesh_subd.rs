@@ -169,11 +169,40 @@ fn find_upstream_mesh(
     r: &SurfacingGeometryRef,
     before: Option<FeatureId>,
 ) -> Option<TriangleMesh> {
+    let (feature, definition) = upstream_surfacing(snapshot, r, before)?;
+    mesh_from_surfacing(snapshot, feature, definition)
+}
+
+/// The triangles of a body that a mesh feature made; `None` for a surface, also when a mesh was
+/// its source.
+///
+/// Example: `let mesh = faceted_mesh(&snapshot, &reference, None);`
+pub(crate) fn faceted_mesh(
+    snapshot: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Option<TriangleMesh> {
+    let (feature, definition) = upstream_surfacing(snapshot, r, before)?;
+    definition.mesh_options()?;
+    let super::SurfacingOperation::MeshSurface { kind, .. } = definition.operation() else {
+        return None;
+    };
+    let has_facets = is_in_place_mesh(*kind) || *kind == super::SurfacingMeshKind::NurbsToMesh;
+    has_facets
+        .then(|| mesh_from_surfacing(snapshot, feature, definition))
+        .flatten()
+}
+
+fn upstream_surfacing<'a>(
+    snapshot: &'a DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Option<(FeatureId, &'a super::SurfacingFeatureDefinition)> {
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
     let end = follow_surfacing_chain(features, start, r)?;
-    mesh_from_surfacing(snapshot, end.record.id(), end.definition)
+    Some((end.record.id(), end.definition))
 }
 
 fn find_upstream_subd_cage(

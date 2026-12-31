@@ -370,7 +370,7 @@ fn add_new_relation(
 }
 
 /// The values with a sketch point for each midpoint that the user picked.
-fn with_midpoints(
+pub(crate) fn with_midpoints(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     values: &PanelValues,

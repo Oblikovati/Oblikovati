@@ -3,6 +3,7 @@
 use super::{
     CurveParents, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
     eval_ext::eval_curves_body,
+    faceted_mesh,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
     resolve_offset::surface_and_trim,
 };
@@ -13,7 +14,7 @@ use crate::{
         body_queries::sheet_sections::sheet_section_curves,
         transient_brep::build_model_definition_shape,
     },
-    surfacing::{NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{NurbsCurve3D, mesh::TriangleMesh, primary_surfaces::NurbsSurfacePatch},
     tolerances::{PLANARITY_SEW_TOL, SINGULARITY_TOL},
     vec3,
 };
@@ -132,11 +133,15 @@ impl SectionPlanes {
     }
 }
 
-/// A surface of the part with its trims, ready for the sections.
+/// A surface of the part with its trims, or a mesh, ready for the sections.
 pub(crate) struct SectionedSurface {
-    patch: NurbsSurfacePatch,
-    shape: Shape,
+    source: SectionSource,
     reference: SurfacingGeometryRef,
+}
+
+enum SectionSource {
+    Surface(NurbsSurfacePatch, Shape),
+    Mesh(TriangleMesh),
 }
 
 impl SectionedSurface {
@@ -145,34 +150,41 @@ impl SectionedSurface {
         source: &SurfacingGeometryRef,
         before: Option<FeatureId>,
     ) -> Result<Self, String> {
-        let (patch, trimmed) = surface_and_trim(snapshot, source, before)?;
-        let body = trimmed.map_or_else(|| patch.to_brep_body_model(), |sheet| *sheet);
-        let (shape, ..) = build_model_definition_shape(&body)?;
-        let reference = source.clone();
+        let read = match faceted_mesh(snapshot, source, before) {
+            Some(mesh) => SectionSource::Mesh(mesh),
+            None => {
+                let (patch, trimmed) = surface_and_trim(snapshot, source, before)?;
+                let body = trimmed.map_or_else(|| patch.to_brep_body_model(), |sheet| *sheet);
+                let (shape, ..) = build_model_definition_shape(&body)?;
+                SectionSource::Surface(patch, shape)
+            }
+        };
         Ok(Self {
-            patch,
-            shape,
-            reference,
+            source: read,
+            reference: source.clone(),
         })
     }
 
     fn section(&self, plane: [Vec3; 2]) -> Result<Vec<NurbsCurve3D>, String> {
-        if !self.reaches(plane) {
-            return Ok(Vec::new());
+        match &self.source {
+            SectionSource::Mesh(mesh) => mesh.section_curves(plane),
+            SectionSource::Surface(patch, shape) if reaches(patch, plane) => {
+                sheet_section_curves(shape, plane)
+            }
+            SectionSource::Surface(..) => Ok(Vec::new()),
         }
-        sheet_section_curves(&self.shape, plane)
     }
+}
 
-    /// A surface stays in the hull of its poles. Most planes of a long range are outside it, and
-    /// the kernel needs much more time to find that they have no section.
-    fn reaches(&self, [origin, normal]: [Vec3; 2]) -> bool {
-        let side = |pole: &Vec3| vec3::dot(vec3::sub(*pole, origin), normal);
-        let sides = self.patch.cv_grid.iter().flatten().map(side);
-        let (low, high) = sides.fold((f64::MAX, f64::MIN), |(low, high), at| {
-            (low.min(at), high.max(at))
-        });
-        low <= PLANARITY_SEW_TOL && high >= -PLANARITY_SEW_TOL
-    }
+/// A surface stays in the hull of its poles. Most planes of a long range are outside it, and the
+/// kernel needs much more time to find that they have no section.
+fn reaches(patch: &NurbsSurfacePatch, [origin, normal]: [Vec3; 2]) -> bool {
+    let side = |pole: &Vec3| vec3::dot(vec3::sub(*pole, origin), normal);
+    let sides = patch.cv_grid.iter().flatten().map(side);
+    let (low, high) = sides.fold((f64::MAX, f64::MIN), |(low, high), at| {
+        (low.min(at), high.max(at))
+    });
+    low <= PLANARITY_SEW_TOL && high >= -PLANARITY_SEW_TOL
 }
 
 /// Make the sections again from the current surfaces, plane, and sizes.

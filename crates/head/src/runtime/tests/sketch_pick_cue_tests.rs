@@ -294,6 +294,22 @@ fn clicking_line_midpoint_names_middle_point_and_escape_clears_endpoint_pick_fir
 }
 
 #[test]
+fn a_click_on_the_middle_of_an_arc_names_middle_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let quarter = json!({"sketchIndex": 0, "kind": "arc", "ccw": true,
+        "points": [[0.0, 0.0], [2.0, 0.0], [0.0, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, quarter);
+    frame(&mut rt);
+    rt.start_command("Sketch.Dimension").expect("tool");
+    frame(&mut rt);
+    let middle = 2.0_f64.sqrt();
+    click(&mut rt, [middle, middle]);
+    let shown = cue(&rt).expect("midpoint pick cue");
+    assert_eq!(shown.candidates[shown.active], "1. Middle Point (Sketch1)");
+}
+
+#[test]
 fn escape_after_placing_sketch_point_emits_point_pick_cue_and_cancel_without_point_does_not() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();

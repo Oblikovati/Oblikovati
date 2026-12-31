@@ -127,6 +127,7 @@ impl SketchAnnotator<'_> {
             sketch: self.sketch.id().0,
             constraint: id.0,
             at: self.model(at)?,
+            placed: matches!(self.sketch.geometry().dimension_text_point(id), Ok(Some(_))),
             line: shape.as_ref().map(|s| to_model(s.line)).transpose()?,
             bend: bend.map(|p| self.model(*p)).collect::<Result<_, _>>()?,
             witnesses: shape.and_then(|s| s.witnesses).map(to_model).transpose()?,

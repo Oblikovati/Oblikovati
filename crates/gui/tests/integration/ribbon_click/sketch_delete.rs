@@ -52,6 +52,7 @@ fn label_to_edit(engine: &mut GuiFrameEngine, tool_is_active: bool) -> (GuiFrame
     request.commands.sketch_at_ready = !tool_is_active;
     request.commands.dimension_labels = vec![GuiDimensionLabel {
         pixel: [700, 450],
+        placed: false,
         line: None,
         bend: Vec::new(),
         witnesses: None,

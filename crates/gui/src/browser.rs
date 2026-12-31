@@ -317,7 +317,7 @@ impl BrowserTree<'_> {
                 .browser
                 .sketches
                 .iter()
-                .filter(|row| row.consumed_by.is_none())
+                .filter(|row| row.consumed_by.is_none() || row.is_shared())
             {
                 sketch_row(self.ui, self.state, row, view, actions);
             }
