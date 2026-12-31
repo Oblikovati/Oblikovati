@@ -3,7 +3,7 @@
 
 use super::super::{
     dimensions_group::{annotation, line_tool, round_tool},
-    measure_tool,
+    measure_tool, trace,
 };
 use super::{common, line_draw, rect_measure, rect_tool};
 use crate::steps::expect;
@@ -23,6 +23,15 @@ fn two_earlier_retained(world: &mut BddWorld) {
 
 #[then("the pending preview disappears")]
 fn pending_disappears(world: &mut BddWorld) {
+    // The scenario with a source circle cancels Offset, which adds nothing.
+    if trace::start(world)
+        .iter()
+        .any(|shape| shape.kind == "circle")
+    {
+        expect::status(world, &["Ready"]);
+        expect::panel_open(world, &["Offset"], false);
+        return trace::is_unchanged(world);
+    }
     line_draw::ended(world);
     line_draw::added(world, 1);
 }

@@ -3,11 +3,13 @@
 //! curve of the selection is in the color of the selection, and a selected mark is checked.
 
 use super::ops;
+use crate::steps::drawing::frame_probe::{capture_place, red_pixels};
 use crate::steps::shell::live_controls;
 use crate::steps::{
     expect,
     sketch::{
         pick::{self, Side, Target},
+        shared_asserts::{active_sketch_entities, entity_points_cm},
         trace,
     },
 };
@@ -50,6 +52,48 @@ pub(super) fn relation_of(world: &mut BddWorld, related: [Side; 2]) {
     expect::selected(world, 1);
     marks_are(world, PARALLEL, true);
     sides(world, related, true);
+}
+
+/// One pair of sides that the relation can join is blue, and the other two sides are not.
+pub(super) fn one_pair_is_blue(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    let is_level = side_is_blue(world, Side::Top);
+    let [related, other] = if is_level {
+        [LEVEL, UPRIGHT]
+    } else {
+        [UPRIGHT, LEVEL]
+    };
+    sides(world, related, true);
+    sides(world, other, false);
+}
+
+fn side_is_blue(world: &mut BddWorld, side: Side) -> bool {
+    let places = pick::places_on(world, Target::Edge(side)).into_iter();
+    let free = places.into_iter().find(|at| !menu_covers(world, *at));
+    let at = free.unwrap_or_else(|| panic!("side {side:?}: expected a part that no menu covers"));
+    pick::hover(world, Target::Empty);
+    pick::pixel_is_selected(world, at)
+}
+
+/// Each checked mark `label` that no menu covers has red pixels, and there is one or more of them.
+pub(super) fn checked_marks_are_red(world: &mut BddWorld, label: &str) {
+    marks_are(world, label, true);
+    let nodes = live_controls::nodes(world).into_iter();
+    let marks = nodes.filter(|node| node.name == label && node.checked);
+    let areas: Vec<_> = marks.filter_map(|mark| mark.bounds).collect();
+    let is_free = |[x, y, w, h]: &[i16; 4]| !menu_covers(world, [x + w / 2, y + h / 2]);
+    let free: Vec<_> = areas.iter().copied().filter(is_free).collect();
+    assert!(
+        !free.is_empty(),
+        "{label}: menus cover the marks at {areas:?}"
+    );
+    for place in free {
+        let (picture, area) = capture_place(world, place);
+        assert!(
+            red_pixels(&picture, area) > 0,
+            "{label} at {place:?}: expected red"
+        );
+    }
 }
 
 /// With `chosen`, exactly the marks of one relation of the name `label` are checked: one mark at
@@ -188,18 +232,62 @@ pub(super) fn parallel_marks_are(world: &mut BddWorld, count: usize) {
 pub(super) fn right_click(world: &mut BddWorld, target: Target) {
     match target {
         Target::Empty => pick::look_far_above_menu(world),
-        _ => pick::look_above_menu(world),
+        Target::Junction => look_beside_menu_of_junction(world),
+        // A closer view does not show the text at the end of the leader.
+        Target::RadiusLeader => pick::look_above_menu(world),
+        _ => look_beside_its_menu(world, |world| pick::hidden_by_menu_on(world, target)),
     }
     pick::right_click(world, target);
 }
 
-/// Three places on the second branch line of the junction, from its start to its end.
-fn second_branch(world: &BddWorld) -> [[i16; 2]; 3] {
+/// The parts of the usual distance that a user tries until no complete curve is below the menu, and
+/// the places of the sketch beside the middle of the view.
+const DISTANCES: [f64; 5] = [1.0, 0.8, 0.65, 0.5, 0.4];
+const BESIDE: [f64; 3] = [0.0, 0.35, -0.35];
+
+fn closer_views() -> impl Iterator<Item = (f64, [f64; 2])> {
+    let places = || BESIDE.iter().flat_map(|x| BESIDE.map(|y| [*x, y]));
+    let views = DISTANCES.into_iter();
+    views.flat_map(move |part| places().map(move |beside| (part, beside)))
+}
+
+/// Right-click the first mark `label` in a view that shows a part of each curve beside the menu.
+pub(super) fn right_click_mark(world: &mut BddWorld, label: &str) {
+    look_beside_its_menu(world, |world| pick::hidden_by_menu_of_glyph(world, label));
+    pick::right_click_glyph(world, label, None);
+}
+
+/// Look so near that the second branch line, which starts at the junction, is wider than the menu.
+fn look_beside_menu_of_junction(world: &BddWorld) {
+    let (shapes, _) = pick::screen_sketch(world);
+    let is_branch = |line| !shapes.is_rectangle_edge(line);
+    let branch = shapes.lines.iter().rposition(is_branch);
+    let rows = active_sketch_entities(world);
+    let mut lines = rows.iter().filter(|row| row.kind == "line");
+    let line = lines.nth(branch.expect("junction: expected a second branch line"));
+    let ends = entity_points_cm(line.expect("sketch: expected the branch line"));
+    pick::look_beside_menu(world, [ends[0], ends[1]]);
+}
+
+/// Look at the sketch so that `hidden`, the number of curves without a visible part, is zero.
+fn look_beside_its_menu(world: &BddWorld, hidden: impl Fn(&BddWorld) -> usize) {
+    pick::look_above_menu(world);
+    let mut views = closer_views();
+    while hidden(world) > 0 {
+        let Some((part, beside)) = views.next() else {
+            return pick::look_above_menu(world);
+        };
+        pick::look_at_curves_by(world, part, beside);
+    }
+}
+
+/// Places on the second branch line of the junction. The second one is its middle.
+fn second_branch(world: &BddWorld) -> [[i16; 2]; 6] {
     let (shapes, _) = pick::screen_sketch(world);
     let mut lines = shapes.lines.iter().rev();
     let branch = lines.find(|line| !shapes.is_rectangle_edge(line));
     let [from, to] = *branch.expect("junction: expected a second branch line");
-    [0.15, 0.4, 0.7]
+    [0.15, 0.4, 0.7, 0.85, 0.93, 0.98]
         .map(|part| pick::rounded([0, 1].map(|axis| from[axis] + part * (to[axis] - from[axis]))))
 }
 
@@ -207,7 +295,7 @@ fn second_branch(world: &BddWorld) -> [[i16; 2]; 3] {
 pub(super) fn select_second_branch(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
     pick::look_at_sketch(world);
-    let [_, middle, _] = second_branch(world);
+    let [_, middle, ..] = second_branch(world);
     world.click_at(middle).expect("click the second branch");
     expect::selected(world, 1);
 }

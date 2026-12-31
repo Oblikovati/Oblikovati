@@ -6,8 +6,8 @@
 //! does not have the thing that the step names.
 
 pub(crate) use oblikovati_bdd_core::steps::sketch::pick::{
-    Target, clear_place, click, hover, locate, pixel_at, pixels_at, right_click, rounded,
-    screen_sketch,
+    Target, clear_place, click, hidden_by_menu_on, hover, locate, pixel_at, pixels_at, places_on,
+    right_click, rounded, screen_sketch,
 };
 mod chooser;
 mod framing;
@@ -22,12 +22,13 @@ pub(crate) use chooser::{
     choose_candidate, choose_row, chooser_closed, chooser_lists, chooser_open,
 };
 pub(super) use framing::{
-    from_view, look_above_menu, look_at_area, look_at_curves, look_at_scale, look_at_sketch,
-    look_beside_menu, look_closer, look_far_above_menu, to_view,
+    from_view, look_above_menu, look_at_area, look_at_curves, look_at_curves_by, look_at_scale,
+    look_at_sketch, look_beside_menu, look_closer, look_far_above_menu, to_view,
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,
-    click_same_glyph, hide_glyph, right_click_glyph, right_click_glyph_near,
+    click_same_glyph, hidden_by_menu_of_glyph, hide_glyph, right_click_glyph,
+    right_click_glyph_near,
 };
 pub(super) use ink::{
     has_selection_color, newest_point_is_cross, pixel_has_selection_color, pixel_is_selected,

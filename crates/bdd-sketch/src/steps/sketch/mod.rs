@@ -12,6 +12,7 @@ mod options_page;
 mod panel_checks;
 mod pick;
 mod relation_checks;
+mod saved_ellipse;
 mod shared;
 mod shared_asserts;
 mod shared_keys;
