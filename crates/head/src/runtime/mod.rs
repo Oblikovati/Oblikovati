@@ -343,6 +343,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.offer_panel_parameters();
         self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
+        self.refresh_face_curve_preview();
         Ok(gui_events)
     }
 

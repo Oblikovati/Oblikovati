@@ -345,6 +345,7 @@ impl PartFixture {
             modify_mode: "project".into(),
             tangent_scale: "1.0".into(),
             curvature_scale: "1.0".into(),
+            ..Default::default()
         })
     }
 

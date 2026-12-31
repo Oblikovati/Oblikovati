@@ -5,10 +5,15 @@
 use super::super::primary_surfaces::NurbsSurfacePatch;
 pub(crate) use super::fillet_ball::surface_normal_curvature;
 use super::fillet_ball::{BallProblem, solve_ball_station};
-use super::surface_fillet::{SurfaceFilletMode, SurfaceFilletSpec};
+use super::fillet_size::FilletSize;
+use super::radius_law::FilletRadiusLaw;
+use super::station_places::{self, StationPlace};
+use super::surface_fillet::SurfaceFilletSpec;
 use crate::vec3;
 
-const GEOM_EPS: f64 = 1e-12;
+/// The number of traces for a radius law. The length comes from the edge, which changes little with
+/// the radius, thus three traces are usually sufficient.
+const LENGTH_PASSES: usize = 16;
 
 #[derive(Clone, Copy)]
 pub(crate) struct FilletStation {
@@ -41,6 +46,19 @@ impl FilletStation {
             pb,
         }
     }
+
+    /// The place where the two tangents of the section meet: the edge without the fillet.
+    pub(super) fn apex(&self) -> [f64; 3] {
+        section_apex(self.center, self.pa, self.pb)
+    }
+}
+
+/// The place where the tangents at the two ends of a circular arc meet.
+pub(super) fn section_apex(center: [f64; 3], start: [f64; 3], end: [f64; 3]) -> [f64; 3] {
+    let (a, b) = (vec3::sub(start, center), vec3::sub(end, center));
+    let square = vec3::norm_sq(a);
+    let factor = square / (square + vec3::dot(a, b));
+    vec3::add(center, vec3::scale(vec3::add(a, b), factor))
 }
 
 pub(crate) fn eval_signed_normal(
@@ -219,69 +237,90 @@ pub(crate) fn trace_fillet_stations(
     initial_r: f64,
     n: usize,
 ) -> Result<Vec<FilletStation>, String> {
-    let ts: Vec<f64> = (0..n).map(|i| i as f64 / (n - 1) as f64).collect();
-    let (mid, mut out) = (n / 2, vec![None; n]);
-    let (mx, ms) = solve_station_for_mode(spec, sweep_u_a, ts[mid], signs, initial_r, seed_mid)?;
-    out[mid] = Some(ms);
-    let seed = (mx, ms.radius);
-    trace_station_sweep(spec, sweep_u_a, &ts, signs, seed, (mid + 1)..n, &mut out)?;
-    trace_station_sweep(spec, sweep_u_a, &ts, signs, seed, (0..mid).rev(), &mut out)?;
-    Ok(out
-        .into_iter()
-        .map(|s| s.expect("station filled"))
-        .collect())
+    let sweep = StationSweep {
+        spec,
+        sweep_u_a,
+        signs,
+    };
+    match &spec.radius_law {
+        Some(law) => sweep.trace_law(law, n, seed_mid, initial_r),
+        None => sweep.trace(&station_places::uniform(n), seed_mid, initial_r),
+    }
 }
 
-fn trace_station_sweep(
-    spec: &SurfaceFilletSpec,
+struct StationSweep<'a> {
+    spec: &'a SurfaceFilletSpec,
     sweep_u_a: bool,
-    ts: &[f64],
     signs: (f64, f64),
-    (mut prev_x, mut prev_r): ([f64; 3], f64),
-    indices: impl Iterator<Item = usize>,
-    out: &mut [Option<FilletStation>],
-) -> Result<(), String> {
-    for idx in indices {
-        let (x, st) = solve_station_for_mode(spec, sweep_u_a, ts[idx], signs, prev_r, prev_x)?;
-        (prev_x, prev_r, out[idx]) = (x, st.radius, Some(st));
-    }
-    Ok(())
 }
 
-fn solve_station_for_mode(
-    spec: &SurfaceFilletSpec,
-    sweep_u_a: bool,
-    t: f64,
-    signs: (f64, f64),
-    r: f64,
-    x: [f64; 3],
-) -> Result<([f64; 3], FilletStation), String> {
-    let target = spec.effective_radius_at(t);
-    let surfs = (&spec.surface_a, &spec.surface_b);
-    let make = |radius| make_ball_problem(surfs, signs, sweep_u_a, t, radius);
-    if spec.mode == SurfaceFilletMode::Chordal {
-        solve_chordal_station(make, target, r, x)
-    } else {
-        solve_ball_station(&make(target), x)
+impl StationSweep<'_> {
+    /// The positions of a law are parts of the length, which only a trace gives.
+    fn trace_law(
+        &self,
+        law: &FilletRadiusLaw,
+        count: usize,
+        seed: [f64; 3],
+        initial_r: f64,
+    ) -> Result<Vec<FilletStation>, String> {
+        let mut places = station_places::uniform(count);
+        for _ in 0..LENGTH_PASSES {
+            let stations = self.trace(&places, seed, initial_r)?;
+            let next = station_places::along_length(law, count, &places, &stations);
+            if station_places::is_settled(&places, &next) {
+                return Ok(stations);
+            }
+            places = next;
+        }
+        Err("surface fillet: the positions of the radius stations do not settle".into())
     }
-}
 
-fn solve_chordal_station<'a>(
-    make: impl Fn(f64) -> BallProblem<'a>,
-    target: f64,
-    mut r: f64,
-    mut x: [f64; 3],
-) -> Result<([f64; 3], FilletStation), String> {
-    for _ in 0..6 {
-        let (nx, st) = solve_ball_station(&make(r), x)?;
-        x = nx;
-        let chord = vec3::dist(st.pa, st.pb);
-        if (chord - target).abs() < crate::tolerances::FINE_NUMERIC_TOL {
-            return Ok((x, st));
+    /// Start near the middle, where the seed is, and continue to the two ends.
+    fn trace(
+        &self,
+        places: &[StationPlace],
+        seed: [f64; 3],
+        initial_r: f64,
+    ) -> Result<Vec<FilletStation>, String> {
+        let from_middle = |i: &usize| (places[*i].t - 0.5).abs();
+        let middle = (0..places.len()).min_by(|a, b| from_middle(a).total_cmp(&from_middle(b)));
+        let middle = middle.ok_or("a fillet needs a section")?;
+        let (x, at_middle) = self.solve(places[middle], initial_r, seed)?;
+        let start = (x, at_middle.radius);
+        let mut before = self.follow(places[..middle].iter().rev(), start)?;
+        before.reverse();
+        before.push(at_middle);
+        before.extend(self.follow(places[middle + 1..].iter(), start)?);
+        Ok(before)
+    }
+
+    fn follow<'p>(
+        &self,
+        places: impl Iterator<Item = &'p StationPlace>,
+        (mut x, mut radius): ([f64; 3], f64),
+    ) -> Result<Vec<FilletStation>, String> {
+        let mut found = Vec::new();
+        for place in places {
+            let (next, station) = self.solve(*place, radius, x)?;
+            (x, radius) = (next, station.radius);
+            found.push(station);
         }
-        if chord > GEOM_EPS {
-            r *= target / chord;
+        Ok(found)
+    }
+
+    fn solve(
+        &self,
+        place: StationPlace,
+        radius: f64,
+        x: [f64; 3],
+    ) -> Result<([f64; 3], FilletStation), String> {
+        let spec = self.spec;
+        let target = spec.effective_radius_at(place.position);
+        let surfs = (&spec.surface_a, &spec.surface_b);
+        let make = |radius| make_ball_problem(surfs, self.signs, self.sweep_u_a, place.t, radius);
+        match spec.kept_size() {
+            FilletSize::Radius => solve_ball_station(&make(target), x),
+            _ => spec.solve_sized_station(make, target, radius, x),
         }
     }
-    solve_ball_station(&make(r), x)
 }

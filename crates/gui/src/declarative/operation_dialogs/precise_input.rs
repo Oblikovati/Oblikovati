@@ -51,8 +51,18 @@ pub(crate) struct PreciseInputUi {
     options: ToolbarOptions,
     /// The height of the row with the modes, which stays free when Auto Fade hides the row.
     mode_height: f32,
+    surroundings: Surroundings,
+    /// The tool has its base point.
+    has_base: bool,
+}
+
+/// What the place of the window depends on.
+#[derive(Default)]
+struct Surroundings {
     /// The left, top, right, and bottom of the panel of the tool.
     tool_panel: Option<[f32; 4]>,
+    /// The size of the display when the window was last put inside it.
+    fitted_to: Option<[f32; 2]>,
 }
 
 impl Default for PreciseInputUi {
@@ -72,7 +82,8 @@ impl Default for PreciseInputUi {
             is_shown: false,
             options: ToolbarOptions::default(),
             mode_height: 0.,
-            tool_panel: None,
+            surroundings: Surroundings::default(),
+            has_base: false,
         }
     }
 }
@@ -105,8 +116,8 @@ impl PreciseInputUi {
     /// takes its place again.
     pub(crate) fn keep_beside(&mut self, ui: &Ui, panel: Option<[[f32; 2]; 2]>) {
         let panel = panel.map(|[[left, top], [right, bottom]]| [left, top, right, bottom]);
-        let is_new = self.tool_panel.is_none() && panel.is_some();
-        self.tool_panel = panel;
+        let is_new = self.surroundings.tool_panel.is_none() && panel.is_some();
+        self.surroundings.tool_panel = panel;
         if is_new && self.is_shown {
             self.take_place(ui);
         }
@@ -154,6 +165,7 @@ impl PreciseInputUi {
         if last.is_some() && step.is_some() && last != step {
             self.from_triad = true;
         }
+        self.has_base = triad.is_some_and(|triad| triad.has_base);
         self.show_last_position(triad.is_some_and(|triad| triad.is_last));
     }
 
@@ -177,7 +189,7 @@ impl PreciseInputUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let _alpha = ui.push_style_var(StyleVar::Alpha(self.options.alpha()));
-        Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
+        self.fit_new_display(ui);
         if !was_shown {
             self.start(ui);
         }
@@ -186,6 +198,15 @@ impl PreciseInputUi {
             .build(|| self.draw_window_body(ui, icons, actions));
         if !open {
             self.wanted.set(false);
+        }
+    }
+
+    /// The user can put a part of this small window below the display, thus only a new size of the
+    /// display brings it back (stretch-50, stretch-51).
+    fn fit_new_display(&mut self, ui: &Ui) {
+        let display = ui.io().display_size;
+        if self.surroundings.fitted_to.replace(display) != Some(display) {
+            Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
         }
     }
 
@@ -220,7 +241,7 @@ impl PreciseInputUi {
 
     fn take_place(&self, ui: &Ui) {
         if !self.options.keeps_place {
-            let place = place_beside(self.tool_panel, ui.io().display_size);
+            let place = place_beside(self.surroundings.tool_panel, ui.io().display_size);
             crate::widget_abi::place_next_window(ui, place);
         }
     }
@@ -342,8 +363,17 @@ impl PreciseInputUi {
         }
         ui.same_line();
         if ui.push_button("Reset to Origin") {
+            self.reset_values();
             actions.push(GuiShellAction::PreciseTriad(GuiTriadStep::Reset));
         }
+    }
+
+    /// The end point is then at the triad (stretch-22). Without a base point, no position is given
+    /// yet, and the fields are empty (move-14, copy-17).
+    fn reset_values(&mut self) {
+        let start = if self.has_base { "0" } else { "" };
+        self.values = [start; 2].map(str::to_owned);
+        self.focus = true;
     }
 
     #[cfg(test)]

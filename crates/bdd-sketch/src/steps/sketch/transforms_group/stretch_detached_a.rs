@@ -152,8 +152,8 @@ fn isolated_pair_still_fx80(world: &mut BddWorld) {
 )]
 fn base_active_unpinned_over_viewport(world: &mut BddWorld) {
     shift_tool::asks_for_base(world, STRETCH);
-    shift_precise::row_is(world, shift_precise::PIN, false);
-    shift_precise::close_settings(world);
+    // A scenario before this one in the same window can leave the setting on.
+    shift_precise::set_row(world, shift_precise::PIN, false);
 }
 
 #[when(

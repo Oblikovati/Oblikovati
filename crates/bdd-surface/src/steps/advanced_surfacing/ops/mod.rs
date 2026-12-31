@@ -4,5 +4,6 @@
 pub(crate) mod fillet;
 mod fillet_build;
 pub(crate) mod fillet_checks;
+mod fillet_options;
 mod plane_pick_trim;
 pub(crate) mod trim_stages;

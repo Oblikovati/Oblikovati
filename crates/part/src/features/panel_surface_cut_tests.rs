@@ -2,6 +2,8 @@
 //! The trim, extend, and stitch panels use the geometry that the user selects (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
+    shown_fields::{disabled_fields, is_shown},
+    spec::InitialPanelValues,
     test_args_fixture::{Fixture, chosen, fixture, identity_in, selected, typed},
 };
 use crate::feature::{
@@ -111,6 +113,50 @@ fn an_extension_moves_the_selected_edge() {
         part.panel(Kind::Extend, &values);
         part.edge(moved);
     }
+}
+
+/// The surface is 6 cm long, thus 50 % is 3 cm. A new number stays a percentage.
+#[test]
+fn a_percentage_extends_by_a_part_of_the_surface() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let edge = part.edge([6.0, 3.0, 0.0]);
+    let values = [
+        ("edges", selected([&edge])),
+        ("extent", chosen("Percentage")),
+        ("percent", typed("50")),
+    ];
+    let made = part.panel(Kind::Extend, &values);
+    assert_eq!(part.span_x(), [6.0, 9.0]);
+    assert_eq!(part.shown("extent"), chosen("Percentage"));
+    let edit = json!({ "id": made["id"], "scalars": [{ "index": 0, "value": "25" }] });
+    part.request(METHOD_FEATURES_EDIT, &edit).unwrap();
+    assert_eq!(part.span_x(), [6.0, 7.5]);
+}
+
+#[test]
+fn an_extension_has_a_distance_or_a_percentage() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let both = json!({ "edgeRef": "uMax", "distance": "1 cm", "percent": "50" });
+    let zero = json!({ "edgeRef": "uMax", "percent": "0" });
+    for args in [both, zero] {
+        let error = part.try_add("extend", args).unwrap_err();
+        assert!(error.contains("extend.percent"), "{error}");
+    }
+}
+
+#[test]
+fn the_percentage_field_is_disabled_for_a_distance() {
+    let command = "Surface.Extend";
+    let values = |extent: &str| InitialPanelValues::from([("extent".into(), chosen(extent))]);
+    assert_eq!(
+        disabled_fields(command, &InitialPanelValues::new()),
+        ["percent"]
+    );
+    assert_eq!(disabled_fields(command, &values("Distance")), ["percent"]);
+    assert!(disabled_fields(command, &values("Percentage")).is_empty());
+    assert!(is_shown(command, "percent", &values("Distance")));
 }
 
 #[test]

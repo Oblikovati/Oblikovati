@@ -77,13 +77,26 @@ pub(super) fn has_switch(kind: SketchToolKind, id: &str) -> bool {
     is_own || (is_staged(kind) && is_shared)
 }
 
-/// Give a switch its state. The selection of the geometry cannot end before it has an item.
+/// Give a switch its state. The selection of the geometry cannot end before it has an item. Only
+/// Stretch lets the user look for the base point first (stretch-55).
 pub(super) fn switch(recipe: &mut SketchToolRecipe, id: &str, on: bool) {
-    if on && id == BASE_POINT && recipe.entities.is_empty() {
+    let needs_item = id == BASE_POINT && recipe.kind != SketchToolKind::Stretch;
+    if on && needs_item && recipe.entities.is_empty() {
         return;
     }
     let state = if on { ON } else { "" };
     recipe.fields.insert(id.into(), state.into());
+}
+
+/// Stretch has a click for its base point, but no geometry: the selection opens again
+/// (stretch-55). False for each other step.
+pub(super) fn reopen_empty_selection(recipe: &mut SketchToolRecipe) -> bool {
+    let is_empty = recipe.entities.is_empty() && recipe.points.is_empty();
+    let reopens = recipe.kind == SketchToolKind::Stretch && is_empty && is_on(recipe, BASE_POINT);
+    if reopens {
+        switch(recipe, BASE_POINT, false);
+    }
+    reopens
 }
 
 /// The function that gives a switch of only this tool its state.
@@ -213,7 +226,8 @@ fn point_button(recipe: &SketchToolRecipe) -> PanelControlSpec {
     PanelControlSpec::Button {
         id: BASE_POINT.into(),
         label: label.into(),
-        enabled: takes_geometry(recipe) && !recipe.entities.is_empty(),
+        enabled: takes_geometry(recipe)
+            && (recipe.kind == SketchToolKind::Stretch || !recipe.entities.is_empty()),
     }
 }
 

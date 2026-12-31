@@ -3,6 +3,9 @@
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
 pub(crate) mod achieved;
+mod achieved_report;
+#[cfg(test)]
+mod achieved_report_tests;
 #[cfg(test)]
 mod achieved_tests;
 pub(crate) mod attach;
@@ -24,6 +27,7 @@ mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
 mod edits_stitch;
+pub(crate) mod fillet_panel;
 pub(crate) mod freeform_bridge;
 pub(crate) mod freeform_edits;
 pub(crate) mod freeform_face;

@@ -52,6 +52,7 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
             ends,
             step,
             is_last: false,
+            has_base: false,
         })
     };
     let mut actions = Vec::new();
@@ -66,6 +67,18 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
     assert!(!window.from_triad, "the tool is a new one");
     window.follow_tool_step(at_step(3));
     assert!(window.from_triad);
+}
+
+/// Stretch-22 has a base point, and move-14 and copy-17 do not.
+#[test]
+fn reset_gives_zero_only_to_a_tool_with_a_base_point() {
+    let mut window = PreciseInputUi::default();
+    window.set_values(["5", "7"]);
+    window.reset_values();
+    assert_eq!(window.values, ["", ""]);
+    window.has_base = true;
+    window.reset_values();
+    assert_eq!(window.values, ["0", "0"]);
 }
 
 /// The HUD Settings give the start mode, and a choice in the window stays after that (#4430).

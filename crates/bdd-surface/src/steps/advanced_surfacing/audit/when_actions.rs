@@ -24,7 +24,6 @@ use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
-    I add a station at the middle of the fillet with radius 3 mm and accept|\
     I align its edge to a second surface with Continuity G3|\
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
@@ -35,10 +34,6 @@ use cucumber::{gherkin::Step, when};
     I change Blend Control to Form Factor, set Form Factor 1\\.5 and change Blend Control back to Shape|\
     I change Primary Specify back to Spacing|\
     I change Section Type to Bias with the side selection side 2 only|\
-    I change Section Type to G2 Curvature with the side selection both sides|\
-    I change Section Type to G2 Curvature with the side selection side 1 only|\
-    I change Section Type to G2 Curvature with the side selection side 2 only|\
-    I change Section Type to G3 Curvature with the side selection side 1 only|\
     I change Specify back to Number|\
     I change the construction tolerances of the document|\
     I change the default Deviation Tolerance of the tool to 1 mm and rebuild the document\
@@ -365,7 +360,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\
-    I switch the chordal mode from Chordal distance to Tangent length|\
     I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
     I trim the patch along that curve|\
