@@ -4,7 +4,7 @@
 
 use super::pick_objects::{OVERLAPPED, add_overlapped};
 use super::view_pick::{
-    assert_picked, box_around, drag_places, pick_place_with, pick_with, picked_refs,
+    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -15,7 +15,8 @@ use crate::steps::{
             drawn_panels::{click_place, look_down_at},
             saved_clouds::attach_cloud,
         },
-        eval::blackbox::{ensure_part_doc, set_viewport_display_mode},
+        eval::blackbox::set_viewport_display_mode,
+        eval_ext2::locators::{add_points, measure},
         geometry_probe::Point3,
         shared::{click_ui_widget, send_key, start_named_tool},
         tree_rows::shown_rows,
@@ -43,8 +44,11 @@ const CLOUD_POINTS: [Point3; 5] = [
     [1.0, 1.0, 0.0],
 ];
 /// The end points of the distance locator in cm.
-const LOCATOR_ENDS: [Point3; 2] = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]];
-const LOCATOR: &str = "Distance Locator";
+const LOCATOR_ENDS: [Point3; 2] = [[-2.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
+/// A place of its leader away from the label, which is at the middle.
+const ON_LEADER: Point3 = [-1.0, 0.0, 0.0];
+/// The row of the locator in the browser.
+const LOCATOR: &str = "Distance1";
 
 #[given("a group containing two surfaces")]
 fn given_group_two_surfaces(world: &mut BddWorld) {
@@ -103,12 +107,9 @@ fn given_referenced_surface_picked(world: &mut BddWorld) {
 
 #[given(regex = r"^(?:a distance locator|a distance locator is present)$")]
 fn given_distance_locator(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    start_named_tool(world, LOCATOR);
-    look_down_at(world, middle_of(LOCATOR_ENDS));
-    for end in LOCATOR_ENDS {
-        click_place(world, end);
-    }
+    add_points(world, &LOCATOR_ENDS);
+    measure(world, "Measure Distance", &LOCATOR_ENDS);
+    click_ui_widget(world, "OK");
     expect::browser_rows(world, &[LOCATOR], true);
 }
 
@@ -169,12 +170,21 @@ fn when_try_move_ref_cvs(world: &mut BddWorld) {
 
 #[when("I pick it with Pick Locator")]
 fn when_pick_locator(world: &mut BddWorld) {
-    pick_place_with(world, "Pick Locator", LOCATOR_ENDS[0]);
+    click_with_pick_locator(world, LOCATOR_ENDS[0]);
+}
+
+/// OK of the panel with the types starts the picks in the view.
+fn click_with_pick_locator(world: &mut BddWorld, at: Point3) {
+    start_named_tool(world, "Pick Locator");
+    expect::panel_open(world, &["Pick Locator Options"], true);
+    click_ui_widget(world, "OK");
+    expect::panel_open(world, &["Pick Locator Options"], false);
+    click_place(world, at);
 }
 
 #[when("I click its leader line")]
 fn when_click_leader_line(world: &mut BddWorld) {
-    click_place(world, middle_of(LOCATOR_ENDS));
+    click_with_pick_locator(world, ON_LEADER);
 }
 
 #[when("I click one of its points")]
@@ -223,7 +233,7 @@ fn then_edit_refused(world: &mut BddWorld) {
 
 #[then("the locator is picked and can be deleted")]
 fn then_locator_picked_and_deletable(world: &mut BddWorld) {
-    assert_only_row(world, LOCATOR);
+    then_locator_picked(world);
     send_key(world, "Delete");
     expect::browser_rows(world, &[LOCATOR], false);
 }
@@ -231,6 +241,7 @@ fn then_locator_picked_and_deletable(world: &mut BddWorld) {
 #[then("the locator is picked")]
 fn then_locator_picked(world: &mut BddWorld) {
     assert_only_row(world, LOCATOR);
+    assert_drawn_picked(world, ON_LEADER, true);
 }
 
 #[then("the whole cloud object is picked")]

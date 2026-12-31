@@ -114,8 +114,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_delete_key(event) || is_text || self.frame.in_sketch || !self.is_active_part() {
             return false;
         }
+        let has_locators = self.delete_picked_locators().unwrap_or_else(|cause| {
+            self.status_message = cause;
+            true
+        });
         match self.doomed_picks() {
-            Ok(picks) if picks == Doomed::default() => return false,
+            Ok(picks) if picks == Doomed::default() => return has_locators,
             Ok(picks) if picks.features.is_empty() => {
                 self.status_message = report(0, picks.locked);
             }

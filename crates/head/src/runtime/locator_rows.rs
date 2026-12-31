@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the locators in the browser, and the commands of the menu of a row (#4405).
 
+use super::drawing::DrawnLocator;
 use crate::runtime::DesktopRuntime;
 use oblikovati_gui::{GuiBrowserChoice, GuiBrowserLocator};
 use oblikovati_workspace::DocumentFiles;
@@ -11,7 +12,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let kept = part.map_or(0, |part| part.document().locator_names().len());
         let drawn = self.frame.locators.drawn.iter().take(kept);
-        drawn.map(|it| it.row.clone()).collect()
+        let picked = self.picked_locators();
+        let row = |it: &DrawnLocator| GuiBrowserLocator {
+            selected: picked.contains(&it.row.id),
+            ..it.row.clone()
+        };
+        drawn.map(row).collect()
     }
 
     /// Give the plane of a row to the running tool; `None` when the tool does not wait for a plane.
@@ -78,5 +84,6 @@ pub(super) fn locator_row(
         visible,
         details,
         problem,
+        selected: false,
     }
 }

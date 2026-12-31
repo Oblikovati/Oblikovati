@@ -6,6 +6,7 @@ mod face_tint;
 
 use super::{
     DesktopRuntime,
+    locators::LOCATOR,
     pick_tools::{LIGHT, is_cv},
 };
 use oblikovati_foundation::DocumentId;
@@ -47,12 +48,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         lines
     }
 
-    /// A control vertex is a point, and a light has no place in the view.
+    /// A control vertex is a point, a light has no place in the view, and a locator draws itself.
     fn read_outline(&mut self, item: &str) -> Result<Vec<[[f64; 3]; 2]>, String> {
         if is_cv(item) {
             return Ok(vec![[self.vertex_place(item)?; 2]]);
         }
-        if item.starts_with(LIGHT) {
+        if item.starts_with(LIGHT) || item.starts_with(LOCATOR) {
             return Ok(Vec::new());
         }
         let lines = self.workspace.item_outline(item);

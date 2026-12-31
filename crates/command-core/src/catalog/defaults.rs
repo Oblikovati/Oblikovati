@@ -156,6 +156,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Select.PickObject", "Pick Object"),
     ("Select.PickByLayer", "Pick by Layer"),
     ("Select.PickTemplate", "Pick Template"),
+    ("Select.PickLocator", "Pick Locator"),
     ("Select.PickVisible", "Pick Visible"),
     ("Select.PickSubdiv", "Pick Subdiv"),
     ("Select.PickCv", "Pick CV"),
