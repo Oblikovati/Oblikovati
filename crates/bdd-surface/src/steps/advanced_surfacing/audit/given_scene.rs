@@ -30,8 +30,7 @@ use cucumber::{gherkin::Step, given};
     a lattice rig with one target surface that is engaged|\
     a mesh converted from a curved patch, with a normal and a texture coordinate per vertex|\
     a mesh cut along a closed curve with Keep intersection history on|\
-    a mesh with normals per vertex that was repaired|\
-    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off\
+    a mesh with normals per vertex that was repaired\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -81,7 +80,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
     a referenced file with one of its layers hidden and another given a local colour|\
     a retopo region of four edges, each with Divisions 4, and Snap Distance 10, with history|\
     a row of 5 cage CVs aligned to a curve with Projection Type Closest, Start 0 and End 1, with history|\
-    a saved document with a mesh-to-surface locator|\
     a saved script with a boolean input|\
     a saved script with an integer slider input from 0 to 100 in steps of 5|\
     a script that offsets a sent curve was run on one curve with Create History on|\

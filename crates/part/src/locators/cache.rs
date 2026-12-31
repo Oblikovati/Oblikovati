@@ -124,6 +124,8 @@ impl Resolved {
             (Self::Edge(a), Self::Edge(b)) | (Self::Face(a), Self::Face(b)) => {
                 a.is_equal(b) || has_same_geometry(a, b)
             }
+            // An edit of a mesh gives it a new shape.
+            (Self::Body(a), Self::Body(b)) => a.is_equal(b),
             _ => false,
         }
     }

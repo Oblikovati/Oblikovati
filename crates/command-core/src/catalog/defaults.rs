@@ -193,6 +193,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.CurveContinuity", "Curve Continuity"),
     ("Inspect.AngularDeviation", "Angular Deviation"),
     ("Inspect.MeasureArcLength", "Measure Arc Length"),
+    ("Inspect.MinMaxCurvature", "Min/Max Curvature"),
+    ("Inspect.MeshDeviation", "Mesh to Surface"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("Inspect.DeleteLocators", "Delete Locators"),

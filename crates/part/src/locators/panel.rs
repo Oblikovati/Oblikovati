@@ -4,13 +4,14 @@
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
     angle_comb::AUTO_SCALE,
-    angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields},
+    angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
-    list_field::is_choice,
+    list_field::{PICK, is_choice},
+    min_max_curvature::curvature_sections,
     number_field::number_field,
     tool_of_command,
 };
@@ -56,17 +57,35 @@ impl LocatorOptions {
         view: [f64; 3],
         units: &UnitsOfMeasure,
     ) -> Result<Self, DomainError> {
-        let mut options = Self::default();
+        Self::default().with(fields, view, units)
+    }
+
+    /// These options with the `fields` of the panel that the user changed.
+    pub(super) fn with(
+        mut self,
+        fields: &[(String, PanelValue)],
+        view: [f64; 3],
+        units: &UnitsOfMeasure,
+    ) -> Result<Self, DomainError> {
         for (field, value) in fields {
-            options.take(field, value, (view, units))?;
+            self.take(field, value, (view, units))?;
         }
-        Ok(options)
+        Ok(self)
     }
 
     /// The options of an open panel. A field that the user still types has no correct value for a
     /// moment, and it must not change the other ones.
     pub(super) fn shown(fields: &[(String, PanelValue)], units: &UnitsOfMeasure) -> Self {
-        let mut options = Self::default();
+        Self::default().with_correct(fields, units)
+    }
+
+    /// As [`Self::with`], without the fields that have no correct value.
+    pub(super) fn with_correct(
+        self,
+        fields: &[(String, PanelValue)],
+        units: &UnitsOfMeasure,
+    ) -> Self {
+        let mut options = self;
         // The view is not important here, because the panel shows only the mode.
         let view = [0.0, 0.0, 1.0];
         for (field, value) in fields {
@@ -134,7 +153,7 @@ impl LocatorOptions {
 const WHOLE: [f64; 2] = [0.0, 1.0];
 
 impl LocatorTool {
-    fn panel_spec(
+    pub(super) fn panel_spec(
         &self,
         options: &LocatorOptions,
         units: &UnitsOfMeasure,
@@ -159,10 +178,21 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::AngularDeviation => angular_sections(options, units, picked),
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
+            LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
         }
+    }
+
+    fn plane_section(&self, options: &LocatorOptions, picked: usize) -> PanelSection {
+        let mut controls = self.range_controls(options);
+        controls.insert(0, PICK.control(options));
+        // The buttons for the items have Reset too.
+        controls.pop();
+        controls.extend(pick_buttons(picked));
+        section("options", "Options", controls)
     }
 
     fn mode_label(&self) -> &'static str {
@@ -201,7 +231,12 @@ impl LocatorTool {
             let label = format!("Show {item}");
             switch(item, &label, self.kind.shows(options, item))
         };
-        let mut controls = [MIN, MEAN, MAX, COMB].map(shown).to_vec();
+        let items = match self.kind {
+            // The corners of a mesh have no equal parts of its area, thus their mean has no meaning.
+            LocatorKind::MeshDeviation => &[MIN, MAX, COMB][..],
+            _ => &[MIN, MEAN, MAX, COMB],
+        };
+        let mut controls: Vec<_> = items.iter().copied().map(shown).collect();
         if self.kind == LocatorKind::CurveDeviation {
             controls.insert(0, self.mode_choice(options));
             controls.extend(range_fields(options));
@@ -319,5 +354,34 @@ impl PartDocument {
         let chosen = LocatorOptions::shown(options, self.parameters().units());
         let slots = tool_of_command(command)?.wanted_slots(&chosen);
         slots.get(count).map(|(_, prompt)| *prompt)
+    }
+
+    /// Whether the tool `command` measures all objects with these `options`, thus the user selects none.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_takes_no_item("Inspect.MinMaxCurvature", &[]));
+    /// assert!(!doc.locator_takes_no_item("Inspect.MeasureDistance", &[]));
+    /// ```
+    pub fn locator_takes_no_item(&self, command: &str, options: &[(String, PanelValue)]) -> bool {
+        let chosen = LocatorOptions::shown(options, self.parameters().units());
+        tool_of_command(command).is_some_and(|tool| tool.wanted_slots(&chosen).is_empty())
+    }
+
+    /// Whether a click adds an item to a locator of the tool `command` that has all items that it needs.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature"));
+    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance"));
+    /// ```
+    pub fn locator_takes_more_items(&self, command: &str) -> bool {
+        tool_of_command(command).is_some_and(|tool| tool.takes_more())
     }
 }

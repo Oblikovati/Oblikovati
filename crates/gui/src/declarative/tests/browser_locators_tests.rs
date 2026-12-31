@@ -34,10 +34,15 @@ fn a_locator_has_a_row_with_its_values_whose_menu_changes_it() {
     };
     for (row, expected) in [
         ("Visibility", hide),
+        ("Edit", GuiBrowserChoice::EditLocator(3)),
         ("Delete", GuiBrowserChoice::DeleteLocator(3)),
     ] {
         assert!(asks(&probe.choose("Distance1", row), &expected), "{row}");
     }
+    let edit = GuiBrowserChoice::EditLocator(3);
+    let mut press = || probe.press("Distance1", GuiPointerButton::Left);
+    assert!(!asks(&press(), &edit), "one click");
+    assert!(asks(&press(), &edit), "a double-click");
 }
 
 #[test]

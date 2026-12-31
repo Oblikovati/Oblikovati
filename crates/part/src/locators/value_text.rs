@@ -45,10 +45,45 @@ impl LocatorValue {
         let Some(amount) = self.amount else {
             return "infinity".into();
         };
-        match self.unit {
-            ValueUnit::Length => amount_text(amount, Dimension::Length, units),
-            ValueUnit::Angle => amount_text(amount, Dimension::Angle, units),
-            ValueUnit::Percent => format!("{:.1} %", 100.0 * amount),
+        self.unit.text(amount, units)
+    }
+}
+
+impl ValueUnit {
+    pub(crate) fn text(self, amount: f64, units: &UnitsOfMeasure) -> String {
+        match self {
+            Self::Length => amount_text(amount, Dimension::Length, units),
+            Self::Angle => amount_text(amount, Dimension::Angle, units),
+            Self::Percent => format!("{:.1} %", 100.0 * amount),
+            Self::Curvature => per_length(amount, 1, units),
+            Self::GaussianCurvature => per_length(amount, 2, units),
         }
     }
 }
+
+/// A curvature has the inverse of the unit of a length. "0.1 1/mm" looks as "0.11/mm" in the view.
+fn per_length(amount: f64, power: i32, units: &UnitsOfMeasure) -> String {
+    let unit = units.preferred_name(Dimension::Length);
+    let one = units.from_preferred(1.0, Dimension::Length).value;
+    let number = four_digits(amount * one.powi(power));
+    match power {
+        1 => format!("{number}/{unit}"),
+        _ => format!("{number}/{unit}^{power}"),
+    }
+}
+
+/// A small value needs the digits after its zeros.
+fn four_digits(value: f64) -> String {
+    if value.abs() < LEAST_CURVATURE {
+        return "0".into();
+    }
+    let digits = (3 - value.abs().log10().floor() as i32).max(0);
+    let number = format!("{value:.*}", digits as usize);
+    match number.contains('.') {
+        true => number.trim_end_matches('0').trim_end_matches('.').into(),
+        false => number,
+    }
+}
+
+/// A smaller curvature is a rounding error.
+const LEAST_CURVATURE: f64 = 1.0e-9; // tol:display
