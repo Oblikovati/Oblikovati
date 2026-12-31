@@ -47,16 +47,13 @@ fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) ->
     line_id
 }
 
-/// Fix the first `count` ends of the line of the sketch.
-fn fix_line_ends(rt: &mut DesktopRuntime<MemoryDocumentFiles>, count: usize) {
-    let listed = call_wire(rt, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 0}));
-    let rows = listed["entities"].as_array().unwrap().clone();
-    let points = rows.iter().filter(|row| row["kind"] == "point");
-    let ends = points.filter_map(|row| row["id"].as_u64().filter(|&id| id != 1));
-    for end in ends.take(count) {
-        let fix = json!({"sketchIndex": 0, "kind": "fix", "entities": [end]});
-        let _ = call_wire(rt, METHOD_SKETCH_ADD_CONSTRAINT, fix);
-    }
+/// Fix the free end of the line. The origin of the sketch holds its start already, thus the host
+/// refuses a Fix there.
+fn fix_free_line_end(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    let near = rt.workspace.sketch_entities_near([0.1, 0.0], 1.0e-3);
+    let (end, _) = near.first().expect("the free end of the line");
+    let fix = json!({"sketchIndex": 0, "kind": "fix", "entities": [end]});
+    let _ = call_wire(rt, METHOD_SKETCH_ADD_CONSTRAINT, fix);
 }
 
 #[test]
@@ -91,7 +88,7 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     let mut rt = make_runtime();
     let _ = seed_constrained_line_sketch(&mut rt);
     // A horizontal line can move in all directions; only the fixed end needs the question.
-    fix_line_ends(&mut rt, 1);
+    fix_free_line_end(&mut rt);
     set_freq(
         &mut rt,
         DK::RemoveSketchConstraintsOnMove,
@@ -133,7 +130,7 @@ fn sketch_move_single_select_status_zero_displacement_and_constrained_rejection(
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();
     let _ = seed_constrained_line_sketch(&mut rt);
-    fix_line_ends(&mut rt, 2);
+    fix_free_line_end(&mut rt);
     let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
 
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));

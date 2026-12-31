@@ -34,7 +34,10 @@ fn two_bars() -> DocumentSketches {
 
 fn item(sketches: &DocumentSketches, at: [f64; 2]) -> SketchMeasureItem {
     let geometry = sketches.measure_geometry(SKETCH).unwrap();
-    geometry.item_at(at, 0.1).expect("an item")
+    let found = geometry.item_at(at, 0.1);
+    let near = sketches.measured_item_at(SKETCH, at, 0.1).unwrap();
+    assert_eq!(near, found, "the near blocks and all blocks at {at:?}");
+    found.expect("an item")
 }
 
 fn report(sketches: &DocumentSketches, items: &[SketchMeasureItem]) -> Result<Vec<String>, String> {
@@ -96,12 +99,35 @@ fn an_empty_block_adds_nothing_and_does_not_stop_measure() {
 #[test]
 fn a_selected_block_gives_its_own_curves_and_not_those_of_the_other_block() {
     let sketches = two_bars();
-    let geometry = sketches.measure_geometry(SKETCH).unwrap();
-    let (all, shown) = geometry.with_blocks(&[UPPER.0]);
+    let (all, shown) = sketches.geometry_with_blocks(SKETCH, &[UPPER.0]).unwrap();
     let ids = shown.into_iter().map(SketchEntityId);
     let points: Vec<_> = ids
         .filter_map(|id| all.point(id).ok().map(|point| point.position))
         .collect();
     assert_eq!(points.len(), 2, "{points:?}");
     assert!(points.contains(&[0.0, 2.5]) && points.contains(&[4.0, 2.5]));
+}
+
+#[test]
+fn a_place_is_near_only_the_block_that_has_a_curve_there() {
+    let mut sketches = two_bars();
+    let turned = SketchBlockInstance::new(SketchEntityId(22), "Bar", [9.0, 0.0], 1.0, -2.0);
+    sketches
+        .insert_block_instance(SKETCH, turned.unwrap())
+        .unwrap();
+    let on_turned = [9.0 - 4.0 * 1.0_f64.cos(), -4.0 * 1.0_f64.sin()];
+    for (at, blocks) in [
+        ([1.0, 2.55], vec![UPPER]),
+        (on_turned, vec![SketchEntityId(22)]),
+        ([1.0, 1.2], vec![]),
+    ] {
+        let near = sketches.geometry_with(SKETCH, |instance, definition| {
+            is_near(instance, definition.geometry(), (at, 0.1))
+        });
+        let near = near.unwrap();
+        let mut found: Vec<_> = near.members.values().map(|(block, _)| *block).collect();
+        found.dedup();
+        assert_eq!(found, blocks, "{at:?}");
+        assert_eq!(matches!(near.geometry, Cow::Borrowed(_)), blocks.is_empty());
+    }
 }

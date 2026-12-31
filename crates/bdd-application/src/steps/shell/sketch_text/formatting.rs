@@ -23,6 +23,8 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::CloseDocumentArgs;
 
+/// The place of the row of the window before its spacing changes.
+const EDITOR_ROW: &str = "editor row";
 const FILL: &str = "Fill Color";
 const BOX_DIRECTION: &str = "Text Box Orientation";
 const QUARTER_TURN: &str = "Rotate 90°";
@@ -374,14 +376,22 @@ pub(super) fn expect_rows(world: &BddWorld, names: &[&str]) {
 
 #[when("the user chooses Double")]
 fn choose_double(world: &mut BddWorld) {
-    canvas::note_picture(world);
+    let top = editor::row_top(world, "ab");
+    let memory = &mut world.shell.places_before;
+    memory.insert(EDITOR_ROW.into(), [0, top, 0, 0]);
     click_menu_row(world, "Double");
 }
 
 #[then("the displayed editor rows have increased separation")]
 fn rows_are_apart(world: &mut BddWorld) {
     expect::field_value(world, "Line Spacing", "Double");
-    canvas::expect_picture_change(world, true);
+    let place = world.shell.places_before.get(EDITOR_ROW);
+    let [_, before, ..] = *place.expect("the place of the row before this step");
+    eventually("room above the row of the window", || {
+        let top = editor::row_top(world, "ab");
+        let message = || format!("expected the row below {before}, got {top}");
+        (top > before).then_some(()).ok_or_else(message)
+    });
 }
 
 #[when("the user selects center horizontal and middle vertical alignment")]

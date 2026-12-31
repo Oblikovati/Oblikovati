@@ -143,6 +143,23 @@ fn show_format_is_one_undo_step_and_the_wire_tells_it() {
 }
 
 #[test]
+fn an_opened_document_shows_its_formats_and_has_no_change_to_save() {
+    let mut bench = SketchBench::open();
+    let toggled = bench.workspace.toggle_sketch_marks("Sketch.ShowFormat");
+    assert_eq!(toggled.expect("open sketch"), Some(false));
+    let path = "/formats.opd";
+    let target = json!({"document": bench.document.raw(), "newFullDocumentName": path});
+    bench.ok(METHOD_DOCUMENTS_SAVE_AS, target);
+    bench.ok(METHOD_DOCUMENTS_CLOSE, json!({"id": bench.document.raw()}));
+    bench.ok(METHOD_DOCUMENTS_OPEN, json!({"fullDocumentName": path}));
+    let modes = bench.ok(METHOD_SKETCH_GET_FORMAT_MODES, json!({}));
+    assert_eq!(modes["modes"]["suppressFormatOverrides"], false);
+    let opened = bench.workspace.active_document_id();
+    let document = opened.and_then(|id| bench.workspace.document(id));
+    assert!(!document.expect("open document").is_dirty());
+}
+
+#[test]
 fn freedom_marks_show_where_a_line_can_still_move() {
     let mut bench = SketchBench::open();
     // A sloped line gets no relation, thus it can still turn and become longer.

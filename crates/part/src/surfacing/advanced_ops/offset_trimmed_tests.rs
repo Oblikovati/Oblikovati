@@ -155,3 +155,32 @@ fn a_changed_surface_takes_the_trims_only_with_the_same_ranges() {
     assert!(is_trimmed(&parts.faces[0]).unwrap() && !is_trimmed(&full.faces[0]).unwrap());
     assert_eq!(with_trims_of(longer.clone(), &full), Ok(longer));
 }
+
+#[test]
+fn a_side_that_the_trims_removed_is_refused() {
+    use SurfaceBoundaryEdge::{UMax, UMin, VMax, VMin};
+    let sides = [UMin, UMax, VMin, VMax];
+    for (region, keep, kept) in [
+        (
+            LEFT_HALF,
+            TrimKeepRegion::KeepInside,
+            vec![UMin, VMin, VMax],
+        ),
+        (MIDDLE, TrimKeepRegion::KeepInside, vec![]),
+        (MIDDLE, TrimKeepRegion::KeepOutside, sides.to_vec()),
+        (LEFT_HALF, TrimKeepRegion::Divide, sides.to_vec()),
+        (AROUND, TrimKeepRegion::KeepInside, sides.to_vec()),
+    ] {
+        let parts = trimmed(&region, keep);
+        let left = sides
+            .into_iter()
+            .filter(|side| refuse_trimmed_side(&parts, *side).is_ok());
+        assert_eq!(left.collect::<Vec<_>>(), kept, "{region:?} {keep:?}");
+    }
+    let cause = refuse_trimmed_side(&trimmed(&MIDDLE, TrimKeepRegion::KeepInside), UMin);
+    let cause = cause.unwrap_err();
+    assert!(
+        cause.contains("UMin") && cause.contains("Untrim or use a natural boundary"),
+        "{cause}"
+    );
+}

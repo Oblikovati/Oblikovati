@@ -13,18 +13,13 @@ use crate::{
     workspace_sketch_choice::RefusedDimension,
     workspace_sketch_fillet::{note_fillet, sketch_session},
     workspace_sketch_pattern::place_pattern,
+    workspace_sketch_relation::add_new_constraint,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::{
-        GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT,
-        OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
-    },
-    wire::{
-        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
-        METHOD_SKETCH_ADD_DIMENSION,
-    },
+    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy},
+    wire::{AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION},
 };
 use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
 use oblikovati_foundation::{DocumentId, DomainError};
@@ -328,7 +323,8 @@ fn commit_constraint(
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
     state.edit_part(document, slice.undo_step_name(), |part| {
-        add_new_relation(part, sketch, (slice, values), over_constrained)
+        let values = with_midpoints(part, sketch, values)?;
+        add_new_relation(part, sketch, (slice, &values), over_constrained)
     })?;
     Ok(format!("Add {:?}", slice.kind()))
 }
@@ -355,43 +351,24 @@ fn add_new_relation(
     Ok(())
 }
 
-/// Add the constraint. The refusal tells when fixed geometry is the cause, because then the user
-/// must select other geometry.
-fn add_new_constraint(
+/// The values with a sketch point for each midpoint that the user picked.
+fn with_midpoints(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
-    request: &AddConstraintArgs,
-) -> Result<(), DomainError> {
-    let entities = request.entities.clone().unwrap_or_default();
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let is_fixed = placed.has_only_fixed_geometry(moved_by(request, &entities));
-    // Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each
-    // other relation of fixed geometry changes nothing, also when the geometry satisfies it.
-    let is_idle = is_fixed && request.kind != GEO_CONSTRAINT_SMOOTH.0;
-    match part.add_new_sketch_constraint(sketch, request) {
-        Ok(_) if is_idle => Err(fixed_geometry(request, &entities)),
-        Ok(_) => Ok(()),
-        Err(cause) if !is_fixed || cause.to_string().contains("already exists") => Err(cause),
-        Err(_) => Err(fixed_geometry(request, &entities)),
-    }
+    values: &PanelValues,
+) -> Result<PanelValues, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, _, ids, _| {
+        let placed = sketches.get(sketch).map_err(sketch_error)?;
+        let mut geometry = placed.geometry().clone();
+        let known = geometry.points().len();
+        let changed = SketchConstraintSlice::with_midpoints(values, &mut geometry, ids)?;
+        if geometry.points().len() > known {
+            let replaced = sketches.replace_geometry(sketch, geometry);
+            replaced.map_err(sketch_error)?;
+        }
+        Ok(changed)
+    })
 }
-
-fn fixed_geometry(request: &AddConstraintArgs, entities: &[u64]) -> DomainError {
-    let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
-    crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
-}
-
-/// The geometry that the relation moves. The axis of Symmetric comes last; the user compares the
-/// other two with it, thus it must not move to them (symmetric-02).
-fn moved_by<'a>(request: &AddConstraintArgs, entities: &'a [u64]) -> &'a [u64] {
-    match entities {
-        [first_two @ .., _axis] if request.kind == GEO_CONSTRAINT_SYMMETRY.0 => first_two,
-        all => all,
-    }
-}
-
-const FIXED_GEOMETRY: &str =
-    "free geometry; a constraint cannot change reference or fixed geometry";
 
 fn add_new_dimension(
     part: &mut PartDocument,

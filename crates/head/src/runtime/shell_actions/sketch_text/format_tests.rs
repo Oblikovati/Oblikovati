@@ -29,6 +29,16 @@ fn only_two_spacings_have_a_value() {
 }
 
 #[test]
+fn each_spacing_gives_the_distance_between_the_rows() {
+    let pitch = |mode, value| row_pitch(&SketchTextLineSpacing { mode, value }, 0.5);
+    assert_eq!(pitch(TEXT_LINE_SPACING_SINGLE, 0.0), 1.0);
+    assert_eq!(pitch(TEXT_LINE_SPACING_ONE_AND_HALF, 0.0), 1.5);
+    assert_eq!(pitch(TEXT_LINE_SPACING_DOUBLE, 0.0), 2.0);
+    assert_eq!(pitch(TEXT_LINE_SPACING_MULTIPLE, 3.0), 3.0);
+    assert_eq!(pitch(TEXT_LINE_SPACING_EXACTLY, 1.0), 2.0);
+}
+
+#[test]
 fn an_edit_has_only_the_changed_parts() {
     let before = TextContent::default();
     let turned = TextContent {

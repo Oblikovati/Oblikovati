@@ -154,6 +154,13 @@ pub enum PlanarConstraint {
         parameter: u64,
         inward: bool,
     },
+    /// The second pair keeps the distance of the first one. Each pair is a source and its offset.
+    EqualOffset {
+        reference: [SketchEntityId; 2],
+        pair: [SketchEntityId; 2],
+        /// The two offsets are on different sides of their sources.
+        opposite: bool,
+    },
     CornerSetback {
         points: [SketchEntityId; 3],
         parameter: u64,

@@ -15,12 +15,12 @@ use oblikovati_storage::DocumentFiles;
 use std::path::Path;
 
 /// A picture file with its size and the content that a document keeps.
-struct PictureFile {
+pub(crate) struct PictureFile {
     /// The complete path of the file.
-    reference: String,
+    pub(crate) reference: String,
     /// The width and the height in centimeters.
     size: [f64; 2],
-    bytes: String,
+    pub(crate) bytes: String,
     /// The color of the last pixel. It is the first color that the mask hides.
     key: [u8; 3],
 }
@@ -62,7 +62,10 @@ impl<F: DocumentFiles> Workspace<F> {
         self.read_sketch_picture(path).map(|file| file.size)
     }
 
-    fn read_sketch_picture(&mut self, path: &Path) -> Result<PictureFile, WorkspaceError> {
+    pub(crate) fn read_sketch_picture(
+        &mut self,
+        path: &Path,
+    ) -> Result<PictureFile, WorkspaceError> {
         let (canonical, bytes) = self.read_canonical(path)?;
         let picture = decode_picture(&bytes)
             .map_err(|cause| WorkspaceError::Invalid(format!("{}: {cause}", path.display())))?;

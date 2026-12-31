@@ -393,6 +393,28 @@ fn an_edit_of_a_trimmed_surface_keeps_its_trims() {
     }
 }
 
+/// This taper makes the far side 1.5 times as wide, thus each area grows by a quarter. A lost trim
+/// gives the area of the full surface.
+#[test]
+fn a_deform_of_a_trimmed_surface_keeps_its_trims() {
+    for (keep, expected) in [
+        (TrimKeepRegion::KeepInside, vec![26.25]),
+        (TrimKeepRegion::Divide, vec![18.75, 26.25]),
+    ] {
+        let (mut part, before) = part_with_a_trimmed_surface(keep);
+        let current = faces(&mut part).remove(EDITED).key;
+        let taper = json!({ "targetBodyKey": current, "mode": "taper", "magnitude": "0.5",
+                            "axis": [0.0, 1.0, 0.0] });
+        part.add("deform", taper);
+        assert_kept(&mut part, &before, &[EDITED], "deform");
+        let mut areas = edited_areas(&mut part, &before);
+        areas.sort_by(f64::total_cmp);
+        let is_near = |(area, expected): (&f64, &f64)| (area - expected).abs() < 1e-6;
+        let is_right = areas.len() == expected.len() && areas.iter().zip(&expected).all(is_near);
+        assert!(is_right, "areas {areas:?}, expected {expected:?}");
+    }
+}
+
 /// The align closes a gap of 5 mm along 6 cm, and the other edits bend the surface, thus an area can
 /// be a little larger. A lost trim adds 15 cm2.
 fn assert_areas(part: &mut Fixture, before: &[Face], expected: &[f64], label: &str) {
@@ -420,6 +442,21 @@ fn a_merged_extension_of_a_trimmed_surface_is_a_failure_and_the_trim_stays() {
         areas.len() == 1 && (areas[0] - 21.0).abs() < 1e-6,
         "{areas:?}"
     );
+}
+
+/// The trim removed the side at the greatest U. The align moved it, thus the visible edge did not
+/// come to the other surface and nobody got a message.
+#[test]
+fn an_align_of_a_side_that_the_trim_removed_is_a_failure() {
+    let (mut part, before) = part_with_a_trimmed_surface(TrimKeepRegion::KeepInside);
+    let current = faces(&mut part).remove(EDITED).key;
+    let args = json!({ "masterFaceKey": before[2].key, "slaveFaceKey": current,
+                       "masterEdgeKey": "uMin", "slaveEdgeKey": "uMax", "continuity": "g1" });
+    let made = part.try_add("alignSurface", args).unwrap().to_string();
+    assert!(made.contains("Untrim or use a natural boundary"), "{made}");
+    let areas = edited_areas(&mut part, &before);
+    assert_eq!(areas.len(), 1);
+    assert!((areas[0] - 21.0).abs() < 1e-6, "{areas:?}");
 }
 
 /// The two parts of an imported divided surface are one surface, also in a body with others.

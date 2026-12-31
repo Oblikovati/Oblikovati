@@ -33,6 +33,8 @@ const OBLIQUE_PIXELS: i16 = 12;
 const BESIDE_ELLIPSE: Place = [-1.5, 2.0];
 /// A curve is brighter than the background and the grid.
 const INK: u8 = 130;
+/// The largest difference of the channels of a gray color.
+const GRAY_SPREAD: u8 = 50;
 
 /// How the view shows a straight line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,6 +94,20 @@ pub(super) fn has(world: &BddWorld, tool: &str, count: usize) {
         "relations: expected {count} of {tool:?}, got {:?}",
         kinds(world)
     );
+}
+
+/// The sketch has exactly one relation of all the commands `tools`.
+///
+/// # Example
+/// `relation_flow::has_only_one_of(world, &["Concentric", "Collinear"])`
+pub(super) fn has_only_one_of(world: &BddWorld, tools: &[&str]) {
+    let count = || -> usize {
+        let kinds = kinds(world);
+        tools.iter().map(|tool| count_of(&kinds, tool)).sum()
+    };
+    let settled = wait_for(SETTLE_TIME, || (count() == 1).then_some(()));
+    let found = || kinds(world);
+    assert!(settled.is_some(), "expected 1 of {tools:?}: {:?}", found());
 }
 
 /// Start the command `tool`, click each of `targets`, and see one more relation. The command
@@ -363,6 +379,21 @@ pub(super) fn has_ink(world: &mut BddWorld, at: Place) -> bool {
         .any(|color| color.iter().any(|part| *part > INK))
 }
 
+/// True when the view shows a colored curve at `at`, in centimeters. The lines of the grid are gray.
+///
+/// # Example
+/// `relation_flow::has_colored_ink(world, [0.0, 0.0])`
+pub(super) fn has_colored_ink(world: &mut BddWorld, at: Place) -> bool {
+    colors_near(world, at).into_iter().any(is_colored)
+}
+
+/// The channels of a gray line and of the background are nearly equal.
+fn is_colored(color: [u8; 3]) -> bool {
+    let [low, high] = [color.iter().min(), color.iter().max()];
+    let spread = high.zip(low).map(|(high, low)| high - low);
+    spread.is_some_and(|spread| spread > GRAY_SPREAD)
+}
+
 fn colors_near(world: &mut BddWorld, at: Place) -> Vec<[u8; 3]> {
     let [x, y] = pick::pixel_at(world, at);
     colors_at(world, [x - 2, y - 2, 5, 5])
@@ -416,7 +447,13 @@ pub(super) fn ended_unchanged(world: &BddWorld, tool: &str, count: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::{Slope, count_of, is_mark, slope_of};
+    use super::{Slope, count_of, is_colored, is_mark, slope_of};
+
+    #[test]
+    fn a_gray_grid_line_is_not_a_colored_curve() {
+        assert!(!is_colored([150, 155, 170]));
+        assert!(is_colored([140, 130, 230]));
+    }
 
     #[test]
     fn a_slope_needs_a_clear_direction() {

@@ -99,7 +99,8 @@ impl Sketch2D {
     ) -> Result<SketchCopyReport, SketchCopyError> {
         self.copy_selected_entities(entities, SketchCopyOperation::Translate(vector), reserve)
     }
-    /// Mirror selected geometry across `axis_line` with fresh identities and shared points.
+    /// Mirror selected geometry across `axis_line` with fresh identities and shared points. The
+    /// mirror line itself gets no copy.
     /// Example: `sketch.mirror_entities(&[arc], axis_line, &mut reserve)?;`.
     pub fn mirror_entities(
         &mut self,
@@ -107,7 +108,13 @@ impl Sketch2D {
         axis_line: SketchEntityId,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchCopyReport, SketchCopyError> {
-        self.copy_selected_entities(entities, SketchCopyOperation::Mirror(axis_line), reserve)
+        // The copy of the mirror line would be on the mirror line, and nobody could see it.
+        let sources = entities.iter().copied().filter(|id| *id != axis_line);
+        let sources: Vec<SketchEntityId> = sources.collect();
+        if sources.is_empty() && !entities.is_empty() {
+            return Ok(SketchCopyReport::default());
+        }
+        self.copy_selected_entities(&sources, SketchCopyOperation::Mirror(axis_line), reserve)
     }
     /// Copy through one checked transform and identity path; example: `sketch.copy_selected_entities(&[arc], SketchCopyOperation::Mirror(line), &mut reserve)?;`.
     pub fn copy_selected_entities(

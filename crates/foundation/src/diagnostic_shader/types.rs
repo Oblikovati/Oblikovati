@@ -206,6 +206,9 @@ pub struct CurvatureColorConfig {
     pub use_bands: bool,
     pub min_radius_limit: Option<f64>,
     pub max_radius_limit: Option<f64>,
+    /// The curvatures with the first and the last color. Without it the color follows `color_scale`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value_range: Option<[f64; 2]>,
 }
 
 impl Default for CurvatureColorConfig {
@@ -215,6 +218,7 @@ impl Default for CurvatureColorConfig {
             use_bands: false,
             min_radius_limit: None,
             max_radius_limit: None,
+            value_range: None,
         }
     }
 }

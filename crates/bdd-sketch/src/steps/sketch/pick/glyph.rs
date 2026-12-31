@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Real pointer input on visible 2D sketch constraint glyphs (#4401).
 
-use super::{Side, Target, locate, screen_sketch};
+use super::{Side, Target, locate, look_beside_its_menu, screen_sketch};
 use crate::{a11y::A11yNode, steps::expect, wait::wait_for, world::BddWorld};
+use oblikovati_bdd_core::steps::sketch::pick::menu_room::{MenuRows, is_in_view};
 use std::time::Duration;
 
 const GLYPH_TIME: Duration = Duration::from_secs(2);
@@ -36,14 +37,33 @@ pub(in crate::steps::sketch) fn right_click_glyph(
         .expect("right-click constraint glyph");
 }
 
-/// The number of curves that the user cannot see after a right-click on the first glyph `label`.
+/// Right-click a glyph `label` in a view that shows a part of each curve beside the menu. A relation
+/// has a glyph at each of its curves, and the menu of a low one covers less.
 ///
 /// # Example
-/// `pick::hidden_by_menu_of_glyph(world, "Parallel constraint") == 0`
-pub(in crate::steps::sketch) fn hidden_by_menu_of_glyph(world: &BddWorld, label: &str) -> usize {
-    let at = find_glyph(world, label, None).map(f64::from);
+/// `pick::right_click_clearest_glyph(world, "Parallel constraint")`
+pub(in crate::steps::sketch) fn right_click_clearest_glyph(world: &mut BddWorld, label: &str) {
+    look_beside_its_menu(world, |world| {
+        let clearest = clearest_glyph(world, label);
+        clearest.map_or(usize::MAX, |(hidden, _)| hidden)
+    });
+    let clearest = wait_for(GLYPH_TIME, || clearest_glyph(world, label));
+    let clearest = clearest.unwrap_or_else(|| panic!("glyph {label:?}: expected in the view"));
+    save_pos(world, LAST_GLYPH, clearest.1);
+    let clicked = world.right_click_at(clearest.1);
+    clicked.expect("right-click the clearest glyph");
+}
+
+/// The glyph `label` in the view whose menu hides the fewest complete curves, after their number.
+fn clearest_glyph(world: &BddWorld, label: &str) -> Option<(usize, [i16; 2])> {
     let (shapes, view) = screen_sketch(world);
-    shapes.hidden_by_menu(view.window(), at).0
+    let menu = (view.window(), MenuRows::OfMark);
+    let nodes = world.query_widgets().ok()?.into_iter();
+    let same = nodes.filter(|node| node.role == "button" && node.name == label);
+    let places = same.filter_map(|node| node.center());
+    let seen = places.filter(|at| is_in_view(menu.0, at.map(f64::from)));
+    let hidden = |at: [i16; 2]| shapes.hidden_by_menu(menu, at.map(f64::from)).0;
+    seen.map(|at| (hidden(at), at)).min()
 }
 
 /// Right-click the visible glyph `label` that is nearest to `near`.

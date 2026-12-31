@@ -189,7 +189,7 @@ impl PathTextUi {
             .size([TEXT_SIZE[0], RESULT_HEIGHT])
             .build(|| {
                 ui.set_window_font_scale(sample_scale(&shown.controls));
-                result::formatted(ui, &self.draft.shown);
+                result::formatted(ui, &self.draft.shown, 1.0);
             });
         asked = answers(ui, self.draft.buffer.trim().is_empty()).or(asked);
         asked = self.fields.notice(ui).or(asked);

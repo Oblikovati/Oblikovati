@@ -191,6 +191,21 @@ fn a_triad_that_waits_for_a_click_does_not_take_the_click_of_the_next_tool() {
     assert_eq!(rt.sketch_picks("entities").len(), 1);
 }
 
+#[test]
+fn mirror_can_apply_only_while_its_last_pick_is_a_straight_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Mirror");
+    let circle = json!({"sketchIndex": 0, "kind": "circle",
+        "points": [[1.5, 3.0]], "radius": "5 mm"});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
+    let can_apply = |rt: &Runtime| rt.active_tool_panel_spec().unwrap().actions.can_apply;
+    click(&mut rt, [1.0, 0.0]);
+    click(&mut rt, [2.0, 3.0]);
+    assert!(!can_apply(&rt), "a circle is not a mirror line");
+    click(&mut rt, [1.0, 1.0]);
+    assert!(can_apply(&rt));
+}
+
 #[path = "transform_menu_tests.rs"]
 mod transform_menu_tests;
 #[path = "transform_question_tests.rs"]

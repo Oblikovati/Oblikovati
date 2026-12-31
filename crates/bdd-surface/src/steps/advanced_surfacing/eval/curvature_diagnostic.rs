@@ -2,12 +2,12 @@
 //! Curvature and diagnostic shading steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_camera_pose_valid, assert_viewport_display_mode,
+    assert_camera_pose_valid, assert_viewport_display_mode,
 };
 use crate::steps::advanced_surfacing::audit::drawn_panels::look_down_at;
 use crate::steps::advanced_surfacing::drawn_marks::assert_red_face;
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_normal_debug, tap_named_key,
+    ensure_part_doc, set_diagnostic_shading, set_normal_debug, tap_named_key,
 };
 use crate::steps::advanced_surfacing::surfaces_ext::orientation::add_facing;
 use crate::world::BddWorld;
@@ -43,47 +43,6 @@ fn when_evaluate_gaussian_curvature(world: &mut BddWorld) {
 fn then_reads_001_per_sq_mm_everywhere(world: &mut BddWorld) {
     assert_camera_pose_valid(world);
     assert_viewport_display_mode(world, None);
-}
-
-#[when("I enable zebra diagnostic shading on P1 and P2")]
-fn when_enable_zebra_on_p1_p2(world: &mut BddWorld) {
-    set_diagnostic_shading(world, "zebra");
-}
-
-#[then("stripes are displayed on both patches in the viewport")]
-fn then_stripes_displayed_on_both_patches(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
-}
-
-#[then("the stripes break across the shared edge, indicating a tangent discontinuity")]
-fn then_stripes_break_across_shared_edge(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
-}
-
-#[then("after aligning P2 to P1 at G2 the stripes pass the edge without a break or kink")]
-fn then_after_align_g2_stripes_pass_without_break_or_kink(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
-}
-
-#[given("diagnostic shading is set to a Gaussian curvature map with a chosen range")]
-fn given_gaussian_curvature_map_with_range(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    set_diagnostic_shading(world, "gaussianCurvature");
-}
-
-#[then("each surface point is coloured by its curvature value within that range")]
-fn then_each_point_coloured_by_curvature(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_bodies_finite(world, 1);
-}
-
-#[then("a legend maps colours to curvature values")]
-fn then_legend_maps_colours_to_curvature_values(world: &mut BddWorld) {
-    assert_viewport_display_mode(world, None);
-    assert_camera_pose_valid(world);
 }
 
 /// The second surface is not flipped. It shows that the colour comes from the orientation.
