@@ -10,6 +10,7 @@ mod line_pattern;
 mod preview;
 mod spatial;
 mod spatial_pick;
+mod spatial_spline_aids;
 mod spatial_style;
 mod spline_handles;
 mod spline_polygon;

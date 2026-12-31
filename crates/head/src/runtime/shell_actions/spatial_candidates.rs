@@ -13,7 +13,7 @@ pub(super) type Row = (SpatialItem, String);
 const AUX_CURVE_KEYS: [&str; 3] = [
     "occurrence:helix_axis:",
     "occurrence:spline_polygon:",
-    "occurrence:spline_handle:",
+    crate::runtime::selected_strokes::SPLINE_HANDLE_KEY,
 ];
 
 /// A view line, and the pick radius at its start with the growth per centimeter.

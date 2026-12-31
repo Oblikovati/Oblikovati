@@ -85,6 +85,27 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
+    /// Change the spline `entity_id` of the open 3D sketch as one undo step: it goes
+    /// through its points (`interpolates`), or has them as control vertices. Returns `Ok(false)`
+    /// when it is so already.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.convert_spatial_spline(1, false).is_err());
+    /// ```
+    pub fn convert_spatial_spline(
+        &mut self,
+        entity_id: u64,
+        interpolates: bool,
+    ) -> Result<bool, WorkspaceError> {
+        let id = SketchEntityId(entity_id);
+        self.run_spatial_line_edit("Convert Spline", entity_id, &|sketch, _| {
+            Ok(sketch.with_converted_spline(id, interpolates))
+        })
+    }
+
     /// The points and then the curves of the visible 2D sketches near the pick ray `line`, for a
     /// click while a 3D sketch is open. Each one has its panel reference and its name in a list.
     /// The pick radius is `aperture[0]` at the start of the ray, and it grows by `aperture[1]`

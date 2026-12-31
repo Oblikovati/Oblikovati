@@ -60,6 +60,9 @@ fn click_separated_handle_line(world: &mut BddWorld) {
 #[then("the handle is the only selected object and the rest of the spline remains unselected")]
 #[then("the handle remains selected and highlighted")]
 fn handle_is_sole_selection(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return then_assert_interp_sole_selection(world, "handle");
+    }
     handle_pick::is_only_selection(world, "spline handle");
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The browser rows of the curves on faces, and the commands of a linked curve: Break Link and
-//! Close Spline (#4430).
+//! The browser rows of the curves on faces, and the commands of the menu of a curve: Break Link,
+//! Close Spline, and the change of the kind of a spline (#4430).
 
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
 use oblikovati_foundation::SketchLocalEntityId;
@@ -9,6 +9,9 @@ use oblikovati_workspace::DocumentFiles;
 
 pub(super) const BREAK_LINK: &str = "Sketch3D.BreakLink";
 pub(super) const CLOSE_SPLINE: &str = "Sketch3D.CloseSpline";
+/// The rows of the menu of a spline that change its kind.
+pub(super) const TO_CV: &str = "Sketch3D.SplineConvertToCV";
+pub(super) const TO_INTERPOLATION: &str = "Sketch3D.SplineConvertToInterpolation";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The curves on faces of each 3D sketch of the active part.
@@ -47,9 +50,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.select_model_item(format!("entity:{}", id.0), [0; 2], ClickMode::Replace)
     }
 
-    /// Run Break Link or Close Spline on the selected curve; false for each other command.
+    /// Run a command of the curve menu on the selected curve; false for each other command.
     pub(super) fn try_linked_curve_command(&mut self, command: &str) -> Result<bool, String> {
-        if ![BREAK_LINK, CLOSE_SPLINE].contains(&command) {
+        if ![BREAK_LINK, CLOSE_SPLINE, TO_CV, TO_INTERPOLATION].contains(&command) {
             return Ok(false);
         }
         let mut items = self.selected_model_items().iter();
@@ -57,6 +60,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let curve = curve.ok_or("expected a selected curve of the 3D sketch")?;
         let changed = match command {
             BREAK_LINK => self.workspace.break_spatial_link(curve),
+            TO_CV => (self.workspace.convert_spatial_spline(curve, false)).map(|_| ()),
+            TO_INTERPOLATION => (self.workspace.convert_spatial_spline(curve, true)).map(|_| ()),
             _ => self.workspace.switch_spatial_ring(curve),
         };
         changed.map_err(|cause| cause.to_string())?;

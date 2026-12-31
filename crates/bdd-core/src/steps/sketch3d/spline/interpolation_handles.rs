@@ -2,7 +2,7 @@
 //! Interpolation spline handle and handle-constraint selection steps for `sketch3d/spline` (#4303).
 
 use crate::steps::expect;
-use crate::steps::sketch3d::arc::live::{click_viewport, count_kind, verify_frame};
+use crate::steps::sketch3d::arc::live::{click_viewport, count_kind};
 use crate::world::BddWorld;
 
 pub fn frame_handle_glyph(world: &mut BddWorld) {
@@ -21,6 +21,7 @@ pub fn aim_and_click_handle(world: &mut BddWorld) {
         [0.0, 0.0, 0.6],
         "spline-handle-click",
     );
+    crate::steps::sketch3d::pick_colour::note(world);
     click_viewport(world, 0, 0);
     expect::selected(world, 1);
 }
@@ -56,9 +57,18 @@ pub fn given_select_interp_first_entity(world: &mut BddWorld, entity: &str) {
     }
 }
 
+/// Only the object `expected` is selected: the glyph of a relation is pressed, and each other
+/// object is one selected item with a new color at the camera target.
+///
+/// # Example
+/// `then_assert_interp_sole_selection(world, "handle")`
 pub fn then_assert_interp_sole_selection(world: &mut BddWorld, expected: &str) {
-    verify_frame(
-        world,
-        &format!("spline-sole-{}", expected.replace(' ', "-")),
-    );
+    let is_relation = expected == "handle constraint";
+    crate::steps::sketch3d::marks::selection_is(world, &[is_relation]);
+    expect::selected(world, i64::from(!is_relation));
+    match expected {
+        "handle constraint" => {}
+        "endpoint" => crate::steps::sketch3d::pick_colour::only_point_is_highlighted(world),
+        _ => crate::steps::sketch3d::pick_colour::is_highlighted(world),
+    }
 }

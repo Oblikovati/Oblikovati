@@ -16,9 +16,17 @@ use oblikovati_api::{
     wire::{BodyInfo, Constraint3DInfo, Sketch3DArgs, Sketch3DEntityInfo},
 };
 pub(crate) use oblikovati_bdd_core::steps::sketch3d::constraint_ops::{
-    aim_and_click_3d_point, current_sketch3d, entities3d, ids_of_kind, set_camera_view,
-    tap_key_live,
+    current_sketch3d, entities3d, ids_of_kind, set_camera_view, tap_key_live,
 };
+
+/// Aim the camera at `target` and click it. The first click of a scenario keeps the geometry.
+///
+/// # Example
+/// `constraint_ops::aim_and_click_3d_point(world, [4.0, 0.0, 0.0])`
+pub(crate) fn aim_and_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
+    super::geometry_trace::note_first(world);
+    oblikovati_bdd_core::steps::sketch3d::constraint_ops::aim_and_click_3d_point(world, target);
+}
 
 pub(super) fn active_sketch3d(world: &mut BddWorld) -> i64 {
     ensure_active_sketch3d(world, None)
@@ -240,6 +248,7 @@ fn ensure_panel_button_visible(world: &mut BddWorld, panel: &str, button: &str) 
 }
 
 pub(super) fn aim_and_right_click_3d_point(world: &mut BddWorld, target: [f64; 3]) {
+    super::geometry_trace::note_first(world);
     let eye = [target[0], target[1], target[2] + 15.0];
     set_camera_view(world, eye, target, "aim-3d-target");
     super::pick_colour::note(world);
@@ -249,7 +258,6 @@ pub(super) fn aim_and_right_click_3d_point(world: &mut BddWorld, target: [f64; 3
 /// Aim the camera at the `nth` live entity of `kind` and click it; fails when the sketch
 /// has no such entity instead of clicking an arbitrary spot.
 pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
-    super::geometry_trace::note_first(world);
     let target = nth_entity_click_target(world, kind, nth);
     aim_and_click_3d_point(world, target);
 }

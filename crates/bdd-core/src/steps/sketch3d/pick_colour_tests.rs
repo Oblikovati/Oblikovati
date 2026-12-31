@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{new_color, parse, target_colors};
+use super::{CURVE, REACH, has_color, new_color, parse, target_colors};
 use crate::steps::drawing::frame_probe::RgbaImage;
 
 const LINE: [i32; 3] = [150, 140, 255];
@@ -37,4 +37,13 @@ fn a_small_difference_is_not_a_new_color() {
     let before = target_colors(&picture(&[LINE]));
     let now = target_colors(&picture(&[[140, 150, 240]]));
     assert_eq!(new_color(&before, &now), None);
+}
+
+#[test]
+fn a_color_counts_only_at_its_distances_from_the_middle() {
+    let near = picture(&[HIGHLIGHT]);
+    assert!(has_color(&near, 0..=REACH, HIGHLIGHT) && !has_color(&near, 0..=REACH, LINE));
+    assert!(!has_color(&near, CURVE, HIGHLIGHT));
+    let long = picture(&[HIGHLIGHT; 20]);
+    assert!(has_color(&long, 10..=19, HIGHLIGHT));
 }

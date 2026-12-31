@@ -16,7 +16,7 @@ use oblikovati_workspace::DocumentFiles;
 const MARK_RADIUS_PIXELS: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum PickedItem {
+pub(super) enum PickedItem {
     Entity(u64),
     /// A dimension or a relation.
     Constraint(u64),
@@ -267,7 +267,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let taken = PickedItem::Entity(self.last_move_pick()?);
             pick.items.iter().position(|(item, _)| *item == taken)?
         } else if self.active_sketch_tool().is_some() {
-            self.tool_candidate(pick)?
+            let first = || self.chamfered_candidate(&pick.items);
+            self.tool_candidate(pick).or_else(first)?
         } else {
             let free = self.marks_take_the_mouse();
             self.selected_candidate(pick).filter(|_| free)?
@@ -337,8 +338,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn choose_candidate(&mut self, index: usize) -> Result<(), String> {
         let item = self.candidate_at(index)?;
-        if self.spline_insert_is_active() {
-            // The point is in the sketch already, thus the list only tells what is there.
+        if self.spline_insert_is_active() || self.chamfer_is_complete() {
+            // The click has its result already, thus the list only tells what is there.
             self.set_pick_list_open(false);
             return Ok(());
         }

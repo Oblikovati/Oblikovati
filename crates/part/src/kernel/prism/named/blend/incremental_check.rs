@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Incremental geometric validation and per-face analytic volume caching for Booleans (#4217).
-use super::face_volume::FaceVolumeReference;
+use super::{body_closure, face_volume::FaceVolumeReference};
 use crate::kernel::ReleaseProbeProperties;
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
@@ -166,23 +166,22 @@ fn read_vertex_tol(shape: &Shape) -> f64 {
 
 /// Validate a Boolean result solid incrementally against a pre-Boolean target snapshot.
 ///
-/// Runs full topological validation on `result` (solid/shell closedness and orientation,
-/// all face/wire/edge/vertex topology) and full exact geometric validation (`geom_controls = true`,
-/// `is_exact = true`) on every face in `result` that is new, modified, or incident to a
-/// new/tolerance-modified edge or vertex.
+/// Examines the closedness and orientation of each solid and shell in `result`, and runs the full
+/// topological and exact geometric validation (`geom_controls = true`, `is_exact = true`) on
+/// every face in `result` that is new, modified, or incident to a new/tolerance-modified edge or
+/// vertex. The other faces are those of the target. When no Boolean made the target
+/// (`is_target_checked` is false, for example an imported body), it examines these faces also.
 pub(crate) fn validate_boolean_geometry(
     target: &TargetTopologySnapshot,
     result: &Shape,
+    is_target_checked: bool,
     context: &str,
 ) -> Result<(), String> {
     let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
-    let topo_valid = BRepCheckAnalyzer::new(result, false, parallel, false)
-        .and_then(|checker| checker.is_valid())
-        .map_err(|cause| format!("{context}: expected topological validity: {cause}"))?;
-    if !topo_valid {
-        return Err(format!(
-            "{context}: expected a topologically valid B-rep solid"
-        ));
+    if is_target_checked {
+        body_closure::require_closed_solids(result, context)?;
+    } else {
+        body_closure::require_valid_topology(result, context)?;
     }
     let (changed, changed_count) = collect_changed_faces(result, target, context)?;
     if changed_count > 0 {
