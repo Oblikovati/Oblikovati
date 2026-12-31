@@ -150,6 +150,31 @@ fn sketch_tools_work_on_the_sketch_that_the_user_opened() {
     assert_eq!(commands.authoring, GuiAuthoringContext::Sketch);
 }
 
+/// The user goes from the panel of a feature to its sketch and back (feature-properties:156).
+#[test]
+fn the_source_breadcrumb_goes_to_the_sketch_and_back() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let sketch = sketch_with_rectangle(&mut rt, 10.0);
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
+    let args = json!({"sketchIndex": sketch, "profileIndex": 0, "distance": "5 mm"});
+    let request = json!({"kind": "extrude", "args": args});
+    let boss = call_wire(&mut rt, METHOD_FEATURES_ADD, request)["id"].as_u64();
+    let boss = DatumFeatureId(boss.unwrap());
+    // The feature rows come with the accepted scene, as in a frame of the window.
+    rt.show_accepted_scene().unwrap();
+    let _ = browser(&mut rt);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(boss));
+    let steps = rt.shell.property_panel().source().expect("steps").clone();
+    assert_eq!(steps.feature.0, boss);
+    rt.handle_property_panel_event(&PropertyPanelEvent::EditSource(steps.sketch.0));
+    assert_eq!(rt.active_sketch_index(), Some(sketch));
+    assert!(!rt.shell.property_panel().is_open());
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(boss));
+    assert_eq!(rt.shell.property_panel().source(), Some(&steps));
+}
+
 #[test]
 fn an_action_on_a_document_in_the_background_is_refused() {
     let _guard = lock_gui_runtime();

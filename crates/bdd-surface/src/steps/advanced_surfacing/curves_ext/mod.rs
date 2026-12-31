@@ -18,7 +18,7 @@ mod curve_results;
 mod curve_trims;
 pub(crate) mod derived_curves;
 mod detach_pieces;
-mod drawn_on_surface;
+pub(crate) mod drawn_on_surface;
 mod keypoint_break_join;
 pub(super) mod keypoint_ellipse;
 mod keypoints;

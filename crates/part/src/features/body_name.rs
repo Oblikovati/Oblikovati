@@ -156,3 +156,7 @@ pub(super) fn store(
     doc.set_body_name(row.key, name);
     Ok(true)
 }
+
+#[cfg(test)]
+#[path = "body_name_tests.rs"]
+mod tests;

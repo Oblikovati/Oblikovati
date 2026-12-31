@@ -20,6 +20,8 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/detached_drawing.rs", "##detached-drawing"),
     // Cards and notices at a fixed place of the view, without a title bar (#4389, #4411).
     ("declarative/viewport_legends.rs", "<dynamic>"),
+    // The bar with the feature and its source sketch (feature-properties:156, #4405).
+    ("declarative/source_breadcrumb.rs", "BAR"),
     ("declarative/addin_panels/mini_toolbar.rs", "<dynamic>"),
     ("declarative/addin_panels/notices.rs", "name"),
     // An add-in pane is a fixed tab of the browser column; the add-in closes it, not the user.

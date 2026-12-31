@@ -6,9 +6,8 @@ mod arg_edit;
 mod arg_schema;
 mod bend_part;
 mod body_name;
-#[cfg(test)]
-mod body_name_tests;
 mod body_rows;
+mod broken_history;
 mod chamfer;
 mod circular_pattern;
 mod coil;

@@ -58,6 +58,20 @@ pub(crate) fn fill_tool(world: &mut BddWorld, tool: &str, values: &[(&str, &str)
     click_ui_widget(world, "OK");
 }
 
+/// Click the check box `option` if it has the other state.
+///
+/// # Example
+/// `set_checked(world, "Hulls", true);`
+pub(crate) fn set_checked(world: &mut BddWorld, option: &str, is_on: bool) {
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let found = nodes.iter().find(|node| node.name == option);
+    let found = found.unwrap_or_else(|| panic!("expected the check box {option:?}"));
+    if found.checked != is_on {
+        click_ui_widget(world, option);
+    }
+    expect::widget_checked(world, &[option], is_on);
+}
+
 /// Open `tool`, choose `option` in its list `field`, and accept it.
 ///
 /// # Example

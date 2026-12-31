@@ -66,6 +66,20 @@ fn freeform_ribbon_mode_toggles_and_unimplemented_refusal() {
 }
 
 #[test]
+fn an_edit_of_a_form_opens_the_freeform_environment_again() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let form = add_freeform_box(&mut rt);
+    let authoring = |rt: &DesktopRuntime<_>| rt.build_frame_commands().authoring;
+    assert_eq!(authoring(&rt), GuiAuthoringContext::Part);
+    rt.open_feature_edit(oblikovati_foundation::FeatureId::new(form).unwrap())
+        .unwrap();
+    assert_eq!(authoring(&rt), GuiAuthoringContext::Freeform);
+    assert!(rt.shell().property_panel().is_open());
+}
+
+#[test]
 fn freeform_flatten_and_thicken_dynamic_selectors_and_validation() {
     let _guard = lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();

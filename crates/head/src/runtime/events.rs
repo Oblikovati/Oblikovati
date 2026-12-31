@@ -262,23 +262,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn handle_property_panel_event(&mut self, event: &PropertyPanelEvent) {
+        use PropertyPanelEvent as E;
         match event {
-            PropertyPanelEvent::FieldChanged { field_id, value } => {
+            E::FieldChanged { field_id, value } => {
                 self.apply_panel_field_change(field_id, value.clone());
             }
-            PropertyPanelEvent::SelectorActivated { field_id, .. } => {
-                self.activate_panel_selector(field_id);
-            }
-            PropertyPanelEvent::Ok => self.commit_panel_tool(false),
-            PropertyPanelEvent::Confirm => self.confirm_panel_tool(),
-            PropertyPanelEvent::Apply => self.commit_panel_tool(true),
-            PropertyPanelEvent::Cancel => self.escape_active_interaction(),
-            PropertyPanelEvent::OpenParameters { field_id } => self.show_parameters_for(field_id),
-            PropertyPanelEvent::QuantityTool { field_id, tool } => {
-                self.start_quantity_tool(field_id, *tool);
-            }
-            PropertyPanelEvent::Preset(action) => self.apply_preset_action(action),
-            PropertyPanelEvent::SelectorStyle { .. } => {}
+            E::SelectorActivated { field_id, .. } => self.activate_panel_selector(field_id),
+            E::Ok => self.commit_panel_tool(false),
+            E::Confirm => self.confirm_panel_tool(),
+            E::Apply => self.commit_panel_tool(true),
+            E::Cancel => self.escape_active_interaction(),
+            E::OpenParameters { field_id } => self.show_parameters_for(field_id),
+            E::QuantityTool { field_id, tool } => self.start_quantity_tool(field_id, *tool),
+            E::EditSource(sketch) => self.edit_source_sketch(*sketch),
+            E::Preset(action) => self.apply_preset_action(action),
+            E::SelectorStyle { .. } => {}
         }
     }
 

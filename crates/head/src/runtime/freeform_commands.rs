@@ -44,6 +44,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             "Freeform.ToggleTranslucent" => {
                 self.frame.freeform_display.translucent = !self.frame.freeform_display.translucent;
+                self.show_form_display();
             }
             "Freeform.SelectThrough" => {
                 self.frame.freeform_display.select_through =
@@ -60,6 +61,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.in_freeform = false;
         self.frame.pending_freeform_refs.clear();
         self.status_message = "Finished Freeform".into();
+        self.show_form_display();
+    }
+
+    fn show_form_display(&mut self) {
+        if let Err(cause) = self.show_accepted_scene() {
+            self.status_message = cause;
+        }
+    }
+
+    /// Toggle Translucent changes the faces only in the Freeform environment.
+    pub(super) fn shows_translucent_form(&self) -> bool {
+        self.frame.in_freeform && self.frame.freeform_display.translucent
     }
 
     pub(super) fn is_head_owned_contextual_panel(&self) -> bool {
@@ -74,8 +87,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.badge_panel_is_open()
             || self.locator_panel_is_open()
             || self.cleanup_panel_is_open()
+            || self.clean_up_panel_is_open()
             || self.section_panel_is_open()
             || self.object_look_panel_is_open()
+            || self.xray_panel_is_open()
+            || self.display_control_is_open()
             || self.view_form_is_open()
     }
 
@@ -89,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_badge_panel(keep_open)
             || self.commit_locator_panel(keep_open)
             || self.commit_cleanup_panel(keep_open)
+            || self.commit_clean_up_panel()
             || self.commit_section_panel()
             || self.commit_object_look_panel(keep_open)
             || self.commit_view_form(keep_open)
@@ -96,7 +113,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return true;
         }
-        self.commit_freeform_panel(keep_open)
+        self.commit_display_panel(keep_open) || self.commit_freeform_panel(keep_open)
     }
 
     fn commit_freeform_panel(&mut self, keep_open: bool) -> bool {

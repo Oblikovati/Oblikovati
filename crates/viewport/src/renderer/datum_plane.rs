@@ -38,7 +38,9 @@ impl RenderView {
         if self.datums.axes_source == axes {
             return Ok(false);
         }
-        let structures = build_axes(&self.viewer, axes)?;
+        let over_faces = axes.iter().any(|axis| axis.over_faces);
+        let layer = over_faces.then(|| self.layers_over_faces()).transpose()?;
+        let structures = build_axes(&self.viewer, axes, layer)?;
         for structure in &structures {
             structure.0.display();
         }
@@ -77,25 +79,39 @@ fn build_planes(
 fn build_axes(
     viewer: &V3dViewer,
     axes: &[ViewportDatumAxis],
+    over_faces: Option<[Graphic3dZLayerId; 2]>,
 ) -> Result<Vec<SketchStructure>, String> {
     for axis in axes {
         axis.validate()?;
     }
     // The outline of a curved edge has hundreds of segments; one structure for each is slow.
     let runs = axes.chunk_by(|a, b| {
-        (a.selected, a.width.to_bits(), &a.color) == (b.selected, b.width.to_bits(), &b.color)
+        let style = |it: &ViewportDatumAxis| (it.selected, it.over_faces, it.width.to_bits());
+        style(a) == style(b) && a.color == b.color
     });
-    runs.map(|run| axis_lines(viewer, run)).collect()
+    let layer = |axis: &ViewportDatumAxis| {
+        let [dashed, solid] = over_faces.filter(|_| axis.over_faces)?;
+        Some(if axis.selected { solid } else { dashed })
+    };
+    let built = runs.map(|run| axis_lines(viewer, run, layer(&run[0])));
+    built.collect()
 }
 
 /// Draw segments that have the style of the first one; `chunk_by` never gives an empty run.
-fn axis_lines(viewer: &V3dViewer, run: &[ViewportDatumAxis]) -> Result<SketchStructure, String> {
+fn axis_lines(
+    viewer: &V3dViewer,
+    run: &[ViewportDatumAxis],
+    layer: Option<Graphic3dZLayerId>,
+) -> Result<SketchStructure, String> {
     let axis = &run[0];
     let (structure, group) = new_group(viewer)?;
-    let line_type = if axis.selected {
-        AspectTypeOfLine::Solid
-    } else {
-        AspectTypeOfLine::Dotdash
+    if let Some(layer) = layer {
+        structure.0.set_z_layer(layer);
+    }
+    let line_type = match (axis.selected, axis.over_faces) {
+        (true, _) => AspectTypeOfLine::Solid,
+        (_, true) => AspectTypeOfLine::Dash,
+        _ => AspectTypeOfLine::Dotdash,
     };
     group.set_group_primitives_aspect(&axis_line_style(axis, line_type)?.cast());
     group.add_primitive_array(&axis_vertices(run)?.cast(), true);

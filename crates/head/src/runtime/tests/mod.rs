@@ -45,6 +45,7 @@ mod dimension_pick_tests;
 mod dimension_placement_tests;
 mod dimension_properties_tests;
 mod dimension_visibility_tests;
+mod display_control_tests;
 mod document_loading_tests;
 mod document_projection_tests;
 mod document_settings_tests;

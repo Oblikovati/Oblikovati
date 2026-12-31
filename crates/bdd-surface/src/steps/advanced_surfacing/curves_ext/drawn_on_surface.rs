@@ -54,12 +54,24 @@ fn click_places(world: &mut BddWorld, places: &[Point3]) {
     }
 }
 
-/// Draw a curve through `INSIDE` with the panel; each of `toggles` is on.
-fn draw_inside(world: &mut BddWorld, toggles: &[&str]) -> String {
+/// Add a flat patch, start the tool, and click `places` on the patch.
+fn begin_on_flat_patch(world: &mut BddWorld, places: &[Point3]) {
     add_flat_patch(world, PATCH, [0.0, 10.0], [0.0, 10.0]);
     begin(world, TOOL);
     pick_face_near(world, "Surface", [5.0, 5.0, 0.0]);
-    click_places(world, &INSIDE);
+    click_places(world, places);
+}
+
+/// Draw a curve through `places` on a flat patch, and return its name.
+pub(crate) fn draw_on_flat_patch(world: &mut BddWorld, places: &[Point3]) -> String {
+    begin_on_flat_patch(world, places);
+    accept(world);
+    made(world)
+}
+
+/// Draw a curve through `INSIDE` with the panel; each of `toggles` is on.
+fn draw_inside(world: &mut BddWorld, toggles: &[&str]) -> String {
+    begin_on_flat_patch(world, &INSIDE);
     for toggle in toggles {
         click_ui_widget(world, toggle);
     }

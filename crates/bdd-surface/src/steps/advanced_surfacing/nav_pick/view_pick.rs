@@ -154,6 +154,19 @@ pub(crate) fn assert_picked(world: &mut BddWorld, names: &[&str]) {
     }
 }
 
+/// As [`assert_picked`], with a view of each feature in turn, because the view is too small for all.
+///
+/// # Example
+/// `assert_picked_in_turn(world, &["Panel1", "Panel2", "Panel3"]);`
+pub(crate) fn assert_picked_in_turn(world: &mut BddWorld, names: &[&str]) {
+    assert_reported(world, names);
+    for name in names {
+        let border = edge_samples(world, name, 0, 5)[1];
+        look_down_at(world, border);
+        assert_drawn_picked(world, border, true);
+    }
+}
+
 /// The picked items belong to each of the features `names` and to no other.
 ///
 /// # Example

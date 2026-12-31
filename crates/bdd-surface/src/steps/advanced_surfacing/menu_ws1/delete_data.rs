@@ -19,7 +19,7 @@ use crate::steps::advanced_surfacing::{
     surfaces_ext::surface_results::{
         assert_follows_boundary, create_surface_from_boundaries, lift_first_side,
     },
-    tool_windows::{assert_channels, enter, fill_tool, open_tool},
+    tool_windows::{assert_channels, enter, fill_tool, open_tool, set_checked},
 };
 use crate::steps::{expect, shell::live_controls::eventually};
 use crate::world::BddWorld;
@@ -306,17 +306,6 @@ fn when_delete_projection_keep_connected_shader(world: &mut BddWorld) {
         set_checked(world, option, is_on);
     }
     click_ui_widget(world, "OK");
-}
-
-/// Click the check box `option` if it has the other state.
-fn set_checked(world: &mut BddWorld, option: &str, is_on: bool) {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let found = nodes.iter().find(|node| node.name == option);
-    let found = found.unwrap_or_else(|| panic!("expected the check box {option:?}"));
-    if found.checked != is_on {
-        click_ui_widget(world, option);
-    }
-    expect::widget_checked(world, &[option], is_on);
 }
 
 #[then("the projection is removed and the shader is kept")]

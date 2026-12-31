@@ -17,6 +17,7 @@ mod preset_row;
 mod recent_values;
 mod refusal;
 mod renderer;
+mod source_row;
 mod table;
 mod triggers;
 mod values;
@@ -64,6 +65,8 @@ pub enum PropertyPanelEvent {
     },
     Apply,
     Ok,
+    /// Edit the source sketch of the feature in place of the feature.
+    EditSource(oblikovati_foundation::DocumentSketchId),
     /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
     /// thus the host decides if it is OK.
     Confirm,
@@ -118,6 +121,7 @@ pub struct GenericPropertyPanel {
     last_field: Option<String>,
     warning: left_field::ValueWarning,
     pick_names: pick_names::PickNames,
+    source: Option<super::source_breadcrumb::GuiSourceBreadcrumb>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -153,7 +157,7 @@ impl GenericPropertyPanel {
         layout_norm::normalize_spec(&mut spec);
         self.active_selector = pages::first_selector_id(&spec);
         self.presets = preset_row::PresetControls::default();
-        self.preview = None;
+        (self.preview, self.source) = (None, None);
         self.table_cell_active = false;
         self.spec = Some(spec);
         self.open.set_open(true);
@@ -237,7 +241,7 @@ impl GenericPropertyPanel {
     /// assert!(!panel.is_open());
     /// ```
     pub fn close(&mut self) {
-        self.spec = None;
+        (self.spec, self.source) = (None, None);
         self.bounds = None;
         self.active_selector = None;
         self.last_field = None;
@@ -444,6 +448,7 @@ impl GenericPropertyPanel {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
+        self.draw_source(ui, events);
         let Some(spec) = self.spec.as_mut() else {
             return;
         };
