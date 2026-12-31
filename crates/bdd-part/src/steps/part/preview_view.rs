@@ -22,6 +22,8 @@ use std::{path::Path, time::Duration};
 const PREVIEW_TIME: Duration = Duration::from_secs(10);
 /// The lines of the axis triad and the letters are thinner than this run of pixels.
 const FACE_RUN: usize = 8;
+/// An edge or an axis along a row is a long run, but it is not higher than this (#4405).
+const LINE_HEIGHT: usize = 4;
 /// A mark of the window can have a few pixels with the color of a preview, but no changed face.
 pub(super) const FACE_PIXELS: usize = 300;
 /// A smaller difference of a color channel is no change of the view.
@@ -253,10 +255,11 @@ fn read_picture(path: &Path) -> (usize, Vec<[u8; 3]>) {
 
 fn changed_area(width: usize, pixels: &[[u8; 3]]) -> PreviewArea {
     let mut area = PreviewArea::default();
-    for (y, row) in pixels.chunks_exact(width).enumerate() {
+    let faces = without_flat_lines(width, pixels);
+    for (y, row) in faces.chunks_exact(width).enumerate() {
         let mut start = 0;
         for x in 0..=width {
-            if row.get(x).is_some_and(|pixel| is_changed_face(*pixel)) {
+            if row.get(x).is_some_and(|face| *face) {
                 continue;
             }
             if x - start >= FACE_RUN {
@@ -266,6 +269,26 @@ fn changed_area(width: usize, pixels: &[[u8; 3]]) -> PreviewArea {
         }
     }
     area
+}
+
+/// The pixels with the color of a changed face, without the lines along a row. The edge of a selected
+/// sketch has the green of a preview, and it was a preview that did not go away (#4405).
+fn without_flat_lines(width: usize, pixels: &[[u8; 3]]) -> Vec<bool> {
+    let mut faces: Vec<bool> = pixels.iter().map(|pixel| is_changed_face(*pixel)).collect();
+    let height = faces.len() / width;
+    for x in 0..width {
+        let mut start = 0;
+        for y in 0..=height {
+            if y < height && faces[y * width + x] {
+                continue;
+            }
+            if y - start <= LINE_HEIGHT {
+                (start..y).for_each(|row| faces[row * width + x] = false);
+            }
+            start = y + 1;
+        }
+    }
+    faces
 }
 
 /// The light makes a face darker, but it does not change the relation of the colors. A cut has as
