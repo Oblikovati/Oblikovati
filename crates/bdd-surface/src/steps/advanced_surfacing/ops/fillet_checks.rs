@@ -2,8 +2,11 @@
 //! Reads the cross-section of a fillet between two flat sets that are square to each other (#4405).
 
 use crate::{
-    steps::advanced_surfacing::geometry_probe::{
-        Point3, SAME_POINT_CM, dot, edge_samples, eval_edge, feature_body,
+    steps::advanced_surfacing::{
+        audit::collections::body_box,
+        geometry_probe::{
+            Point3, SAME_POINT_CM, distance, dot, edge_samples, eval_edge, feature_body,
+        },
     },
     world::BddWorld,
 };
@@ -172,6 +175,43 @@ pub(super) fn assert_trimmed_to_contacts(
         assert!(
             (nearest - radius).abs() <= CONTACT_CM,
             "{name}: the face on {set:?} starts {nearest} cm from the other set, expected {radius}"
+        );
+    }
+}
+
+/// The body of the fillet `name` has two edges on each contact line: the side of its own surface,
+/// and the curve that the user can trim the set with.
+///
+/// # Example
+/// `assert_contact_curves(world, "SurfaceFillet1", MADE_SETS, 0.8);`
+pub(super) fn assert_contact_curves(world: &BddWorld, name: &str, sets: FilletSets, radius: f64) {
+    let count = feature_body(world, name).edge_keys.map_or(0, |k| k.len());
+    let edges: Vec<_> = (0..count)
+        .map(|i| edge_samples(world, name, i, 5))
+        .collect();
+    for (set, other) in [(sets.first, sets.second), (sets.second, sets.first)] {
+        let is_contact = |p: &Point3| {
+            gap_to(set, *p) <= SAME_POINT_CM && (gap_to(other, *p) - radius).abs() <= CONTACT_CM
+        };
+        let found = edges.iter().filter(|edge| edge.iter().all(is_contact));
+        let found = found.count();
+        assert_eq!(found, 2, "{name}: edges on the contact line of {set:?}");
+    }
+}
+
+/// Each set is still one complete square surface.
+///
+/// # Example
+/// `assert_sets_untrimmed(world);`
+pub(super) fn assert_sets_untrimmed(world: &BddWorld) {
+    let squares = [("SetA", [10.0, 10.0, 0.0]), ("SetB", [10.0, 0.0, 10.0])];
+    for (name, far) in squares {
+        let body = feature_body(world, name);
+        assert_eq!((body.faces, body.edges), (1, 4), "faces, edges of {name}");
+        let [low, high] = body_box(world, name);
+        assert!(
+            distance(low, [0.0; 3]) <= CONTACT_CM && distance(high, far) <= CONTACT_CM,
+            "{name}: expected the box to {far:?} cm, got {low:?}..{high:?}"
         );
     }
 }

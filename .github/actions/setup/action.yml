@@ -84,6 +84,11 @@ runs:
         if [ -f "$MVK_PREFIX/etc/vulkan/icd.d/MoltenVK_icd.json" ]; then
           printf 'VK_DRIVER_FILES=%s/etc/vulkan/icd.d/MoltenVK_icd.json\n' "$MVK_PREFIX" >> "$GITHUB_ENV"
         fi
+        if [ "$RUNNER_ARCH" = X64 ]; then
+          # The virtual GPU of the Intel runner aborts in newArgumentEncoderWithArguments, which
+          # MoltenVK calls in vkCreateInstance to measure Metal argument buffers (#4430).
+          printf '%s\n' 'MVK_CONFIG_USE_METAL_ARGUMENT_BUFFERS=0' >> "$GITHUB_ENV"
+        fi
     - if: runner.os == 'Windows'
       shell: pwsh
       run: |

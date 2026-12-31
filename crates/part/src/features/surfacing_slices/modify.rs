@@ -45,7 +45,7 @@ pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
 
 pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Surface.Trim",
-    label: "Surface Trim",
+    label: "Trim Surface",
     tab: "Surface",
     category: "Modify",
     alias: "STRM",
