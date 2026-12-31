@@ -9,6 +9,7 @@ use super::super::{
     },
     trim_extend::{CurveOnSurface2D, TrimKeepRegion, trim_surface_with_uv_loop},
 };
+use super::contact_build::divides_both;
 use super::edge_eval::{SurfaceEdgeSide, extract_edge_curve};
 use super::fillet_solver::FilletStation;
 use super::surface_fillet::{FilletTrimType, SurfaceFilletSpec};
@@ -40,7 +41,10 @@ pub(crate) fn assemble_fillet_result(
     fillet: NurbsSurfacePatch,
     stations: &[FilletStation],
 ) -> Result<SurfaceFilletResult, String> {
-    if spec.trim_type == FilletTrimType::None {
+    // A fillet that ends inside a surface cannot divide it; the report of the result tells it.
+    let is_open = spec.contact.is_some() && !divides_both(spec, stations);
+    let stays_open = is_open && spec.trim_type == FilletTrimType::Automatic;
+    if stays_open || spec.trim_type == FilletTrimType::None {
         return Ok(untrimmed_fillet_result(fillet, None, None));
     }
     let uvs_a: Vec<_> = stations.iter().map(|s| [s.ua, s.va]).collect();

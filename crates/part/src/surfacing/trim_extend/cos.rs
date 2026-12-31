@@ -172,7 +172,7 @@ impl CurveProjection<'_> {
 
 /// A curve is continuous, thus the foot of the sample beside `q` leads to the foot of `q`. The scan
 /// of the full patch runs only without such a seed, or when the seed does not lead to a foot.
-pub(super) fn closest_point_on_patch(
+pub(crate) fn closest_point_on_patch(
     patch: &NurbsSurfacePatch,
     q: [f64; 3],
     seed: Option<[f64; 2]>,

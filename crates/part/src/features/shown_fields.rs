@@ -15,7 +15,7 @@ use super::{
     surfacing_slices::{
         achieved, attach, curve_edit, curve_fillet, curve_kept, curve_panels, detach, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize, project_curve,
-        shape_panels,
+        shape_panels, symmetric_fillet,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -115,6 +115,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_kept::is_shown(field),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
         fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
+        symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
         "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::is_shown(field, shown.0),
         _ => true,
     }
@@ -307,6 +308,7 @@ pub(crate) fn disabled_fields(
         planarize::COMMAND => planarize::disabled(values),
         project_curve::COMMAND => project_curve::disabled(values),
         curve_fillet::COMMAND => curve_fillet::disabled(values),
+        symmetric_fillet::COMMAND => symmetric_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
