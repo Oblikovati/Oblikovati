@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_views_min, live_bodies,
-};
+use crate::steps::advanced_surfacing::assertions::{assert_views_min, live_bodies};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
+    click_ui, ensure_cv_curve, ensure_part_doc,
 };
-use crate::steps::advanced_surfacing::tool_windows::fill_tool;
+use crate::steps::advanced_surfacing::{
+    audit::{collections::add_flat_patch, notes::start_not_made},
+    shared::start_named_tool,
+    tool_windows::fill_tool,
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -45,8 +47,8 @@ fn then_print_destination_file(world: &mut BddWorld) {
 }
 
 #[given("the external animation application is installed and two surfaces are picked")]
-fn given_anim_app_and_two_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+fn given_anim_app_and_two_picked(_world: &mut BddWorld) {
+    start_not_made("the external animation application; no bridge to it exists");
 }
 
 #[given("no animation application bridge is configured")]
@@ -56,17 +58,17 @@ fn given_no_anim_bridge(world: &mut BddWorld) {
 
 #[when("I send the selection")]
 fn when_send_selection(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, "Send to Animation Application");
 }
 
 #[when("I send to the animation application")]
 fn when_send_to_anim_app(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    start_named_tool(world, "Send to Animation Application");
 }
 
 #[then("the two surfaces appear in the external application with their layers and shaders")]
 fn then_two_surfaces_in_anim_app(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    expect::text_shown(world, &["2 surfaces sent"]);
 }
 
 #[then("I am told the bridge target is not configured")]
@@ -81,8 +83,8 @@ fn given_viz_app_installed(world: &mut BddWorld) {
 
 #[given("the scene has two variant sets")]
 fn given_two_variant_sets(world: &mut BddWorld) {
-    ensure_surface_patch(world, "VariantPatchA");
-    ensure_surface_patch(world, "VariantPatchB");
+    add_flat_patch(world, "VariantPatchA", [0.0, 10.0], [0.0, 10.0]);
+    add_flat_patch(world, "VariantPatchB", [15.0, 25.0], [0.0, 10.0]);
     let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
     let client = world.client().expect("wire client");
     for (idx, name) in ["VariantSetA", "VariantSetB"].into_iter().enumerate() {

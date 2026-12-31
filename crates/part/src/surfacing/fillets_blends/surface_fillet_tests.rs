@@ -44,6 +44,23 @@ fn base_fillet_spec(
     }
 }
 
+/// The wall is 6 cm high at one end and 1 cm at the other, where a ball of 1.5 cm is above it.
+#[test]
+fn a_fillet_that_does_not_fit_tells_the_place_and_not_the_solver() {
+    let (floor, mut wall) = orthogonal_planes();
+    for row in &mut wall.cv_grid {
+        for at in row {
+            at[2] *= 1.0 - at[0] / 12.0;
+        }
+    }
+    let spec = base_fillet_spec(floor, wall, SurfaceFilletMode::Circular, 1.5);
+    let told = spec.build().expect_err("the wall is too low at its end");
+    assert!(told.contains("% of the edge, near ("), "{told}");
+    assert!(told.contains("a ball of radius 15.000 mm"), "{told}");
+    assert!(told.contains("Decrease the radius"), "{told}");
+    assert!(!told.contains("converge") && !told.contains("t="), "{told}");
+}
+
 #[test]
 fn circular_fillet_has_exact_radius() {
     let (plane_a, plane_b) = orthogonal_planes();

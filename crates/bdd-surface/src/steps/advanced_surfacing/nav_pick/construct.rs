@@ -2,18 +2,27 @@
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_surface_health_and_bodies, assert_views_min, assert_work_planes_min,
-    assert_work_points_min,
+    assert_surface_health_and_bodies, assert_views_min, assert_work_points_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_subd_body, ensure_surface_patch, set_viewport_orientation,
-    tap_named_key,
+    ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
+};
+use crate::steps::advanced_surfacing::{
+    audit::saved_planes::create_plane,
+    geometry_probe::edge_poles,
+    shared::{start_named_tool, submit_line},
+    tool_picks::{keep_features, made},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+
+/// Turn of the reference plane about the X axis.
+const TILT_DEG: f64 = 30.0;
+/// Length in cm of the new curve along the Y axis of the working frame.
+const DRAWN_CM: f64 = 3.0;
 
 #[given("a curve is present")]
 fn given_curve_present(world: &mut BddWorld) {
@@ -69,13 +78,41 @@ fn then_no_vector_created_and_prompt(world: &mut BddWorld, expected_prompt: Stri
 
 #[given("a reference plane rotated 30 degrees")]
 fn given_reference_plane_rotated_30(world: &mut BddWorld) {
-    ensure_surface_patch(world, "RefPlane30");
+    add_tilted_plane(world);
+}
+
+/// Make a plane through the origin that is turned about the X axis.
+fn add_tilted_plane(world: &mut BddWorld) {
+    let (sin, cos) = TILT_DEG.to_radians().sin_cos();
+    let axes = [[1.0, 0.0, 0.0], [0.0, cos, sin]];
+    create_plane(world, [0.0; 3], axes, true);
+}
+
+/// Draw a new curve in the working frame, and read the largest height of its points in cm.
+fn height_of_new_curve(world: &mut BddWorld) -> f64 {
+    keep_features(world);
+    submit_line(world, "CVCURVE 0,0,0 1,1,0 2,2,0 3,3,0");
+    let name = made(world);
+    let heights = edge_poles(world, &name, 0)
+        .into_iter()
+        .map(|at| at[2].abs());
+    heights.fold(0.0, f64::max)
+}
+
+/// The points of the new curve are `DRAWN_CM` or less along the Y axis of the working frame.
+fn assert_frame_tilt(world: &mut BddWorld, degrees: f64) {
+    let height = height_of_new_curve(world);
+    let expected = DRAWN_CM * degrees.to_radians().sin();
+    assert!(
+        (height - expected).abs() < 1e-6,
+        "a curve in the working frame: expected the height {expected} cm, got {height} cm"
+    );
 }
 
 #[given(regex = r"^(an active construction plane|a construction plane is active)$")]
-fn given_active_construction_plane(world: &mut BddWorld, arg1: String) {
-    ensure_surface_patch(world, "ActiveConstructionPlane");
-    assert!(!arg1.is_empty(), "expected non-empty step parameter");
+fn given_active_construction_plane(world: &mut BddWorld, _text: String) {
+    add_tilted_plane(world);
+    when_set_construction_plane(world);
 }
 
 #[given("the document has no construction planes")]
@@ -85,30 +122,29 @@ fn given_document_no_construction_planes(world: &mut BddWorld) {
 
 #[when("I set it as the construction plane")]
 fn when_set_construction_plane(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    start_named_tool(world, "Set Construction Plane");
 }
 
 #[when("I toggle the construction plane")]
 fn when_toggle_construction_plane(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    start_named_tool(world, "Toggle Construction Plane");
 }
 
 #[then("new geometry is drawn in that plane's coordinate system")]
 fn then_geometry_drawn_in_plane_coords(world: &mut BddWorld) {
-    assert_work_planes_min(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+    assert_frame_tilt(world, TILT_DEG);
 }
 
 #[then("the working frame is world axes")]
 fn then_working_frame_is_world_axes(world: &mut BddWorld) {
-    assert_work_planes_min(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+    assert_frame_tilt(world, 0.0);
 }
 
 #[then("world axes become active; toggling again restores the plane")]
 fn then_world_axes_active_toggle_restores(world: &mut BddWorld) {
-    assert_work_planes_min(world, 0);
-    assert_surface_health_and_bodies(world, 0);
+    assert_frame_tilt(world, 0.0);
+    when_toggle_construction_plane(world);
+    assert_frame_tilt(world, TILT_DEG);
 }
 
 #[given("the default grid is displayed")]

@@ -147,12 +147,28 @@ fn check_ball_residual(prob: &BallProblem<'_>, x: [f64; 3]) -> Result<(), String
         .ok_or("degenerate normal at fillet contact")?;
     let res = vec3::norm(f);
     if res > crate::tolerances::COARSE_SOLVER_TOL {
-        return Err(format!(
-            "rolling-ball fillet did not converge at t={:.3} (residual {res:.3e})",
-            prob.t
-        ));
+        return Err(no_contact_text(prob, x[0]));
     }
     Ok(())
+}
+
+/// The place and the radius are what the user can change. The parameter of the solver and its
+/// residual follow from them, and tell the user nothing (#4405).
+fn no_contact_text(prob: &BallProblem<'_>, across: f64) -> String {
+    const MM_PER_CM: f64 = 10.0;
+    let (u, v) = if prob.sweep_u_a {
+        (prob.t, across)
+    } else {
+        (across, prob.t)
+    };
+    let [x, y, z] = prob.sa.eval(u, v).map(|at| at * MM_PER_CM);
+    format!(
+        "No fillet at {:.0} % of the edge, near ({x:.1}, {y:.1}, {z:.1}) mm: a ball of radius \
+         {:.3} mm does not touch the two surfaces there. Decrease the radius, or extend the \
+         surfaces.",
+        prob.t * 100.0,
+        prob.radius * MM_PER_CM
+    )
 }
 
 pub(crate) fn surface_normal_curvature(

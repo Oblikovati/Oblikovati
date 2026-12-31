@@ -4,15 +4,13 @@
 use crate::steps::advanced_surfacing::{
     assertions::{assert_feature_healthy, assert_no_bodies, live_bodies},
     audit::{
+        collections::add_centred_patch,
         drawn_panels::{click_panel, click_place, look_down_at},
         notes::{recall, remember},
         saved_planes::create_named_plane,
     },
     domain_checks::create_keypoint_line,
-    eval::blackbox::{
-        create_studio_appearance, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-        tap_named_key,
-    },
+    eval::blackbox::{create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key},
     eval_ext2::canvas_picture::make_canvas,
     geometry_probe::{edge_samples, largest},
     shared::{click_ui_widget, start_named_tool},
@@ -139,7 +137,7 @@ fn then_no_longer_animates_position(world: &mut BddWorld) {
 
 #[given("an object animated in X from 0 to 10 over frames 1 to 10 and current frame 5")]
 fn given_object_animated_x_at_frame_5(world: &mut BddWorld) {
-    ensure_surface_patch(world, "AnimObjX");
+    add_centred_patch(world, "AnimObjX");
     for (frame, x) in [("1", "0 mm"), ("10", "10 mm")] {
         enter(world, "Current Frame", frame);
         click_ui_widget(world, "AnimObjX");
@@ -312,7 +310,7 @@ fn then_surface_does_not_change(world: &mut BddWorld) {
 
 #[given("a scene with legacy animation data")]
 fn given_scene_legacy_animation(world: &mut BddWorld) {
-    ensure_surface_patch(world, "LegacySceneSrf");
+    add_centred_patch(world, "LegacySceneSrf");
     assert_channels(world, &["Legacy"], &[]);
 }
 
@@ -330,7 +328,7 @@ fn then_legacy_data_removed(world: &mut BddWorld) {
 
 #[given("an object with modern animation actions and a legacy constraint")]
 fn given_object_modern_and_legacy(world: &mut BddWorld) {
-    ensure_surface_patch(world, "ModernAnimObj");
+    add_centred_patch(world, "ModernAnimObj");
     click_ui_widget(world, "ModernAnimObj");
     start_named_tool(world, "Set Keyframe");
     assert_channels(world, &["ModernAnimObj", "Legacy"], &[]);

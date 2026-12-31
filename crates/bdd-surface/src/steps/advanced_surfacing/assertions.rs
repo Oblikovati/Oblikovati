@@ -179,36 +179,6 @@ pub(crate) fn assert_reference_keys_min(world: &BddWorld, min_bodies: usize) {
     );
 }
 
-/// Assert `transactions.state` matches `can_undo` and/or `can_redo`.
-pub(crate) fn assert_undo_state(world: &BddWorld, can_undo: Option<bool>, can_redo: Option<bool>) {
-    let state = cli(world)
-        .transactions()
-        .state()
-        .expect("transactions.state");
-    if let Some(expected) = can_undo {
-        assert_eq!(
-            state.can_undo, expected,
-            "expected can_undo={expected}, got {state:?}"
-        );
-    }
-    if let Some(expected) = can_redo {
-        assert_eq!(
-            state.can_redo, expected,
-            "expected can_redo={expected}, got {state:?}"
-        );
-    }
-}
-
-/// Assert `model.selection` has at least `min` selected items.
-pub(crate) fn assert_selection_at_least(world: &BddWorld, min: i64) {
-    let sel = cli(world).model().selection().expect("model.selection");
-    assert!(
-        sel.count >= min,
-        "expected >= {min} selected items, got {}",
-        sel.count
-    );
-}
-
 /// Assert `model.selection` has exactly `expected` selected items.
 pub(crate) fn assert_selection_exact(world: &BddWorld, expected: i64) {
     let sel = cli(world).model().selection().expect("model.selection");
@@ -317,21 +287,6 @@ pub(crate) fn assert_appearances_state(world: &BddWorld, min: usize, needle: Opt
             items.len()
         );
     }
-}
-
-/// Assert `documents.list` reports at least `min` open documents with an active document.
-pub(crate) fn assert_open_documents_min(world: &BddWorld, min: usize) {
-    let docs = cli(world)
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default();
-    assert!(
-        docs.len() >= min && docs.iter().any(|d| d.active),
-        "expected >= {min} open documents with an active one, got {}",
-        docs.len()
-    );
 }
 
 /// Assert `work_planes.list` returns at least `min` work planes.

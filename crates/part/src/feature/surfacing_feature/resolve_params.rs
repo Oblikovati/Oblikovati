@@ -49,15 +49,17 @@ fn quantity_to_deg(qty: Quantity) -> f64 {
     }
 }
 
-fn apply_single_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, scale: f64) {
+/// `false` when the operation has no size with this name.
+pub(super) fn apply_single_parameter(
+    op: &mut SurfacingOperation,
+    key: &str,
+    qty: Quantity,
+    scale: f64,
+) -> bool {
     let cm = quantity_to_cm(qty, scale);
-    if apply_primary_parameter(op, key, qty, cm) {
-        return;
-    }
-    if apply_blend_or_modify_parameter(op, key, qty, cm) {
-        return;
-    }
-    apply_primitive_parameter(op, key, cm);
+    apply_primary_parameter(op, key, qty, cm)
+        || apply_blend_or_modify_parameter(op, key, qty, cm)
+        || apply_primitive_parameter(op, key, cm)
 }
 
 fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {
@@ -182,9 +184,9 @@ fn apply_extend_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity,
     true
 }
 
-fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) {
+fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     if apply_radial_primitive_param(op, key, cm) {
-        return;
+        return true;
     }
     match (op, key) {
         (SurfacingOperation::PrimitivePlane { width, .. }, "width") => *width = cm,
@@ -194,8 +196,9 @@ fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) {
         (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
         (SurfacingOperation::PrimitiveCube { size_y, .. }, "sizeY" | "depth") => *size_y = cm,
         (SurfacingOperation::PrimitiveCube { size_z, .. }, "sizeZ" | "height") => *size_z = cm,
-        _ => {}
+        _ => return false,
     }
+    true
 }
 
 fn apply_radial_primitive_param(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
