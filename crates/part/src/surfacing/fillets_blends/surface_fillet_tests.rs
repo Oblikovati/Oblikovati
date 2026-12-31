@@ -35,6 +35,8 @@ fn base_fillet_spec(
         radius_law: None,
         size: Default::default(),
         curvature_side: Default::default(),
+        crown: Default::default(),
+        spans: Default::default(),
         form_factor: 1.0,
         continuity: if mode == SurfaceFilletMode::G2Curvature {
             ContinuityOrder::G2Curvature

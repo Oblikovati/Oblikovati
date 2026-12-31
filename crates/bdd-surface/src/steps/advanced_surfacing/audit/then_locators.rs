@@ -121,8 +121,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the copies are listed in a group of the surface array|\
     the copies are listed in one group of the path array|\
     the copy is unchanged|\
-    the crown value field accepts a fraction of the section|\
-    the crown value field accepts a length in document units|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
     the curve has four CVs|\

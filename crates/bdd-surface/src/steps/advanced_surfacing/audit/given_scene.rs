@@ -139,7 +139,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
     a surface duplicated once with Geometry Type Instance and Translation X 10|\
-    a surface fillet preview with Section Type G0 Chamfer|\
     a surface fitted to a mesh region with U Degree 3, V Degree 3, Smooth off and Smooth factor 0\\.2|\
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
@@ -221,7 +220,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted round with Trim Type Automatic on two surfaces|\
     an accepted seam with Flip Seam Side on, Modify Range 0\\.2 to 0\\.8, Stitch Length 8 mm, Stitch Spacing 2 mm and Add Jitter on|\
     an accepted seam with Seam Depth 1 mm|\
-    an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
     an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\

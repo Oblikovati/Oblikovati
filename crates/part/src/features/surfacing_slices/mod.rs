@@ -46,6 +46,7 @@ mod edits_network;
 mod edits_network_tests;
 mod edits_stitch;
 pub(crate) mod fillet_panel;
+mod fillet_shape_panel;
 pub(crate) mod freeform_bridge;
 pub(crate) mod freeform_edits;
 pub(crate) mod freeform_face;

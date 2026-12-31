@@ -85,14 +85,10 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
     list: &["setA", "setB", "radiusStations"],
     object: &["flowControl"],
     limited: &[
-        ("crownMode", &["proportional"]),
-        ("crownValue", &["0"]),
         ("flowControl", &["free"]),
         ("rangeStart", &["0"]),
         ("rangeEnd", &["1"]),
         ("minimumRadius", &[]),
-        ("spanRule", &[]),
-        ("maxSpans", &["0"]),
     ],
     ..NO_ARGS
 };

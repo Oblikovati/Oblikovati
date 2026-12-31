@@ -327,8 +327,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I select the split curve-on-surface and build|\
     I select the three fillets and then that surface as the primary surface|\
     I set Blend Type to Cubic|\
-    I set Crown Mode to Absolute|\
-    I set Crown Mode to Proportional|\
     I set Flow Control Start to Edge align, Interior to Free and End to Extend|\
     I set Modify Interior Allowed to Both Start And End|\
     I set Modify Interior Allowed to Only End|\
