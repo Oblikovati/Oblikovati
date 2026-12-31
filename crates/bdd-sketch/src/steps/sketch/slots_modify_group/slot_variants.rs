@@ -13,7 +13,7 @@ use super::{
         },
         shared_asserts::{active_sketch_entities, entity_points_cm},
     },
-    slot_tool,
+    slot_parts, slot_tool,
 };
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;
@@ -252,7 +252,7 @@ fn measure_pick_arc(
     panic!("Measure: expected {want:?} after clicking arc {}", arc.id);
 }
 
-/// Return `[cap0, cap1, inner_side, outer_side]` sorted by ascending radius from the newest 4 solid arcs.
+/// Return `[cap0, cap1, inner_side, outer_side]` from the newest 4 solid arcs.
 pub(super) fn arc_slot_parts(world: &BddWorld) -> [SketchEntityInfo; 4] {
     let solid: Vec<SketchEntityInfo> = arc_entities(world)
         .into_iter()
@@ -263,9 +263,7 @@ pub(super) fn arc_slot_parts(world: &BddWorld) -> [SketchEntityInfo; 4] {
         "arc slot parts: expected >=4 solid arcs, got {}",
         solid.len()
     );
-    let mut newest: Vec<SketchEntityInfo> = solid[solid.len() - 4..].to_vec();
-    newest.sort_by(|a, b| a.radius.total_cmp(&b.radius));
-    newest.try_into().expect("4 solid arcs")
+    slot_parts::caps_then_sides(&solid[solid.len() - 4..])
 }
 
 pub(super) fn arc_slot_is_wide(world: &BddWorld, width_mm: f64) {
