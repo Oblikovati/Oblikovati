@@ -25,6 +25,7 @@ use oblikovati_api::wire::{
 };
 
 mod adjacent_boundary;
+mod curvature_rate;
 #[cfg(test)]
 pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod definition_readback;
