@@ -270,7 +270,9 @@ fn the_continuity_shows_how_fast_the_curvature_changes() {
         let edge = edge_at(&mut part, bent, index);
         let sides = json!({ "a": { "bodyIndex": 1, "edgeKey": edge }, "b": { "bodyIndex": 0 } });
         let found = part.request(METHOD_ANALYSIS_CONTINUITY, &sides).unwrap();
-        assert_eq!(found["achieved"], "G2", "{found}");
+        // Two flat surfaces have the same rate, thus only they are G3.
+        let expected = if height == 0.0 { "G3" } else { "G2" };
+        assert_eq!(found["achieved"], expected, "{found}");
         let rate = found["maxG3RateDiff"].as_f64().unwrap_or(0.0);
         assert!(
             (rate - (6.0 * height / 27.0_f64).abs()).abs() < 1.0e-9,

@@ -14,8 +14,9 @@ use crate::{
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
         align_rebuild::{
-            AlignSide, measure_mirror_joint, measure_mirrored_end,
-            surface_align::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
+            AlignSide,
+            edge_continuity::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
+            measure_mirror_joint, measure_mirrored_end,
         },
         blend_curve::CurveEnd,
         primary_surfaces::NurbsSurfacePatch,
@@ -178,17 +179,13 @@ pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static st
 
 /// The highest continuity that each place of the edge has.
 pub(super) fn reached(report: &SurfaceEdgeContinuityReport) -> &'static str {
-    let limits = ClassAContinuityTolerances::default();
-    let levels = [
-        (ContinuityOrder::G3CurvatureRate, "G3"),
-        (ContinuityOrder::G2Curvature, "G2"),
-        (ContinuityOrder::G1Tangent, "G1"),
-        (ContinuityOrder::G0Position, "G0"),
-    ];
-    let met = levels
-        .iter()
-        .find(|(order, _)| report.meets(*order, limits));
-    met.map_or("None", |(_, name)| name)
+    match report.reached(ClassAContinuityTolerances::default()) {
+        ContinuityOrder::G3CurvatureRate => "G3",
+        ContinuityOrder::G2Curvature => "G2",
+        ContinuityOrder::G1Tangent => "G1",
+        ContinuityOrder::G0Position => "G0",
+        _ => "None",
+    }
 }
 
 pub(super) fn source(operation: &SurfacingOperation) -> Option<&NurbsSurfacePatch> {

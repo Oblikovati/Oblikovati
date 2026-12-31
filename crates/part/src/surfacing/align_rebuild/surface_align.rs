@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Surface-to-surface boundary continuity measurement (`G0..G3`) and exact CV-row
-//! alignment (`align_surface_edge`) for Class-A NURBS patches (Milestone M49 P2, #4254).
+//! Exact CV-row alignment (`align_surface_edge`) of a surface edge at `G0..G3` for Class-A NURBS patches (Milestone M49 P2, #4254).
 
 pub use super::align_direction::AlignDirection;
 use super::align_direction::{require_direction, turn};
@@ -13,122 +12,15 @@ use super::surface_align_helpers::{
     estimate_cross_scale, read_boundary_row, write_boundary_row,
 };
 use super::surface_align_refine::{
-    closest_param_on_curve_norm, estimate_edge_param_range, extract_boundary_curve,
-    refine_slave_to_match_master_edge,
+    estimate_edge_param_range, extract_boundary_curve, refine_slave_to_match_master_edge,
 };
-use crate::surfacing::blend_curve::{CurveEnd, measure_curve_junction_continuity};
+use crate::surfacing::blend_curve::CurveEnd;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::{basis_funs_ders, find_span, solve_linear_system_3d};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::tool_contract::ContinuityOrder;
 use crate::vec3;
-use serde::{Deserialize, Serialize};
-
-/// Aggregated worst-case continuity metrics measured along a shared surface edge.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SurfaceEdgeContinuityReport {
-    /// Number of parameter samples evaluated along the shared edge.
-    pub samples: usize,
-    /// Maximum Euclidean position gap across the edge in millimetres (`cm * 10`).
-    pub max_position_gap_mm: f64,
-    /// Maximum cross-boundary tangent angle deviation in degrees (`0.0..=180.0`).
-    pub max_tangent_angle_deg: f64,
-    /// Maximum relative curvature-vector error (`||k_m - k_s|| / max(||k_m||, ||k_s||)`).
-    pub max_curvature_rel_err: f64,
-    /// Maximum relative curvature-rate error for G3 verification.
-    pub max_curvature_rate_rel_err: f64,
-}
-
-impl SurfaceEdgeContinuityReport {
-    /// Return whether every sampled point along the edge satisfies `order` within `tolerances`.
-    ///
-    /// # Example
-    /// `report.meets(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default())`
-    pub fn meets(
-        &self,
-        order: ContinuityOrder,
-        tolerances: crate::surfacing::tool_contract::ClassAContinuityTolerances,
-    ) -> bool {
-        let Some(rank) = continuity_rank(order) else {
-            return true;
-        };
-        let within = |value: f64, limit: f64| value.is_finite() && value <= limit;
-        let checks = [
-            tolerances.passes_g0(self.max_position_gap_mm),
-            tolerances.passes_g1(self.max_tangent_angle_deg),
-            within(self.max_curvature_rel_err, tolerances.curvature_ratio),
-            within(
-                self.max_curvature_rate_rel_err,
-                tolerances.curvature_rate_ratio,
-            ),
-        ];
-        checks.iter().take(rank + 1).all(|met| *met)
-    }
-}
-
-/// Measure worst-case G0/G1/G2/G3 continuity between `(master, master_edge)` and
-/// `(slave, slave_edge)` across `samples` evenly spaced parameter stations along the edge.
-/// Example: `let report = measure_surface_edge_continuity(&m, SurfaceBoundaryEdge::UMax, &s, SurfaceBoundaryEdge::UMin, 17)?;`.
-pub fn measure_surface_edge_continuity(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    samples: usize,
-) -> Result<SurfaceEdgeContinuityReport, String> {
-    let n = samples.max(2);
-    let m_bdy = extract_boundary_curve(master, master_edge)?;
-    let s_bdy = extract_boundary_curve(slave, slave_edge)?;
-    let mut r = zero_continuity_report(n);
-    for i in 0..n {
-        let s = i as f64 / (n - 1) as f64;
-        let m = (master, master_edge, &m_bdy);
-        let sl = (slave, slave_edge, &s_bdy);
-        merge_junction_max(&mut r, &sample_edge_junction(m, sl, s)?);
-    }
-    Ok(r)
-}
-
-fn sample_edge_junction(
-    (master, m_edge, m_bdy): (&NurbsSurfacePatch, SurfaceBoundaryEdge, &NurbsCurve3D),
-    (slave, s_edge, s_bdy): (&NurbsSurfacePatch, SurfaceBoundaryEdge, &NurbsCurve3D),
-    s_s: f64,
-) -> Result<crate::surfacing::blend_curve::CurveJunctionContinuity, String> {
-    let (ts0, ts1) = s_bdy.domain();
-    let s_m = closest_param_on_curve_norm(m_bdy, s_bdy.eval(ts0 + s_s * (ts1 - ts0)));
-    let iso_m = extract_cross_isoparm(master, m_edge, s_m)?;
-    let iso_s = extract_cross_isoparm(slave, s_edge, s_s)?;
-    Ok(measure_curve_junction_continuity(
-        &iso_m,
-        edge_curve_end(m_edge),
-        &iso_s,
-        edge_curve_end(s_edge),
-    ))
-}
-
-pub(super) fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
-    SurfaceEdgeContinuityReport {
-        samples,
-        max_position_gap_mm: 0.0,
-        max_tangent_angle_deg: 0.0,
-        max_curvature_rel_err: 0.0,
-        max_curvature_rate_rel_err: 0.0,
-    }
-}
-
-pub(super) fn merge_junction_max(
-    r: &mut SurfaceEdgeContinuityReport,
-    j: &crate::surfacing::blend_curve::CurveJunctionContinuity,
-) {
-    r.max_position_gap_mm = r.max_position_gap_mm.max(j.position_gap_mm);
-    r.max_tangent_angle_deg = r.max_tangent_angle_deg.max(j.tangent_angle_deg);
-    r.max_curvature_rel_err = r.max_curvature_rel_err.max(j.curvature_relative_dev);
-    r.max_curvature_rate_rel_err = r
-        .max_curvature_rate_rel_err
-        .max(j.curvature_rate_relative_dev);
-}
 
 /// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`,
 /// applying Alias `modify` (`Project` vs `Edge`), `tangent_scale`, and `curvature_scale` options.

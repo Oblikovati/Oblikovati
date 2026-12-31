@@ -233,7 +233,10 @@ impl EvaluatedPart {
         // A ratio to the larger curvature stays a ratio also where one side is flat.
         let seam = build_seam_ctx(a, b, self, faces, edge_b, CurvatureNormMode::Max);
         let samples = collect_seam_samples(&seam, edge_a, &parts)?;
-        let stations = samples.iter().map(EdgeStation::of_sample).collect();
+        let stations = samples
+            .iter()
+            .map(|(sample, _)| EdgeStation::of_sample(sample))
+            .collect();
         Ok(SharedEdge { stations })
     }
 }

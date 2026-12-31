@@ -27,6 +27,8 @@ pub mod pivot;
 pub mod primary_surfaces;
 mod section_along_rail;
 pub mod subd;
+pub(crate) mod surface_jet;
+pub(crate) mod surface_joint;
 pub mod symmetry;
 pub mod tool_contract;
 pub mod transform;

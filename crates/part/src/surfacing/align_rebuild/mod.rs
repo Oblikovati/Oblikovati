@@ -12,6 +12,7 @@ pub mod curve_edit;
 pub(super) mod curve_math;
 pub(crate) use curve_math::closest_point_distance;
 mod detach;
+pub mod edge_continuity;
 pub mod surface_align;
 mod surface_align_helpers;
 mod surface_align_refine;
@@ -29,9 +30,9 @@ pub use curve_edit::{
     offset_curve_planar, rebuild_curve,
 };
 pub use detach::{detach_curve, detach_patch};
+pub use edge_continuity::measure_surface_edge_continuity;
 pub use surface_align::{
     AlignDirection, AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options,
-    measure_surface_edge_continuity,
 };
 pub use surface_rebuild::{
     fair_surface_with_options, rebuild_surface, rebuild_surface_with_options,
