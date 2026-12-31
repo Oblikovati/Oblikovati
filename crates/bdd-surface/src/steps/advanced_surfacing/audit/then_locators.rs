@@ -143,7 +143,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the duplicate is still an instance of the source|\
     the edge remains 1 mm from the plane|\
     the ellipse has keypoints at its centre, start and end|\
-    the ellipse reports half axes 50 mm and 30 mm and the same centre and plane|\
     the expanded surface is unchanged\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {

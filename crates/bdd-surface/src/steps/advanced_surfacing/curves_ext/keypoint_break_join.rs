@@ -19,7 +19,8 @@ use crate::{
 use cucumber::{given, then, when};
 use serde_json::json;
 
-const PLACES: [Point3; 3] = [[0.0; 3], [10.0, 0.0, 0.0], [20.0, 10.0, 0.0]];
+/// The two lines have the same length, thus their common point is the middle of the length.
+const PLACES: [Point3; 3] = [[0.0; 3], [10.0, 0.0, 0.0], [16.0, 8.0, 0.0]];
 
 fn create_two_lines(world: &mut BddWorld, gap: f64) {
     create_keypoint_line(world, "KpFirst", PLACES[0], PLACES[1]);
@@ -47,12 +48,12 @@ fn given_polyline(world: &mut BddWorld) {
 fn when_join(world: &mut BddWorld) {
     begin(world, "Attach");
     pick_edge_near(world, "Curves", [5.0, 0.0, 0.0]);
-    pick_edge_near(world, "Curves", [15.0, 5.0, 0.0]);
+    pick_edge_near(world, "Curves", [13.0, 4.0, 0.0]);
     set_open_choice(world, "Type", "Connect");
     click_ui_widget(world, "OK");
 }
 
-/// The middle vertex of the polyline is at the middle of its parameters.
+/// Detach measures its parameter along the length of the curve.
 #[when("I break it at an interior keypoint")]
 fn when_break(world: &mut BddWorld) {
     begin(world, "Detach");

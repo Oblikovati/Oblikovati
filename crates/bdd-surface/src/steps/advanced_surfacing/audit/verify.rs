@@ -22,6 +22,7 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{assert_bodies_finite, assert_no_bodies},
+            curves_ext::keypoint_ellipse::assert_quarter_points,
             domain_checks::{
                 assert_freeform_box_cage_intact, assert_freeform_edge_crease,
                 assert_freeform_other_edges_smooth, assert_no_surface_bodies,
@@ -52,6 +53,16 @@ fn assert_round_inputs_restored(world: &BddWorld) {
     assert_edge_box(world, "SetB", [0.0; 3], [10.0, 0.0, 10.0]);
 }
 
+/// The scenario of the arc and the scenario of the ellipse have this step.
+fn assert_same_keypoints(world: &BddWorld) {
+    let features = list_model_features(world);
+    if features.iter().any(|f| f.name == "AuditKpArc15") {
+        assert_arc(world, "AuditKpArc15", 1.5, 200.0);
+    } else {
+        assert_quarter_points(world);
+    }
+}
+
 /// Verify a saved-document feature option or Edit Feature readback step.
 ///
 /// # Example
@@ -59,7 +70,7 @@ fn assert_round_inputs_restored(world: &BddWorld) {
 pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
     match step {
         "Edit Feature is not offered for the sphere" => assert_primitive_not_editable(world),
-        "it has the same keypoints as before" => assert_arc(world, "AuditKpArc15", 1.5, 200.0),
+        "it has the same keypoints as before" => assert_same_keypoints(world),
         "both input surfaces have the boundaries they had before the round" => {
             assert_round_inputs_restored(world);
         }

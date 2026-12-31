@@ -272,8 +272,7 @@ fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
     a free Work Point at 100 50 0 and a Work Point attached to a curve|\
     a free curve and Offset Mode Explicit with Degree 3 and Spans 1|\
     a free curve whose end lies near the end of a second free curve|\
-    a freeform curve blend preview with Blend Control Shape, Side 1 Shape 2\\.0 and Side 2 Shape 0\\.5|\
-    a full keypoint ellipse with half axes 50 mm and 30 mm\
+    a freeform curve blend preview with Blend Control Shape, Side 1 Shape 2\\.0 and Side 2 Shape 0\\.5\
     )$")]
 fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
     if step.value == "a free curve whose end lies near the end of a second free curve" {
