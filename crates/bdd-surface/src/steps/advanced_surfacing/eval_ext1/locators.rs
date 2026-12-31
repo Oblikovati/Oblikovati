@@ -3,12 +3,11 @@
 
 use crate::steps::advanced_surfacing::{
     audit::{
-        collections::{add_flat_patch, add_level_patch, body_box},
+        collections::{add_centred_patch, add_flat_patch, add_level_patch, body_box},
         drawn_panels::{area_at, click_place, look_down_at, pixel_of},
         notes::{recall, remember},
     },
     domain_checks::create_keypoint_circle,
-    eval::blackbox::ensure_surface_patch,
     eval_ext2::locators::{add_points, measure},
     geometry_probe::{Point3, edge_samples, edit_arguments},
     locator_text::{DEGREES, MM, assert_label_at, assert_value_shown, shown_with_unit},
@@ -186,7 +185,7 @@ fn then_locator_displays_curve_distance(world: &mut BddWorld) {
 
 #[given(regex = r"^a curve ([0-9.]+) mm above a surface$")]
 fn given_curve_above_surface(world: &mut BddWorld, height_mm: f64) {
-    ensure_surface_patch(world, "DeviationSrf");
+    add_centred_patch(world, "DeviationSrf");
     let height = height_mm / 10.0;
     let cvs = [-3.0, -1.0, 1.0, 3.0].map(|x| [x, 0.0, height]);
     create_cv_curve(world, "BaseCurve", &cvs);
@@ -233,7 +232,7 @@ fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
 
 #[given("an anchored measurement between two surface points")]
 fn given_anchored_measurement(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
     measure(world, "Dynamic Measurement", &HOVERED);
     assert_hovered_distance(world);
     let shown = shown_with_unit(world, MM);

@@ -3,169 +3,160 @@
 
 use crate::input_actions::KEYSYM_CONTROL_L;
 use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_bodies_finite, assert_feature_healthy,
-    assert_features_healthy_min, assert_open_documents_min, assert_undo_state,
+    assert_active_tool_running, assert_feature_healthy, live_bodies,
+};
+use crate::steps::advanced_surfacing::audit::{
+    collections::{
+        add_centred_patch, add_flat_patch, body_box, body_keys, create_collection,
+        create_set_of_panels, find_collection,
+    },
+    drawn_panels::click_panel,
+    notes::{recall, remember, start_not_made},
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_redo_disabled, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
-    ensure_redoable_surface_edit, ensure_surface_patch, ensure_undoable_surface_edit,
-    redo_live_transaction, set_viewport_orientation, undo_live_transaction,
+    redo_live_transaction, undo_live_transaction,
 };
 use crate::steps::advanced_surfacing::{
-    audit::collections::body_box,
-    shared::{click_ui_widget, list_model_features},
+    menu_ws1::edit_clipboard::THREE_SURFACES,
+    nav_pick::view_pick::assert_reported,
+    shared::{click_ui_widget, list_model_features, start_named_tool},
     tool_windows::fill_tool,
+    transform::known_patch::{middle, move_surface, patch_around},
 };
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    types::DEFAULT_VIEW_ORIENTATION,
-    wire::{CollectionsCreateArgs, SelectArgs},
-};
+use oblikovati_api::wire::CollectionsDeleteArgs;
 
-fn select_first_body(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    if let Some(first) = bodies.first() {
-        world
-            .client()
-            .expect("wire client")
-            .model()
-            .select(&SelectArgs {
-                refs: Some(vec![first.name.clone()]),
-                mode: "replace".into(),
-            })
-            .expect("model.select");
-    }
-}
+const GROUP: &str = "Group1";
+const GROUPED: [&str; 3] = ["GrpSrf1", "GrpSrf2", "GrpSrf3"];
+/// The move that the undo and the redo steps use.
+const MOVED_MM: [f64; 3] = [20.0, 0.0, 0.0];
 
 #[given("an instance of a surface")]
-fn given_instance_of_surface(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+fn given_instance_of_surface(_world: &mut BddWorld) {
+    start_not_made("an instance of a surface; the model has no instances of surfaces");
 }
 
 #[given("a master with three instances and one instance picked")]
-fn given_master_three_instances_one_picked(world: &mut BddWorld) {
-    ensure_surface_patch(world, "MasterSrf");
-    select_first_body(world);
+fn given_master_three_instances_one_picked(_world: &mut BddWorld) {
+    start_not_made("a master with three instances; the model has no instances of surfaces");
 }
 
 #[when("I expand instances")]
 fn when_expand_instances(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    start_named_tool(world, "Expand Instances");
 }
 
 #[then("the instance becomes an independent surface that can be edited separately")]
 fn then_instance_independent(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-    assert_features_healthy_min(world, 1);
+    assert_eq!(count_instances(world), 0, "instances after the expansion");
+}
+
+fn count_instances(world: &BddWorld) -> usize {
+    let features = list_model_features(world);
+    let instances = features.iter().filter(|feature| feature.kind == "instance");
+    instances.count()
 }
 
 #[then("the picked one becomes real geometry and the other two remain instances")]
 fn then_picked_real_others_instances(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    assert_eq!(count_instances(world), 2, "instances after the expansion");
 }
 
 #[when("I group them")]
 fn when_group_them(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let existing = world
-        .client()
-        .expect("wire client")
-        .collections()
-        .list(&EmptyObject::default())
-        .expect("collections.list")
-        .collections
-        .unwrap_or_default();
-    let name = format!("Group{}", existing.len() + 1);
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .create(&CollectionsCreateArgs {
-            name,
-            visible: Some(Box::new(true)),
-            color: None,
-            reference_lock: false,
-            body_keys: None,
-        })
-        .expect("collections.create(group)");
+    let bodies = live_bodies(world).into_iter();
+    let keys = bodies.map(|body| body.key).collect();
+    create_collection(world, GROUP, None, Some(keys));
+}
+
+/// Pick one surface of the group with a click, and expect that the application picks all of them.
+fn assert_group_picked_as_one(world: &mut BddWorld, names: &[&str]) {
+    let wanted = body_keys(world, names);
+    let group = find_collection(world, GROUP);
+    assert_eq!(group.body_keys, Some(wanted), "surfaces of the group");
+    click_panel(world, names[0]);
+    assert_reported(world, names);
 }
 
 #[then("one group node contains the three surfaces and picking one picks the group")]
 fn then_group_contains_three_surfaces(world: &mut BddWorld) {
-    assert_bodies_finite(world, 3);
+    assert_group_picked_as_one(world, &THREE_SURFACES);
 }
 
 #[given("two surfaces at different positions")]
 fn given_two_surfaces_different_positions(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PosSrf1");
-    ensure_surface_patch(world, "PosSrf2");
+    add_flat_patch(world, "PosSrf1", [0.0, 10.0], [0.0, 10.0]);
+    add_flat_patch(world, "PosSrf2", [15.0, 25.0], [5.0, 15.0]);
 }
 
 #[when("I group them with Preserve Position on")]
-fn when_group_preserve_position(world: &mut BddWorld) {
-    when_group_them(world);
+fn when_group_preserve_position(_world: &mut BddWorld) {
+    start_not_made("a group with Preserve Position; a group has no transform");
 }
 
 #[then("neither surface moves in world space")]
 fn then_neither_surface_moves(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let boxes = ["PosSrf1", "PosSrf2"].map(|name| body_box(world, name)[0]);
+    assert_eq!(
+        boxes,
+        [[0.0; 3], [15.0, 5.0, 0.0]],
+        "corners of the surfaces"
+    );
 }
 
 #[given("a group of three surfaces")]
 fn given_group_of_three_surfaces(world: &mut BddWorld) {
-    ensure_surface_patch(world, "GrpSrf1");
-    ensure_surface_patch(world, "GrpSrf2");
-    ensure_surface_patch(world, "GrpSrf3");
+    create_set_of_panels(world, GROUP, &GROUPED);
 }
 
 #[when("I ungroup it")]
 fn when_ungroup_it(world: &mut BddWorld) {
-    select_first_body(world);
+    let id = find_collection(world, GROUP).id;
+    let client = world.client().expect("wire client");
+    let removed = client.collections().delete(&CollectionsDeleteArgs { id });
+    removed.expect("collections.delete");
 }
 
 #[then("the three surfaces can be picked individually")]
 fn then_three_surfaces_pickable_individually(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
+    for name in GROUPED {
+        click_panel(world, name);
+        assert_reported(world, &[name]);
+    }
 }
 
 #[given("a group translated by 10 mm containing a surface")]
-fn given_group_translated_10mm(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+fn given_group_translated_10mm(_world: &mut BddWorld) {
+    start_not_made("a group translated by 10 mm; a group has no transform");
 }
 
 #[when("I ungroup with Preserve Position Yes")]
-fn when_ungroup_preserve_position(world: &mut BddWorld) {
-    select_first_body(world);
+fn when_ungroup_preserve_position(_world: &mut BddWorld) {
+    start_not_made("ungroup with Preserve Position; a group has no transform");
 }
 
 #[then("the surface stays in place and its own transform includes the 10 mm")]
 fn then_surface_baked_transform_10mm(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    let shown = expect::number_in_field(world, "Translate X");
+    assert_eq!(shown, 10.0, "translation of the surface in mm");
 }
 
-fn press_with_control(world: &mut BddWorld, key: u8) {
+pub(super) fn press_with_control(world: &mut BddWorld, key: u8) {
     let pressed = world.key_combo(&[KEYSYM_CONTROL_L], u32::from(key));
     pressed.unwrap_or_else(|e| panic!("press Ctrl+{:?}: {e}", char::from(key)));
 }
 
-fn copy_object(world: &mut BddWorld, name: &str) {
+pub(super) fn copy_object(world: &mut BddWorld, name: &str) {
     click_ui_widget(world, name);
     press_with_control(world, b'c');
 }
 
 #[given("a copied surface")]
 fn given_copied_surface(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
     copy_object(world, "BasePatch");
 }
 
@@ -206,8 +197,12 @@ fn then_curves_exist(world: &mut BddWorld, a: String, b: String) {
 
 #[given("a surface that was just moved")]
 fn given_surface_just_moved(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
-    ensure_undoable_surface_edit(world);
+    patch_around(world, [0.0; 3]);
+    let before = middle(world);
+    move_surface(world, MOVED_MM);
+    let after = middle(world);
+    assert_ne!(before, after, "expected a moved surface");
+    remember(world, "moved-surface", &[before, after].concat());
 }
 
 #[when("I undo")]
@@ -217,13 +212,26 @@ fn when_undo(world: &mut BddWorld) {
 
 #[then("the surface returns to its previous position")]
 fn then_surface_returns_previous_pos(world: &mut BddWorld) {
-    assert_undo_state(world, None, Some(true));
-    assert_bodies_finite(world, 1);
+    assert_moved_surface(world, 0);
+}
+
+/// The middle of the surface is where it was before the move (0) or after it (1).
+fn assert_moved_surface(world: &BddWorld, state: usize) {
+    let known = recall(world, "moved-surface");
+    let expected = &known[3 * state..3 * (state + 1)];
+    let shown = middle(world);
+    let gap = shown.iter().zip(expected).map(|(a, b)| (a - b).abs());
+    assert!(
+        gap.fold(0.0, f64::max) < 1e-6,
+        "middle of the surface: expected {expected:?} cm, got {shown:?} cm"
+    );
 }
 
 #[given(regex = r#"^(?:a move that was just undone|I undid a move)$"#)]
 fn given_move_just_undone(world: &mut BddWorld) {
-    ensure_redoable_surface_edit(world);
+    given_surface_just_moved(world);
+    undo_live_transaction(world);
+    assert_moved_surface(world, 0);
 }
 
 #[when("I redo")]
@@ -233,8 +241,7 @@ fn when_redo(world: &mut BddWorld) {
 
 #[then("the move is applied again")]
 fn then_move_applied_again(world: &mut BddWorld) {
-    assert_undo_state(world, None, None);
-    assert_open_documents_min(world, 1);
+    assert_moved_surface(world, 1);
 }
 
 #[when("I create a new curve")]

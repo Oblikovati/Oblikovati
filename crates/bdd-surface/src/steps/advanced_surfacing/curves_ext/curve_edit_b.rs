@@ -4,11 +4,13 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::live_bodies,
-        eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        audit::collections::add_centred_patch,
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         geometry_probe::{edge_degree, edge_spans},
+        nav_pick::view_pick::pick_place_with,
         shared::{
             add_named_feature, assert_live_ui_text, create_cv_curve, ensure_part_doc, exec_cmd,
-            list_model_features,
+            list_model_features, start_named_tool,
         },
     },
     world::BddWorld,
@@ -40,13 +42,14 @@ fn then_curve_edit_b_valid(_world: &mut BddWorld) {
 
 #[given("a surface with an isoparm selected")]
 fn given_single_untrimmed_patch(world: &mut BddWorld) {
-    ensure_surface_patch(world, "PatchEditB");
+    add_centred_patch(world, "PatchEditB");
+    pick_place_with(world, "Pick Isoparm", [1.0, 0.0, 0.0]);
 }
 
 #[when("I duplicate the isoparm")]
 #[when("I duplicate the hole edge")]
 fn when_duplicate_isoparm(world: &mut BddWorld) {
-    ensure_cv_curve(world, "DupIsoCurve");
+    start_named_tool(world, "Duplicate Curve");
 }
 
 #[then("a single-span degree 5 curve is created and its deviation from the input is reported")]

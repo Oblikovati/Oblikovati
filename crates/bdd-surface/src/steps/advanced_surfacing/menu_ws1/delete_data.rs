@@ -7,14 +7,12 @@ use crate::steps::advanced_surfacing::{
         live_bodies,
     },
     audit::{
-        collections::add_flat_patch,
+        collections::{add_centred_patch, add_flat_patch},
         drawn_panels::click_panel,
         notes::{recall, remember},
     },
     edit_panel::set_open_choice,
-    eval::blackbox::{
-        add_studio_light, create_studio_appearance, ensure_part_doc, ensure_surface_patch,
-    },
+    eval::blackbox::{add_studio_light, create_studio_appearance, ensure_part_doc},
     shared::{click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{
         assert_follows_boundary, create_surface_from_boundaries, lift_first_side,
@@ -73,7 +71,7 @@ fn set_key_at(world: &mut BddWorld, name: &str, frame: &str) {
     regex = r#"^(?:a scene with distance locators and annotations|distance locators and annotation locators exist)$"#
 )]
 fn given_distance_and_annotation_locators(world: &mut BddWorld) {
-    ensure_surface_patch(world, "LocatorSceneSrf");
+    add_centred_patch(world, "LocatorSceneSrf");
     for locator in ["Distance Locator", "Annotation Locator"] {
         start_named_tool(world, locator);
         click_ui_widget(world, "LocatorSceneSrf");
@@ -148,7 +146,7 @@ fn then_editing_input_still_updates_surface(world: &mut BddWorld) {
 #[given("a scene with geometry, a light and a shader")]
 #[given("a scene with surfaces, a camera and a light")]
 fn given_scene_geometry_light_shader(world: &mut BddWorld) {
-    ensure_surface_patch(world, "ModelSrf");
+    add_centred_patch(world, "ModelSrf");
     create_studio_appearance(world, KEPT_SHADER);
     add_studio_light(world, DIRECTIONAL_LIGHT);
     let counts = [lights(world), named_views(world)].map(|count| count as f64);
@@ -194,7 +192,7 @@ fn then_only_camera_and_light_remain(world: &mut BddWorld) {
 
 #[given("a hierarchy with two empty nodes")]
 fn given_hierarchy_two_empty_nodes(world: &mut BddWorld) {
-    ensure_surface_patch(world, "KeptNodeSrf");
+    add_centred_patch(world, "KeptNodeSrf");
     let key = live_bodies(world)
         .into_iter()
         .next()
@@ -249,7 +247,7 @@ fn then_both_groups_removed(world: &mut BddWorld) {
 
 /// Put a texture on the surface `name` with a projection. The browser shows the projection.
 fn project_texture(world: &mut BddWorld, name: &str) {
-    ensure_surface_patch(world, name);
+    add_centred_patch(world, name);
     create_studio_appearance(world, KEPT_SHADER);
     start_named_tool(world, "Projective Texture");
     click_ui_widget(world, name);
@@ -314,7 +312,7 @@ fn then_projection_removed_shader_kept(world: &mut BddWorld) {
 
 #[given("an object with a constant-valued animation channel")]
 fn given_constant_anim_channel(world: &mut BddWorld) {
-    ensure_surface_patch(world, "StaticActionObj");
+    add_centred_patch(world, "StaticActionObj");
     for frame in ["1", "10"] {
         set_key_at(world, "StaticActionObj", frame);
     }
@@ -333,7 +331,7 @@ fn then_constant_channel_removed(world: &mut BddWorld) {
 
 #[given("a channel with two equal keys joined by smooth tangents that overshoot")]
 fn given_overshoot_anim_channel(world: &mut BddWorld) {
-    ensure_surface_patch(world, "OvershootPatch");
+    add_centred_patch(world, "OvershootPatch");
     for frame in ["1", "10"] {
         set_key_at(world, "OvershootPatch", frame);
     }
