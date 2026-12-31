@@ -86,7 +86,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
-    I drag the largest-gap label away from its station|\
     I duplicate the set|\
     I edit an input of the feature so that the surface is rebuilt|\
     I edit the alignment\

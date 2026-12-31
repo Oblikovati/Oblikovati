@@ -210,8 +210,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
     the instance shows the same change|\
     the intersection curves do not change|\
-    the label is at the same place after save and reopen|\
-    the label is drawn at the new place with a leader line to the station|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
     the lattice rig exists with the same target and the same lattice points|\

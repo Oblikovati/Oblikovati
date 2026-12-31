@@ -33,6 +33,10 @@ pub struct ShownLocator {
     pub labels: Vec<(String, String, [f64; 3], [f64; 3])>,
     pub lines: Vec<Vec<[f64; 3]>>,
     pub marks: Vec<[f64; 3]>,
+    /// The places of a check, each with the difference that is too large.
+    pub stations: Vec<([f64; 3], Option<String>)>,
+    /// The results of the edges, each at its place, and whether the edge passes.
+    pub edges: Vec<([f64; 3], String, bool)>,
     /// Why the locator has no value now.
     pub problem: Option<String>,
 }
@@ -272,6 +276,7 @@ impl ShownLocator {
             (value.name.to_owned(), text, at, value.at)
         }));
         (self.lines, self.marks) = (reading.lines, reading.marks);
+        (self.stations, self.edges) = (reading.stations, reading.edges);
     }
 }
 
@@ -299,12 +304,16 @@ fn ends_text(ends: &[[f64; 3]; 2], units: &UnitsOfMeasure) -> String {
     ends.each_ref().map(|at| place_text(at, units)).join(" to ")
 }
 
+fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
+    amount_text(length, Dimension::Length, units)
+}
+
 fn place_text(at: &[f64; 3], units: &UnitsOfMeasure) -> String {
     at.map(|part| length_text(part, units)).join(", ")
 }
 
-pub(super) fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
-    let shown = units.display_rounded_expression(Quantity::new(length, Dimension::Length));
+pub(super) fn amount_text(amount: f64, dimension: Dimension, units: &UnitsOfMeasure) -> String {
+    let shown = units.display_rounded_expression(Quantity::new(amount, dimension));
     shown.unwrap_or_else(|cause| cause.to_string())
 }
 

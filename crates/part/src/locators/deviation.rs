@@ -4,6 +4,7 @@
 
 use super::{
     Locator, LocatorKind, LocatorOptions,
+    continuity::{EDGE_LABELS, MAX_LABELS},
     gap::{GUIDE, MODIFY_RANGE},
     measurement::{LocatorReading, LocatorValue, Resolved, wrong_items},
 };
@@ -25,6 +26,11 @@ pub(super) const MAX: &str = "Max";
 pub(super) const COMB: &str = "Comb";
 
 impl LocatorKind {
+    /// A label has the name of its value, because the locator can have more than one.
+    pub(super) fn has_named_values(self) -> bool {
+        self.has_range() || self == Self::SurfaceContinuity
+    }
+
     /// The locator has a smallest and a largest value.
     pub(super) fn has_range(self) -> bool {
         matches!(
@@ -42,7 +48,7 @@ impl LocatorKind {
     pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
-            GUIDE | MODIFY_RANGE => false,
+            GUIDE | MODIFY_RANGE | MAX_LABELS | EDGE_LABELS => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)
@@ -117,7 +123,7 @@ fn reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
         marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
         spans,
         tolerance: Some(found.tolerance),
-        notes: Vec::new(),
+        ..LocatorReading::default()
     }
 }
 

@@ -102,7 +102,7 @@ impl EvaluatedPart {
         let LocatorAnchor::Face(key) = anchor else {
             return Err(format!("{anchor}: expected a surface"));
         };
-        let key = crate::kernel::body_queries::decode_hex_key(key)?;
+        let key = crate::kernel::body_queries::decode_hex_key(&self.current_face_key(key))?;
         let (scope, guid) = (self.scope(), self.document_guid());
         let mut bodies = self.evaluation().ordered_bodies();
         let body = bodies.find(|body| body.native_face(scope, guid, &key).is_ok());
@@ -148,8 +148,8 @@ fn reading(locator: &Locator, gaps: &[Option<Deviation>]) -> Result<LocatorReadi
         lines: found.iter().map(|it| vec![it.at, it.foot]).collect(),
         marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
         spans,
-        tolerance: None,
         notes: outside.into_iter().collect(),
+        ..LocatorReading::default()
     })
 }
 

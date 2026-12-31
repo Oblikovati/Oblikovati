@@ -38,7 +38,7 @@ pub(crate) struct LocatorValue {
 }
 
 /// What a locator shows now.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct LocatorReading {
     pub(crate) values: Vec<LocatorValue>,
     /// The lines from place to place that the view draws.
@@ -51,6 +51,10 @@ pub(crate) struct LocatorReading {
     pub(crate) tolerance: Option<f64>,
     /// Other rows of the browser.
     pub(crate) notes: Vec<String>,
+    /// The places of a check, each with the difference that is too large.
+    pub(crate) stations: Vec<(Vec3, Option<String>)>,
+    /// The results of the edges, each at its place, and whether the edge passes.
+    pub(crate) edges: Vec<(Vec3, String, bool)>,
 }
 
 /// The geometry of an anchor in the part as it is now.
@@ -88,6 +92,7 @@ impl EvaluatedPart {
     fn compared_reading(&self, locator: &Locator) -> Result<LocatorReading, String> {
         match locator.kind {
             LocatorKind::GapCheck => self.gap_reading(locator),
+            LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }
@@ -171,14 +176,14 @@ impl EvaluatedPart {
         }
     }
 
-    pub(super) fn locator_edge(&self, key: &str) -> Result<Shape, String> {
+    pub(crate) fn locator_edge(&self, key: &str) -> Result<Shape, String> {
         let key = decode_hex_key(key)?;
         let edge = self.edge_of(&key);
         edge.map_err(|_| "the curve is not in the model now".into())
     }
 
     pub(super) fn locator_face(&self, key: &str) -> Result<Shape, String> {
-        let key = decode_hex_key(key)?;
+        let key = decode_hex_key(&self.current_face_key(key))?;
         let face = self.face_of(&key);
         face.map_err(|_| "the surface is not in the model now".into())
     }
@@ -211,11 +216,8 @@ fn place_reading(name: &'static str, amount: Option<f64>, at: Vec3) -> LocatorRe
     };
     LocatorReading {
         values: vec![value],
-        lines: Vec::new(),
         marks: vec![at],
-        spans: Vec::new(),
-        tolerance: None,
-        notes: Vec::new(),
+        ..LocatorReading::default()
     }
 }
 
@@ -233,9 +235,7 @@ fn length_reading(ends: [Vec3; 2], along: Option<Vec3>, is_tie: bool) -> Locator
         values: vec![value],
         lines: vec![ends.to_vec()],
         marks: ends.to_vec(),
-        spans: Vec::new(),
-        tolerance: None,
-        notes: Vec::new(),
+        ..LocatorReading::default()
     }
 }
 

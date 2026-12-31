@@ -35,7 +35,7 @@ pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod definition_readback;
 mod differential;
 mod differential_helpers;
-mod edge_stations;
+pub(crate) mod edge_stations;
 mod entity_order;
 mod evaluate;
 mod evaluate_helpers;

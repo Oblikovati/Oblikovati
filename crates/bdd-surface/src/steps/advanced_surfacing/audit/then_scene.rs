@@ -7,8 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     the local-axis angles of the surface read \"10 20 30\"|\
     the locator is present at the joint with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
-    the locator is present on the P1/P2 edge without running the check again|\
-    the locator reports pass or fail against a gap tolerance of 0\\.01 mm|\
     the locator reports pass or fail against a tangent tolerance of 0\\.1 degrees|\
     the locator reports the same minimum and maximum deviations as before the save\
     )$")]
@@ -18,7 +16,6 @@ fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the locator shows the minimum and the maximum label and no comb|\
-    the locator still checks curvature continuity at 5 checkpoints per span|\
     the mesh has no link back to the repair|\
     the mesh has the same vertices, triangles and normals as after the repair|\
     the mesh has the same vertices, triangles, normals and texture coordinates|\

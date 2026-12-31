@@ -66,9 +66,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a periodic curve of degree 3 with five different CVs|\
     a persistent curve continuity locator made with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
     a persistent curve continuity locator made with a tangent tolerance of 0\\.1 degrees|\
-    a persistent surface continuity locator made with Find G2 and 5 checkpoints per span|\
-    a persistent surface continuity locator made with a gap tolerance of 0\\.01 mm|\
-    a persistent surface continuity locator with Show Max Labels on|\
     a planar curve in the XY plane mapped onto a curved target surface with Create History on|\
     a planar curve in the XZ plane mapped onto a curved target surface with Create History on|\
     a point on the target is added as a clamper\

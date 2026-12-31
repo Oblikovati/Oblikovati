@@ -14,6 +14,7 @@ mod given_scene;
 pub(super) mod notes;
 pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;
+mod saved_continuity;
 mod saved_deviations;
 mod saved_features;
 mod saved_flanges;

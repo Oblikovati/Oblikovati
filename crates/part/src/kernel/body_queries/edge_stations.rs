@@ -2,6 +2,7 @@
 //! Places at equal lengths along an edge (#4405).
 
 use super::{
+    bezier_pieces::edge_pieces,
     differential::edge_curve_and_range,
     locator_geometry::{edge_part_near, edge_place},
 };
@@ -33,7 +34,7 @@ pub(crate) fn edge_stations(
     count: usize,
     guide: Option<&Shape>,
 ) -> Result<Vec<EdgeStation>, String> {
-    let lengths = lengths_to(edge)?;
+    let (lengths, _) = lengths_to(edge)?;
     let [low, high] = guide.map_or(Ok([0.0, 1.0]), |guide| beside(edge, guide, &lengths))?;
     let [start, end] = range.map(|part| low + (high - low) * part);
     let last = count.saturating_sub(1).max(1) as f64;
@@ -43,8 +44,43 @@ pub(crate) fn edge_stations(
         .collect()
 }
 
-/// The part of the full length at each of the equal steps of the parameter.
-fn lengths_to(edge: &Shape) -> Result<Vec<f64>, String> {
+/// How a check divides an edge.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Spacing {
+    /// The number of places on the full edge.
+    Count(usize),
+    /// The number of places on each span of the spline.
+    PerSpan(usize),
+    /// The largest length in cm between two places.
+    Length(f64),
+}
+
+/// The most places on one edge, thus a small length cannot stop the application.
+const MOST_STATIONS: usize = 5000;
+
+/// The parts (0 to 1) of the parameter range of an edge where a check measures.
+pub(crate) fn station_parts(edge: &Shape, spacing: Spacing) -> Result<Vec<f64>, String> {
+    let equal = |count: usize| {
+        let count = count.clamp(2, MOST_STATIONS);
+        (0..count).map(move |index| index as f64 / (count - 1) as f64)
+    };
+    let length = match spacing {
+        Spacing::Count(count) => return Ok(equal(count).collect()),
+        Spacing::PerSpan(count) => {
+            let spans = edge_pieces(edge, [0.0, 1.0])?.len();
+            return Ok(equal(spans * count).collect());
+        }
+        Spacing::Length(length) => length,
+    };
+    let (lengths, full) = lengths_to(edge)?;
+    let steps = (full / length).ceil() as usize;
+    Ok(equal(steps + 1)
+        .map(|part| parameter_at(&lengths, part))
+        .collect())
+}
+
+/// The part of the full length at each of the equal steps of the parameter, and that length in cm.
+fn lengths_to(edge: &Shape) -> Result<(Vec<f64>, f64), String> {
     let mut sums = vec![0.0];
     let mut from = edge_place(edge, 0.0)?;
     for step in 1..=CHORDS {
@@ -56,7 +92,7 @@ fn lengths_to(edge: &Shape) -> Result<Vec<f64>, String> {
     if full <= SINGULARITY_TOL {
         return Err(format!("edge of length {full} cm: expected a length"));
     }
-    Ok(sums.iter().map(|sum| sum / full).collect())
+    Ok((sums.iter().map(|sum| sum / full).collect(), full))
 }
 
 fn parameter_at(lengths: &[f64], part: f64) -> f64 {

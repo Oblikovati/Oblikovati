@@ -3,6 +3,7 @@
 
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
+    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections, is_choice},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
@@ -21,6 +22,25 @@ const START: &str = "start";
 const END: &str = "end";
 const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
+
+/// The switches that a locator keeps by their name.
+const SWITCHES: [&str; 10] = [
+    MIN,
+    MEAN,
+    MAX,
+    COMB,
+    CHAIN,
+    GUIDE,
+    MODIFY_RANGE,
+    PERSISTENCE,
+    MAX_LABELS,
+    EDGE_LABELS,
+];
+
+fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
+    let subject = format!("locator option {field:?} with {value:?}");
+    refused(subject, "an option of the panel")
+}
 
 impl LocatorOptions {
     /// The usual options with the `fields` of the panel that the user changed.
@@ -70,17 +90,17 @@ impl LocatorOptions {
             (MODE, PanelValue::Choice(mode)) => {
                 self.projected_along = (mode == PROJECTED).then_some(view);
             }
+            (field, PanelValue::Choice(chosen)) if is_choice(field, chosen) => {
+                self.choices.insert(field.to_owned(), chosen.clone());
+            }
             (PREFIX, PanelValue::Toggle(shown)) => self.show_prefix = *shown,
             (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
-            (MIN | MEAN | MAX | COMB | CHAIN | GUIDE | MODIFY_RANGE, PanelValue::Toggle(shown)) => {
+            (item, PanelValue::Toggle(shown)) if SWITCHES.contains(&item) => {
                 self.switched.insert(field.to_owned(), *shown);
             }
             (START | END, value) => self.set_range(field, value)?,
-            _ => {
-                let subject = format!("locator option {field:?} with {value:?}");
-                return Err(refused(subject, "an option of the panel"));
-            }
+            _ => return Err(not_an_option(field, value)),
         }
         Ok(())
     }
@@ -115,6 +135,10 @@ impl LocatorTool {
         let mut panel = PropertyPanelSpec::new(self.command, self.panel?);
         panel.sections = match self.kind {
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::SurfaceContinuity => {
+                panel.actions.ok_label = "Go";
+                continuity_sections(options, units)
+            }
             _ => vec![section("options", "Options", self.controls(options))],
         };
         Some(panel)

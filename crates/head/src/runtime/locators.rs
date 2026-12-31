@@ -150,8 +150,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// Put the locator that has all its items into the document, as one step. The tool stays.
+    /// Put the locator that has all its items into the document, as one step. The tool stays. A
+    /// locator without a value tells the reason, and the document does not get it.
     fn keep_finished_locator(&mut self) -> Result<(), String> {
+        let problem = self.new_locator_problem();
         let tool = self.frame.locators.tool.as_mut();
         let Some(tool) = tool.filter(|tool| tool.is_finished) else {
             return Ok(());
@@ -159,12 +161,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tool.is_finished = false;
         let anchors = std::mem::take(&mut tool.anchors);
         self.frame.locators.key = None;
-        let added = self
+        match problem {
+            Some(problem) => Err(problem),
+            None => self.add_locator_step(&anchors),
+        }
+    }
+
+    /// A check without persistence stays only while its tool is open.
+    fn add_locator_step(&mut self, anchors: &[String]) -> Result<(), String> {
+        let front = self.workspace.active_document().and_then(|it| it.as_part());
+        let (Some(front), Some(tool)) = (front, &self.frame.locators.tool) else {
+            return Ok(());
+        };
+        if !front.document().keeps_locator(&tool.command, &tool.options) {
+            return Ok(());
+        }
+        let add = self
             .workspace
             .edit_part(tool.document, "Add Locator", |part| {
-                part.add_locator(&tool.command, &anchors, &tool.options, tool.view)
+                part.add_locator(&tool.command, anchors, &tool.options, tool.view)
             });
-        added.map(|_| ()).map_err(|cause| cause.to_string())
+        add.map(|_| ()).map_err(|cause| cause.to_string())
+    }
+
+    /// Why the finished locator, which the view shows last, has no value.
+    fn new_locator_problem(&mut self) -> Option<String> {
+        self.running_locator_tool()
+            .filter(|tool| tool.is_finished)?;
+        self.refresh_locators();
+        let new = self.frame.locators.drawn.last()?;
+        new.row.problem.clone()
     }
 
     /// Another command starts, and the finished locator stays.

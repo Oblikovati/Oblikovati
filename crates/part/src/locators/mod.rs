@@ -8,6 +8,9 @@ mod anchor;
 mod cache;
 #[cfg(test)]
 mod cache_tests;
+mod continuity;
+#[cfg(test)]
+mod continuity_tests;
 mod deviation;
 #[cfg(test)]
 mod deviation_tests;
@@ -19,6 +22,7 @@ mod measurement;
 mod number_field;
 mod panel;
 mod pick;
+mod successor;
 #[cfg(test)]
 mod tests;
 mod value_text;
@@ -48,6 +52,8 @@ pub(crate) enum LocatorKind {
     PlaneDeviation,
     /// The distance between the borders of two sides.
     GapCheck,
+    /// How smooth two surfaces are along their shared edges.
+    SurfaceContinuity,
 }
 
 /// What one click gives to a locator.
@@ -78,7 +84,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 12] = [
+const TOOLS: [LocatorTool; 13] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -213,6 +219,16 @@ const TOOLS: [LocatorTool; 12] = [
             (LocatorSlot::Curve, "Pick the guide curve"),
         ],
     },
+    LocatorTool {
+        kind: LocatorKind::SurfaceContinuity,
+        command: continuity::CONTINUITY,
+        name: "Surface Continuity",
+        panel: Some("Surface Continuity Options"),
+        slots: &[
+            (LocatorSlot::Target, "Select the first surface or its edge"),
+            (LocatorSlot::Target, "Select the second surface or its edge"),
+        ],
+    },
 ];
 
 impl LocatorKind {
@@ -256,6 +272,9 @@ pub(crate) struct LocatorOptions {
     /// The numbers that the user typed, by the identity of their field. A length is in cm.
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) numbers: BTreeMap<String, f64>,
+    /// The chosen options of the lists, by the identity of their list.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) choices: BTreeMap<String, String>,
 }
 
 impl LocatorOptions {
@@ -270,6 +289,7 @@ impl Locator {
     fn option_rows(&self, units: &oblikovati_foundation::UnitsOfMeasure) -> Vec<String> {
         match self.kind {
             LocatorKind::GapCheck => gap::gap_rows(&self.options, units),
+            LocatorKind::SurfaceContinuity => continuity::continuity_rows(&self.options, units),
             _ => Vec::new(),
         }
     }

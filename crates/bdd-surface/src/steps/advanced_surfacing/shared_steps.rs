@@ -171,20 +171,6 @@ fn when_fill_the_hole(world: &mut BddWorld) {
     mesh_repair::fill_hole(world);
 }
 
-#[when("I select P1 and P2")]
-fn when_select_p1_p2(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&SelectArgs {
-            refs: Some(vec!["P1".into(), "P2".into()]),
-            mode: "replace".into(),
-        })
-        .expect("model.select(P1, P2)");
-}
-
 #[when("I show it")]
 fn when_show_it(world: &mut BddWorld) {
     ensure_part_doc(world);

@@ -125,6 +125,7 @@ pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Surface to Surface", "Inspect.SurfaceDeviation"),
         entry("Object to Plane", "Inspect.PlaneDeviation"),
         entry("Gap Check", "Inspect.GapCheck"),
+        entry("Surface Continuity", "Inspect.SurfaceContinuity"),
         entry("Annotate", "Inspect.Annotate"),
         entry("Move Locator", "Inspect.MoveLocator"),
     ]

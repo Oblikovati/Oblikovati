@@ -90,6 +90,14 @@ impl<Body, Failure> super::PartFeatureEvaluation<Body, Failure> {
         })
     }
 
+    /// The live bodies that later features made from the bodies of `feature`.
+    /// Example: `let now = evaluation.successors(surface_id).next();`
+    pub(crate) fn successors(&self, feature: FeatureId) -> impl Iterator<Item = &Body> {
+        let slots = self.body_lineage.candidates(feature);
+        let later = slots.filter(move |slot| slot.feature != feature);
+        later.filter_map(|slot| self.bodies.get(&slot))
+    }
+
     /// Copy this evaluation with other bodies in the same slots; an assembly machines the copy.
     /// Example: `evaluation.map_bodies(|body| machine(body))?`.
     pub(crate) fn map_bodies(

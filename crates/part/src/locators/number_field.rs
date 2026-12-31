@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The numbers that a user types in the panel of a locator (#4405).
 
-use super::{LocatorOptions, document::refused, pick::length_text};
+use super::{LocatorOptions, document::refused, pick::amount_text};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
 
@@ -10,6 +10,8 @@ pub(super) struct NumberField {
     pub(super) id: &'static str,
     label: &'static str,
     dimension: Dimension,
+    /// Only a whole number is correct.
+    is_count: bool,
     usual: f64,
     limits: [f64; 2],
 }
@@ -18,6 +20,7 @@ pub(super) const RADIUS: NumberField = NumberField {
     id: "checkRadius",
     label: "Check Radius",
     dimension: Dimension::Length,
+    is_count: false,
     usual: 1.0,
     limits: [0.000_1, 1000.0], // tol:input-range — 0.001 mm to 10 m
 };
@@ -25,11 +28,61 @@ pub(super) const SAMPLES: NumberField = NumberField {
     id: "samples",
     label: "Samples",
     dimension: Dimension::Unitless,
+    is_count: true,
     usual: 10.0,
     limits: [2.0, 1000.0],
 };
+pub(super) const PER_SPAN: NumberField = NumberField {
+    id: "perSpan",
+    label: "Number Per Span",
+    dimension: Dimension::Unitless,
+    is_count: true,
+    usual: 20.0,
+    limits: [1.0, 100.0],
+};
+pub(super) const STEP: NumberField = NumberField {
+    id: "arcLength",
+    label: "Spacing",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.5,
+    limits: [0.001, 100.0], // tol:input-range — 0.01 mm to 1 m
+};
+/// The usual tolerances are the ones of the class-A tools: 0.01 mm, 0.1 degrees, and 10 %.
+pub(super) const GAP_LIMIT: NumberField = NumberField {
+    id: "gapTolerance",
+    label: "Gap Tolerance",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.001, // tol:class-a-g0 — 0.01 mm
+    limits: [0.0, 1.0],
+};
+pub(super) const ANGLE_LIMIT: NumberField = NumberField {
+    id: "angleTolerance",
+    label: "Angle Tolerance",
+    dimension: Dimension::Angle,
+    is_count: false,
+    usual: std::f64::consts::PI / 1800.0, // tol:class-a-g1 — 0.1 degrees
+    limits: [0.0, std::f64::consts::PI],
+};
+pub(super) const RATIO_LIMIT: NumberField = NumberField {
+    id: "curvatureTolerance",
+    label: "Curvature Tolerance",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 0.1, // tol:class-a-g2 — part of the larger curvature
+    limits: [0.0, 1.0],
+};
 
-const FIELDS: [&NumberField; 2] = [&RADIUS, &SAMPLES];
+const FIELDS: [&NumberField; 7] = [
+    &RADIUS,
+    &SAMPLES,
+    &PER_SPAN,
+    &STEP,
+    &GAP_LIMIT,
+    &ANGLE_LIMIT,
+    &RATIO_LIMIT,
+];
 
 /// The field with this identity in a panel; `None` for a field that has no number.
 pub(super) fn number_field(id: &str) -> Option<&'static NumberField> {
@@ -62,8 +115,8 @@ impl NumberField {
 
     fn shown(&self, value: f64, units: &UnitsOfMeasure) -> String {
         match self.dimension {
-            Dimension::Length => length_text(value, units),
-            _ => value.to_string(),
+            Dimension::Unitless => value.to_string(),
+            dimension => amount_text(value, dimension, units),
         }
     }
 
@@ -80,7 +133,7 @@ impl NumberField {
             _ => None,
         };
         let [low, high] = self.limits;
-        let is_whole = |it: &f64| self.dimension != Dimension::Unitless || it.fract() == 0.0;
+        let is_whole = |it: &f64| !self.is_count || it.fract() == 0.0;
         let value = value.filter(|it| (low..=high).contains(it) && is_whole(it));
         value.ok_or_else(|| {
             let limits = self.limits.map(|limit| self.shown(limit, units));

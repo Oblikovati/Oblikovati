@@ -169,6 +169,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.SurfaceDeviation", "Surface to Surface"),
     ("Inspect.PlaneDeviation", "Object to Plane"),
     ("Inspect.GapCheck", "Gap Check"),
+    ("Inspect.SurfaceContinuity", "Surface Continuity"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("View.Flip", "View Flip"),
