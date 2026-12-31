@@ -78,7 +78,8 @@ fn concentric_select_inner_then_outer(world: &mut BddWorld) {
 fn expect_already_exists_dialog(world: &mut BddWorld) {
     let reason = "Sketch constraint already exists";
     expect::text_shown(world, &["Create Constraint", reason]);
-    relation_flow::has(world, CONCENTRIC, 1);
+    // The scenarios of Collinear use these words too; each sketch has one relation.
+    relation_flow::has_only_one_of(world, &[CONCENTRIC, "Collinear"]);
 }
 
 #[then("the dialog closes and Concentric requests its first arc, circle, or ellipse")]

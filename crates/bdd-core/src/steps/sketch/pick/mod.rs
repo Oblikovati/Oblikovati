@@ -17,6 +17,7 @@ pub use crate::steps::sketch::pick::ink::{
     area_has_selection_color, has_selection_color, pixel_has_selection_color, pixel_is_green,
     pixel_is_selected,
 };
+use crate::steps::sketch::pick::menu_room::MenuRows;
 use crate::steps::sketch::pick::shapes::ScreenSketch;
 pub use crate::steps::sketch::pick::shapes::Side;
 pub use crate::steps::sketch::pick::uncovered::{places_on, target_has_selection_color};
@@ -125,12 +126,20 @@ pub fn right_click(world: &mut BddWorld, target: Target) {
 pub fn hidden_by_menu_on(world: &BddWorld, target: Target) -> usize {
     let at = place_for_menu(world, target).map(f64::from);
     let (shapes, view) = screen_sketch(world);
-    let window = view.window();
+    let rows = match target {
+        Target::DimensionText
+        | Target::DimensionLine
+        | Target::DimensionExtension
+        | Target::RadiusLeader
+        | Target::RadiusLeaderEnd => MenuRows::OfMark,
+        _ => MenuRows::OfCurve,
+    };
+    let menu = (view.window(), rows);
     let mut own = places_on(world, target).into_iter();
-    let is_hidden = own.all(|part| menu_room::is_hidden(at, window, part.map(f64::from)));
+    let is_hidden = own.all(|part| menu_room::is_hidden(at, menu, part.map(f64::from)));
     // The menu of a dimension text always covers the text.
     let is_hidden = !matches!(target, Target::DimensionText) && is_hidden;
-    shapes.hidden_by_menu(window, at).0 + usize::from(is_hidden)
+    shapes.hidden_by_menu(menu, at).0 + usize::from(is_hidden)
 }
 
 /// The menu covers what is below and beside the click. A round item and a leader keep their upper
