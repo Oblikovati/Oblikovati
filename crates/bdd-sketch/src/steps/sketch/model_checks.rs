@@ -13,7 +13,7 @@ const SETTLE_TIME: Duration = Duration::from_secs(3);
 /// The direction of an oblique view has no part along an axis that is larger than this.
 const OBLIQUE: f64 = 0.95;
 
-fn settles(is_right: impl Fn() -> bool, message: impl FnOnce() -> String) {
+pub(super) fn settles(is_right: impl Fn() -> bool, message: impl FnOnce() -> String) {
     let settled = wait_for(SETTLE_TIME, || is_right().then_some(()));
     assert!(settled.is_some(), "{}", message());
 }

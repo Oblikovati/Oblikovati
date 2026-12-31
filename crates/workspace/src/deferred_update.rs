@@ -2,7 +2,9 @@
 //! Immediate Update of the Parameters window: without it, a changed parameter waits until the user
 //! updates the part, and the part keeps its last result (#4430).
 
-use crate::{DocumentFiles, OpenDocument, Workspace, workspace_state::WorkspaceState};
+use crate::{
+    DocumentFiles, OpenDocument, Workspace, WorkspaceError, workspace_state::WorkspaceState,
+};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::EvaluatedPart;
 use oblikovati_part::PartDocument;
@@ -95,6 +97,15 @@ impl WorkspaceState {
         if rebuild {
             self.forget_part_evaluation(id);
         }
+    }
+
+    /// A sketch on a body needs the evaluated part before a reader or an edit of the document.
+    /// A valid result stays in use, thus this costs nothing after the first call.
+    pub(crate) fn locate_body_sketches(&mut self, id: DocumentId) -> Result<(), WorkspaceError> {
+        if self.require_part(id)?.document().has_sketch_on_body() {
+            self.evaluate_part(id)?;
+        }
+        Ok(())
     }
 
     /// The result that stays in use: the one of this content, or the one before a waiting change.

@@ -26,6 +26,7 @@ mod move_same_point;
 mod move_setup;
 mod move_target;
 mod ops;
+mod prompts_page;
 mod question_list;
 mod rotate_constraint_a;
 mod rotate_constraint_b;

@@ -7,7 +7,6 @@ use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::curve_format;
 use crate::steps::sketch::pick::{self, Side, Target};
-use crate::steps::sketch::view_colors;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -116,8 +115,7 @@ fn select_rect_parallel_relation(world: &mut BddWorld) {
 
 #[when("the user right-clicks the rectangle's Parallel constraint glyph")]
 fn right_click_rect_parallel_glyph(world: &mut BddWorld) {
-    pick::look_above_menu(world);
-    pick::right_click_glyph(world, "Parallel constraint", None);
+    view::right_click_mark(world, view::PARALLEL);
 }
 
 #[when("the user clicks the separate rectangle's Parallel constraint glyph without a modifier")]
@@ -135,9 +133,8 @@ fn parallel_selected_not_circle(world: &mut BddWorld) {
 #[then("its associated rectangle sides are blue and the glyph is red")]
 #[then("the two related rectangle sides are blue and the relation glyphs are red")]
 fn parallel_sides_blue_glyph_red(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Parallel constraint"], true);
-    expect::selected(world, 1);
-    view_colors::shows(world, view_colors::RED, true);
+    view::one_pair_is_blue(world);
+    view::checked_marks_are_red(world, view::PARALLEL);
 }
 
 #[then("the circle returns to its unselected color")]

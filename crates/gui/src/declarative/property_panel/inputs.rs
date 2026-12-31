@@ -11,7 +11,7 @@ use crate::{
 };
 use imgui::{InputTextCallback, StyleColor, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::Dimension;
+use oblikovati_foundation::{Diagnostic, Dimension};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// What the panel adds to the fields of its tool in one frame.
@@ -60,6 +60,7 @@ pub(super) struct FieldStates<'a> {
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
     pub(super) hints: PanelHints<'a>,
+    diagnostics: &'a [Diagnostic],
 }
 
 impl<'a> FieldStates<'a> {
@@ -72,6 +73,19 @@ impl<'a> FieldStates<'a> {
             parameters: &spec.parameters,
             lists: &spec.list_fields,
             hints: PanelHints::default(),
+            diagnostics: &spec.diagnostics,
+        }
+    }
+
+    /// Tell why the tool refused the value of the field that was drawn last (scale-17).
+    fn tell_refusal(&self, ui: &Ui, field: &str) {
+        let is_about = |it: &&Diagnostic| {
+            let defect = it.defect.as_ref();
+            defect.is_some_and(|defect| defect.entity == field)
+        };
+        let reason = self.diagnostics.iter().find(is_about);
+        if let Some(reason) = reason.filter(|_| ui.is_item_hovered()) {
+            ui.tip_text(&reason.message);
         }
     }
 
@@ -260,6 +274,7 @@ fn edit_quantity(
     fields.hints.give_focus(ui, id);
     let typed = quantity_field(ui, (id, label), width, expression, enabled);
     fields.hints.note(ui, id, enabled);
+    fields.tell_refusal(ui, id);
     push_confirm(ui, events);
     if (is_count && enabled && count_field::draw_arrows(ui, id, label, expression)) || typed {
         push_quantity(id, expression, events);

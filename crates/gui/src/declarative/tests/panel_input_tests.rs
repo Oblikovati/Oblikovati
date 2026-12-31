@@ -269,3 +269,30 @@ fn a_count_changes_with_its_arrows_and_with_the_keys() {
     }
     assert_eq!(changes, [count("4")]);
 }
+
+/// Stretch-46: the last button gets the keyboard, and the focus is no press of it.
+#[test]
+fn the_last_answer_can_have_the_keyboard() {
+    let mut panel = GenericPropertyPanel::default();
+    let mut spec = PropertyPanelSpec::new("Sketch.Stretch", "Relax Dimensions");
+    spec.actions.cancel_label = "No";
+    spec.actions.can_cancel = true;
+    panel.open(spec);
+    panel.focus_field(LAST_ANSWER);
+    let mut ctx = crate::test_context::create();
+    ctx.set_ini_filename(None);
+    let io = ctx.io_mut();
+    io.config_flags |= imgui::ConfigFlags::NAV_ENABLE_KEYBOARD;
+    io.display_size = [1024., 768.];
+    ctx.fonts().build_rgba32_texture();
+    let (mut events, mut focused) = (Vec::new(), false);
+    for _ in 0..4 {
+        let guard = crate::accessibility::begin_frame_capture();
+        panel.draw(ctx.frame(), None, &mut events);
+        let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+        focused = widgets.iter().any(|it| it.label == "No" && it.focused);
+        ctx.render();
+    }
+    assert!(focused);
+    assert_eq!(events, []);
+}

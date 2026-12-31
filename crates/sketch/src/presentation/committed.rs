@@ -36,8 +36,30 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let selection = ViewportSketchSelection::default();
-        let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
+        self.sample_with(&ViewportSketchSelection::default(), deflection, palette)
+    }
+
+    fn sample_without_handles(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let hidden = ViewportSketchSelection {
+            spline_handles_hidden: true,
+            ..Default::default()
+        };
+        self.sample_with(&hidden, deflection, palette)
+    }
+}
+
+impl CommittedSketches {
+    fn sample_with(
+        &self,
+        selection: &ViewportSketchSelection,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut batch = sample_display_batch(&self.planar, deflection, palette, selection)?;
         for sketch in &self.spatial {
             sketch.append(deflection, palette, &mut batch);
         }

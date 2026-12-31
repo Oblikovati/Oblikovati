@@ -23,6 +23,8 @@ mod edit_coord_sys_p2;
 mod edit_coord_sys_p3;
 mod explode_block_p1;
 mod explode_block_p2;
+mod frame_place;
+mod frame_tool;
 mod image_p1;
 mod image_p2;
 mod image_p3;
