@@ -85,7 +85,7 @@ fn upload_window_title<F: DocumentFiles>(
 }
 
 /// The stripes of a zebra follow the camera, thus a move colors the faces again.
-fn upload_scene<F: DocumentFiles>(
+pub(super) fn upload_scene<F: DocumentFiles>(
     view: &mut Viewport,
     desktop: &mut DesktopRuntime<F>,
 ) -> Result<(), String> {
@@ -94,12 +94,23 @@ fn upload_scene<F: DocumentFiles>(
         view.set_camera(desktop.current_camera())?;
     }
     let shader = desktop.surface_shader();
-    let recolored = view.set_diagnostic_shader(None, shader)?;
+    let recolored = view.set_diagnostic_shader(None, shader)? | upload_debug_colors(view, desktop)?;
     let restyled = upload_look(view, desktop)?;
     if desktop.take_scene_dirty() || recolored || restyled || (moved && shader.is_some()) {
         view.submit(desktop.current_scene())?;
     }
     Ok(())
+}
+
+/// The colors for the orientation, the faces, or the triangles of the model. The API kept them, but
+/// the desktop view did not get them (#4405).
+fn upload_debug_colors<F: DocumentFiles>(
+    view: &mut Viewport,
+    desktop: &DesktopRuntime<F>,
+) -> Result<bool, String> {
+    let turned = view.set_normal_debug(None, desktop.normal_debug())?;
+    let (on, per_triangle) = desktop.mesh_colors();
+    Ok(turned | view.set_mesh_colors(None, on, per_triangle)?)
 }
 
 /// The background comes first, because a mode without faces hides edges with its color.
