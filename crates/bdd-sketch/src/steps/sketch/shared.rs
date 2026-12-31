@@ -212,6 +212,15 @@ pub(super) fn open_sketch_fixture_in_view(world: &mut BddWorld, relative: &str, 
 /// `open_folded_tool(world, "Format", "Region Properties")`
 pub(super) fn open_folded_tool(world: &mut BddWorld, panel: &str, button: &str) {
     trace::note_start(world);
+    unfold_tool(world, panel, button);
+    click_ui(world, button);
+}
+
+/// Show `button` of the tab Sketch as [`open_folded_tool`] does, without a click on it.
+///
+/// # Example
+/// `unfold_tool(world, "Constrain", "Smooth (G2)")`
+pub(super) fn unfold_tool(world: &mut BddWorld, panel: &str, button: &str) {
     click_ui(world, "Sketch");
     for opener in [panel, &format!("More {panel} commands")] {
         if !is_on_screen(world, button) && is_on_screen(world, opener) {
@@ -220,7 +229,6 @@ pub(super) fn open_folded_tool(world: &mut BddWorld, panel: &str, button: &str) 
         }
     }
     expect::text_shown(world, &[button]);
-    click_ui(world, button);
 }
 
 fn is_on_screen(world: &BddWorld, name: &str) -> bool {
