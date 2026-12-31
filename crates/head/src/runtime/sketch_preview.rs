@@ -186,12 +186,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(tight);
         }
         // A view that cannot take a click has no preview; the click tells the reason.
-        let cursor = match key.typed {
-            Some(place) => Some((place, 0.0)),
-            None => key
-                .cursor
-                .and_then(|cursor| self.sketch_position(cursor).ok()),
-        };
+        let position = |cursor| self.sketch_position(cursor).ok();
+        let typed = key.typed.map(|place| (place, 0.0));
+        let cursor = typed.or_else(|| key.cursor.and_then(position));
         let strokes = self
             .workspace
             .preview_sketch_click(cursor, plane, &key.marked)?;
