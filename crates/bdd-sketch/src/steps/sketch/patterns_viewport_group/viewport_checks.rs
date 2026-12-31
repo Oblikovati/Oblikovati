@@ -283,7 +283,7 @@ pub(super) fn menu_is_ready(world: &BddWorld) {
     expect::menu_open(world, true);
     rests(world, "menu", |world| {
         let nodes = world.query_widgets().ok()?.into_iter();
-        nodes.filter(|node| node.role == "menu").last()?.bounds
+        nodes.rev().find(|node| node.role == "menu")?.bounds
     });
 }
 
