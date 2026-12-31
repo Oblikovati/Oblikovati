@@ -5,7 +5,8 @@ use super::{
     close_loop::CLOSE_LOOP, sketch_doctor::SKETCH_DOCTOR, spatial_curve_style::ITEM_PROPERTIES,
 };
 use crate::runtime::{
-    DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
+    DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, planar_projection::PROJECT_TO_3D_SKETCH,
+    surface_shading::CURVATURE_COMB,
 };
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_foundation::SketchLocalEntityId;
@@ -201,6 +202,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command_id {
             COPY => self.copy_selected_geometry(),
             PROJECT_CUT_EDGES => self.project_cut_edges().map(|()| true),
+            PROJECT_TO_3D_SKETCH => self.open_planar_projection().map(|()| true),
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
             CLOSE_LOOP => self.ask_close_loop().map(|()| true),

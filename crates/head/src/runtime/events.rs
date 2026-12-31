@@ -36,6 +36,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_grounded_triad(event)
             || self.try_route_free_move_event(event)
             || self.try_route_navigation_event(event)
+            || self.try_route_projection_target(event)
             || self.try_route_pointer_event(event)
             || self.try_route_spatial_click(event)
     }

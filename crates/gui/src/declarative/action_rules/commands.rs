@@ -36,12 +36,18 @@ fn command(id: &str, state: &GuiCommandState) -> bool {
     state.document.is_some() && !held && !blocked_in_express && !state.transaction_open && target
 }
 
-fn is_sketch_edit_command(id: &str) -> bool {
+/// The rows of the button Project Geometry.
+fn is_projection_command(id: &str) -> bool {
     matches!(
         id,
+        "Sketch.ProjectGeometry" | "Sketch.ProjectCutEdges" | "Sketch.ProjectTo3DSketch"
+    )
+}
+
+fn is_sketch_edit_command(id: &str) -> bool {
+    let is_edit = matches!(
+        id,
         "Sketch.CreateBlock"
-            | "Sketch.ProjectGeometry"
-            | "Sketch.ProjectCutEdges"
             | "Sketch.Move"
             | "Sketch.Copy"
             | "Sketch.Rotate"
@@ -54,7 +60,8 @@ fn is_sketch_edit_command(id: &str) -> bool {
             | "Sketch.AutoDimension"
             | "Sketch.ShowConstraints"
             | "Sketch.ShowFormat"
-    )
+    );
+    is_edit || is_projection_command(id)
 }
 
 fn has_step(state: &GuiCommandState, document: u64, position: i64) -> bool {

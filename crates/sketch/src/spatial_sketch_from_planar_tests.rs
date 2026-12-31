@@ -150,3 +150,14 @@ fn break_link_removes_the_link_and_keeps_the_curves() {
     );
     assert!(sketches.break_spatial_link(link).is_err(), "no link");
 }
+
+#[test]
+fn the_mark_of_the_sketch_origin_stays_behind() {
+    let mut document = document(circles);
+    let (sketches, source) = &mut document;
+    let marked = sketches.set_origin_point_projection(*source, id(4));
+    marked.expect("the projected origin");
+    let made = project(&mut document, &[target([0.0, 0.0, 1.0])]).expect("projected");
+    let sketch = document.0.spatial(made).expect("the 3D sketch");
+    assert_eq!(sketch.points().len(), 2, "only the free points 2 and 3");
+}

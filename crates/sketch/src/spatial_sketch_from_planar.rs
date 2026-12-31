@@ -3,12 +3,12 @@
 
 use super::{
     SpatialProjectFacePlane, SpatialSketch, SpatialSketchProjectedFrom2d, SpatialSketchRecipe,
-    import::{FlatImport, FlatPlacement},
+    import::{FlatImport, FlatPlacement, is_part_of_curve},
     project_point_onto_plane_along_vector,
 };
 use crate::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchError, SpatialHostGeometry,
-    sketch::{Sketch2D, SketchEntityId, SketchPlane},
+    sketch::{PlanarConstraint, Sketch2D, SketchEntityId, SketchPlane},
     vec3::{cross, norm},
 };
 use oblikovati_foundation::RecipeIdAllocator;
@@ -70,12 +70,11 @@ fn projected_sketch(
     if targets.is_empty() {
         return Err("expected one target face or more, got 0".into());
     }
-    let flat = placed.geometry();
-    require_supported(flat)?;
+    require_supported(placed.geometry())?;
     let id = DocumentSketchId(next(ids)?);
     let mut recipe = SpatialSketch::new(id, Some(name), Vec::new(), Vec::new())?.recipe();
     for target in targets {
-        project_onto(flat, plane, target, (&mut recipe, ids))?;
+        project_onto(placed, plane, target, (&mut recipe, ids))?;
         let link = new_link(placed, target, &recipe, next(ids)?);
         recipe.projected_from_2d.push(link);
     }
@@ -105,18 +104,37 @@ fn require_supported(flat: &Sketch2D) -> Result<(), String> {
 }
 
 fn project_onto(
-    flat: &Sketch2D,
+    placed: &PlacedSketch,
     plane: SketchPlane,
     target: &SpatialProjectFacePlane,
     (recipe, ids): (&mut SpatialSketchRecipe, &mut RecipeIdAllocator),
 ) -> Result<(), String> {
+    let flat = placed.geometry();
     require_round_curves_stay_round(flat, plane, target)?;
+    let marks = origin_marks(placed).into_iter();
+    let without: Vec<_> = marks.filter(|it| !is_part_of_curve(flat, *it)).collect();
     let place = |at| place_on(target, plane, at);
     let placement = FlatPlacement {
         place: &place,
         normal: plane.normal(),
+        without: &without,
     };
     FlatImport::new(flat, &placement, recipe, ids)?.add_curves()
+}
+
+/// The origin point is a mark of the sketch, and the user did not draw it: a new sketch grounds
+/// it, and an opened document can have it as a projection.
+fn origin_marks(placed: &PlacedSketch) -> Vec<SketchEntityId> {
+    let anchors = placed.point_projections().iter().map(|it| it.anchor);
+    let constraints = placed.geometry().constraints().iter();
+    let grounded = constraints.filter_map(|it| match &it.relation {
+        PlanarConstraint::Ground { points } => match points.as_slice() {
+            [only] if only.position == [0.0; 2] => Some(only.id),
+            _ => None,
+        },
+        _ => None,
+    });
+    anchors.chain(grounded).collect()
 }
 
 fn require_round_curves_stay_round(

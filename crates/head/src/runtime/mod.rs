@@ -96,6 +96,7 @@ mod part_panels;
 mod pattern_menu;
 mod pick_filter;
 mod placement_guides;
+mod planar_projection;
 mod point_clouds;
 mod pointed_component;
 mod precise_triad;

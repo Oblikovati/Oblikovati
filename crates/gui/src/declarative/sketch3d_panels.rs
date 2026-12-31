@@ -7,6 +7,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::Dimension;
 
+mod surface_controls;
 pub mod transform_bar;
 
 /// Interactive 3D Sketch tool panels wired to `DesktopRuntime` and `GenericPropertyPanel`.
@@ -29,6 +30,8 @@ pub enum Sketch3DPanelKind {
     IncludeGeometry,
     Dimension,
     Transform,
+    /// Starts in a 2D sketch, and makes a new 3D sketch.
+    ProjectTo3DSketch,
 }
 
 const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
@@ -113,6 +116,11 @@ const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
         "Transform 3D",
         "Select 3D sketch entities",
     ),
+    (
+        "Sketch.ProjectTo3DSketch",
+        "Project to 3D Sketch",
+        "Select faces or planes for the projection",
+    ),
 ];
 
 const _: () = assert!(SKETCH3D_PANEL_META.len() == Sketch3DPanelKind::ALL.len());
@@ -137,6 +145,7 @@ impl Sketch3DPanelKind {
         Self::IncludeGeometry,
         Self::Dimension,
         Self::Transform,
+        Self::ProjectTo3DSketch,
     ];
 
     /// Canonical command ID for this 3D Sketch panel.
@@ -291,7 +300,7 @@ fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
         K::Spline | K::ControlPointSpline | K::SmoothG2 => spline_controls(kind),
         K::Bend | K::HelicalCurve | K::EquationCurve => parametric_curve_controls(kind),
         K::Dimension | K::Transform => dim_transform_controls(kind),
-        _ => surface_and_include_controls(kind),
+        _ => surface_controls::surface_and_include_controls(kind),
     }
 }
 
@@ -365,51 +374,6 @@ fn helical_controls() -> Vec<PanelControlSpec> {
         text_input("revolutions", "Revolutions", "1.000"),
         qty("taper", "Taper", Dimension::Angle, "0 deg"),
         toggle("clockwise", "Clockwise", false),
-    ]
-}
-
-fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
-    use Sketch3DPanelKind as K;
-    match kind {
-        K::IntersectionCurve => vec![
-            selector("firstSet", "1", SelectorKind::Face, 1, None),
-            selector("secondSet", "2", SelectorKind::Face, 1, None),
-        ],
-        K::ProjectToSurface => project_to_surface_controls(),
-        K::CurveOnFace => vec![
-            selector("face", "Target Face", SelectorKind::Face, 1, Some(1)),
-            selector("points", "Fit Points", SelectorKind::Vertex, 2, None),
-        ],
-        K::SilhouetteCurve => vec![
-            selector("faces", "Body / Faces", SelectorKind::Face, 1, None),
-            selector("direction", "Direction", SelectorKind::Axis, 1, Some(1)),
-        ],
-        _ => include_geometry_controls(),
-    }
-}
-
-fn include_geometry_controls() -> Vec<PanelControlSpec> {
-    let kind = SelectorKind::Edge;
-    vec![selector(
-        "geometry",
-        "Edges / Vertices / Sketch",
-        kind,
-        1,
-        None,
-    )]
-}
-
-fn project_to_surface_controls() -> Vec<PanelControlSpec> {
-    const OUTPUTS: &[&str] = &[
-        "Project Along Vector",
-        "Project to Closest Point",
-        "Wrap to Surface",
-    ];
-    vec![
-        selector("faces", "Faces", SelectorKind::Face, 1, None),
-        selector("curves", "Curves", SelectorKind::Edge, 1, None),
-        selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
-        choice_control("output", "Output", OUTPUTS, true),
     ]
 }
 

@@ -83,9 +83,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let items = self.items_in_selection_color().into_iter();
         let items = items.filter(|item| !formatted.contains(item));
         let curves: BTreeSet<_> = items
-            .filter_map(|item| {
+            .flat_map(|item| {
                 let handle = self.handle_stroke(&item);
-                handle.or_else(|| self.construction_stroke(&item))
+                let own = handle.or_else(|| self.construction_stroke(&item));
+                own.into_iter().chain(self.projection_strokes(&item))
             })
             .collect();
         match self.outline_color().filter(|_| !curves.is_empty()) {

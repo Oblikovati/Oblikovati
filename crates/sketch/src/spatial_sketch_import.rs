@@ -163,6 +163,8 @@ fn push_line(
 pub(super) struct FlatPlacement<'a> {
     pub(super) place: &'a dyn Fn([f64; 2]) -> Result<[f64; 3], String>,
     pub(super) normal: [f64; 3],
+    /// Points that stay behind, such as the projected origin of the sketch.
+    pub(super) without: &'a [SketchEntityId],
 }
 
 impl FlatPlacement<'_> {
@@ -170,6 +172,7 @@ impl FlatPlacement<'_> {
         Self {
             place: &|[x, y]| Ok([x, y, 0.0]),
             normal: [0.0, 0.0, 1.0],
+            without: &[],
         }
     }
 }
@@ -205,7 +208,8 @@ impl<'a> FlatImport<'a> {
     fn add_points(&mut self) -> Result<(), String> {
         let flat = self.flat;
         let points = flat.points().iter();
-        for point in points.filter(|it| !is_only_center(flat, it.id)) {
+        let without = self.placement.without;
+        for point in points.filter(|it| !is_only_center(flat, it.id) && !without.contains(&it.id)) {
             let place = (self.placement.place)(point.position)?;
             let id = push_points(self.recipe, &[place], self.ids)?[0];
             self.copies.insert(point.id, (id, place));
@@ -284,10 +288,15 @@ impl<'a> FlatImport<'a> {
 }
 
 fn is_only_center(flat: &Sketch2D, id: SketchEntityId) -> bool {
+    let is_center = flat.circles().iter().any(|circle| circle.center == id);
+    is_center && !is_part_of_curve(flat, id)
+}
+
+/// True for the end of a line, and for each point of an arc.
+pub(super) fn is_part_of_curve(flat: &Sketch2D, id: SketchEntityId) -> bool {
     let ends_line = flat.lines().iter().any(|line| line.endpoints.contains(&id));
     let is_in_arc = |arc: &SketchArc2D| [arc.center, arc.start, arc.end].contains(&id);
-    let is_center = flat.circles().iter().any(|circle| circle.center == id);
-    is_center && !ends_line && !flat.arcs().iter().any(is_in_arc)
+    ends_line || flat.arcs().iter().any(is_in_arc)
 }
 
 #[cfg(test)]
