@@ -83,9 +83,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a profile sweep preview with two profiles on one path|\
-    a projection made along a picked vector object|\
-    a projection made with Create Curves, Vector Options Z, Limit Projection on, Positive Distance 17\\.5 and Negative Distance 18\\.5|\
-    a projection made with Vector Options View|\
     a radius locator at the middle of an arc of radius 10 mm|\
     a radius locator whose label was dragged aside|\
     a reference plane rotated 30 degrees is the active construction plane|\

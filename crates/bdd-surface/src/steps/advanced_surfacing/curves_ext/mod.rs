@@ -17,5 +17,8 @@ mod detach_pieces;
 mod keypoints;
 mod keypoints_b;
 mod planarize;
+mod project_closed;
+mod project_curve;
+mod project_inputs;
 mod section_curves;
 mod surface_offsets;
