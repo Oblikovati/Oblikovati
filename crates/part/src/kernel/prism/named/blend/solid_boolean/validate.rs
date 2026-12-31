@@ -6,6 +6,10 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tktopalgo::brep_gprop::BRepGProp;
 
+/// An error limit of 1 or more selects the integration of fixed order. Only the sign of the area is
+/// necessary here, and the adaptive integration used 21% of a join of a face with 40 holes (#4430).
+const FIXED_ORDER: f64 = 1.0;
+
 pub(super) fn validate_result_faces(
     target: &Shape,
     result: &Shape,
@@ -28,7 +32,7 @@ pub(super) fn validate_result_faces(
 
 fn validate_single_result_face(face: &Shape, operation: &str) -> Result<(), String> {
     let mut properties = GProps::new();
-    BRepGProp::surface_properties(face, &mut properties, false, false)
+    BRepGProp::surface_properties_eps(face, &mut properties, FIXED_ORDER, false)
         .map_err(|error| format!("{operation} result face: expected analytic area: {error}"))?;
     let area = properties.mass();
     let loops = entities(face, ShapeEnum::Wire)?.len();

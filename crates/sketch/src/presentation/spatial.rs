@@ -49,7 +49,10 @@ impl SpatialStrokes {
         for helix in self.0.helices() {
             batch.items.push(helix_axis_item(sketch, helix, palette));
         }
-        for point in self.0.points() {
+        super::spatial_spline_aids::append(&self.0, palette, batch);
+        // A hidden polygon hides its vertices, and no click finds them.
+        let points = self.0.points().iter();
+        for point in points.filter(|it| !self.0.is_hidden_spline_interior_vertex(it.id)) {
             batch.items.push(spatial_point_item(sketch, point, palette));
         }
     }

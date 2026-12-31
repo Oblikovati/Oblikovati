@@ -63,6 +63,13 @@ struct CheckedBooleanInput<'a> {
     allow_split: bool,
 }
 
+impl CheckedBooleanInput<'_> {
+    /// Only the result of a checked Boolean has face volumes.
+    fn is_target_checked(&self) -> bool {
+        self.remapped_face_volumes.is_some()
+    }
+}
+
 #[derive(Debug)]
 struct CheckedBooleanOutput {
     shape: Shape,
@@ -269,7 +276,8 @@ fn validate_boolean_solid(
         input.operation,
     )?;
     let label = format!("{} result", input.operation);
-    incremental_check::validate_boolean_geometry(input.target_snapshot, &shape, &label)?;
+    let (before, is_checked) = (input.target_snapshot, input.is_target_checked());
+    incremental_check::validate_boolean_geometry(before, &shape, is_checked, &label)?;
     validate_result_faces(input.target, &shape, input.operation)?;
     let achieved_tolerance = check_boolean_tolerances(input, &shape)?;
     Ok((shape, label, achieved_tolerance))

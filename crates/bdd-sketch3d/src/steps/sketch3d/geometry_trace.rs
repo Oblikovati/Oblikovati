@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The geometry of the open 3D sketch before the first click of a scenario (#4430).
+//! The geometry of the open 3D sketch before the first click or search of a scenario (#4430).
 
-use super::shared_live::{active_sketch3d_index, sketch3d_entities};
+use super::shared_live::{active_sketch3d_index, list_sketches3d, sketch3d_entities};
 use crate::world::BddWorld;
 
 const FIRST_GEOMETRY: &str = "first_3d_geometry";
 
-/// Keep the geometry. A later call changes nothing.
+/// Keep the geometry. A later call changes nothing, and a part without a 3D sketch has none.
 ///
 /// # Example
 /// `geometry_trace::note_first(world)`
 pub(super) fn note_first(world: &mut BddWorld) {
+    if world.sketch.kv.contains_key(FIRST_GEOMETRY) || list_sketches3d(world).is_empty() {
+        return;
+    }
     let now = geometry(world);
-    let state = &mut world.sketch.kv;
-    state.entry(FIRST_GEOMETRY.into()).or_insert(now);
+    world.sketch.kv.insert(FIRST_GEOMETRY.into(), now);
 }
 
 /// The points and the curves of the open 3D sketch are where they were before the first click.

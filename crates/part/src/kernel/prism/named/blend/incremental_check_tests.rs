@@ -50,5 +50,9 @@ fn incremental_per_face_volume_matches_full_analytic_properties() {
             full_cut.centroid[i]
         );
     }
-    validate_boolean_geometry(&target_snapshot, &cut_shape, "cut geom").expect("valid cut");
+    for is_target_checked in [true, false] {
+        let checked =
+            validate_boolean_geometry(&target_snapshot, &cut_shape, is_target_checked, "cut geom");
+        checked.expect("valid cut");
+    }
 }

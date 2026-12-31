@@ -105,15 +105,16 @@ fn wrapped_cylinder_placement_validates_seam_and_roundtrips_recipe_v21() {
     let restored = DocumentSketches::from_recipe(&recipe).unwrap();
     assert!(sketches.same_recipe(&restored));
 
-    // Version boundary checks: v20 must reject wrapped_cylinder, and v23 does not exist yet.
-    // Version 22 came with the text styles and font files of a sketch (#4426).
+    // Version boundary checks: v20 must reject wrapped_cylinder, and v24 does not exist yet.
+    // Version 22 came with the text styles and font files of a sketch (#4426), and version 23 with
+    // more than one loaded line type (#4430).
     let mut bad_v20 = recipe.clone();
     bad_v20.version = 20;
     assert!(DocumentSketches::from_recipe(&bad_v20).is_err());
 
-    let mut bad_v23 = recipe;
-    bad_v23.version = 23;
-    assert!(DocumentSketches::from_recipe(&bad_v23).is_err());
+    let mut bad_v24 = recipe;
+    bad_v24.version = 24;
+    assert!(DocumentSketches::from_recipe(&bad_v24).is_err());
 }
 
 #[test]

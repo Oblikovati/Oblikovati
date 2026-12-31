@@ -2,7 +2,7 @@
 //! Fillet and Chamfer in the window (#4430): the method and the values for the next chamfer, the
 //! message for a value that no chamfer can have, and OK without a pick.
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, sketch_pick_cue::PickedItem};
 use oblikovati_gui::GuiSheetNotice;
 use oblikovati_workspace::DocumentFiles;
 
@@ -66,6 +66,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(field) = self.workspace.refused_sketch_tool_field() {
             self.shell.property_panel_mut().focus_field(field);
         }
+    }
+
+    /// True after the last edge of a chamfer: the tool waits for the next first edge.
+    pub(super) fn chamfer_is_complete(&self) -> bool {
+        self.chamfer_is_active() && self.sketch_picks("entities").is_empty()
+    }
+
+    /// The edge that completed the chamfer. The tool has no pick then, but the cue of the click
+    /// stays (chamfer-08).
+    pub(super) fn chamfered_candidate(&self, items: &[(PickedItem, String)]) -> Option<usize> {
+        let is_entity = |(item, _): &(PickedItem, String)| matches!(item, PickedItem::Entity(_));
+        let first = items.iter().position(is_entity);
+        first.filter(|_| self.chamfer_is_complete())
+    }
+
+    /// Escape first closes the list of candidates, and Chamfer goes on.
+    pub(super) fn closes_chamfer_list(&mut self) -> bool {
+        self.chamfer_is_active() && self.close_sketch_pick_list()
     }
 
     /// OK without a pick only closes Fillet and Chamfer, because each corner is complete at its
