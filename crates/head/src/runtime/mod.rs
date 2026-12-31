@@ -89,6 +89,7 @@ mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 mod marking_menu;
+mod mass_report;
 mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;

@@ -194,6 +194,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("Inspect.DeleteLocators", "Delete Locators"),
+    ("Inspect.MassProperties", "Mass Properties"),
     ("View.Flip", "View Flip"),
     ("View.Both", "View Both"),
     ("View.CalibrateTrueScale", "Calibrate 1:1"),

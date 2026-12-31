@@ -154,6 +154,7 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+        entry("Mass Properties", "Inspect.MassProperties"),
     ]
 }
 
