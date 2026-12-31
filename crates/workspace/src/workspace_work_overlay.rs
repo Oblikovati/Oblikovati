@@ -6,6 +6,9 @@ use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::PartDocument;
 
+/// The name of the edit in the Undo list.
+const AUTO_RESIZE: &str = "Auto-Resize";
+
 /// The objects of a selected node of an add-in pane; a color between the ones of the selection
 /// and of a warning.
 const NODE_COLOR: oblikovati_api::types::Rgba = oblikovati_api::types::Rgba {
@@ -64,19 +67,20 @@ impl<F: DocumentFiles> Workspace<F> {
         item: OriginItem,
         automatic: bool,
     ) -> Result<(), WorkspaceError> {
-        const LABEL: &str = "Auto-Resize";
-        let change = |part: &mut PartDocument| part.set_origin_auto_resize(item, automatic);
+        let change = |part: &mut PartDocument| {
+            part.set_origin_auto_resize(item, automatic);
+            Ok(())
+        };
         if let Some(id) = self.active_assembly() {
-            let changed = self.edit_assembly(id, LABEL, |own| {
+            let changed = self.edit_assembly(id, AUTO_RESIZE, |own| {
                 let mut part = own.lend_part()?;
-                change(&mut part);
+                change(&mut part)?;
                 own.take_back(&part)
             });
             return changed.map(|_| ());
         }
         let id = self.picked_part()?;
-        let changed = self.edit_part(id, LABEL, |part| Ok(change(part)));
-        changed.map(|_| ())
+        self.edit_part(id, AUTO_RESIZE, change).map(|_| ())
     }
 
     pub(crate) fn datums_of(&mut self, id: DocumentId) -> Result<Vec<DatumShape>, WorkspaceError> {
