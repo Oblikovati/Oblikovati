@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The images of a sketch in the model browser, each below its sketch (#4430).
+use super::found_row::{self, GuiBrowserRow};
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiBrowserImage, GuiCommandState, GuiShellAction, GuiSketchImageAction as Ask};
 use imgui::Ui;
@@ -29,7 +30,9 @@ fn image_row(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _image = ui.push_id(format!("sketch-image-{}", image.id.0));
-    super::block_rows::block_row(ui, &image.name, false);
+    let place = GuiBrowserRow::SketchItem(image.sketch, image.id);
+    super::block_rows::block_row(ui, &image.name, found_row::is_found(state, place));
+    found_row::scroll_to(ui, state, place);
     let Some(_menu) = ui.item_menu(None) else {
         return;
     };

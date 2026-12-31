@@ -7,7 +7,9 @@ use super::{
     spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
     spatial_sketches::CONSTRUCTION,
 };
-use crate::runtime::{DesktopRuntime, surface_shading::CURVATURE_COMB};
+use crate::runtime::{
+    DesktopRuntime, find_in_browser::FIND_IN_BROWSER, surface_shading::CURVATURE_COMB,
+};
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 use oblikovati_gui::{GuiDimensionAction, GuiPickCueChoice, GuiShellAction, GuiViewportMenuRow};
@@ -350,7 +352,7 @@ fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     rows.push(row("Break Link", GuiShellAction::Command(BREAK_LINK)));
     rows.push(row(
         "Find in Browser",
-        GuiShellAction::Command("View.FindInBrowser"),
+        GuiShellAction::Command(FIND_IN_BROWSER),
     ));
 }
 

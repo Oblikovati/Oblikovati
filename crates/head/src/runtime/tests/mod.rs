@@ -58,6 +58,7 @@ mod extrude_side_tests;
 mod face_profile_tests;
 mod feature_dimensions_tests;
 mod feature_preview_tests;
+mod find_in_browser_tests;
 mod finish_history_tests;
 mod format_text_tests;
 mod frame_command_guard_tests;
