@@ -99,8 +99,9 @@ pub(super) const BLEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             min_count: 2,
             max_count: Some(2),
         },
-        continuity("continuityA", "Continuity A", "G2"),
-        continuity("continuityB", "Continuity B", "G2"),
+        // A straight curve takes no more than G1.
+        continuity("continuityA", "Continuity A", "G1"),
+        continuity("continuityB", "Continuity B", "G1"),
         choice("atA", "End of Curve A", END_OPTS, "Nearest"),
         quantity("tA", "Parameter A", Dimension::Unitless, "0.5"),
         choice("atB", "End of Curve B", END_OPTS, "Nearest"),

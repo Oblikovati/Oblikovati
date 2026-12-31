@@ -3,6 +3,10 @@
 //! deserializing `oblikovati_api::wire::featureargs::{CvCurve, EditPointCurve, BlendCurve}`
 //! (#4250, #4261).
 
+#[path = "wire_surfacing_curves_limits.rs"]
+pub(super) mod limits;
+
+use self::limits::{require_curved_parent, require_degree_for_ends};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -20,8 +24,8 @@ use crate::{
             parse_unit_param, resolve_snap_pair, snap_derivative_rank,
         },
         wire_surfacing_refs::{
-            collect_refs, eval_scalar_expr_or, finalize_with_curve_recipe, is_empty_ref,
-            parse_canonical_points, parse_continuity_str, resolve_curve_input,
+            ResolvedCurveInput, collect_refs, eval_scalar_expr_or, finalize_with_curve_recipe,
+            is_empty_ref, parse_canonical_points, parse_continuity_str, resolve_curve_input,
         },
     },
     surfacing::{
@@ -190,6 +194,8 @@ fn resolve_ep_degree(
     snaps: &(Option<ResolvedCurveSnap>, Option<ResolvedCurveSnap>),
 ) -> Result<usize, DomainError> {
     let extra = snap_derivative_rank(snaps.0.as_ref()) + snap_derivative_rank(snaps.1.as_ref());
+    let ends = [snaps.0.as_ref(), snaps.1.as_ref()];
+    require_degree_for_ends(raw_deg, ends, "editPointCurve.degree")?;
     resolve_curve_degree(raw_deg, n_pts + extra, "editPointCurve.degree")
 }
 
@@ -263,10 +269,24 @@ pub(crate) fn wire_add_blend_curve(
     let a = resolve_blend_curve_ref(doc, eval, &args.curve_a, "blendCurve.curveA")?;
     let b = resolve_blend_curve_ref(doc, eval, &args.curve_b, "blendCurve.curveB")?;
     let opts = parse_blend_options(doc, &args)?;
+    require_curved_parents(doc, [&a, &b], &opts)?;
     let op = build_blend_curve_op(&a.curve, &b.curve, &opts)?;
     let refs = curve_pair_refs(a.geom_ref, b.geom_ref);
     let recipe = Some(CurveEditRecipe::Blend { options: opts });
     finalize_with_curve_recipe(doc, KIND_BLEND_CURVE, op, refs, recipe)
+}
+
+fn require_curved_parents(
+    doc: &PartDocument,
+    [a, b]: [&ResolvedCurveInput; 2],
+    options: &BlendBetweenCurvesOptions,
+) -> Result<(), DomainError> {
+    let start = options.effective_start_continuity();
+    let end = options.effective_end_continuity();
+    let first = (&a.curve, a.geom_ref.as_ref());
+    require_curved_parent(doc, first, start, "blendCurve.continuityA")?;
+    let second = (&b.curve, b.geom_ref.as_ref());
+    require_curved_parent(doc, second, end, "blendCurve.continuityB")
 }
 
 fn build_blend_curve_op(
@@ -297,7 +317,7 @@ fn resolve_blend_curve_ref(
     eval: &mut PartEvaluationService,
     selector: &SurfacingEntityRef,
     label: &str,
-) -> Result<crate::features::wire_surfacing_refs::ResolvedCurveInput, DomainError> {
+) -> Result<ResolvedCurveInput, DomainError> {
     if is_empty_ref(selector) {
         return Err(wire_err(
             label,
