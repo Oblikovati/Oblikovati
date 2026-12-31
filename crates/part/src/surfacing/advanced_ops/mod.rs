@@ -9,6 +9,7 @@ pub mod planar_offset;
 mod tests;
 
 pub use offset_trimmed::{
-    is_trimmed, offset_trimmed_sheet, surface_parts, trimmed_face_sheet, with_trims_of,
+    is_trimmed, offset_trimmed_sheet, refuse_trimmed_side, surface_parts, trimmed_face_sheet,
+    with_trims_of,
 };
 pub use planar_offset::{offset_surface, set_planar};

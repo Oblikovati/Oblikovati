@@ -444,6 +444,21 @@ fn a_merged_extension_of_a_trimmed_surface_is_a_failure_and_the_trim_stays() {
     );
 }
 
+/// The trim removed the side at the greatest U. The align moved it, thus the visible edge did not
+/// come to the other surface and nobody got a message.
+#[test]
+fn an_align_of_a_side_that_the_trim_removed_is_a_failure() {
+    let (mut part, before) = part_with_a_trimmed_surface(TrimKeepRegion::KeepInside);
+    let current = faces(&mut part).remove(EDITED).key;
+    let args = json!({ "masterFaceKey": before[2].key, "slaveFaceKey": current,
+                       "masterEdgeKey": "uMin", "slaveEdgeKey": "uMax", "continuity": "g1" });
+    let made = part.try_add("alignSurface", args).unwrap().to_string();
+    assert!(made.contains("Untrim or use a natural boundary"), "{made}");
+    let areas = edited_areas(&mut part, &before);
+    assert_eq!(areas.len(), 1);
+    assert!((areas[0] - 21.0).abs() < 1e-6, "{areas:?}");
+}
+
 /// The two parts of an imported divided surface are one surface, also in a body with others.
 #[test]
 fn an_edit_of_one_part_changes_all_parts_of_the_surface() {

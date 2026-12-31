@@ -14,7 +14,7 @@ use crate::{
     feature::{FeatureId, non_parametric_base::BrepBodyModel},
     history::DocumentSnapshot,
     surfacing::{
-        advanced_ops::{surface_parts, with_trims_of},
+        advanced_ops::{refuse_trimmed_side, surface_parts, with_trims_of},
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
     },
 };
@@ -82,10 +82,14 @@ impl ResolvedSurfacingFeature {
     pub(crate) fn build_body(&self) -> Result<BrepBodyModel, String> {
         let options = self.eval_options();
         let body = self.operation.build_body_model_with_options(&options)?;
-        match &self.trims {
-            Some(parts) => with_trims_of(body, parts),
-            None => Ok(body),
+        let Some(parts) = &self.trims else {
+            return Ok(body);
+        };
+        // An alignment moves one side. That side must be in the surface.
+        if let SurfacingOperation::AlignSurface { slave_edge, .. } = &self.operation {
+            refuse_trimmed_side(parts, *slave_edge)?;
         }
+        with_trims_of(body, parts)
     }
 }
 
