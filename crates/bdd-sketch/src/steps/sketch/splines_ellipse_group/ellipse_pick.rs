@@ -19,12 +19,18 @@ const GLYPH: &str = "Horizontal constraint";
 const ON_CURVE: f64 = 2.2;
 /// Places all around the curve, away from its named points at each quarter.
 const AROUND: [f64; 4] = [0.6, 2.2, 3.9, 5.5];
-/// The part of an axis for a place inside the ellipse, and for a free place outside of it.
+/// The part of an axis for a place inside the ellipse.
 const INSIDE: f64 = -0.5;
-const OUTSIDE: f64 = -1.7;
-
-/// A place on the half axis that the mark of the relation does not cover.
-const ON_INDICATOR: f64 = 0.3;
+/// The parts of the half axis for a look at its line. The mark of the relation covers none of them,
+/// and a menu on the mark leaves the last ones free in a near view.
+const ON_INDICATOR: [f64; 5] = [0.3, 0.5, 0.7, 0.85, 0.93];
+/// The pixels from the usual place of the ellipse to its place beside a menu, and from there to the
+/// right click. A menu is 470 pixels wide.
+const TO_LEFT: [f64; 2] = [440.0, 0.0];
+const TO_MENU: [f64; 2] = [640.0, -160.0];
+/// In a near view the ellipse is wider than a menu on its center: the view is this many times as
+/// large as the major radius.
+const NEAR_VIEW: f64 = 1.1;
 
 /// The ellipse of the open fixture. The contract gives only its center, thus the name of the
 /// fixture tells its size.
@@ -86,11 +92,32 @@ pub(super) fn click_inside(world: &mut BddWorld) {
     pick::click(world, Target::At(at));
 }
 
-/// Open the menu on a free place; the selection stays.
+/// Open the menu on a free place; the selection stays. The ellipse moves to the left part of the
+/// view first, thus the menu and the cue of the last click do not cover it.
 pub(super) fn open_menu_outside(world: &mut BddWorld) {
-    let at = on_axis(world, OUTSIDE);
+    let oval = oval(world);
+    ellipse_draw::look(world, oval);
+    let middle = pixels_from_center(world, TO_LEFT);
+    pick::look_at_area(world, middle, ellipse_draw::view_size(oval));
+    let at = pixels_from_center(world, TO_MENU);
     pick::right_click(world, Target::At(at));
     expect::menu_open(world, true);
+}
+
+/// The place of the sketch that is `[right, down]` pixels from the center of the ellipse.
+fn pixels_from_center(world: &BddWorld, [right, down]: [f64; 2]) -> [f64; 2] {
+    let center = ellipse_draw::center(world);
+    let from = pick::pixel_at(world, center).map(f64::from);
+    let along = |step: [f64; 2]| {
+        let to = pick::pixel_at(world, [center[0] + step[0], center[1] + step[1]]);
+        [f64::from(to[0]) - from[0], f64::from(to[1]) - from[1]]
+    };
+    let (x, y) = (along([1.0, 0.0]), along([0.0, 1.0]));
+    let area = x[0] * y[1] - x[1] * y[0];
+    [
+        center[0] + (right * y[1] - down * y[0]) / area,
+        center[1] + (down * x[0] - right * x[1]) / area,
+    ]
 }
 
 pub(super) fn close_menu(world: &mut BddWorld) {
@@ -103,7 +130,10 @@ pub(in crate::steps::sketch) fn click_glyph(world: &mut BddWorld) {
     clicked.unwrap_or_else(|cause| panic!("click the mark {GLYPH:?}: {cause}"));
 }
 
+/// Right-click the mark in a near view: the menu then leaves the ends of the ellipse free.
 pub(in crate::steps::sketch) fn right_click_glyph(world: &mut BddWorld) {
+    let center = ellipse_draw::center(world);
+    pick::look_at_area(world, center, oval(world).radii[0] * NEAR_VIEW);
     let clicked = world.right_click_widget(GLYPH);
     clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));
 }
@@ -140,26 +170,29 @@ pub(super) fn glyph_is_away(world: &mut BddWorld) {
 pub(super) fn curve_is_blue(world: &mut BddWorld, blue: bool) {
     let oval = oval(world);
     let around = AROUND.map(|angle| ellipse_draw::place_on_curve(world, oval, angle));
-    let areas = covered_areas(world);
-    let free = around
-        .into_iter()
-        .filter(|at| !is_covered(&areas, pick::pixel_at(world, *at)));
-    let free: Vec<[f64; 2]> = free.collect();
-    assert!(!free.is_empty(), "the menu covers all of {around:?}");
-    for at in free {
+    for at in uncovered(world, &around) {
         pick::has_selection_color(world, at, blue);
     }
 }
 
+/// The places that no menu and no cue covers; the picture tells nothing about the other ones.
+fn uncovered(world: &BddWorld, places: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let areas = covered_areas(world);
+    let is_free = |at: &[f64; 2]| !is_covered(&areas, pick::pixel_at(world, *at));
+    let free: Vec<_> = places.iter().copied().filter(is_free).collect();
+    assert!(!free.is_empty(), "{places:?}: all are below {areas:?}");
+    free
+}
+
 pub(super) fn center_is_blue(world: &mut BddWorld, blue: bool) {
     let at = ellipse_draw::center(world);
-    pick::has_selection_color(world, at, blue);
+    pick::has_selection_color(world, uncovered(world, &[at])[0], blue);
 }
 
 /// The line from the center to one end of the major axis is visible in the color of the selection.
 pub(super) fn indicator_is_shown(world: &mut BddWorld, shown: bool) {
-    let at = on_axis(world, ON_INDICATOR);
-    pick::has_selection_color(world, at, shown);
+    let along = ON_INDICATOR.map(|part| on_axis(world, part));
+    pick::has_selection_color(world, uncovered(world, &along)[0], shown);
 }
 
 /// The ellipse is at its place with its size: a click there selects it.
