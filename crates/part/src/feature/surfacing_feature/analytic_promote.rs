@@ -120,8 +120,8 @@ fn promote_boundary_patch_face(
         [_, _, ..] => skin_surface(&curves)
             .map(|p| (p, None))
             .map_err(|e| e.to_string()),
-        [boundary] => {
-            let body = set_planar(boundary, 1e-3)?;
+        [_] => {
+            let body = set_planar(&curves, 1e-3)?;
             Ok((first_bspline_patch(&body)?, Some(body)))
         }
         [] => Err(format!("boundaryPatch {name:?}: no boundary curves")),

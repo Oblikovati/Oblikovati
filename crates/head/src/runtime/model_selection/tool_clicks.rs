@@ -36,15 +36,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             (ClickTool::BlendPoints, ToolPick::Pixel(at, mode)) => {
                 Some(self.click_blend_point(at, mode))
             }
-            (ClickTool::Locator, ToolPick::Pixel(at, _)) => {
-                self.try_route_locator_click(at).then_some(Ok(()))
-            }
+            (tool, ToolPick::Pixel(at, _)) => self.offer_click(&tool, at).then_some(Ok(())),
             (ClickTool::Locator, ToolPick::Row(row)) => self.take_locator_row(row),
-            // A Freeform panel does not take a click beside its cage.
-            (ClickTool::Freeform, ToolPick::Pixel(at, _)) => {
-                self.offer_click_to_freeform_panel(at).then_some(Ok(()))
-            }
             (_, ToolPick::Row(_)) => None,
+        }
+    }
+
+    /// True when the tool takes the click. A Freeform panel does not take one beside its cage.
+    fn offer_click(&mut self, tool: &ClickTool, at: [i32; 2]) -> bool {
+        match tool {
+            ClickTool::Locator => self.try_route_locator_click(at),
+            _ => self.offer_click_to_freeform_panel(at),
         }
     }
 
