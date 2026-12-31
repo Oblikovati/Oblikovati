@@ -242,18 +242,26 @@ pub(super) fn extend_scalars(
     _: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
     match def {
-        PartFeatureDefinition::Surfacing(s) => match s.operation() {
-            SurfacingOperation::ExtendSurface { distance, .. } => {
-                vec![scalar(0, "Distance", "cm", distance.unwrap_or(1.0))]
-            }
-            _ => Vec::new(),
-        },
+        PartFeatureDefinition::Surfacing(s) => surfacing_extend_scalars(s.operation()),
         PartFeatureDefinition::ExtendSurface(e) => {
             let d = e.recipe().extent.distance_cm().unwrap_or(1.0);
             vec![scalar(0, "Distance", "cm", d)]
         }
         _ => Vec::new(),
     }
+}
+
+fn surfacing_extend_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
+    let SurfacingOperation::ExtendSurface {
+        distance, percent, ..
+    } = op
+    else {
+        return Vec::new();
+    };
+    vec![match percent {
+        Some(part) => scalar(0, "Percentage", "ul", *part),
+        None => scalar(0, "Distance", "cm", distance.unwrap_or(1.0)),
+    }]
 }
 
 pub(super) fn extend_edit(
@@ -279,7 +287,11 @@ fn edit_extend_surfacing(
         distance, percent, ..
     } = &mut op
     {
-        (*distance, *percent) = (Some(val), None);
+        // The number replaces the size that the feature has: a percentage stays a percentage.
+        match percent {
+            Some(part) => *part = val,
+            None => *distance = Some(val),
+        }
     }
     rebuild_surfacing(s, op, "extend.edit")
 }

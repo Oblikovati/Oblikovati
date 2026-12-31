@@ -73,7 +73,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     alias: "SEXT",
     primary_word: "SURFEXTEND",
     aliases: &["EXTENDSRF"],
-    syntax: "SURFEXTEND (edge) <distance> [Linear|Extrapolate|Circular|AlongEdge]",
+    syntax: "SURFEXTEND (edge) <distance> [Percentage] [Linear|Extrapolate|Circular|AlongEdge]",
     prompt: "Select boundary edges and extension distance",
     options: EXTEND_MODE_OPTS,
     button_style: LARGE_ICON_BUTTON,

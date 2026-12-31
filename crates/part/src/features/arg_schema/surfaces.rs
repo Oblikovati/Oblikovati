@@ -115,6 +115,7 @@ pub(crate) const EXTEND: ArgTable = ArgTable {
     text: &[
         "edgeRef",
         "distance",
+        "percent",
         "extentType",
         "targetRef",
         "extensionType",

@@ -199,6 +199,7 @@ fn extend_shows(field: &str, shown: Shown<'_>) -> bool {
     let extent = shown.choice("extent", "Distance");
     match field {
         "distance" => extent == "Distance",
+        "percent" => extent != "To",
         "target" => extent == "To",
         _ => true,
     }
@@ -297,6 +298,9 @@ pub(crate) fn disabled_fields(
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
+        "Surface.Extend" if Shown(values).choice("extent", "Distance") == "Distance" => {
+            &["percent"]
+        }
         "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::FIELDS,
         _ => &[],
     }
