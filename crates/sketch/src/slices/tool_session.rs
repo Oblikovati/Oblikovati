@@ -305,6 +305,9 @@ impl SketchInteractiveTool {
     }
 
     fn type_point(&mut self, coord: &CommandCoord) -> ToolStepOutcome {
+        if stage::reopen_empty_selection(&mut self.recipe) {
+            return self.proceed("No geometry is selected");
+        }
         let prefix = if coord.relative { "@" } else { "" };
         self.add_point(format!("{prefix}{},{}", coord.x, coord.y))
     }
@@ -378,6 +381,9 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
+            _ if stage::reopen_empty_selection(&mut self.recipe) => {
+                self.proceed("No geometry is selected")
+            }
             // The viewport gives sketch coordinates in centimetres.
             ToolPick::Point2D(_) if self.needs_entity() => ToolStepOutcome::Continue {
                 prompt: self.prompt().into(),

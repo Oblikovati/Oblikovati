@@ -97,6 +97,24 @@ fn enter_ends_the_selection_and_not_the_command() {
     assert_eq!(copy.prompt(), "Specify the base point");
 }
 
+/// Stretch-55: the button is available early, and a point without geometry is not a base point.
+#[test]
+fn a_base_point_without_geometry_opens_the_selection_of_stretch_again() {
+    let mut stretch = tool(SketchToolKind::Stretch);
+    for on_entity in [true, false] {
+        assert!(button_is_enabled(&stretch));
+        press(&mut stretch, "base_point", true);
+        assert_eq!(stretch.prompt(), "Specify the base point");
+        if on_entity {
+            pick(&mut stretch, "7", "point");
+        } else {
+            stretch.on_viewport_pick(ToolPick::Point2D([3.0, 3.0]));
+        }
+        assert_eq!(stretch.prompt(), "Select sketch geometry to stretch");
+        assert!(stretch.recipe.entities.is_empty() && stretch.recipe.points.is_empty());
+    }
+}
+
 #[test]
 fn rotate_asks_for_the_angle_after_the_center() {
     let mut rotate = tool(SketchToolKind::Rotate);
