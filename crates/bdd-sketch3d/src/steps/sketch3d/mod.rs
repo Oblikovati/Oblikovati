@@ -15,6 +15,7 @@ pub(crate) mod constraint_ops;
 mod construction;
 mod curve_look;
 mod curve_on_face;
+mod curve_on_face_look;
 mod dimension;
 mod equal;
 mod equation_curve;
