@@ -20,8 +20,7 @@ impl RibbonPanelLayout {
     pub(super) fn use_available_width(&mut self, available: f32) {
         let previous = self.full_row_available.replace(available);
         if previous.is_some_and(|width| width != available) {
-            self.widths
-                .retain(|(_, panel), _| *panel != RibbonPanel::PartWorkFeatures);
+            self.widths.retain(|(_, panel), _| !panel.has_plane_group());
         }
     }
     pub(super) fn expanded_count(

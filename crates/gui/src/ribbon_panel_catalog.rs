@@ -105,6 +105,7 @@ pub(crate) enum RibbonPanel {
     Sketch3DConstrain,
     Sketch3DInsert,
     Sketch3DFormat,
+    Sketch3DWorkFeatures,
     Sketch3DExit,
     AdvancedSurfacing(crate::ribbon_advanced_surfacing::SurfacingRibbonPanel),
 }
@@ -120,6 +121,11 @@ impl RibbonPanel {
                 | Self::AnalysisExit
                 | Self::InPlaceReturn
         )
+    }
+
+    /// The panel has the Plane group, whose choices the user can also show as single buttons.
+    pub(crate) const fn has_plane_group(self) -> bool {
+        matches!(self, Self::PartWorkFeatures | Self::Sketch3DWorkFeatures)
     }
 
     pub(crate) fn label(self) -> &'static str {
