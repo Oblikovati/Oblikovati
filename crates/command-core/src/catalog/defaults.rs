@@ -157,6 +157,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Select.PickTemplate", "Pick Template"),
     ("View.BoundingBox", "Bounding Box"),
     ("View.DrawStyle", "Draw Style"),
+    ("Inspect.EdgeContinuityBadges", "Edge Continuity Badges"),
     ("View.Flip", "View Flip"),
     ("View.Both", "View Both"),
     ("View.HideUnselected", "Hide Unselected"),

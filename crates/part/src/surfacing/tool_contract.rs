@@ -75,6 +75,11 @@ impl ClassAContinuityTolerances {
     pub fn passes_g1(self, angle_deg: f64) -> bool {
         angle_deg.is_finite() && angle_deg.abs() <= self.tangent_deg
     }
+
+    /// Check whether a measured G2 curvature difference (ratio) passes tolerance.
+    pub fn passes_g2(self, ratio: f64) -> bool {
+        ratio.is_finite() && ratio.abs() <= self.curvature_ratio
+    }
 }
 
 #[cfg(test)]

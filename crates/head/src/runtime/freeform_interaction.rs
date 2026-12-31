@@ -162,6 +162,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         value: &PanelValue,
     ) {
         if self.edit_mirror_panel(field_id, value)
+            || self.edit_badge_panel(field_id, value)
             || self.on_analysis_field_changed(field_id, value)
         {
             return;

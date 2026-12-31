@@ -284,7 +284,7 @@ fn colors_in_the_picture(rt: &mut Runtime) -> std::collections::BTreeSet<[u32; 4
     triangles.map(|it| it.color.map(f32::to_bits)).collect()
 }
 
-pub(super) fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
+pub(in crate::runtime) fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
     rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
         field_id: field.into(),
         value,
