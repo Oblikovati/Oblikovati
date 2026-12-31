@@ -29,7 +29,7 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 9] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 11] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Curve Fillet", "Surface.CurveFillet"),
