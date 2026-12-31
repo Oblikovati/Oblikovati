@@ -59,7 +59,8 @@ fn top_and_left_remain_purple(world: &mut BddWorld) {
 
 #[given("Sketch2 is being edited with the saved 3D Sketch1 line visible")]
 fn edit_sketch2_with_3d_line(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    let sketch = ops::sketch_index_named(world, "Sketch2");
+    ops::edit_and_sync(world, sketch);
 }
 
 #[given("the 3D line endpoint and planar sketch point overlap at (-20, -12.5, 20) mm")]

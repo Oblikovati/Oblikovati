@@ -321,7 +321,8 @@ fn shared_center_arc_slot_graph(
     ]
     .map(boundary)
     .to_vec();
-    let relations = [[0, 1], [0, 3], [2, 1], [2, 3]]
+    // A cap comes before the inner side, which can be too small to give a direction (#4430).
+    let relations = [[0, 1], [0, 3], [1, 2], [3, 2]]
         .map(SketchPlacementRelation::CircularTangent)
         .to_vec();
     (members, relations)

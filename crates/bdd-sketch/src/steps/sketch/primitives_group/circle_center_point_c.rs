@@ -90,7 +90,7 @@ fn select_recorded_center(world: &mut BddWorld) {
 
 #[then("the status displays a radius of 0.000 mm")]
 fn zero_radius_status(world: &mut BddWorld) {
-    expect::field_value(world, "Radius", "0.000 mm");
+    expect::text_shown(world, &["Radius 0.000 mm"]);
 }
 
 #[when("the user enter 6 in the active size field")]

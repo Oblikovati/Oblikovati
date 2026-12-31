@@ -5,6 +5,7 @@ use super::constraint_ops::{
     active_sketch3d, assert_status_contains, assert_ui_absent, assert_ui_contains, bodies_list,
     create_named_sketch3d, entities3d, ids_of_kind, start_tool,
 };
+use super::curve_look::{self, Stroke, YELLOW};
 use crate::steps::expect;
 use crate::{
     steps::{
@@ -13,7 +14,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::SKETCH3_D_ENTITY_INTERSECTION, wire::AddSketch3DSurfaceCurveArgs};
+use oblikovati_api::types::SKETCH3_D_ENTITY_INTERSECTION;
 
 #[given(
     "the rectangular solid has an XY-parallel front end face separated from the XY origin plane"
@@ -82,20 +83,10 @@ fn when_select_xy_plane_for_selector2(world: &mut BddWorld) {
 
 #[when("the user creates an intersection curve from the solid front face and YZ Plane")]
 fn when_create_intersection_curve_front_face_and_yz(world: &mut BddWorld) {
-    let sid = active_sketch3d(world);
-    let args = AddSketch3DSurfaceCurveArgs {
-        sketch_index: sid,
-        kind: "intersection".into(),
-        face_refs: Some(vec!["XY".into()]),
-        work_refs: Some(vec!["YZ".into()]),
-        ..Default::default()
-    };
-    let c = world.client().expect("wire client");
-    let reply = c
-        .sketch3_d()
-        .add_surface_curve(&args)
-        .expect("addSurfaceCurve(intersection)");
-    assert!(reply.healthy, "expected healthy intersection curve");
+    when_open_and_select_front_face(world);
+    world.click_widget("YZ Plane").expect("select YZ Plane");
+    super::shared_live::assert_widget_enabled(world, "OK");
+    world.click_widget("OK").expect("create the curve");
     world.sketch.entity_count += 1;
 }
 
@@ -185,9 +176,26 @@ fn then_no_intersection_curve_present(world: &mut BddWorld) {
 #[then("a new straight yellow intersection curve appears across the selected face")]
 #[then("the new intersection curve is visible in the active sketch")]
 fn then_new_straight_yellow_intersection_curve_appears(world: &mut BddWorld) {
+    let kind = SKETCH3_D_ENTITY_INTERSECTION.0.as_ref();
     let sid = active_sketch3d(world);
-    assert!(!ids_of_kind(world, sid, SKETCH3_D_ENTITY_INTERSECTION.0.as_ref()).is_empty());
-    capture_and_verify_vulkan_frame(world, "intersection-curve-created");
+    let find = || {
+        let rows = entities3d(world, sid).into_iter();
+        rows.filter(|row| row.kind == kind)
+            .find_map(|row| row.points)
+    };
+    let ends = crate::wait::wait_for(super::shared_live::CHANGE_TIME, find);
+    let ends: Vec<Vec<f64>> = ends
+        .expect("an intersection curve")
+        .into_iter()
+        .flatten()
+        .collect();
+    // The front face of the block is 20 mm over the XY plane and goes from -12.5 to 12.5 mm in Y.
+    let is_end = |y: f64| ends.iter().any(|at| *at == [0.0, y, 2.0]);
+    assert!(
+        is_end(-1.25) && is_end(1.25),
+        "ends across the front face, got {ends:?}"
+    );
+    curve_look::has(world, kind, YELLOW, Stroke::Solid);
 }
 
 #[then("the pre-existing sketch geometry and solid remain visible")]

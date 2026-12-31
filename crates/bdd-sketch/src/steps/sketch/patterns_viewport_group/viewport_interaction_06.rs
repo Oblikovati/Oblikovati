@@ -57,7 +57,7 @@ fn open_ellipse_circle_fixture(world: &mut BddWorld) {
 )]
 fn open_ellipse_arc_fixture(world: &mut BddWorld) {
     pick::seed_level_ellipse(world);
-    pick::seed_dimensioned_arc_at(world, [70.0, 0.0]);
+    pick::seed_dimensioned_arc_at(world, [40.0, 0.0]);
 }
 
 #[then("the ellipse's Horizontal relation is selected instead of the circle")]
@@ -81,7 +81,10 @@ fn circle_blue_ellipse_unselected(world: &mut BddWorld) {
 
 #[when("the user right-clicks the separate arc's radius dimension leader")]
 fn right_click_arc_radius_leader(world: &mut BddWorld) {
-    view::right_click(world, Target::RadiusLeader);
+    view::right_click_leader_beside_ellipse(world);
+    // The window draws the menu later than the selection changes. A check before that takes a place
+    // that the menu covers a moment later.
+    view::menu_is_ready(world);
 }
 
 #[then("the radius dimension is selected instead of the ellipse relation")]

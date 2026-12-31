@@ -45,9 +45,14 @@ fn pick(rt: &mut Runtime, bytes: &[u8], linked: bool) {
 }
 
 fn with_image() -> Runtime {
+    with_image_at([1.0, 1.0])
+}
+
+/// A sketch with an image of 1 cm by 1 cm that has its upper left corner at `place`.
+pub(in crate::runtime) fn with_image_at(place: [f64; 2]) -> Runtime {
     let mut rt = open_sketch();
     pick(&mut rt, &red_pixel(), true);
-    click(&mut rt, [1.0, 1.0]);
+    click(&mut rt, place);
     rt
 }
 

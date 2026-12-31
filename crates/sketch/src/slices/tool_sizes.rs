@@ -8,6 +8,7 @@
 use super::{
     SketchToolKind,
     chamfer_shape::{CREATE_DIMENSIONS, used_text},
+    tool_cartesian::distance_sizes,
     tool_fields::{CENTER_ARC_SIZE, fields_for},
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, typed_parts},
     tool_steps::aimed_share,
@@ -28,8 +29,10 @@ pub(super) fn typed_sizes(
     placed: &PlacedShape,
 ) -> Vec<AddDimensionArgs> {
     use SketchToolKind as K;
+    let mut distances = distance_sizes(recipe, shape, placed);
     if matches!(recipe.kind, K::Line | K::Centerline) {
-        return line_sizes(recipe, placed);
+        distances.extend(line_sizes(recipe, placed));
+        return distances;
     }
     let sizes = ["primary", "angle", CENTER_ARC_SIZE, "secondary"]
         .into_iter()
@@ -37,7 +40,7 @@ pub(super) fn typed_sizes(
             let typed = typed(recipe, id)?;
             size_of(recipe, id, shape, placed, typed)
         });
-    sizes.collect()
+    distances.into_iter().chain(sizes).collect()
 }
 
 /// Driving dimensions generated automatically on modification commits (Fillet radius, Chamfer
@@ -285,7 +288,7 @@ fn normalize_size_binding(
     binding: SketchPlacementBinding,
 ) -> SketchPlacementBinding {
     match (kind, binding) {
-        (SketchToolKind::Circle | SketchToolKind::Polygon, SketchPlacementBinding::Diameter(c)) => {
+        (SketchToolKind::Polygon, SketchPlacementBinding::Diameter(c)) => {
             SketchPlacementBinding::Radius(c)
         }
         (_, other) => other,

@@ -148,6 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.pixel_is_over_ui(position) {
             return false;
         }
+        self.clear_geometry_beside_mark();
         self.note_cursor(position);
         !self.click_is_for_dimension_line(position) && self.dispatch_sketch_click(position, extend)
     }
@@ -397,7 +398,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(sizes) = sizes else { return };
         if let Err(reason) = self.start_tool_with(command, sizes) {
             self.status_message = reason;
+            return;
         }
+        // A tool that starts again does not keep the format of new geometry (precise-input-06).
+        self.workspace.apply_sketch_format_to_tool();
     }
 
     pub(super) fn show_sketch_tool_panel(&mut self) {

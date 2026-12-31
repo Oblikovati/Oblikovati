@@ -2,6 +2,7 @@
 //! The sketch curves at their screen positions, and the places that the steps name (#4401).
 
 use crate::steps::camera_view::Pixel;
+use crate::steps::sketch::pick::bends::places_along;
 use crate::steps::sketch::pick::sector::in_sector;
 use crate::steps::sketch::pick::view::SketchView;
 use oblikovati_api::wire::SketchEntityInfo;
@@ -46,6 +47,8 @@ pub struct ScreenSketch {
     /// The same as `arc_starts`, for an arc of more than half a turn.
     pub major_starts: Vec<Segment>,
     pub points: Vec<Pixel>,
+    /// Rows of places along each spline and each equation curve.
+    pub bends: Vec<Vec<Pixel>>,
 }
 
 impl ScreenSketch {
@@ -78,7 +81,11 @@ impl ScreenSketch {
                 self.major_starts.extend(pair(*center, major));
             }
             ("point", [at]) => self.points.extend(view.pixel(*at)),
-            _ => {}
+            (kind, places) => {
+                let along = places_along(kind, places).into_iter();
+                self.bends
+                    .push(along.filter_map(|at| view.pixel(at)).collect());
+            }
         }
     }
 
@@ -294,6 +301,8 @@ impl ScreenSketch {
 
     pub fn clearance(&self, at: Pixel, taken: &[Pixel]) -> f64 {
         let lines = self.lines.iter().map(|line| gap(at, *line));
+        let bends = self.bends.iter().flat_map(|row| row.windows(2));
+        let lines = lines.chain(bends.map(|leg| gap(at, [leg[0], leg[1]])));
         let round = self.circles.iter().chain(&self.arcs);
         let round = round.map(|[center, edge]| distance(at, *center) - distance(*center, *edge));
         let places = self.points.iter().chain(taken);

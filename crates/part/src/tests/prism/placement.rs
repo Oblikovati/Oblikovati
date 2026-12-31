@@ -19,6 +19,17 @@ fn parse_placed_row(line: &str) -> (usize, [f64; 16]) {
     let (placement, row) = line.split_once(',').unwrap();
     (placement.parse().unwrap(), oracle::parse_oracle_row(row))
 }
+/// The bodies of the placed corpus, each one with its row of OCCT results.
+pub(crate) fn placed_corpus() -> Vec<(PrismProbeSnapshot, [f64; 16])> {
+    let rows = include_str!("occt-8.0.0-placed.csv").lines();
+    let bodies = rows.map(parse_placed_row).filter(|(_, row)| row[5] == 0.);
+    let build = |(placement, row): (usize, [f64; 16])| {
+        let definition = oracle::oracle_definition(&row);
+        let body = retain_prism_on_plane(&definition, oracle_plane(placement));
+        (body.unwrap(), row)
+    };
+    bodies.map(build).collect()
+}
 #[test]
 fn all_placed_prism_faces_match_independent_occt_results() {
     let corpus = include_str!("occt-8.0.0-placed.csv");

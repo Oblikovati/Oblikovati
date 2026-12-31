@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Extend (`features/sketch3d/extend`) (#4303).
 
+use super::equation_curve::body::line_is_green;
+use crate::steps::camera_view::Space;
 use crate::{
     steps::sketch3d::shared_live::{
         active_sketch3d_index, add_line_3d, assert_accessible_contains, click_viewport_offset,
@@ -10,10 +12,15 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+/// The line without a boundary, and the boundary of the other scenarios, in centimeters.
+const LONE_LINE: [Space; 2] = [[-5.0, 0.0, 6.0], [0.0, 0.0, 6.0]];
+const BOUNDARY: [Space; 2] = [[2.0, -5.0, 5.0], [2.0, -1.0, 5.0]];
+
 #[given("the user creates one line from (-50, 0, 60) to (0, 0, 60) mm without boundary geometry")]
 fn create_no_boundary_line(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
-    add_line_3d(world, sid, [-5.0, 0.0, 6.0], [0.0, 0.0, 6.0], false);
+    let [start, end] = LONE_LINE;
+    add_line_3d(world, sid, start, end, false);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
 }
 
@@ -23,7 +30,8 @@ fn create_no_boundary_line(world: &mut BddWorld) {
 fn create_extend_to_boundary_lines(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     add_line_3d(world, sid, [-5.0, -3.0, 5.0], [0.0, -3.0, 5.0], false);
-    add_line_3d(world, sid, [2.0, -5.0, 5.0], [2.0, -1.0, 5.0], false);
+    let [low, high] = BOUNDARY;
+    add_line_3d(world, sid, low, high, false);
     world.sketch.entity_count = sketch3d_entities(world, sid).len();
 }
 
@@ -59,13 +67,15 @@ fn status_prompt_extend(world: &mut BddWorld) {
 
 #[when("the user clicks a displayed straight curve")]
 fn click_displayed_straight_curve(world: &mut BddWorld) {
+    let [x, y, z] = [-2.5, 0.0, 6.0];
+    super::constraint_ops::set_camera_view(world, [x, y, z + 12.0], [x, y, z], "extend-aim-line");
     click_viewport_offset(world, 0, 0);
 }
 
 #[then("the curve is highlighted green beneath the pointer")]
 fn curve_highlighted_green(world: &mut BddWorld) {
     super::assertions::assert_sketch3d_tool_active(world);
-    super::assertions::assert_sketch3d_kind(world, "line", 1);
+    line_is_green(world, LONE_LINE);
 }
 
 #[then("no extension is visibly confirmed")]
@@ -92,10 +102,9 @@ fn straight_curve_unchanged(world: &mut BddWorld) {
 
 #[then("the curve pick cue clears")]
 fn curve_pick_cue_clears(world: &mut BddWorld) {
-    assert!(
-        world.find_widget("Pick curve").is_err(),
-        "expected curve pick cue to clear"
-    );
+    let nodes = world.query_widgets().expect("accessible widgets");
+    let cue = nodes.iter().find(|node| node.name.starts_with("1. "));
+    assert!(cue.is_none(), "pick cue: expected none, got {cue:?}");
 }
 
 #[then(
@@ -189,10 +198,25 @@ fn extension_undone_original_endpoint(world: &mut BddWorld) {
 
 #[then("the vertical boundary remains visible")]
 fn vertical_boundary_remains_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d_index(world);
-    let lines = sketch3d_entities(world, sid)
-        .into_iter()
-        .filter(|e| e.kind == "line")
-        .count();
-    assert_eq!(lines, 2, "expected horizontal and vertical segments");
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    let lines: Vec<_> = rows.into_iter().filter(|row| row.kind == "line").collect();
+    assert_eq!(
+        lines.len(),
+        2,
+        "expected the horizontal line and the boundary in {lines:?}"
+    );
+    let wanted = BOUNDARY.map(|end| Some(end.to_vec())).to_vec();
+    assert_eq!(
+        lines[1].points.as_ref(),
+        Some(&wanted),
+        "ends of the boundary"
+    );
+    let [low, high] = BOUNDARY;
+    let middle = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0 + [0.0, 1.0, 0.0][axis]);
+    super::curve_look::at_place(
+        world,
+        middle,
+        super::curve_look::PURPLE,
+        super::curve_look::Stroke::Solid,
+    );
 }

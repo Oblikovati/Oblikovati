@@ -3,5 +3,6 @@
 
 pub(crate) mod interpolation_handles;
 mod placement;
+pub(in crate::steps::sketch3d) mod polygon_look;
 mod polygon_selection;
 mod relations;

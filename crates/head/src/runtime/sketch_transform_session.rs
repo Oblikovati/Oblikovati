@@ -348,6 +348,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .start_command_in_repl(command, ToolLaunchMode::Create);
         started.map_err(|cause| cause.to_string())?;
+        self.follow_dimension_input_mode();
         for (field, value) in values {
             self.workspace.edit_active_tool_field(&field, value);
         }

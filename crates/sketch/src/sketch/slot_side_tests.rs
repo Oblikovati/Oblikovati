@@ -2,8 +2,8 @@
 //! A slot with a width of twice its radius, and the way back to a smaller width (#4430).
 use crate::parameter::ParameterCollection;
 use crate::sketch::{
-    PlanarConstraint, Sketch2D, SketchArc2D, SketchConstraintId, SketchEntityId,
-    SketchSolveOutcome, slot_side::SlotInnerSide,
+    CircleContact, PlanarConstraint, Sketch2D, SketchArc2D, SketchConstraintId, SketchEntityId,
+    SketchSolveOutcome, slot_side::SlotInnerSide, tangent, tangent_residual,
 };
 use crate::units::UnitsOfMeasure;
 use oblikovati_api::types::MODEL_PARAM;
@@ -46,7 +46,7 @@ fn slot(half: f64, [from, to]: [f64; 2]) -> Sketch2D {
         sketch.add_arc(arc, id(center), ends.map(id), ccw).unwrap();
     }
     sketch.set_curve_construction(&[id(15)], true).unwrap();
-    for (number, curves) in (1..).zip([[11, 12], [11, 14], [13, 12], [13, 14]]) {
+    for (number, curves) in (1..).zip([[11, 12], [11, 14], [12, 13], [14, 13]]) {
         let relation = SketchConstraintId(number);
         sketch
             .add_circular_tangent(relation, curves.map(id))
@@ -163,6 +163,19 @@ fn the_smaller_arc_is_the_inner_side() {
         sketch.slot_inner_sides(),
         [SlotInnerSide { arc, cap_centers }]
     );
+}
+
+/// A wider second curve changed the solved places of an open tangency in older files.
+#[test]
+fn the_first_curve_gives_the_direction_of_a_joint() {
+    // Two centers, two radii, and the shared point, with a small error.
+    let values = [0.0, 0.0, -1.0, 0.001, 1.0, 2.0, 1.0, 0.0];
+    let variables = tangent::constants(&values).unwrap();
+    let error = |values: &[_]| {
+        let contact = CircleContact::SecondContainsFirst;
+        tangent_residual::pinned_circular_tangent(values, contact).unwrap()[0].value()
+    };
+    assert!((error(&variables) - 0.001).abs() < 1.0e-12); // tol:test
 }
 
 /// Files from before #4430 have no inner side: the two caps end in the center itself.

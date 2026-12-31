@@ -43,6 +43,7 @@ pub(super) fn oval(world: &BddWorld) -> Oval {
     match fixture.map(String::as_str) {
         Some("rotated-measured") => ellipse_draw::ROTATED,
         Some("horizontal-selection-candidate") => ellipse_draw::INITIAL,
+        Some(ellipse_draw::DRAWN) => ellipse_draw::DRAWN_20_10,
         other => panic!("fixture {other:?}: expected one with a known ellipse"),
     }
 }
@@ -150,6 +151,16 @@ pub(in crate::steps::sketch) fn click_glyph(world: &mut BddWorld) {
 
 /// Right-click the mark in a near view: the menu then leaves the ends of the ellipse free.
 pub(in crate::steps::sketch) fn right_click_glyph(world: &mut BddWorld) {
+    // A drawn ellipse is beside another curve, which must stay in the view.
+    if world
+        .sketch
+        .kv
+        .get(ellipse_draw::FIXTURE)
+        .map(String::as_str)
+        == Some(ellipse_draw::DRAWN)
+    {
+        return pick::right_click_clearest_glyph(world, GLYPH);
+    }
     look_near(world);
     let clicked = world.right_click_widget(GLYPH);
     clicked.unwrap_or_else(|cause| panic!("right-click the mark {GLYPH:?}: {cause}"));

@@ -99,8 +99,8 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert_eq!(ws.middle_of_sketch_entities(&[4]), None);
     /// ```
     pub fn middle_of_sketch_entities(&self, entities: &[u64]) -> Option<[f64; 2]> {
-        let sketch = self.edited_geometry()?;
-        let ids = expand_entity_ids(sketch, entities).into_iter();
+        let (sketch, entities) = self.with_image_frames(entities)?;
+        let ids = expand_entity_ids(&sketch, &entities).into_iter();
         let places = ids.filter_map(|id| Some(sketch.point(id).ok()?.position));
         let grow = |area: Option<[[f64; 2]; 2]>, at: [f64; 2]| {
             let [low, high] = area.unwrap_or([at; 2]);

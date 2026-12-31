@@ -4,7 +4,11 @@
 use crate::{
     steps::{
         drawing::frame_probe::{RgbaImage, capture_place, red_pixels, rgb_at},
-        sketch3d::shared_live::{assert_accessible_contains, ensure_active_sketch3d},
+        expect,
+        sketch3d::{
+            arc::live::tap_key_checked,
+            shared_live::{assert_accessible_contains, ensure_active_sketch3d},
+        },
     },
     world::BddWorld,
 };
@@ -52,7 +56,20 @@ fn then_tooltip_illustration_shows_red_curve_and_split_point(world: &mut BddWorl
     );
     let gray = gray_pixels(&img, part(2));
     assert!(gray >= height as usize, "wireframe: got {gray} gray pixels");
+    f1_opens_the_help(world);
 }
+
+/// The footer of the tooltip promises more help with F1, and Escape goes back to the tooltip.
+fn f1_opens_the_help(world: &mut BddWorld) {
+    expect::panel_open(world, &[HELP], false);
+    tap_key_checked(world, "F1");
+    expect::panel_open(world, &[HELP], true);
+    assert_accessible_contains(world, "two or more sections");
+    tap_key_checked(world, "Escape");
+    expect::panel_open(world, &[HELP], false);
+}
+
+const HELP: &str = "Split Help";
 
 /// A part of the picture has at least this many red pixels where the curve goes through it.
 const MIN_CURVE: usize = 60;

@@ -88,6 +88,63 @@ fn a_size_needs_a_click_into_its_field_when_dimension_input_is_off() {
     assert!(panel(&rt).refused_fields.contains("primary"));
 }
 
+/// HUD Settings: Cartesian Coordinates replace the length and the angle in the next step and in
+/// the next use of the tool, and Polar Coordinates bring them back.
+#[test]
+fn a_line_takes_two_distances_with_cartesian_dimension_input() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Line");
+    assert!(panel(&rt).live_values.contains_key("angle"));
+    set_cartesian(&mut rt, true);
+    hover(&mut rt, [1.0, -0.5]);
+    let live = panel(&rt).live_values;
+    assert_eq!(live.keys().collect::<Vec<_>>(), ["dx", "dy"]);
+    press(&mut rt, &[Key::Alpha3, Key::Tab, Key::Alpha4, Key::Enter]);
+    let line = &entities(&mut rt, "line")[0];
+    let end = [0, 1].map(|axis| line["points"][1][axis].as_f64().expect("the end"));
+    let gap = (end[0] - 0.3).hypot(end[1] + 0.4);
+    assert!(gap < 1e-9, "{line}"); // tol:test
+    press(&mut rt, &[Key::Escape]);
+    rt.start_command("Sketch.Line").expect("line");
+    click(&mut rt, [1.0, 1.0]);
+    hover(&mut rt, [1.5, 1.5]);
+    assert!(panel(&rt).live_values.contains_key("dy"));
+    let mut options = rt.workspace().sketch_options().clone();
+    options.heads_up_display = false;
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options.clone()));
+    hover(&mut rt, [1.5, 1.6]);
+    assert!(panel(&rt).live_values.is_empty(), "HUD is off");
+    options.heads_up_display = true;
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options));
+    set_cartesian(&mut rt, false);
+    hover(&mut rt, [1.5, 1.7]);
+    assert!(panel(&rt).live_values.contains_key("angle"));
+}
+
+fn set_cartesian(rt: &mut Runtime, on: bool) {
+    let mut options = rt.workspace().sketch_options().clone();
+    options.dimension_input_cartesian = on;
+    let action = GuiShellAction::SetSketchOptions(options);
+    rt.shell_mut().request_action(action);
+    frame(rt);
+}
+
+/// The display is the main switch of its parts: without it, Dimension Input has no effect.
+#[test]
+fn a_typed_size_has_no_effect_while_the_heads_up_display_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    for (is_on, is_typed) in [(false, false), (true, true)] {
+        let mut options = rt.workspace().sketch_options().clone();
+        options.heads_up_display = is_on;
+        let action = GuiShellAction::SetSketchOptions(options);
+        rt.shell_mut().request_action(action);
+        frame(&mut rt);
+        press(&mut rt, &[Key::Alpha0]);
+        assert_eq!(panel(&rt).refused_fields.contains("primary"), is_typed);
+    }
+}
+
 #[test]
 fn the_first_escape_clears_the_typed_size_and_the_second_ends_the_tool() {
     let _lease = crate::test_context::acquire();

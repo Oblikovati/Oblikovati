@@ -8,7 +8,7 @@ mod constraints_and_dims;
 mod constraints_and_dims_ext;
 mod cross_sketch_and_faces;
 mod dimensions;
-mod environment;
+pub(super) mod environment;
 mod environment_loft;
 mod junctions_and_choosers;
 mod length_dimension;

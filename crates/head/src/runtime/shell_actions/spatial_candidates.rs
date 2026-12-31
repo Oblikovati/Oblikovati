@@ -11,7 +11,7 @@ use oblikovati_workspace::DocumentFiles;
 pub(super) type Row = (SpatialItem, String);
 
 const AUX_CURVE_KEYS: [&str; 3] = [
-    "occurrence:helix_axis:",
+    crate::runtime::selected_strokes::HELIX_AXIS_KEY,
     "occurrence:spline_polygon:",
     crate::runtime::selected_strokes::SPLINE_HANDLE_KEY,
 ];

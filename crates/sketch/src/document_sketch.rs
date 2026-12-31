@@ -19,6 +19,7 @@ mod edited_distance;
 mod entity_format;
 mod entity_infos;
 mod health;
+mod image_frame;
 mod images;
 mod measured_geometry;
 mod open_notes;

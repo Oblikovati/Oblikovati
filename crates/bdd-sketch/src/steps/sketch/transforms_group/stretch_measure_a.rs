@@ -72,6 +72,7 @@ fn open_stretch_pick_right_endpoint(world: &mut BddWorld) {
 fn same_point_as_base(world: &mut BddWorld) {
     let corner = rotate_state::picks(world).center;
     stretch_tool::pick_base(world, corner);
+    stretch_tool::lines_follow_end_point(world);
 }
 
 #[when("the marked rightward canvas target is clicked")]

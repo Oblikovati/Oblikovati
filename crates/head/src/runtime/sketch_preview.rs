@@ -2,7 +2,7 @@
 
 //! The strokes at the cursor while a sketch is open, and the view of a sketch that opens (#4308).
 
-use super::{DesktopRuntime, scene_upload};
+use super::{DesktopRuntime, scene_upload, window_state::STATUS_SIZES};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
@@ -30,8 +30,8 @@ struct PreviewKey {
     document: Option<(DocumentId, u64)>,
     tool: Option<(String, BTreeMap<String, PanelValue>)>,
     selected: Vec<u64>,
-    /// The selected placed blocks.
-    blocks: Vec<u64>,
+    /// The selected placed blocks and images.
+    placed: [Vec<u64>; 2],
     /// The selected segments of control polygons and handles of splines.
     spline_parts: Vec<(SketchEntityId, usize)>,
     handles_hidden: bool,
@@ -174,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: self.previewed_document(),
             tool: self.tool_and_values(),
             selected: self.workspace.selected_sketch_entities(),
-            blocks: self.workspace.selected_sketch_blocks(),
+            placed: self.selected_placed_items(),
             spline_parts: self.workspace.selected_spline_parts(),
             handles_hidden: self.workspace.spline_handles_hidden(),
             marked: self.entities_of_marks(),
@@ -184,6 +184,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             places_image: self.places_sketch_image(),
             window: (self.frame.spline_tension, self.base_of_waiting_move()),
         })
+    }
+
+    fn selected_placed_items(&self) -> [Vec<u64>; 2] {
+        let workspace = &self.workspace;
+        [
+            workspace.selected_sketch_blocks(),
+            workspace.selected_open_images(),
+        ]
     }
 
     /// The document and its generation, which changes with each edit.
@@ -258,10 +266,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok()
             .and_then(|(point, radius)| self.workspace.sketch_sizes_at(point, radius).ok())
             .unwrap_or_default();
-        self.shell
-            .property_panel_mut()
-            .show_live_values(sizes.clone());
         self.frame.sketch_preview.sizes = sizes;
+        let shown = self.sizes_for_fields();
+        self.shell.property_panel_mut().show_live_values(shown);
+    }
+
+    /// The sizes at the pointer for the fields of the tool. Without size input only the
+    /// status line has them (#4430).
+    pub(super) fn sizes_for_fields(&self) -> BTreeMap<String, String> {
+        if !self.takes_size_input() {
+            return BTreeMap::new();
+        }
+        let mut sizes = self.frame.sketch_preview.sizes.clone();
+        // This text is for the status line only; no field has its name.
+        sizes.remove(STATUS_SIZES);
+        sizes
     }
 
     /// Take the strokes at the cursor that the window does not show yet.
