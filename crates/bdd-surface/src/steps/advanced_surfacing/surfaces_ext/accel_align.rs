@@ -193,6 +193,8 @@ fn given_deg3_locked_rows(world: &mut BddWorld) {
 
 #[when("I align with Continuity Curvature")]
 fn when_align_curvature_locked(world: &mut BddWorld) {
+    // The two locks are at the end of the panel, and the picks are at its start.
+    reveal(world, PICKS);
     pick_two_patches(world);
     set_open_choice(world, "Continuity", "G2");
     click_ui_widget(world, "OK");

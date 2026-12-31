@@ -55,8 +55,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the U direction of the result surface is still reversed|\
     the Variant Lister shows the group \"Review\" containing the variant \"Trim off\"|\
     the alignment definition records Alignment Type Directional with the vector option View|\
-    the alignment definition records Alignment Type Directional with the vector option X|\
-    the alignment definition records Alignment Type Directional with the vector option Z|\
     the alignment definition records Modify Both with Intersection Fixed|\
     the alignment definition records Modify Both with Intersection Free|\
     the alignment definition records Modify Interior Allowed Both Start And End|\

@@ -3,6 +3,7 @@
 //! and surface rebuild & fairing (Milestone M49 P2, #4254).
 
 mod align_both;
+mod align_direction;
 mod align_locks;
 mod align_options;
 mod attach;
@@ -29,7 +30,7 @@ pub use curve_edit::{
 };
 pub use detach::{detach_curve, detach_patch};
 pub use surface_align::{
-    AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options,
+    AlignDirection, AlignModifyMode, AlignSurfaceOptions, align_surface_edge_with_options,
     measure_surface_edge_continuity,
 };
 pub use surface_rebuild::{

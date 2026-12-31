@@ -178,10 +178,8 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a variant that hides a surface named \"trim_a\"|\
     a vector from 0 0 0 to 0 3 4|\
     a working document with a second stage that refers to a geometry file|\
-    an Align 2008 preview between two surfaces with Alignment Type Directional|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
-    an accepted Align 2008 feature with Modify Second, Continuity Curvature, Alignment Type Colinear and Lock Position CV Row ticked|\
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\

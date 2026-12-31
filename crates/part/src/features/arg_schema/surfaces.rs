@@ -152,8 +152,7 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
     ],
     limited: &[
         ("modify", &["slave", "master", "both"]),
-        ("alignmentType", &["default"]),
-        ("alignmentVector", &[]),
+        ("alignmentType", &["default", "colinear", "directional"]),
         ("blendRows", &["0"]),
         ("partialMode", &["off"]),
         ("partialStart", &["0"]),

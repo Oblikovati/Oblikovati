@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The options of an alignment of two surfaces (#4254, #4405).
-use super::align_both::AlignIntersection;
+use super::{align_both::AlignIntersection, align_direction::AlignDirection};
 use serde::{Deserialize, Serialize};
+
+fn is_default_direction(direction: &AlignDirection) -> bool {
+    *direction == AlignDirection::Default
+}
 
 fn default_align_scale() -> f64 {
     1.0
@@ -40,6 +44,9 @@ pub struct AlignSurfaceOptions {
     /// The fixed surface goes this part of the way to the middle of the gap, from 0 to 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub position_influence: Option<f64>,
+    /// What gives the direction of the second CV row of the moved surface.
+    #[serde(default, skip_serializing_if = "is_default_direction")]
+    pub direction: AlignDirection,
     /// The caller gave the moved surface as the second one. The alignment is the same.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub moves_second: bool,
@@ -58,6 +65,7 @@ impl Default for AlignSurfaceOptions {
             lock_tangent: false,
             both: None,
             position_influence: None,
+            direction: AlignDirection::Default,
             moves_second: false,
             part: None,
         }

@@ -57,9 +57,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature, set Crown Mode to Absolute with Crown Value 3 mm and then set Crown Mode back to Proportional|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
     I choose Edit Feature, turn Bridge Curve off and accept|\
-    I choose the vector option View|\
-    I choose the vector option X|\
-    I choose the vector option Z|\
     I clear the layer colours, save the document and reopen it\
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
@@ -217,7 +214,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     I save the document, close it and open it again|\
     I save the document, close it, open it again and untrim with Untrim Stages Last|\
     I save the document, reopen it and choose Edit Feature on the accelerated surface|\
-    I save the document, reopen it and choose Edit Feature on the alignment|\
     I save the document, reopen it and choose Edit Feature on the array|\
     I save the document, reopen it and choose Edit Feature on the ball corner|\
     I save the document, reopen it and choose Edit Feature on the blend|\

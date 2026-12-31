@@ -144,9 +144,9 @@ fn a_contract_value_without_a_function_is_refused_with_the_supported_values() {
         ("alignSurface", "partialEnd", json!(0.75), "1"),
         (
             "alignSurface",
-            "alignmentVector",
-            json!([0.0, 0.0, 1.0]),
-            "no value",
+            "alignmentType",
+            json!("project"),
+            "colinear",
         ),
         ("surfaceFillet", "rangeEnd", json!(0.0), "1"),
         (

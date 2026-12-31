@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of Align Surface as API arguments (#4308, #4405).
 use super::{
-    achieved,
+    achieved, align_direction_panel,
     panel_parts::{
         choice, continuity, number, operation, quantity, shown_continuity, shown_surfaces,
         surfaces, toggle,
@@ -58,6 +58,11 @@ pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             EDGE_PLACES[0].0,
         ),
         quantity(INFLUENCE, "Position Influence", Dimension::Unitless, "0"),
+        align_direction_panel::ALIGNMENT_TYPE,
+        align_direction_panel::VECTOR_OPTIONS,
+        align_direction_panel::VECTOR_X,
+        align_direction_panel::VECTOR_Y,
+        align_direction_panel::VECTOR_Z,
         toggle("lockPosition", "Lock Position", false),
         toggle(LOCK_TANGENT, "Lock Tangent", false),
         quantity("tangentScale", "Tangent Scale", Dimension::Unitless, "1.0"),
@@ -89,6 +94,7 @@ pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         MODIFIED: input.choice_as(MODIFIED, &CHANGED)?,
     });
     add_shared_change(input, &mut args)?;
+    align_direction_panel::add_direction(input, &mut args)?;
     Ok(PanelRequest::feature(KIND_ALIGN_SURFACE, args))
 }
 
@@ -116,15 +122,18 @@ pub(crate) fn align_shows(field: &str, values: &InitialPanelValues) -> bool {
     match field {
         INTERSECTION => is_both,
         INFLUENCE => !is_both && is_chosen("continuity", "G0", values),
-        _ => achieved::is_shown(field, values),
+        _ => align_direction_panel::is_shown(field, values)
+            .unwrap_or_else(|| achieved::is_shown(field, values)),
     }
 }
 
 /// Why the panel cannot align yet: a locked tangent leaves nothing for the other surface.
 pub(crate) fn align_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
     let is_both = is_chosen(MODIFIED, CHANGED[2].0, values);
-    (field == LOCK_TANGENT && is_locked(values) && is_both)
-        .then(|| "Lock Tangent needs First or Second in Modify".into())
+    if field == LOCK_TANGENT && is_locked(values) && is_both {
+        return Some("Lock Tangent needs First or Second in Modify".into());
+    }
+    align_direction_panel::refusal(field, values)
 }
 
 fn is_locked(values: &InitialPanelValues) -> bool {
@@ -154,6 +163,7 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
     let mut shown = align_panel_values([slave_edge, master_edge], *continuity, options);
     shown.insert("surfaces".into(), picked_surfaces(def, options));
     shown.extend(shared_change_values(options));
+    shown.extend(align_direction_panel::shown(options.direction));
     shown
 }
 

@@ -11,6 +11,7 @@ mod achieved_report_tests;
 mod achieved_tests;
 #[cfg(test)]
 mod align_both_tests;
+mod align_direction_panel;
 pub(crate) mod align_panel;
 #[cfg(test)]
 mod align_panel_tests;

@@ -21,7 +21,7 @@ use crate::{
     },
     surfacing::{
         ContinuityOrder,
-        align_rebuild::{AlignIntersection, AlignModifyMode, AlignSurfaceOptions},
+        align_rebuild::{AlignDirection, AlignIntersection, AlignModifyMode, AlignSurfaceOptions},
         symmetry::SurfaceBoundaryEdge,
     },
 };
@@ -138,11 +138,28 @@ fn parse_align_options(
         lock_tangent: args.lock_tangent_row,
         both: parse_both(args)?,
         position_influence: parse_influence(doc, args)?,
+        direction: parse_direction(args)?,
         moves_second: args.modify == "master",
         part: None,
     };
     // The default values and no values are one recipe, so an edit finds no difference.
     Ok((options != AlignSurfaceOptions::default()).then_some(options))
+}
+
+/// Only the type directional has a vector.
+fn parse_direction(args: &AlignSurface) -> Result<AlignDirection, DomainError> {
+    let vector = args.alignment_vector.as_deref().unwrap_or_default();
+    let refused = |expected: &str| {
+        let label = format!("alignSurface.alignmentVector {vector:?}");
+        Err(wire_err(label, expected.to_owned()))
+    };
+    match (args.alignment_type.as_str(), vector) {
+        ("directional", [x, y, z]) => Ok(AlignDirection::Directional([*x, *y, *z])),
+        ("directional", _) => refused("three numbers for the alignment type directional"),
+        (_, [_, ..]) => refused("no value without the alignment type directional"),
+        ("colinear", _) => Ok(AlignDirection::Colinear),
+        _ => Ok(AlignDirection::Default),
+    }
 }
 
 /// The value tells that the two surfaces change, and what occurs with the edge between them.
