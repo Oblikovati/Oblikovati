@@ -64,6 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.close_temporary_ribbon_group()
             || self.cancel_drawing_prompt()
             || self.cancel_text()
+            || self.escape_path_text()
             || self.cancel_viewport_pick()
             || self.shell.cancel_plane_choice()
             || self.cancel_base_plane()

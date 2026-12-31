@@ -96,6 +96,8 @@ pub enum GuiShellAction {
     CurvatureSettings(crate::GuiCurvatureChange),
     /// Use a control of the Geometry Format window.
     CurveFormat(crate::GuiCurveFormatAction),
+    /// Use a control of the Geometry-Text window.
+    PathText(crate::GuiPathTextAction),
     /// Insert or change an image of the open sketch.
     SketchImage(crate::GuiSketchImageAction),
     /// Use a control of the Spline Tension window.

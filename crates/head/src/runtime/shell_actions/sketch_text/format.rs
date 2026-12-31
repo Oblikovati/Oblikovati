@@ -7,13 +7,14 @@ use super::{
 };
 use oblikovati_api::{
     types::{
-        SketchTextLineSpacing, TEXT_LINE_SPACING_EXACTLY, TEXT_LINE_SPACING_MULTIPLE,
-        TextLineSpacingMode,
+        SketchTextLineSpacing, SketchTextStyle, TEXT_LINE_SPACING_EXACTLY,
+        TEXT_LINE_SPACING_MULTIPLE, TextLineSpacingMode,
     },
     wire::{AddTextArgs, EditTextArgs},
 };
 use oblikovati_foundation::{Dimension, UnitsOfMeasure};
-use oblikovati_gui::GuiSketchTextChoice as Choice;
+use oblikovati_gui::{GuiSketchTextChoice as Choice, GuiSketchTextControls};
+use std::sync::Arc;
 
 const SHEET_COLOR: &str = "Sheet Color";
 /// A multiple of the normal distance between the lines, when the user has not typed one.
@@ -27,12 +28,12 @@ fn named<T: Clone>(rows: &[(&str, T)], name: &str) -> Result<T, String> {
     })
 }
 
-pub(super) fn name_of<T: PartialEq>(rows: &[(&'static str, T)], value: &T) -> &'static str {
+fn name_of<T: PartialEq>(rows: &[(&'static str, T)], value: &T) -> &'static str {
     let row = rows.iter().find(|(_, known)| known == value);
     row.map_or("", |(name, _)| name)
 }
 
-fn number(text: &str) -> Result<f64, String> {
+pub(super) fn number(text: &str) -> Result<f64, String> {
     let read = text.trim().parse::<f64>().ok();
     read.filter(|it| it.is_finite())
         .ok_or_else(|| format!("Format Text: {text:?}: expected a number"))
@@ -73,7 +74,7 @@ fn fill(option: &str) -> Result<(), String> {
     (option == SHEET_COLOR).then_some(()).ok_or_else(refused)
 }
 
-pub(super) fn shown_spacing(spacing: &SketchTextLineSpacing, units: &UnitsOfMeasure) -> String {
+fn shown_spacing(spacing: &SketchTextLineSpacing, units: &UnitsOfMeasure) -> String {
     match &spacing.mode {
         mode if *mode == TEXT_LINE_SPACING_EXACTLY => shown_length(spacing.value, units),
         mode if *mode == TEXT_LINE_SPACING_MULTIPLE => spacing.value.to_string(),
@@ -82,7 +83,7 @@ pub(super) fn shown_spacing(spacing: &SketchTextLineSpacing, units: &UnitsOfMeas
 }
 
 /// The row of the list that has this size, or the size in the unit of the document.
-pub(super) fn shown_size(size_cm: f64, rows: &[String], units: &UnitsOfMeasure) -> String {
+fn shown_size(size_cm: f64, rows: &[String], units: &UnitsOfMeasure) -> String {
     /// tol:metric — a stored size is the same as a row of the list, in centimeters.
     const SAME_SIZE: f64 = 1.0e-6;
     let is_same =
@@ -92,8 +93,41 @@ pub(super) fn shown_size(size_cm: f64, rows: &[String], units: &UnitsOfMeasure) 
 }
 
 /// The turn in whole degrees from 0 to 359.
-pub(super) fn quarter_turn(radians: f64) -> u16 {
+fn quarter_turn(radians: f64) -> u16 {
     radians.to_degrees().round().rem_euclid(360.0) as u16
+}
+
+/// The controls of the window for the look of the letters. The caller adds the presets.
+pub(super) fn shown_letters(content: &TextContent, units: UnitsOfMeasure) -> GuiSketchTextControls {
+    let fixed = GuiSketchTextControls::default();
+    GuiSketchTextControls {
+        size: shown_size(content.size_cm, &fixed.sizes, &units),
+        horizontal: name_of(&HORIZONTAL, &content.horizontal),
+        vertical: name_of(&VERTICAL, &content.vertical),
+        line_spacing: name_of(&SPACINGS, &content.spacing.mode),
+        line_spacing_value: shown_spacing(&content.spacing, &units),
+        rotation: quarter_turn(content.turn),
+        units: Arc::new(units),
+        ..fixed
+    }
+}
+
+/// The text as the sketch stores it.
+pub(super) fn stored_style(content: &TextContent) -> SketchTextStyle {
+    let letters = content.letters();
+    SketchTextStyle {
+        content: letters.text,
+        family: content.font.clone(),
+        height: content.size_cm,
+        font_size: content.size_cm,
+        rotation: content.turn,
+        h_align: content.horizontal.clone(),
+        v_align: content.vertical.clone(),
+        formatting_runs: Some(letters.runs),
+        line_spacing: Some(Box::new(content.spacing.clone())),
+        stacked_fractions: Some(letters.fractions),
+        linked_fields: Some(letters.fields),
+    }
 }
 
 fn in_centimeters(value: f64) -> String {

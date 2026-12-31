@@ -198,6 +198,8 @@ pub struct GuiCommandState {
     pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
     /// The Geometry Format window, while it is open.
     pub curve_format: Option<crate::GuiCurveFormatWindow>,
+    /// The Geometry-Text window, while it is open.
+    pub path_text: Option<crate::GuiPathTextWindow>,
     /// The open window of the sketch images.
     pub sketch_image_window: Option<crate::GuiSketchImageWindow>,
     /// The accepted tension of the selected spline, while the Spline Tension window is open.

@@ -35,6 +35,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/sketch_doctor.rs",
         "modal:title",
     ),
+    // The message about a refused value of the Geometry-Text window (#4430).
+    (
+        "declarative/operation_dialogs/format_text/path_text/follow_fields.rs",
+        "modal:NOTICE",
+    ),
     // The file window of a sketch image waits for one answer. The properties stay in front until
     // the user accepts them, because each of their controls changes the image (#4430).
     (

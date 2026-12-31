@@ -138,6 +138,7 @@ fn tool_menu(action: &Action, state: &GuiCommandState) -> Option<bool> {
             | Action::Offset(_)
             | Action::SketchImage(_)
             | Action::CurveFormat(_)
+            | Action::PathText(_)
     );
     is_menu.then(|| state.active_sketch.is_some() && !state.transaction_open)
 }

@@ -146,7 +146,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.sketch_selection_action(action))
             .or_else(|| self.curvature_settings_action(action))
             .or_else(|| self.sketch_image_action(action))
-            .or_else(|| self.curve_format_action(action))
+            .or_else(|| self.sketch_window_action(action))
             .or_else(|| self.spline_tension_action(action))
             .or_else(|| self.sketch_doctor_action(action))
             .or_else(|| self.only_sketch_action(action))
@@ -157,6 +157,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.preference_action(action))
             .or_else(|| self.theme_action(action))
             .or_else(|| self.picture_action(action))
+    }
+
+    fn sketch_window_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        self.curve_format_action(action)
+            .or_else(|| self.path_text_action(action))
     }
 
     fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {

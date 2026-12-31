@@ -57,6 +57,7 @@ fn edge_or_slot_command(tool: GuiSketchTool) -> Option<&'static str> {
         Tool::Fillet => "Sketch.Fillet",
         Tool::Chamfer => "Sketch.Chamfer",
         Tool::Text => "Sketch.Text",
+        Tool::GeometryText => "Sketch.GeometryText",
         Tool::SplineInterpolation => "Sketch.Spline",
         Tool::SplineControlVertex => "Sketch.Spline.ControlVertex",
         Tool::BridgeCurve => "Sketch.BridgeCurve",

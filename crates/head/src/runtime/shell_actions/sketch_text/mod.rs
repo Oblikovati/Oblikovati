@@ -6,6 +6,7 @@
 
 mod content;
 mod format;
+mod path_text;
 mod presets;
 mod values;
 
@@ -16,8 +17,8 @@ use super::{
 use crate::runtime::{
     DesktopRuntime, input_routing::left_button_press_position, prompt_preferences,
 };
-use content::{HORIZONTAL, SPACINGS, TextContent, VERTICAL};
-use format::{changes, name_of, new_text, quarter_turn, set_format, shown_size, shown_spacing};
+use content::TextContent;
+use format::{changes, new_text, set_format, shown_letters};
 use oblikovati_api::wire::{METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_EDIT_TEXT, SketchTextResult};
 use oblikovati_foundation::{DocumentId, DocumentSketchId, Instant};
 use oblikovati_gui::{
@@ -27,7 +28,7 @@ use oblikovati_gui::{
 use oblikovati_viewport::ViewportEvent;
 use oblikovati_workspace::DocumentFiles;
 use presets::{NamedContent, SavedPresets, TextKey, TextPresets};
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 pub(super) const SKETCH_TEXT: &str = "Sketch.Text";
 const PRESETS_KEY: &str = "sketch_text_presets";
@@ -42,6 +43,8 @@ enum TextTarget {
     /// A new text at this place of the sketch plane, in centimeters.
     New([f64; 2]),
     Existing(u64),
+    /// The text of the Geometry-Text window, which writes it.
+    OnPath,
 }
 
 struct SketchTextSession {
@@ -63,6 +66,7 @@ pub(in crate::runtime) struct SketchTextState {
     /// Tells the window that the host replaced the text.
     revision: u64,
     last_press: Option<(Instant, [i32; 2])>,
+    on_path: path_text::PathTextState,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -79,6 +83,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn press_for_sketch_text(&mut self, pixel: [i32; 2]) -> bool {
+        if self.path_text_is_active() && !self.sketch_text_is_open() {
+            return self.press_for_path_text(pixel);
+        }
         let can_open = self.active_sketch().is_some()
             && !self.sketch_text_is_open()
             && !self.pixel_is_over_ui(pixel);
@@ -113,6 +120,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         let (point, radius) = self.sketch_position(pixel).ok()?;
+        let on_curve = self.workspace.path_text_near(point, radius);
+        if on_curve.is_some() {
+            return on_curve;
+        }
         let near = self.workspace.sketch_entities_near(point, radius);
         self.text_of_entities(near.into_iter().map(|(entity, _)| entity))
     }
@@ -128,6 +139,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn open_existing_text(&mut self, text: u64) -> Result<(), String> {
         self.read_text_presets()?;
         let content = self.stored_text(text)?;
+        if let Some(layout) = self.workspace.text_path_layout(text) {
+            return self.open_path_text(Some(text), content, layout);
+        }
         let key = self.text_key(text)?;
         let now = NamedContent {
             content: content.clone(),
@@ -288,11 +302,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let args = changes((sketch_index, entity), content, before);
                 WireRequest::new(METHOD_SKETCH_EDIT_TEXT, &args)
             }
+            TextTarget::OnPath => return Ok(None),
         };
         request.map(Some)
     }
 
     fn accept_sketch_text(&mut self) -> Result<(), String> {
+        if self.sketch_text_session()?.target == TextTarget::OnPath {
+            return self.take_formatted_path_text();
+        }
+        self.accept_plain_text()
+    }
+
+    fn accept_plain_text(&mut self) -> Result<(), String> {
         let request = self.sketch_text_request()?;
         let session = self.sketch_text_session()?;
         let (target, is_blank) = (session.target, session.now.content.is_blank());
@@ -302,7 +324,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 return Err("Format Text: enter a text, or press Cancel".into());
             }
             (None, TextTarget::Existing(text)) => text,
-            (None, TextTarget::New(_)) => return self.close_sketch_text(),
+            (None, TextTarget::New(_) | TextTarget::OnPath) => return self.close_sketch_text(),
         };
         let key = self.text_key(text)?;
         let accepted = self.sketch_text_session()?.now.clone();
@@ -324,6 +346,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // The click for the window selected the text, and its color hides the result.
         self.clear_sketch_selection();
         self.status_message = self.resting_status();
+        self.mark_text_path();
         self.show_accepted_scene()
     }
 
@@ -371,19 +394,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn shown_sketch_text_controls(&self) -> Option<GuiSketchTextControls> {
         let session = self.open_sketch_text()?;
         let (content, units) = (&session.now.content, self.text_units());
-        let fixed = GuiSketchTextControls::default();
         Some(GuiSketchTextControls {
             revision: self.frame.sketch_text.revision,
             presets: self.frame.sketch_text.presets.shown(&session.now),
-            size: shown_size(content.size_cm, &fixed.sizes, &units),
-            horizontal: name_of(&HORIZONTAL, &content.horizontal),
-            vertical: name_of(&VERTICAL, &content.vertical),
-            line_spacing: name_of(&SPACINGS, &content.spacing.mode),
-            line_spacing_value: shown_spacing(&content.spacing, &units),
-            rotation: quarter_turn(content.turn),
             inserted_source: self.inserted_source(&session.source),
-            units: Arc::new(units),
-            ..fixed
+            ..shown_letters(content, units)
         })
     }
 }

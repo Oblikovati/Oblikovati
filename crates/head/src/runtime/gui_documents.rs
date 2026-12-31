@@ -71,12 +71,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.spline_tension = self.shown_spline_tension();
         commands.close_loop_notice = self.shows_close_loop_notice();
         commands.sketch_doctor = self.shown_sketch_doctor();
+        commands.curve_format = self.curve_format_window();
+        commands.path_text = self.shown_path_text();
         commands.only_sketch_shown = self.shows_only_sketch();
     }
 
     fn apply_frame_dialogs_and_menus(&self, commands: &mut GuiCommandState) {
         commands.section_view = self.shown_section_view();
-        commands.curve_format = self.curve_format_window();
         commands.analysis_visible = self.surface_shader().is_some();
         commands.constraint_dialog = self.frame.constraint_dialog;
         commands.edits_sketch_block = self.edits_sketch_block();
