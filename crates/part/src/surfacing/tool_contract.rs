@@ -80,6 +80,28 @@ impl ClassAContinuityTolerances {
     pub fn passes_g2(self, ratio: f64) -> bool {
         ratio.is_finite() && ratio.abs() <= self.curvature_ratio
     }
+
+    /// Check whether a measured G3 curvature-rate difference (ratio) passes tolerance.
+    pub fn passes_g3(self, ratio: f64) -> bool {
+        ratio.is_finite() && ratio.abs() <= self.curvature_rate_ratio
+    }
+
+    /// The highest continuity that all these differences permit, or `FreeBoundary` when the two
+    /// sides do not touch. The differences are the gap (mm), the angle (degrees), and the ratios of
+    /// the curvature and of its rate.
+    ///
+    /// Example: `tolerances.reached([0.0, 0.0, 0.5, 0.0]) == ContinuityOrder::G1Tangent`.
+    pub fn reached(self, [gap, angle, curvature, rate]: [f64; 4]) -> ContinuityOrder {
+        let levels = [
+            (self.passes_g0(gap), ContinuityOrder::G0Position),
+            (self.passes_g1(angle), ContinuityOrder::G1Tangent),
+            (self.passes_g2(curvature), ContinuityOrder::G2Curvature),
+            (self.passes_g3(rate), ContinuityOrder::G3CurvatureRate),
+        ];
+        let met = levels.into_iter().take_while(|(passes, _)| *passes);
+        met.last()
+            .map_or(ContinuityOrder::FreeBoundary, |(_, order)| order)
+    }
 }
 
 #[cfg(test)]

@@ -8,6 +8,8 @@ pub mod edge_eval;
 mod fillet_ball;
 mod fillet_contact;
 mod fillet_crown;
+#[cfg(test)]
+mod fillet_g3_tests;
 mod fillet_size;
 #[cfg(test)]
 mod fillet_size_tests;

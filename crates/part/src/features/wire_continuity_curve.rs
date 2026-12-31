@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve-endpoint continuity sampling and shared continuity math helpers (#4304).
 
-use super::wire_helpers::wire_err;
+use super::{wire_continuity::RatedSample, wire_helpers::wire_err};
 use crate::{
     eval::EvaluatedPart,
     kernel::{
         NamedSolid,
         body_queries::{EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT},
     },
+    surfacing::surface_joint::relative_difference,
     tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
-    vec3::{dist, dot},
+    vec3::{dist, dot, norm as length_of},
 };
 use oblikovati_api::wire::{
     AnalysisContinuityArgs, CURVATURE_NORM_MAX, CURVATURE_NORM_RELATIVE, CURVATURE_NORM_SUM,
@@ -77,7 +78,7 @@ pub(super) fn sample_curve_endpoints(
     evaluated: &EvaluatedPart,
     args: &AnalysisContinuityArgs,
     norm: CurvatureNormMode,
-) -> Result<ContinuitySample, DomainError> {
+) -> Result<RatedSample, DomainError> {
     let ea = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
     let eb = resolve_edge_key(solid_b, evaluated, &args.b.edge_key)?;
     let ((ta, a_end), (tb, b_start)) = choose_endpoints(
@@ -99,8 +100,8 @@ fn build_curve_sample(
     (point_a, dir_a, ka, rate_a): CurveEnd,
     (point_b, dir_b, kb, rate_b): CurveEnd,
     norm: CurvatureNormMode,
-) -> ContinuitySample {
-    ContinuitySample {
+) -> RatedSample {
+    let sample = ContinuitySample {
         t,
         point_a,
         point_b,
@@ -108,7 +109,11 @@ fn build_curve_sample(
         g1_angle_deg: angle_between_deg(dir_a, dir_b),
         g2_curv_diff: norm.diff((ka, kb), 0.0),
         g3_rate_diff: dist(rate_a, rate_b),
-    }
+    };
+    // The rates of two curves are vectors, which can also have different directions.
+    let larger = length_of(rate_a).max(length_of(rate_b));
+    let ratio = relative_difference([larger, larger - sample.g3_rate_diff]);
+    (sample, ratio)
 }
 
 type EndpointPair = ((f64, bool), (f64, bool));

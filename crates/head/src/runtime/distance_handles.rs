@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The arrows of the distances of the open Extrude panel. The user drags an arrow, and the field
-//! and the preview follow (#4432).
+//! The arrows of the sizes of the open panel: the distances of Extrude (#4432) and the tangents of
+//! Align Surface (#4405). The user drags an arrow, and the field and the preview follow.
 
 use super::DesktopRuntime;
 use oblikovati_command_core::PanelValue;
@@ -27,8 +27,12 @@ struct Arrow {
     direction: [f64; 3],
     /// The length of the line (cm).
     length: f64,
-    /// The distance in the field for each centimeter of the line.
+    /// The value in the field for each centimeter of the line, in the unit `suffix`.
     ratio: f64,
+    /// `" mm"`, or no text for a number without a unit.
+    suffix: &'static str,
+    /// The word before the size in the view. A number without a unit does not tell what it is.
+    word: &'static str,
 }
 
 #[derive(PartialEq)]
@@ -61,7 +65,7 @@ fn length_at(handle: &Arrow, ray: &ViewRay) -> Option<f64> {
     (slope > LEAST_SLOPE).then_some((along - depth * cosine) / slope)
 }
 
-/// The next 1, 2, or 5 with zeros that is not smaller than a pixel (mm).
+/// The next 1, 2, or 5 with zeros that is not smaller than a pixel, in the unit of the field.
 fn step_for(pixel: f64) -> f64 {
     let decade = 10_f64.powf(pixel.log10().floor());
     let steps = [1.0, 2.0, 5.0].map(|part| part * decade);
@@ -69,16 +73,25 @@ fn step_for(pixel: f64) -> f64 {
     fits.unwrap_or(10.0 * decade)
 }
 
-fn size_text(millimetres: f64) -> String {
-    let digits = format!("{millimetres:.3}");
-    let digits = digits.trim_end_matches('0').trim_end_matches('.');
-    format!("{digits} mm")
+/// The number of units in a centimeter, the unit, and the word before the size.
+const fn shown_unit(is_length: bool) -> (f64, &'static str, &'static str) {
+    match is_length {
+        true => (MM_PER_CM, " mm", ""),
+        false => (1.0, "", "Tangent "),
+    }
 }
 
-/// The distance (mm) in the field for this length of the arrow. A distance of zero makes no solid.
+fn size_text(value: f64, suffix: &str) -> String {
+    let digits = format!("{value:.3}");
+    let digits = digits.trim_end_matches('0').trim_end_matches('.');
+    format!("{digits}{suffix}")
+}
+
+/// The value in the field for this length of the arrow. A distance of zero makes no solid, and a
+/// tangent of zero has no direction.
 fn dragged_distance(handle: &Arrow, length: f64, pixel: f64) -> f64 {
-    let step = step_for(pixel * handle.ratio * MM_PER_CM);
-    let distance = length * handle.ratio * MM_PER_CM;
+    let step = step_for(pixel * handle.ratio);
+    let distance = length * handle.ratio;
     (distance / step).round().max(1.0) * step
 }
 
@@ -121,12 +134,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let part = self.workspace.evaluate_part(key.document.0).ok()?;
         let document = self.workspace.active_document()?.as_part()?.document();
         let handles = part.distance_handles(document, &key.command, &key.values);
-        let arrows = handles.into_iter().map(|handle| Arrow {
-            field: handle.field,
-            base: handle.base,
-            direction: handle.direction,
-            length: handle.length,
-            ratio: handle.ratio,
+        let arrows = handles.into_iter().map(|handle| {
+            let (factor, suffix, word) = shown_unit(handle.has_unit());
+            Arrow {
+                field: handle.field,
+                base: handle.base,
+                direction: handle.direction,
+                length: handle.length,
+                ratio: handle.ratio * factor,
+                suffix,
+                word,
+            }
         });
         Some(arrows.collect())
     }
@@ -137,7 +155,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let [Some(tip), Some(base)] = ends else {
                 continue;
             };
-            let size = size_text(handle.length * handle.ratio * MM_PER_CM);
+            let size = size_text(handle.length * handle.ratio, handle.suffix);
+            let size = format!("{}{size}", handle.word);
             let lines = &mut commands.gizmo_lines;
             lines.push((vec![tip, base], COLOR, size));
             lines.extend(head(tip, base).map(|head| (head, COLOR, String::new())));
@@ -232,7 +251,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         if let Some(distance) = self.distance_at(field, position) {
-            let value = PanelValue::Expression(size_text(distance));
+            let value = PanelValue::Expression(distance);
             self.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
                 field_id: field.into(),
                 value,
@@ -242,12 +261,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn distance_at(&self, field: &str, position: [i32; 2]) -> Option<f64> {
+    fn distance_at(&self, field: &str, position: [i32; 2]) -> Option<String> {
         let mut shown = self.frame.distance_handles.shown.iter();
         let handle = shown.find(|handle| handle.field == field)?;
         let length = length_at(handle, &self.handle_ray(position)?)?;
         let pixel = self.pixel_scale().ok()?.at(tip(handle));
-        Some(dragged_distance(handle, length, pixel))
+        let distance = dragged_distance(handle, length, pixel);
+        Some(size_text(distance, handle.suffix))
     }
 }
 

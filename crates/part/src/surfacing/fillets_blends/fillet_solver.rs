@@ -3,7 +3,6 @@
 //! projection helpers for `surface_fillet` (Milestone M49 P1, #4252).
 
 use super::super::primary_surfaces::NurbsSurfacePatch;
-pub(crate) use super::fillet_ball::surface_normal_curvature;
 use super::fillet_ball::{BallDrive, BallProblem, solve_ball_station};
 use crate::vec3;
 

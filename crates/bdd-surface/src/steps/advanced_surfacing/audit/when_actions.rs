@@ -25,7 +25,6 @@ use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
-    I align its edge to a second surface with Continuity G3|\
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
     I apply the group to a surface|\

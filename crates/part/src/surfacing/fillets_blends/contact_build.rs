@@ -68,7 +68,7 @@ pub(super) fn build_contact_fillet(
     let section_at = |part: f64| {
         let station = trace.station_at(&run, part)?;
         solved.borrow_mut().insert(part.to_bits(), station);
-        build_fillet_section(spec, &station, run.signs.0, run.signs.1)
+        build_fillet_section(spec, &station)
     };
     let first = section_at(0.0)?;
     let section = FitAxis::new(first.degree, &first.knots);

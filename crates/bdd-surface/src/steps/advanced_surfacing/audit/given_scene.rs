@@ -98,7 +98,6 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
     a selection set named \"hood\" created with Members Exclusive|\
     a selection set named \"roof\" created with Members Multiple|\
     a shell with one face that has an outer boundary and one hole|\
-    a single-span degree-3 surface with Explicit Control on|\
     a soft proportional modification made with Type SmoothStep, Proportionality Method Diffusion and Max Iterations 100|\
     a stitch and seam preview along a curve-on-surface|\
     a straight line with two CVs whose end touches a surface|\
@@ -176,7 +175,6 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a working document with a second stage that refers to a geometry file|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
-    an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\
     an accepted curve fillet built in one of the four quadrants of two crossing lines|\
