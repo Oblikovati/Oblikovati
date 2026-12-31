@@ -14,6 +14,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drawn.map(|it| it.row.clone()).collect()
     }
 
+    /// Give the plane of a row to the running tool; `None` when the tool does not wait for a plane.
+    pub(in crate::runtime) fn take_locator_row(
+        &mut self,
+        row: &GuiBrowserChoice,
+    ) -> Option<Result<(), String>> {
+        let item = match row {
+            GuiBrowserChoice::Origin(item) => item.reference().to_owned(),
+            GuiBrowserChoice::ToggleFeatureSelection(row) => self.datum_reference(*row).ok()?,
+            _ => return None,
+        };
+        let part = self.workspace.active_document()?.as_part()?.document();
+        let tool = self.running_locator_tool()?;
+        let slot = (tool.command.as_str(), tool.anchors.len());
+        if !part.locator_takes_row(slot, &item) {
+            return None;
+        }
+        self.frame.locators.tool.as_mut()?.anchors.push(item);
+        Some(self.finish_locator_items())
+    }
+
     /// Do the work of the menu of a locator row as one step; `None` for each other choice.
     pub(in crate::runtime) fn locator_choice(
         &mut self,

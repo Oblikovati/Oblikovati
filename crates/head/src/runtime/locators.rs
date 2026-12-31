@@ -85,6 +85,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         part.locator_prompt(&tool.command, tool.anchors.len())
     }
 
+    pub(super) fn locator_tool_runs(&self) -> bool {
+        self.running_locator_tool().is_some()
+    }
+
     /// A different document in front does not get the clicks of the tool.
     fn running_locator_tool(&self) -> Option<&LocatorTool> {
         let front = self.workspace.active_document_id();

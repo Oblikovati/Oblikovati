@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The tools that measure, on the live runtime (#4405).
-use crate::runtime::DesktopRuntime;
 use crate::runtime::tests::{
     call_wire,
     part_panel_picks_tests::{change, frame, runtime_over_rectangle},
 };
-use oblikovati_command_core::PanelValue;
+use crate::runtime::{DesktopRuntime, model_selection::tool_clicks::ToolPick};
+use oblikovati_command_core::{OriginItem, PanelValue};
+use oblikovati_gui::GuiBrowserChoice;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -170,4 +171,23 @@ fn a_tool_without_options_opens_no_panel_and_escape_ends_it() {
     assert!(rt.end_locator_tool());
     frame(&mut rt);
     assert_eq!(labels(&rt), ["infinity"]);
+}
+
+/// The first item is a row of the browser, and the second one is a click in the view.
+#[test]
+fn a_plane_row_of_the_browser_goes_to_the_tool_that_waits_for_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    let plane = GuiBrowserChoice::Origin(OriginItem::YzPlane);
+    let pick = ToolPick::Row(&plane);
+    assert!(rt.take_pick_for_open_tool(pick).is_none(), "no tool waits");
+    rt.start_command("Inspect.PlaneDeviation").unwrap();
+    assert!(matches!(rt.take_pick_for_open_tool(pick), Some(Ok(()))));
+    click(&mut rt, [0.5, 0.0, 0.0]);
+    assert_eq!(labels(&rt), ["Min: 0 mm", "Mean: 5 mm", "Max: 10 mm"]);
+    change(&mut rt, "Mean", PanelValue::Toggle(false));
+    assert_eq!(labels(&rt), ["Min: 0 mm", "Max: 10 mm"]);
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    frame(&mut rt);
+    assert_eq!(labels(&rt), ["Min: 0 mm", "Max: 10 mm"]);
 }
