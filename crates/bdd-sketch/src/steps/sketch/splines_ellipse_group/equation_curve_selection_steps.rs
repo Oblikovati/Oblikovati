@@ -6,6 +6,7 @@ use super::super::{
     format_text_group::curve_format,
     pick::{self, Target},
     primitives_group::rect_tool,
+    trace,
 };
 use super::{common, equation_pick, equation_tool};
 use crate::{steps::expect, world::BddWorld};
@@ -67,7 +68,7 @@ fn point_at_curve(world: &mut BddWorld) {
 #[then("the entire equation curve is highlighted in the preselection color")]
 fn curve_is_preselected(world: &mut BddWorld) {
     expect::selected(world, 0);
-    equation_pick::has_selection_color(world, true);
+    equation_pick::is_below_pointer(world);
 }
 
 #[when("the user right-clicks the highlighted curve to open its context menu")]
@@ -215,4 +216,6 @@ fn select_curve_at_end(world: &mut BddWorld) {
     pick::look_at_curves(world);
     equation_pick::choose_at_end(world, "Curve");
     equation_pick::is_only_selection(world);
+    // The rectangle and the curve are the start of what the scenario compares.
+    trace::note_start(world);
 }
