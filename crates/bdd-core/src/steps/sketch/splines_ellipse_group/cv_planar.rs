@@ -12,7 +12,7 @@ use crate::steps::sketch::shared::tap_key;
 use crate::steps::sketch::splines_ellipse_group::ellipse_pick::{covered_areas, is_covered};
 use crate::steps::sketch::splines_ellipse_group::spline_draw::FOUR_MM;
 use crate::steps::sketch::splines_ellipse_group::spline_math::curve_at;
-use crate::steps::sketch::splines_ellipse_group::{spline_draw, spline_polygon};
+use crate::steps::sketch::splines_ellipse_group::{curve_picture, spline_draw, spline_polygon};
 use crate::world::BddWorld;
 
 pub type Place = [f64; 2];
@@ -26,6 +26,9 @@ pub const COLOR_PARTS: [f64; 4] = [0.2, 0.35, 0.65, 0.8];
 /// The parts for a menu that covers all of the others. The mark of an end can be on them, and its
 /// color is near the color of the selection.
 pub const END_PARTS: [f64; 2] = [0.06, 0.94];
+
+/// The part of the curve for a right click.
+pub const MENU_PART: f64 = 0.2;
 
 /// The leg between the two interior vertices is the farthest one from the curve.
 pub const FAR_LEG: usize = 1;
@@ -85,8 +88,15 @@ pub fn click_curve(world: &mut BddWorld) {
     expect::selected(world, 1);
 }
 
+/// Right-click the curve near its first end. The menu is wider than half of the curve, and thus the
+/// second half stays visible beside it.
 pub fn right_click_curve(world: &mut BddWorld) {
-    spline_draw::right_click_curve(world);
+    if !spline_draw::splines(world)[0].kind.contains("control") {
+        return spline_draw::right_click_curve(world);
+    }
+    curve_picture::note(world);
+    let at = curve_at(&spline_draw::spline_points_cm(world), MENU_PART);
+    pick::right_click(world, Target::At(at));
 }
 
 /// The curve is the only selected object, in the color of the selection.
