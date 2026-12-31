@@ -6,9 +6,8 @@ use super::differential::{
     EDGE_EVAL_SECOND_DERIVATIVE, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
     FACE_EVAL_SECOND_DERIVATIVES, FaceCurvatureSample, FaceDifferentialOutput,
     FaceSecondDerivativeSample, compute_surface_curvature, curve_curvature_and_normal,
-    project_point_on_curve,
 };
-use super::require_finite_point;
+use super::{curve_nearest::nearest_on_curve, require_finite_point};
 use crate::vec3::{cross as cross3, dot as dot3};
 use martensite_tkbrep::brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface};
 use martensite_tkg3d::adaptor3d::{Adaptor3dCurve, Adaptor3dSurface};
@@ -153,9 +152,9 @@ fn eval_edge_closest(
     let (mut points, mut params) = (Vec::new(), Vec::new());
     for &target in raw_inputs.as_chunks::<3>().0 {
         require_finite_point(target, "input point")?;
-        let (t, pt) = project_point_on_curve(curve, target, t0, t1)?;
-        points.extend_from_slice(&pt);
-        params.push(t);
+        let foot = nearest_on_curve(curve, target, [t0, t1])?;
+        points.extend_from_slice(&foot.place);
+        params.push(foot.parameter);
     }
     Ok(BodyEdgeEvaluateOutput {
         points: non_empty(points),
@@ -276,59 +275,12 @@ fn eval_face_d2_at(surf: &BRepAdaptorSurface, u: f64, v: f64) -> Result<FaceD2Tu
     ))
 }
 
-pub(super) fn coarse_curve_projection(
-    curve: &BRepAdaptorCurve,
-    target: [f64; 3],
-    t0: f64,
-    t1: f64,
-    samples: usize,
-) -> f64 {
-    let mut best_t = t0;
-    let mut best_d2 = f64::INFINITY;
-    for i in 0..=samples {
-        let t = t0 + (t1 - t0) * (i as f64 / samples as f64);
-        let d2 = curve_dist2(curve, t, target);
-        if d2 < best_d2 {
-            best_d2 = d2;
-            best_t = t;
-        }
-    }
-    best_t
-}
-
-pub(super) fn golden_section_curve_projection(
-    curve: &BRepAdaptorCurve,
-    target: [f64; 3],
-    [mut lo, mut hi]: [f64; 2],
-) -> f64 {
-    let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
-    for _ in 0..32 {
-        if (hi - lo).abs() <= crate::tolerances::SUB_PARAMETRIC_TOL {
-            break;
-        }
-        let (c, d) = (hi - phi * (hi - lo), lo + phi * (hi - lo));
-        if curve_dist2(curve, c, target) < curve_dist2(curve, d, target) {
-            hi = d;
-        } else {
-            lo = c;
-        }
-    }
-    0.5 * (lo + hi)
-}
-
 pub(super) fn clamped_surface_bounds(surf: &BRepAdaptorSurface) -> Result<[f64; 4], String> {
     let u_min = clamp_domain(surf.first_u_parameter().map_err(|c| c.to_string())?);
     let u_max = clamp_domain(surf.last_u_parameter().map_err(|c| c.to_string())?);
     let v_min = clamp_domain(surf.first_v_parameter().map_err(|c| c.to_string())?);
     let v_max = clamp_domain(surf.last_v_parameter().map_err(|c| c.to_string())?);
     Ok([u_min, u_max, v_min, v_max])
-}
-
-fn curve_dist2(curve: &BRepAdaptorCurve, t: f64, target: [f64; 3]) -> f64 {
-    curve
-        .value(t)
-        .map(|p| dist2([p.x(), p.y(), p.z()], target))
-        .unwrap_or(f64::INFINITY)
 }
 
 fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -> [f64; 3] {
@@ -358,11 +310,4 @@ fn require_finite_scalar(v: f64, label: &str) -> Result<(), String> {
         return Err(format!("{label} {v}: expected a finite number"));
     }
     Ok(())
-}
-
-fn dist2(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    dx * dx + dy * dy + dz * dz
 }

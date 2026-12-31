@@ -138,7 +138,7 @@ impl<'a> RangeSearch<'a> {
     fn open(&mut self, piece: Piece) -> Result<(), String> {
         let found = self.target.measure(piece.middle())?;
         self.samples += 1;
-        let reach = reach(&piece, found.at);
+        let reach = piece.reach(found.at);
         let outside = self.distance_outside(&piece, found.at)?;
         if outside > reach {
             return Ok(());
@@ -234,11 +234,6 @@ impl<'a> RangeSearch<'a> {
             comb: comb.collect::<Result<_, _>>()?,
         })
     }
-}
-
-fn reach(piece: &Piece, from: Vec3) -> f64 {
-    let far = piece.control_points().map(|point| dist(point, from));
-    far.fold(0.0, f64::max)
 }
 
 #[cfg(test)]

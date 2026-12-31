@@ -179,6 +179,22 @@ pub(crate) fn edge_to_bspline_model(
     convert_trimmed_curve_to_bspline(&geom_curve, f, l)
 }
 
+/// The same as [`edge_to_bspline_model`], but a closed spline without a start gets one, because
+/// only a spline with full knots at its ends divides in Bezier pieces.
+pub(super) fn clamped_edge_spline(
+    edge: &Edge,
+    adaptor: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+) -> Result<BsplineCurveModel, String> {
+    let model = edge_to_bspline_model(edge, adaptor, t0, t1)?;
+    if !model.periodic {
+        return Ok(model);
+    }
+    let (geom_curve, f, l) = BRepTool::curve(edge).map_err(|c| c.to_string())?;
+    convert_trimmed_curve_to_bspline(&geom_curve, f, l)
+}
+
 fn line_edge_to_bspline(
     adaptor: &BRepAdaptorCurve,
     t0: f64,
