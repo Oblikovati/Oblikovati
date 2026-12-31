@@ -145,6 +145,7 @@ mod spatial_delete_tests;
 mod spatial_mark_tests;
 mod spatial_relation_tests;
 mod spatial_sketch_tests;
+mod spatial_work_feature_tests;
 mod spline_insert_tests;
 mod spline_part_tests;
 mod spline_tension_tests;
