@@ -17,6 +17,8 @@ use oblikovati_workspace::DocumentFiles;
 
 #[path = "dynamic_section_plane.rs"]
 mod plane;
+#[path = "dynamic_section_start.rs"]
+mod start;
 
 const SECTION: [f32; 4] = [0.2, 0.95, 0.45, 1.0];
 const COMB: [f32; 4] = [0.95, 0.55, 0.2, 1.0];
@@ -28,6 +30,7 @@ const DRAG_START: i32 = 4;
 const LEAST_SLOPE: f64 = 1.0e-6;
 const TITLE: &str = "Dynamic Section";
 const PROMPT: &str = "Select surfaces to examine, or drag a section";
+const NO_BODY: &str = "Dynamic Section: the part has no visible surface to examine";
 
 /// One section in centimeters.
 struct DrawnSection {
@@ -74,6 +77,8 @@ impl DrawnSections {
 struct SectionTool {
     command: String,
     document: DocumentId,
+    /// The settings while the part has no visible body to cut.
+    draft: Option<start::SectionDraft>,
 }
 
 /// The planes that the pointer holds.
@@ -105,65 +110,6 @@ pub(super) struct DynamicSections {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn try_dynamic_section_command(&mut self, command: &str) -> Result<bool, String> {
-        let front = self.workspace.active_document();
-        let part = front.and_then(|document| document.as_part());
-        let is_it = part.is_some_and(|it| it.document().dynamic_section_panel(command).is_some());
-        let (true, Some(document)) = (is_it, self.workspace.active_document_id()) else {
-            return Ok(false);
-        };
-        // The other of the two tools must not end the sections.
-        self.frame.dynamic_sections.tool = None;
-        self.dismiss_all_domain_panels(true);
-        self.shell.close_property_panel();
-        self.show_first_sections(document)?;
-        let command = command.to_owned();
-        self.frame.dynamic_sections.tool = Some(SectionTool { command, document });
-        if let Some(panel) = self.section_panel() {
-            self.shell.open_property_panel(panel);
-        }
-        self.status_message = PROMPT.into();
-        Ok(true)
-    }
-
-    fn show_first_sections(&mut self, document: DocumentId) -> Result<(), String> {
-        if self.section_settings().is_some() {
-            return Ok(());
-        }
-        let items = self.selected_model_items().iter();
-        let faces = items.filter_map(|item| item.strip_prefix("face:").map(str::to_owned));
-        let faces: Vec<String> = faces.collect();
-        let evaluated = self.workspace.evaluate_part(document);
-        let evaluated = evaluated.map_err(|cause| cause.to_string())?;
-        let front = self.workspace.active_document();
-        let part = front.and_then(|document| document.as_part());
-        let part = part.ok_or("Dynamic Section: expected an open part")?;
-        let first = evaluated.first_dynamic_section(part.document(), &faces);
-        self.store_sections(document, Some(first.map_err(|cause| cause.to_string())?))
-    }
-
-    fn store_sections(
-        &mut self,
-        document: DocumentId,
-        config: Option<DynamicSectionConfig>,
-    ) -> Result<(), String> {
-        let edited = self
-            .workspace
-            .edit_part(document, TITLE, |part| part.set_dynamic_section(config));
-        edited.map(|_| ()).map_err(|cause| cause.to_string())
-    }
-
-    fn section_settings(&self) -> Option<&DynamicSectionConfig> {
-        let part = self.workspace.active_document()?.as_part()?;
-        part.document().dynamic_section()
-    }
-
-    fn section_panel(&self) -> Option<oblikovati_command_core::PropertyPanelSpec> {
-        let tool = self.running_section_tool()?;
-        let part = self.workspace.active_document()?.as_part()?;
-        part.document().dynamic_section_panel(&tool.command)
-    }
-
     fn running_section_tool(&self) -> Option<&SectionTool> {
         let front = self.workspace.active_document_id();
         let tool = self.frame.dynamic_sections.tool.as_ref();
@@ -173,6 +119,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Cut again when the model or a setting is new. Many moves of the pointer in one frame give
     /// one cut.
     pub(super) fn refresh_dynamic_section(&mut self) {
+        self.cut_first_body();
         let key = self.section_key();
         if self.frame.dynamic_sections.key == key {
             return;
@@ -240,7 +187,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a click to the running tool that evaluates the model.
     pub(super) fn try_route_evaluation_click(&mut self, position: [i32; 2]) -> bool {
-        self.try_route_locator_click(position) || self.try_route_section_click(position)
+        self.try_route_locator_click(position)
+            || self.try_route_section_click(position)
+            || self.try_route_direct_body_click(position)
     }
 
     pub(super) fn try_route_section_click(&mut self, position: [i32; 2]) -> bool {
@@ -305,15 +254,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let config = part.section_with_face(config, &hit.face_key, hit.point);
         let config = config.map_err(|cause| cause.to_string())?;
         self.change_sections(config)
-    }
-
-    fn change_sections(&mut self, config: DynamicSectionConfig) -> Result<(), String> {
-        let document = self.workspace.active_document_id();
-        self.store_sections(document.ok_or("expected an open part")?, Some(config))?;
-        if let Some(panel) = self.section_panel() {
-            self.shell.update_property_panel(panel);
-        }
-        Ok(())
     }
 
     pub(super) fn drag_section(&mut self, position: [i32; 2]) {
@@ -412,7 +352,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let config = self.section_settings().ok_or("expected shown sections")?;
         // A new direction, and a removed plane, keep the place of the planes.
         let before = match field {
-            "direction" | "plane" => self.frame.dynamic_sections.shown.moved(config, 0.0),
+            "direction" | "plane" if !self.section_waits() => {
+                self.frame.dynamic_sections.shown.moved(config, 0.0)
+            }
             _ => config.clone(),
         };
         let edited = part.edited_dynamic_section(before, field, value);

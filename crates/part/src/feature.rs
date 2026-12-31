@@ -7,6 +7,7 @@ mod scalar_ownership;
 mod scalar_parameters;
 pub use scalar_ownership::{FeatureScalarBinding, FeatureScalarOwnershipError};
 pub mod bend_part;
+pub(crate) mod body_placement;
 pub mod boundary_patch;
 pub mod chamfer;
 pub mod chamfer_options;
@@ -70,6 +71,7 @@ pub mod work_axis;
 pub mod work_geometry;
 pub mod work_plane;
 pub mod work_point;
+pub mod zero_transforms;
 
 use crate::dependency::DependencyGraph;
 pub use error::FeatureSequenceError;

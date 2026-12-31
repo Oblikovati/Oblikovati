@@ -147,6 +147,7 @@ fn try_restore_surface_b(def: WorkPlaneDefinitionRecipe) -> RestoreStep {
         R::Simplify(r) => crate::feature::simplify::restore_definition(r),
         R::BoundaryPatch(r) => box_body(Bp::from_recipe(r), D::BoundaryPatch),
         R::RepairBodies(r) => crate::feature::repair_bodies::restore_definition(r),
+        R::ZeroTransforms(r) => crate::feature::zero_transforms::restore_definition(r),
         R::Chamfer(r) => box_body(Ch::from_recipe(&r), D::Chamfer),
         R::Fillet(r) => box_body(Fil::from_recipe(&r), D::Fillet),
         R::DeleteBody(k) => Db::new(k)

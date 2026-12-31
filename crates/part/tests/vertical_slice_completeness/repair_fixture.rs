@@ -17,6 +17,10 @@ impl PartFixture {
                 self.keep_only_the_base_box();
                 ("repairBodies", json!({}))
             }
+            PartFeatureKind::ZeroTransforms => {
+                let target = json!({ "bodyKey": self.last_body_key() });
+                ("zeroTransforms", json!({ "targets": [target] }))
+            }
             PartFeatureKind::FitMeshFace => {
                 self.keep_only_the_base_box();
                 let facet = self.top_face_hex();

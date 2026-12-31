@@ -20,6 +20,7 @@ use crate::{
             freeform_bridge, freeform_edits, freeform_face, freeform_mirror, freeform_round,
             freeform_thicken, keypoint_curve, planarize, project_curve, reverse_uv, subdiv_revolve,
             surface_curve, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+            zero_transforms::ZERO_TRANSFORMS_SPEC,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -84,6 +85,7 @@ const fn utility_feature_kind(def: &PartFeatureDefinition) -> Option<PartFeature
         D::IMate(_) => Some(PartFeatureKind::IMate),
         D::Simplify(_) => Some(PartFeatureKind::Simplify),
         D::RepairBodies(_) => Some(PartFeatureKind::RepairBodies),
+        D::ZeroTransforms(_) => Some(PartFeatureKind::ZeroTransforms),
         D::FitMeshFace(_) => Some(PartFeatureKind::FitMeshFace),
         D::CopyObject(_) => Some(PartFeatureKind::CopyObject),
         D::DerivedPart(_) => Some(PartFeatureKind::DerivedPart),
@@ -446,6 +448,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::SymmetryPlaneAlign,
         &symmetry_align::SYMMETRY_ALIGN_SPEC,
     ),
+    (PartFeatureKind::ZeroTransforms, &ZERO_TRANSFORMS_SPEC),
 ];
 
 const _: () = {

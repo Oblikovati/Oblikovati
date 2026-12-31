@@ -39,6 +39,7 @@ mod curve_overlay;
 mod cut_edges;
 mod deferred_drawings;
 mod desktop_open;
+mod direct_body_tools;
 pub mod display_host;
 mod document_camera;
 mod document_loading;

@@ -33,6 +33,7 @@ fn is_body_feature_part2(def: &WorkGeometryDefinition) -> bool {
             | WorkGeometryDefinition::SurfaceTrim(_)
             | WorkGeometryDefinition::Shell(_)
             | WorkGeometryDefinition::MoveBody(_)
+            | WorkGeometryDefinition::ZeroTransforms(_)
             | WorkGeometryDefinition::Mirror(_)
             | WorkGeometryDefinition::CircularPattern(_)
             | WorkGeometryDefinition::RectangularPattern(_)

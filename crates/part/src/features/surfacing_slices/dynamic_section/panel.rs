@@ -1,17 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The panels of Dynamic Section and Visual Clip, and what a click or a drag changes (#4405).
+//! The window of Dynamic Section and Visual Clip, and what a click or a drag changes (#4405).
 
 use super::{
     super::source_args::SourceArgs, DEFAULT_SAMPLES, DynamicSectionConfig, NAME,
     settings::SectionSettings,
 };
-use crate::{
-    document::PartDocument,
-    eval::EvaluatedPart,
-    features::wire_helpers::wire_err,
-    kernel::{NamedSolid, body_queries::hex_key, shape_bounding_box},
-    vec3,
-};
+use crate::{document::PartDocument, features::wire_helpers::wire_err, vec3};
 use oblikovati_api::wire::featureargs::{KIND_CONTOUR_SECTIONS, SurfacingEntityRef};
 use oblikovati_command_core::{
     PanelControlSpec as Control, PanelSection, PanelValue, PropertyPanelSpec, SelectorKind,
@@ -21,6 +15,10 @@ use serde_json::{Value, json};
 
 const SECTIONS_COMMAND: &str = "Inspect.DynamicSection";
 const CLIP_COMMAND: &str = "Inspect.VisualClip";
+const TITLE: &str = "Dynamic Section";
+const CLIP_SWITCH: &str = "visualClip";
+/// These fields have no effect without the clip.
+const CLIP_FIELDS: [&str; 3] = ["clipFlip", "clipOffset", "persistentClip"];
 const DIRECTION: &str = "direction";
 const OTHER: &str = "Other";
 const PLANE: &str = "plane";
@@ -32,12 +30,12 @@ const ORIGIN: [(&str, &str); 3] = [
 ];
 /// The panel shows a length in mm with this many parts of a millimeter.
 const SHOWN_PARTS: f64 = 1.0e6;
-const AXES: [(&str, [f64; 3]); 3] = [
+pub(super) const AXES: [(&str, [f64; 3]); 3] = [
     ("X", [1.0, 0.0, 0.0]),
     ("Y", [0.0, 1.0, 0.0]),
     ("Z", [0.0, 0.0, 1.0]),
 ];
-const DEFAULT_STEP: &str = "10 mm";
+pub(super) const DEFAULT_STEP: &str = "10 mm";
 /// The settings that a file, a contour, and the panel have in common.
 const CONTOUR_ARGS: [&str; 6] = [
     "surfaces",
@@ -48,37 +46,38 @@ const CONTOUR_ARGS: [&str; 6] = [
     "stepSize",
 ];
 
-type Vec3 = [f64; 3];
+pub(super) type Vec3 = [f64; 3];
 
 impl PartDocument {
-    /// The panel of the tool `command` for the current settings; `None` for each other command.
+    /// The window of the tool `command` for `draft`, or for the settings of the document. The two
+    /// tools have the same window, and the part of the started tool is first. `None` for each other
+    /// command.
     ///
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let panel = doc.dynamic_section_panel("Inspect.DynamicSection").unwrap();
+    /// let panel = doc.dynamic_section_panel("Inspect.DynamicSection", None).unwrap();
     /// assert_eq!(panel.title, "Dynamic Section");
-    /// assert!(doc.dynamic_section_panel("View.Fit").is_none());
+    /// assert!(doc.dynamic_section_panel("View.Fit", None).is_none());
     /// ```
-    pub fn dynamic_section_panel(&self, command: &str) -> Option<PropertyPanelSpec> {
-        let config = self.dynamic_section().cloned().unwrap_or_default();
-        let (title, controls) = match command {
-            SECTIONS_COMMAND => ("Dynamic Section", section_controls(&config)),
-            CLIP_COMMAND => ("Visual Clip", clip_controls(&config)),
+    pub fn dynamic_section_panel(
+        &self,
+        command: &str,
+        draft: Option<&DynamicSectionConfig>,
+    ) -> Option<PropertyPanelSpec> {
+        let config = draft.or(self.dynamic_section()).cloned();
+        let config = config.unwrap_or_default();
+        let sections = group("sections", "Sections", section_controls(&config));
+        let clip = group("clip", "Clip", clip_controls(&config));
+        let mut panel = PropertyPanelSpec::new(command, TITLE);
+        panel.sections = match command {
+            SECTIONS_COMMAND => vec![sections, clip],
+            CLIP_COMMAND => vec![clip, sections],
             _ => return None,
         };
-        let mut panel = PropertyPanelSpec::new(command, title);
-        // Each change is in the view at once, thus there is nothing to apply or to cancel.
-        panel.actions.can_apply = false;
-        panel.actions.can_cancel = false;
-        panel.sections.push(PanelSection {
-            id: "main".into(),
-            title: title.into(),
-            collapsed: false,
-            controls,
-        });
+        limit_panel(&mut panel, config.visual_clip);
         Some(panel)
     }
 
@@ -93,7 +92,7 @@ impl PartDocument {
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     /// let edited = doc.edited_dynamic_section(
     ///     Default::default(), "stepSize", &PanelValue::Expression("5 mm".into()));
-    /// assert!(edited.is_err(), "no surface is selected");
+    /// assert_eq!(edited.unwrap().step_size, "5 mm");
     /// ```
     pub fn edited_dynamic_section(
         &self,
@@ -108,7 +107,8 @@ impl PartDocument {
             return Ok(edited);
         }
         set_field(&mut edited, field, value)?;
-        if !edited.plane_ref.is_empty() {
+        let has_surface = edited.surfaces.iter().flatten().next().is_some();
+        if !edited.plane_ref.is_empty() || !has_surface {
             return Ok(edited);
         }
         let middle = self.middle_of(&before)?;
@@ -198,82 +198,26 @@ impl PartDocument {
     }
 }
 
-impl EvaluatedPart {
-    /// The first settings of the tool: one plane across X through the middle of the surfaces. They
-    /// are the selected `faces`, or each visible body when the user selected none.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{PartDocument, PartEvaluationService};
-    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
-    /// assert!(evaluated.first_dynamic_section(&doc, &[]).is_err(), "the part is empty");
-    /// ```
-    pub fn first_dynamic_section(
-        &self,
-        doc: &PartDocument,
-        faces: &[String],
-    ) -> Result<DynamicSectionConfig, DomainError> {
-        let (bodies, middle) = self.visible_bodies(doc)?;
-        let mut config = DynamicSectionConfig {
-            surfaces: Some(bodies),
-            normal: Some(AXES[0].1.to_vec()),
-            step_size: DEFAULT_STEP.into(),
-            origin: Some(middle.to_vec()),
-            ..Default::default()
-        };
-        for face in faces {
-            add_section_surface(&mut config, face);
-        }
-        Ok(config)
+/// Each change is in the view at once, thus there is nothing to apply or to cancel.
+fn limit_panel(panel: &mut PropertyPanelSpec, clips: bool) {
+    for field in CLIP_FIELDS {
+        panel.set_enabled(field, clips);
     }
-
-    fn visible_bodies(
-        &self,
-        doc: &PartDocument,
-    ) -> Result<(Vec<SurfacingEntityRef>, Vec3), DomainError> {
-        let (mut keys, mut limits) = (Vec::new(), [f64::MAX, f64::MIN].map(|end| [end; 3]));
-        for body in self.evaluation().ordered_bodies() {
-            let read = self.key_and_limits(body);
-            let (key, own) = read.map_err(|cause| wire_err(NAME, cause))?;
-            if doc.body_visible(&key) {
-                keys.push(body_reference(key));
-                limits = joined(limits, own);
-            }
-        }
-        if keys.is_empty() {
-            return Err(wire_err(NAME, "a visible body or surface in the part"));
-        }
-        Ok((keys, vec3::scale(vec3::add(limits[0], limits[1]), 0.5)))
-    }
-
-    fn key_and_limits(&self, body: &NamedSolid) -> Result<(String, [f64; 6]), String> {
-        let (scope, document) = (self.scope(), self.document_guid());
-        let key = hex_key(body.body_reference_key(scope, document)?);
-        Ok((
-            key,
-            shape_bounding_box(body.native_shape(scope, document)?)?,
-        ))
-    }
+    panel.actions.can_apply = false;
+    panel.actions.can_cancel = false;
 }
 
-fn joined([low, high]: [Vec3; 2], own: [f64; 6]) -> [Vec3; 2] {
-    [
-        [0, 1, 2].map(|axis| low[axis].min(own[axis])),
-        [0, 1, 2].map(|axis| high[axis].max(own[axis + 3])),
-    ]
-}
-
-fn body_reference(body_key: String) -> SurfacingEntityRef {
-    SurfacingEntityRef {
-        body_key,
-        ..Default::default()
+fn group(id: &str, title: &str, controls: Vec<Control>) -> PanelSection {
+    PanelSection {
+        id: id.into(),
+        title: title.into(),
+        collapsed: false,
+        controls,
     }
 }
 
 /// Cut the face with `key` too. The first selected face replaces the full bodies of the start.
-fn add_section_surface(config: &mut DynamicSectionConfig, key: &str) {
+pub(super) fn add_section_surface(config: &mut DynamicSectionConfig, key: &str) {
     let surfaces = config.surfaces.get_or_insert_default();
     surfaces.retain(|surface| surface.body_key.is_empty());
     if surfaces.iter().all(|surface| surface.reference_key != key) {
@@ -318,7 +262,7 @@ fn set_toggle(config: &mut DynamicSectionConfig, field: &str, on: bool) -> Optio
     match field {
         "showComb" => config.show_comb = Some(Box::new(on)),
         "persistentSections" => config.persistent_sections = on,
-        "visualClip" => config.visual_clip = on,
+        CLIP_SWITCH => config.visual_clip = on,
         "clipFlip" => config.clip_flip = on,
         "persistentClip" => config.persistent_clip = on,
         _ => return None,
@@ -389,7 +333,7 @@ fn toggle(id: &str, label: &str, checked: bool) -> Control {
     }
 }
 
-fn or_text(text: &str, usual: &str) -> String {
+pub(super) fn or_text(text: &str, usual: &str) -> String {
     if text.is_empty() { usual } else { text }.into()
 }
 
@@ -465,7 +409,7 @@ fn clip_controls(config: &DynamicSectionConfig) -> Vec<Control> {
     let offset = or_text(&config.clip_offset, "0 mm");
     let kept = config.persistent_clip;
     vec![
-        toggle("visualClip", "Visual Clip", config.visual_clip),
+        toggle(CLIP_SWITCH, "Visual Clip", config.visual_clip),
         toggle("clipFlip", "Flip", config.clip_flip),
         number("clipOffset", "Clip Offset", Dimension::Length, offset),
         toggle("persistentClip", "Persistent Visual Clip", kept),

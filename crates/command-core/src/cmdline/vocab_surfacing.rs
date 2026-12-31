@@ -26,6 +26,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.Detach", "DETACH", &[], CommandCategory::Surface, CommandContext::Part, "Divide a curve or a surface at one parameter.", "DETACH (curve or surface)"),
     CommandSpec::new("Surface.Attach", "ATTACH", &[], CommandCategory::Surface, CommandContext::Part, "Join two curves or two surfaces into one.", "ATTACH (curve or surface) (curve or surface)"),
     CommandSpec::new("Surface.ReverseUv", "REVERSEUV", &[], CommandCategory::Surface, CommandContext::Part, "Reverse or exchange the U and V directions of a surface.", "REVERSEUV (surface)"),
+    CommandSpec::new("Surface.ZeroTransforms", "ZEROTRANSFORMS", &[], CommandCategory::Surface, CommandContext::Part, "Make the present position of bodies their zero position.", "ZEROTRANSFORMS (bodies)"),
     CommandSpec::new("Surface.SymmetryPlaneAlign", "SYMMETRYPLANEALIGN", &[], CommandCategory::Surface, CommandContext::Part, "Make a surface continue in its image at a symmetry plane.", "SYMMETRYPLANEALIGN (surface)"),
     CommandSpec::new("Surface.CurveOnSurface", "CURVEONSURFACE", &["DRAWCOS"], CommandCategory::Surface, CommandContext::Part, "Draw a curve through points on a surface.", "CURVEONSURFACE (surface) (points)"),
     CommandSpec::new("Surface.Contour", "CONTOUR", &["CONTOURSECTIONS"], CommandCategory::Surface, CommandContext::Part, "Cut surfaces with parallel planes and keep the section curves.", "CONTOUR (surfaces)"),

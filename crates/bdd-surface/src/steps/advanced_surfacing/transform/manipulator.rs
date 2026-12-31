@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The universal manipulator and Zero Transforms (#4304). The application has neither of the two,
-//! thus these steps fail at the first control that is absent (#4405).
+//! The universal manipulator and Zero Transforms (#4304). The application has no manipulator and no
+//! scale tool, thus these steps fail at the first control that is absent (#4405).
 
-use super::known_patch::{assert_each_cv, flat_patch, move_surface, turn_surface, turned};
+use super::known_patch::{assert_each_cv, cvs, flat_patch, move_surface, turn_surface, turned};
 use crate::{
     steps::{
         advanced_surfacing::{
+            audit::drawn_panels::{click_place, look_down_at},
             shared::start_named_tool,
             tool_picks::accept,
             tool_windows::{fill_field, open_tool},
@@ -73,6 +74,12 @@ fn given_object_scaled(world: &mut BddWorld, factor: f64) {
 #[when(regex = r"^I zero (?:its )?transforms$")]
 fn when_zero_transforms(world: &mut BddWorld) {
     start_named_tool(world, "Zero Transforms");
+    let (places, _) = cvs(world);
+    let count = places.len() as f64;
+    let middle = |axis: usize| places.iter().map(|place| place[axis]).sum::<f64>() / count;
+    let middle = [middle(0), middle(1), middle(2)];
+    look_down_at(world, middle);
+    click_place(world, middle);
 }
 
 #[then("its transform values are reset and the geometry returns to its untransformed placement")]

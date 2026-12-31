@@ -279,6 +279,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::SymmetryPlaneAlign,
         featureargs::KIND_SYMMETRY_PLANE_ALIGN,
     ),
+    (
+        PartFeatureKind::ZeroTransforms,
+        featureargs::KIND_ZERO_TRANSFORMS,
+    ),
 ];
 
 const _: () = {
