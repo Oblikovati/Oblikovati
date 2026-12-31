@@ -54,7 +54,7 @@ fn ucs_row((id, name, suppressed): (DatumFeatureId, String, bool)) -> GuiBrowser
         suppressed,
         extended: None,
         kind: "UCS",
-        perf_summary: None,
+        problem: None,
     }
 }
 
@@ -66,12 +66,13 @@ fn row((reference, name, problem): Row) -> Option<GuiBrowserFeature> {
         "point" => "Work Point",
         _ => return None,
     };
+    let problem = Some(problem).filter(|text| !text.is_empty());
     Some(GuiBrowserFeature {
         id: DatumFeatureId(number.parse().ok()?),
         name,
         suppressed: false,
-        extended: Some(problem).filter(|text| !text.is_empty()),
+        extended: problem.clone(),
         kind,
-        perf_summary: None,
+        problem,
     })
 }

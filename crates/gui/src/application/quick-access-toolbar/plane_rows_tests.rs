@@ -11,7 +11,7 @@ fn with_rows() -> GuiCommandState {
         suppressed: false,
         extended: None,
         kind,
-        perf_summary: None,
+        problem: None,
     };
     let browser = GuiModelBrowser {
         features: vec![row(4, "Work Plane: Offset from Plane"), row(5, "Extrude")],

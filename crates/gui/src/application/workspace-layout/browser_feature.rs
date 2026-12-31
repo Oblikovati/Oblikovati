@@ -7,6 +7,8 @@ use crate::{
 use imgui::{Condition, MouseButton, TreeNodeFlags, Ui};
 #[path = "browser_feature_edit.rs"]
 pub(crate) mod edit;
+#[path = "browser_feature/health_mark.rs"]
+mod health_mark;
 #[path = "browser_feature_menus.rs"]
 mod menus;
 #[path = "browser_feature_states.rs"]
@@ -57,7 +59,8 @@ impl<'ui> FeatureCtx<'ui, '_> {
         actions: &mut Vec<GuiShellAction>,
     ) -> Option<imgui::TreeNodeToken<'ui>> {
         let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
-        let inset = if glyph.is_some() { "      " } else { "" };
+        let has_picture = glyph.is_some() || feature.problem.is_some();
+        let inset = if has_picture { "      " } else { "" };
         let token = self.push_feature_node(feature, (inset, expansion), view);
         draw_feature_decorations(self.ui, feature, glyph, inset, view);
         self.handle_feature_row(feature, view, actions);
@@ -284,6 +287,7 @@ fn draw_feature_decorations(
         let start = label[0] + ui.calc_text_size(inset)[0];
         crate::browser::browser_art::strike_feature_name(ui, &feature.name, start);
     }
+    health_mark::draw(ui, feature, label);
 }
 /// One solid's row; a press on it chooses the feature that made it, which outlines the solid.
 pub(crate) fn body_row<'ui>(

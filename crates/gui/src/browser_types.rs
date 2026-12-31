@@ -254,8 +254,8 @@ pub struct GuiBrowserFeature {
     pub extended: Option<String>,
     /// What the Find dialog calls this kind of feature; example: `Extrusion`.
     pub kind: &'static str,
-    /// Optional runtime performance summary line shown in the feature tree tooltip.
-    pub perf_summary: Option<String>,
+    /// Why the feature did not build; the browser marks its row and gives this text as a tip.
+    pub problem: Option<String>,
 }
 /// One Display Layer / Collection entry rendered under `Collections / Layers` in the browser.
 #[derive(Clone, Debug, PartialEq, Eq)]

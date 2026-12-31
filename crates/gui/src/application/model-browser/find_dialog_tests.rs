@@ -50,7 +50,7 @@ fn find_dialog_renders_criteria_rows_and_all_prompts() {
                 kind: "Extrusion",
                 suppressed: false,
                 extended: None,
-                perf_summary: None,
+                problem: None,
             },
             GuiBrowserFeature {
                 id: DatumFeatureId(2),
@@ -58,7 +58,7 @@ fn find_dialog_renders_criteria_rows_and_all_prompts() {
                 kind: "Fillet",
                 suppressed: false,
                 extended: None,
-                perf_summary: None,
+                problem: None,
             },
         ],
         ..Default::default()

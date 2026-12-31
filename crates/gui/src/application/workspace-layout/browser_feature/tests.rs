@@ -8,7 +8,7 @@ fn extrude(suppressed: bool) -> GuiBrowserFeature {
         suppressed,
         extended: Some("New Solid, 20 mm".into()),
         kind: "Extrusion",
-        perf_summary: None,
+        problem: None,
     }
 }
 #[test]
