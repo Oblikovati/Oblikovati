@@ -31,6 +31,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .collect();
         let allowed = self.mirror_selection_allows_self_symmetric(&ids);
         spec.set_enabled("self_symmetric", allowed);
+        let has_mirror_line = self.last_pick_is_line(&ids);
+        spec.actions.can_apply &= has_mirror_line;
+        spec.actions.can_ok &= has_mirror_line;
+    }
+
+    /// The last pick is the mirror line, thus a circle at this place gives no result.
+    fn last_pick_is_line(&self, ids: &[u64]) -> bool {
+        let sketch = self.active_sketch().and_then(|sketch| {
+            let part = self.workspace.active_document()?.as_part()?;
+            part.document().sketches().get(sketch).ok()
+        });
+        let lines = sketch.map(|sketch| sketch.geometry().lines());
+        lines
+            .zip(ids.last())
+            .is_some_and(|(lines, last)| lines.iter().any(|line| line.id.0 == *last))
     }
 
     fn mirror_selection_allows_self_symmetric(&self, ids: &[u64]) -> bool {
