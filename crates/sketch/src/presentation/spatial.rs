@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Strokes of one 3D sketch (#4308).
 
+use super::spatial_style::{SpatialCurveLook, SpatialCurveLooks};
 use super::types::{
     SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
     SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive,
@@ -28,12 +29,13 @@ impl SpatialStrokes {
     pub(super) fn append(
         &self,
         deflection: f64,
-        palette: &SketchOverlayPalette,
+        (palette, formats_hidden): (&SketchOverlayPalette, bool),
         batch: &mut SketchRenderBatch,
     ) {
         let sketch = self.0.id().0;
+        let looks = SpatialCurveLooks::read(&self.0, formats_hidden);
         for (entity, stroke) in self.strokes(deflection) {
-            append_spatial_stroke(sketch, entity, stroke, palette, batch);
+            append_spatial_stroke(sketch, entity, stroke, looks.of(entity, palette), batch);
         }
         self.append_axes_and_points(sketch, palette, batch);
     }
@@ -129,14 +131,14 @@ fn append_spatial_stroke(
     sketch: u64,
     entity: SketchEntityId,
     stroke: Stroke,
-    palette: &SketchOverlayPalette,
+    look: SpatialCurveLook,
     batch: &mut SketchRenderBatch,
 ) {
     match stroke {
         Ok(points) => batch.items.push(SketchRenderItem {
             entity_key: Some((sketch, entity.0)),
             is_text: false,
-            primitive: path(points, palette),
+            primitive: path(points, look),
         }),
         Err(cause) => batch.declines.push(SketchRenderDecline {
             sketch,
@@ -194,12 +196,12 @@ fn sample_spatial_arc(
     (arc.id, points.ok_or_else(missing_points))
 }
 
-fn path(points: Vec<[f64; 3]>, palette: &SketchOverlayPalette) -> SketchRenderPrimitive {
+fn path(points: Vec<[f64; 3]>, look: SpatialCurveLook) -> SketchRenderPrimitive {
     SketchRenderPrimitive::Paths3D {
         paths: vec![points],
-        color: palette.geometry.clone(),
-        line_style: SketchLineStyle::Solid,
-        width: 1.0,
+        color: look.color,
+        line_style: look.line_style,
+        width: look.width,
         transient: false,
     }
 }

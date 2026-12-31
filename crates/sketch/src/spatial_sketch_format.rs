@@ -2,7 +2,25 @@
 //! Format and display toggles on [`SpatialSketch`] curves: construction format and CV spline
 //! polygon visibility (#4431).
 
-use super::{SketchEntityId, SpatialSketch, SpatialSketchRecipe};
+use super::{
+    SketchEntityId, SpatialSketch, SpatialSketchRecipe, edit_helpers::SpatialSketchExtended,
+};
+use std::collections::BTreeSet;
+
+impl SpatialSketchExtended {
+    fn construction_flags(&self) -> impl Iterator<Item = (SketchEntityId, bool)> + '_ {
+        let circles = self.circles.iter().map(|e| (e.id, e.construction));
+        let equations = self.equation_curves.iter().map(|e| (e.id, e.construction));
+        let on_faces = self.curves_on_face.iter().map(|e| (e.id, e.construction));
+        let included = self.included_curves.iter().map(|e| (e.id, e.construction));
+        let crossings = self.intersection_curves.iter();
+        let crossings = crossings.map(|e| (e.id, e.construction));
+        let outlines = self.silhouette_curves.iter();
+        let outlines = outlines.map(|e| (e.id, e.construction));
+        let derived = circles.chain(equations).chain(on_faces).chain(included);
+        derived.chain(crossings).chain(outlines)
+    }
+}
 
 impl SpatialSketch {
     /// Return whether `id` is currently marked as construction geometry, or `None` if not found.
@@ -15,8 +33,23 @@ impl SpatialSketch {
     /// assert_eq!(sketch.is_entity_construction(SketchEntityId(1)), None);
     /// ```
     pub fn is_entity_construction(&self, id: SketchEntityId) -> Option<bool> {
-        let recipe = self.recipe();
-        find_primary(&recipe, id).or_else(|| find_extended(&recipe, id))
+        let mut flags = self.construction_flags();
+        flags.find(|(curve, _)| *curve == id).map(|(_, flag)| flag)
+    }
+
+    pub(crate) fn construction_curves(&self) -> BTreeSet<SketchEntityId> {
+        let flags = self.construction_flags();
+        flags.filter(|(_, flag)| *flag).map(|(id, _)| id).collect()
+    }
+
+    /// Each curve that can be construction geometry, and whether it is.
+    fn construction_flags(&self) -> impl Iterator<Item = (SketchEntityId, bool)> + '_ {
+        let lines = self.lines.iter().map(|e| (e.id, e.construction));
+        let arcs = self.arcs.iter().map(|e| (e.id, e.construction));
+        let splines = self.splines.iter().map(|e| (e.id, e.construction));
+        let helices = self.helices.iter().map(|e| (e.id, e.construction));
+        let drawn = lines.chain(arcs).chain(splines).chain(helices);
+        drawn.chain(self.extended.construction_flags())
     }
 
     /// Return a new [`SpatialSketch`] with the construction flag toggled on each curve in `ids`.
@@ -55,34 +88,6 @@ impl SpatialSketch {
         spline.polygon_visible = !spline.polygon_visible;
         Self::from_recipe(&recipe).ok()
     }
-}
-
-fn find_flag<T>(
-    items: &[T],
-    id: SketchEntityId,
-    get: fn(&T) -> (SketchEntityId, bool),
-) -> Option<bool> {
-    items
-        .iter()
-        .map(get)
-        .find(|(item_id, _)| *item_id == id)
-        .map(|(_, flag)| flag)
-}
-
-fn find_primary(r: &SpatialSketchRecipe, id: SketchEntityId) -> Option<bool> {
-    find_flag(&r.lines, id, |e| (e.id, e.construction))
-        .or_else(|| find_flag(&r.arcs, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.splines, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.helices, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.circles, id, |e| (e.id, e.construction)))
-}
-
-fn find_extended(r: &SpatialSketchRecipe, id: SketchEntityId) -> Option<bool> {
-    find_flag(&r.equation_curves, id, |e| (e.id, e.construction))
-        .or_else(|| find_flag(&r.curves_on_face, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.included_curves, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.intersection_curves, id, |e| (e.id, e.construction)))
-        .or_else(|| find_flag(&r.silhouette_curves, id, |e| (e.id, e.construction)))
 }
 
 fn flip_slice<T>(

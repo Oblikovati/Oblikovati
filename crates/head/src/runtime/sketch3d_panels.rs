@@ -67,6 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sketch3d_panels.activate(kind);
         self.reset_guide_plane();
         self.frame.sketch3d_selector_explicit = false;
+        self.frame.spatial_tools.includes_by_click = false;
         self.status_message = kind.prompt().to_owned();
         self.workspace.set_status_text(&self.status_message);
         self.seed_silhouette_body(kind);
@@ -285,11 +286,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.sketch3d_panels.active_panel()?;
+        if !keep_open && self.end_include_geometry(kind) {
+            return None;
+        }
         let by_selector = self.sketch3d_panels.all_selector_picks().clone();
         let triad_delta = self.current_sketch3d_triad_delta();
         let bundled = Sketch3DPicks::new(&by_selector);
-        let keep_open = keep_open && kind != Sketch3DPanelKind::Transform;
-        let stay_open = keep_open || self.is_typed_dynamic_commit(kind, &bundled);
+        let stay_open = self.stays_open(kind, keep_open, &bundled);
         let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => msg,
             Err(err) => {
@@ -300,6 +303,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let action = self.sketch3d_panels.commit(stay_open)?;
         self.finish_sketch3d_commit_ok(kind, msg, stay_open);
         Some(action)
+    }
+
+    fn stays_open(&self, kind: Sketch3DPanelKind, asked: bool, picks: &Sketch3DPicks<'_>) -> bool {
+        (asked && kind != Sketch3DPanelKind::Transform) || self.is_typed_dynamic_commit(kind, picks)
     }
 
     fn finish_sketch3d_commit_ok(&mut self, kind: Sketch3DPanelKind, msg: String, keep_open: bool) {
@@ -351,7 +358,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         let active = self.sketch3d_panels.active_panel();
-        let had_geom = !self.sketch3d_panels.selector_picks("geometry").is_empty();
+        let had_geom = self.frame.spatial_tools.includes_by_click;
         if !self.sketch3d_panels.cancel() {
             return false;
         }

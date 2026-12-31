@@ -3,6 +3,7 @@
 
 use super::{
     spatial_curve_menu::BREAK_LINK,
+    spatial_curve_style::CURVE_PROPERTIES,
     spatial_delete::DELETE_IN_SPATIAL_SKETCH,
     spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
     spatial_sketches::CONSTRUCTION,
@@ -28,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn note_construction_command(&mut self) {
         let window = self.workspace.repl_mut().window_mut();
         window.scrollback_mut().record_command(CONSTRUCTION);
+        self.show_new_format_of_selection();
     }
 
     /// The rows for the clicked mark or the clicked item, and the rows for all marks.
@@ -233,23 +235,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn append_special_curve_rows(&self, id: u64, rows: &mut Vec<GuiViewportMenuRow>) {
+        let properties = GuiShellAction::RunCommand(CURVE_PROPERTIES.into());
+        rows.push(row("Properties...", properties));
         if self.is_included_curve(id) {
             push_included_curve_rows(rows);
         }
         if self.is_helical_curve(id) {
-            rows.insert(
-                0,
-                row(
-                    "Edit Helical Curve",
-                    GuiShellAction::Command("Sketch3D.HelicalCurve"),
-                ),
-            );
-            if !rows.iter().any(|r| r.label == "Display Curvature") {
-                rows.push(row(
-                    "Display Curvature",
-                    GuiShellAction::RunCommand(CURVATURE_COMB.into()),
-                ));
-            }
+            push_helical_curve_rows(rows);
         }
     }
 
@@ -344,14 +336,29 @@ fn entity_menu_rows(flags: EntityMenuFlags) -> Vec<GuiViewportMenuRow> {
     rows
 }
 
+fn push_helical_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
+    let edit = GuiShellAction::Command("Sketch3D.HelicalCurve");
+    rows.insert(0, row("Edit Helical Curve", edit));
+    if !rows.iter().any(|r| r.label == "Display Curvature") {
+        let comb = GuiShellAction::RunCommand(CURVATURE_COMB.into());
+        rows.push(row("Display Curvature", comb));
+    }
+}
+
 fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     let repeat = GuiShellAction::Command("Sketch3D.IncludeGeometry");
     rows.insert(0, row("Repeat Include Geometry", repeat));
     rows.push(row("Break Link", GuiShellAction::Command(BREAK_LINK)));
-    rows.push(row(
-        "Find in Browser",
-        GuiShellAction::Command("View.FindInBrowser"),
-    ));
+    let others = [
+        ("Insert Point", "Sketch3D.Point"),
+        ("Find in Browser", "View.FindInBrowser"),
+        ("Previous View", "View.Previous"),
+        ("Home View", "View.Home"),
+        ("Help Topics", "Help.CommandManual"),
+    ];
+    rows.extend(
+        others.map(|(label, command)| row(label, GuiShellAction::RunCommand(command.into()))),
+    );
 }
 
 fn delete_row() -> GuiViewportMenuRow {
@@ -362,10 +369,6 @@ fn delete_row() -> GuiViewportMenuRow {
 fn push_common_entity_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     rows.push(delete_row());
     rows.push(row("Copy", GuiShellAction::Command("Edit.Copy")));
-    rows.push(row(
-        "Properties...",
-        GuiShellAction::Command("File.Properties"),
-    ));
     rows.push(row("Measure", GuiShellAction::Command("Inspect.Measure")));
     rows.push(row("Export Object", GuiShellAction::Command("File.Export")));
 }

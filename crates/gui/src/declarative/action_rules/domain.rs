@@ -247,6 +247,8 @@ fn is_sketch_constraint_action(action: &Action) -> bool {
             | Action::EditDimensionValue(_)
             | Action::SetSketchLineStyle { .. }
             | Action::SetBlockStyle { .. }
+            | Action::SetSpatialCurveStyle { .. }
+            | Action::OpenSpatialCurveStyle(_)
             | Action::ToggleSketchFormat(_)
             | Action::ConstrainSketch(_)
             | Action::Dimension(_)

@@ -147,6 +147,12 @@ pub enum GuiShellAction {
         block: crate::GuiBlockTarget,
         style: GuiSketchLineStyle,
     },
+    /// Open Geometry Properties for curves of the open 3D sketch.
+    OpenSpatialCurveStyle(GuiSpatialCurveStyle),
+    SetSpatialCurveStyle {
+        document: u64,
+        change: GuiSpatialCurveStyle,
+    },
     BrowserChoice {
         document: u64,
         choice: GuiBrowserChoice,
