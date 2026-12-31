@@ -4,7 +4,10 @@
 //! between a driving and a driven dimension, and the selection priority (#4439).
 
 use super::{
-    DesktopRuntime, marking_menu::OpenMenu, prompt_modals::constraint_dialog_kind_for_error,
+    DesktopRuntime,
+    marking_menu::OpenMenu,
+    prompt_modals::constraint_dialog_kind_for_error,
+    sketch_pick_cue::{NearEntities, is_point},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
@@ -18,11 +21,15 @@ const SKETCH_DIMENSION: &str = "Sketch.Dimension";
 const TOGGLE_EDIT: &str = "Sketch.ToggleEditDimension";
 /// The command that opens the menu of the selection priority.
 const PRIORITY_COMMAND: &str = "Sketch.SelectionPriority";
-const PRIORITIES: [(&str, GuiSketchSelectionPriority); 2] = [
+const PRIORITIES: [(&str, GuiSketchSelectionPriority); 3] = [
     ("Sketch Priority", GuiSketchSelectionPriority::Sketch),
     (
         "Annotation Priority",
         GuiSketchSelectionPriority::Annotation,
+    ),
+    (
+        "Select Face and Edges",
+        GuiSketchSelectionPriority::FaceAndEdges,
     ),
 ];
 
@@ -214,6 +221,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             checked_row(label, priority == current, action)
         };
         PRIORITIES.map(row).to_vec()
+    }
+
+    /// The entity that a click selects from the entities `near` it.
+    pub(super) fn first_by_priority(&self, near: &NearEntities) -> Option<u64> {
+        let curves_first = self.frame.marks.priority == GuiSketchSelectionPriority::FaceAndEdges;
+        let mut curves = near.iter().filter(|(_, kind)| !is_point(kind));
+        let curve = curves_first.then(|| curves.next()).flatten();
+        curve.or(near.first()).map(|(entity, _)| *entity)
     }
 
     /// True when an entity at `position` gets the click in place of a dimension label there.
