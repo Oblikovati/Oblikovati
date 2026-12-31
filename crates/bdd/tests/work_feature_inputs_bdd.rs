@@ -23,6 +23,8 @@ use oblikovati_bdd::{
 };
 use std::time::{Duration, Instant};
 
+mod work_feature_view;
+
 const PATIENCE: Duration = Duration::from_secs(8);
 const NEAR: f64 = 1.0e-6; // tol:metric
 /// The coordinate system is above the box, thus no face and no panel hides its items.
@@ -292,14 +294,20 @@ fn preview_changes(world: &mut BddWorld, place: Space, select: impl Fn(&mut BddW
 
 /// The arrow of the row of the system is at its left border.
 fn unfold_system(world: &mut BddWorld) {
-    wait_for(world, "UCS1");
-    let nodes = world.query_widgets().expect("widgets");
-    let mut rows = nodes.iter().filter(|node| node.role == "tree item");
-    let row = rows.find(|node| node.name == "UCS1");
-    let bounds = row.and_then(|node| node.bounds).expect("the row of UCS1");
-    let arrow = [bounds[0] + 8, bounds[1] + bounds[3] / 2];
+    let [left, top, _, height] = row(world, "UCS1");
+    let arrow = [left + 8, top + height / 2];
     world.click_at(arrow).expect("click the arrow");
     wait_for(world, "XY Plane (UCS1)");
+}
+
+/// The place of the browser row `name`.
+fn row(world: &BddWorld, name: &str) -> [i16; 4] {
+    wait_for(world, name);
+    let nodes = world.query_widgets().expect("widgets");
+    let mut rows = nodes.iter().filter(|node| node.role == "tree item");
+    let row = rows.find(|node| node.name == name);
+    let bounds = row.and_then(|node| node.bounds);
+    bounds.unwrap_or_else(|| panic!("browser row {name:?}: expected it on the screen"))
 }
 
 fn click(world: &mut BddWorld, name: &str) {
