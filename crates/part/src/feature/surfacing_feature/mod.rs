@@ -10,6 +10,7 @@ mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
+mod checked_body;
 mod contour_sections;
 mod curve_kind;
 mod curve_parents;

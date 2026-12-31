@@ -52,11 +52,7 @@ impl SurfacingFeatureDefinition {
     /// let one = definition.with_attach(AttachRecipe { position: 0.01, blend_bias: None, insert_spans: false });
     /// ```
     pub fn with_attach(self, attach: AttachRecipe) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.attach = Some(attach);
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.attach = Some(attach))
     }
 
     /// How this feature joins its two sources, when it does.

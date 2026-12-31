@@ -86,14 +86,12 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.input_refs.bind_ids(snapshot);
-        if let Some(opts) = recipe.boundary_options.as_mut() {
-            opts.bind_ids(snapshot);
-        }
-        Self {
-            recipe: std::sync::Arc::new(recipe),
-        }
+        self.with_change(|recipe| {
+            recipe.input_refs.bind_ids(snapshot);
+            if let Some(opts) = recipe.boundary_options.as_mut() {
+                opts.bind_ids(snapshot);
+            }
+        })
     }
 
     /// Return the referenced upstream feature `FeatureId` whose body this feature supersedes

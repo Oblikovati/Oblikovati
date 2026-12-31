@@ -25,9 +25,7 @@ impl SurfacingFeatureDefinition {
         if !store_plane(snapshot, &mut recipe, plane)? {
             return Ok(None);
         }
-        let kept = Self {
-            recipe: Arc::new(recipe),
-        };
+        let kept = self.clone().with_change(|kept| *kept = recipe);
         let still_reads = kept
             .reads()
             .keys()
