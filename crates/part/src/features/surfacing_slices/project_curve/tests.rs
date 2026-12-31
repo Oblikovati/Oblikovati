@@ -43,9 +43,9 @@ fn with(picks: &[Pick; 2], more: &[Pick]) -> Vec<Pick> {
 fn made(part: &Fixture) -> (Vec<NurbsCurve3D>, bool) {
     match part.last() {
         PartFeatureDefinition::Surfacing(made) => match made.operation() {
-            SurfacingOperation::ProjectedCurves { curves, on_surface } => {
-                (curves.clone(), *on_surface)
-            }
+            SurfacingOperation::ProjectedCurves {
+                curves, on_surface, ..
+            } => (curves.clone(), *on_surface),
             other => panic!("{other:?}"),
         },
         other => panic!("{other:?}"),

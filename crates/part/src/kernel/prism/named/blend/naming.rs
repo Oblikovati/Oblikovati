@@ -58,6 +58,7 @@ mod result_names;
 mod revolve;
 mod rigid_motion;
 mod section_body;
+mod section_curves;
 mod sheet;
 mod shell;
 mod source;

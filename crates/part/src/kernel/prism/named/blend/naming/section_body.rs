@@ -178,7 +178,7 @@ fn name_incident_entity(
     Ok((key, shape))
 }
 
-fn disambiguate_incident_names(
+pub(super) fn disambiguate_incident_names(
     ctx: (DocumentGuid, FeatureId, u32),
     names: &mut [(Vec<u8>, Shape)],
 ) -> Result<(), String> {

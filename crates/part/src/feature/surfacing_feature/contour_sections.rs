@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Section curves of surfaces at parallel planes, as one feature (#4405).
 use super::{
-    SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
+    CurveParents, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
     eval_ext::eval_curves_body,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
     live_inputs::nurbs_from_bspline_curve,
@@ -52,6 +52,9 @@ pub struct SectionCurve {
     pub plane: usize,
     pub surface: usize,
     pub curve: NurbsCurve3D,
+    /// What gives the key of the curve. A file from before #4405 has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parents: Option<CurveParents>,
 }
 
 impl SectionPlanes {
@@ -85,6 +88,13 @@ impl SectionPlanes {
         }
     }
 
+    /// The number of the first plane, counted in steps from the origin. It does not depend on the
+    /// range, thus a plane keeps its number when the range gets another start.
+    fn first_number(&self) -> i64 {
+        let start = self.range.map_or(0.0, |[start, _]| start);
+        (start / self.step + STEP_ROUNDING).floor() as i64
+    }
+
     fn unit_normal(&self) -> Result<Vec3, String> {
         vec3::normalize(self.normal, SINGULARITY_TOL)
             .ok_or_else(|| format!("normal {:?}: expected a direction", self.normal))
@@ -105,14 +115,17 @@ impl SectionPlanes {
     pub(crate) fn cut(&self, surfaces: &[SectionedSurface]) -> Result<Vec<SectionCurve>, String> {
         let normal = self.unit_normal()?;
         let mut found = Vec::new();
+        let first = self.first_number();
         for (plane, offset) in self.offsets()?.into_iter().enumerate() {
             let at = std::array::from_fn(|axis| self.origin[axis] + offset * normal[axis]);
             for (surface, source) in surfaces.iter().enumerate() {
                 let curves = source.section([at, normal])?.into_iter();
+                let parents = CurveParents::on_source(&source.reference, first + plane as i64);
                 found.extend(curves.map(|curve| SectionCurve {
                     plane,
                     surface,
                     curve,
+                    parents: Some(parents.clone()),
                 }));
             }
         }
@@ -124,6 +137,7 @@ impl SectionPlanes {
 pub(crate) struct SectionedSurface {
     patch: NurbsSurfacePatch,
     shape: Shape,
+    reference: SurfacingGeometryRef,
 }
 
 impl SectionedSurface {
@@ -135,7 +149,12 @@ impl SectionedSurface {
         let (patch, trimmed) = surface_and_trim(snapshot, source, before)?;
         let body = trimmed.map_or_else(|| patch.to_brep_body_model(), |sheet| *sheet);
         let (shape, ..) = build_model_definition_shape(&body)?;
-        Ok(Self { patch, shape })
+        let reference = source.clone();
+        Ok(Self {
+            patch,
+            shape,
+            reference,
+        })
     }
 
     fn section(&self, plane: [Vec3; 2]) -> Result<Vec<NurbsCurve3D>, String> {
@@ -165,11 +184,15 @@ pub(super) fn refresh_sections(
     snapshot: &DocumentSnapshot,
     before: Option<FeatureId>,
 ) -> Result<(), String> {
+    let has_parents = op.curve_parents().is_some();
     let SurfacingOperation::ContourSections { planes, curves } = op else {
         return Ok(());
     };
     let surfaces = sectioned_surfaces(planes, refs, snapshot, before)?;
     *curves = planes.cut(&surfaces)?;
+    if !has_parents {
+        op.drop_curve_parents();
+    }
     Ok(())
 }
 

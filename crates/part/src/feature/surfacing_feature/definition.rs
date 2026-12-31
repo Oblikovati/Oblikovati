@@ -371,6 +371,12 @@ impl SurfacingFeatureDefinition {
         &self.recipe.operation
     }
 
+    /// Keep the type of the curve keys of the definition that this one replaces.
+    pub(crate) fn keep_curve_key_type_of(&mut self, before: &Self) {
+        let operation = &mut Arc::make_mut(&mut self.recipe).operation;
+        operation.keep_key_type_of(&before.recipe.operation);
+    }
+
     /// Return any associative document geometry references recorded on this feature.
     ///
     /// # Example

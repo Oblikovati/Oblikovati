@@ -104,16 +104,29 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let invalid = |m| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, m);
-        let (shape, kind, has_faces) = build_certified_surfacing_shape(&input).map_err(invalid)?;
-        let res = self.source_body_resolution(&shape).map_err(invalid)?;
+        let built = build_certified_surfacing_shape(&input).map_err(invalid)?;
+        let topo = self.name_surfacing_shape(feature, &input, built);
+        Ok(NamedSolid::Derived(Box::new(topo.map_err(invalid)?)))
+    }
+
+    fn name_surfacing_shape(
+        &self,
+        feature: FeatureId,
+        input: &ResolvedSurfacingFeature,
+        (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+    ) -> Result<BlendNamedTopology, String> {
+        let res = self.source_body_resolution(&shape)?;
         let (h, d) = (self.history, self.document);
-        let topo = match input.role.map(OutputRole::tag) {
+        let tag = input.role.map(OutputRole::tag);
+        match (tag, input.operation.curve_parents()) {
             // An additional body has the name of its role in its keys (#4405).
-            Some(tag) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
-            None => BlendNamedTopology::from_non_parametric_base(
+            (Some(tag), _) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
+            (_, Some(from)) => {
+                BlendNamedTopology::from_section_curves(h, (d, feature), &from, shape, res)
+            }
+            _ => BlendNamedTopology::from_non_parametric_base(
                 h, d, feature, kind, has_faces, shape, res,
             ),
-        };
-        Ok(NamedSolid::Derived(Box::new(topo.map_err(invalid)?)))
+        }
     }
 }
