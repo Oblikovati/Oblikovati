@@ -6,6 +6,7 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{SketchLineStyle, SketchPointStyle, SketchRenderPrimitive};
 use oblikovati_foundation::DocumentId;
+use oblikovati_gui::Sketch3DPanelKind;
 use oblikovati_viewport::ViewportCamera;
 use oblikovati_workspace::DocumentFiles;
 
@@ -127,9 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// `None` when the pointer is not over the model, or when a command has the mouse.
     fn hover_key(&self) -> Option<HoverKey> {
-        let is_free = self.workspace.repl().active_tool().is_none()
-            && !self.shell.property_panel().is_open()
-            && self.sketch3d_panels.active_panel().is_none()
+        let is_free = self.panels_let_hover()
             && self.active_sketch().is_none()
             && self.relation_items().is_none();
         if !is_free || self.spatial_sketches().is_empty() {
@@ -147,6 +146,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
+    /// Include Geometry shows the edge that a click takes. The other panels have their own cues.
+    fn panels_let_hover(&self) -> bool {
+        match self.active_sketch3d_panel() {
+            Some(kind) => kind == Sketch3DPanelKind::IncludeGeometry,
+            None => {
+                let has_tool = self.workspace.repl().active_tool().is_some();
+                !has_tool && !self.shell.property_panel().is_open()
+            }
+        }
+    }
+
+    /// The edge or the curve that a click gives to Include Geometry.
+    fn included_item_at(&mut self, at: [i32; 2]) -> Option<SpatialItem> {
+        let field = self.active_sketch3d_selector()?;
+        let picked = self.sketch3d_item(Sketch3DPanelKind::IncludeGeometry, &field, at);
+        picked.ok().map(|(item, _)| SpatialItem::Entity(item))
+    }
+
     fn selection_color(&self) -> Option<Rgba> {
         let [r, g, b, a] = self.color_scheme().ok()?.geometry_selection(false);
         Some(Rgba { r, g, b, a })
@@ -158,6 +175,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn item_below_pointer(&mut self, at: [i32; 2]) -> Result<Option<SpatialItem>, String> {
+        if self.active_sketch3d_panel().is_some() {
+            return Ok(self.included_item_at(at));
+        }
         if self.open_spatial_sketch().is_some() {
             let items = self.spatial_items_at(at)?;
             return Ok(items.into_iter().next().map(|(item, _)| item));
