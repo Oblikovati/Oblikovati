@@ -102,28 +102,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn selected_strokes(&self) -> SelectedStrokes {
+        let curves = self.strokes_of_selection(|item| {
+            let handle = self.handle_stroke(item);
+            handle.or_else(|| self.construction_stroke(item))
+        });
+        let axes = self.strokes_of_selection(|item| self.helix_axis_stroke(item));
+        let is_empty = curves.is_empty() && axes.is_empty();
+        let color = self.outline_color().filter(|_| !is_empty);
+        color.map_or_else(SelectedStrokes::default, |color| SelectedStrokes {
+            curves,
+            axes,
+            color,
+        })
+    }
+
+    /// The strokes that `stroke_of` finds for the items in the color of the selection.
+    fn strokes_of_selection(
+        &self,
+        stroke_of: impl Fn(&str) -> Option<(u64, u64)>,
+    ) -> BTreeSet<(u64, u64)> {
         let formatted = &self.frame.sketches.formatted;
         let items = self.items_in_selection_color().into_iter();
         let items = items.filter(|item| !formatted.contains(item));
-        let curves: BTreeSet<_> = items
-            .filter_map(|item| {
-                let handle = self.handle_stroke(&item);
-                handle.or_else(|| self.construction_stroke(&item))
-            })
-            .collect();
-        let axes = self.items_in_selection_color().into_iter();
-        let axes: BTreeSet<_> = axes
-            .filter_map(|item| self.helix_axis_stroke(&item))
-            .collect();
-        let is_empty = curves.is_empty() && axes.is_empty();
-        match self.outline_color().filter(|_| !is_empty) {
-            Some(color) => SelectedStrokes {
-                curves,
-                axes,
-                color,
-            },
-            None => SelectedStrokes::default(),
-        }
+        items.filter_map(|item| stroke_of(&item)).collect()
     }
 }
 
