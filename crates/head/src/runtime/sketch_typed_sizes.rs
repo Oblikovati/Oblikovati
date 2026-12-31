@@ -152,6 +152,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         fields.get(index).cloned()
     }
 
+    /// The next key continues the text that a click put into the field, such as `d69`, and does not
+    /// replace it (scale-18).
+    pub(super) fn continue_typed_size(&mut self, field: &str, text: &str) {
+        if self.typed_field().is_some_and(|typed| typed.id == field) {
+            let typing = &mut self.frame.sketch_input.typing;
+            typing.typed = text.to_owned();
+            typing.caret = None;
+            typing.replaces = false;
+        }
+    }
+
     fn show_typed_size(&mut self) {
         let Some(field) = self.typed_field() else {
             return;

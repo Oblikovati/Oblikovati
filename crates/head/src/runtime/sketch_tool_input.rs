@@ -136,6 +136,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.give_dimension_to_equation(position) {
             return true;
         }
+        if self.waits_for_measured_item() {
+            return false;
+        }
         if let Some(taken) = self.press_sketch_mark(position, extend) {
             self.note_cursor(position);
             return taken;
@@ -411,7 +414,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            self.status_message = self.sketch_move_stage_prompt().unwrap_or("Ready").into();
+            self.status_message = self.resting_status();
             return;
         };
         self.status_message = prompt;

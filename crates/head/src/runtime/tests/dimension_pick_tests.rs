@@ -69,7 +69,7 @@ fn measure_puts_the_parameter_of_a_dimension_into_the_field() {
     rt.start_command("Create.Extrude").unwrap();
     frame(&mut rt);
     start(&mut rt, QuantityTool::Measure);
-    assert!(rt.status_message().contains("Select a dimension"));
+    assert!(rt.status_message().contains("Select an item to measure"));
     let parameter = click_the_width(&mut rt);
     assert_eq!(distance(&rt), PanelValue::Expression(parameter.clone()));
     click_the_width(&mut rt);
@@ -112,15 +112,21 @@ fn only_a_size_with_a_parameter_has_a_tolerance() {
 
 /// Rotate with the upper of two lines and its start as the center. The lower line has a length.
 fn rotate_beside_a_length() -> Runtime {
+    let mut rt = rotate_without_picks();
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    click(&mut rt, [0.0, 1.0]);
+    frame(&mut rt);
+    rt
+}
+
+fn rotate_without_picks() -> Runtime {
     let mut rt = started("Sketch.Rotate");
     let line = &entities(&mut rt, "line")[0]["id"];
     let length = json!({"sketchIndex": 0, "kind": "distance", "entities": [line],
         "expression": "30 mm", "textPoint": [1.5, -0.6]});
     call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, length);
     rt.sync_display_from_workspace().unwrap();
-    switch(&mut rt, "optimize", true);
-    click(&mut rt, [1.5, 1.0]);
-    click(&mut rt, [0.0, 1.0]);
     frame(&mut rt);
     rt
 }
@@ -177,4 +183,61 @@ fn escape_in_the_parameters_ends_the_tool_that_opened_them() {
     frame(&mut rt);
     assert!(!rt.shell().parameters_open());
     assert_eq!(rt.status_message(), "Ready");
+}
+
+/// Scenario scale-18: the user types an operator between two clicks on a dimension, with and without
+/// selected geometry.
+#[test]
+fn a_typed_operator_stays_between_two_picked_dimensions() {
+    let _lease = crate::test_context::acquire();
+    for started in [rotate_beside_a_length, rotate_without_picks] {
+        divide_a_dimension_by_itself(started());
+    }
+}
+
+fn divide_a_dimension_by_itself(mut rt: Runtime) {
+    let (field_id, tool) = ("primary".into(), QuantityTool::Measure);
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    frame(&mut rt);
+    let text = rt.dimension_texts().remove(0);
+    super::ribbon_area_tests::click_on(&mut rt, text.text.trim());
+    super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Slash]);
+    super::ribbon_area_tests::click_on(&mut rt, text.text.trim());
+    let wanted = format!("{0}/{0}", text.parameter);
+    assert_eq!(sketch_angle(&rt), Some(PanelValue::Text(wanted)));
+}
+
+/// Scenario scale-17: Measure takes a line, and the open command does not get the click.
+#[test]
+fn measure_puts_the_length_of_a_line_into_the_field() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = rotate_beside_a_length();
+    let picks = rt.sketch_picks("entities");
+    let (field_id, tool) = ("primary".into(), QuantityTool::Measure);
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    frame(&mut rt);
+    click(&mut rt, [2.8, 2.5]);
+    assert!(rt.status_message().contains("No item"));
+    click(&mut rt, [0.5, 0.0]);
+    let wanted = PanelValue::Text("30.000 mm".into());
+    assert_eq!(sketch_angle(&rt), Some(wanted));
+    assert_eq!(rt.sketch_picks("entities"), picks);
+}
+
+/// Scenario scale-29: a sketch in the browser is no feature, thus the instruction stays.
+#[test]
+fn a_selected_sketch_does_not_answer_the_request_for_a_feature() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Rotate");
+    let (field_id, tool) = ("primary".into(), QuantityTool::FeatureDimension);
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    rt.report_model_selection();
+    assert!(rt.status_message().contains("Select a feature"));
+    super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert!(rt.workspace().repl().active_tool().is_none());
+    let status = rt.status_message();
+    assert!(status.contains("Select a feature"), "{status}");
+    rt.start_command("Sketch.Line").expect("line");
+    super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    assert!(!rt.status_message().contains("Select a feature"));
 }

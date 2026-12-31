@@ -3,6 +3,7 @@
 //! (#4432).
 //!
 //! Measure and Select Feature Dimension put the parameter of a clicked dimension into the field.
+//! Measure also takes a curve of the open sketch, and puts its length into the field.
 //! The tool stays until the panel closes, or until the user selects another field.
 
 use super::{DesktopRuntime, part_panels::bounds_contain};
@@ -18,6 +19,7 @@ pub(super) struct DimensionPick {
     /// The command of the panel. Another panel does not continue the tool.
     command: String,
     takes_features: bool,
+    measures: bool,
     /// The tool only offers itself: a click that is not on a dimension goes to the panel.
     yields: bool,
     /// The names that the tool put into the field.
@@ -26,9 +28,10 @@ pub(super) struct DimensionPick {
 
 impl DimensionPick {
     const fn prompt(&self) -> &'static str {
-        match self.takes_features {
-            true => "Select a feature, then select one of its dimensions",
-            false => "Select a dimension to reference its parameter",
+        match (self.takes_features, self.measures) {
+            (true, _) => "Select a feature, then select one of its dimensions",
+            (_, true) => "Select an item to measure, or a dimension to reference its parameter",
+            _ => "Select a dimension to reference its parameter",
         }
     }
 }
@@ -50,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             field: field.to_owned(),
             command,
             takes_features: tool == QuantityTool::FeatureDimension,
+            measures: tool == QuantityTool::Measure,
             yields: false,
             picked: String::new(),
         });
@@ -70,6 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 field: field.to_owned(),
                 command,
                 takes_features: false,
+                measures: false,
                 yields: true,
                 picked: String::new(),
             });
@@ -172,12 +177,58 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.end_offered_dimension();
             return false;
         }
-        if pick.takes_features {
+        if pick.measures {
+            self.measure_into_field(pick, position);
+        } else if pick.takes_features {
             self.status_message = self.show_dimensions_at(position).unwrap_or_else(|e| e);
         } else {
             self.status_message = format!("No dimension at this point. {}", pick.prompt());
         }
         true
+    }
+
+    /// The next step while Select Feature Dimension waits. A sketch in the browser is no feature,
+    /// and the end of the command does not take the instruction away (scale-29).
+    pub(super) fn feature_pick_prompt(&self) -> Option<&'static str> {
+        let pick = self.frame.dimension_pick.as_ref()?;
+        pick.takes_features.then(|| pick.prompt())
+    }
+
+    /// True after a pick put its text into a field of a sketch tool: the next key is an operator of
+    /// this text and not a shortcut, also before the tool has its geometry (scale-18).
+    pub(super) fn continues_picked_text(&self) -> bool {
+        let pick = self.frame.dimension_pick.as_ref();
+        self.active_sketch_tool().is_some() && pick.is_some_and(|pick| !pick.picked.is_empty())
+    }
+
+    /// The instruction of one command is not for the next command.
+    pub(super) fn end_pick_of_other_command(&mut self) {
+        let active = self.panel_command();
+        let pick = self.frame.dimension_pick.as_ref();
+        if active.is_some_and(|active| pick.is_some_and(|pick| pick.command != active)) {
+            self.end_dimension_pick();
+        }
+    }
+
+    /// A click on the open sketch is for Measure, and not for the command of the panel.
+    pub(super) fn waits_for_measured_item(&self) -> bool {
+        let pick = self.frame.dimension_pick.as_ref();
+        pick.is_some_and(|pick| pick.measures)
+    }
+
+    fn measure_into_field(&mut self, pick: DimensionPick, position: [i32; 2]) {
+        let place = self.sketch_position(position);
+        let length = place.and_then(|(point, radius)| {
+            let length = self.workspace.measured_length(point, radius);
+            length.map_err(|cause| cause.to_string())
+        });
+        match length {
+            Ok(Some(length)) => self.put_text_into_field(pick, &length),
+            Ok(None) => {
+                self.status_message = format!("No item at this point. {}", pick.prompt());
+            }
+            Err(reason) => self.status_message = reason,
+        }
     }
 
     /// The open sketch is not a feature yet, thus its dimensions are not feature dimensions
@@ -188,7 +239,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{} is in the open sketch. {prompt}", text.parameter);
             return;
         }
-        self.put_dimension_into_field(pick, &text.parameter);
+        self.put_text_into_field(pick, &text.parameter);
     }
 
     /// The dimension text at the pixel. The frame tells the place of each text;
@@ -211,13 +262,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         texts.into_iter().next().filter(|_| !there.is_empty())
     }
 
-    /// The first dimension replaces the value of the field. The next ones continue the expression,
-    /// thus the user can type an operator between them.
-    fn put_dimension_into_field(&mut self, mut pick: DimensionPick, name: &str) {
-        pick.picked.push_str(name);
+    /// The first pick replaces the value of the field. The next ones continue the expression that is
+    /// in the field, thus the user can type an operator between them (scale-18).
+    fn put_text_into_field(&mut self, mut pick: DimensionPick, text: &str) {
+        if !pick.picked.is_empty() {
+            pick.picked = self.expression_in_field(&pick.field).unwrap_or(pick.picked);
+        }
+        pick.picked.push_str(text);
         let value = PanelValue::Expression(pick.picked.clone());
         self.forward_repl_field_change(&pick.field, value);
+        self.continue_typed_size(&pick.field, &pick.picked);
         self.frame.dimension_pick = Some(pick);
+    }
+
+    fn expression_in_field(&self, field: &str) -> Option<String> {
+        let tool = self.workspace.repl().active_tool()?;
+        match tool.commit_values().remove(field)? {
+            // A sketch command keeps the text of its quantity fields as it is.
+            PanelValue::Expression(text) | PanelValue::Text(text) => Some(text),
+            _ => None,
+        }
     }
 
     fn show_dimensions_at(&mut self, position: [i32; 2]) -> Result<String, String> {
