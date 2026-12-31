@@ -300,7 +300,6 @@ pub fn xtest_click_button(
     button: u8,
     pos: [i16; 2],
 ) -> Result<(), String> {
-    use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
     for ev in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT] {
@@ -309,7 +308,7 @@ pub fn xtest_click_button(
             .check()
             .map_err(|e| format!("XTest button check: {e}"))?;
     }
-    conn.flush().map_err(|e| format!("X11 flush: {e}"))
+    crate::input_release::wait_for_release(conn, root, button)
 }
 
 #[cfg(target_os = "linux")]
