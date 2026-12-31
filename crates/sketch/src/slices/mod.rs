@@ -50,6 +50,8 @@ pub(crate) mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
 #[cfg(test)]
+mod tool_arc_tests;
+#[cfg(test)]
 mod tool_chamfer_arc_tests;
 mod tool_close_loop;
 mod tool_direction;

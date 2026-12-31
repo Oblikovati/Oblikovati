@@ -8,7 +8,7 @@
 use super::{
     SketchToolKind,
     chamfer_shape::{CREATE_DIMENSIONS, used_text},
-    tool_fields::fields_for,
+    tool_fields::{CENTER_ARC_SIZE, fields_for},
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, typed_parts},
     tool_steps::aimed_share,
     transform_stage::is_on,
@@ -31,7 +31,7 @@ pub(super) fn typed_sizes(
     if matches!(recipe.kind, K::Line | K::Centerline) {
         return line_sizes(recipe, placed);
     }
-    let sizes = ["primary", "angle", "secondary"]
+    let sizes = ["primary", "angle", CENTER_ARC_SIZE, "secondary"]
         .into_iter()
         .filter_map(|id| {
             let typed = typed(recipe, id)?;
@@ -237,6 +237,7 @@ fn special_size_of(
         (K::Ellipse, "secondary") => Some(curve_dim(minor, placed, 0, typed)),
         (K::ThreePointArc, "primary") => Some(point_pair_dim(placed, [1, 2], "aligned", typed)),
         (K::CenterPointArc, _) => center_arc_size(id, placed, typed),
+        (K::ArcSlot | K::SlotCenterPointArc, _) => arc_slot_size(recipe.kind, id, placed, typed),
         (K::Polygon, "primary") if recipe.circumscribed => {
             let entities = [*placed.points.last()?, placed.members[0]];
             Some(dimension(&DIM_CONSTRAINT_OFFSET, &entities, "", typed))
@@ -248,15 +249,33 @@ fn special_size_of(
 fn center_arc_size(id: &str, placed: &PlacedShape, typed: &str) -> Option<AddDimensionArgs> {
     match id {
         "primary" => Some(curve_dim(&DIM_CONSTRAINT_RADIUS, placed, 0, typed)),
-        "secondary" => {
-            let pts = [placed.points[0], placed.points[1], placed.points[2]];
-            Some(dimension(
-                &DIM_CONSTRAINT_THREE_POINT_ANGLE,
-                &pts,
-                "",
-                typed,
-            ))
+        "secondary" => Some(sweep_dim(placed, [0, 1, 2], typed)),
+        _ => None,
+    }
+}
+
+/// The angle between two ends of an arc about its center; `points` has the center first.
+fn sweep_dim(placed: &PlacedShape, points: [usize; 3], typed: &str) -> AddDimensionArgs {
+    let points = points.map(|index| placed.points[index]);
+    dimension(&DIM_CONSTRAINT_THREE_POINT_ANGLE, &points, "", typed)
+}
+
+/// The sizes of the center arc, which is the last curve of the slot and has the last two points as
+/// its ends. The width has its own binding.
+fn arc_slot_size(
+    kind: SketchToolKind,
+    id: &str,
+    placed: &PlacedShape,
+    typed: &str,
+) -> Option<AddDimensionArgs> {
+    let (arc, end) = (placed.members.len() - 1, placed.points.len() - 1);
+    let radius = || curve_dim(&DIM_CONSTRAINT_RADIUS, placed, arc, typed);
+    match (kind, id) {
+        (SketchToolKind::ArcSlot, "primary") => {
+            Some(point_pair_dim(placed, [end - 1, end], "aligned", typed))
         }
+        (SketchToolKind::ArcSlot, CENTER_ARC_SIZE) | (_, "primary") => Some(radius()),
+        (_, CENTER_ARC_SIZE) => Some(sweep_dim(placed, [0, end - 1, end], typed)),
         _ => None,
     }
 }
