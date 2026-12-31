@@ -45,18 +45,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let line = line.trim();
         let (word, arguments) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         let shown = self.workspace.repl().scrollback().len();
+        if let Some(error) = self.try_view_tool_numbers(line) {
+            return Some(self.command_word_reply(shown, error));
+        }
         if self.run_local_word(line, word) {
             return Some(self.command_word_reply(shown, String::new()));
         }
-        // An empty line starts the last command again.
-        let word = if line.is_empty() {
-            self.workspace.repl().scrollback().last_command()?
-        } else {
-            word
-        }
-        .to_owned();
+        let word = self.word_or_last_command(word)?;
         let command = self.command_without_tool(&word)?;
         Some(self.execute_command_word(line, &word, &command, arguments.trim(), shown))
+    }
+
+    /// An empty line starts the last command again.
+    fn word_or_last_command(&self, word: &str) -> Option<String> {
+        let word = match word {
+            "" => self.workspace.repl().scrollback().last_command()?,
+            word => word,
+        };
+        Some(word.to_owned())
+    }
+
+    /// Give the numbers of the line to the running tool of the view. The text is the reason of a
+    /// refusal; `None` leaves the line to the commands.
+    fn try_view_tool_numbers(&mut self, line: &str) -> Option<String> {
+        let typed = self.frame.view_tools.typed(line)?;
+        self.workspace.repl_mut().window_mut().append_echo(line);
+        let error = self.type_in_view_tool(&typed).err().unwrap_or_default();
+        self.report_command_word(&error);
+        Some(error)
     }
 
     fn execute_command_word(
@@ -145,6 +161,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.start_command(command)?;
         if arguments.is_empty() {
             return Ok(());
+        }
+        if let Some(typed) = self.frame.view_tools.typed(arguments) {
+            return self.type_in_view_tool(&typed);
         }
         if self.workspace.repl().active_tool().is_none() {
             return Err(format!(

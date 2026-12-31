@@ -161,9 +161,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: &PanelValue,
     ) {
-        if self.edit_mirror_panel(field_id, value)
-            || self.edit_badge_panel(field_id, value)
-            || self.edit_locator_panel(field_id, value)
+        if self.edit_window_panel(field_id, value)
             || self.on_analysis_field_changed(field_id, value)
         {
             return;

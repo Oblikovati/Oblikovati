@@ -25,7 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.clear_navigation_mode();
-        self.frame.pick_tools.stop();
+        self.frame.end_pointer_tools();
         self.escape_command_line_with_cues();
     }
 
@@ -165,6 +165,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.cancel_mirror_panel();
         self.cancel_badge_panel();
         self.cancel_locator_panel();
+        self.frame.view_tools.stop();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true

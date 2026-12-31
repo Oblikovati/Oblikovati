@@ -48,6 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_object_look_command(command)?
             || self.try_template_command(command)?
             || self.try_pick_command(command)?
+            || self.try_view_tool_command(command)?
             || self.try_body_visibility_command(command)?)
     }
 

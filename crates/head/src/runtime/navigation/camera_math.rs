@@ -21,11 +21,11 @@ const MIN_DIRECTION_LENGTH: f64 = 1.0e-12; // tol:camera degenerate view directi
 
 /// The directions of the screen in the model, and the distance from the target to the eye.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct ViewFrame {
-    right: Vector,
-    up: Vector,
-    toward: Vector,
-    distance: f64,
+pub(in crate::runtime) struct ViewFrame {
+    pub(in crate::runtime) right: Vector,
+    pub(in crate::runtime) up: Vector,
+    pub(in crate::runtime) toward: Vector,
+    pub(in crate::runtime) distance: f64,
 }
 
 /// The origin and the two axes of the plane that has the edge from `start` to `end` across the
@@ -48,7 +48,7 @@ pub(super) fn plane_along_edge(
 
 impl ViewFrame {
     /// Return `None` when the eye is at the target, or when `up` is along the view direction.
-    pub(super) fn of(camera: &CameraState) -> Option<Self> {
+    pub(in crate::runtime) fn of(camera: &CameraState) -> Option<Self> {
         let delta = difference(camera.eye, camera.target);
         let toward = unit(delta)?;
         let right = unit(cross(camera.up, toward))?;
@@ -102,11 +102,11 @@ fn looking(camera: &CameraState, frame: &ViewFrame, toward: Vector, up: Vector) 
 }
 
 /// Move the model with the pointer.
-pub(super) fn panned(camera: &CameraState, pixels: [i32; 2], extent: [u32; 2]) -> CameraState {
+pub(super) fn panned(camera: &CameraState, pixels: [f64; 2], extent: [u32; 2]) -> CameraState {
     let Some(frame) = ViewFrame::of(camera) else {
         return camera.clone();
     };
-    let shift = frame.pixels_to_model(pixels.map(f64::from), units_per_pixel(camera, extent));
+    let shift = frame.pixels_to_model(pixels, units_per_pixel(camera, extent));
     translated(camera, shift.map(|part| -part))
 }
 
@@ -122,7 +122,7 @@ fn translated(camera: &CameraState, shift: Vector) -> CameraState {
 pub(super) fn zoomed(
     camera: &CameraState,
     factor: f64,
-    anchor: Option<[i32; 2]>,
+    anchor: Option<[f64; 2]>,
     extent: [u32; 2],
 ) -> CameraState {
     let Some(frame) = ViewFrame::of(camera).filter(|_| factor.is_finite() && factor > 0.0) else {
@@ -135,7 +135,7 @@ pub(super) fn zoomed(
     let Some(pixel) = anchor else {
         return scaled;
     };
-    let offset = [0, 1].map(|axis| f64::from(pixel[axis]) - f64::from(extent[axis]) / 2.0);
+    let offset = [0, 1].map(|axis| pixel[axis] - f64::from(extent[axis]) / 2.0);
     let shift = frame.pixels_to_model(offset, units_per_pixel(camera, extent));
     translated(&scaled, shift.map(|part| part * (1.0 - factor)))
 }
@@ -147,7 +147,7 @@ pub(super) fn moved_to_area(
     [from, to]: [[u32; 4]; 2],
     extent: [u32; 2],
 ) -> CameraState {
-    let [back, forth] = [from, to].map(|part| offset_from_middle(part, extent));
+    let [back, forth] = [from, to].map(|part| offset_from_middle(part, extent).map(f64::from));
     let centred = panned(camera, back.map(|part| -part), extent);
     let scaled = zoomed(&centred, short_side(from) / short_side(to), None, extent);
     panned(&scaled, forth, extent)

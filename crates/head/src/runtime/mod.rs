@@ -183,6 +183,7 @@ mod updater_wire;
 pub(crate) mod view_look;
 mod view_mirror;
 mod view_projection;
+mod view_tools;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;

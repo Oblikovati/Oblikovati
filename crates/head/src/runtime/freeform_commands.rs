@@ -74,6 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.badge_panel_is_open()
             || self.locator_panel_is_open()
             || self.object_look_panel_is_open()
+            || self.view_form_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
@@ -86,6 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_badge_panel(keep_open)
             || self.commit_locator_panel(keep_open)
             || self.commit_object_look_panel(keep_open)
+            || self.commit_view_form(keep_open)
             || self.commit_analysis_panel(keep_open)
         {
             return true;

@@ -45,7 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.end_canvas_tools();
         self.frame.model_measure = None;
         self.end_locator_tools();
-        self.frame.pick_tools.stop();
+        self.frame.end_pointer_tools();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }
