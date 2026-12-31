@@ -33,6 +33,7 @@ pub mod trim_extend;
 pub use blend_curve::{BlendEndpointState, CurveEnd};
 pub use curves::NurbsCurve3D;
 pub use curves_options::{CurveSnapConstraint, EditPointInterpRequest, KnotSpacing};
+pub(crate) use curves_validate::MAX_DEGREE;
 pub use pivot::ObjectPivot;
 pub use symmetry::{SurfaceBoundaryEdge, SymmetryPlane, mirror_brep_body_across_plane};
 pub use tool_contract::{ClassAContinuityTolerances, ContinuityOrder, SurfaceStructureMode};

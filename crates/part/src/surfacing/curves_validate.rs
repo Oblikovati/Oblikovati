@@ -4,7 +4,7 @@
 use crate::vec3;
 
 pub(super) const MIN_DEGREE: usize = 1;
-pub(super) const MAX_DEGREE: usize = 7;
+pub(crate) const MAX_DEGREE: usize = 7;
 pub(super) const MIN_WEIGHT: f64 = 1e-12;
 pub(super) const GEOM_EPS: f64 = 1e-12;
 

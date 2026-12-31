@@ -26,7 +26,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    no curve-on-surface is added to the patch|\
     no surface is created or changed|\
     one blend point is picked|\
     one fillet surface is created|\
@@ -170,7 +169,6 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the feature no longer refers to the vector object|\
     the feature owns a fillet surface and a separate flange surface|\
     the feature owns a tube surface and a separate flange surface|\
     the feature owns the swept surface only|\

@@ -168,6 +168,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("View.HideUnselected", "Hide Unselected"),
     ("View.ToggleVisibility", "Toggle Visibility"),
     ("Surface.PlanarizeCurve", "Curve Planarize"),
+    ("Surface.ProjectCos", "Project"),
     ("Surface.OffsetCurve", "Curve & COS Offset"),
     ("Surface.TrimCurve", "Curve & COS Trim"),
     ("Surface.EditCvs", "Transform CV"),

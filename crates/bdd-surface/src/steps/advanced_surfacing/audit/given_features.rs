@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
-use super::super::shared::{add_named_feature, create_cv_curve, ensure_part_doc};
+use super::super::shared::{create_cv_curve, ensure_part_doc};
 use super::actions::{
     create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
 };
@@ -9,7 +9,6 @@ use super::curve_checks::create_reference_curve;
 use super::notes::start_not_made;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, given};
-use serde_json::json;
 #[given(regex = "^(?:\
     Align is active with Continuity G0|\
     Apply Trim-Shrink to Output is off|\
@@ -198,7 +197,6 @@ fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
     a conform rig that places a flat badge on a curved panel|\
     a conform rig whose destination is a curve on the curved panel|\
     a construction plane|\
-    a construction vector object and a curve above a curved patch|\
     a control vertex of the free curve is moved by 5 mm after it was added|\
     a corner lattice point is moved|\
     a crease chain modified with Sharpness 3 and Bias 0\\.5|\
@@ -218,44 +216,16 @@ fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
     a curvature comb with Auto Scale off and a scale value of 5|\
     a curvature comb with Plot Value Radius, Samples 40 and Display Comb|\
     a curvature evaluation created with Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
-    a curve above a curved patch and Create set to Curves|\
-    a curve above a subdivision body|\
     a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
-    a curve near a curved patch and Vector Options set to Normal|\
     a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\
     a curve offset by 5 mm with Offset Measure Chordal Length, Both Sides on, Cut Curve Loops on and Blend G2|\
     a curve offset created with Deviation Tolerance 0\\.1 mm and Min\\. Span Length 0\\.1 mm|\
     a curve projected normal to a mesh, with history|\
     a curve projected onto a mesh along a direction vector, with history\
     )$")]
-fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
-    if step.value == "a curve above a curved patch and Create set to Curves" {
-        add_named_feature(
-            world,
-            "networkSurface",
-            json!({
-                "uCurves": [
-                    [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-                    [[0.0, 5.0, 0.0], [5.0, 5.0, 0.0], [10.0, 5.0, 0.0]],
-                    [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
-                ]
-            }),
-            "ProjPatch",
-        );
-        create_cv_curve(
-            world,
-            "ProjSourceCurve",
-            &[
-                [2.0, 2.0, 5.0],
-                [4.0, 4.0, 5.0],
-                [6.0, 6.0, 5.0],
-                [8.0, 8.0, 5.0],
-            ],
-        );
-        return;
-    }
+fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);
 }
 

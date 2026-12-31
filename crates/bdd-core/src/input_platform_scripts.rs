@@ -270,8 +270,10 @@ pub mod macos_scripts {
         if keysym_requires_shift(keysym) {
             flags |= 0x0002_0000;
         }
+        // While a modifier is down, its own flag is set, or the application does not see it (#4430).
+        let down = flags | macos_modifier_flag(keysym).unwrap_or(0);
         Ok(format!(
-            "{MACOS_CG_PREAMBLE}var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{flags}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u);"
+            "{MACOS_CG_PREAMBLE}var d=$.CGEventCreateKeyboardEvent(null,{code},true); $.CGEventSetFlags(d,{down}); $.CGEventPost($.kCGHIDEventTap,d); var u=$.CGEventCreateKeyboardEvent(null,{code},false); $.CGEventSetFlags(u,{flags}); $.CGEventPost($.kCGHIDEventTap,u);"
         ))
     }
 
@@ -313,6 +315,10 @@ pub mod macos_scripts {
         (KEYSYM_BACKSPACE, 51),
         (KEYSYM_ESCAPE, 53),
         (KEYSYM_DELETE, 117),
+        (KEYSYM_SUPER_L, 55),
+        (KEYSYM_SHIFT_L, 56),
+        (KEYSYM_ALT_L, 58),
+        (KEYSYM_CONTROL_L, 59),
         (0xFF50, 115), // Home
         (0xFF51, 123), // Left
         (0xFF52, 126), // Up
@@ -442,6 +448,15 @@ mod tests {
             .expect("macOS Cmd+W script");
         assert!(script.contains("CGEventCreateKeyboardEvent(null,13,true)"));
         assert!(script.contains(&format!("CGEventSetFlags(d,{})", 0x0010_0000_u64)));
+    }
+
+    #[test]
+    fn macos_tap_of_a_modifier_sets_its_flag_only_while_it_is_down() {
+        let script = macos_key_combo_script(&[], crate::input_actions::KEYSYM_ALT_L)
+            .expect("macOS Option tap script");
+        assert!(script.contains("CGEventCreateKeyboardEvent(null,58,true)"));
+        assert!(script.contains("CGEventSetFlags(d,524288)"), "{script}");
+        assert!(script.contains("CGEventSetFlags(u,0)"), "{script}");
     }
 
     #[test]

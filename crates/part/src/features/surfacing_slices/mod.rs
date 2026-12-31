@@ -47,6 +47,7 @@ pub(crate) mod planarize;
 mod primary;
 mod primary_panels;
 mod primary_values;
+pub(crate) mod project_curve;
 mod refine_panels;
 #[cfg(test)]
 mod several_bodies_tests;
@@ -191,6 +192,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
+        (project_curve::KIND_PROJECT_CURVE, Kind::ProjectCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (detach::KIND_DETACH, Kind::Detach),
         (attach::KIND_ATTACH, Kind::Attach),
@@ -287,6 +289,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::DeformSurface { .. } => PartFeatureKind::Deform,
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
         O::Curve3D { kind, .. } => curve_kind(*kind),
+        O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
         O::MeshSurface { kind, .. } => mesh_kind(*kind),
         _ => PartFeatureKind::NetworkSurface,
     }

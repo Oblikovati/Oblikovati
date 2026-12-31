@@ -31,8 +31,8 @@ using this status; the live scenario directory can change.
   worktrees, and task-owned caches after checking them.
 - Use the Go application as the reference and BDD scenarios as acceptance. The
   released dependency pins in `release.toml` are
-  [Oblikovati.API v0.172.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.172.0)
-  at `d494a8f8438789168ddeaa8b261202f1a2e4727b` and
+  [Oblikovati.API v0.173.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.173.0)
+  at `c012899391444fcf302e038a3919edc5f86c035c` and
   [Martensite v0.19.2](https://github.com/Oblikovati/Martensite/releases/tag/v0.19.2)
   at `4f85830cb276d5e2bef35b0cffd336ac05d60b21`.
   Do not change Martensite; report kernel defects to its agent.

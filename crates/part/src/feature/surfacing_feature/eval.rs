@@ -2,7 +2,7 @@
 //! Geometric evaluation of first-class `SurfacingOperation` variants into `NurbsSurfacePatch`
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
-use super::eval_ext::eval_curve_3d_body;
+use super::eval_ext::{eval_curve_3d_body, eval_curves_body};
 use super::eval_helpers::build_subd_body_model;
 use super::eval_mesh::{
     eval_edited_mesh_body, eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh,
@@ -257,6 +257,7 @@ impl SurfacingOperation {
     ) -> Option<Result<BrepBodyModel, String>> {
         match self {
             Self::Curve3D { curve, .. } => Some(eval_curve_3d_body(curve)),
+            Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
             Self::MeshSurface {
                 kind,
                 mesh,

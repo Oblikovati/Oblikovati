@@ -64,6 +64,18 @@ pub struct ResolvedSurfacingFeature {
 }
 
 impl ResolvedSurfacingFeature {
+    /// The input for one body that needs no options.
+    pub(crate) fn of_operation(operation: SurfacingOperation) -> Self {
+        Self {
+            operation,
+            mesh_options: None,
+            boundary_options: None,
+            sides: Vec::new(),
+            role: None,
+            trims: None,
+        }
+    }
+
     /// Take the additional bodies out, each as an input for the evaluation of one body.
     pub(crate) fn take_sides(&mut self) -> Vec<(OutputRole, Self)> {
         let input = |side: SideOutput| {

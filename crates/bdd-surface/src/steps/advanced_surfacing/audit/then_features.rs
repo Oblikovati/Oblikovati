@@ -38,12 +38,9 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     Edit Feature shows Rebuild Type Match Knots and the same reference curve|\
     Edit Feature shows Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on|\
     Edit Feature shows Trim Type Range, Segment on and Display Original Template|\
-    Edit Feature shows Vector Options Normal with no vector and with Limit Projection unavailable|\
-    Edit Feature shows Vector Options Picked with that vector object and its direction|\
     Edit Feature shows position and tangent matching on, curvature matching off and keep tangent length on|\
     Edit Feature shows the body, not one of its surfaces, as one side|\
     Edit Feature shows the body, not one of its surfaces, as the target|\
-    Edit Feature shows the same Create, Vector Options, Limit Projection and distance values|\
     Edit Feature shows the same Distance, Curve Break Connection, Curve Cutting Radius and Curve Loop Cutting values|\
     Edit Feature shows the same Offset Mode, Offset Distance, Edge Accuracy, Both Sides and Keep Continuity values|\
     Edit Feature shows the same distance, Offset Measure, Both Sides, Cut Curve Loops and Blend values|\
@@ -184,7 +181,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     a blend is built whose cross-section follows the first profile at its position and the second profile at its position|\
     a corner patch closes the corner|\
     a flange is previewed along that isoparametric curve|\
-    a free curve in space lies on the patch below the original curve|\
     a passive CV that is farther along the hull moves by less than a nearer one|\
     a seam follows the shared edge across both surfaces|\
     a subdivision body is created from the region|\
@@ -203,10 +199,8 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     changing Blend Control to Form Factor again shows Form Factor 1\\.5|\
-    changing Vector Options back to Picked offers the same vector object|\
     curve A reports G2 and curve B reports G1 at that point|\
     curves-on-surface are created along the intersection on the body and on the plane surface|\
-    curves-on-surface lie on the body below the curve|\
     each copy is listed under the bead it was copied from|\
     each curve has the same shape as before the save|\
     each group shows the number of copies on its curve|\

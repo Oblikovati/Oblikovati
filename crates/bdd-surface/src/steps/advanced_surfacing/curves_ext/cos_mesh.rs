@@ -15,7 +15,6 @@ use cucumber::{given, then, when};
 
 #[given("a curve lying near a surface")]
 #[given("a curve extending beyond a trimmed surface")]
-#[given("a curve above a curved patch, viewed from the top")]
 fn given_curve_near_surface(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "NearSrf1");
     create_cv_curve(
@@ -61,8 +60,6 @@ fn when_click_split_bezier(world: &mut BddWorld) {
 #[then("six Bezier patches are created and the original surface still exists hidden")]
 #[then("a mesh object deviating from the patch by no more than 0.05 mm is created")]
 #[then("the mesh has no boundary edges")]
-#[then("a curve-on-surface lies on the patch directly below the curve")]
-#[then("two curves-on-surface are created, front and back")]
 fn then_mesh_or_bezier_created(world: &mut BddWorld) {
     assert_features_healthy_min(world, 1);
     assert_bodies_finite(world, 1);
@@ -76,25 +73,4 @@ fn when_convert_to_mesh_005(world: &mut BddWorld) {
 #[when("I convert it with Merge Type Modeling")]
 fn when_convert_merge_modeling(world: &mut BddWorld) {
     exec_cmd(world, "Surface.NurbsToMesh");
-}
-
-#[when("I project the curve onto the patch along the view direction")]
-#[when("I project the line along its view vector")]
-fn when_project_along_view(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.ProjectCos");
-}
-
-#[given("a cylinder and a line crossing it perpendicular to the axis")]
-fn given_cylinder_and_crossing_line(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cylinder", "CylProj1");
-    create_cv_curve(
-        world,
-        "CrossLine1",
-        &[
-            [-10.0, 0.0, 5.0],
-            [-3.0, 0.0, 5.0],
-            [3.0, 0.0, 5.0],
-            [10.0, 0.0, 5.0],
-        ],
-    );
 }
