@@ -40,6 +40,8 @@ struct PreviewKey {
     pointed: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// A new image waits for its place.
+    places_image: bool,
     /// The tension in the open Spline Tension window.
     tension: Option<u8>,
 }
@@ -153,6 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
             regions: self.frame.sketch_input.regions.count(),
+            places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
     }
@@ -185,17 +188,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(tight) = self.tension_strokes(plane) {
             return Some(tight);
         }
-        // A view that cannot take a click has no preview; the click tells the reason.
-        let position = |cursor| self.sketch_position(cursor).ok();
-        let typed = key.typed.map(|place| (place, 0.0));
-        let cursor = typed.or_else(|| key.cursor.and_then(position));
-        let strokes = self
-            .workspace
-            .preview_sketch_click(cursor, plane, &key.marked)?;
-        let strokes = self
-            .workspace
-            .point_out_sketch_entities(strokes, plane, &key.pointed);
+        let place = self.previewed_place(key);
+        if key.places_image {
+            return self.image_outline(place.map(|(at, _)| at), plane);
+        }
+        let workspace = &self.workspace;
+        let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
         Some(self.shade_region_loops(strokes, plane))
+    }
+
+    /// The typed place, else the one below the pointer. A view that cannot take a click has no
+    /// preview; the click tells the reason.
+    fn previewed_place(&mut self, key: &PreviewKey) -> Option<([f64; 2], f64)> {
+        match key.typed {
+            Some(place) => Some((place, 0.0)),
+            None => self.sketch_position(key.cursor?).ok(),
+        }
     }
 
     /// While the pointer is over a panel, the fields keep the sizes of its last position.

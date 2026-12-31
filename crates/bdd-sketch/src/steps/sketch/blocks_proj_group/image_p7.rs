@@ -1,56 +1,79 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
+use super::image_tool::{self, LOWER_RIGHT};
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::live_controls::click;
 use crate::steps::sketch::image_view;
 use crate::steps::sketch::trace;
-use crate::steps::sketch::view_colors;
+use crate::steps::sketch::view_colors::{self, Color};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+
+/// The name of the button of the basic red in the window Color.
+const BASIC_RED: &str = "basic color 9 (255, 0, 0)";
 
 #[given(
     "the user inserts a writable copy of i.bmp, opens Image Properties and selects the reflected orientation with Not transparent"
 )]
 fn insert_writable_i_bmp_reflected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
+    image_tool::insert(world, ("i.bmp", false), LOWER_RIGHT, "Image1");
+    image_tool::open_properties(world, "Image1");
+    click(world, "button", "Flip Horizontal");
 }
 
 #[given("the reflected asymmetric image has Not transparent selected")]
 fn reflected_asymmetric_not_transparent(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::radio_chosen(world, "Not transparent");
+    let area = image_tool::area_at(world, LOWER_RIGHT);
+    let reflected = [
+        image_view::GREEN,
+        image_view::RED,
+        image_view::WHITE,
+        image_view::BLUE,
+    ];
+    image_view::corners_are(world, area, reflected);
+}
+
+fn color_is_shown(world: &mut BddWorld, color: Color, shown: bool) {
+    let area = image_tool::area_at(world, LOWER_RIGHT);
+    view_colors::area_shows(world, area, color, shown);
 }
 
 #[then("its white corner becomes background-colored")]
 fn white_corner_masked(world: &mut BddWorld) {
-    view_colors::shows(world, view_colors::WHITE, false);
+    color_is_shown(world, image_view::WHITE, false);
 }
 
 #[when("the user open Set Chroma Key and select basic red and accept Color")]
 fn open_chroma_select_basic_red_accept(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    click(world, "button", "Set Chroma Key");
+    click(world, "button", BASIC_RED);
+    click(world, "button", "OK");
+    expect::panel_open(world, &["Color"], false);
 }
 
 #[then("the white corner returns and the fixture red remains visible")]
 fn white_returns_fixture_red_visible(world: &mut BddWorld) {
-    view_colors::shows(world, view_colors::WHITE, true);
-    view_colors::shows(world, view_colors::RED, true);
-}
-
-#[when("the user close Properties and save and reopen the document")]
-fn close_props_save_reopen(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    color_is_shown(world, image_view::WHITE, true);
+    color_is_shown(world, image_view::RED, true);
 }
 
 #[when("the user inspect Properties and Set Chroma Key")]
 fn inspect_properties_and_chroma_key(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    image_tool::open_properties(world, "Image1");
+    expect::radio_chosen(world, "Use Mask");
+    click(world, "button", "Set Chroma Key");
+    click(world, "button", "Define Custom Colors");
 }
 
 #[then("Use Mask and the red selection are retained")]
 fn use_mask_and_red_retained(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Use Mask"], true);
-    expect::text_shown(world, &["Red"]);
+    expect::radio_chosen(world, "Use Mask");
+    for (field, value) in [("Red", "255"), ("Green", "0"), ("Blue", "0")] {
+        expect::field_value(world, field, value);
+    }
 }
 
 #[given("the restored linked Image2 at its original bounds and count 263")]

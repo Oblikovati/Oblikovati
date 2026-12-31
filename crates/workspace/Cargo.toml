@@ -28,6 +28,8 @@ oblikovati-part = { path = "../part" }
 oblikovati-assembly = { path = "../assembly" }
 oblikovati-sketch = { path = "../sketch" }
 oblikovati-storage = { path = "../storage" }
+base64 = "=0.23.1"
+image = { version = "=0.25.10", default-features = false, features = ["bmp", "gif", "jpeg", "png"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 serde_yaml_ng = "=0.10.0"

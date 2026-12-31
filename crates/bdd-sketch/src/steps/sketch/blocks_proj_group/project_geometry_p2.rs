@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `project-geometry` (#4306).
 
-use super::{ops, projection_tool, source_sketch};
+use super::{image_tool, ops, projection_tool, source_sketch};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::image_view;
@@ -10,10 +10,10 @@ use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::AddSketchImageArgs;
 
-const CHECKERBOARD: &str = "fixtures/cad/sketch-image/checkerboard.bmp";
-/// The middle of the bitmap of 50 mm, away from the arc and the line, in centimeters.
+/// The size that the resolution in the file gives, in centimeters.
+const BITMAP_SIZE: [f64; 2] = [2.2575, 1.6931];
+/// The middle of the bitmap, away from the arc and the line, in centimeters.
 const BITMAP_MIDDLE: [f64; 2] = [-6.0, -6.0];
 
 #[given(
@@ -83,19 +83,18 @@ fn open_arc_line(world: &mut BddWorld) {
 )]
 fn edit_sketch2_insert_checkerboard(world: &mut BddWorld) {
     source_sketch::open(world, "Sketch2");
-    ops::stage_file(world, CHECKERBOARD);
-    let corner = BITMAP_MIDDLE.map(|at| at - 2.5);
-    let index = ops::sketch_index_named(world, "Sketch2");
-    let client = world.client().expect("wire client");
-    let added = client.sketch().add_image(&AddSketchImageArgs {
-        sketch_index: index,
-        ref_: CHECKERBOARD.into(),
-        anchor: Some(corner.to_vec()),
-        width: "50 mm".into(),
-        height: "50 mm".into(),
-        ..Default::default()
-    });
-    added.expect("sketch.addImage");
+    pick::look_at_area(world, BITMAP_MIDDLE, 8.0);
+    image_tool::open_chooser(world);
+    image_tool::choose_file(world, "checkerboard.bmp");
+    image_tool::check_link(world);
+    image_tool::accept_file(world);
+    image_tool::waits_for_place(world);
+    let [x, y] = BITMAP_MIDDLE;
+    let [width, height] = BITMAP_SIZE;
+    let upper_left = [x - width / 2.0, y + height / 2.0];
+    pick::click(world, Target::At(upper_left));
+    image_tool::end_placement(world);
+    expect::browser_rows(world, &["Image1"], true);
 }
 
 #[given("the user finishes Sketch2 and edits Sketch3 with Sketch2 visible")]

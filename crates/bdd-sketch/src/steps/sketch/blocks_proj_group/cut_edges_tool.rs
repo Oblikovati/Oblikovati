@@ -48,7 +48,7 @@ fn arrow_of(nodes: &[A11yNode]) -> Option<[i16; 2]> {
 ///
 /// # Example
 /// `cut_edges_tool::invoke(world)`
-pub(super) fn invoke(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn invoke(world: &mut BddWorld) {
     open_flyout(world);
     ops::click_ui(world, COMMAND);
 }
@@ -57,7 +57,7 @@ pub(super) fn invoke(world: &mut BddWorld) {
 ///
 /// # Example
 /// `cut_edges_tool::hide_solid(world)`
-pub(super) fn hide_solid(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn hide_solid(world: &mut BddWorld) {
     tree::set_open(world, ["Solid Bodies", "Solid1"], true);
     tree::choose_in_menu(world, "Solid1", "Visibility");
     model_checks::bodies_are_shown(world, false);

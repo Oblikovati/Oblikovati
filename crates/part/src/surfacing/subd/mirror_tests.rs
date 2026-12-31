@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The image of a cage and the seam between a cage and its image (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 
 const TOLERANCE: f64 = 0.001;
 

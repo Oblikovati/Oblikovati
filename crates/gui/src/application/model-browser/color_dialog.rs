@@ -109,6 +109,14 @@ impl ColorDialog {
         self.highlighted = (SwatchGroup::Basic, BLACK_BASIC_INDEX);
     }
 
+    /// Start over with the color in use now, thus the user sees and can keep it.
+    pub(crate) fn begin_with(&mut self, color: [u8; 3]) {
+        self.begin();
+        self.set_rgb(color);
+        let basic = BASIC_COLORS.iter().position(|it| *it == color);
+        self.highlighted = (SwatchGroup::Basic, basic.unwrap_or(BASIC_COLORS.len()));
+    }
+
     fn set_rgb(&mut self, rgb: [u8; 3]) {
         self.color = rgb;
         self.hsl = hsl_of_rgb(rgb);

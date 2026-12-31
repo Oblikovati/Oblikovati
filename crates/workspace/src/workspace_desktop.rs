@@ -6,6 +6,7 @@
 #[path = "workspace_desktop_helpers.rs"]
 mod helpers;
 
+use crate::sketch_pictures::SketchPictureStore;
 use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
     types::{CameraState, WorkspaceError},
@@ -188,6 +189,9 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn active_display_snapshot(
         &mut self,
     ) -> Result<Option<WorkspaceDisplaySnapshot>, WorkspaceError> {
+        if let Some(document) = self.active_document_id() {
+            self.read_linked_pictures(document)?;
+        }
         self.state.active_display_snapshot()
     }
 
@@ -206,6 +210,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let (camera, display_mode, _) = self.window_view(id)?;
         let (document, _) = self.state.window_place(id)?;
         let kind = self.state.require_document(document)?.kind();
+        self.read_linked_pictures(document)?;
         let payload = self.state.display_data_for_kind(document, kind)?;
         let mut shown = self.state.display_snapshot_with(document, payload)?;
         if self.active_document_id() != Some(document) {
@@ -408,6 +413,17 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
+        let mut pictures = std::mem::take(&mut self.aux.sketch_pictures);
+        let shown = self.part_display_with(id, &mut pictures);
+        self.aux.sketch_pictures = pictures;
+        shown
+    }
+
+    fn part_display_with(
+        &mut self,
+        id: DocumentId,
+        pictures: &mut SketchPictureStore,
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
         let part = self.require_part(id)?.document();
         let prefs = self.preferences();
@@ -415,7 +431,8 @@ impl WorkspaceState {
         let faces = helpers::collect_part_face_meshes_with_assets(part, &evaluated, assets)?;
         let file_name = display_file_name(self.require_document(id)?);
         let shown = with_shown_sketch(part, self.hidden_open_sketch(id))?;
-        let sketches = evaluated.sketch_overlay_sampler(&shown, &file_name);
+        let strokes = evaluated.sketch_overlay_sampler(&shown, &file_name);
+        let sketches = pictures.with_sketch_images((&evaluated, &shown), strokes);
         let browser = collect_part_browser_items(part, &evaluated);
         Ok((faces, Some(sketches), browser))
     }

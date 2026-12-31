@@ -37,6 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Tell the host that the edit ended. A document that closed has no sketch to leave.
     pub(super) fn leave_edited_sketch(&mut self) -> Result<(), String> {
         self.finish_sketch_block();
+        self.frame.images = Default::default();
         let Some(edited) = self.frame.edited_sketch.take() else {
             return Ok(());
         };
