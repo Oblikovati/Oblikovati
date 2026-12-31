@@ -124,7 +124,10 @@ fn given_two_named_objects(world: &mut BddWorld, first: String, second: String) 
 
 #[when(regex = r"^I click (Build|Go)$")]
 fn when_click_action_button(world: &mut BddWorld, label: String) {
-    click_ui_widget(world, &label);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_shown = nodes.iter().any(|node| node.name == label);
+    // A property panel accepts its values with OK; it has no Build button.
+    click_ui_widget(world, if is_shown { &label } else { "OK" });
 }
 
 #[when(regex = r"^I (bridge|intersect) them$")]
