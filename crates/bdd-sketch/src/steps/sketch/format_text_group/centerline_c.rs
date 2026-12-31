@@ -33,15 +33,13 @@ fn edge_remains_selected_centerline(world: &mut BddWorld) {
 #[then("the marking menu shows Centerline checked")]
 #[then("its marking menu shows Centerline checked")]
 fn marking_menu_shows_centerline_checked(world: &mut BddWorld) {
-    expect::menu_open(world, true);
+    curve_format::row_is_checked(world, CENTERLINE);
 }
 
 #[given("the user selects the top edge and chooses Centerline")]
 #[given("the user selects its top edge and chooses Centerline")]
 fn select_top_edge_and_choose_centerline(world: &mut BddWorld) {
-    pick::click(world, Target::Edge(Side::Top));
-    expect::selected(world, 1);
-    ops::set_format_mode(world, None, Some(true), None);
+    curve_format::convert_top_edge(world, CENTERLINE);
 }
 
 #[given("the centerline body and constraint glyph are independently pickable")]
@@ -69,14 +67,12 @@ fn geometric_constraint_glyphs_disappear(world: &mut BddWorld) {
 
 #[then("the top edge remains visible with its centerline pattern")]
 fn top_edge_remains_visible_centerline(world: &mut BddWorld) {
-    curve_format::line_is_broken(world, 0, true);
+    curve_format::top_line_is_broken(world);
 }
 
 #[given("the user converts its top edge to Centerline and hides geometric constraint glyphs")]
 fn convert_top_to_centerline_and_hide_glyphs(world: &mut BddWorld) {
-    pick::click(world, Target::Edge(Side::Top));
-    expect::selected(world, 1);
-    ops::set_format_mode(world, None, Some(true), None);
+    curve_format::convert_top_edge(world, CENTERLINE);
     ops::tap_key(world, "F9");
 }
 

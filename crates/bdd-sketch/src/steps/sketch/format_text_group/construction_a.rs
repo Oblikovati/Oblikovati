@@ -82,7 +82,7 @@ fn ellipse_remains_in_place(world: &mut BddWorld) {
 fn ellipse_selected_and_construction_enabled(world: &mut BddWorld) {
     ellipse_pick::click_curve(world);
     expect::selected(world, 1);
-    curve_format::convert_selected(world);
+    curve_format::convert_selected(world, CONSTRUCTION);
 }
 
 #[when("the user right-clicks the Horizontal constraint glyph")]

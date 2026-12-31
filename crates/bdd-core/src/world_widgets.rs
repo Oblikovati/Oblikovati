@@ -9,8 +9,6 @@ use crate::{
     world::BddWorld,
 };
 
-/// The application draws at least one frame in this time.
-const FRAME_TIME: std::time::Duration = std::time::Duration::from_millis(40);
 /// Time that the application has to show a widget after the previous step.
 const FIND_TIME: std::time::Duration = std::time::Duration::from_millis(1500);
 
@@ -179,7 +177,7 @@ impl BddWorld {
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(450);
         let mut last = first;
         while std::time::Instant::now() < deadline {
-            std::thread::sleep(FRAME_TIME);
+            // Each reading asks the window first, thus there is a new frame between two of them.
             let Ok(next) = self.find_widget(query) else {
                 return last;
             };

@@ -27,6 +27,8 @@ pub mod input_actions;
 pub mod input_platform;
 pub mod input_platform_scripts;
 #[cfg(target_os = "linux")]
+mod input_release;
+#[cfg(target_os = "linux")]
 pub mod input_wayland;
 #[cfg(target_os = "linux")]
 pub mod input_windows;
