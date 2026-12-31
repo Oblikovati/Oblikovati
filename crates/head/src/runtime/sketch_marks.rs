@@ -132,7 +132,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// the geometry itself stays selected.
     fn select_clicked_mark(&mut self, mark: GuiSketchMark, position: [i32; 2], extend: bool) {
         let keeps = !mark.dimension && !extend;
-        let beside = keeps.then(|| self.geometry_to_keep()).unwrap_or_default();
+        let beside = if keeps {
+            self.geometry_to_keep()
+        } else {
+            Vec::new()
+        };
         if !self
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
