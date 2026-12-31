@@ -137,7 +137,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 distance: Some(2.0),
                 percent: None,
                 mode: ExtendMode::Linear,
-                merge: false,
+                merge: true,
             },
             23.9,
             24.1,

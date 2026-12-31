@@ -20,8 +20,8 @@ use oblikovati_api::{
 };
 pub(crate) use oblikovati_bdd_core::steps::sketch::shared::{
     active_sketch_index, click_ui, edit_and_sync, ensure_active_sketch, invoke_command,
-    invoke_tool, open_ribbon_tool, resolve_or_create_sketch, restart_command, sync_sketch_metrics,
-    tap_key, tap_key_step,
+    invoke_tool, open_ribbon_tool, resolve_or_create_sketch, restart_command, tap_key,
+    tap_key_step,
 };
 
 pub(super) use super::shared_keys::{

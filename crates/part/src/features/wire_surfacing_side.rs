@@ -128,15 +128,30 @@ fn side_of_edge(
     let part = eval.evaluate(doc)?;
     let (owner, solid, edge_index) = find_edge_owner(&part, key, label)?;
     let points = edge_points(solid, &part, key, label)?;
-    let surface = resolve_canonical_surface(doc, eval, owner.0, "", "", label)?;
-    let side = natural_side(&surface.patch, points).ok_or_else(|| {
-        wire_err(
-            format!("{label} {key:?}"),
-            "an edge on a side of an untrimmed surface",
-        )
-    })?;
+    let faces = solid.incident_face_keys_for_edge(part.scope(), part.document_guid(), key);
+    let faces = faces.map_err(|cause| wire_err(format!("{label} {key:?}"), cause))?;
     let edge = edge_reference(doc, owner, edge_index, key)?;
+    let found = surface_at_side(doc, eval, &faces, (points, label))?;
+    let expected = "an edge on a side of an untrimmed surface";
+    let (surface, side) = found.ok_or_else(|| wire_err(format!("{label} {key:?}"), expected))?;
     Ok((surface, side, Some(edge)))
+}
+
+/// The first of the `faces` at an edge that has the edge as a side. The body can have other
+/// surfaces, thus only these faces tell the surface (#4405).
+fn surface_at_side(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    faces: &[String],
+    (edge, label): ([[f64; 3]; 3], &str),
+) -> Result<Option<(ResolvedSurfaceInput, SurfaceBoundaryEdge)>, DomainError> {
+    for face in faces {
+        let surface = resolve_canonical_surface(doc, eval, 0, face, "", label)?;
+        if let Some(side) = natural_side(&surface.patch, edge) {
+            return Ok(Some((surface, side)));
+        }
+    }
+    Ok(None)
 }
 
 /// The edge of a named side, so that a panel can show it; a trimmed surface can have none.

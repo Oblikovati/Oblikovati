@@ -95,12 +95,13 @@ pub(crate) fn resolve_surface_body_ref_before(
     r: &SurfacingGeometryRef,
     before_feature: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let t = unpack_surface_body_ref(r)?;
+    let mut t = unpack_surface_body_ref(r)?;
     let slice = feature_prefix_slice(snapshot, before_feature);
     let idx = find_feature_index(slice, t.name, t.feature_id)
         .ok_or_else(|| format!("referenced surface feature {:?} not found", t.name))?;
     let init = &slice[idx];
-    if let Some(end) = follow_surfacing_chain(slice, idx, OutputRole::of_reference(r)) {
+    if let Some(end) = follow_surfacing_chain(slice, idx, r) {
+        (t.face_index, t.reference_key) = end.face(t.face_index, t.reference_key);
         return resolve_surfacing_chain_face(snapshot, &end, init.id(), &t);
     }
     let id = Some(init.id());
@@ -132,16 +133,14 @@ fn resolve_surfacing_chain_face(
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     let (owners, name) = ((end.record.id(), root), end.record.name());
     let resolved = surface_inputs(snapshot, end)?;
-    let eval_opts = resolved.eval_options();
-    if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
+    if resolved.trims.is_none()
+        && let Ok(patch) = resolved.build_patch()
+    {
         let tag = end.role.map(OutputRole::tag);
         validate_single_patch_ref_key((name, tag), target.reference_key, owners)?;
         return Ok((with_unit_domain(patch, end.definition)?, None));
     }
-    let body = resolved
-        .operation
-        .build_body_model_with_options(&eval_opts)?;
-    extract_body_face_patch(name, body, target, owners)
+    extract_body_face_patch(name, resolved.build_body()?, target, owners)
 }
 
 fn surface_inputs(
@@ -172,6 +171,7 @@ fn side_surface(
         boundary_options: None,
         sides: Vec::new(),
         role: Some(role),
+        trims: None,
     })
 }
 
@@ -454,7 +454,7 @@ fn resolve_curve3d_feature(
 ) -> Option<Result<NurbsCurve3D, String>> {
     let slice = feature_prefix_slice(snapshot, before_feature);
     let start = find_feature_index(slice, edge.body_feature_name()?, edge.bound_feature_id())?;
-    let end = follow_surfacing_chain(slice, start, OutputRole::of_reference(edge))?;
+    let end = follow_surfacing_chain(slice, start, edge)?;
     match body_operation(snapshot, &end) {
         Ok(super::SurfacingOperation::Curve3D { curve, .. }) => Some(Ok(curve)),
         Ok(_) => None,

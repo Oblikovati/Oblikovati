@@ -88,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_sketch_projection_command(command_id)?
             || self.try_sketch_spline_command(command_id)?
             || self.try_sketch_image_command(command_id)?
+            || self.try_sketch_import_command(command_id)?
             || self.try_curve_format_command(command_id)?
             || self.try_path_text_command(command_id)?)
     }

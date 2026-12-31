@@ -114,6 +114,21 @@ pub(crate) fn assert_red_edge(world: &mut BddWorld, at: Point3, red: bool) {
     });
 }
 
+/// The view shows each part of the face around `at` in red, as the camera looks now, or no part of it
+/// when not `red`.
+///
+/// # Example
+/// `assert_red_face(world, [2.5, 2.5, 0.0], true);`
+pub(crate) fn assert_red_face(world: &mut BddWorld, at: Point3, red: bool) {
+    eventually("the color of a face", || {
+        let area = area_at(world, at);
+        let colours = pictures_at(world, &[area], usize::from(EDGE_SAMPLES)).remove(0);
+        let is_right = colours.iter().all(|it| is_red(*it) == red);
+        let message = || format!("face at {at:?} cm: expected red = {red}, got {colours:?}");
+        is_right.then_some(()).ok_or_else(message)
+    });
+}
+
 /// A much stronger red than green and blue, thus no shade of the gray model or of its selection.
 fn is_red([red, green, blue]: [u8; 3]) -> bool {
     let other = i32::from(green.max(blue));

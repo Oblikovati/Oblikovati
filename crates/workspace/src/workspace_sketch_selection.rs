@@ -371,7 +371,12 @@ impl<F: DocumentFiles> Workspace<F> {
         let document = self.state.active_document_id();
         let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
-        session.map_or_else(Default::default, |session| session.format_modes().clone())
+        let modes = session.map(|session| session.format_modes().clone());
+        let sketches = document.and_then(|document| self.state.sketches_of(document));
+        SketchFormatModes {
+            suppress_format_overrides: sketches.is_some_and(|sketches| !sketches.show_format()),
+            ..modes.unwrap_or_default()
+        }
     }
 
     /// The geometry that the line tool may infer relations from in one sketch.

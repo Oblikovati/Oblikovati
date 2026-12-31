@@ -137,6 +137,7 @@ fn tool_menu(action: &Action, state: &GuiCommandState) -> Option<bool> {
             | Action::SketchPattern(_)
             | Action::Offset(_)
             | Action::SketchImage(_)
+            | Action::SketchImport(_)
             | Action::CurveFormat(_)
             | Action::PathText(_)
     );

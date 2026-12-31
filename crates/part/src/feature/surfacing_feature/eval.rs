@@ -22,7 +22,7 @@ use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
-    TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
+    ExtendMode, TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
     trim_body_with_uv_loop, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface_stages,
 };
@@ -179,13 +179,14 @@ impl SurfacingOperation {
         match self {
             Self::TrimSurface { .. }
             | Self::UntrimSurface { .. }
-            | Self::ExtendSurface { .. }
             | Self::AlignSurface { .. }
             | Self::RebuildSurface { .. }
             | Self::FairSurface { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
             | Self::CvSculpt { .. } => true,
+            // Without a merge the extension is a surface of its own, and its source stays.
+            Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
             Self::MeshSurface { kind, .. } => is_in_place_mesh(*kind),
             _ => false,

@@ -63,6 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.curvature_settings = self.frame.curvature_settings;
         self.apply_sketch_windows(commands);
         commands.sketch_image_window = self.sketch_image_window();
+        commands.sketch_import_window = self.sketch_import_window();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
     }

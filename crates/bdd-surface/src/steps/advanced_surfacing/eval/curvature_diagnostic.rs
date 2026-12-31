@@ -2,12 +2,14 @@
 //! Curvature and diagnostic shading steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_bodies_finite, assert_camera_pose_valid, assert_surface_health_and_bodies,
-    assert_viewport_display_mode,
+    assert_bodies_finite, assert_camera_pose_valid, assert_viewport_display_mode,
 };
+use crate::steps::advanced_surfacing::audit::drawn_panels::look_down_at;
+use crate::steps::advanced_surfacing::drawn_marks::assert_red_face;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     ensure_part_doc, ensure_surface_patch, set_diagnostic_shading, set_normal_debug, tap_named_key,
 };
+use crate::steps::advanced_surfacing::surfaces_ext::orientation::add_facing;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -84,9 +86,11 @@ fn then_legend_maps_colours_to_curvature_values(world: &mut BddWorld) {
     assert_camera_pose_valid(world);
 }
 
+/// The second surface is not flipped. It shows that the colour comes from the orientation.
 #[given("a surface with flipped normals")]
 fn given_surface_with_flipped_normals(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_facing(world, "FlippedSrf", 0.0, false);
+    add_facing(world, "FrontSrf", 6.0, true);
 }
 
 #[when("I shade by Orientation")]
@@ -96,6 +100,7 @@ fn when_shade_by_orientation(world: &mut BddWorld) {
 
 #[then("its visible side is red")]
 fn then_visible_side_is_red(world: &mut BddWorld) {
-    assert_surface_health_and_bodies(world, 1);
-    assert_viewport_display_mode(world, None);
+    look_down_at(world, [5.5, 2.5, 0.0]);
+    assert_red_face(world, [2.5, 2.5, 0.0], true);
+    assert_red_face(world, [8.5, 2.5, 0.0], false);
 }

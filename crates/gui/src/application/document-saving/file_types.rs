@@ -106,6 +106,15 @@ const SKETCH_IMAGE_FILES: [(&str, FileFilter<'static>); 8] = [
     ),
     (ALL_FILES, FileFilter::Everything),
 ];
+const SKETCH_DRAWING_FILES: [(&str, FileFilter<'static>); 4] = [
+    (
+        "AutoCAD Drawings (*.dwg;*.dxf)",
+        FileFilter::Extensions(&["dwg", "dxf"]),
+    ),
+    ("DWG Files (*.dwg)", FileFilter::Extension("dwg")),
+    ("DXF Files (*.dxf)", FileFilter::Extension("dxf")),
+    (ALL_FILES, FileFilter::Everything),
+];
 /// The rows a dialog's file type list offers, each with what it keeps.
 pub(crate) struct FileTypeList {
     pub(super) rows: Vec<(&'static str, FileFilter<'static>)>,
@@ -130,6 +139,23 @@ impl FileTypeList {
     pub(crate) fn sketch_images() -> Self {
         Self {
             rows: SKETCH_IMAGE_FILES.to_vec(),
+            declared: Vec::new(),
+        }
+    }
+    /// The spreadsheets that Import Points reads; example: `FileTypeList::workbooks()`.
+    pub(crate) fn workbooks() -> Self {
+        Self {
+            rows: vec![
+                ("Excel Files (*.xlsx)", FileFilter::Extension("xlsx")),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+            declared: Vec::new(),
+        }
+    }
+    /// The drawings that a sketch can import; example: `FileTypeList::drawings()`.
+    pub(crate) fn drawings() -> Self {
+        Self {
+            rows: SKETCH_DRAWING_FILES.to_vec(),
             declared: Vec::new(),
         }
     }

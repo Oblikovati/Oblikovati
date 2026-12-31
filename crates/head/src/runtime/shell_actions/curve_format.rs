@@ -198,7 +198,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.toggle_format_mode("Hidden", |modes| &mut modes.suppress_format_overrides)?;
         }
         self.status_message = format!("Show Format is {}", if on { "on" } else { "off" });
-        // The format of the view is not a part of the document, thus it has the same generation.
+        // This request makes no undo step, thus the document has the same generation.
         self.show_accepted_scene()
     }
 

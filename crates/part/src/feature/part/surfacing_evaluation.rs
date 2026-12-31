@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate first-class `Surfacing` features during ordered part replay (M49 Step 2, #4251, #4261).
 use super::{
-    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot, body_outputs::BodyOutput,
+    PartFeatureEvaluation, PartFeatureFailure,
+    body_lineage::BodySlot,
+    body_outputs::{BodyOutput, ReplacedPart},
 };
 use crate::{
     feature::{
         FeatureId,
+        part::PartFeatureDefinition,
         surfacing_feature::{
             LiveInputs, OutputRole, ResolvedSurfacingFeature, SurfacingFeatureDefinition,
-            SurfacingGeometryRef, edge_identity, edge_nurbs,
+            SurfacingGeometryRef, SurfacingOperation, current_body, edge_identity, edge_nurbs,
         },
     },
     history::{DocumentEditHistory, DocumentSnapshot},
@@ -70,15 +73,13 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         if definition.attach().is_some() {
             return self.evaluate_joined_body(backend, edit, resolved);
         }
-        let target = self.resolve_in_place_surfacing_target(backend, edit);
+        let target = self.resolve_in_place_surfacing_target(backend, edit)?;
         let made = backend.evaluate_surfacing_feature(feature, resolved);
         if made.is_err() && target.is_none() {
             self.keep_accepted_shape(backend, feature, definition)?;
         }
-        match target {
-            Some(slot) => self.commit_replaced_body(slot, feature, made?),
-            None => self.register_single_body(feature, made?),
-        }
+        let made = BodyOutput::new(0, target, made?);
+        self.commit_surface_outputs(backend, feature, vec![made])
     }
 
     /// One body takes the place of two. A source that is not there is a failure, because the other
@@ -90,17 +91,17 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         resolved: ResolvedSurfacingFeature,
     ) -> Result<(), SurfacingFailure> {
         let (_, feature, definition) = edit;
-        let slot = |(_, source)| {
-            self.replaced_slot(backend, edit, source).ok_or_else(|| {
+        let part = |(_, source)| {
+            self.replaced_part(backend, edit, source)?.ok_or_else(|| {
                 PartFeatureFailure::BodyReference(format!(
                     "attach replaces {source:?}: expected one live body of a surface tool"
                 ))
             })
         };
-        let slots = definition.replacements().map(slot);
-        let slots = slots.collect::<Result<Vec<_>, SurfacingFailure>>()?;
+        let parts = definition.replacements().map(part);
+        let parts = parts.collect::<Result<Vec<_>, SurfacingFailure>>()?;
         let body = backend.evaluate_surfacing_feature(feature, resolved)?;
-        self.commit_outputs(feature, vec![BodyOutput::new(0, slots, body)])
+        self.commit_surface_outputs(backend, feature, vec![BodyOutput::new(0, parts, body)])
     }
 
     /// Make all bodies of the feature before the part changes: when one of them fails, the sources
@@ -111,7 +112,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         edit: SurfacingEdit<'_>,
         mut resolved: ResolvedSurfacingFeature,
     ) -> Result<(), SurfacingFailure> {
-        let first = self.resolve_in_place_surfacing_target(backend, edit);
+        let first = self.resolve_in_place_surfacing_target(backend, edit)?;
         let mut inputs = Vec::new();
         for (role, input) in resolved.take_sides() {
             let target = self.side_target(backend, edit, role)?;
@@ -123,7 +124,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             Ok(BodyOutput::new(output, replaces, body))
         };
         let outputs: Result<_, SurfacingFailure> = inputs.into_iter().map(make).collect();
-        self.commit_outputs(edit.1, outputs?)
+        self.commit_surface_outputs(backend, edit.1, outputs?)
     }
 
     /// The body whose place an additional output takes. When the feature keeps its source, the
@@ -133,13 +134,13 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         backend: &PartKernelEvaluator<'_>,
         edit: SurfacingEdit<'_>,
         role: OutputRole,
-    ) -> Result<Option<BodySlot>, SurfacingFailure> {
+    ) -> Result<Option<ReplacedPart>, SurfacingFailure> {
         let source = edit.2.replaced_by(role);
         if source.is_none() && edit.2.detach().is_some() {
             return Ok(None);
         }
-        let slot = source.and_then(|source| self.replaced_slot(backend, edit, source));
-        slot.map(Some).ok_or_else(|| {
+        let part = source.map(|source| self.replaced_part(backend, edit, source));
+        part.transpose()?.flatten().map(Some).ok_or_else(|| {
             PartFeatureFailure::BodyReference(format!(
                 "{role:?} replaces {source:?}: expected one live body of a surface tool"
             ))
@@ -206,11 +207,36 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         &self,
         backend: &PartKernelEvaluator<'_>,
         edit: SurfacingEdit<'_>,
-    ) -> Option<BodySlot> {
-        self.replaced_slot(backend, edit, edit.2.replaced_source()?)
+    ) -> Result<Option<ReplacedPart>, SurfacingFailure> {
+        let source = edit.2.replaced_source();
+        let part = source.map(|source| self.replaced_part(backend, edit, source));
+        Ok(part.transpose()?.flatten())
     }
 
-    /// The live body of `source`. When its feature has several bodies, the key selects one.
+    /// The live body of `source`, and the faces of its surface when the body has other surfaces.
+    /// A surface that is not in that body is a failure, because the edit would then add a second
+    /// surface or remove a different one.
+    fn replaced_part(
+        &self,
+        backend: &PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        source: &SurfacingGeometryRef,
+    ) -> Result<Option<ReplacedPart>, SurfacingFailure> {
+        let Some(slot) = self.replaced_slot(backend, edit, source) else {
+            return Ok(None);
+        };
+        let made_by = edit.0.work_geometry.get(slot.feature);
+        if made_by.is_ok_and(|made_by| is_one_form(made_by.definition())) {
+            return Ok(Some(slot.into()));
+        }
+        let place = (backend.history, backend.document);
+        let faces = source.surface_faces(&self.bodies[&slot], place, slot.feature);
+        let faces = faces.map_err(PartFeatureFailure::BodyReference)?;
+        Ok(Some(ReplacedPart { slot, faces }))
+    }
+
+    /// The live body of `source` after the edits before this one. When its feature has several
+    /// bodies, the key selects one, or else the output that the edits lead to.
     fn replaced_slot(
         &self,
         backend: &PartKernelEvaluator<'_>,
@@ -222,14 +248,41 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         if !definition.can_replace(target.definition()) {
             return None;
         }
-        let slots = self.body_lineage.candidates(target_id);
+        let current = current_body(snapshot, source, target_id, feature);
+        self.live_slot((backend.history, backend.document), source, current)
+    }
+
+    /// The body of `source` among the live bodies that the output `role` of `feature` became.
+    fn live_slot(
+        &self,
+        place: (&DocumentEditHistory, DocumentGuid),
+        source: &SurfacingGeometryRef,
+        (feature, role): (FeatureId, Option<OutputRole>),
+    ) -> Option<BodySlot> {
+        let slots = self.body_lineage.candidates(feature);
         let mut live = slots.filter(|slot| self.bodies.contains_key(slot));
         if OutputRole::of_reference(source).is_none() && live.clone().count() == 1 {
             return live.next();
         }
-        let place = (backend.history, backend.document);
-        live.find(|slot| source.names_body(&self.bodies[slot], place))
+        let named = live
+            .clone()
+            .find(|slot| source.names_body(&self.bodies[slot], place));
+        let output = role.map_or(0, OutputRole::output);
+        named.or_else(|| live.find(|slot| *slot == BodySlot { feature, output }))
     }
+}
+
+/// A subdivision form, a mesh, or a curve: an edit always changes the complete body.
+fn is_one_form(definition: &PartFeatureDefinition) -> bool {
+    let PartFeatureDefinition::Surfacing(made) = definition else {
+        return matches!(definition, PartFeatureDefinition::Freeform(_));
+    };
+    matches!(
+        made.operation(),
+        SurfacingOperation::SubdSurface { .. }
+            | SurfacingOperation::MeshSurface { .. }
+            | SurfacingOperation::Curve3D { .. }
+    )
 }
 
 fn source_feature_id(

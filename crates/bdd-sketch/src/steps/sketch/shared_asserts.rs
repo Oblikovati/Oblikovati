@@ -164,11 +164,3 @@ pub(super) fn assert_widget_checked(world: &BddWorld, label: &str, checked: bool
         .unwrap_or_else(|| panic!("expected widget {label:?} to be present"));
     assert_eq!(node.checked, checked, "widget {label:?} checked state");
 }
-
-/// Assert the AccessKit widget `label` exists with the given enabled state.
-pub(super) fn assert_widget_enabled(world: &BddWorld, label: &str, enabled: bool) {
-    let nodes = world.query_widgets().expect("query_widgets");
-    let node = find_widget_by_name(&nodes, label)
-        .unwrap_or_else(|| panic!("expected widget {label:?} to be present"));
-    assert_eq!(node.enabled, enabled, "widget {label:?} enabled state");
-}

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
-use super::ops;
+use super::{ops, placed_block, points_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::trace;
+use crate::steps::shell::live_controls::click;
+use crate::steps::sketch::{trace, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -17,28 +17,28 @@ fn markers_disappear_and_return(world: &mut BddWorld) {
     "a Coordinates worksheet contains numeric rows (0, 0), (10, 0) and (10, 5) without headers"
 )]
 fn coordinates_worksheet_verified(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::workbook_is_ready(world);
 }
 
 #[given("the recorded sketch status is 237 dimensions needed")]
 fn recorded_status_237(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::dimensions_needed(world, 237);
 }
 
 #[when("the user select the workbook using a Windows path and accept Create points")]
 fn select_workbook_windows_path_and_accept(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::import(world, points_tool::POINTS);
 }
 
 #[then("Open closes and the sketch returns to Ready without an error dialog")]
 fn open_closes_ready_no_error(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
-    expect::status(world, &["Ready"]);
+    points_tool::closed_without_message(world);
 }
 
 #[then("three blue point markers appear in the recorded L arrangement")]
 fn three_blue_point_markers_appear(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    points_tool::came_in(world, points_tool::POINTS);
+    placed_block::places_show(world, &points_tool::PLACES, view_colors::PURPLE);
 }
 
 #[then("the sketch status displays 243 dimensions needed")]
@@ -67,18 +67,19 @@ fn markers_and_243_return(world: &mut BddWorld) {
     "the user stages a writable copy of the workbook at a Windows temporary path and opens Points with that path entered using a forward slash"
 )]
 fn stage_windows_temp_and_open_with_slash(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Copy");
+    points_tool::open_chooser(world);
+    points_tool::choose_workbook(world);
 }
 
 #[given("the recorded Open dialog contains the typed temporary workbook path with a forward slash")]
 fn open_dialog_contains_slash_path(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::name_has_slash(world);
 }
 
 #[when("the user click Open")]
 #[when("the user click Open again")]
 fn user_clicks_open(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    click(world, "button", "Open");
 }
 
 #[then("a warning states that the filename is not valid")]
@@ -89,22 +90,28 @@ fn warning_states_filename_not_valid(world: &mut BddWorld) {
 
 #[when("the user dismiss the warning and replace the slash with a Windows backslash")]
 fn dismiss_warning_and_replace_slash(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    click(world, "button", "OK");
+    points_tool::replace_slashes(world);
 }
 
 #[then("the retained workbook import proceeds in the recorded fixture")]
 fn retained_import_proceeds(world: &mut BddWorld) {
-    trace::has_new(world, "point", 3);
+    points_tool::came_in(world, points_tool::POINTS);
 }
 
 #[given(
     "the user opens Points, sets File Open Options to Create points, accepts the option and cancels the file chooser"
 )]
 fn set_create_points_accept_and_cancel_chooser(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::open_chooser(world);
+    points_tool::open_options(world);
+    points_tool::choose_form(world, points_tool::POINTS);
+    points_tool::leave_options(world, "OK");
+    points_tool::cancel_file(world);
 }
 
 #[given("the recorded sketch remains active after intervening feature captures")]
 fn sketch_remains_active(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }

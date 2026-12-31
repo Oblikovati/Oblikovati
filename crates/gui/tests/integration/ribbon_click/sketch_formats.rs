@@ -56,11 +56,13 @@ fn precise_input_opens_its_window_from_the_additional_commands_of_create() {
 #[test]
 fn the_arrow_of_the_format_panel_shows_the_other_commands() {
     for (caption, command) in [
+        ("Show Format", "Sketch.ShowFormat"),
         ("Geometry Format", "Sketch.Format"),
         ("Region Properties", "Sketch.RegionProperties"),
         ("Sketch Doctor", "Sketch.Doctor"),
     ] {
         let (mut engine, mut request) = format_ribbon_fixture(1.);
+        request.commands.active_sketch = Some(oblikovati_foundation::DocumentSketchId(0));
         open_collapsed_panel(&mut engine, &mut request, "Format");
         let command = GuiShellAction::Command(command);
         expect_caption(&mut engine, &mut request, caption, false, command);
