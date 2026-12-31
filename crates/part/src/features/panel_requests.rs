@@ -5,7 +5,12 @@ use super::{
     spec::InitialPanelValues, spec_for, ucs::own_items, wire, wire_helpers::wire_err,
     wire_index::WorkList,
 };
-use crate::{document::PartDocument, eval::PartEvaluationService, feature::FeatureId};
+use crate::{
+    document::PartDocument,
+    document_sketch::{PlacedSketch, SketchPlacement},
+    eval::PartEvaluationService,
+    feature::FeatureId,
+};
 use oblikovati_api::wire::METHOD_FEATURES_ADD;
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
@@ -32,7 +37,10 @@ impl PartFeatureSlice {
         values: &InitialPanelValues,
     ) -> Result<String, DomainError> {
         let values = own_items(doc, values)?;
-        self.make_from_panel(doc, eval, &values, SizeLinks::Make)
+        let known = doc.features().features().len();
+        let reply = self.make_from_panel(doc, eval, &values, SizeLinks::Make)?;
+        hide_used_face_sketches(doc, known)?;
+        Ok(reply)
     }
 
     /// The reason why the values of this panel describe no feature, for example two curves that are
@@ -85,6 +93,29 @@ impl PartFeatureSlice {
         name_new_body(doc, eval, (&reply, spec.meta.command_id), values)?;
         Ok(reply)
     }
+}
+
+/// Hide the sketches on a face that the features after the first `known` ones use. Such a sketch
+/// stayed over the new body and took the clicks on its faces (#4432). Undo shows it again, and the
+/// user can show it in the browser.
+fn hide_used_face_sketches(doc: &mut PartDocument, known: usize) -> Result<(), DomainError> {
+    let made = doc.features().features().iter().skip(known);
+    let made: Vec<FeatureId> = made.map(|feature| feature.id()).collect();
+    let is_used = |sketch: &PlacedSketch| {
+        let mut users = doc.features().sketch_consumers(sketch.id());
+        users.any(|user| made.contains(&user.id()))
+    };
+    let on_face = |sketch: &&PlacedSketch| matches!(sketch.placement(), SketchPlacement::Face(_));
+    let shown = doc.sketches().sketches().iter().filter(|it| it.visible());
+    let used = shown.filter(on_face).filter(|it| is_used(it));
+    let used: Vec<_> = used.map(PlacedSketch::id).collect();
+    if used.is_empty() {
+        return Ok(());
+    }
+    doc.edit_sketches(|sketches, _, _| {
+        let mut hidden = used.iter().map(|id| sketches.set_visible(*id, false));
+        hidden.try_for_each(|it| it.map_err(|cause| wire_err("hide a used sketch", cause)))
+    })
 }
 
 fn name_new_body(

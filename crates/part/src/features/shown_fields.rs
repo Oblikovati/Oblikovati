@@ -144,6 +144,7 @@ fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
     match field {
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
         "radius" | "chain" => mode != "Variable",
+        "sets" => mode == "Constant",
         "positions" | "smooth_transition" => mode == "Variable",
         "setback_vertex" | "setback_minimal" => mode == "Corner Setback",
         "setback_edge_1" | "setback_edge_2" | "setback_edge_3" => {

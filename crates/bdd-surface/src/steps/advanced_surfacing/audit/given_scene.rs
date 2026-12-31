@@ -234,7 +234,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     an accepted round on a cube corner with Equal Radius Corner Three surfaces, Mitred Corner Sharp and Fadeout Tangent|\
-    an accepted round on three cube edges with radii 3, 5 and 8 mm|\
     an accepted round with Trim Type Automatic on two surfaces|\
     an accepted seam with Flip Seam Side on, Modify Range 0\\.2 to 0\\.8, Stitch Length 8 mm, Stitch Spacing 2 mm and Add Jitter on|\
     an accepted seam with Seam Depth 1 mm|\

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make the `features.add` request of the Fillet panel.
-use super::{ARC, CONIC, G2, SETBACK, VARIABLE};
+use super::{ARC, CONIC, G2, SETBACK, VARIABLE, edge_sets};
 use crate::features::{
     list_field::RowSpec,
     panel_input::{PanelInput, PanelRequest, VertexOrPoint},
@@ -51,9 +51,14 @@ const OPTIONAL_FIELDS: &[&str] = &[
 ];
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let edges = input.edges("edges")?;
     let kind = input.choice("type")?;
-    let mut args = base_fillet_args(input, &kind, &edges)?;
+    let mut args = match edge_sets::several(input, &kind)? {
+        Some(sets) => json!({
+            "edgeSets": sets,
+            "tangentPropagation": input.toggle("chain")?,
+        }),
+        None => one_set_args(input, &kind)?,
+    };
     if kind == SETBACK {
         add_setback_args(input, &mut args)?;
     }
@@ -63,14 +68,11 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     Ok(PanelRequest::feature(featureargs::KIND_FILLET, args))
 }
 
-fn base_fillet_args(
-    input: &mut PanelInput<'_>,
-    kind: &str,
-    edges: &[String],
-) -> Result<Value, DomainError> {
+fn one_set_args(input: &mut PanelInput<'_>, kind: &str) -> Result<Value, DomainError> {
+    let edges = input.edges("edges")?;
     Ok(match kind {
         VARIABLE => json!({
-            "edgeSets": [radius_along(input, edges)?],
+            "edgeSets": [radius_along(input, &edges)?],
             "smoothRadiusTransition": input.toggle("smooth_transition")?,
         }),
         _ => json!({

@@ -161,6 +161,7 @@ impl WorkGeometryEvaluation {
     ) -> Result<(), WorkPlaneError> {
         if let Some(sketches) = sketches
             && let Ok(feature) = sequence.get(id)
+            && !feature.plane_display_settings().holds_frame()
             && let Some(plane) = try_eval_normal_to_curve(feature, sketches)?
         {
             return self.insert_evaluated_plane(id, feature, plane);
@@ -200,7 +201,7 @@ impl WorkGeometryEvaluation {
             resolve_topology,
         };
         let datum =
-            WorkGeometryResult::evaluate(feature.definition().clone(), parameters, &resolver)?;
+            WorkGeometryResult::evaluate(feature.placed_definition()?, parameters, &resolver)?;
         self.datums
             .insert(id, datum.with_plane_orientation(feature)?);
         Ok(())

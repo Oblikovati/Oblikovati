@@ -219,6 +219,11 @@ pub enum GuiBrowserChoice {
         feature: oblikovati_foundation::DatumFeatureId,
         automatic: bool,
     },
+    /// Keep a work plane in its place, or let it follow its sources again (#4432).
+    PlaneGrounded {
+        feature: oblikovati_foundation::DatumFeatureId,
+        grounded: bool,
+    },
     /// Let an origin plane follow the size of the model, or keep a constant size (#4432).
     OriginAutoResize {
         item: oblikovati_command_core::OriginItem,

@@ -12,10 +12,6 @@ use oblikovati_gui::{
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportScene};
 use oblikovati_workspace::DocumentFiles;
 
-/// Half the size of an origin item in an empty document, in centimeters.
-const ORIGIN_REACH: f64 = 6.0;
-/// An origin item goes past the model by this factor, so that its border stays visible.
-const REACH_PAST_MODEL: f64 = 1.1;
 /// Half the size of a plane choice, as a part of the model size in the same direction.
 const CHOICE_HALF: f64 = 0.625;
 /// A choice on a flat model is at least this part of the longest side, so that a click finds it.
@@ -49,6 +45,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             camera: self.current_camera,
             extent: self.frame.pick.extent.unwrap_or_default(),
             bounds: self.frame.scene_bounds,
+            fixed_reach: self.workspace.origin_item_reach(None),
+            automatic_reach: self.workspace.origin_item_reach(self.frame.scene_bounds),
         };
         commands.origin_planes = screen.planes();
         commands.origin_axes = screen.axes();
@@ -61,18 +59,14 @@ struct OriginScreen {
     camera: ViewportCamera,
     extent: [u32; 2],
     bounds: Option<Bounds>,
+    /// Half the size of an item with a constant size, and of an item that follows the model.
+    fixed_reach: f64,
+    automatic_reach: f64,
 }
 
 impl OriginScreen {
     fn pixel(&self, point: [f64; 3]) -> Option<[i32; 2]> {
         self.camera.model_pixel(point, self.extent).ok().flatten()
-    }
-
-    /// The reach that covers the model on each side of the origin.
-    fn automatic_reach(&self) -> f64 {
-        let coordinates = self.bounds.iter().flatten().flatten();
-        let farthest = coordinates.fold(0.0, |far: f64, value| far.max(value.abs()));
-        (farthest * REACH_PAST_MODEL).max(ORIGIN_REACH)
     }
 
     fn planes(&self) -> Vec<GuiOriginPlane> {
@@ -89,7 +83,7 @@ impl OriginScreen {
 
     fn plane(&self, kind: GuiOriginPlaneKind, frame: ViewportPlaneFrame) -> Option<GuiOriginPlane> {
         let square = |reach: f64| self.outline(frame, [[-reach; 2], [reach; 2]]);
-        let corners = square(ORIGIN_REACH)?;
+        let corners = square(self.fixed_reach)?;
         let around_model = self
             .bounds
             .and_then(|bounds| choice_rectangle(frame, bounds));
@@ -97,7 +91,7 @@ impl OriginScreen {
         Some(GuiOriginPlane {
             kind,
             corners,
-            automatic_corners: square(self.automatic_reach())?,
+            automatic_corners: square(self.automatic_reach)?,
             picker_corners: choice.unwrap_or(corners),
         })
     }
@@ -117,14 +111,13 @@ impl OriginScreen {
     }
 
     fn axes(&self) -> Vec<GuiOriginAxis> {
-        let reach = self.automatic_reach();
         let labels = ["X Axis", "Y Axis", "Z Axis"].into_iter().enumerate();
         labels
             .filter_map(|(axis, label)| {
                 Some(GuiOriginAxis {
                     label,
-                    ends: self.axis(axis, ORIGIN_REACH)?,
-                    automatic_ends: self.axis(axis, reach)?,
+                    ends: self.axis(axis, self.fixed_reach)?,
+                    automatic_ends: self.axis(axis, self.automatic_reach)?,
                 })
             })
             .collect()
