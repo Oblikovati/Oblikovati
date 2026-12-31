@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `points-import` (#4306).
 
-use super::ops;
+use super::{ops, points_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -24,57 +23,62 @@ fn open_points_import_fixture(
 
 #[given("`fixtures/cad/points-import/three-points.xlsx` is available as a local workbook")]
 fn three_points_workbook_available(world: &mut BddWorld) {
-    ops::stage_file(world, "fixtures/cad/points-import/three-points.xlsx");
+    points_tool::workbook(world);
 }
 
 #[given("an editable sketch and a two-column numeric spreadsheet without headers")]
 fn editable_sketch_and_spreadsheet(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::status(world, &["Ready"]);
+    points_tool::workbook_is_ready(world);
 }
 
 #[given("the spreadsheet rows are (0, 0), (10, 0) and (10, 5)")]
 fn spreadsheet_rows_verified(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::workbook_is_ready(world);
 }
 
 #[when("the user open Points, select the spreadsheet and accept Create points")]
 fn open_points_select_and_accept_create_points(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::import(world, points_tool::POINTS);
 }
 
 #[then("three point markers appear in an L-shaped arrangement")]
 fn three_point_markers_appear_in_l(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    points_tool::came_in(world, points_tool::POINTS);
 }
 
 #[given("the user opens Points, selects the workbook and opens File Open Options")]
 fn open_points_select_workbook_and_open_options(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::open_chooser(world);
+    points_tool::choose_workbook(world);
+    points_tool::open_options(world);
 }
 
 #[given("File Open Options initially has Create points selected")]
 fn options_initially_create_points(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::form_is(world, points_tool::POINTS);
 }
 
 #[when("the user select Create lines and then Create spline")]
 fn select_create_lines_then_spline(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::choose_form(world, points_tool::LINES);
+    points_tool::choose_form(world, points_tool::SPLINE);
 }
 
 #[then("only the chosen radio option is selected")]
 fn only_chosen_radio_selected(world: &mut BddWorld) {
-    assertions::assert_sketch_selected_min(world, 1);
+    points_tool::form_is(world, points_tool::SPLINE);
 }
 
 #[when("the user cancel Options and reopen it")]
 fn cancel_options_and_reopen(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::leave_options(world, "Cancel");
+    points_tool::open_options(world);
 }
 
 #[then("Create points is selected again")]
 fn create_points_selected_again(world: &mut BddWorld) {
-    expect::selected(world, 1);
+    points_tool::form_is(world, points_tool::POINTS);
 }
 
 #[then("no imported geometry has been created")]
@@ -84,25 +88,27 @@ fn no_imported_geometry_created(world: &mut BddWorld) {
 
 #[given("the recorded initial sketch")]
 fn recorded_initial_sketch(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::dimensions_needed(world, 237);
 }
 
 #[when("the user open Points and cancel file selection")]
 fn open_points_and_cancel_file_selection(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.ProjectGeometry");
+    points_tool::open_chooser(world);
+    points_tool::cancel_file(world);
 }
 
 #[then("the sketch returns to Ready without visible new imported points")]
 fn returns_ready_without_new_points(world: &mut BddWorld) {
-    expect::status(world, &["Ready"]);
+    points_tool::closed_without_message(world);
+    trace::is_unchanged(world);
 }
 
 #[given("the user imports the three-row workbook with Create points in this session")]
 fn import_three_row_create_points_in_session(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::import(world, points_tool::POINTS);
 }
 
 #[given("a committed point import")]
 fn committed_point_import(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    points_tool::came_in(world, points_tool::POINTS);
 }
