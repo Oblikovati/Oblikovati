@@ -4,7 +4,7 @@
 use super::{
     sketch::{active_part, active_part_id},
     sketch_extra::same_document_state,
-    sketch3d_face_curves::{CurvedFace, FaceCurveSolver},
+    sketch3d_face_curves::{FaceCurveSolver, ModelFace},
     sketch3d_refs::{NamedItem, named_items},
 };
 use crate::workspace_state::WorkspaceState;
@@ -20,7 +20,7 @@ type SolvedFaceCurves = (AddSketch3DSurfaceCurveArgs, usize, Vec<Vec<[f64; 3]>>)
 #[derive(Default)]
 struct BuiltHostContext {
     geometry: SpatialHostGeometry,
-    curved_faces: Vec<CurvedFace>,
+    faces: Vec<ModelFace>,
     evaluated: Option<Arc<EvaluatedPart>>,
 }
 
@@ -70,7 +70,7 @@ impl BuiltHostContext {
         FaceCurveSolver {
             evaluated,
             part,
-            curved: &self.curved_faces,
+            faces: &self.faces,
             planes: &self.geometry,
         }
     }
@@ -394,13 +394,15 @@ fn append_body_faces(
 
 fn append_face(evaluated: &EvaluatedPart, key: &[u8], ordinal: usize, ctx: &mut BuiltHostContext) {
     let aliases = face_aliases(key, ordinal);
-    match evaluated.planar_face_frame(key) {
-        Some(frame) => ctx.geometry.add_plane(aliases, ordinal, frame),
-        None => ctx.curved_faces.push(CurvedFace {
-            aliases,
-            ordinal,
-            key: key.to_vec(),
-        }),
+    let frame = evaluated.planar_face_frame(key);
+    ctx.faces.push(ModelFace {
+        aliases: aliases.clone(),
+        ordinal,
+        key: key.to_vec(),
+        is_flat: frame.is_some(),
+    });
+    if let Some(frame) = frame {
+        ctx.geometry.add_plane(aliases, ordinal, frame);
     }
 }
 
