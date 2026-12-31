@@ -53,8 +53,12 @@ pub(super) fn expect_edges(world: &mut BddWorld, shown: bool) {
 /// The view shows a surface or a line in the selection color for a plane or an axis of the origin.
 /// The selection color of the default scheme is teal, and a surface lets the background through.
 pub(super) fn expect_blue(world: &mut BddWorld, shown: bool) {
-    let is_blue = |[red, _, blue]: &[u8; 3]| *blue > red.saturating_add(40);
-    expect(world, ("blue origin item", ACROSS), is_blue, shown);
+    expect(world, ("blue origin item", ACROSS), is_origin_mark, shown);
+}
+
+/// The green lines of a sketch have some blue too, but much less than green (#4405).
+fn is_origin_mark([red, green, blue]: &[u8; 3]) -> bool {
+    *blue > red.saturating_add(40) && *green <= blue.saturating_add(40)
 }
 
 /// The view shows a model or a sketch and not only its background.
@@ -124,4 +128,17 @@ pub(super) fn brightest_text(world: &mut BddWorld, rows: [&A11yNode; 2]) -> [u32
     let light = |it: &[u8; 3]| it.iter().map(|part| u32::from(*part)).sum::<u32>() / 3;
     let brightest = |it: &Vec<[u8; 3]>| it.iter().map(light).max().unwrap_or_default();
     [0, 1].map(|index| brightest(&pictures[index]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_origin_mark;
+
+    #[test]
+    fn a_green_line_of_a_sketch_is_no_plane_or_axis() {
+        assert!(is_origin_mark(&[26, 77, 72]), "a plane on the background");
+        assert!(is_origin_mark(&[64, 140, 255]), "an axis");
+        assert!(!is_origin_mark(&[61, 217, 102]), "a line of a sketch");
+        assert!(!is_origin_mark(&[28, 30, 38]), "the background");
+    }
 }

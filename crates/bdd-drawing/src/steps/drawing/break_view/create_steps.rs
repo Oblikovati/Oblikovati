@@ -3,7 +3,7 @@
 
 use super::{
     ENDS, GUIDE, PANEL, PROPAGATE, SELECT_END, SELECT_START, SELECT_VIEW, assert_jagged, click_end,
-    click_view, length_mm, open_form, place_along, target,
+    click_view, expect_propagation, length_mm, open_form, place_along, target,
 };
 use crate::{
     steps::{
@@ -86,7 +86,7 @@ fn ok_is_disabled(world: &mut BddWorld) {
 
 #[when("I leave Propagate to parent view unchecked")]
 fn propagation_is_off(world: &mut BddWorld) {
-    expect::widget_checked(world, &[PROPAGATE], false);
+    expect_propagation(world, false);
 }
 
 #[when("I select the first boundary point on the view")]
