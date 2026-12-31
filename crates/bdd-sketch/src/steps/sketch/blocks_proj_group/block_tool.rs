@@ -115,12 +115,20 @@ pub(super) fn create_from_sides(world: &mut BddWorld) {
 /// # Example
 /// `block_tool::open_definition_properties(world)`
 pub(super) fn open_definition_properties(world: &mut BddWorld) {
-    let row = definition_row(world, "Block1");
+    choose_for_definition(world, "Block1", "Properties");
+    expect::panel_open(world, &["Geometry Properties"], true);
+}
+
+/// Choose `choice` in the browser menu of the definition `name`.
+///
+/// # Example
+/// `block_tool::choose_for_definition(world, "Block1", "Place Block")`
+pub(super) fn choose_for_definition(world: &mut BddWorld, name: &str, choice: &str) {
+    let row = definition_row(world, name);
     world
         .right_click_at(row)
         .expect("right-click the definition");
-    click_menu_row(world, "Properties");
-    expect::panel_open(world, &["Geometry Properties"], true);
+    click_menu_row(world, choice);
 }
 
 /// The middle of the row with exactly this name, because the rows of the placed blocks, such as
