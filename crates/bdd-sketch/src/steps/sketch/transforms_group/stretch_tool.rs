@@ -245,6 +245,27 @@ pub(super) fn preview_is_at(world: &mut BddWorld, by: Place) {
     rotate_state::is_at(world, 0);
 }
 
+/// The pointer takes the selected end point away, and the view shows the lines at this point from
+/// their other ends to the pointer. The sketch does not change.
+///
+/// # Example
+/// `stretch_tool::lines_follow_end_point(world)`
+pub(super) fn lines_follow_end_point(world: &mut BddWorld) {
+    // Farther than the reach of an alignment with the other points, also in a small view.
+    const BY: Place = [6.0, -4.0];
+    let end = rotate_state::picks(world).center;
+    let new_end = [end[0] + BY[0], end[1] + BY[1]];
+    let mut lines = rotate_state::curves(world);
+    lines.retain(|line| line.points.len() == 2 && line.points.contains(&end));
+    assert!(lines.len() > 1, "expected a corner at {end:?}: {lines:?}");
+    for at in lines.iter_mut().flat_map(|line| &mut line.points) {
+        *at = if *at == end { new_end } else { *at };
+    }
+    pick::hover(world, Target::At(new_end));
+    drawn_curves::curves_are_drawn(world, &lines, true);
+    rotate_state::is_at(world, 0);
+}
+
 /// The typed displacement is in the sketch, and it goes up on the screen. The view of a scenario can
 /// show the X axis in the other direction, thus the side is not compared.
 ///
