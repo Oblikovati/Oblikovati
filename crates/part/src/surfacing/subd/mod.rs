@@ -6,7 +6,7 @@ mod borders;
 mod bridge;
 pub mod cage;
 #[cfg(test)]
-mod cage_checks;
+mod cage_checks_tests;
 pub mod catmull_clark;
 mod divide_faces;
 mod edge_match;

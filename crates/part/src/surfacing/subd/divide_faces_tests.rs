@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Grids of new faces in the faces of a cage (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 use crate::surfacing::subd::catmull_clark_subdivide;
 
 fn division(parts: [usize; 2]) -> FaceDivision {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! New vertices and edges in the faces of a cage (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 
 #[test]
 fn a_new_vertex_is_in_both_faces_and_keeps_the_crease() {

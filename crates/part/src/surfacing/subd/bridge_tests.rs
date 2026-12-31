@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Tunnels, arches, and hinges between two sides of a cage (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 
 fn path(rows: usize) -> BridgePath {
     BridgePath { rows, twists: 0.0 }
