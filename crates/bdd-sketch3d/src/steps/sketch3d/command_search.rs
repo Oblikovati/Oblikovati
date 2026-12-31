@@ -123,6 +123,7 @@ fn quoted(step: &str) -> impl Iterator<Item = &str> {
 
 #[when("the user clicks Command Search")]
 fn open_search(world: &mut BddWorld) {
+    super::geometry_trace::note_first(world);
     world
         .click_widget("Search Commands")
         .unwrap_or_else(|cause| panic!("open Command Search: {cause}"));
