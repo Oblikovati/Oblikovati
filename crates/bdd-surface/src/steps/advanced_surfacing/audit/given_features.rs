@@ -145,7 +145,6 @@ fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
     a committed path array with Position 0, 2 and 0 mm, Rotation 0, 0 and 90 degrees and Incremental Rotation 10, 0 and 0 degrees|\
     a committed path array with Specify Number and Number 7|\
     a committed path array with Specify Spacing, Spacing 20 mm, Start 0\\.1, End 0\\.9, Scale 1\\.1 and Range Fit on|\
-    a committed planar surface built from an outer loop and an inner loop|\
     a committed profile blend with Explicit Control on, degree 7, Surface Type Single surface, Bezier Surfaces on and Interior Edge Align on|\
     a committed profile blend with one edge on side 1, one edge on side 2 and two profile curves|\
     a committed profile sweep whose second profile has Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\

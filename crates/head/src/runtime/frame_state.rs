@@ -243,6 +243,7 @@ pub(super) struct RuntimeFrameState {
     /// The file dialog is open for a document that gives its parameters.
     pub(super) chooses_link_source: bool,
     pub(super) projection: document_projection::DocumentProjection,
+    pub(super) named_picks: super::pick_names::NamedPicks,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,
     pub(super) pick_filter: super::pick_filter::PickFilter,

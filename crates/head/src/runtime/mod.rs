@@ -102,6 +102,7 @@ mod part_panel_picks;
 mod part_panels;
 mod pattern_menu;
 mod pick_filter;
+mod pick_names;
 mod pick_tools;
 mod placement_guides;
 mod planar_projection;
@@ -349,6 +350,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.note_open_files();
         let _ = self.sync_display_from_workspace()?;
         self.offer_panel_parameters();
+        self.name_panel_picks();
         self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         self.refresh_face_curve_preview();

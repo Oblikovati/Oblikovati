@@ -88,6 +88,7 @@ fn draw_one_control(
         || draw_choice(ui, control, fields.lists, events);
     if !drawn {
         draw_control((ui, control, !disabled), active, drawer, events);
+        super::pick_names::draw_pick_names(ui, control, &fields.hints);
     }
 }
 

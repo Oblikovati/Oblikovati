@@ -91,5 +91,5 @@ fn when_reopen_and_edit_draft_flange(world: &mut BddWorld) {
 #[then("Draft Vector Options shows Y")]
 fn then_draft_vector_is_y(world: &mut BddWorld) {
     expect::field_value(world, "Type", "Sweep");
-    expect::field_value(world, "Sweep Direction", "Y Axis");
+    expect::field_value(world, "Picks of Sweep Direction", "Y Axis");
 }

@@ -417,7 +417,7 @@ fn goes_to_next_selector(spec: &PropertyPanelSpec) -> bool {
         .unwrap_or(true)
 }
 
-fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
+pub(super) fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
     spec.sections
         .iter()
         .flat_map(|section| &section.controls)
