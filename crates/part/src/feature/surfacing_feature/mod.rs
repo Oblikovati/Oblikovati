@@ -9,6 +9,7 @@ mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
+mod contour_sections;
 mod curve_kind;
 mod curve_shapes;
 pub mod cv_sculpt;
@@ -59,6 +60,8 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
+pub(crate) use contour_sections::sectioned_surfaces;
+pub use contour_sections::{SectionCurve, SectionPlanes};
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
@@ -261,6 +264,11 @@ pub enum SurfacingOperation {
         degree: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         spans: Option<usize>,
+    },
+    /// The section curves of surfaces at parallel planes.
+    ContourSections {
+        planes: SectionPlanes,
+        curves: Vec<SectionCurve>,
     },
     SetPlanar {
         boundary: NurbsCurve3D,

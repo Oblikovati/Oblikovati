@@ -173,6 +173,7 @@ fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
     use SurfacingOperation as Op;
     Some(match operation {
         Op::Skin { sections, .. } => sum_curve_cvs(sections),
+        Op::ContourSections { curves, .. } => curves.iter().map(|it| curve_cv(&it.curve)).sum(),
         Op::Network {
             u_curves, v_curves, ..
         } => sum_curve_cvs(u_curves) + sum_curve_cvs(v_curves),

@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Sections of a surface and curves that a user draws on it (#4405).
 //!
-//! The application has no Contour, Dynamic Section, or New Curve on Surface tool yet. Each step
+//! The application has no Dynamic Section or New Curve on Surface tool yet. Each step
 //! starts the tool by its name, thus the failure names the tool that is not there.
 use crate::{
     steps::{
         advanced_surfacing::{
             assertions::live_bodies,
+            edit_panel::set_open_choice,
             geometry_probe::{Point3, SAME_POINT_CM, body_edges, nearest_on_surface},
             shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
             tool_picks::{accept, begin, new_features, pick_at, pick_face_near},
@@ -32,7 +33,7 @@ const DRAWN: [Point3; 4] = [
 
 /// A panel with an arch along X and along Y, from the origin to 9 cm.
 #[given("a curved panel")]
-fn given_curved_panel(world: &mut BddWorld) {
+pub(super) fn given_curved_panel(world: &mut BddWorld) {
     let row = |y: f64, z: f64| {
         [
             [0.0, y, z],
@@ -52,8 +53,20 @@ fn given_curved_panel(world: &mut BddWorld) {
 
 #[when("I create contours perpendicular to X every 10 mm")]
 fn when_create_contours(world: &mut BddWorld) {
+    make_sections_along_x(world, ["0 mm", "90 mm"]);
+}
+
+/// Cut the panel each 10 mm between the two ends of `range`, across X.
+///
+/// # Example
+/// `make_sections_along_x(world, ["0 mm", "90 mm"]);`
+pub(super) fn make_sections_along_x(world: &mut BddWorld, range: [&str; 2]) {
     begin(world, "Contour");
-    pick_face_near(world, "Surface", [4.5, 4.5, 2.0]);
+    pick_face_near(world, "Surfaces", [4.5, 4.5, 2.0]);
+    set_open_choice(world, "Direction Type", "X");
+    set_open_choice(world, "Extent", "Range");
+    fill_field(world, "Range Start", range[0]);
+    fill_field(world, "Range End", range[1]);
     fill_field(world, "Step Size", "10 mm");
     accept(world);
 }
@@ -75,7 +88,7 @@ fn when_exit_tool(world: &mut BddWorld) {
 }
 
 /// X of each new curve, which is flat across X and lies on the panel; in rising order.
-fn section_places(world: &BddWorld) -> Vec<f64> {
+pub(super) fn section_places(world: &BddWorld) -> Vec<f64> {
     let made = new_features(world);
     let bodies = live_bodies(world).into_iter();
     let bodies = bodies.filter(|body| made.contains(&body.feature_name));

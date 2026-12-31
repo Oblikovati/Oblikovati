@@ -11,6 +11,7 @@ mod achieved_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
+pub(crate) mod contour;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
 mod curve_input;
@@ -247,6 +248,9 @@ fn freeform_kind_from_def(
 }
 
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    if matches!(op, SurfacingOperation::ContourSections { .. }) {
+        return PartFeatureKind::ContourSections;
+    }
     if let Some(k) = primary_surfacing_op_kind(op) {
         return k;
     }

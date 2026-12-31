@@ -6,7 +6,8 @@ use crate::{
     eval::EvaluatedPart,
     feature::FeatureId,
     features::{
-        surfacing_slices::achieved::surface_report, wire_helpers::wire_err,
+        surfacing_slices::{achieved::surface_report, contour::report::section_report},
+        wire_helpers::wire_err,
         wire_surfacing::build_feature_outputs,
     },
 };
@@ -60,10 +61,12 @@ pub(super) fn measured_outputs(
     if !evaluated.feature_health_summary(id).is_empty() || doc.feature_suppressed(id).ok()? {
         return None;
     }
-    let report = surface_report(doc, id)?;
+    let made = build_feature_outputs(id, evaluated);
+    let keys = made.edge_keys.as_deref().unwrap_or_default();
+    let report = section_report(doc, evaluated, id, keys).or_else(|| surface_report(doc, id))?;
     Some(Box::new(FeatureOutputs {
         surface_report: Some(Box::new(report)),
-        ..build_feature_outputs(id, evaluated)
+        ..made
     }))
 }
 

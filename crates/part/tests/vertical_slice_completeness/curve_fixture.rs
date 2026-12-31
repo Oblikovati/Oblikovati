@@ -58,6 +58,13 @@ impl PartFixture {
                 let args = json!({ "curve": curve, "second": second, "radius": "1 cm" });
                 ("curveFillet", args)
             }
+            PartFeatureKind::ContourSections => {
+                let [c0, d0, c1, d1] = self.frame();
+                let sides = json!({ "c0": c0, "c1": c1, "d0": d0, "d1": d1 });
+                let surface = json!({ "featureId": self.add_feature("square", sides) });
+                let args = json!({ "surfaces": [surface], "normal": [1, 0, 0], "planeCount": 3 });
+                ("contourSections", args)
+            }
             PartFeatureKind::Detach => {
                 let curve = self.line([0, 0, 0], [6, 0, 0]);
                 ("detach", json!({ "curve": curve }))
@@ -172,6 +179,7 @@ impl PartFixture {
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),
+            PartFeatureKind::ContourSections => json!({ "stepSize": "20 mm" }),
             PartFeatureKind::SubdivRevolve => json!({ "sweepEnd": "180 deg" }),
             PartFeatureKind::FreeformThicken => json!({ "thickness": "5 mm" }),
             PartFeatureKind::FreeformBridge => json!({ "faces": 4 }),

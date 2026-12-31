@@ -4,9 +4,9 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
-        freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
-        planarize, subdiv_revolve, surface_primitive, surface_repair,
+        attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
+        freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
+        keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -242,6 +242,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Join two curves or two surfaces into one body.",
         &attach::ATTACH_ARGS,
         attach::add_attach,
+    ),
+    kind(
+        featureargs::KIND_CONTOUR_SECTIONS,
+        "Cut surfaces with parallel planes and keep the section curves as one feature.",
+        &contour::CONTOUR_ARGS,
+        contour::add_contour,
     ),
     kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,

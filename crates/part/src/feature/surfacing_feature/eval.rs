@@ -2,6 +2,7 @@
 //! Geometric evaluation of first-class `SurfacingOperation` variants into `NurbsSurfacePatch`
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
+use super::contour_sections::eval_sections_body;
 use super::eval_ext::eval_curve_3d_body;
 use super::eval_helpers::build_subd_body_model;
 use super::eval_mesh::{
@@ -257,6 +258,7 @@ impl SurfacingOperation {
     ) -> Option<Result<BrepBodyModel, String>> {
         match self {
             Self::Curve3D { curve, .. } => Some(eval_curve_3d_body(curve)),
+            Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
             Self::MeshSurface {
                 kind,
                 mesh,

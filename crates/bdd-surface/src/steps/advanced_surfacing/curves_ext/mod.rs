@@ -17,5 +17,6 @@ mod detach_pieces;
 mod keypoints;
 mod keypoints_b;
 mod planarize;
+mod saved_sections;
 mod section_curves;
 mod surface_offsets;

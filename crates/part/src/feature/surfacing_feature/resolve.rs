@@ -6,6 +6,7 @@
 pub use super::resolve_params::apply_parameter_expressions;
 
 use super::cage_revolve::refresh_cage;
+use super::contour_sections::refresh_sections;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
 };
@@ -178,10 +179,20 @@ impl SurfacingFeatureDefinition {
             refresh_symmetry(&mut op, &ctx)?;
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
-        apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
-        apply_parameter_links(&mut op, &refs.parameter_links, &part.parameters)?;
+        refresh_sizes(&mut op, refs, part)?;
+        // The sizes give the places of the planes, thus the sections come after them.
+        refresh_sections(&mut op, refs, part, self_id)?;
         Ok((op, trims))
     }
+}
+
+fn refresh_sizes(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+) -> Result<(), String> {
+    apply_parameter_expressions(op, &refs.parameter_expressions, &part.parameters)?;
+    apply_parameter_links(op, &refs.parameter_links, &part.parameters)
 }
 
 pub(super) struct ResolveCtx<'a> {

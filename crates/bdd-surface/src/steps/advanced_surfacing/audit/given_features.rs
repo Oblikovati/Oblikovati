@@ -276,7 +276,6 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a curve-to-curve locator with Show Mean on and Show Comb off|\
     a curve-to-surface locator on a curve lying near a surface|\
     a curve-to-surface locator with Show Mean on and Show Comb off|\
-    a curved panel with sections perpendicular to X every 10 mm between -500 and 500 mm|\
     a degree 5 blend curve with four blend points|\
     a deviation locator placed at the middle of a curve|\
     a deviation locator whose label was dragged aside\

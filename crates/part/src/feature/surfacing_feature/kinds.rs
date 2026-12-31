@@ -392,6 +392,7 @@ impl super::SurfacingOperation {
             | Self::PrimitiveCone { .. }
             | Self::PrimitiveTorus { .. }
             | Self::PrimitiveCube { .. } => ("SurfacePrimitive", "Surface Primitive"),
+            Self::ContourSections { .. } => ("Contour", "Contour"),
             Self::SetPlanar { .. } => ("SetPlanar", "Set Planar"),
             Self::SurfaceOffset { .. } => ("SurfaceOffset", "Surface Offset"),
             Self::FreeformBlend { .. } => ("FreeformBlend", "Freeform Blend"),

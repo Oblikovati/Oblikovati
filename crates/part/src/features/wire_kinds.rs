@@ -255,6 +255,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::WorkPointFromGeometry,
         "workPointFromGeometry",
     ),
+    (
+        PartFeatureKind::ContourSections,
+        featureargs::KIND_CONTOUR_SECTIONS,
+    ),
 ];
 
 const _: () = {

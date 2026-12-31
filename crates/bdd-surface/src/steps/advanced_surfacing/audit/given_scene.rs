@@ -161,7 +161,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface whose local-axis angles are \"10 20 30\"|\
     a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
     a surface whose visual orientation was reversed with this tool|\
-    a surface with a Contour evaluation whose plane origin is 50 40 15 mm and whose plane normal is 0 0 1|\
     a surface with a curvature evaluation in its construction history\
     )$")]
 fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {

@@ -105,7 +105,11 @@ impl SurfacingFeatureDefinition {
     /// Whether the feature fails when a source is not there. Other features then use the shape that
     /// the user accepted, as they did before a feature had several bodies.
     pub(crate) fn needs_current_sources(&self) -> bool {
-        !self.side_roles().is_empty() || self.attach().is_some() || self.reads_side_output()
+        let is_contour = matches!(self.operation(), SurfacingOperation::ContourSections { .. });
+        !self.side_roles().is_empty()
+            || self.attach().is_some()
+            || is_contour
+            || self.reads_side_output()
     }
 
     fn reads_side_output(&self) -> bool {

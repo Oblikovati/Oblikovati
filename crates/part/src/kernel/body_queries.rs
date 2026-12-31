@@ -43,6 +43,7 @@ mod geometry_readback;
 mod hex_key_tests;
 pub(crate) mod nurbs_extract;
 mod range_box;
+pub(crate) mod sheet_sections;
 mod spatial;
 mod spatial_helpers;
 mod strokes;
