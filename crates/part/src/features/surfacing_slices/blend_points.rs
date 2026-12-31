@@ -21,9 +21,12 @@ use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod handles;
+mod master;
+mod pick_items;
 mod shown_curves;
+mod unlock;
 pub use shown_curves::BlendCurves;
-
 /// The number of parts of one span in which the search for the nearest place starts.
 const PARTS: usize = 32;
 /// Each step makes the search interval 0.618 times as long, thus 60 steps use all bits of a number.
@@ -149,12 +152,7 @@ impl BlendPoints {
 
     /// The parameters where the search for the nearest place starts.
     fn stations(&self) -> Vec<f64> {
-        let spans = self.parameters.windows(2);
-        let inner = spans.flat_map(|span| {
-            let step = (span[1] - span[0]) / PARTS as f64;
-            (0..PARTS).map(move |part| span[0] + step * part as f64)
-        });
-        inner.chain(self.parameters.last().copied()).collect()
+        stations_between(&self.parameters)
     }
 
     /// The arguments with one more point at `place`. The shape stays the same.
@@ -375,6 +373,15 @@ fn distance_to_line(point: [f64; 3], origin: [f64; 3], direction: [f64; 3]) -> f
         from,
         scale(direction, dot(from, direction) / dot(direction, direction)),
     ))
+}
+
+/// Places in each span between two of the parameters `breaks`.
+fn stations_between(breaks: &[f64]) -> Vec<f64> {
+    let inner = breaks.windows(2).flat_map(|span| {
+        let step = (span[1] - span[0]) / PARTS as f64;
+        (0..PARTS).map(move |part| span[0] + step * part as f64)
+    });
+    inner.chain(breaks.last().copied()).collect()
 }
 
 /// The best station, or a better place between its two neighbours.

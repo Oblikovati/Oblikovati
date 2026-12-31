@@ -7,6 +7,7 @@ use super::{
         panel_parts::{RESET, choice, shown_reference, toggle},
     },
     KIND_PLANARIZE, NORMALS, PRINCIPAL_PLANES, PROJECTIONS,
+    stored_plane::StoredPlane,
 };
 use crate::{
     feature::surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition},
@@ -141,10 +142,10 @@ pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
 
 fn shown_projection(flat: &SurfacingFeatureDefinition) -> InitialPanelValues {
     let Some(CurveEditRecipe::Planarize {
+        plane_origin,
         plane_normal,
         lock_ends,
         from_view,
-        ..
     }) = flat.curve_edit_recipe()
     else {
         return InitialPanelValues::new();
@@ -152,11 +153,19 @@ fn shown_projection(flat: &SurfacingFeatureDefinition) -> InitialPanelValues {
     if !flat.input_refs().face_refs.is_empty() {
         return panel_map([(PROJECTION, choice_value("User Defined Plane"))]);
     }
-    match plane_normal {
-        None => shown_best(*lock_ends),
-        Some(normal) if *from_view => shown_view(*normal),
-        Some(normal) => shown_axis(*normal),
+    match (*plane_origin, *plane_normal) {
+        (Some(origin), Some(normal)) => shown_stored(StoredPlane { origin, normal }),
+        (_, None) => shown_best(*lock_ends),
+        (_, Some(normal)) if *from_view => shown_view(normal),
+        (_, Some(normal)) => shown_axis(normal),
     }
+}
+
+fn shown_stored(plane: StoredPlane) -> InitialPanelValues {
+    panel_map([
+        (PROJECTION, choice_value("User Defined Plane")),
+        ("plane", sel_val(vec![plane.text()])),
+    ])
 }
 
 fn shown_best(lock_ends: bool) -> InitialPanelValues {

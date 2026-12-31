@@ -3,6 +3,7 @@
 //! A value that the feature did not measure is absent, because zero is a measured value.
 use super::{
     achieved::{current_operation, is_measured, joint, largest_distance, reached, source},
+    project_curve::vector_lines,
     symmetry_align::edge_name,
 };
 use crate::{
@@ -150,7 +151,8 @@ fn side_report(side: i64, found: &FilletSide) -> FilletSideReport {
 }
 
 /// What the user must know of the result of a feature, one line for each fact: the continuity at
-/// the two sides of a fillet, and the part of its contact line that it uses.
+/// the two sides of a fillet, the part of its contact line that it uses, and the vector of a
+/// projection.
 ///
 /// # Example
 /// `let lines = result_lines(doc, &evaluated, id); // "Side 1: G2"`
@@ -164,7 +166,7 @@ pub(crate) fn result_lines(
     };
     match current_operation(doc, Some(evaluated), (id, is_fillet)) {
         Some(SurfacingOperation::SurfaceFillet { spec }) => fillet_lines(&spec),
-        _ => Vec::new(),
+        _ => vector_lines(doc, evaluated, id),
     }
 }
 

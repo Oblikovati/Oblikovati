@@ -124,7 +124,7 @@ pub(super) fn create_blend_deg7_uniform_snapped(world: &mut BddWorld) {
         world,
         "cvCurve",
         json!({
-            "points": [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [4.0, 0.0, 0.0], [6.0, 0.0, 0.0]],
+            "points": [[0.0, 0.0, 0.0], [2.0, 1.0, 0.0], [4.0, 1.0, 0.0], [6.0, 0.0, 0.0]],
             "degree": 3
         }),
         "BlendRefCurve22",

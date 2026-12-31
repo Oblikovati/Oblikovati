@@ -240,7 +240,7 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     a curve whose CVs span 0 to 100 in X with both pivots at the origin|\
     a curve whose end lies near the symmetry plane|\
     a curve-on-surface on a patch|\
-     a degree 5 blend curve with four blend points\
+    a degree 5 blend curve with four blend points\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     if step.value == "a degree 5 blend curve with four blend points" {

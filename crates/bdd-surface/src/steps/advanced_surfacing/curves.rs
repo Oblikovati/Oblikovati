@@ -287,17 +287,18 @@ fn given_blend_curve_create_active(world: &mut BddWorld) {
     exec_cmd(world, "Surface.BlendCurve");
 }
 
+/// Two bent curves, because a straight one has no curvature that a G2 end could follow.
 const BLEND_A: [[f64; 3]; 4] = [
     [0.0, 0.0, 0.0],
-    [2.0, 0.0, 0.0],
-    [4.0, 0.0, 0.0],
+    [2.0, 1.0, 0.0],
+    [4.0, 1.0, 0.0],
     [6.0, 0.0, 0.0],
 ];
 const BLEND_B: [[f64; 3]; 4] = [
     [12.0, 0.0, 0.0],
     [14.0, 1.0, 0.0],
-    [16.0, 2.0, 0.0],
-    [18.0, 3.0, 0.0],
+    [16.0, 1.0, 0.0],
+    [18.0, 0.0, 0.0],
 ];
 
 fn ensure_blend_input_curves(world: &mut BddWorld) -> (u64, u64) {
@@ -320,7 +321,6 @@ fn ensure_blend_input_curves(world: &mut BddWorld) -> (u64, u64) {
 #[when(
     "I place the first blend point on the end of curve A and the last on the end of curve B and finish"
 )]
-#[when("I place a blend point on a curve end")]
 fn when_place_blend_points_on_a_and_b(world: &mut BddWorld) {
     let (id_a, id_b) = ensure_blend_input_curves(world);
     add_blend_curve(world, id_a, id_b, "g2");
@@ -329,7 +329,6 @@ fn when_place_blend_points_on_a_and_b(world: &mut BddWorld) {
 #[then("a curve is created attached to both ends")]
 #[then("each attachment can be set to G2 Curvature continuity")]
 #[then("the blend curve updates and keeps G1 continuity with A")]
-#[then("that point has G1 continuity")]
 fn then_blend_curve_attached_both_ends(world: &mut BddWorld) {
     assert_feature_healthy(world, "BlendCurve1");
 }
