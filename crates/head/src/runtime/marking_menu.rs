@@ -33,6 +33,8 @@ pub(super) enum OpenMenu {
     SketchPattern,
     /// The controls of the active Offset command.
     Offset,
+    /// OK and Cancel of Close Loop.
+    CloseLoop,
     /// The controls of the active Trim, Extend, or Split command.
     Trim,
     /// The snap controls of an active command that places geometry: a 2D spline or a block.
@@ -164,6 +166,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             OpenMenu::SketchPattern if self.sketch_pattern_is_active() => {
                 Some(self.menu_of(self.pattern_sectors(), self.pattern_rows()))
+            }
+            OpenMenu::CloseLoop if self.close_loop_is_active() => {
+                Some(self.menu_of(self.close_loop_sectors(), Vec::new()))
             }
             OpenMenu::Offset if self.offset_is_active() => {
                 Some(self.menu_of(self.offset_sectors(), self.offset_rows()))

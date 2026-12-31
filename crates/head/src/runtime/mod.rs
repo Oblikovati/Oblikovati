@@ -21,6 +21,7 @@ mod auto_dimension;
 mod bill_window;
 mod builtin_commands;
 mod client_graphics;
+mod close_loop_menu;
 mod command_start;
 mod command_words;
 mod component_copies;

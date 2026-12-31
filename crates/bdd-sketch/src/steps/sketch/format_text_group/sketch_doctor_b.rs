@@ -6,7 +6,7 @@ use crate::steps::expect;
 use crate::steps::sketch::{
     blocks_proj_group::region_tool,
     curve_format,
-    dimensions_group::{line_tool, round_tool},
+    dimensions_group::{annotation, line_tool, round_tool},
     pick::{self, Target},
     relation_checks,
     shared::{click_ui, tap_key},
@@ -149,8 +149,9 @@ fn when_select_upper_right_lower_left(world: &mut BddWorld) {
 
 #[when("the user rights-click and choose the marking-menu OK")]
 fn when_right_click_and_marking_ok(world: &mut BddWorld) {
-    curve_format::open_menu(world, Target::Empty);
-    curve_format::choose_row(world, "OK");
+    pick::right_click(world, Target::Empty);
+    expect::menu_open(world, true);
+    annotation::choose_row(world, "OK");
 }
 
 #[then("the endpoint gap remains visible")]

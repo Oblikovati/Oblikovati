@@ -2,8 +2,9 @@
 //! Close Loop of selected sketch curves: its instructions and its selection (#4430).
 
 use super::{
-    sketch_tool_input_tests::{Runtime, frame},
+    sketch_tool_input_tests::{Runtime, frame, pixel},
     spline_insert_tests::with_spline,
+    viewport_menu_tests::right_click,
 };
 use oblikovati_api::wire::METHOD_DOCUMENTS_CREATE;
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
@@ -54,6 +55,22 @@ fn a_loop_without_ends_that_touch_changes_nothing() {
     assert_eq!(state(&rt), (false, None));
     assert_eq!(rt.status_message(), "Ready");
     assert_eq!(step(&rt), before);
+}
+
+#[test]
+fn ok_in_the_menu_accepts_the_selected_curves() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = asked();
+    answer(&mut rt, true);
+    let free = pixel(&rt, [1.5, -2.0]);
+    right_click(&mut rt, free);
+    let sectors = rt.viewport_menu().expect("the menu of Close Loop").sectors;
+    let labels: Vec<_> = sectors.iter().map(|it| it.row.label.as_str()).collect();
+    assert_eq!(labels, ["OK", "Cancel (ESC)"]);
+    rt.handle_shell_action(&sectors[0].row.action);
+    frame(&mut rt);
+    assert_eq!(state(&rt), (false, None));
+    assert_eq!(rt.status_message(), "Ready");
 }
 
 #[test]

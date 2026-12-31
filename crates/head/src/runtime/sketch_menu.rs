@@ -49,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_line_menu(position)
             || self.open_pattern_menu(position)
             || self.open_offset_menu(position)
+            || self.open_close_loop_menu(position)
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
             || self.open_spline_insert_menu(position)
