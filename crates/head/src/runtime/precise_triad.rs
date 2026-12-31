@@ -86,6 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let near = self.workspace.sketch_point_near(point, radius);
         self.set_triad_place(near.unwrap_or(point));
+        self.ask_stretch_base_again();
         self.show_sketch_tool_panel();
     }
 
@@ -173,6 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ends: [end(0)?, end(1)?],
             step: self.frame.precise_triad.tool_steps,
             is_last: self.waits_for_transform_value(),
+            has_base: self.transform_has_base(),
         })
     }
 }

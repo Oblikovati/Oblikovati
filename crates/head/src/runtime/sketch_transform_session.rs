@@ -17,6 +17,8 @@ const PRECISE: &str = "precise";
 const CLIPBOARD: &str = "clipboard";
 const BASE_POINT: &str = "base_point";
 const PRECISE_WINDOW: &str = "Precise Input";
+/// The field with the base point or the center, and the end point.
+const POINTS: &str = "points";
 const HELD_STRETCH: &str = "A constraint or a dimension holds the geometry.";
 const ANGLE: &str = "primary";
 /// The settings that the next use of a command has. The clipboard and the option that makes a copy
@@ -76,7 +78,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn transform_takes_geometry(&self) -> bool {
         let values = self.transform_values();
         values.is_some_and(|values| !is_on(&values, BASE_POINT))
-            && self.sketch_picks("points").is_empty()
+            && self.sketch_picks(POINTS).is_empty()
+    }
+
+    /// One of these tools has its base point or its center.
+    pub(super) fn transform_has_base(&self) -> bool {
+        self.transform_is_active() && !self.sketch_picks(POINTS).is_empty()
+    }
+
+    /// The user moved the start of the typed positions, thus the base point of Stretch is no
+    /// longer this start, and the tool asks for it again (stretch-53).
+    pub(super) fn ask_stretch_base_again(&mut self) {
+        let is_stretch = self.active_sketch_tool().as_deref() == Some(STRETCH);
+        if !is_stretch || !self.transform_has_base() {
+            return;
+        }
+        let mut values = self.transform_field_values().unwrap_or_default();
+        values.retain(|(id, _)| id != POINTS);
+        // The step is known, thus the triad stays where the user puts it.
+        self.frame.transform.step = Some((0, true));
+        self.restart_sketch_tool(STRETCH, Some(values));
     }
 
     fn precise_switch_is_on(&self) -> bool {
@@ -86,7 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Rotate or Scale has its center, and the keys go to its angle or its factor.
     pub(super) fn waits_for_transform_value(&self) -> bool {
-        self.takes_transform_value() && !self.sketch_picks("points").is_empty()
+        self.takes_transform_value() && !self.sketch_picks(POINTS).is_empty()
     }
 
     /// The last value of the active tool comes from the keys.
