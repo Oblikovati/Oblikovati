@@ -6,6 +6,7 @@ use super::super::{
     primary_surfaces::{NurbsSurfacePatch, primitive_plane},
     tool_contract::ContinuityOrder,
 };
+use super::measured_radius::section_circle;
 use super::{
     FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec, surface_fillet::FilletRadiusLaw,
 };
@@ -187,4 +188,39 @@ fn fillet_trim_types_automatic_manual_and_none_work_as_specified() {
     assert!(none_res.trimmed_surface_a.is_none());
     assert!(none_res.contact_cos_a.is_none());
     assert_eq!(none_res.stitched_shell.faces.len(), 1);
+}
+
+/// A vertical wall over the floor. Seen from above, it is a wave with the height 2 cm.
+fn wavy_wall() -> NurbsSurfacePatch {
+    let ys = [0.0, 3.0, -1.0, 2.0, 0.0];
+    let row = |(i, y): (usize, &f64)| {
+        [0.0, 3.0, 6.0]
+            .map(|z| [2.5 * i as f64, 2.0 + y, z])
+            .to_vec()
+    };
+    let cvs = ys.iter().enumerate().map(row).collect();
+    let u = vec![0.0, 0.0, 0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 1.0];
+    let v = vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0];
+    NurbsSurfacePatch::new(3, 2, u, v, cvs, None).expect("a wall")
+}
+
+/// The sections were joined without a check, thus the fillet left the wall between them.
+#[test]
+fn a_fillet_along_a_curved_edge_touches_its_surfaces_between_the_sections() {
+    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+    let floor = primitive_plane([-5.0, -10.0, 0.0], axes[0], axes[1], 20.0, 25.0).expect("floor");
+    let wall = wavy_wall();
+    let mut spec = SurfaceFilletSpec::between([floor, wall.clone()], 0.5);
+    spec.resolve_normal_orientation(None, None).expect("sides");
+    let fillet = spec.build().expect("a fillet");
+    let limit = 1.2e-3;
+    for step in 0..=200 {
+        let u = f64::from(step) / 200.0;
+        let [on_floor, on_wall] = [0.0, 1.0].map(|v| fillet.eval(u, v));
+        let (_, _, gap) = wall.closest_point_uv(on_wall);
+        assert!(gap < limit, "{gap} cm from the wall at {u}");
+        assert!(on_floor[2].abs() < limit, "{on_floor:?} at {u}");
+        let (_, radius) = section_circle(&fillet, u).expect("an arc");
+        assert!((radius - 0.5).abs() < limit, "radius {radius} at {u}");
+    }
 }

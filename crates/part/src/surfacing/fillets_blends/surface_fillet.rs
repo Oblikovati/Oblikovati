@@ -6,14 +6,15 @@
 use super::super::{
     blend_curve::{BlendCurveSpec, BlendEndpointState, build_blend_curve},
     curves::NurbsCurve3D,
-    primary_surfaces::{NurbsSurfacePatch, skin_surface},
+    fit_axis::FitAxis,
+    primary_surfaces::NurbsSurfacePatch,
+    section_along_rail::section_along_rail,
     tool_contract::ContinuityOrder,
 };
 use super::edge_eval::clamped_bezier_knots;
 pub use super::fillet_size::FilletSize;
-use super::fillet_solver::{
-    FilletStation, surface_normal_curvature, trace_fillet_stations_symmetric,
-};
+use super::fillet_solver::{FilletStation, surface_normal_curvature};
+use super::fillet_spine::FilletSpine;
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
 pub use super::radius_law::FilletRadiusLaw;
 use super::radius_law::check_positive_radius;
@@ -191,14 +192,16 @@ pub(crate) fn build_fillet_patch_and_stations(
 ) -> Result<(NurbsSurfacePatch, Vec<FilletStation>), String> {
     validate_fillet_spec(spec)?;
     let (sa, sb) = (sign_for(spec.flip_normal_a), sign_for(spec.flip_normal_b));
-    let stations =
-        trace_with_flip_hint(spec, (sa, sb), spec.initial_radius(), spec.u_samples.max(2))?;
-    let sections: Vec<_> = stations
-        .iter()
-        .map(|st| build_fillet_section(spec, st, sa, sb))
-        .collect::<Result<_, _>>()?;
-    let patch = transpose_patch(&skin_surface(&sections).map_err(|e| e.to_string())?)?;
-    Ok((patch, stations))
+    let count = spec.u_samples.max(2);
+    let spine = trace_with_flip_hint(spec, (sa, sb), spec.initial_radius(), count)?;
+    let section_of = |station: &FilletStation| build_fillet_section(spec, station, sa, sb);
+    let first = section_of(&spine.stations()[0])?;
+    let section = FitAxis::new(first.degree, &first.knots);
+    let rail = FitAxis::through(spine.parameters());
+    let patch = section_along_rail(rail, &section, &|t| {
+        Ok(section_of(&spine.station_at(t)?)?.to_homogeneous())
+    })?;
+    Ok((patch, spine.stations().to_vec()))
 }
 
 fn sign_for(flip: bool) -> f64 {
@@ -225,9 +228,9 @@ fn trace_with_flip_hint(
     (sa, sb): (f64, f64),
     init_r: f64,
     n: usize,
-) -> Result<Vec<FilletStation>, String> {
-    let err = match trace_fillet_stations_symmetric(spec, sa, sb, init_r, n) {
-        Ok(stations) => return Ok(stations),
+) -> Result<FilletSpine, String> {
+    let err = match FilletSpine::trace(spec, (sa, sb), init_r, n) {
+        Ok(spine) => return Ok(spine),
         Err(err) => err,
     };
     if err.contains("No fillet: sets do not meet within radius") {
@@ -342,19 +345,4 @@ fn build_blend_section(
         scale_b: scale,
     };
     build_blend_curve(&spec)
-}
-
-fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, String> {
-    let (nu, nv) = (patch.poles_u(), patch.poles_v());
-    let cv_grid = (0..nv)
-        .map(|iv| (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect())
-        .collect();
-    let weights = patch.weights.as_ref().map(|w| {
-        (0..nv)
-            .map(|iv| (0..nu).map(|iu| w[iu][iv]).collect())
-            .collect()
-    });
-    let (vk, uk) = (patch.v_knots.clone(), patch.u_knots.clone());
-    NurbsSurfacePatch::new(patch.v_degree, patch.u_degree, vk, uk, cv_grid, weights)
-        .map_err(|e| e.to_string())
 }

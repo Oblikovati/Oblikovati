@@ -5,17 +5,9 @@
 use super::super::primary_surfaces::NurbsSurfacePatch;
 pub(crate) use super::fillet_ball::surface_normal_curvature;
 use super::fillet_ball::{BallProblem, solve_ball_station};
-use super::fillet_size::FilletSize;
-use super::radius_law::FilletRadiusLaw;
-use super::station_places::{self, StationPlace};
-use super::surface_fillet::SurfaceFilletSpec;
 use crate::vec3;
 
-/// The number of traces for a radius law. The length comes from the edge, which changes little with
-/// the radius, thus three traces are usually sufficient.
-const LENGTH_PASSES: usize = 16;
-
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct FilletStation {
     pub ua: f64,
     pub va: f64,
@@ -151,7 +143,7 @@ fn probe_direction(
         .map(|(xm, span)| (sw, xm, span))
 }
 
-fn make_ball_problem<'a>(
+pub(super) fn make_ball_problem<'a>(
     (sa, sb): (&'a NurbsSurfacePatch, &'a NurbsSurfacePatch),
     (sign_a, sign_b): (f64, f64),
     sweep_u_a: bool,
@@ -179,148 +171,4 @@ fn probe_spine_span(
         |t| solve_ball_station(&make_ball_problem(surfs, signs, sweep_u_a, t, radius), x0).ok();
     let ((_, lo), (x_mid, _), (_, hi)) = (run(0.25)?, run(0.5)?, run(0.75)?);
     Some((x_mid, vec3::dist(lo.center, hi.center)))
-}
-
-/// Trace rolling-ball stations along `surface_a`, falling back to tracing along `surface_b`
-/// when `surface_b` spans a shorter extent along the intersection, and returning stations
-/// in `(surface_a, surface_b)` order.
-pub(crate) fn trace_fillet_stations_symmetric(
-    spec: &SurfaceFilletSpec,
-    sign_a: f64,
-    sign_b: f64,
-    initial_r: f64,
-    n_stations: usize,
-) -> Result<Vec<FilletStation>, String> {
-    let first = select_spine_direction(&spec.surface_a, &spec.surface_b, sign_a, sign_b, initial_r)
-        .and_then(|(sw, seed)| {
-            trace_fillet_stations(spec, sw, seed, (sign_a, sign_b), initial_r, n_stations)
-        });
-    let first_err = match first {
-        Ok(st) => return Ok(st),
-        Err(e) => e,
-    };
-    trace_swapped_stations(spec, (sign_a, sign_b), initial_r, n_stations).map_err(|_| first_err)
-}
-
-fn trace_swapped_stations(
-    spec: &SurfaceFilletSpec,
-    (sa, sb): (f64, f64),
-    initial_r: f64,
-    n_stations: usize,
-) -> Result<Vec<FilletStation>, String> {
-    let mut sw = spec.clone();
-    std::mem::swap(&mut sw.surface_a, &mut sw.surface_b);
-    std::mem::swap(&mut sw.flip_normal_a, &mut sw.flip_normal_b);
-    let (dir, seed) = select_spine_direction(&sw.surface_a, &sw.surface_b, sb, sa, initial_r)?;
-    let st = trace_fillet_stations(&sw, dir, seed, (sb, sa), initial_r, n_stations)?;
-    Ok(st.into_iter().map(swap_station).collect())
-}
-
-fn swap_station(st: FilletStation) -> FilletStation {
-    FilletStation {
-        ua: st.ub,
-        va: st.vb,
-        ub: st.ua,
-        vb: st.va,
-        radius: st.radius,
-        center: st.center,
-        pa: st.pb,
-        pb: st.pa,
-    }
-}
-
-pub(crate) fn trace_fillet_stations(
-    spec: &SurfaceFilletSpec,
-    sweep_u_a: bool,
-    seed_mid: [f64; 3],
-    signs: (f64, f64),
-    initial_r: f64,
-    n: usize,
-) -> Result<Vec<FilletStation>, String> {
-    let sweep = StationSweep {
-        spec,
-        sweep_u_a,
-        signs,
-    };
-    match &spec.radius_law {
-        Some(law) => sweep.trace_law(law, n, seed_mid, initial_r),
-        None => sweep.trace(&station_places::uniform(n), seed_mid, initial_r),
-    }
-}
-
-struct StationSweep<'a> {
-    spec: &'a SurfaceFilletSpec,
-    sweep_u_a: bool,
-    signs: (f64, f64),
-}
-
-impl StationSweep<'_> {
-    /// The positions of a law are parts of the length, which only a trace gives.
-    fn trace_law(
-        &self,
-        law: &FilletRadiusLaw,
-        count: usize,
-        seed: [f64; 3],
-        initial_r: f64,
-    ) -> Result<Vec<FilletStation>, String> {
-        let mut places = station_places::uniform(count);
-        for _ in 0..LENGTH_PASSES {
-            let stations = self.trace(&places, seed, initial_r)?;
-            let next = station_places::along_length(law, count, &places, &stations);
-            if station_places::is_settled(&places, &next) {
-                return Ok(stations);
-            }
-            places = next;
-        }
-        Err("surface fillet: the positions of the radius stations do not settle".into())
-    }
-
-    /// Start near the middle, where the seed is, and continue to the two ends.
-    fn trace(
-        &self,
-        places: &[StationPlace],
-        seed: [f64; 3],
-        initial_r: f64,
-    ) -> Result<Vec<FilletStation>, String> {
-        let from_middle = |i: &usize| (places[*i].t - 0.5).abs();
-        let middle = (0..places.len()).min_by(|a, b| from_middle(a).total_cmp(&from_middle(b)));
-        let middle = middle.ok_or("a fillet needs a section")?;
-        let (x, at_middle) = self.solve(places[middle], initial_r, seed)?;
-        let start = (x, at_middle.radius);
-        let mut before = self.follow(places[..middle].iter().rev(), start)?;
-        before.reverse();
-        before.push(at_middle);
-        before.extend(self.follow(places[middle + 1..].iter(), start)?);
-        Ok(before)
-    }
-
-    fn follow<'p>(
-        &self,
-        places: impl Iterator<Item = &'p StationPlace>,
-        (mut x, mut radius): ([f64; 3], f64),
-    ) -> Result<Vec<FilletStation>, String> {
-        let mut found = Vec::new();
-        for place in places {
-            let (next, station) = self.solve(*place, radius, x)?;
-            (x, radius) = (next, station.radius);
-            found.push(station);
-        }
-        Ok(found)
-    }
-
-    fn solve(
-        &self,
-        place: StationPlace,
-        radius: f64,
-        x: [f64; 3],
-    ) -> Result<([f64; 3], FilletStation), String> {
-        let spec = self.spec;
-        let target = spec.effective_radius_at(place.position);
-        let surfs = (&spec.surface_a, &spec.surface_b);
-        let make = |radius| make_ball_problem(surfs, self.signs, self.sweep_u_a, place.t, radius);
-        match spec.kept_size() {
-            FilletSize::Radius => solve_ball_station(&make(target), x),
-            _ => spec.solve_sized_station(make, target, radius, x),
-        }
-    }
 }

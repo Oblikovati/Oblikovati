@@ -4,7 +4,10 @@
 
 use super::primary_surfaces::{
     PrimarySurfaceError,
-    basis::{collocation_matrix, compress_knots, greville_abscissae, solve_linear_system},
+    basis::{
+        averaged_clamped_knots, collocation_matrix, compress_knots, greville_abscissae,
+        solve_linear_system,
+    },
 };
 
 /// Largest distance of a new surface from its rule.
@@ -20,16 +23,38 @@ const PROBES: [f64; 3] = [0.25, 0.5, 0.75];
 pub(super) struct FitAxis {
     pub(super) degree: usize,
     pub(super) knots: Vec<f64>,
+    /// The places that the user of the fit needs. The knots come from them, and a fit that is too
+    /// far gets more places. Without them the places come from the knots.
+    wanted: Option<Vec<f64>>,
 }
 
 impl FitAxis {
     pub(super) fn new(degree: usize, knots: &[f64]) -> Self {
         let knots = knots.to_vec();
-        Self { degree, knots }
+        Self {
+            degree,
+            knots,
+            wanted: None,
+        }
+    }
+
+    /// An axis for a fit that is exact at `places`, which rise from the start to the end.
+    ///
+    /// Example: `let rail = FitAxis::through(vec![0.0, 0.3, 1.0]);`
+    pub(super) fn through(places: Vec<f64>) -> Self {
+        let degree = (places.len() - 1).min(FIT_DEGREE);
+        Self {
+            degree,
+            knots: averaged_clamped_knots(&places, degree),
+            wanted: Some(places),
+        }
     }
 
     /// The places where the fit is exact, one for each pole.
     pub(super) fn places(&self) -> Vec<f64> {
+        if let Some(places) = &self.wanted {
+            return places.clone();
+        }
         greville_abscissae(self.knots.len() - self.degree - 1, self.degree, &self.knots)
     }
 
@@ -44,14 +69,20 @@ impl FitAxis {
         rows.into_iter().map(solve).collect()
     }
 
+    /// The ends of the parts that a refinement can divide.
+    fn breaks(&self) -> Vec<f64> {
+        let of_knots = || compress_knots(&self.knots).0;
+        self.wanted.clone().unwrap_or_else(of_knots)
+    }
+
     /// Which spans have a probe where `is_far` is true.
     pub(super) fn far_spans(
         &self,
         is_far: &dyn Fn(f64) -> Result<bool, String>,
     ) -> Result<Vec<bool>, String> {
-        let (unique, _) = compress_knots(&self.knots);
-        let mut far = vec![false; unique.len() - 1];
-        for (span, ends) in unique.windows(2).enumerate() {
+        let breaks = self.breaks();
+        let mut far = vec![false; breaks.len() - 1];
+        for (span, ends) in breaks.windows(2).enumerate() {
             for share in PROBES {
                 far[span] |= is_far(ends[0] + (ends[1] - ends[0]) * share)?;
             }
@@ -63,6 +94,9 @@ impl FitAxis {
     /// its continuity.
     pub(super) fn refined(&self, far: &[bool]) -> Result<Self, String> {
         check_span_count(far.len())?;
+        if let Some(places) = &self.wanted {
+            return Ok(Self::through(with_middles(places, far)));
+        }
         let raise = FIT_DEGREE.saturating_sub(self.degree);
         let (unique, counts) = compress_knots(&self.knots);
         let mut knots = Vec::new();
@@ -74,8 +108,18 @@ impl FitAxis {
             }
         }
         let degree = self.degree + raise;
-        Ok(Self { degree, knots })
+        Ok(Self::new(degree, &knots))
     }
+}
+
+/// The places, and one more in the middle of each part that is `far`.
+fn with_middles(places: &[f64], far: &[bool]) -> Vec<f64> {
+    let mut all = vec![places[0]];
+    for (ends, is_far) in places.windows(2).zip(far) {
+        all.extend(is_far.then_some((ends[0] + ends[1]) / 2.0));
+        all.push(ends[1]);
+    }
+    all
 }
 
 fn check_span_count(spans: usize) -> Result<(), String> {
