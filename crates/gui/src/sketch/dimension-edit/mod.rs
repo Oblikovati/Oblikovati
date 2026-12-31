@@ -182,7 +182,6 @@ impl GuiDimensionValueEditor {
             .driven
             .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
         self.draw_text_field(ui, edit.driven);
-        ui.tell_field("Value", &self.text);
         let is_active = ui.is_item_active();
         let accepted = is_enter_accepted(ui, self.warning_active);
         self.focus |= refocus && !is_active;
@@ -197,6 +196,7 @@ impl GuiDimensionValueEditor {
             .auto_select_all(true)
             .callback(InputTextCallback::ALWAYS, follow)
             .build();
+        ui.tell_field("Value", &self.text);
     }
     fn window_text(&self, expression: &str) -> String {
         if self.decimal_comma {
