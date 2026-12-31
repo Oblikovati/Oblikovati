@@ -84,16 +84,16 @@ impl FitAxis {
         let mut far = vec![false; breaks.len() - 1];
         for (span, ends) in breaks.windows(2).enumerate() {
             for share in PROBES {
-                far[span] |= is_far(ends[0] + (ends[1] - ends[0]) * share)?;
+                far[span] |= is_far(part_way(ends, share))?;
             }
         }
         Ok(far)
     }
 
-    /// Raise the degree, and divide the spans that are `far` from the rule. An inner knot keeps
-    /// its continuity.
-    pub(super) fn refined(&self, far: &[bool]) -> Result<Self, String> {
-        check_span_count(far.len())?;
+    /// Raise the degree, and divide the spans that are `far`: more than `limit` cm from the rule. An
+    /// inner knot keeps its continuity.
+    pub(super) fn refined(&self, far: &[bool], limit: f64) -> Result<Self, String> {
+        check_span_count(far.len(), limit)?;
         if let Some(places) = &self.wanted {
             return Ok(Self::through(with_middles(places, far)));
         }
@@ -116,18 +116,24 @@ impl FitAxis {
 fn with_middles(places: &[f64], far: &[bool]) -> Vec<f64> {
     let mut all = vec![places[0]];
     for (ends, is_far) in places.windows(2).zip(far) {
-        all.extend(is_far.then_some((ends[0] + ends[1]) / 2.0));
+        all.extend(is_far.then(|| part_way(ends, 0.5)));
         all.push(ends[1]);
     }
     all
 }
 
-fn check_span_count(spans: usize) -> Result<(), String> {
+/// The place at a part of the span. A new place is thus equal to the probe at 0.5, which has a
+/// solved section already.
+fn part_way(ends: &[f64], share: f64) -> f64 {
+    ends[0] + (ends[1] - ends[0]) * share
+}
+
+fn check_span_count(spans: usize, limit: f64) -> Result<(), String> {
     if spans <= MAX_SPANS {
         return Ok(());
     }
     Err(format!(
-        "surface with {spans} spans is more than {SURFACE_FIT_TOL_CM} cm from its rule: \
+        "surface with {spans} spans is more than {limit} cm from its rule: \
          expected a source without an edge inside, and a smaller distance"
     ))
 }

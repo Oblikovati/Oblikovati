@@ -2,6 +2,7 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
+mod aligned_pair;
 pub mod analytic_promote;
 mod analytic_promote_sketch;
 mod attach;
@@ -349,6 +350,14 @@ pub enum SurfacingOperation {
     /// A surface that continues in its image at a symmetry plane.
     SymmetryPlaneAlign {
         base_surface: NurbsSurfacePatch,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// A free curve that continues in its image at a symmetry plane.
+    SymmetryAlignCurve {
+        base_curve: NurbsCurve3D,
+        /// The end to align. Without a value it is the end that is nearest to the plane.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<crate::surfacing::blend_curve::CurveEnd>,
         align: crate::surfacing::align_rebuild::SymmetryAlign,
     },
     /// The same surface with other directions of U and V.

@@ -6,6 +6,7 @@ use super::super::domain_checks::{
     create_keypoint_circle, create_keypoint_line, create_live_curve_fillet,
 };
 use super::super::ops::fillet::{add_live_surface_fillet, create_perpendicular_fillet_sets};
+use super::super::surfaces_ext::align_both::preview_tangent_alignment;
 use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
 use super::checks::remember_quadrant;
 use super::collections::{
@@ -192,6 +193,10 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
 fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     if step.value == "an accepted alignment of P2 to P1 at Continuity G2" {
         create_aligned_patch_pair(world, "g2");
+        return;
+    }
+    if step.value == "an Align 2008 preview between two surfaces with Continuity Tangent" {
+        preview_tangent_alignment(world);
         return;
     }
     if step.value

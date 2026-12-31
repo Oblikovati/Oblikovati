@@ -3,6 +3,8 @@
 //! alignment (`align_surface_edge`) for Class-A NURBS patches (Milestone M49 P2, #4254).
 
 use super::align_locks::{LockedRows, locked_rows, require_free_rows};
+use super::align_options::validate_align_options;
+pub use super::align_options::{AlignModifyMode, AlignSurfaceOptions};
 use super::curve_edit::{collocation_matrix, greville_abscissae};
 use super::surface_align_helpers::{
     DERIV_EPS, boundary_derivative_matrix, continuity_rank, edge_curve_end, edge_layout, end_param,
@@ -20,51 +22,6 @@ use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::tool_contract::ContinuityOrder;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
-
-fn default_align_scale() -> f64 {
-    1.0
-}
-
-/// Strategy controlling how `align_surface_edge_with_options` modifies slave CVs (Section 5o).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AlignModifyMode {
-    /// Project boundary displacement smoothly into interior CV rows with falloff.
-    #[default]
-    Project,
-    /// Modify only the boundary CV rows required for the requested continuity order.
-    Edge,
-}
-
-/// Alias-parity alignment options for `align_surface_edge_with_options` (Section 5o).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AlignSurfaceOptions {
-    #[serde(default)]
-    pub modify: AlignModifyMode,
-    #[serde(default = "default_align_scale")]
-    pub tangent_scale: f64,
-    #[serde(default = "default_align_scale")]
-    pub curvature_scale: f64,
-    /// The CV row at the edge of the moved surface stays.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lock_position: bool,
-    /// The second CV row of the moved surface stays.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub lock_tangent: bool,
-}
-
-impl Default for AlignSurfaceOptions {
-    fn default() -> Self {
-        Self {
-            modify: AlignModifyMode::Edge,
-            tangent_scale: 1.0,
-            curvature_scale: 1.0,
-            lock_position: false,
-            lock_tangent: false,
-        }
-    }
-}
 
 /// Aggregated worst-case continuity metrics measured along a shared surface edge.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -149,7 +106,7 @@ fn sample_edge_junction(
     ))
 }
 
-fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
+pub(super) fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
     SurfaceEdgeContinuityReport {
         samples,
         max_position_gap_mm: 0.0,
@@ -159,7 +116,7 @@ fn zero_continuity_report(samples: usize) -> SurfaceEdgeContinuityReport {
     }
 }
 
-fn merge_junction_max(
+pub(super) fn merge_junction_max(
     r: &mut SurfaceEdgeContinuityReport,
     j: &crate::surfacing::blend_curve::CurveJunctionContinuity,
 ) {
@@ -186,12 +143,23 @@ pub fn align_surface_edge_with_options(
         return Ok(slave.clone());
     };
     require_free_rows(slave, slave_edge, rank, options)?;
-    let r = aligned_master_range(master, master_edge, slave, slave_edge)?;
-    let w = refine_slave_to_match_master_edge(master, master_edge, slave, slave_edge, rank, r)?;
+    let (w, r) = refined_slave((master, master_edge), (slave, slave_edge), rank)?;
     let (cv, wt) =
         solve_aligned_cv_grid((master, master_edge), (&w, slave_edge), (rank, r), options)?;
     NurbsSurfacePatch::new(w.u_degree, w.v_degree, w.u_knots, w.v_knots, cv, wt)
         .map_err(|e| e.to_string())
+}
+
+/// The surface to align with the knots that the alignment needs, but with its old shape, and the
+/// part of the edge of `master` that is beside it.
+pub(super) fn refined_slave(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    (slave, s_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    rank: usize,
+) -> Result<(NurbsSurfacePatch, (f64, f64)), String> {
+    let range = aligned_master_range(master, m_edge, slave, s_edge)?;
+    let work = refine_slave_to_match_master_edge(master, m_edge, slave, s_edge, rank, range)?;
+    Ok((work, range))
 }
 
 fn aligned_master_range(
@@ -203,22 +171,6 @@ fn aligned_master_range(
     let mb = extract_boundary_curve(master, m_edge)?;
     let sb = extract_boundary_curve(slave, s_edge)?;
     Ok(estimate_edge_param_range(&mb, &sb))
-}
-
-fn validate_align_options(options: AlignSurfaceOptions) -> Result<(), String> {
-    if !options.tangent_scale.is_finite() || options.tangent_scale <= 0.0 {
-        return Err(format!(
-            "align tangent_scale ({}) must be finite and > 0",
-            options.tangent_scale
-        ));
-    }
-    if !options.curvature_scale.is_finite() || options.curvature_scale <= 0.0 {
-        return Err(format!(
-            "align curvature_scale ({}) must be finite and > 0",
-            options.curvature_scale
-        ));
-    }
-    Ok(())
 }
 
 /// The distance of a CV row from the edge in rows, and its CVs.

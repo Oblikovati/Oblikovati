@@ -10,7 +10,7 @@ use super::eval_square::{SquarePatchInput, elevate_curve_min_degree, eval_square
 use super::{MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation};
 use crate::surfacing::advanced_ops::offset_surface;
 use crate::surfacing::align_rebuild::{
-    align_surface_edge_with_options, fair_surface_with_options, rebuild_surface_with_options,
+    align_sides, fair_surface_with_options, rebuild_surface_with_options,
 };
 use crate::surfacing::fillets_blends::{
     FilletTrimType, SurfaceFilletSpec, build_flange, build_freeform_blend, build_surface_fillet,
@@ -411,7 +411,7 @@ fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySu
         return unexpected_variant_err("align");
     };
     validate_align_gap(*gap)?;
-    align_surface_edge_with_options(m, *me, s, *se, *c, opts.unwrap_or_default())
+    align_sides((m, *me), (s, *se), *c, opts.unwrap_or_default())
         .map_err(PrimarySurfaceError::InvalidInput)
 }
 

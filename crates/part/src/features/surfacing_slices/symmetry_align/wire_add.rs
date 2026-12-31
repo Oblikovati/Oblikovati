@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Symmetry Plane Align.
 use super::{
-    super::source_args::SourceArgs, CONTINUITY, EDGE, EDGES, PLANE, PROJECT, SCALE, TARGET,
+    super::source_args::SourceArgs,
+    CONTINUITY, CURVE_END, EDGE, EDGES, ENDS, PLANE, PROJECT, SCALE, TARGET,
+    curve_target::{add_aligned_curve, free_curve, refuse_end},
 };
 use crate::{
     feature::surfacing_feature::{
-        SurfacingGeometryRef, SurfacingOperation, resolve_work_plane_ref,
+        SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_work_plane_ref,
     },
     features::{
         add_registry::AddedFeature,
@@ -25,7 +27,9 @@ use crate::{
         symmetry::{SurfaceBoundaryEdge, SymmetryPlane},
     },
 };
-use oblikovati_api::wire::featureargs::{KIND_SYMMETRY_PLANE_ALIGN, SymmetryPlaneAlign};
+use oblikovati_api::wire::featureargs::{
+    KIND_SYMMETRY_PLANE_ALIGN, SurfacingEntityRef, SymmetryPlaneAlign,
+};
 use serde_json::Value;
 
 const SIDES: [SurfaceBoundaryEdge; 4] = [
@@ -37,18 +41,17 @@ const SIDES: [SurfaceBoundaryEdge; 4] = [
 
 pub(crate) const SYMMETRY_ALIGN_ARGS: ArgTable = ArgTable {
     object: &[TARGET],
-    text: &["curveEnd", PLANE, SCALE],
+    text: &[PLANE, SCALE],
     boolean: &[PROJECT],
     choice: &[
         (EDGE, &[EDGES[0].1, EDGES[1].1, EDGES[2].1, EDGES[3].1]),
+        (CURVE_END, &[ENDS[0].1, ENDS[1].1]),
         (CONTINUITY, &["g0", "g1", "g2", "g3"]),
     ],
-    // The target is a surface. There is no function for a curve yet.
-    limited: &[("curveEnd", &[])],
     ..NO_ARGS
 };
 
-/// Align one side of a surface of the part to its image, in the place of the surface.
+/// Align one side of a surface, or one end of a free curve, to its image, in the place of the source.
 pub(crate) fn add_symmetry_align(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -60,13 +63,34 @@ pub(crate) fn add_symmetry_align(
     let source = SourceArgs { args, kind };
     let plane = plane_of(doc, source)?;
     let align = read_align(doc, source, &request, &plane)?;
-    let target = [request.target];
-    let target = resolve_set_surface(doc, eval, Some(&target), &source.label(TARGET))?;
-    let mut refs = single_body_refs(target.geom_ref);
+    add_aligned((doc, eval), source, &request.target, (align, plane))
+}
+
+/// The request does not tell the type of its target, thus a target that is not a surface is a curve.
+fn add_aligned(
+    (doc, eval): (&mut PartDocument, &mut PartEvaluationService),
+    source: SourceArgs<'_>,
+    target: &SurfacingEntityRef,
+    (align, plane): (SymmetryAlign, SurfacingGeometryRef),
+) -> AddedFeature {
+    let label = source.label(TARGET);
+    let found = resolve_set_surface(doc, eval, Some(std::slice::from_ref(target)), &label);
+    let surface = match found {
+        Ok(surface) => surface,
+        Err(cause) => {
+            let curve = free_curve((doc, eval), target, &label);
+            let curve = curve.map_err(|other| wire_err(&label, format!("{cause}; {other}")))?;
+            return add_aligned_curve((doc, eval), source, curve, (align, plane));
+        }
+    };
+    refuse_end(source)?;
+    let refs = with_plane(single_body_refs(surface.geom_ref), plane);
+    finalize_with_refs(doc, source.kind, aligned(surface.patch, align), refs)
+}
+
+fn with_plane(mut refs: SurfacingInputRefs, plane: SurfacingGeometryRef) -> SurfacingInputRefs {
     refs.face_refs.push(plane);
-    let op = aligned(target.patch, align);
-    let (_, made) = finalize_with_refs(doc, kind, op, refs)?;
-    Ok(("SymmetryPlaneAlign".into(), made))
+    refs
 }
 
 const fn aligned(base_surface: NurbsSurfacePatch, align: SymmetryAlign) -> SurfacingOperation {

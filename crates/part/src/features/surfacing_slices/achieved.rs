@@ -14,9 +14,10 @@ use crate::{
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
         align_rebuild::{
-            measure_mirror_joint,
+            AlignSide, measure_mirror_joint, measure_mirrored_end,
             surface_align::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
         },
+        blend_curve::CurveEnd,
         primary_surfaces::NurbsSurfacePatch,
     },
     vec3,
@@ -63,15 +64,25 @@ pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelVa
     if let Some(distance) = moved_curve_distance(doc, id) {
         show_distance(doc, distance, shown);
     }
-    let Some((operation, result)) = current_result(doc, id) else {
+    let Some(operation) = current_operation(doc, None, (id, is_measured)) else {
+        return;
+    };
+    if let Some((_, report)) = curve_joint(&operation) {
+        return show_joint(&report, shown);
+    }
+    let Ok(result) = operation.build_patch() else {
         return;
     };
     if let Some(source) = source(&operation) {
         show_distance(doc, largest_distance(source, &result), shown);
     }
     if let Some(report) = joint(&operation, &result) {
-        shown.extend(joint_texts(&report).map(|(id, text)| (id.into(), PanelValue::Text(text))));
+        show_joint(&report, shown);
     }
+}
+
+fn show_joint(report: &SurfaceEdgeContinuityReport, shown: &mut InitialPanelValues) {
+    shown.extend(joint_texts(report).map(|(id, text)| (id.into(), PanelValue::Text(text))));
 }
 
 /// The distance is in the length unit of the document.
@@ -80,15 +91,6 @@ fn show_distance(doc: &PartDocument, distance: f64, shown: &mut InitialPanelValu
     if let Ok(text) = doc.parameters().units().format_precise(length) {
         shown.insert(FIELD.into(), PanelValue::Text(text));
     }
-}
-
-fn current_result(
-    doc: &PartDocument,
-    id: FeatureId,
-) -> Option<(SurfacingOperation, NurbsSurfacePatch)> {
-    let current = current_operation(doc, None, (id, is_measured))?;
-    let result = current.build_patch().ok()?;
-    Some((current, result))
 }
 
 /// The stored operation keeps the source as it was at the start, thus the source is read again. An
@@ -114,9 +116,23 @@ pub(super) fn current_operation(
 }
 
 pub(super) fn is_measured(operation: &SurfacingOperation) -> bool {
-    use SurfacingOperation::{AlignSurface, SymmetryPlaneAlign};
+    use SurfacingOperation::{AlignSurface, SymmetryAlignCurve, SymmetryPlaneAlign};
     source(operation).is_some()
-        || matches!(operation, AlignSurface { .. } | SymmetryPlaneAlign { .. })
+        || matches!(
+            operation,
+            AlignSurface { .. } | SymmetryPlaneAlign { .. } | SymmetryAlignCurve { .. }
+        )
+}
+
+/// The aligned end of a curve, and the differences between the curve and its image there.
+pub(super) fn curve_joint(
+    operation: &SurfacingOperation,
+) -> Option<(CurveEnd, SurfaceEdgeContinuityReport)> {
+    let SurfacingOperation::SymmetryAlignCurve { align, .. } = operation else {
+        return None;
+    };
+    let (curve, end) = operation.mirror_aligned_curve()?.ok()?;
+    Some((end, measure_mirrored_end(&curve, end, &align.plane)))
 }
 
 /// The differences between the fixed surface, or the image, and the result along the aligned edge.
@@ -130,7 +146,7 @@ pub(super) fn joint(
             master_edge: side,
             slave_edge,
             ..
-        } => measure_surface_edge_continuity(fixed, *side, result, *slave_edge, STATIONS),
+        } => return pair_joint(operation, (fixed, *side), (result, *slave_edge)),
         SurfacingOperation::SymmetryPlaneAlign {
             base_surface,
             align,
@@ -138,6 +154,18 @@ pub(super) fn joint(
         _ => return None,
     };
     report.ok()
+}
+
+/// The joint of two surfaces. The alignment can change the fixed surface too.
+fn pair_joint(
+    operation: &SurfacingOperation,
+    (fixed, side): AlignSide<'_>,
+    (moved, edge): AlignSide<'_>,
+) -> Option<SurfaceEdgeContinuityReport> {
+    let changed = operation.for_fixed_surface();
+    let changed = changed.map(|it| it.build_patch()).transpose().ok()?;
+    let fixed = changed.as_ref().unwrap_or(fixed);
+    measure_surface_edge_continuity(fixed, side, moved, edge, STATIONS).ok()
 }
 
 pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static str, String); 2] {
