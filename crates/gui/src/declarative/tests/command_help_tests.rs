@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use super::browser_rows_tests::Probe;
 use crate::declarative::command_help::command_help;
+use crate::{GuiAuthoringContext, GuiCommandState, GuiInputEvent};
+use oblikovati_foundation::DocumentSketchId;
 
 #[test]
 fn the_help_names_the_axis_or_the_plane_of_the_command() {
@@ -41,4 +44,41 @@ fn the_help_names_the_axis_or_the_plane_of_the_command() {
     let include = help("Sketch3D.IncludeGeometry");
     assert!(include.contains("imported wireframe") && include.contains("Project Geometry"));
     assert_eq!(command_help("Sketch3D.Line"), None);
+}
+
+/// An open 3D sketch of a part.
+fn spatial_state() -> GuiCommandState {
+    GuiCommandState {
+        document: Some(1),
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        authoring: GuiAuthoringContext::Part,
+        active_spatial_sketch: Some(DocumentSketchId(3)),
+        ..Default::default()
+    }
+}
+
+/// The lines and the picture below the pointer on the button `name`.
+fn shows_help_with_picture(state: GuiCommandState, name: &str, picture: &str) {
+    let mut probe = Probe::new(state);
+    let [left, top, right, bottom] = probe.find(name).bounds;
+    let at = [(left + right) / 2., (top + bottom) / 2.];
+    probe.frame(vec![GuiInputEvent::PointerMoved(at)]);
+    let tip = probe.labels();
+    for text in [picture, "Press F1 for more help"] {
+        assert!(tip.contains(&text.to_owned()), "{text:?} in {tip:?}");
+    }
+    let picture = probe.find(picture).bounds;
+    assert!(picture[2] - picture[0] >= 200. && picture[3] - picture[1] >= 90.);
+}
+
+#[test]
+fn split_and_joint_have_a_picture_in_their_help() {
+    let _lease = crate::test_context::acquire();
+    shows_help_with_picture(spatial_state(), "Split", "Split illustration");
+    let assembly = GuiCommandState {
+        document: Some(1),
+        document_type: Some(oblikovati_api::types::DOCUMENT_ASSEMBLY),
+        ..Default::default()
+    };
+    shows_help_with_picture(assembly, "Joint", "Joint illustration");
 }
