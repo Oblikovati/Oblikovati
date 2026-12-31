@@ -110,6 +110,7 @@ impl DocumentSketches {
                     "spatial sketch ID {id:?}: expected an existing spatial sketch"
                 ))
             })?;
+        self.shared.remove(&id);
         Ok(self.spatial_sketches.remove(index))
     }
 

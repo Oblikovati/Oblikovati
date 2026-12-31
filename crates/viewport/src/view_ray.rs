@@ -55,12 +55,18 @@ struct ScreenFrame {
     forward: [f64; 3],
     right: [f64; 3],
     up: [f64; 3],
-    /// Half a pixel at the target, in model units.
-    half: f64,
+    /// Half a pixel at the target across the window and up, in model units.
+    half: [f64; 2],
 }
 
 impl ScreenFrame {
-    fn new(offset: [f64; 3], distance: f64, forward: [f64; 3], right: [f64; 3], half: f64) -> Self {
+    fn new(
+        offset: [f64; 3],
+        distance: f64,
+        forward: [f64; 3],
+        right: [f64; 3],
+        half: [f64; 2],
+    ) -> Self {
         let up = cross(right, forward);
         Self {
             offset,
@@ -74,8 +80,8 @@ impl ScreenFrame {
 
     fn pixel_offset(&self, pixel: [i32; 2], extent: [u32; 2]) -> [f64; 3] {
         let [width, height] = extent.map(f64::from);
-        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * self.half;
-        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * self.half;
+        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * self.half[0];
+        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * self.half[1];
         std::array::from_fn(|i| self.right[i] * x + self.up[i] * y)
     }
 }
@@ -94,6 +100,7 @@ impl ViewportCamera {
         let right = right.map(|v| v / length(right));
         // The renderer fits `scale` to the smaller side of the view.
         let half = self.scale * 0.5 / width.min(height);
+        let half = [half, half / self.stretch];
         Ok(ScreenFrame::new(offset, distance, forward, right, half))
     }
 
@@ -127,8 +134,8 @@ fn project_screen_pixel(
     extent: [u32; 2],
 ) -> Option<[i32; 2]> {
     let [width, height] = extent.map(f64::from);
-    let across = dot(from_eye, screen.right) * shrink / screen.half;
-    let above = dot(from_eye, screen.up) * shrink / screen.half;
+    let across = dot(from_eye, screen.right) * shrink / screen.half[0];
+    let above = dot(from_eye, screen.up) * shrink / screen.half[1];
     let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
     // A saturated position would turn the line that it ends.
     let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
@@ -234,12 +241,13 @@ mod tests {
     fn ray_agrees_with_the_renderer_camera() {
         use martensite_tkmath::gp::Point3;
         let extent = [640, 360];
-        for perspective in [false, true] {
+        for (perspective, stretch) in [(false, 1.0), (true, 1.0), (false, 5.0), (false, 0.2)] {
             let camera = ViewportCamera {
                 eye: [12.0, -9.0, 8.0],
                 target: [1.0, 2.0, 0.5],
                 up: [0.0, 0.0, 1.0],
                 perspective,
+                stretch,
                 ..ViewportCamera::default()
             };
             let native = crate::renderer::native_camera(camera, extent).unwrap();

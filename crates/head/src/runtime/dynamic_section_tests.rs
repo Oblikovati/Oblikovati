@@ -97,6 +97,36 @@ fn a_click_selects_a_face_and_brings_the_plane_there() {
 }
 
 #[test]
+fn a_plane_of_the_browser_and_the_origin_field_put_the_sections() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = running(COMMAND);
+    number(&mut rt, "originX", "15 mm");
+    assert_places(&rt, &[1.5]);
+    assert!(!rt.take_section_plane_row("sketch:1"));
+    assert!(rt.take_section_plane_row("origin/plane/xz"));
+    frame(&mut rt);
+    let on_plane = state(&mut rt);
+    assert_eq!(on_plane["planeRef"], "origin/plane/xz", "{on_plane}");
+    assert!(on_plane.get("origin").is_none(), "{on_plane}");
+    change(&mut rt, "direction", PanelValue::Choice("X".into()));
+    frame(&mut rt);
+    assert_places(&rt, &[0.0]);
+    assert!(state(&mut rt).get("planeRef").is_none());
+}
+
+/// The origin planes are hidden, thus the click finds no plane, and it selects no surface.
+#[test]
+fn a_click_for_the_plane_field_selects_no_surface() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = running(COMMAND);
+    let surfaces = state(&mut rt)["surfaces"].clone();
+    let panel = rt.shell.property_panel_mut();
+    panel.set_active_selector(Some("plane".into()));
+    click(&mut rt, [0.5, 0.5, 0.5]);
+    assert_eq!(state(&mut rt)["surfaces"], surfaces);
+}
+
+#[test]
 fn a_drag_moves_the_planes_and_the_document_gets_the_last_place_only() {
     let _lease = crate::test_context::acquire();
     let mut rt = running(COMMAND);

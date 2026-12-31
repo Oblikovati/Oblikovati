@@ -2,11 +2,15 @@
 //! Extended native OS pointer (`double_click`, `right_click`, `drag`) and keyboard
 //! (`key_tap`, `key_combo`, `type_text`) actions with strict provenance recording (#4301).
 
+#[path = "input_held_drag.rs"]
+mod held_drag;
+
 use crate::input::NativeOsInput;
 #[cfg(target_os = "linux")]
 use crate::input::{InputChannelProvenance, InputProvenanceLedger};
 #[cfg(target_os = "linux")]
 use crate::input::{x11_connect, xtest_click_button, xtest_move};
+pub use held_drag::HeldDrag;
 #[cfg(target_os = "linux")]
 use std::{thread, time::Duration};
 

@@ -33,7 +33,6 @@ fn a_session_setting_keeps_the_history() {
         (METHOD_SKETCH_SET_FORMAT_MODES, modes.clone()),
         (METHOD_SKETCH_SET_INFERENCE_SCOPE, scope),
         (METHOD_SKETCH_SET_PROPERTY, property("deferUpdates")),
-        (METHOD_SKETCH_SET_PROPERTY, property("shared")),
     ];
     for (method, body) in requests {
         bench.ok(method, body);
@@ -43,6 +42,22 @@ fn a_session_setting_keeps_the_history() {
     assert_eq!(kept, modes, "the session keeps the new modes");
     let shown = bench.workspace.sketch_format_modes();
     assert!(shown.suppress_format_overrides, "the view has the new mode");
+}
+
+/// The file keeps a shared sketch, thus it is a change of the document for both kinds (#4430).
+#[test]
+fn a_shared_sketch_is_one_undo_step() {
+    let mut bench = SketchBench::open();
+    bench.ok(METHOD_SKETCH3_D_CREATE, json!({"name": "Guide3D"}));
+    let planar = (METHOD_SKETCH_SET_PROPERTY, METHOD_SKETCH_GET, bench.sketch);
+    let spatial = (METHOD_SKETCH3_D_SET_PROPERTY, METHOD_SKETCH3_D_GET, 0);
+    for (set, get, sketch) in [planar, spatial] {
+        let share = json!({"sketchIndex": sketch, "property": "shared", "value": "true"});
+        assert_eq!(bench.ok(set, share)["shared"], true, "{set}");
+        bench.ok(METHOD_TRANSACTION_UNDO, json!({}));
+        let info = bench.ok(get, json!({"sketchIndex": sketch}));
+        assert_ne!(info["shared"], true, "{get}");
+    }
 }
 
 #[test]

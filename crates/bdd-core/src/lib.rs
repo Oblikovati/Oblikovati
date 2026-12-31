@@ -87,9 +87,9 @@ pub use input::{
     InputChannelProvenance, InputProvenanceLedger, NativeOsInput, OsWindowInfo, RecordedInput,
 };
 pub use input_actions::{
-    KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE, KEYSYM_RETURN,
-    KEYSYM_SHIFT_L, KEYSYM_SUPER_L, KEYSYM_TAB, ascii_to_keysym, interpolate_drag_points,
-    named_key_keysym,
+    HeldDrag, KEYSYM_ALT_L, KEYSYM_BACKSPACE, KEYSYM_CONTROL_L, KEYSYM_DELETE, KEYSYM_ESCAPE,
+    KEYSYM_RETURN, KEYSYM_SHIFT_L, KEYSYM_SUPER_L, KEYSYM_TAB, ascii_to_keysym,
+    interpolate_drag_points, named_key_keysym,
 };
 pub use input_platform::{
     PointerAction, dispatch_drag, dispatch_key_combo, dispatch_pointer_action, dispatch_scroll,

@@ -65,13 +65,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn press_for_pick(&mut self, press: BoxPress) -> bool {
         self.frame.pick_tools.press = None;
-        let has_tool = self.frame.pick_tools.tool.is_some();
-        let is_wanted = has_tool || press.button == ViewportButton::Left;
-        if !is_wanted || !self.view_is_free() || self.view_is_covered(press.at) {
+        if self.frame.pick_tools.tool.is_none() || !self.can_pick_at(press.at) {
             return false;
         }
         self.frame.pick_tools.press = Some(press);
-        has_tool && press.button != ViewportButton::Middle
+        press.button != ViewportButton::Middle
+    }
+
+    /// Without a tool, a drag selects bodies. This comes after all other parts of the window, thus
+    /// a drag that starts on a handle or on a label belongs to it. The click goes on.
+    pub(in crate::runtime) fn begin_free_box(&mut self, event: &ViewportEvent) -> bool {
+        let press = pressed_button(event).filter(|press| press.button == ViewportButton::Left);
+        let press = press.filter(|press| !self.pick_tool_runs() && self.can_pick_at(press.at));
+        if press.is_some() {
+            self.frame.pick_tools.press = press;
+        }
+        false
+    }
+
+    fn can_pick_at(&self, at: Pixel) -> bool {
+        !self.frame.navigation.is_running && self.view_is_free() && !self.view_is_covered(at)
     }
 
     /// No panel, no sketch, and no other pick waits for the pointer in the open part.
@@ -84,7 +97,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let waits = self.frame.pick.session.is_some()
             || self.section_view_awaits_plane()
             || self.model_measure_runs();
-        is_part && !in_sketch && !has_panel && !waits
+        is_part && !in_sketch && !has_panel && !waits && self.clicks_are_free()
     }
 
     fn release_pick(&mut self, press: BoxPress, at: Pixel) -> Result<(), String> {

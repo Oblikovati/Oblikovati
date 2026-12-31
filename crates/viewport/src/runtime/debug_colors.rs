@@ -10,7 +10,7 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         shader: Option<ViewportDiagnosticShader>,
     ) -> Result<bool, String> {
-        if self.live()?.diagnostic_shader == shader {
+        if self.live()?.diagnosis.shader == shader {
             return Ok(false);
         }
         if let Some(scene) = scene {
@@ -31,7 +31,7 @@ impl Viewport {
     ) -> Result<bool, String> {
         let debug = MeshDebug {
             normals: on,
-            ..self.live()?.mesh_debug
+            ..self.live()?.diagnosis.mesh
         };
         self.set_mesh_debug(scene, debug)
     }
@@ -50,7 +50,7 @@ impl Viewport {
         }
         let debug = MeshDebug {
             colors: on.then_some(per_triangle),
-            ..self.live()?.mesh_debug
+            ..self.live()?.diagnosis.mesh
         };
         self.set_mesh_debug(scene, debug)
     }
@@ -60,7 +60,7 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         debug: MeshDebug,
     ) -> Result<bool, String> {
-        if self.live()?.mesh_debug == debug {
+        if self.live()?.diagnosis.mesh == debug {
             return Ok(false);
         }
         if let Some(scene) = scene {

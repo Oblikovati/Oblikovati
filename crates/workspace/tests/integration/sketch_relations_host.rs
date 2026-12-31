@@ -337,6 +337,47 @@ fn the_midpoint_of_a_free_line_is_a_point_only_as_the_second_pick() {
     assert_eq!(s.bench.of_kind("point").len(), points + 1);
 }
 
+/// `dimension-arc-length-15`: near its middle, an arc gives a point to a dimension. With the arc
+/// itself as the second pick, there is no size to choose. A pick at a different place gives the arc.
+#[test]
+fn the_middle_of_an_arc_is_a_point_for_a_dimension() {
+    let mut s = Shapes::new();
+    let arc = json!({"points": [[5, 0], [6, 0], [5, 1]], "ccw": true});
+    s.bench.add("arc", arc);
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let near_start = [5.0 + 0.2_f64.cos(), 0.2_f64.sin()];
+    assert_eq!(click(&mut s, "DIM", &[[5.0 + half, half]]), "");
+    assert!(s.bench.workspace.dimension_measures().is_empty());
+    assert!(s.bench.workspace.dimension_preview([7.0, 2.0]).is_none());
+    let second = s.bench.workspace.pick_with_sketch_tool(near_start, 0.01);
+    assert_eq!(second.error, "");
+    assert!(s.bench.workspace.dimension_measures().is_empty());
+    s.bench.workspace.escape_command_line();
+    assert_eq!(click(&mut s, "DIM", &[near_start]), "");
+    let offered = s.bench.workspace.dimension_measures();
+    let expected = [("Radius", true), ("Diameter", false), ("Arc Length", false)];
+    assert_eq!(offered, expected);
+}
+
+/// The dimension holds the middle of the arc with a point and its relation.
+#[test]
+fn a_dimension_from_the_middle_of_an_arc_has_a_point_there() {
+    let mut s = Shapes::new();
+    let arc = json!({"points": [[5, 0], [6, 0], [5, 1]], "ccw": true});
+    s.bench.add("arc", arc);
+    s.bench.add("point", json!({"points": [[8, 0]]}));
+    let half = std::f64::consts::FRAC_1_SQRT_2;
+    let middle = [5.0 + half, half];
+    let picks = [middle, [8.0, 0.0]];
+    assert_eq!(click(&mut s, "DIM", &picks), "");
+    let shown = s.bench.workspace.dimension_preview([7.0, 2.0]);
+    assert!(shown.is_some(), "a label before the click");
+    let placed = s.bench.workspace.pick_with_sketch_tool([7.0, 2.0], 0.01);
+    assert_eq!(placed.error, "");
+    let found = s.bench.workspace.sketch_point_near(middle, 1.0e-6);
+    assert!(found.is_some(), "expected the point at {middle:?}");
+}
+
 /// `symmetric-13`: the second point tells that the pair is symmetric already, before the axis.
 #[test]
 fn symmetric_refuses_a_symmetric_pair_before_the_axis() {

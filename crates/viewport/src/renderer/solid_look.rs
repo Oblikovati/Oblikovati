@@ -98,7 +98,7 @@ impl RenderView {
 
     /// A diagnostic picture is about the faces, thus it always shows them.
     fn is_diagnostic(&self) -> bool {
-        self.diagnostic_shader.is_some() || self.mesh_debug != MeshDebug::default()
+        self.diagnosis.shader.is_some() || self.diagnosis.mesh != MeshDebug::default()
     }
 
     fn solid_faces(
@@ -114,8 +114,8 @@ impl RenderView {
         };
         let style = SolidStyle {
             paint,
-            debug: self.mesh_debug,
-            diagnostic: self.diagnostic_shader.as_ref(),
+            debug: self.diagnosis.mesh,
+            diagnostic: self.diagnosis.shader.as_ref(),
         };
         crate::scene::build_scene(&self.viewer, &scene.triangles, style, self.camera_state())
     }

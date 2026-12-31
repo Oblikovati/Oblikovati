@@ -48,6 +48,7 @@ fn a_label_stands_at_its_text_point_and_edits_the_value() {
         ("40", Some("mm"))
     );
     assert!(is_near(shown.pixel, pixel(&rt, [2.0, 2.0])), "{shown:?}");
+    assert!(shown.placed, "the request gave the text point");
     let edit = shown.edit.expect("the open sketch has an editor");
     let value = GuiDimensionValue {
         sketch: edit.sketch,

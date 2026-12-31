@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the boundary, ruled, network, and fit surfaces as API arguments (#4308).
 use super::{
+    edge_loops::with_complete_loops,
     panel_parts::{choice, continuity, number, operation, quantity, toggle},
     primary_values::RULINGS,
     sketch_loop::sketch_loop,
@@ -124,11 +125,13 @@ fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError>
     }
     match input.sketch_profile("edges")? {
         Some(profile) => Ok(profile),
-        None => Ok(json!({
-            "sketchIndex": 0,
-            "profileIndex": 0,
-            "edgeLoopRefs": input.edges("edges")?,
-        })),
+        None => {
+            let mut edges = input.edges("edges")?;
+            if chained {
+                edges = with_complete_loops(input.part, edges);
+            }
+            Ok(json!({ "sketchIndex": 0, "profileIndex": 0, "edgeLoopRefs": edges }))
+        }
     }
 }
 

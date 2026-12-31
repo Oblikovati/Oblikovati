@@ -10,6 +10,7 @@ pub mod io;
 pub mod ops_ext;
 pub mod repair;
 mod repair_helpers;
+mod section;
 mod thin_plate;
 
 #[cfg(test)]

@@ -66,6 +66,7 @@ impl super::GuiFrameEngine {
     ) {
         let browser_arrow = self.workspace.browser_consumed_arrow();
         capture.arrows = self.workspace.browser_has_arrows();
+        capture.navigation = self.workspace.view_clicks_taken;
         capture.keyboard = (capture.keyboard & (capture.text || self.context.io().nav_visible))
             || popup
             || self.ribbon.tips.consumed

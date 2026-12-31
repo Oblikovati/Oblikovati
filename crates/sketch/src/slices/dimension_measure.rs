@@ -5,7 +5,8 @@
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
-    relation_operands::{Shape, operands},
+    line_midpoint::marked_midpoints,
+    relation_operands::{Operand, Shape, operands},
 };
 use crate::{
     sketch::{Sketch2D, SketchEntityId},
@@ -171,13 +172,22 @@ impl SketchConstraintSlice {
         if self.kind() != SketchConstraintKind::GeneralDimension {
             return Vec::new();
         }
-        let ids = super::relation_edit::selected_ids(values).unwrap_or_default();
-        let selected = operands(sketch, &ids).unwrap_or_default();
-        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-        let offered = fitting(&shapes);
+        let offered = fitting(&picked_shapes(values, sketch));
         let chosen = chosen(values).filter(|chosen| offered.contains(chosen));
         let chosen = chosen.or(offered.first().copied());
         let mark = |measure: &&'static str| (*measure, Some(*measure) == chosen);
         offered.iter().map(mark).collect()
     }
+}
+
+/// The shape of each pick. The middle of a curve is a point, thus it has no size of its own.
+fn picked_shapes(values: &BTreeMap<String, PanelValue>, sketch: &Sketch2D) -> Vec<Shape> {
+    let ids = super::relation_edit::selected_ids(values).unwrap_or_default();
+    let selected = operands(sketch, &ids).unwrap_or_default();
+    let shape = |(operand, is_midpoint): (&Operand, bool)| match is_midpoint {
+        true => Shape::Point,
+        false => operand.shape,
+    };
+    let midpoints = marked_midpoints(values, &ids);
+    selected.iter().zip(midpoints).map(shape).collect()
 }

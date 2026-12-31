@@ -140,6 +140,7 @@ fn recipe_round_trips_for_all_primary_operations() {
                 2.0,
             )
             .expect("circle"),
+            more_loops: Vec::new(),
             planarity_tol: 1e-4,
         },
         SurfacingOperation::SurfaceOffset {

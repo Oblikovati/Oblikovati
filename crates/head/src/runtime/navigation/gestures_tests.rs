@@ -58,6 +58,27 @@ fn middle_drag_pans_and_shift_orbits() {
     assert!(!gestures.dragging());
 }
 
+/// Alt+Shift+Middle moves the view, and the tool that runs keeps its state (#4405).
+#[test]
+fn alt_and_shift_together_pan() {
+    let mut gestures = ViewGestures::default();
+    gestures.command(&middle(true, [10, 10]));
+    let modifiers = ViewportModifiers {
+        shift: true,
+        alt: true,
+        ..ViewportModifiers::default()
+    };
+    let position = [14, 7];
+    let moved = ViewportEvent::Input(ViewportInput::Motion {
+        position,
+        modifiers,
+    });
+    assert_eq!(
+        gestures.command(&moved),
+        Some(ViewportNavigation::Pan([4, -3]))
+    );
+}
+
 #[test]
 fn a_lost_focus_ends_the_drag() {
     let mut gestures = ViewGestures::default();

@@ -39,7 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_component_problems(&mut browser.occurrences);
         browser.assembly_relationships = relationships.into_iter().map(|(row, _)| row).collect();
         browser.features = self.read_work_features(issues);
-        browser.sketches = self.read_sketch_rows(&[], issues);
+        browser.sketches = self.read_sketch_rows(&browser_rows::SketchConsumers::new(), issues);
         browser.assembly_features = self
             .assembly_feature_rows()
             .map_err(|e| issues.push(e))

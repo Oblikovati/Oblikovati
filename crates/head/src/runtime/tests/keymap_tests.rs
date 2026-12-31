@@ -129,3 +129,29 @@ fn the_new_document_key_opens_the_template_chooser() {
     );
     assert_eq!(rt.status_message(), "New document");
 }
+
+/// "1 5" became "15", and "1.5" too, when the hand was faster than the Command Window (#4405).
+#[test]
+fn a_fast_line_keeps_its_spaces_and_signs() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = part_with_a_parameter();
+    use ViewportPhysicalKey as Key;
+    let plain = ViewportModifiers::default();
+    assert!(!rt.route_physical_key(Key::Space, plain, true));
+    assert_eq!(
+        rt.shell().command_window().input(),
+        "",
+        "a space starts no line"
+    );
+    for key in [
+        Key::Alpha1,
+        Key::Space,
+        Key::Minus,
+        Key::Alpha5,
+        Key::Period,
+        Key::Alpha2,
+    ] {
+        rt.route_physical_key(key, plain, true);
+    }
+    assert_eq!(rt.shell().command_window().input(), "1 -5.2");
+}

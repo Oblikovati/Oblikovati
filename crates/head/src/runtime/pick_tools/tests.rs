@@ -98,6 +98,28 @@ fn a_box_without_a_tool_selects_the_bodies_and_tells_their_number() {
     assert_eq!(rt.selected_model_items().len(), 2, "crossing");
 }
 
+/// Such a drag replaced the selection when the button went up (#4405).
+#[test]
+fn a_drag_of_a_navigation_command_selects_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_two_levels();
+    run(&mut rt, "View.Pan");
+    // The window tells about the command one frame after its start.
+    frame(&mut rt);
+    box_around_all(&mut rt);
+    assert!(rt.selected_model_items().is_empty());
+}
+
+/// A label or a handle that took the press keeps the drag (#4405).
+#[test]
+fn a_drag_that_another_tool_took_selects_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_two_levels();
+    run(&mut rt, "Inspect.MoveLocator");
+    box_around_all(&mut rt);
+    assert!(rt.selected_model_items().is_empty());
+}
+
 #[test]
 fn pick_visible_leaves_out_a_hidden_surface() {
     let _lease = crate::test_context::acquire();

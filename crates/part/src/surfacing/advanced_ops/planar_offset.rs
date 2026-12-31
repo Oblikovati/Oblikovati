@@ -5,31 +5,52 @@
 use super::super::{
     curves::NurbsCurve3D,
     primary_surfaces::{NurbsSurfacePatch, orthogonal_unit, primitive_plane},
-    trim_extend::{TrimKeepRegion, trim_surface_with_uv_loop},
+    trim_extend::trim_surface_to_regions,
 };
-use super::offset_fit::fit_over;
+use super::{
+    offset_fit::fit_over,
+    planar_loops::{Polygon, nested_regions},
+};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::vec3;
 
 const GEOM_EPS: f64 = 1e-12;
 const SMOOTH_BOUNDARY_SAMPLES: usize = 160;
 
-/// Build a trimmed planar B-Rep sheet body enclosed by a closed planar 3D NURBS curve.
+/// Build a trimmed planar B-Rep sheet body enclosed by closed curves in one plane.
 ///
-/// Verifies closure and planarity against the best-fit PCA/Newell plane within `planarity_tol`,
-/// constructs a bounding planar `NurbsSurfacePatch`, projects the boundary into 2D UV space,
-/// and trims with `TrimKeepRegion::KeepInside`.
+/// Verifies closure and planarity against the best-fit PCA/Newell plane of the first loop within
+/// `planarity_tol`, constructs a bounding planar `NurbsSurfacePatch`, projects the loops into 2D
+/// UV space, and trims. A loop in another loop is a hole, and a loop in a hole is one more face.
 ///
-/// Example: `let body = set_planar(&closed_circle, 1e-4)?;`
-pub fn set_planar(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result<BrepBodyModel, String> {
-    let (samples, centroid, normal) = validate_planar_boundary(boundary, planarity_tol)?;
+/// Example: `let body = set_planar(&[closed_circle], 1e-4)?;`
+pub fn set_planar(loops: &[NurbsCurve3D], planarity_tol: f64) -> Result<BrepBodyModel, String> {
+    let [boundary, others @ ..] = loops else {
+        return Err("set_planar with 0 loops: expected one closed curve or more".into());
+    };
+    let (first, centroid, normal) = validate_planar_boundary(boundary, planarity_tol)?;
+    let mut samples = vec![first];
+    for other in others {
+        check_boundary_closure(other, planarity_tol)?;
+        let points = sample_closed_boundary(other)?;
+        check_plane_deviation(&points, centroid, normal, planarity_tol)?;
+        samples.push(points);
+    }
+    trim_plane_to_loops(&samples, centroid, normal)
+}
+
+fn trim_plane_to_loops(
+    samples: &[Vec<[f64; 3]>],
+    centroid: [f64; 3],
+    normal: [f64; 3],
+) -> Result<BrepBodyModel, String> {
     let u_axis = orthogonal_unit(normal);
     let v_axis = vec3::normalize(vec3::cross(normal, u_axis), GEOM_EPS)
         .ok_or_else(|| "set_planar failed to construct orthonormal plane frame".to_string())?;
     let frame = (centroid, u_axis, v_axis);
-    let (xy, bounds) = project_to_plane_bounds(&samples, frame)?;
-    let (plane_patch, uv_loop) = build_bounded_plane_and_uv(frame, xy, bounds)?;
-    trim_surface_with_uv_loop(&plane_patch, &uv_loop, TrimKeepRegion::KeepInside)
+    let (xy, bounds) = project_to_plane_bounds(samples, frame)?;
+    let (plane_patch, loops) = build_bounded_plane_and_uv(frame, &xy, bounds)?;
+    trim_surface_to_regions(&plane_patch, &nested_regions(&loops)?)
         .map_err(|e| format!("set_planar trim failed: {e}"))
 }
 
@@ -82,21 +103,25 @@ fn check_boundary_closure(boundary: &NurbsCurve3D, planarity_tol: f64) -> Result
 }
 
 type PlaneFrame = ([f64; 3], [f64; 3], [f64; 3]);
+/// The polygon of each loop in the plane, and the bounds of all of them.
+type PlaneLoops = (Vec<Polygon>, [f64; 4]);
 
 fn project_to_plane_bounds(
-    samples: &[[f64; 3]],
+    samples: &[Vec<[f64; 3]>],
     (centroid, u_axis, v_axis): PlaneFrame,
-) -> Result<(Vec<[f64; 2]>, [f64; 4]), String> {
+) -> Result<PlaneLoops, String> {
     let project = |&p: &[f64; 3]| {
         let rel = vec3::sub(p, centroid);
         [vec3::dot(rel, u_axis), vec3::dot(rel, v_axis)]
     };
-    let xy: Vec<[f64; 2]> = samples.iter().map(project).collect();
-    let bounds = xy_bounds(&xy);
+    let polygon = |points: &Vec<[f64; 3]>| points.iter().map(project).collect();
+    let xy: Vec<Polygon> = samples.iter().map(polygon).collect();
     let tol = crate::tolerances::DIRECTION_TOL;
-    if bounds[1] - bounds[0] < tol || bounds[3] - bounds[2] < tol {
+    let is_thin = |b: [f64; 4]| b[1] - b[0] < tol || b[3] - b[2] < tol;
+    if xy.iter().any(|polygon| is_thin(xy_bounds(polygon))) {
         return Err("set_planar boundary encloses degenerate zero-area region".into());
     }
+    let bounds = xy_bounds(&xy.concat());
     Ok((xy, bounds))
 }
 
@@ -112,22 +137,21 @@ fn xy_bounds(xy: &[[f64; 2]]) -> [f64; 4] {
     })
 }
 
+/// A plane that is larger than the bounds, and the loops in its parameters.
 fn build_bounded_plane_and_uv(
     (centroid, u_axis, v_axis): PlaneFrame,
-    xy: Vec<[f64; 2]>,
+    xy: &[Polygon],
     [x_min, x_max, y_min, y_max]: [f64; 4],
-) -> Result<(NurbsSurfacePatch, Vec<[f64; 2]>), String> {
+) -> Result<(NurbsSurfacePatch, Vec<Polygon>), String> {
     let (sx, sy) = (x_max - x_min, y_max - y_min);
     let pad = 0.1 * sx.max(sy).max(0.1);
     let (u0, v0, w, h) = (x_min - pad, y_min - pad, sx + 2.0 * pad, sy + 2.0 * pad);
     let offset = vec3::add(vec3::scale(u_axis, u0), vec3::scale(v_axis, v0));
     let origin = vec3::add(centroid, offset);
     let patch = primitive_plane(origin, u_axis, v_axis, w, h).map_err(|e| e.to_string())?;
-    let uv = xy
-        .into_iter()
-        .map(|[x, y]| [(x - u0) / w, (y - v0) / h])
-        .collect();
-    Ok((patch, uv))
+    let to_uv = |[x, y]: &[f64; 2]| [(x - u0) / w, (y - v0) / h];
+    let uv = xy.iter().map(|it| it.iter().map(to_uv).collect());
+    Ok((patch, uv.collect()))
 }
 
 /// Offset a NURBS surface along its unit normal by a constant signed `distance` (`cm`).
@@ -209,12 +233,32 @@ fn sample_polyline_boundary(cvs: &[[f64; 3]]) -> Vec<[f64; 3]> {
 
 fn sample_smooth_boundary(boundary: &NurbsCurve3D) -> Vec<[f64; 3]> {
     let (t0, t1) = boundary.domain();
+    let even = |i: usize| t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
+    let mut places: Vec<f64> = (0..SMOOTH_BOUNDARY_SAMPLES).map(even).collect();
+    places.extend(corner_parameters(boundary));
+    places.sort_by(f64::total_cmp);
     let mut pts = Vec::new();
-    for i in 0..SMOOTH_BOUNDARY_SAMPLES {
-        let t = t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
+    for t in places {
         push_distinct_point(&mut pts, boundary.eval(t));
     }
     pts
+}
+
+/// The interior knots where the direction of the curve can change at once. The even samples do not
+/// hit the corners of a loop that is joined from several curves.
+fn corner_parameters(boundary: &NurbsCurve3D) -> Vec<f64> {
+    let (t0, t1) = boundary.domain();
+    let mut knots = boundary.knots.clone();
+    knots.dedup();
+    let count = |knot: f64| {
+        boundary
+            .knots
+            .iter()
+            .filter(|other| **other == knot)
+            .count()
+    };
+    let is_corner = |knot: &f64| t0 < *knot && *knot < t1 && count(*knot) >= boundary.degree;
+    knots.into_iter().filter(is_corner).collect()
 }
 
 fn push_distinct_point(pts: &mut Vec<[f64; 3]>, p: [f64; 3]) {

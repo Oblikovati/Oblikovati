@@ -71,7 +71,7 @@ fn m49_set_planar_certifies_circle_and_polygon_with_exact_analytic_area() {
 
     let r = 3.0;
     let circle = keypoint_circle([1.0, -2.0, 0.5], [1.0, 1.0, 2.0], r).expect("circle");
-    let circle_body = set_planar(&circle, 1e-4).expect("set_planar circle");
+    let circle_body = set_planar(&[circle], 1e-4).expect("set_planar circle");
     let (_, circle_area) = certify_body(&mut reg, &circle_body, "set_planar_circle");
     let expected_circle = PI * r * r;
     assert!(
@@ -91,7 +91,7 @@ fn m49_set_planar_certifies_circle_and_polygon_with_exact_analytic_area() {
         None,
     )
     .expect("rect");
-    let rect_body = set_planar(&rect, 1e-5).expect("set_planar rect");
+    let rect_body = set_planar(&[rect], 1e-5).expect("set_planar rect");
     let (_, rect_area) = certify_body(&mut reg, &rect_body, "set_planar_rect");
     assert!(
         (rect_area - 24.0).abs() < 1e-4,

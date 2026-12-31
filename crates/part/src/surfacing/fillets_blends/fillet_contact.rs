@@ -104,27 +104,12 @@ impl<'a> ContactTrace<'a> {
 
     /// The default side is that of the normal of the first surface, when it has a fillet.
     pub(super) fn run(&self) -> Result<ContactRun, String> {
-        let sides = [1.0, -1.0].map(|sign| self.longest_run(sign));
-        let [front, back] = &sides;
-        let (default, other) = match front.is_ok() {
-            true => (front, back),
-            false => (back, front),
-        };
-        let chosen = if self.contact.flip { other } else { default };
-        chosen.clone()
-    }
-
-    /// `count` sections in the run at equal parts of it, and these parts.
-    pub(super) fn stations(
-        &self,
-        run: &ContactRun,
-        count: usize,
-    ) -> Result<(Vec<f64>, Vec<FilletStation>), String> {
-        let part = |i: usize| i as f64 / (count - 1) as f64;
-        let parts: Vec<f64> = (0..count).map(part).collect();
-        let stations = parts.iter().map(|part| self.station_at(run, *part));
-        let stations = stations.collect::<Result<_, _>>()?;
-        Ok((parts, stations))
+        let front = self.longest_run(1.0);
+        // The search along the line is most of the work, thus only a necessary side has one.
+        match (front.is_ok(), self.contact.flip) {
+            (true, false) | (false, true) => front,
+            (true, true) | (false, false) => self.longest_run(-1.0),
+        }
     }
 
     /// The section at a part of the run, from 0 to 1.

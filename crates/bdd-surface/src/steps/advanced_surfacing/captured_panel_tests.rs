@@ -95,6 +95,14 @@ fn a_greyed_button_is_not_enabled() {
 }
 
 #[test]
+fn a_vector_has_one_field_for_each_axis() {
+    let read =
+        read_line("- Eye x/y/z and Up x/y/z (mm), showing the current camera (default 1, 2)");
+    let names = ["Eye X", "Eye Y", "Eye Z", "Up X", "Up Y", "Up Z"];
+    assert_eq!(read, names.map(|name| button(name, true)));
+}
+
+#[test]
 fn a_sentence_without_a_control_is_not_lost() {
     let text = "- A view-point manipulator appears at the origin";
     assert!(matches!(read_line(text)[..], [Captured::Unread(_)]));

@@ -26,7 +26,9 @@ use crate::{
         },
     },
     surfacing::{
-        ContinuityOrder, NurbsCurve3D, align_rebuild::detach_curve_at,
+        ContinuityOrder, NurbsCurve3D,
+        advanced_ops::{closed_loops, is_closed_curve},
+        align_rebuild::detach_curve_at,
         fillets_blends::extract_edge_curve,
     },
     tolerances::{CONFUSION_TOL, DIRECTION_TOL, PLANARITY_SEW_TOL, SPATIAL_CLOSURE_TOL_CM},
@@ -75,8 +77,8 @@ fn finalize_edge_loop_patch(
     guide_rails: Vec<NurbsCurve3D>,
     rail_refs: EdgeRefList,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    if is_single_planar_g0(&edges, crown, &guide_rails) {
-        return finalize_planar_edge_patch(doc, &edges[0]);
+    if let Some(loops) = planar_loops(&edges, crown, &guide_rails)? {
+        return finalize_planar_edge_patch(doc, &edges, loops);
     }
     let single = edges.len() == 1;
     let ordered = order_loop_for_patch(edges)?;
@@ -98,14 +100,16 @@ fn boundary_eval_options(
 
 fn finalize_planar_edge_patch(
     doc: &PartDocument,
-    edge: &BoundaryLoopEdge,
+    edges: &[BoundaryLoopEdge],
+    (boundary, more_loops): (NurbsCurve3D, Vec<NurbsCurve3D>),
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([edge.geom_ref.clone()]),
+        sketch_curve_refs: collect_refs(edges.iter().map(|edge| edge.geom_ref.clone())),
         ..Default::default()
     };
     let op = SurfacingOperation::SetPlanar {
-        boundary: edge.curve.clone(),
+        boundary,
+        more_loops,
         planarity_tol: PLANARITY_SEW_TOL,
     };
     finalize_with_refs(doc, KIND_BOUNDARY_PATCH, op, refs)
@@ -161,16 +165,41 @@ fn quad_sketch_curve_refs(
     Some(curves)
 }
 
-fn is_single_planar_g0(
+/// The closed loops of the edges, or no loop for the sides of an open patch.
+fn loops_of_edges(edges: &[BoundaryLoopEdge]) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let curves: Vec<_> = edges.iter().map(|edge| edge.curve.clone()).collect();
+    let loops = closed_loops(&curves);
+    if loops.is_none() && curves.iter().any(is_closed_curve) {
+        let subject = format!("boundaryPatch with a closed curve in {} edges", edges.len());
+        return Err(wire_err(
+            subject,
+            "only closed loops, or the edges of one loop",
+        ));
+    }
+    Ok(loops.unwrap_or_default())
+}
+
+/// The first loop and the other loops of a planar surface. `None` when the edges are the sides of
+/// one patch. Several loops can only make a planar surface.
+fn planar_loops(
     edges: &[BoundaryLoopEdge],
     crown: f64,
     guide_rails: &[NurbsCurve3D],
-) -> bool {
-    edges.len() == 1
-        && crown.abs() <= CONFUSION_TOL
-        && guide_rails.is_empty()
-        && edges[0].continuity == ContinuityOrder::G0Position
-        && is_closed_planar_curve(&edges[0].curve)
+) -> Result<Option<(NurbsCurve3D, Vec<NurbsCurve3D>)>, DomainError> {
+    let mut loops = loops_of_edges(edges)?.into_iter();
+    let (Some(first), others) = (loops.next(), loops.collect::<Vec<_>>()) else {
+        return Ok(None);
+    };
+    let is_position = |edge: &BoundaryLoopEdge| edge.continuity == ContinuityOrder::G0Position;
+    let is_plain =
+        crown.abs() <= CONFUSION_TOL && guide_rails.is_empty() && edges.iter().all(is_position);
+    if !others.is_empty() && !is_plain {
+        let subject = format!("boundaryPatch with {} closed loops", others.len() + 1);
+        let expected = "G0, no crown, and no guide rail, or the edges of one loop";
+        return Err(wire_err(subject, expected));
+    }
+    let is_disc = is_plain && edges.len() == 1 && is_closed_planar_curve(&first);
+    Ok((is_disc || !others.is_empty()).then_some((first, others)))
 }
 
 pub(super) fn parse_boundary_continuity(
@@ -286,10 +315,10 @@ fn resolve_guide_rails(
 }
 
 fn is_closed_planar_curve(curve: &NurbsCurve3D) -> bool {
-    let norm = curve.normalized_domain();
-    if vec3::dist(norm.eval(0.0), norm.eval(1.0)) > SPATIAL_CLOSURE_TOL_CM {
+    if !is_closed_curve(curve) {
         return false;
     }
+    let norm = curve.normalized_domain();
     let pts: Vec<[f64; 3]> = (0..16).map(|i| norm.eval((i as f64) / 16.0)).collect();
     let Some(normal) = best_plane_normal(&pts) else {
         return false;
