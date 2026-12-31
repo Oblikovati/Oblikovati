@@ -489,10 +489,11 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
 /// Encode raw reference key bytes as a lowercase hexadecimal string.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut digits = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        digits.push(char::from(HEX[usize::from(byte >> 4)]));
-        digits.push(char::from(HEX[usize::from(byte & 0x0f)]));
+    // The reply for a large mesh has millions of keys, thus the digits go directly to their places.
+    let mut digits = vec![0; bytes.len() * 2];
+    for (pair, byte) in digits.chunks_exact_mut(2).zip(bytes) {
+        pair[0] = HEX[usize::from(*byte >> 4)];
+        pair[1] = HEX[usize::from(*byte & 0x0f)];
     }
-    digits
+    String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }
