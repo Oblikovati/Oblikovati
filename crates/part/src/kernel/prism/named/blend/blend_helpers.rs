@@ -67,7 +67,7 @@ pub(super) fn build_candidate(
     document: DocumentGuid,
     edges: &[Vec<u8>],
     operation: BlendOperation,
-) -> Result<BlendCandidate, String> {
+) -> Result<BlendCandidate, BlendRefusal> {
     validate_inputs(edges, operation.distance())?;
     validate_selected_edges(&input.source, edges)?;
     let (source_shape, copied) = input.copy_body_and_sources("blend input")?;
@@ -88,7 +88,7 @@ fn check_op_tolerance(
     resolution: Option<PrismResolution>,
     (copied, edges): CopiedSourcesAndEdges<'_>,
     operation: BlendOperation,
-) -> Result<Option<PrismAchievedTolerance>, String> {
+) -> Result<Option<PrismAchievedTolerance>, BlendRefusal> {
     let op_name = match operation {
         BlendOperation::Fillet(_) => "fillet",
         BlendOperation::Chamfer(_) => "chamfer",
@@ -182,7 +182,7 @@ fn construct_candidate(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     operation: BlendOperation,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     match operation {
         BlendOperation::Fillet(radius) => construct_fillet(body, sources, edges, radius),
         BlendOperation::Chamfer(distance) => construct_chamfer(body, sources, edges, distance),
@@ -194,16 +194,16 @@ fn construct_fillet(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     radius: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     let mut maker = BRepFilletAPIMakeFillet::new(body, FilletShape::Rational)
         .map_err(|cause| cause.to_string())?;
     for key in edges {
-        add_fillet_edge(&mut maker, sources, key, radius)?;
+        add_fillet_edge(&mut maker, sources, key, radius).map_err(BlendRefusal::at_edge(key))?;
     }
     diagnostics::finish_fillet_blend(&mut maker, sources, edges, radius)
 }
 
-fn add_fillet_edge(
+pub(super) fn add_fillet_edge(
     maker: &mut BRepFilletAPIMakeFillet,
     sources: &[(Vec<u8>, Shape)],
     key: &[u8],
@@ -225,20 +225,29 @@ fn construct_chamfer(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     distance: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
     for key in edges {
-        let shape = named_edge_source(sources, key)?;
-        let label = diagnostics::format_source_key_label(key, sources);
-        let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
-        maker.add_with_dist(distance, &edge).map_err(|cause| {
-            format!(
-                "chamfer {label}, distance {:.2} mm: expected an admissible chamfer: {cause}",
-                distance * 10.0
-            )
-        })?;
+        add_chamfer_edge(&mut maker, sources, key, distance).map_err(BlendRefusal::at_edge(key))?;
     }
     diagnostics::finish_chamfer_blend(&mut maker, sources, edges, distance)
+}
+
+fn add_chamfer_edge(
+    maker: &mut BRepFilletAPIMakeChamfer,
+    sources: &[(Vec<u8>, Shape)],
+    key: &[u8],
+    distance: f64,
+) -> Result<(), String> {
+    let shape = named_edge_source(sources, key)?;
+    let label = diagnostics::format_source_key_label(key, sources);
+    let edge = martensite_tkbrep::topods::edge(shape).map_err(|cause| cause.to_string())?;
+    maker.add_with_dist(distance, &edge).map_err(|cause| {
+        format!(
+            "chamfer {label}, distance {:.2} mm: expected an admissible chamfer: {cause}",
+            distance * 10.0
+        )
+    })
 }
 
 pub(super) fn history_record(

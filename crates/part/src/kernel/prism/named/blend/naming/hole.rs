@@ -3,12 +3,12 @@
 use super::*;
 
 impl BlendNamedTopology {
-    pub(in crate::kernel::prism::named::blend) fn with_blend_input<T>(
+    pub(in crate::kernel::prism::named::blend) fn with_blend_input<T, E: From<String>>(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        build: impl FnOnce(super::super::BlendInputTopology<'_>) -> Result<T, String>,
-    ) -> Result<T, String> {
+        build: impl FnOnce(super::super::BlendInputTopology<'_>) -> Result<T, E>,
+    ) -> Result<T, E> {
         let input = self.source_topology(history, document)?;
         build(super::super::BlendInputTopology {
             body: &input.body,

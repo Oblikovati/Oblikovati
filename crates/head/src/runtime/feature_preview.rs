@@ -3,9 +3,12 @@
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
-use oblikovati_foundation::{DocumentId, Instant};
+use oblikovati_foundation::{Defect, DocumentId, Instant};
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
-use std::{collections::BTreeMap, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    time::Duration,
+};
 
 /// Everything that can change the previewed model.
 #[derive(Clone, Debug, PartialEq)]
@@ -31,6 +34,10 @@ pub(super) struct FeaturePreviewState {
     cost: Duration,
     /// The reason why the values of the panel make no feature.
     refusal: Option<String>,
+    /// The selected items that stop the feature in the kernel.
+    defects: Vec<Defect>,
+    /// The fields that are red because of `defects`.
+    marked_fields: BTreeSet<String>,
 }
 
 impl FeaturePreviewState {
@@ -59,7 +66,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // The panel gets new fields after each change, and these do not have the reason.
         let refusal = self.frame.feature_preview.refusal.as_deref();
         self.shell.property_panel_mut().set_refusal(refusal);
+        let fields = self.fields_with_defects();
+        let state = &mut self.frame.feature_preview;
+        let panel = self.shell.property_panel_mut();
+        panel.set_defects(&state.defects, fields, &mut state.marked_fields);
         drawn
+    }
+
+    /// The edges and the faces that stop the previewed feature. The view draws
+    /// them red (#4405).
+    pub(super) fn defective_items(&self) -> Vec<String> {
+        let defects = self.frame.feature_preview.defects.iter();
+        defects.map(|defect| defect.entity.clone()).collect()
+    }
+
+    /// The selection fields of the open panel that have one of the defective items.
+    fn fields_with_defects(&self) -> BTreeSet<String> {
+        let items = self.defective_items();
+        let tool = self.workspace.repl().active_tool();
+        let Some(tool) = tool.filter(|_| !items.is_empty()) else {
+            return BTreeSet::new();
+        };
+        let has_defect = |value: &PanelValue| match value {
+            PanelValue::Selection(all) => all.iter().any(|it| names_one_of(it, &items)),
+            _ => false,
+        };
+        let fields = tool.commit_values().into_iter();
+        let marked = fields.filter(|(_, value)| has_defect(value));
+        marked.map(|(field, _)| field).collect()
     }
 
     fn refresh_workspace_preview(&mut self) -> Result<(), String> {
@@ -163,9 +197,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             true => self.workspace.feature_preview(),
             false => Ok(None),
         };
-        let has_reason = preview.is_err() || !self.wants_preview();
-        let refusal = has_reason.then(|| self.workspace.panel_refusal());
-        self.frame.feature_preview.refusal = refusal.flatten();
+        self.keep_preview_refusal(preview.is_err());
         self.frame.feature_preview.cost = started.elapsed();
         match preview {
             Ok(snapshot) => snapshot,
@@ -174,6 +206,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 None
             }
         }
+    }
+
+    /// Keep why the open panel has no result, and which selected items stop it.
+    fn keep_preview_refusal(&mut self, has_failed: bool) {
+        // The search for a reason evaluates the part again, and the defects are then gone.
+        let defects = match has_failed {
+            true => self.workspace.preview_defects(),
+            false => Vec::new(),
+        };
+        let has_reason = has_failed || !self.wants_preview();
+        let refusal = has_reason.then(|| self.workspace.panel_refusal());
+        let refusal = refusal.flatten();
+        // Values that describe no feature did not reach the kernel, thus it named no item.
+        self.frame.feature_preview.defects = match refusal.is_none() {
+            true => defects,
+            false => Vec::new(),
+        };
+        self.frame.feature_preview.refusal = refusal;
     }
 
     /// Draw a model that is not accepted yet.
@@ -188,6 +238,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.last_scene_stamp = None;
         self.sync_display_from_workspace().map(drop)
     }
+}
+
+/// A field can have the reference key of an edge with or without the kind before it.
+fn names_one_of(item: &str, defective: &[String]) -> bool {
+    let key = |text: &str| text.rsplit(':').next().map(str::to_owned);
+    defective.iter().any(|it| key(it) == key(item))
 }
 
 fn selectors_satisfied(spec: &PropertyPanelSpec) -> bool {
