@@ -4,7 +4,7 @@
 
 use super::super::{
     curves::NurbsCurve3D,
-    fit_axis::FitAxis,
+    fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
     primary_surfaces::NurbsSurfacePatch,
     section_along_rail::{SectionPoles, plain_pole, section_along_rail, weighted_place},
 };
@@ -70,10 +70,12 @@ pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     let trig = spec.draft_angle_deg.to_radians().sin_cos();
     let rail = FitAxis::new(edge.degree, &edge.knots);
     let section = FitAxis::new(across, &clamped_bezier_knots(across));
-    section_along_rail(rail.clone(), &section, &|u| {
+    let section_at = |u: f64| {
         let poles = build_flange_section(spec, u, trig, has_crown)?;
         Ok(with_weight(&poles, edge_weight(&edge, &rail, u)))
-    })
+    };
+    let flange = section_along_rail(rail.clone(), &section, SURFACE_FIT_TOL_CM, &section_at)?;
+    Ok(flange.patch)
 }
 
 /// The weight of a rational edge at `u`. A flange with the weights of its edge is exact on a

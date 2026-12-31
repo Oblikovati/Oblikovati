@@ -10,6 +10,8 @@ const COMMAND: &str = "Inspect.MoveLocator";
 const PROMPT: &str = "Select and / or move locator(s)";
 /// The pointer can be this far from the start of a label, in pixels.
 const REACH: i32 = 12;
+/// From the place of a label down to the middle of its text, in pixels.
+const TEXT_MIDDLE: i32 = 15;
 /// The size of the text of a label in pixels: the height, and the width of a character.
 const TEXT: [i32; 2] = [28, 9];
 
@@ -84,20 +86,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let below = labels.filter_map(|(locator, label)| {
             let [pixel, _] = self.label_pixels(locator, label)?;
             let away = [0, 1].map(|axis| position[axis] - pixel[axis]);
-            let far = away[0].pow(2) + away[1].pow(2);
+            let far = away[0].pow(2) + (away[1] - TEXT_MIDDLE).pow(2);
             is_on_label(away, &label.1).then_some((far, (locator, label, pixel)))
         });
         below.min_by_key(|(far, _)| *far).map(|(_, found)| found)
     }
 
-    /// From the place of the value to an annotation that has its usual distance on the screen.
+    /// From the place of the value to an annotation that has its usual distance on the screen, or to
+    /// a label below other labels.
     fn note_offset(
         &self,
         locator: &DrawnLocator,
-        (_, _, at, measured): &Label,
+        (value, _, at, measured): &Label,
         pixel: [i32; 2],
     ) -> Option<[f64; 3]> {
-        if !locator.is_note || at != measured {
+        let is_beside = locator.is_note || locator.labels_above(value, *at) > 0;
+        if !is_beside || at != measured {
             return Some([0.0; 3]);
         }
         Some(Vec3::sub(self.place_beside(*at, pixel).ok()?, *at))

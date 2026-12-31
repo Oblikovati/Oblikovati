@@ -4,11 +4,13 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_bodies_finite,
+        audit::collections::body_box,
         eval::blackbox::rebuild_live_document,
+        geometry_probe::{Point3, edge_key, edit_arguments, gaps, largest},
         shared::{
-            add_feature, assert_feature_present, assert_live_ui_text, assert_min_bodies,
-            assert_widget_present, create_cv_curve, create_nurbs_primitive, exec_cmd,
-            list_model_features, submit_line_raw,
+            add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
+            assert_min_bodies, assert_widget_present, create_cv_curve, create_nurbs_primitive,
+            exec_cmd, list_model_features, submit_line_raw,
         },
     },
     world::BddWorld,
@@ -24,6 +26,26 @@ fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
         "weights": [1.0, 1.0],
         "knots": [0.0, 0.0, 1.0, 1.0]
     })
+}
+
+const FOLLOWING_SQUARE: &str = "FollowingSquare";
+/// The argument, the name, and the two ends in cm of each boundary curve.
+const BOUNDARIES: [(&str, &str, [Point3; 2]); 4] = [
+    ("c0", "Front", [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]]),
+    ("c1", "Back", [[0.0, 10.0, 0.0], [10.0, 10.0, 0.0]]),
+    ("d0", "Left", [[0.0, 0.0, 0.0], [0.0, 10.0, 0.0]]),
+    ("d1", "Right", [[10.0, 0.0, 0.0], [10.0, 10.0, 0.0]]),
+];
+
+/// The health text of a feature in the Model Browser; it is empty for a good feature.
+fn health_of(world: &BddWorld, name: &str) -> String {
+    let features = list_model_features(world);
+    let feature = features.iter().find(|feature| feature.name == name);
+    let feature = feature.unwrap_or_else(|| panic!("expected {name:?} in {features:?}"));
+    match feature.health.as_str() {
+        "ok" => String::new(),
+        other => other.to_owned(),
+    }
 }
 
 #[given("Rail is active with 1 generation curve and 1 rail")]
@@ -194,34 +216,58 @@ fn then_mirroring_produces_no_crease(world: &mut BddWorld) {
 
 #[given("a square surface committed in the Model Browser")]
 fn given_square_built_with_history(world: &mut BddWorld) {
-    when_select_four_boundaries_in_turn(world);
+    let sides = BOUNDARIES.map(|(argument, name, points)| {
+        let line = json!({ "points": points, "degree": 1 });
+        add_named_feature(world, "cvCurve", line, name);
+        json!({ argument: { "referenceKey": edge_key(world, name, 0) } })
+    });
+    let mut args = json!({});
+    for side in sides {
+        let side = side.as_object().expect("one argument").clone();
+        args.as_object_mut().expect("arguments").extend(side);
+    }
+    add_named_feature(world, "square", args, FOLLOWING_SQUARE);
+    assert_eq!(
+        health_of(world, FOLLOWING_SQUARE),
+        "",
+        "health at the start"
+    );
 }
 
 #[when("I move one boundary curve so it no longer meets its neighbour")]
 fn when_move_boundary_curve_separate_corners(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "MOVE 0 0 20");
+    let lifted = BOUNDARIES[0].2.map(|[x, y, z]| [x, y, z + 2.0]);
+    edit_arguments(
+        world,
+        BOUNDARIES[0].1,
+        &json!({ "points": lifted, "degree": 1 }),
+    );
 }
 
 #[then("the surface is shown as failed to build")]
 fn then_square_shown_failed(world: &mut BddWorld) {
-    let features = list_model_features(world);
+    let health = health_of(world, FOLLOWING_SQUARE);
     assert!(
-        features
-            .iter()
-            .any(|f| !f.health.is_empty() && f.health != "ok"),
-        "expected failed feature health indicator in model.tree"
+        health.to_ascii_lowercase().contains("corner"),
+        "expected the failure of the corners that do not meet, got {health:?}"
     );
 }
 
 #[then("restoring the curve rebuilds the surface")]
 fn then_restoring_curve_rebuilds_square(world: &mut BddWorld) {
-    world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .undo()
-        .expect("transactions.undo");
-    assert_min_bodies(world, 1);
+    let (_, name, points) = BOUNDARIES[0];
+    edit_arguments(world, name, &json!({ "points": points, "degree": 1 }));
+    assert_eq!(
+        health_of(world, FOLLOWING_SQUARE),
+        "",
+        "health after the repair"
+    );
+    let read = body_box(world, FOLLOWING_SQUARE);
+    let gap = largest(&gaps(&read, &[[0.0; 3], [10.0, 10.0, 0.0]]));
+    assert!(
+        gap < 1e-3,
+        "expected the square of 10 cm again, got {read:?}"
+    );
 }
 
 #[then("the prompt asks for the first boundary curve or a snapped position")]

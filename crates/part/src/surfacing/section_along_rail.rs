@@ -3,13 +3,14 @@
 //! the section at each place of the rail, and the surface is measured between the places (#4405).
 
 use super::{
-    fit_axis::{FitAxis, SURFACE_FIT_TOL_CM, transposed},
+    fit_axis::{FitAxis, transposed},
     primary_surfaces::{
         NurbsSurfacePatch,
         basis::{basis_functions, find_span},
     },
 };
 use crate::vec3;
+use std::{cell::RefCell, collections::BTreeMap};
 
 /// Places across the section where the surface is measured.
 const ACROSS: [f64; 5] = [0.0, 0.25, 0.5, 0.75, 1.0];
@@ -23,27 +24,62 @@ pub(super) fn plain_pole([x, y, z]: [f64; 3]) -> [f64; 4] {
     [x, y, z, 1.0]
 }
 
+/// A surface from `section_along_rail`, and the places of the rail where it is exact.
+#[derive(Debug)]
+pub(super) struct RailSurface {
+    pub(super) patch: NurbsSurfacePatch,
+    pub(super) places: Vec<f64>,
+}
+
 /// The surface with the rail along U and the section along V. `rail` has the degree and the knots
-/// to start with; it gets more spans when the surface is too far from the sections. Each section
-/// has the degree and the knots of `section`.
+/// to start with; it gets more spans while the surface is more than `limit` cm from the sections.
+/// Each section has the degree and the knots of `section`.
 ///
 /// # Example
 /// ```ignore
-/// let ruled = section_along_rail(rail, &straight, &|t| Ok(vec![plain_pole(start(t)), plain_pole(end(t))]))?;
+/// let ends = |t| Ok(vec![plain_pole(start(t)), plain_pole(end(t))]);
+/// let ruled = section_along_rail(rail, &straight, SURFACE_FIT_TOL_CM, &ends)?.patch;
 /// ```
 pub(super) fn section_along_rail(
     mut rail: FitAxis,
     section: &FitAxis,
+    limit: f64,
     section_at: &SectionAt<'_>,
-) -> Result<NurbsSurfacePatch, String> {
+) -> Result<RailSurface, String> {
+    let solved = SolvedSections::new(section_at);
+    let section_at = |t: f64| solved.at(t);
     loop {
-        let fit = through_sections(&rail, section, section_at)?;
-        let is_far = |t: f64| is_far_from(&fit, section, t, &section_at(t)?);
+        let patch = through_sections(&rail, section, &section_at)?;
+        let is_far = |t: f64| Ok(gap_from(&patch, section, t, &section_at(t)?)? > limit);
         let far = rail.far_spans(&is_far)?;
         if !far.contains(&true) {
-            return Ok(fit);
+            let places = rail.places();
+            return Ok(RailSurface { patch, places });
         }
-        rail = rail.refined(&far)?;
+        rail = rail.refined(&far, limit)?;
+    }
+}
+
+/// Each section is solved one time: a refinement uses the places of the fit before it, and its new
+/// places are probes of that fit.
+struct SolvedSections<'a> {
+    solve: &'a SectionAt<'a>,
+    known: RefCell<BTreeMap<u64, SectionPoles>>,
+}
+
+impl<'a> SolvedSections<'a> {
+    fn new(solve: &'a SectionAt<'a>) -> Self {
+        let known = RefCell::default();
+        Self { solve, known }
+    }
+
+    fn at(&self, t: f64) -> Result<SectionPoles, String> {
+        if let Some(poles) = self.known.borrow().get(&t.to_bits()) {
+            return Ok(poles.clone());
+        }
+        let poles = (self.solve)(t)?;
+        self.known.borrow_mut().insert(t.to_bits(), poles.clone());
+        Ok(poles)
     }
 }
 
@@ -81,12 +117,13 @@ fn place_of([x, y, z, weight]: [f64; 4]) -> [f64; 3] {
     vec3::scale([x, y, z], 1.0 / weight)
 }
 
-fn is_far_from(
+/// The largest distance in cm between the surface at `t` and the section that it must have there.
+fn gap_from(
     fit: &NurbsSurfacePatch,
     section: &FitAxis,
     t: f64,
     wanted: &[[f64; 4]],
-) -> Result<bool, String> {
+) -> Result<f64, String> {
     let (first, last) = fit.v_domain();
     let gap = |share: f64| {
         let v = first + (last - first) * share;
@@ -94,7 +131,7 @@ fn is_far_from(
     };
     let gaps = ACROSS.map(gap);
     match gaps.iter().all(|gap| gap.is_finite()) {
-        true => Ok(gaps.iter().any(|gap| *gap > SURFACE_FIT_TOL_CM)),
+        true => Ok(gaps.into_iter().fold(0.0, f64::max)),
         false => Err(format!(
             "section at {t} of the rail: expected finite places, got {wanted:?}"
         )),

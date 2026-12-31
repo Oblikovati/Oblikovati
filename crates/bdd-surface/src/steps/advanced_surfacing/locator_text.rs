@@ -163,15 +163,39 @@ pub(crate) fn row_values(world: &BddWorld, start: &str) -> Vec<f64> {
     })
 }
 
+/// The browser has a row of a locator with exactly this `text`.
+///
+/// # Example
+/// `assert_browser_row(world, "G0: pass");`
+pub(crate) fn assert_browser_row(world: &BddWorld, text: &str) {
+    eventually("a row of the browser", || {
+        let shown = nodes(world);
+        let rows = shown.iter().filter(|node| is_browser_row(node));
+        let rows: Vec<_> = rows.map(|node| node.name.as_str()).collect();
+        let message = || format!("expected the row {text:?}, got {rows:?}");
+        rows.contains(&text).then_some(()).ok_or_else(message)
+    });
+}
+
+/// Number of the rows of the browser whose text starts with `start`.
+///
+/// # Example
+/// `let checks = count_browser_rows(world, "SurfaceContinuity");`
+pub(crate) fn count_browser_rows(world: &BddWorld, start: &str) -> usize {
+    let shown = nodes(world);
+    let rows = shown.iter().filter(|node| is_browser_row(node));
+    rows.filter(|node| node.name.starts_with(start)).count()
+}
+
 /// The window shows `count` labels with `words`.
 ///
 /// # Example
 /// `assert_label_count(world, "constant", 1);`
 pub(crate) fn assert_label_count(world: &BddWorld, words: &str, count: usize) {
     eventually("the labels in the view", || {
-        let found = labels(&nodes(world), words).len();
-        let message = || format!("expected {count} labels with {words:?}, got {found}");
-        (found == count).then_some(()).ok_or_else(message)
+        let found = labels(&nodes(world), words);
+        let message = || format!("expected {count} labels with {words:?}, got them at {found:?}");
+        (found.len() == count).then_some(()).ok_or_else(message)
     });
 }
 

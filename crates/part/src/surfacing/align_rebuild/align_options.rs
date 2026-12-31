@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The options of an alignment of two surfaces (#4254, #4405).
+use super::align_both::AlignIntersection;
+use serde::{Deserialize, Serialize};
+
+fn default_align_scale() -> f64 {
+    1.0
+}
+
+/// Strategy controlling how `align_surface_edge_with_options` modifies slave CVs (Section 5o).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AlignModifyMode {
+    /// Project boundary displacement smoothly into interior CV rows with falloff.
+    #[default]
+    Project,
+    /// Modify only the boundary CV rows required for the requested continuity order.
+    Edge,
+}
+
+/// Alias-parity alignment options for `align_surface_edge_with_options` (Section 5o).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlignSurfaceOptions {
+    #[serde(default)]
+    pub modify: AlignModifyMode,
+    #[serde(default = "default_align_scale")]
+    pub tangent_scale: f64,
+    #[serde(default = "default_align_scale")]
+    pub curvature_scale: f64,
+    /// The CV row at the edge of the moved surface stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_position: bool,
+    /// The second CV row of the moved surface stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_tangent: bool,
+    /// The alignment changes the two surfaces, and what occurs with the edge of the fixed one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub both: Option<AlignIntersection>,
+    /// The fixed surface goes this part of the way to the middle of the gap, from 0 to 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position_influence: Option<f64>,
+    /// The surface goes only this part of the way to its aligned shape. No recipe has it.
+    #[serde(skip)]
+    pub part: Option<f64>,
+}
+
+impl Default for AlignSurfaceOptions {
+    fn default() -> Self {
+        Self {
+            modify: AlignModifyMode::Edge,
+            tangent_scale: 1.0,
+            curvature_scale: 1.0,
+            lock_position: false,
+            lock_tangent: false,
+            both: None,
+            position_influence: None,
+            part: None,
+        }
+    }
+}
+
+pub(super) fn validate_align_options(options: AlignSurfaceOptions) -> Result<(), String> {
+    if !options.tangent_scale.is_finite() || options.tangent_scale <= 0.0 {
+        return Err(format!(
+            "align tangent_scale ({}) must be finite and > 0",
+            options.tangent_scale
+        ));
+    }
+    if !options.curvature_scale.is_finite() || options.curvature_scale <= 0.0 {
+        return Err(format!(
+            "align curvature_scale ({}) must be finite and > 0",
+            options.curvature_scale
+        ));
+    }
+    Ok(())
+}

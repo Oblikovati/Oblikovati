@@ -55,6 +55,87 @@ pub(super) fn step(rt: &mut Runtime, redo: bool) {
     frame(rt);
 }
 
+fn runtime_with_sides(far: f64) -> Runtime {
+    let mut rt = runtime_over_rectangle();
+    for start in [0.0, far] {
+        let row = |y: f64| [start, start + 1.0, start + 2.0].map(|x| [x, y, 0.0]);
+        let args = json!({ "uCurves": [row(0.0), row(1.0), row(2.0)] });
+        call_wire(
+            &mut rt,
+            "features.add",
+            json!({ "kind": "networkSurface", "args": args }),
+        );
+    }
+    frame(&mut rt);
+    rt.start_command("Inspect.SurfaceContinuity").unwrap();
+    click(&mut rt, [0.6, 0.7, 0.0]);
+    click(&mut rt, [far + 1.4, 0.7, 0.0]);
+    rt
+}
+
+fn kept(rt: &Runtime) -> usize {
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    part.document().locator_names().len()
+}
+
+#[test]
+fn a_check_without_a_shared_edge_tells_the_reason_and_leaves_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(3.0);
+    assert!(rt.commit_locator_panel(false));
+    assert_eq!(rt.status_message(), "No shared edges within tolerance");
+    assert_eq!(kept(&rt), 0);
+}
+
+#[test]
+fn the_labels_of_one_station_are_below_each_other() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    rt.edit_locator_panel("Show Max Labels", &PanelValue::Toggle(true));
+    frame(&mut rt);
+    let lines = rt.build_frame_commands().gizmo_lines.into_iter();
+    let largest = lines.filter(|(_, _, label)| label.starts_with("Largest"));
+    let places: Vec<_> = largest.map(|(path, _, _)| path[0]).collect();
+    assert_eq!(places.len(), 3);
+    let is_free = |pair: &[[i32; 2]]| (pair[0][1] - pair[1][1]).abs() >= 18;
+    assert!(places.windows(2).all(is_free), "{places:?}");
+}
+
+/// The second of three labels goes with the pointer, and it does not jump to the first line.
+#[test]
+fn a_label_below_a_label_moves_from_its_own_line() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    rt.edit_locator_panel("Show Max Labels", &PanelValue::Toggle(true));
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    let place = |rt: &Runtime| {
+        let mut lines = rt.build_frame_commands().gizmo_lines.into_iter();
+        let label = lines.find(|(_, _, label)| label.starts_with("Largest Angle"));
+        label.unwrap().0[0]
+    };
+    let start = place(&rt);
+    rt.start_command("Inspect.MoveLocator").unwrap();
+    let pressed = [start[0] + 30, start[1] + 15];
+    assert!(rt.press_locator_label(pressed));
+    rt.release_locator_label([pressed[0] + 50, pressed[1] - 40]);
+    frame(&mut rt);
+    let end = place(&rt);
+    let off = [end[0] - start[0] - 50, end[1] - start[1] + 40];
+    assert!(off.iter().all(|it| it.abs() <= 1), "{start:?} to {end:?}");
+}
+
+#[test]
+fn a_check_without_persistence_goes_with_its_tool() {
+    let _lease = crate::test_context::acquire();
+    for persists in [true, false] {
+        let mut rt = runtime_with_sides(2.0);
+        rt.edit_locator_panel("Locator Persistence", &PanelValue::Toggle(persists));
+        assert!(rt.commit_locator_panel(false));
+        assert_eq!(kept(&rt), usize::from(persists));
+    }
+}
+
 #[test]
 fn two_clicks_measure_and_the_prefix_changes_the_label_at_once() {
     let _lease = crate::test_context::acquire();

@@ -70,6 +70,25 @@ fn source_pieces(source: &Shape, range: [f64; 2], is_face: bool) -> Result<Vec<P
     Ok(pieces)
 }
 
+/// Two edges, or two faces with their borders, that have exactly the same control points and side. A
+/// shape without control points is not the same as another one.
+pub(crate) fn has_same_geometry(a: &Shape, b: &Shape) -> bool {
+    let pieces = |shape: &Shape| -> Result<_, String> {
+        let is_face = topods::face(shape).is_ok();
+        let border = is_face.then(|| border_pieces(shape)).transpose()?;
+        let inside = match is_face {
+            true => face_pieces(shape)?,
+            false => edge_pieces(shape, [0.0, 1.0])?,
+        };
+        Ok((inside, border))
+    };
+    let is_same = |(a, b)| a == b;
+    a.orientation() == b.orientation()
+        && pieces(a)
+            .and_then(|a| Ok((a, pieces(b)?)))
+            .is_ok_and(is_same)
+}
+
 /// The borders of a face. A search in the inside comes near to them but not on them.
 fn border_pieces(face: &Shape) -> Result<Vec<Piece>, String> {
     let mut pieces = Vec::new();

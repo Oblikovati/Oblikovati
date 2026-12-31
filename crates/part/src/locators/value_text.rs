@@ -2,7 +2,7 @@
 //! The text of the label of a measured value (#4405).
 
 use super::{Locator, LocatorKind, measurement::LocatorValue};
-use oblikovati_foundation::{Quantity, UnitsOfMeasure};
+use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
 
 /// What an annotation shows until the user types its words.
 const NEW_NOTE: &str = "Text";
@@ -14,7 +14,7 @@ impl LocatorValue {
             let words = locator.options.text.as_str();
             return if words.is_empty() { NEW_NOTE } else { words }.to_owned();
         }
-        if locator.options.show_prefix || locator.kind.has_range() {
+        if locator.options.show_prefix || locator.kind.has_named_values() {
             return self.named_text(units);
         }
         self.starred_number(units)
@@ -41,6 +41,10 @@ impl LocatorValue {
         let Some(amount) = self.amount else {
             return "infinity".into();
         };
+        if self.dimension == Dimension::Unitless {
+            // Only a difference of curvatures has no unit, as a part of the larger one.
+            return format!("{:.1} %", 100.0 * amount);
+        }
         let quantity = Quantity::new(amount, self.dimension);
         let shown = units.display_rounded_expression(quantity);
         shown.unwrap_or_else(|cause| cause.to_string())

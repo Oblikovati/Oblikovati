@@ -27,8 +27,14 @@ use crate::{
                 assert_freeform_other_edges_smooth, assert_no_surface_bodies,
             },
             shared::list_model_features,
-            surfaces_ext::surface_results::{assert_u_still_reversed, assert_uv_still_exchanged},
-            transform::symmetry_fillet::{assert_projection_off, assert_square_to_plane},
+            surfaces_ext::{
+                align_both::assert_both_modified,
+                surface_results::{assert_u_still_reversed, assert_uv_still_exchanged},
+            },
+            transform::{
+                symmetry_curve::{assert_alignment_in_history, assert_same_end},
+                symmetry_fillet::{assert_projection_off, assert_square_to_plane},
+            },
         },
         expect,
     },
@@ -111,6 +117,10 @@ fn try_assert_curve(world: &mut BddWorld, step: &str) -> bool {
             assert_curve_edit_param(world, "BlendChord22", "Chord");
             assert_curve_edit_param(world, "BlendUniform22", "Uniform");
         }
+        "the curve has the symmetry plane alignment in its history" => {
+            assert_alignment_in_history(world);
+        }
+        "the alignment refers to the same end of the curve" => assert_same_end(world),
         _ => return false,
     }
     true
@@ -137,6 +147,12 @@ fn assert_body_state(world: &mut BddWorld, step: &str) {
         }
         "the document contains the three surfaces and no group node" => {
             assert_three_surfaces_no_group(world);
+        }
+        "the alignment definition records Modify Both with Intersection Fixed" => {
+            assert_both_modified(world, "Fixed");
+        }
+        "the alignment definition records Modify Both with Intersection Free" => {
+            assert_both_modified(world, "Free");
         }
         "the edge remains 1 mm from the plane" => assert_square_to_plane(world, 0.1),
         "the U direction of the result surface is still reversed" => assert_u_still_reversed(world),

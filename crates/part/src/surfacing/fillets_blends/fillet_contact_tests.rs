@@ -185,3 +185,59 @@ fn a_line_beside_the_surface_is_refused() {
     let made = SurfaceFilletSpec::from_contact(surfaces, contact).build();
     assert!(made.unwrap_err().contains("expected a line on it"));
 }
+
+/// A fillet from a contact line with three waves, which needs more sections than the usual line.
+fn wavy(surfaces: [NurbsSurfacePatch; 2]) -> SurfaceFilletSpec {
+    let at = |i: u32| {
+        let part = f64::from(i) / 160.0;
+        surfaces[0].eval(0.6 + 0.04 * (6.0 * std::f64::consts::PI * part).sin(), part)
+    };
+    let points: Vec<_> = (0..=160).map(at).collect();
+    let line = NurbsCurve3D::interpolate_edit_points(3, &points).unwrap();
+    SurfaceFilletSpec::from_contact(surfaces, FilletContact::along(vec![line]))
+}
+
+/// The largest distance in cm of the two edges of the fillet from the line and the second surface.
+fn edge_gaps(spec: &SurfaceFilletSpec, fillet: &NurbsSurfacePatch) -> [f64; 2] {
+    let line = &spec.contact.as_ref().unwrap().curves[0];
+    let mut largest = [0.0_f64; 2];
+    for step in 0..=300 {
+        let u = f64::from(step) / 300.0;
+        let from_line = nearest_on(line, fillet.eval(u, 0.0));
+        let (_, _, from_surface) = spec.surface_b.closest_point_uv(fillet.eval(u, 1.0));
+        largest = [largest[0].max(from_line), largest[1].max(from_surface)];
+    }
+    largest
+}
+
+/// The start for the exact search is the nearest of many places.
+fn nearest_on(line: &NurbsCurve3D, point: [f64; 3]) -> f64 {
+    let (first, last) = line.domain();
+    let at = |step: i32| first + (last - first) * f64::from(step) / 400.0;
+    let distance = |t: &f64| vec3::dist(line.eval(*t), point);
+    let near = (0..=400).map(at);
+    let near = near.min_by(|a, b| distance(a).total_cmp(&distance(b)));
+    crate::surfacing::align_rebuild::curve_math::closest_point_distance(line, point, near.unwrap())
+}
+
+/// Trim and Stitch join the fillet to the surface at the contact line. With the limit of a fillet
+/// from a radius, the edge is more than 5e-5 cm from the line.
+#[test]
+fn a_strongly_curved_contact_line_is_the_edge_of_the_fillet() {
+    let spec = wavy(curved());
+    let gaps = edge_gaps(&spec, &spec.build().unwrap());
+    let limit = tolerances::CONTACT_FIT_TOL_CM;
+    assert!(gaps.iter().all(|gap| *gap < limit), "{gaps:?} cm");
+}
+
+/// The places of the sections are not at equal distances after a refinement of some spans.
+#[test]
+fn the_contact_curves_of_a_trim_have_the_parameter_of_the_fillet() {
+    let mut spec = wavy(curved());
+    spec.trim_type = FilletTrimType::Manual;
+    let made = spec.build_with_trim().unwrap();
+    let curves = [made.contact_cos_a, made.contact_cos_b].map(Option::unwrap);
+    let gaps = curves.map(|curve| curve.max_3d_residual);
+    let limit = 2.0 * tolerances::CONTACT_FIT_TOL_CM;
+    assert!(gaps.iter().all(|gap| *gap < limit), "{gaps:?} cm");
+}

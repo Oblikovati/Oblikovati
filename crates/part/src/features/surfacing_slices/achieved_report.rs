@@ -2,9 +2,11 @@
 //! The measured results of a surface tool for the wire: `FeatureOutputs.surfaceReport` (#4405).
 //! A value that the feature did not measure is absent, because zero is a measured value.
 use super::{
-    achieved::{current_operation, is_measured, joint, largest_distance, reached, source},
+    achieved::{
+        current_operation, curve_joint, is_measured, joint, largest_distance, reached, source,
+    },
     project_curve::vector_lines,
-    symmetry_align::edge_name,
+    symmetry_align::{edge_name, end_name},
 };
 use crate::{
     document::PartDocument,
@@ -41,17 +43,22 @@ pub(crate) fn surface_report(
     id: FeatureId,
 ) -> Option<SurfaceReport> {
     let current = current_operation(doc, Some(evaluated), (id, is_reported))?;
-    if let SurfacingOperation::SurfaceFillet { spec } = &current {
-        return fillet_report(spec);
+    match &current {
+        SurfacingOperation::SurfaceFillet { spec } => fillet_report(spec),
+        SurfacingOperation::SymmetryAlignCurve { .. } => curve_report(&current),
+        _ => patch_report(&current),
     }
+}
+
+fn patch_report(current: &SurfacingOperation) -> Option<SurfaceReport> {
     let result = current.build_patch().ok()?;
     if matches!(current, SurfacingOperation::ReverseUv { .. }) {
         return directions_report(&result);
     }
-    let deviation = source(&current).map(|source| largest_distance(source, &result));
+    let deviation = source(current).map(|source| largest_distance(source, &result));
     Some(SurfaceReport {
         max_deviation: deviation.map(Box::new),
-        alignment: alignment(&current, &result).map(Box::new),
+        alignment: alignment(current, &result).map(Box::new),
         ..SurfaceReport::default()
     })
 }
@@ -59,6 +66,21 @@ pub(crate) fn surface_report(
 fn is_reported(operation: &SurfacingOperation) -> bool {
     use SurfacingOperation::{ReverseUv, SurfaceFillet};
     is_measured(operation) || matches!(operation, SurfaceFillet { .. } | ReverseUv { .. })
+}
+
+fn curve_report(operation: &SurfacingOperation) -> Option<SurfaceReport> {
+    let SurfacingOperation::SymmetryAlignCurve { align, .. } = operation else {
+        return None;
+    };
+    let (end, found) = curve_joint(operation)?;
+    let alignment = SurfaceAlignmentReport {
+        used_curve_end: end_name(end).into(),
+        ..alignment_of(contract_continuity(align.continuity), &found)
+    };
+    Some(SurfaceReport {
+        alignment: Some(Box::new(alignment)),
+        ..SurfaceReport::default()
+    })
 }
 
 /// The unit tangents of the surface at the middle of its domain. A pole has none.

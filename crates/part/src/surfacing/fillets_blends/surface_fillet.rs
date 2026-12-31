@@ -6,7 +6,7 @@
 use super::super::{
     blend_curve::{BlendCurveSpec, BlendEndpointState, build_blend_curve},
     curves::NurbsCurve3D,
-    fit_axis::FitAxis,
+    fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
     primary_surfaces::NurbsSurfacePatch,
     section_along_rail::section_along_rail,
     tool_contract::ContinuityOrder,
@@ -189,7 +189,7 @@ impl SurfaceFilletSpec {
 ///
 /// Example: `let fillet = build_surface_fillet(&spec)?;`
 pub fn build_surface_fillet(spec: &SurfaceFilletSpec) -> Result<NurbsSurfacePatch, String> {
-    let (patch, _) = build_fillet_patch_and_stations(spec)?;
+    let (patch, _) = build_fillet_patch_and_path(spec)?;
     Ok(patch)
 }
 
@@ -200,13 +200,20 @@ pub fn build_surface_fillet(spec: &SurfaceFilletSpec) -> Result<NurbsSurfacePatc
 pub fn build_surface_fillet_with_trim(
     spec: &SurfaceFilletSpec,
 ) -> Result<SurfaceFilletResult, String> {
-    let (patch, stations) = build_fillet_patch_and_stations(spec)?;
-    assemble_fillet_result(spec, patch, &stations)
+    let (patch, path) = build_fillet_patch_and_path(spec)?;
+    assemble_fillet_result(spec, patch, &path)
 }
 
-pub(crate) fn build_fillet_patch_and_stations(
+/// The sections of a fillet, and the parameter along the fillet of each one.
+#[derive(Debug)]
+pub(crate) struct FilletPath {
+    pub(super) places: Vec<f64>,
+    pub(super) stations: Vec<FilletStation>,
+}
+
+pub(crate) fn build_fillet_patch_and_path(
     spec: &SurfaceFilletSpec,
-) -> Result<(NurbsSurfacePatch, Vec<FilletStation>), String> {
+) -> Result<(NurbsSurfacePatch, FilletPath), String> {
     validate_fillet_spec(spec)?;
     if let Some(contact) = &spec.contact {
         return build_contact_fillet(spec, contact);
@@ -218,10 +225,9 @@ pub(crate) fn build_fillet_patch_and_stations(
     let first = section_of(&spine.stations()[0])?;
     let section = FitAxis::new(first.degree, &first.knots);
     let rail = FitAxis::through(spine.parameters());
-    let patch = section_along_rail(rail, &section, &|t| {
-        Ok(section_of(&spine.station_at(t)?)?.to_homogeneous())
-    })?;
-    Ok((patch, spine.stations().to_vec()))
+    let section_at = |t: f64| Ok(section_of(&spine.station_at(t)?)?.to_homogeneous());
+    let fillet = section_along_rail(rail, &section, SURFACE_FIT_TOL_CM, &section_at)?;
+    Ok((fillet.patch, spine.into_path()))
 }
 
 fn sign_for(flip: bool) -> f64 {

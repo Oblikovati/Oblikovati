@@ -2,7 +2,10 @@
 //! Saved-document audit Given steps (part 1: features and options, #4405).
 
 use super::super::shared::{create_cv_curve, ensure_part_doc};
-use super::super::transform::symmetry_fillet::align_without_projection;
+use super::super::transform::{
+    symmetry_curve::{align_near_end, create_curve_near_plane},
+    symmetry_fillet::align_without_projection,
+};
 use super::actions::{
     create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
 };
@@ -62,11 +65,13 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
 fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
-    if step.value == "Symmetry Plane Align is applied with Project For Position off" {
-        align_without_projection(world);
-        return;
+    match step.value.as_str() {
+        "Symmetry Plane Align is applied with Project For Position off" => {
+            align_without_projection(world);
+        }
+        "Symmetry Plane Align is applied to that end" => align_near_end(world),
+        other => start_not_made(other),
     }
-    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -243,11 +248,11 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     a degree 5 blend curve with four blend points\
     )$")]
 fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
-    if step.value == "a degree 5 blend curve with four blend points" {
-        create_blend_deg5_four_points(world);
-        return;
+    match step.value.as_str() {
+        "a degree 5 blend curve with four blend points" => create_blend_deg5_four_points(world),
+        "a curve whose end lies near the symmetry plane" => create_curve_near_plane(world),
+        other => start_not_made(other),
     }
-    start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
@@ -275,8 +280,7 @@ fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
     a free curve and Offset Mode Explicit with Degree 3 and Spans 1|\
     a free curve whose end lies near the end of a second free curve|\
     a freeform curve blend preview with Blend Control Shape, Side 1 Shape 2\\.0 and Side 2 Shape 0\\.5|\
-    a full keypoint ellipse with half axes 50 mm and 30 mm|\
-    a gap check locator made with Check Radius 25, Samples 30 and Show Min Gap off\
+    a full keypoint ellipse with half axes 50 mm and 30 mm\
     )$")]
 fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
     if step.value == "a free curve whose end lies near the end of a second free curve" {

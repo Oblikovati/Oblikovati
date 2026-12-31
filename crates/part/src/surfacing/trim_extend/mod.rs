@@ -42,8 +42,11 @@ pub use cos_offset::offset_curve_on_surface;
 pub use extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 pub(crate) use extend_helpers::{reverse_u_preserving_domain, transpose_patch};
 pub use trim::{TrimKeepRegion, UntrimStages, trim_surface_with_uv_loop, untrim_surface_stages};
+pub(crate) use trim::{UvRegion, trim_surface_to_regions};
 pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
 pub use trim_chain::{trim_body_by_3d_curve, trim_body_by_plane, trim_body_with_uv_loop};
+
+pub(crate) use uv_poly::point_in_polygon;
 
 use super::primary_surfaces::PrimarySurfaceError;
 use std::fmt;

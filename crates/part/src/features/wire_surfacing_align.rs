@@ -20,7 +20,8 @@ use crate::{
         wire_surfacing_selected::resolve_latest_surface_input,
     },
     surfacing::{
-        align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
+        ContinuityOrder,
+        align_rebuild::{AlignIntersection, AlignModifyMode, AlignSurfaceOptions},
         symmetry::SurfaceBoundaryEdge,
     },
 };
@@ -117,9 +118,52 @@ fn parse_align_options(
         curvature_scale: scale(&args.curvature_scale, "alignSurface.curvatureScale")?,
         lock_position: args.lock_position_row,
         lock_tangent: args.lock_tangent_row,
+        both: parse_both(args)?,
+        position_influence: parse_influence(doc, args)?,
+        part: None,
     };
     // The default values and no values are one recipe, so an edit finds no difference.
     Ok((options != AlignSurfaceOptions::default()).then_some(options))
+}
+
+/// The value tells that the two surfaces change, and what occurs with the edge between them.
+fn parse_both(args: &AlignSurface) -> Result<Option<AlignIntersection>, DomainError> {
+    let intersection = match args.intersection.as_str() {
+        "" | "fixed" => AlignIntersection::Fixed,
+        _ => AlignIntersection::Free,
+    };
+    match (args.modify.as_str(), args.intersection.as_str()) {
+        ("both", _) if args.lock_tangent_row => Err(wire_err(
+            "alignSurface.lockTangentRow true with modify both",
+            "false, because the tangent of the two surfaces changes",
+        )),
+        ("both", _) => Ok(Some(intersection)),
+        (_, "") => Ok(None),
+        (_, given) => Err(wire_err(
+            format!("alignSurface.intersection {given:?}"),
+            "no value without modify both",
+        )),
+    }
+}
+
+/// Zero and no value are one recipe: only the moved surface changes.
+fn parse_influence(doc: &PartDocument, args: &AlignSurface) -> Result<Option<f64>, DomainError> {
+    let label = "alignSurface.positionInfluence";
+    let part = eval_scalar_expr_or(doc, &args.position_influence, 0.0, label)?;
+    if !(0.0..=1.0).contains(&part) {
+        return Err(wire_err(format!("{label} {part}"), "0 to 1"));
+    }
+    if part == 0.0 {
+        return Ok(None);
+    }
+    let order = parse_continuity_str(&args.continuity, "alignSurface.continuity")?;
+    if order != ContinuityOrder::G0Position || args.modify == "both" {
+        return Err(wire_err(
+            format!("{label} {part}"),
+            "0, because only g0 with modify slave uses it",
+        ));
+    }
+    Ok(Some(part))
 }
 
 fn parse_modify_mode(raw: &str) -> Result<AlignModifyMode, DomainError> {

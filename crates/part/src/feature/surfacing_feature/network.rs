@@ -4,6 +4,7 @@ use super::{
     SurfacingEvalOptions, SurfacingOperation, eval_ops::unexpected_variant_err, resolve::ResolveCtx,
 };
 use crate::surfacing::{
+    advanced_ops::closed_loops,
     curve_tools::keypoint_join_curves,
     curves::NurbsCurve3D,
     network::network_sections,
@@ -129,6 +130,50 @@ pub(super) fn refresh_skin_sections(
         *sections = resolved;
     }
     Ok(())
+}
+
+/// The sides of the loops can move, thus they make their loops again.
+pub(super) fn refresh_planar_loops(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let curves = ctx.resolve_curves()?;
+    let count = curves.len();
+    let loops = closed_loops(&curves)
+        .ok_or_else(|| format!("set planar with {count} curves: expected only closed loops"))?;
+    op.set_planar_loops(loops);
+    Ok(())
+}
+
+impl SurfacingOperation {
+    fn set_planar_loops(&mut self, loops: Vec<NurbsCurve3D>) {
+        let Self::SetPlanar {
+            boundary,
+            more_loops,
+            ..
+        } = self
+        else {
+            return;
+        };
+        let mut loops = loops.into_iter();
+        if let Some(first) = loops.next() {
+            *boundary = first;
+            *more_loops = loops.collect();
+        }
+    }
+
+    /// All closed curves of a planar surface, in the picked order.
+    pub(crate) fn planar_loops(&self) -> Option<Vec<NurbsCurve3D>> {
+        let Self::SetPlanar {
+            boundary,
+            more_loops,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        Some([std::slice::from_ref(boundary), more_loops].concat())
+    }
 }
 
 pub(super) fn refresh_rail_curves(

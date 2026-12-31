@@ -184,6 +184,22 @@ pub(crate) fn assert_freeform_box_cage_intact(world: &BddWorld) {
 
 /// Save the active part document to a temporary `.opd`, close it, and reopen it via wire RPC.
 pub(crate) fn save_close_and_reopen_active_part(world: &mut BddWorld) {
+    save_and_close_active_part(world);
+    open_saved_part(world);
+}
+
+/// The file in which `save_and_close_active_part` keeps the part.
+fn saved_part_path(world: &mut BddWorld) -> String {
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let path = folder.join("audit_roundtrip.opd");
+    path.to_string_lossy().into_owned()
+}
+
+/// Save the part in front, and close it.
+///
+/// # Example
+/// `save_and_close_active_part(world);`
+pub(crate) fn save_and_close_active_part(world: &mut BddWorld) {
     let docs = cli(world)
         .documents()
         .list()
@@ -194,16 +210,12 @@ pub(crate) fn save_close_and_reopen_active_part(world: &mut BddWorld) {
         .iter()
         .find(|d| d.active)
         .unwrap_or_else(|| panic!("expected an active document to save and reopen"));
-    let path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join("audit_roundtrip.opd");
-    let path_str = path.to_string_lossy().into_owned();
+    let path = saved_part_path(world);
     cli(world)
         .documents()
         .save_as(&SaveDocumentAsArgs {
             document: active.id,
-            new_full_document_name: path_str.clone(),
+            new_full_document_name: path,
         })
         .expect("documents.saveAs(audit_roundtrip.opd)");
     cli(world)
@@ -213,10 +225,18 @@ pub(crate) fn save_close_and_reopen_active_part(world: &mut BddWorld) {
             force: false,
         })
         .expect("documents.close(audit_roundtrip.opd)");
+}
+
+/// Open the part that `save_and_close_active_part` saved.
+///
+/// # Example
+/// `open_saved_part(world);`
+pub(crate) fn open_saved_part(world: &mut BddWorld) {
+    let path = saved_part_path(world);
     let reopened = cli(world)
         .documents()
         .open(&OpenDocumentArgs {
-            full_document_name: path_str,
+            full_document_name: path,
             visible: true,
             ..Default::default()
         })

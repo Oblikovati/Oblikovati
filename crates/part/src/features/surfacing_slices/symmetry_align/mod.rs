@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Symmetry Plane Align: make a surface continue in its image at a symmetry plane (#4405).
+//! Symmetry Plane Align: make a surface or a free curve continue in its image at a symmetry plane
+//! (#4405).
+mod curve_target;
 mod panel;
 mod wire_add;
 
@@ -8,11 +10,16 @@ use crate::{
     features::{arg_edit::edit_with_args, spec::prelude::*},
     surfacing::symmetry::SurfaceBoundaryEdge,
 };
+pub(super) use curve_target::end_name;
+pub(crate) use panel::{is_shown, refusal};
 pub(crate) use wire_add::{SYMMETRY_ALIGN_ARGS, add_symmetry_align};
 
 /// The arguments, which are also the panel fields.
 const TARGET: &str = "target";
+/// The panel has a field for each type of target.
+const CURVE: &str = "curve";
 const EDGE: &str = "edgeKey";
+const CURVE_END: &str = "curveEnd";
 const PLANE: &str = "planeRef";
 const CONTINUITY: &str = "continuity";
 const PROJECT: &str = "projectForPosition";
@@ -28,6 +35,9 @@ const EDGES: [(&str, &str); 4] = [
     ("VMax", "vMax"),
 ];
 
+/// Panel text and API name of the ends of a curve.
+const ENDS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
+
 /// The API name of a side.
 pub(super) const fn edge_name(edge: SurfaceBoundaryEdge) -> &'static str {
     match edge {
@@ -38,16 +48,18 @@ pub(super) const fn edge_name(edge: SurfaceBoundaryEdge) -> &'static str {
     }
 }
 
+pub(crate) const COMMAND: &str = "Surface.SymmetryPlaneAlign";
+
 pub(crate) const SYMMETRY_ALIGN_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.SymmetryPlaneAlign",
+    command_id: COMMAND,
     label: "Symmetry Plane Align",
     tab: "Surface",
     category: "Modify",
     alias: "SYPA",
     primary_word: "SYMMETRYPLANEALIGN",
     aliases: &[],
-    syntax: "SYMMETRYPLANEALIGN (surface)",
-    prompt: "Select a surface near the symmetry plane",
+    syntax: "SYMMETRYPLANEALIGN (surface or curve)",
+    prompt: "Select a surface or a curve near the symmetry plane",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 1,

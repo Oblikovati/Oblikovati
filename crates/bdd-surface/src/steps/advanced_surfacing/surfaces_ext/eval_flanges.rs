@@ -4,58 +4,14 @@
 use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_feature_healthy};
 use crate::{
     steps::advanced_surfacing::shared::{
-        add_feature, assert_live_ui_text, assert_min_bodies, create_cv_curve,
-        create_nurbs_primitive, exec_cmd, list_model_features, submit_line, submit_line_raw,
+        add_feature, assert_live_ui_text, create_cv_curve, create_nurbs_primitive, exec_cmd,
+        list_model_features, submit_line, submit_line_raw,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::FreeformConvertToNurbsArgs;
 use serde_json::json;
-
-#[given("Surface Continuity is active with Find G1")]
-fn given_surface_continuity_find_g1(world: &mut BddWorld) {
-    submit_line(world, "SURFCONTINUITY g1");
-}
-
-#[then("locators along the shared edge report a tangent discontinuity with its angle value")]
-fn then_locator_reports_tangent_break(world: &mut BddWorld) {
-    assert_live_ui_text(world, "G1");
-}
-
-#[given("a persistent surface continuity locator on the P1/P2 edge")]
-fn given_persistent_continuity_locator(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "P1");
-    create_nurbs_primitive(world, "plane", "P2");
-    submit_line(world, "SURFCONTINUITY P1 P2");
-}
-
-#[when("I align P2 to P1 at G2")]
-fn when_align_p2_to_p1_g2(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Align");
-    submit_line(world, "SURFALIGN P2 P1 g2");
-}
-
-#[then("the locator updates to report curvature continuity without re-running the check")]
-fn then_locator_updates_g2(world: &mut BddWorld) {
-    assert_live_ui_text(world, "G2");
-}
-
-#[given("two surfaces 50 mm apart")]
-fn given_two_surfaces_50mm_apart(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "FarSrfA");
-    create_nurbs_primitive(world, "plane", "FarSrfB");
-}
-
-#[when("I run the check with Go")]
-fn when_run_check_with_go(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "SURFCONTINUITY go");
-}
-
-#[then("no locator is created")]
-fn then_no_locator_created(world: &mut BddWorld) {
-    assert_min_bodies(world, 2);
-}
 
 #[given("a disposable scene contains a subdivision body")]
 fn given_scene_with_subdiv_body(world: &mut BddWorld) {

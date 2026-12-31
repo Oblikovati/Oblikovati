@@ -21,8 +21,10 @@ use super::{
     SurfacingMeshKind, SurfacingOperation,
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
-use crate::surfacing::align_rebuild::align_to_mirror;
+use crate::surfacing::align_rebuild::{align_curve_to_mirror, align_to_mirror, nearest_end};
+use crate::surfacing::blend_curve::CurveEnd;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
@@ -188,6 +190,7 @@ impl SurfacingOperation {
             | Self::FairSurface { .. }
             | Self::ReverseUv { .. }
             | Self::SymmetryPlaneAlign { .. }
+            | Self::SymmetryAlignCurve { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
             | Self::CvSculpt { .. } => true,
@@ -257,6 +260,26 @@ impl SurfacingOperation {
         ))
     }
 
+    /// The curve that a Symmetry Plane Align makes, and its aligned end. `None` for another tool.
+    pub(crate) fn mirror_aligned_curve(&self) -> Option<Result<(NurbsCurve3D, CurveEnd), String>> {
+        let Self::SymmetryAlignCurve {
+            base_curve,
+            end,
+            align,
+        } = self
+        else {
+            return None;
+        };
+        let end = end.unwrap_or_else(|| nearest_end(base_curve, &align.plane));
+        let aligned = align_curve_to_mirror(base_curve, end, align);
+        Some(aligned.map(|curve| (curve, end)))
+    }
+
+    fn mirror_aligned_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        let aligned = self.mirror_aligned_curve()?;
+        Some(aligned.and_then(|(curve, _)| eval_curve_3d_body(&curve)))
+    }
+
     fn try_eval_curve_or_faceted_mesh_body(
         &self,
         mesh_options: Option<MeshFeatureOptions>,
@@ -267,6 +290,7 @@ impl SurfacingOperation {
             }
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
             Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
+            Self::SymmetryAlignCurve { .. } => self.mirror_aligned_body(),
             Self::MeshSurface {
                 kind,
                 mesh,

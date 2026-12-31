@@ -85,7 +85,7 @@ fn validate_fit_points(points: &[[f64; 3]], u_ctrl: usize, v_ctrl: usize) -> Res
     let required = u_ctrl * v_ctrl;
     if points.len() < required {
         return Err(MeshError::InvalidParameter(format!(
-            "need at least {required} sample points for {u_ctrl}x{v_ctrl} control grid, got {}",
+            "region too small: need at least {required} sample points for {u_ctrl}x{v_ctrl} control grid, got {}",
             points.len()
         )));
     }

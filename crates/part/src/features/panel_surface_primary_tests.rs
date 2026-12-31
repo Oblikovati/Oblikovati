@@ -157,6 +157,57 @@ fn a_boundary_patch_without_the_chain_needs_all_curves_of_the_loop() {
     assert_eq!(patch_edges(&part), 4);
 }
 
+/// The corners of a square around (20, 0) with its sides `half` cm from there.
+fn corners_around(half: f64) -> [[f64; 3]; 5] {
+    let at = |x: f64, y: f64| [20.0 + x * half, y * half, 0.0];
+    [
+        at(-1.0, -1.0),
+        at(1.0, -1.0),
+        at(1.0, 1.0),
+        at(-1.0, 1.0),
+        at(-1.0, -1.0),
+    ]
+}
+
+/// The first side of an outer square, and an inner square of one curve (set-planar-01, #4405).
+fn add_two_loops(part: &mut Fixture) -> [String; 2] {
+    let outer = corners_around(4.0);
+    for side in outer.windows(2) {
+        part.add("cvCurve", json!({ "points": side, "degree": 1 }));
+    }
+    part.add(
+        "cvCurve",
+        json!({ "points": corners_around(1.0), "degree": 1 }),
+    );
+    let inner = part.edges().pop().expect("the inner loop").0;
+    [part.edge([20.0, -4.0, 0.0]), inner]
+}
+
+fn faces_and_loops(part: &Fixture) -> Vec<usize> {
+    let loops = surfacing(part).operation().planar_loops();
+    let loops = loops.unwrap_or_else(|| panic!("{:?}", part.last()));
+    let body = crate::surfacing::advanced_ops::set_planar(&loops, COARSE_SOLVER_TOL);
+    let faces = body.expect("a planar surface").faces;
+    faces.iter().map(|face| face.loops.len()).collect()
+}
+
+#[test]
+fn a_boundary_patch_of_two_loops_is_planar_with_a_hole() {
+    let mut part = fixture();
+    let picked = add_two_loops(&mut part).map(|key| format!("edge:{key}"));
+    let picked = picked.each_ref().map(String::as_str);
+    part.panel(Kind::BoundaryPatch, &[("edges", selected(picked))]);
+    assert_eq!(faces_and_loops(&part), [2]);
+    assert_eq!(surfacing(&part).input_refs().sketch_curve_refs.len(), 5);
+    let crowned = [("edges", selected(picked)), ("crown", typed("1 cm"))];
+    part.assert_panel_refused(Kind::BoundaryPatch, &crowned, "closed loops");
+    let single = [
+        ("edges", selected(picked)),
+        ("automaticEdgeChain", PanelValue::Toggle(false)),
+    ];
+    part.assert_panel_refused(Kind::BoundaryPatch, &single, "only closed loops");
+}
+
 /// Two sides that meet hold a patch; its third side is free (boundary-patch-05, #4432).
 #[test]
 fn two_sides_that_meet_hold_an_open_boundary_patch() {

@@ -57,15 +57,11 @@ impl SymmetryAlign {
     fn nearest_side(&self, surface: &NurbsSurfacePatch) -> SurfaceBoundaryEdge {
         let gap = |edge: SurfaceBoundaryEdge| {
             let row = read_boundary_row(&surface.cv_grid, edge, 0);
-            let sum: f64 = row.iter().map(|at| self.height(*at).abs()).sum();
+            let sum: f64 = row.iter().map(|at| self.plane.height(*at).abs()).sum();
             sum / row.len() as f64
         };
         let nearest = EDGES.into_iter().min_by(|a, b| gap(*a).total_cmp(&gap(*b)));
         nearest.unwrap_or(EDGES[0])
-    }
-
-    fn height(&self, at: [f64; 3]) -> f64 {
-        vec3::dot(vec3::sub(at, self.plane.origin), self.plane.normal)
     }
 
     /// The part of the derivative number `order` that the image has too.
@@ -73,7 +69,9 @@ impl SymmetryAlign {
         let normal = self.plane.normal;
         let across = vec3::scale(normal, vec3::dot(value, normal));
         match order {
-            0 if self.project_position => vec3::sub(value, vec3::scale(normal, self.height(value))),
+            0 if self.project_position => {
+                vec3::sub(value, vec3::scale(normal, self.plane.height(value)))
+            }
             0 => value,
             1 => vec3::scale(across, self.tangent_scale),
             _ if order % 2 == 1 => across,
@@ -82,7 +80,7 @@ impl SymmetryAlign {
     }
 
     /// The new CVs of one column across the side, from its CVs that are nearest to the side.
-    fn solve_column(
+    pub(super) fn solve_column(
         &self,
         column: &[[f64; 3]],
         basis: &[Vec<f64>],

@@ -9,7 +9,7 @@ use crate::surfacing::{
 #[test]
 fn set_planar_accepts_closed_planar_circle_and_rejects_non_planar() {
     let circle = keypoint_circle([1.0, 2.0, 3.0], [0.0, 0.0, 1.0], 2.5).expect("circle");
-    let body = set_planar(&circle, 1e-4).expect("planar circle body");
+    let body = set_planar(&[circle], 1e-4).expect("planar circle body");
     assert_eq!(body.faces.len(), 1);
     assert_eq!(body.faces[0].loops.len(), 1);
     assert!(!body.faces[0].loops[0].uses.is_empty());
@@ -27,11 +27,11 @@ fn set_planar_accepts_closed_planar_circle_and_rejects_non_planar() {
         None,
     )
     .expect("warped");
-    assert!(set_planar(&warped, 1e-3).is_err());
+    assert!(set_planar(&[warped], 1e-3).is_err());
 
     // Open curve should fail.
     let open = NurbsCurve3D::line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
-    assert!(set_planar(&open, 1e-3).is_err());
+    assert!(set_planar(&[open], 1e-3).is_err());
 }
 
 #[test]
