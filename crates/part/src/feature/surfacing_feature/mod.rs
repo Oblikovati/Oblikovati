@@ -97,7 +97,7 @@ pub(crate) use replacement_chain::current_body;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::CageTuple;
-pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
+pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::sketch2d_curves;

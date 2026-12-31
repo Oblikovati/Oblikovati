@@ -183,7 +183,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(handled) = self.try_offer_assembly_row(row) {
             return Some(handled);
         }
-        if let Some(handled) = self.offer_primitive_plane(row) {
+        if let Some(handled) = self.offer_plane_row(row) {
             return Some(handled);
         }
         self.panel_takes_items()

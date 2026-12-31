@@ -9,16 +9,16 @@ use super::{
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
-    feature::surfacing_feature::{SectionPlanes, section_plane},
+    feature::surfacing_feature::{SectionPlanes, faceted_mesh, section_plane},
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_refs::{live_snapshot, locate_surface_slot},
+        wire_surfacing_refs::{live_snapshot, locate_surface_slot, surface_reference_in},
     },
     kernel::{
         body_queries::{hex_key, sheet_sections::sheet_section_curves},
         shape_bounding_box,
     },
-    surfacing::NurbsCurve3D,
+    surfacing::{NurbsCurve3D, mesh::TriangleMesh},
     tolerances::{PLANARITY_SEW_TOL, SINGULARITY_TOL},
     vec3,
 };
@@ -57,6 +57,21 @@ pub struct ShownDynamicSection {
     pub normal: Vec3,
     /// A place on the clip plane and its normal; the view hides the side of the normal.
     pub clip: Option<[Vec3; 2]>,
+}
+
+/// What the planes cut.
+enum CutSource {
+    Shape(CutShape),
+    Mesh(TriangleMesh),
+}
+
+impl CutSource {
+    fn section(&self, plane: [Vec3; 2]) -> Result<Vec<NurbsCurve3D>, String> {
+        match self {
+            Self::Shape(shape) => shape.section(plane),
+            Self::Mesh(mesh) => mesh.section_curves(plane),
+        }
+    }
 }
 
 /// A selected shape and the corners of its box.
@@ -142,12 +157,17 @@ impl EvaluatedPart {
         &self,
         doc: &PartDocument,
         config: &DynamicSectionConfig,
-    ) -> Result<Vec<CutShape>, DomainError> {
+    ) -> Result<Vec<CutSource>, DomainError> {
+        let snapshot = live_snapshot(doc, self, &[]);
         let surfaces = config.surfaces.iter().flatten().enumerate();
         surfaces
             .map(|(index, surface)| {
                 let label = format!("{NAME}.surfaces[{index}]");
-                self.cut_shape(doc, surface, &label)
+                let reference = surface_reference_in((doc, self), surface, &label)?;
+                match faceted_mesh(&snapshot, &reference, doc.first_rolled_back()) {
+                    Some(mesh) => Ok(CutSource::Mesh(mesh)),
+                    None => self.cut_shape(doc, surface, &label).map(CutSource::Shape),
+                }
             })
             .collect()
     }
@@ -200,7 +220,7 @@ fn plane_places(planes: &SectionPlanes) -> Result<(Vec<Vec3>, Vec3), String> {
 type CutCurve = (usize, usize, NurbsCurve3D);
 
 /// The curves in the order of the planes, and then of the shapes.
-fn cut_all(shapes: &[CutShape], places: &[Vec3], normal: Vec3) -> Result<Vec<CutCurve>, String> {
+fn cut_all(shapes: &[CutSource], places: &[Vec3], normal: Vec3) -> Result<Vec<CutCurve>, String> {
     let mut found = Vec::new();
     for (plane, place) in places.iter().enumerate() {
         for (surface, shape) in shapes.iter().enumerate() {
@@ -240,12 +260,27 @@ fn measured((plane, surface, curve): &CutCurve, samples: usize) -> ShownSection 
     ShownSection {
         plane: *plane,
         surface: *surface,
-        path: stations(curve, DRAWN_PLACES)
+        path: drawn_places(curve),
+        quills: Vec::new(),
+        length: match curve.degree {
+            1 => curve
+                .control_points
+                .windows(2)
+                .map(|it| vec3::dist(it[0], it[1]))
+                .sum(),
+            _ => curve.arc_length(LENGTH_SEGMENTS),
+        },
+        max_curvature: bends.fold(0.0, f64::max),
+    }
+}
+
+/// The section of a mesh has a corner at each side of a triangle, and the view shows all of them.
+fn drawn_places(curve: &NurbsCurve3D) -> Vec<Vec3> {
+    match curve.degree {
+        1 => curve.control_points.clone(),
+        _ => stations(curve, DRAWN_PLACES)
             .map(|at| curve.eval(at))
             .collect(),
-        quills: Vec::new(),
-        length: curve.arc_length(LENGTH_SEGMENTS),
-        max_curvature: bends.fold(0.0, f64::max),
     }
 }
 

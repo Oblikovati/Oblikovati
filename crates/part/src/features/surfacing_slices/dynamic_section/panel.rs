@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of Dynamic Section and Visual Clip, and what a click or a drag changes (#4405).
 
-use super::{DEFAULT_SAMPLES, DynamicSectionConfig, NAME, settings::SectionSettings};
+use super::{
+    super::source_args::SourceArgs, DEFAULT_SAMPLES, DynamicSectionConfig, NAME,
+    settings::SectionSettings,
+};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -20,6 +23,15 @@ const SECTIONS_COMMAND: &str = "Inspect.DynamicSection";
 const CLIP_COMMAND: &str = "Inspect.VisualClip";
 const DIRECTION: &str = "direction";
 const OTHER: &str = "Other";
+const PLANE: &str = "plane";
+const BY_PLANE: &str = "Plane";
+const ORIGIN: [(&str, &str); 3] = [
+    ("originX", "Plane Origin X"),
+    ("originY", "Plane Origin Y"),
+    ("originZ", "Plane Origin Z"),
+];
+/// The panel shows a length in mm with this many parts of a millimeter.
+const SHOWN_PARTS: f64 = 1.0e6;
 const AXES: [(&str, [f64; 3]); 3] = [
     ("X", [1.0, 0.0, 0.0]),
     ("Y", [0.0, 1.0, 0.0]),
@@ -70,7 +82,8 @@ impl PartDocument {
         Some(panel)
     }
 
-    /// The settings after the user changed `field` of a panel. The middle of the planes stays.
+    /// The settings `before` after the user changed `field` of a panel. The middle of the planes
+    /// stays, but a new origin or a new plane moves them.
     ///
     /// # Example
     /// ```
@@ -78,23 +91,37 @@ impl PartDocument {
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let edited = doc.edited_dynamic_section("showComb", &PanelValue::Toggle(false));
-    /// assert!(edited.is_err(), "the part shows no sections");
+    /// let edited = doc.edited_dynamic_section(
+    ///     Default::default(), "stepSize", &PanelValue::Expression("5 mm".into()));
+    /// assert!(edited.is_err(), "no surface is selected");
     /// ```
     pub fn edited_dynamic_section(
         &self,
+        before: DynamicSectionConfig,
         field: &str,
         value: &PanelValue,
     ) -> Result<DynamicSectionConfig, DomainError> {
-        let missing = || wire_err(NAME, "a part that shows sections");
-        let before = self.dynamic_section().ok_or_else(missing)?;
         let mut edited = before.clone();
-        set_field(&mut edited, field, value)?;
-        if !before.plane_ref.is_empty() {
+        if let (Some(axis), PanelValue::Expression(text)) = (origin_axis(field), value) {
+            let place = self.section_length(field, text)?;
+            edited.origin.get_or_insert_with(|| vec![0.0; 3])[axis] = place;
             return Ok(edited);
         }
-        let middle = self.middle_of(before)?;
+        set_field(&mut edited, field, value)?;
+        if !edited.plane_ref.is_empty() {
+            return Ok(edited);
+        }
+        let middle = self.middle_of(&before)?;
         self.section_through(edited, middle)
+    }
+
+    fn section_length(&self, field: &str, text: &str) -> Result<f64, DomainError> {
+        let args = json!({ field: text });
+        let source = SourceArgs {
+            args: &args,
+            kind: NAME,
+        };
+        source.length(self, field)
     }
 
     /// The settings with the middle of the planes at `place` (cm).
@@ -265,10 +292,8 @@ fn set_field(
     match value {
         PanelValue::Expression(text) => set_text(config, field, text.trim()),
         PanelValue::Toggle(on) => set_toggle(config, field, *on),
-        PanelValue::Choice(name) if field == DIRECTION => {
-            set_direction(config, name);
-            Some(())
-        }
+        PanelValue::Choice(name) if field == DIRECTION => set_direction(config, name),
+        PanelValue::Selection(items) if field == PLANE => set_plane(config, items),
         _ => None,
     }
     .ok_or_else(|| {
@@ -301,19 +326,41 @@ fn set_toggle(config: &mut DynamicSectionConfig, field: &str, on: bool) -> Optio
     Some(())
 }
 
-fn set_direction(config: &mut DynamicSectionConfig, name: &str) {
-    if let Some((_, axis)) = AXES.iter().find(|(own, _)| *own == name) {
-        config.normal = Some(axis.to_vec());
+fn set_direction(config: &mut DynamicSectionConfig, name: &str) -> Option<()> {
+    let (_, axis) = AXES.iter().find(|(own, _)| *own == name)?;
+    config.normal = Some(axis.to_vec());
+    config.plane_ref.clear();
+    Some(())
+}
+
+/// The contract takes a plane, or an origin with a normal, but not both. Without a plane, the
+/// origin and the normal stay.
+fn set_plane(config: &mut DynamicSectionConfig, items: &[String]) -> Option<()> {
+    match items {
+        [] => config.plane_ref.clear(),
+        [item] => {
+            config.plane_ref = item.strip_prefix("face:").unwrap_or(item).to_owned();
+            (config.origin, config.normal) = (None, None);
+        }
+        _ => return None,
     }
+    Some(())
+}
+
+fn origin_axis(field: &str) -> Option<usize> {
+    ORIGIN.iter().position(|(id, _)| *id == field)
 }
 
 fn direction(config: &DynamicSectionConfig) -> Control {
     let normal = config.normal.as_deref();
     let is_it = |(_, axis): &&(&str, Vec3)| normal == Some(axis.as_slice());
-    let selected = AXES.iter().find(is_it).map_or(OTHER, |(name, _)| name);
+    let selected = match config.plane_ref.is_empty() {
+        true => AXES.iter().find(is_it).map_or(OTHER, |(name, _)| name),
+        false => BY_PLANE,
+    };
     let mut options: Vec<String> = AXES.iter().map(|(name, _)| (*name).into()).collect();
-    if selected == OTHER {
-        options.push(OTHER.into());
+    if [OTHER, BY_PLANE].contains(&selected) {
+        options.push(selected.into());
     }
     Control::EnumChoice {
         id: DIRECTION.into(),
@@ -360,10 +407,41 @@ fn surface_selector(config: &DynamicSectionConfig) -> Control {
 
 fn section_controls(config: &DynamicSectionConfig) -> Vec<Control> {
     let kept = config.persistent_sections;
-    let mut controls = vec![surface_selector(config), direction(config)];
+    let mut controls = vec![
+        surface_selector(config),
+        direction(config),
+        plane_selector(config),
+    ];
+    // The plane that the sections follow gives their origin.
+    if config.plane_ref.is_empty() {
+        controls.extend(origin_controls(config));
+    }
     controls.extend(number_controls(config));
     controls.push(toggle("persistentSections", "Persistent Sections", kept));
     controls
+}
+
+fn plane_selector(config: &DynamicSectionConfig) -> Control {
+    Control::Selector {
+        id: PLANE.into(),
+        label: BY_PLANE.into(),
+        kind: SelectorKind::WorkPlane,
+        min_count: 0,
+        max_count: Some(1),
+        selected_count: usize::from(!config.plane_ref.is_empty()),
+    }
+}
+
+/// The place of the first plane.
+fn origin_controls(config: &DynamicSectionConfig) -> [Control; 3] {
+    let origin = config.origin.as_deref().unwrap_or(&[0.0; 3]);
+    [0, 1, 2].map(|axis| {
+        let place = origin.get(axis).copied().unwrap_or_default();
+        // A zero with a sign comes from a small negative number.
+        let shown = (place * 10.0 * SHOWN_PARTS).round() / SHOWN_PARTS + 0.0;
+        let (id, label) = ORIGIN[axis];
+        number(id, label, Dimension::Length, format!("{shown} mm"))
+    })
 }
 
 fn number_controls(config: &DynamicSectionConfig) -> [Control; 5] {
