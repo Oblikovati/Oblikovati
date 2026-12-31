@@ -60,6 +60,7 @@ fn append_arc_sources(
     parameters: &ParameterCollection<u64>,
     prepared: &mut PreparedSketch,
 ) -> Result<(), SketchError> {
+    let sides = sketch.slot_inner_sides();
     for arc in &sketch.arcs {
         if arc_radius::is_redundant_slot_centerline_arc(sketch, arc)
             || arc_radius::arc_fully_grounded(sketch, arc)
@@ -67,11 +68,10 @@ fn append_arc_sources(
             continue;
         }
         let source = arc_radius::collapsed_arc_source(sketch, parameters, arc)?
-            .map_or_else(|| default_arc_source(sketch, arc), Ok)?;
+            .map_or_else(|| default_arc_source(sketch, arc, &sides), Ok)?;
         prepared.sources.push(source);
-        prepared
-            .origins
-            .push(SketchRelationId::ArcCircularity(arc.id));
+        let origin = SketchRelationId::ArcCircularity(arc.id);
+        prepared.origins.push(origin);
     }
     Ok(())
 }
@@ -79,11 +79,20 @@ fn append_arc_sources(
 fn default_arc_source(
     sketch: &Sketch2D,
     arc: &super::SketchArc2D,
+    sides: &[super::slot_side::SlotInnerSide],
 ) -> Result<PreparedConstraint, SketchError> {
+    // The caps of a slot are equal, thus its inner side is circular when the centers of the caps
+    // have one distance from the center. That is also true for the radius zero (#4430).
+    let side = sides.iter().find(|side| side.arc.id == arc.id);
+    let measured = side.map_or(*arc, |side| super::SketchArc2D {
+        start: side.cap_centers[0],
+        end: side.cap_centers[1],
+        ..*arc
+    });
     Ok(PreparedConstraint {
         equation: PlanarEquation::ArcCircularity,
         projection: None,
-        variables: sketch.arc_columns(arc)?,
+        variables: sketch.arc_columns(&measured)?,
     })
 }
 

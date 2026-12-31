@@ -33,8 +33,8 @@ pub(super) use glyph::{
     right_click_glyph_near,
 };
 pub(super) use ink::{
-    has_selection_color, newest_point_is_cross, pixel_has_selection_color, pixel_is_selected,
-    point_is_cross, target_has_selection_color, target_is_green,
+    has_selection_color, newest_point_is_cross, pixel_has_selection_color, pixel_is_green,
+    pixel_is_selected, point_is_cross, target_has_selection_color, target_is_green,
 };
 pub(super) use seed::{
     DRAWN_TOP, dimension_top_side, draw_rectangle, seed_circle, seed_crossed_rectangle,

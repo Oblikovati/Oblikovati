@@ -72,11 +72,9 @@ impl<'a> SketchReadIndex<'a> {
                 "sketch arc {id:?}: expected circular arc geometry"
             )));
         };
-        super::arc::derived_radius(
-            id,
-            self.point(arc.center)?.position,
-            self.point(arc.start)?.position,
-        )
+        let [center, start] = [self.point(arc.center)?, self.point(arc.start)?];
+        self.sketch
+            .radius_of_ends(id, center.position, start.position)
     }
     /// Read circle/arc centers that need a marker in addition to visible point entities.
     /// Example: `index.implicit_circular_centers()?` to retain Go's center targets (#2159).

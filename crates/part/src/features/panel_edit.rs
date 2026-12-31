@@ -11,6 +11,7 @@ use super::{
     own_sizes::OwnSizes,
     spec::InitialPanelValues,
     spec_for,
+    surfacing_slices::achieved,
     ucs::own_items,
     wire_helpers::wire_err,
     work_plane::direction,
@@ -270,6 +271,7 @@ pub(crate) fn shown_values(
     let (slice, linked) = linked_values(doc, id)?;
     let mut shown = OwnSizes::of(doc, id).shown(&linked);
     direction::show(slice.kind(), &mut shown);
+    achieved::show(doc, id, &mut shown);
     Ok((slice, shown))
 }
 
@@ -342,6 +344,8 @@ fn edited_values(
     direction::show(kind, &mut merged);
     merged.extend(values.iter().map(|(id, value)| (id.clone(), value.clone())));
     direction::store(kind, &mut merged);
+    // A result is not an input: with it, a panel without a change would replace the feature.
+    merged.remove(achieved::FIELD);
     merged
 }
 

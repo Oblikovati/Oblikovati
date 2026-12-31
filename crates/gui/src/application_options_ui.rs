@@ -65,8 +65,11 @@ impl GuiScalePreferences {
         }
     }
 
-    /// Close the open window; false when it is not open.
+    /// Close the open window, or first the settings window above it; false when it is not open.
     pub(crate) fn dismiss(&mut self) -> bool {
+        if self.sketch_draft.takes_escape() {
+            return true;
+        }
         let was_open = self.open.is_open();
         self.close_options();
         was_open
@@ -98,7 +101,7 @@ impl GuiScalePreferences {
         let esc = ui
             .is_window_focused_with_flags(imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS)
             && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        closed || esc
+        closed || esc && !self.sketch_draft.escape_is_used()
     }
 
     fn draw_options_body(

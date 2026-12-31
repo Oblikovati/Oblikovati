@@ -362,3 +362,35 @@ fn show_constraints_outlines_the_two_related_lines() {
     assert!(rt.end_spatial_marks());
     assert_eq!(rt.items_of_spatial_mark(), None);
 }
+
+/// The rows started the tools that draw a new spline (#4430).
+#[test]
+fn the_menu_of_a_spline_changes_its_kind() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let points = json!([[4.0, 0.0, 0.0], [5.0, 1.0, 0.0], [6.0, 0.0, 0.0]]);
+    let spline = json!({"sketchIndex": 0, "kind": "spline", "points": points});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, spline);
+    frame(&mut rt);
+    let at = rt.view_pixel([5.0, 1.0, 0.0]).expect("pixel");
+    assert_eq!(
+        rt.select_in_spatial_sketch(at, ClickMode::Replace),
+        Ok(true)
+    );
+    if rt.selected_model_items()[0].starts_with("point:") {
+        let curve = GuiShellAction::SketchPickCue(GuiPickCueChoice::Choose(1));
+        rt.run_action(&curve).expect("the curve");
+    }
+    for (label, next) in [
+        ("Convert to CV Spline", "Convert to Interpolation"),
+        ("Convert to Interpolation", "Convert to CV Spline"),
+    ] {
+        let rows = rt.spatial_mark_rows();
+        let row = rows.iter().find(|row| row.label == label).expect(label);
+        rt.run_action(&row.action.clone()).expect(label);
+        assert!(rt.active_sketch3d_panel().is_none(), "{label}: no tool");
+        let rows = rt.spatial_mark_rows();
+        assert!(rows.iter().any(|row| row.label == next), "{label}");
+    }
+}

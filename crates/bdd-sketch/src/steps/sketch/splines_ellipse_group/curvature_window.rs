@@ -100,6 +100,10 @@ fn comb_becomes(world: &mut BddWorld, text: &str, wanted: impl Fn(Comb) -> bool)
 
 pub(in crate::steps::sketch) fn is_visible(world: &mut BddWorld, visible: bool) {
     let text = if visible { "a green comb" } else { "no comb" };
+    if !visible {
+        // A curve below the pointer is green, as the comb is.
+        pick::hover(world, Target::Empty);
+    }
     comb_becomes(world, text, |(points, _)| {
         (points > VISIBLE_COMB) == visible
     });

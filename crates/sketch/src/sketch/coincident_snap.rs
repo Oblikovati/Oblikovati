@@ -47,6 +47,27 @@ impl Sketch2D {
         }
     }
 
+    /// The inner side of a slot with a width of twice the radius has the radius zero. The solver
+    /// leaves noise there, and each reader needs an exact answer (#4430).
+    pub(super) fn snap_collapsed_slot_sides(&mut self) {
+        for side in self.slot_inner_sides() {
+            let ids = [side.arc.center, side.arc.start, side.arc.end];
+            let places = ids.map(|id| self.point(id).map(|point| point.position));
+            let [Ok(center), Ok(start), Ok(end)] = places else {
+                continue;
+            };
+            if [start, end].iter().all(|at| is_same_place(*at, center)) {
+                self.move_points(&ids[1..], center);
+            }
+        }
+    }
+
+    fn move_points(&mut self, ids: &[SketchEntityId], place: [f64; 2]) {
+        for point in self.points.iter_mut().filter(|it| ids.contains(&it.id)) {
+            point.position = place;
+        }
+    }
+
     fn coincident_parent_map(&self) -> Option<BTreeMap<SketchEntityId, SketchEntityId>> {
         let mut parents: BTreeMap<_, _> = self.points.iter().map(|p| (p.id, p.id)).collect();
         let mut joined = false;
@@ -75,6 +96,13 @@ fn collect_root_positions(
         .filter(|p| find_root(parents, p.id) == p.id)
         .map(|p| (p.id, p.position))
         .collect()
+}
+
+/// The kernel makes no edge between places that are nearer than its confusion. The convergence of the
+/// solver is finer than that, but it is coarser than the gap of a linear coincidence.
+pub(super) fn is_same_place(first: [f64; 2], second: [f64; 2]) -> bool {
+    let gap = (first[0] - second[0]).hypot(first[1] - second[1]);
+    gap <= crate::tolerances::CONFUSION_TOL
 }
 
 fn within_snap_tolerance(pos: [f64; 2], root_pos: [f64; 2]) -> bool {

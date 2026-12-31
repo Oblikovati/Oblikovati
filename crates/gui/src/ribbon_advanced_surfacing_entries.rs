@@ -20,7 +20,8 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Fair Curve", "Surface.FairCurve"),
         entry("Planarize", "Surface.PlanarizeCurve"),
         entry("Project COS", "Surface.ProjectCos"),
-        entry("Offset Curve", "Surface.OffsetCurve"),
+        entry("Curve & COS Offset", "Surface.OffsetCurve"),
+        entry("Curve & COS Trim", "Surface.TrimCurve"),
     ]
 }
 

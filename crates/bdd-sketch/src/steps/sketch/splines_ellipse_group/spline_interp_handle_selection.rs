@@ -17,6 +17,11 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
+/// The size of a view that has room for a menu beside the curve, in centimeters.
+const WIDE_VIEW: f64 = 7.0;
+/// The distance from the middle of this view up to the curve, as a part of its size.
+const CURVE_ABOVE: f64 = 0.3;
+
 #[given("no sketch command is active and the user activates a spline endpoint handle")]
 #[given("the user activates an endpoint handle on the interpolation spline")]
 #[given("the user activates a spline endpoint handle")]
@@ -25,7 +30,18 @@ fn activate_endpoint_handle_step(world: &mut BddWorld) {
     common::set_spline_handle_live(world, true, 1.0);
 }
 
+/// The curve is in the upper part of a wide view. The menu of an empty place is in the middle and in
+/// the lower part, and in a near view it covers each place that tells the color of the curve.
 #[given("the view separates part of the handle line from the spline curve and endpoint")]
+fn handle_has_free_part(world: &mut BddWorld) {
+    rect_tool::leave(world);
+    let points = spline_draw::spline_points_cm(world);
+    let ends = [points.first(), points.last()].map(|end| *end.expect("a fit point"));
+    let middle = [0, 1].map(|axis| (ends[0][axis] + ends[1][axis]) / 2.0);
+    let below = [middle[0], middle[1] - WIDE_VIEW * CURVE_ABOVE];
+    pick::look_at_area(world, below, WIDE_VIEW);
+}
+
 #[given("no sketch command is active and the handle line and glyph are separately pickable")]
 #[given("the spline handle line and rectangle dimension label are separately pickable")]
 #[given("the handle line and rectangle dimension label are separately pickable")]
@@ -44,6 +60,9 @@ fn click_separated_handle_line(world: &mut BddWorld) {
 #[then("the handle is the only selected object and the rest of the spline remains unselected")]
 #[then("the handle remains selected and highlighted")]
 fn handle_is_sole_selection(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return then_assert_interp_sole_selection(world, "handle");
+    }
     handle_pick::is_only_selection(world, "spline handle");
 }
 

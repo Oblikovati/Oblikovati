@@ -2,6 +2,9 @@
 //! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
+pub(crate) mod achieved;
+#[cfg(test)]
+mod achieved_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;

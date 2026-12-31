@@ -26,4 +26,4 @@ pub(crate) use catalog::{IconGlyph, document_glyph};
 pub(crate) mod action_glyphs;
 mod buttons;
 pub(crate) use action_glyphs::action_glyph;
-pub(crate) use buttons::FLYOUT_ROW_HEIGHT;
+pub(crate) use buttons::{FLYOUT_ROW_HEIGHT, show_help_of};

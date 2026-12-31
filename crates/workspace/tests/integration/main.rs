@@ -155,6 +155,7 @@ mod surfacing_p0_host;
 mod sweep_paths_and_helix;
 mod table_and_material_edits_4429;
 mod thin_revolve_and_sweep;
+mod transaction_replies_4405;
 mod unified_inventory;
 mod window_selection_4429;
 mod wire_ext_shell_ui;

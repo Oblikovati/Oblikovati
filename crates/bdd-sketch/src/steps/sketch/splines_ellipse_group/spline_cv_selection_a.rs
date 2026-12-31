@@ -47,7 +47,8 @@ fn open_spline_horizontal_ellipse_fixture(world: &mut BddWorld) {
     common::add_spline(
         world,
         "controlSpline",
-        &[[-30.0, -30.0], [-20.0, -15.0], [0.0, -15.0], [10.0, -30.0]],
+        // In the RIGHT view the curve goes from side to side, thus a menu does not cover all of it.
+        &[[-30.0, -36.0], [-15.0, -20.0], [-15.0, 6.0], [-30.0, 14.0]],
     );
     rect_tool::leave(world);
     pick::look_at_sketch(world);

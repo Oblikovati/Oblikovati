@@ -8,6 +8,7 @@ use super::{
 use crate::runtime::sketch_chamfer::{CHAMFER, CHAMFER_METHOD};
 use oblikovati_api::wire::METHOD_SKETCH_ADD_ENTITY;
 use oblikovati_command_core::PanelValue;
+use oblikovati_gui::GuiPickCueChoice;
 use serde_json::json;
 
 /// Chamfer is active on a rectangle from (-3, -2) to (3, 2).
@@ -100,4 +101,27 @@ fn ok_closes_chamfer_after_its_last_corner() {
     rt.finish_sketch_tool(false);
     assert_eq!(active_tool(&rt), None);
     assert_eq!(entities(&mut rt, "line").len(), 5, "the chamfer stays");
+}
+
+/// The click on the last edge has a cue, and Escape closes its list but not Chamfer (chamfer-08).
+#[test]
+fn escape_closes_the_list_of_the_last_edge_before_chamfer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = on_rectangle();
+    cut_top_right(&mut rt);
+    let cue = |rt: &mut Runtime| rt.build_frame_commands().sketch_pick_cue;
+    assert!(cue(&mut rt).is_some(), "the cue of the last edge");
+    let mut choose = |choice| rt.use_sketch_pick_cue(choice).expect("choice");
+    choose(GuiPickCueChoice::ShowList(true));
+    choose(GuiPickCueChoice::Choose(0));
+    assert!(rt.sketch_picks("").is_empty(), "the edge is no new pick");
+    rt.use_sketch_pick_cue(GuiPickCueChoice::ShowList(true))
+        .expect("list");
+    assert!(cue(&mut rt).expect("cue").list_open);
+
+    rt.escape_active_interaction();
+    assert!(cue(&mut rt).is_none_or(|it| !it.list_open));
+    assert_eq!(active_tool(&rt).as_deref(), Some(CHAMFER));
+    rt.escape_active_interaction();
+    assert_eq!(active_tool(&rt), None);
 }

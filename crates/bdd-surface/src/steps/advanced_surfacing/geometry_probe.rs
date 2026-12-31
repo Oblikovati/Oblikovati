@@ -242,7 +242,7 @@ fn eval_face(world: &BddWorld, name: &str, mode: &str, inputs: Vec<f64>) -> Face
     eval_keyed_face(world, &body, &face_key(world, name), mode, inputs)
 }
 
-fn eval_keyed_face(
+pub(crate) fn eval_keyed_face(
     world: &BddWorld,
     body: &str,
     face: &str,
@@ -405,7 +405,7 @@ fn edit_feature(world: &BddWorld, args: &EditFeatureArgs) {
 }
 
 /// Split a flat list of coordinates from the wire into points.
-fn points(flat: Option<Vec<f64>>) -> Vec<Point3> {
+pub(crate) fn points(flat: Option<Vec<f64>>) -> Vec<Point3> {
     let flat = flat.unwrap_or_default();
     let (triples, rest) = flat.as_chunks::<3>();
     assert!(

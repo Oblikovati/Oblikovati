@@ -8,7 +8,7 @@ use super::{
     sketch_tool_input_tests::{Runtime, click, entities, frame, open_sketch, pixel, press},
 };
 use oblikovati_api::wire::*;
-use oblikovati_gui::GuiSketchMark;
+use oblikovati_gui::{GuiShellAction, GuiSketchMark};
 use oblikovati_viewport::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey,
 };
@@ -198,4 +198,19 @@ fn the_menu_at_two_marks_is_for_the_selected_mark_or_else_for_the_first() {
     rt.workspace.select_sketch_constraint(ids[1], false);
     rt.open_sketch_menu(center(fix));
     assert_eq!(rt.workspace().selected_sketch_constraints(), [ids[1]]);
+}
+
+/// Ellipse-25: the geometry that the user selected before stays selected.
+#[test]
+fn the_hide_of_a_relation_takes_only_the_relation_out_of_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let level = mark(&rt, "H").constraint;
+    let end = rt.workspace().sketch_entities_near([0.0; 2], 0.1)[0].0;
+    rt.workspace_mut().select_sketch_entity(end, false);
+    rt.workspace_mut().select_sketch_constraint(level, true);
+    rt.handle_shell_action(&GuiShellAction::HideSketchConstraint(level));
+    assert_eq!(rt.workspace().selected_sketch_constraints(), [0; 0]);
+    assert_eq!(rt.workspace().selected_sketch_entities(), [end]);
+    assert_eq!(rt.status_message(), "The constraint mark is hidden");
 }

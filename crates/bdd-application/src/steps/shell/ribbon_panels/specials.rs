@@ -18,6 +18,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, given, then, when};
+use oblikovati_bdd_core::steps::sketch3d::shared_live::list_sketches3d;
 use std::collections::BTreeMap;
 
 #[then("the ribbon context menu is displayed")]
@@ -144,8 +145,23 @@ fn choose_home(world: &mut BddWorld) {
 
 #[when("the user finishes the sketch without changing geometry")]
 fn finish_sketch(world: &mut BddWorld) {
+    if world.is_sketch3d() {
+        return finish_spatial_sketch(world);
+    }
     click(world, "button", "Finish Sketch");
     check(world, &[Claim::Sketch(false)]);
+}
+
+/// No 3D sketch is open after the click, and its button is not in the ribbon.
+fn finish_spatial_sketch(world: &mut BddWorld) {
+    click(world, "button", "Finish 3D Sketch");
+    eventually("closed 3D sketch", || {
+        let open = list_sketches3d(world).into_iter().find(|it| it.editing);
+        open.map_or(Ok(()), |it| {
+            Err(format!("expected no open 3D sketch, got {:?}", it.name))
+        })
+    });
+    await_absent(world, "button", "Finish 3D Sketch");
 }
 
 #[when("the user reopens the same sketch from the model browser")]

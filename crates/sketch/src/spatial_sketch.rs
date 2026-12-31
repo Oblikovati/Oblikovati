@@ -105,6 +105,9 @@ mod split;
 #[path = "spatial_sketch_remove_relations.rs"]
 mod remove_relations;
 
+#[path = "spatial_sketch_spline_convert.rs"]
+mod spline_convert;
+
 #[path = "spatial_sketch_curve_menu.rs"]
 mod curve_menu;
 #[path = "spatial_sketch_curve_style.rs"]

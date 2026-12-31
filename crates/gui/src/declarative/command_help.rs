@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The help texts that the buttons of the 3D sketch show below the pointer (#4431).
+//! The help texts that the buttons of the ribbon show below the pointer (#4431).
 
 /// The title and the lines for a command; `None` when its name says enough.
 ///
@@ -26,6 +26,8 @@ fn fixed_help(command: &str) -> Option<&'static str> {
         "Sketch3D.ShowConstraints" => Some(SHOW_CONSTRAINTS),
         "Sketch3D.Trim" => Some(TRIM),
         "Sketch3D.Extend" => Some(EXTEND),
+        "Sketch3D.Split" => Some(SPLIT),
+        "Assembly.Joint" => Some(JOINT),
         "Sketch3D.Bend" => Some(BEND),
         "Sketch3D.SilhouetteCurve" => Some(SILHOUETTE_CURVE),
         "Sketch3D.CurveOnFace" => Some(CURVE_ON_FACE),
@@ -59,6 +61,13 @@ const TRIM: &str = "Trim (X)\n\
 const EXTEND: &str = "Extend\n\
     Extends a curve to the nearest intersecting curve or selected boundary geometry.\n\
     Pausing over a curve previews the extension and clicking applies it, creating a coincident constraint.";
+const SPLIT: &str = "Split\n\
+    Splits curve entities into two or more sections.\n\
+    In a 3D sketch, curves split to an intersection with a face, work plane, or surface.";
+const JOINT: &str = "Joint\n\
+    Joints determine component placement and motion.\n\
+    A joint fully defines component range of motion, placement, and behavior.\n\
+    All joint types except Rigid can be animated.";
 const BEND: &str = "Bend\n\
     Places tangent corner fillets on 3D lines.\n\
     Equal constrains radii of successively placed bends of the same radius.";

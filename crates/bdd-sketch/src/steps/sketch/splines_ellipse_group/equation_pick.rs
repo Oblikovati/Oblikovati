@@ -13,7 +13,7 @@ use super::{
 };
 use crate::{steps::expect, world::BddWorld};
 pub(crate) use oblikovati_bdd_core::steps::sketch::splines_ellipse_group::equation_pick::{
-    BODY, SIZE, body, end, has_selection_color, is_construction, is_only_selection, part_of,
+    BODY, PARTS, SIZE, body, end, has_selection_color, is_construction, is_only_selection, part_of,
 };
 
 pub(super) const RELATION: &str = "Parallel constraint";
@@ -74,9 +74,30 @@ pub(super) fn choose_of_two(world: &mut BddWorld, crossing: Target) {
 /// `equation_pick::end_is_selected(world)`
 pub(super) fn end_is_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    pick::hover(world, Target::Empty);
     let at = equation_tool::ends(world)[1];
     if !is_covered(&covered_areas(world), pick::pixel_at(world, at)) {
         pick::has_selection_color(world, at, true);
+    }
+}
+
+/// The curve is below the pointer, and its free parts are green.
+///
+/// # Example
+/// `equation_pick::is_below_pointer(world)`
+pub(super) fn is_below_pointer(world: &mut BddWorld) {
+    let areas = covered_areas(world);
+    let pixels = PARTS.map(|part| pick::pixel_at(world, part_of(world, part)));
+    let free: Vec<_> = pixels
+        .into_iter()
+        .filter(|at| !is_covered(&areas, *at))
+        .collect();
+    assert!(
+        !free.is_empty(),
+        "equation curve: {areas:?} cover all of {pixels:?}"
+    );
+    for at in free {
+        pick::pixel_is_green(world, at);
     }
 }
 

@@ -68,6 +68,21 @@ fn absolute_moves_the_triad_and_stays_until_the_next_step_of_the_tool() {
     assert!(window.from_triad);
 }
 
+/// The HUD Settings give the start mode, and a choice in the window stays after that (#4430).
+#[test]
+fn the_pointer_mode_of_the_hud_settings_is_the_start_mode() {
+    let mut window = PreciseInputUi::default();
+    let mut options = SketchApplicationOptions::default();
+    window.follow_hud_settings(Some(&options));
+    assert!(window.coordinates == Coordinates::Both);
+    options.pointer_input_cartesian = false;
+    window.follow_hud_settings(Some(&options));
+    assert!(window.coordinates == Coordinates::DistanceAndAngle);
+    window.coordinates = Coordinates::Both;
+    window.follow_hud_settings(Some(&options));
+    assert!(window.coordinates == Coordinates::Both);
+}
+
 /// Rotate needs one position, thus its center stays in the fields until the next rotation.
 #[test]
 fn the_last_position_of_a_tool_stays_in_the_fields() {

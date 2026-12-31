@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Geometry Properties: line style for sketches, block instances, block definitions, and curves of
-//! a 3D sketch.
+//! the open sketch.
 #[path = "geometry_properties_controls.rs"]
 mod controls;
 #[cfg(test)]
@@ -98,7 +98,7 @@ impl GeometryProperties {
         };
         self.open_target(PropertiesTarget::Block(block), style, (parts, varies));
     }
-    /// Open on curves of a 3D sketch.
+    /// Open on curves of the open sketch.
     pub(crate) fn request_curves(&mut self, shown: GuiSpatialCurveStyle) {
         let target = PropertiesTarget::Curves(shown.curves);
         self.open_target(target, shown.style, (shown.varies, false));

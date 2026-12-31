@@ -25,6 +25,8 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Surface.ReplaceFace", "Modify.ReplaceFace"),
     ("Surface.DeleteFace", "Modify.DeleteFace"),
     ("Surface.ThickenOffset", "Modify.ThickenOffset"),
+    ("Sketch3D.WorkAxisParallelLine", "WorkAxis.FromGeometry"),
+    ("Sketch3D.WorkPlaneTangentParallel", "WorkPlane.Tangent"),
     ("Work.Axis.CircularEdge", "WorkAxis.FromGeometry"),
     ("Work.Axis.NormalToPlane", "WorkAxis.FromGeometry"),
     ("Work.Axis.OnLine", "WorkAxis.FromGeometry"),
@@ -134,6 +136,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Surface.EditCurve",
         "operation",
         "Offset",
+    ),
+    (
+        "Surface.TrimCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Trim",
     ),
     (
         "Surface.ProjectCos",

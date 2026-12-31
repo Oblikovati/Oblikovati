@@ -13,7 +13,7 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_api::wire::BodyRangeBoxArgs;
 
-const TITLE: &str = "Surface Trim";
+const TITLE: &str = "Trim Surface";
 const FEATURE: &str = "TrimSurface1";
 
 fn surface_center(world: &BddWorld, body: i64) -> [f64; 3] {
