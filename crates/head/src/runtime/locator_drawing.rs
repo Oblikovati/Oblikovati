@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the view and the browser show of the locators (#4405).
 
-use super::rows::locator_row;
+use super::{LocatorTool, label_move::text_width, rows::locator_row};
 use crate::runtime::{
     DesktopRuntime,
     continuity_badges::{MISS, PASS, has_label_space, station_label, station_shape},
@@ -27,6 +27,9 @@ type Line = (Vec<[i32; 2]>, [f32; 4], String);
 /// The name, the text, the place, and the measured place of a label.
 pub(super) type Label = (String, String, [f64; 3], [f64; 3]);
 
+/// The curves, the marks, and the marker.
+type Shapes = (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>, Option<[f64; 3]>);
+
 /// What the part measured, as `ShownLocator` of the part tells.
 pub(super) struct DrawnLocator {
     pub(super) row: GuiBrowserLocator,
@@ -45,20 +48,10 @@ type Station = ([f64; 3], Option<String>);
 type EdgeResult = ([f64; 3], String, bool);
 
 impl DrawnLocator {
-    /// Number of the labels before `value` at the same place: each label has its own line there.
-    pub(super) fn labels_above(&self, value: &str, place: [f64; 3]) -> i32 {
-        let before = self.labels.iter().take_while(|label| label.0 != value);
-        before.filter(|label| label.2 == place).count() as i32
-    }
-
-    fn with_marker(self, marker: Option<[f64; 3]>) -> Self {
-        Self { marker, ..self }
-    }
-
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
-        (lines, marks): (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>),
+        (lines, marks, marker): Shapes,
         check: (Vec<Station>, Vec<EdgeResult>),
     ) -> Self {
         Self {
@@ -67,7 +60,7 @@ impl DrawnLocator {
             labels,
             lines,
             marks,
-            marker: None,
+            marker,
             check,
         }
     }
@@ -101,18 +94,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let evaluated = evaluated.map_err(|it| it.to_string())?;
         let front = self.workspace.active_document().and_then(|it| it.as_part());
         let part = front.ok_or("expected an open part")?.document();
-        let mut shown = evaluated.shown_locators_with(part, self.held_marker());
-        if let Some(it) = self.running_locator_tool().filter(|it| it.is_finished) {
-            let new =
-                evaluated.preview_locator(part, &it.command, &it.anchors, &it.options, it.view);
-            shown.push(new.map_err(|cause| cause.to_string())?);
-        }
+        let tool = self.running_locator_tool().filter(|it| it.is_finished);
+        let change = tool.and_then(LocatorTool::change);
+        let new = tool.and_then(LocatorTool::draft);
+        let shown = evaluated.shown_locators_during(part, (change, self.held_marker()), new);
+        let shown = shown.map_err(|cause| cause.to_string())?;
         let drawn = shown.into_iter().map(|it| {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
-            let shapes = (it.lines, it.marks);
-            let check = (it.stations, it.edges);
-            let drawn = DrawnLocator::new(row, (it.labels, it.is_note), shapes, check);
-            drawn.with_marker(it.marker)
+            let (shapes, check) = ((it.lines, it.marks, it.marker), (it.stations, it.edges));
+            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
         });
         Ok(drawn.collect())
     }
@@ -128,7 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for locator in self.visible_locators() {
             self.draw_locator(locator, commands);
         }
-        self.draw_problems(&mut commands.gizmo_lines);
+        self.draw_problems(&mut commands.backed_labels);
     }
 
     /// A label of a locator is a text on the model, thus it does not take the click of a tool.
@@ -171,12 +161,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 lines.push((ends.to_vec(), VALUE, String::new()));
             }
         }
-        self.draw_locator_labels(locator, lines);
-        self.draw_check(locator, lines);
+        self.draw_locator_labels(locator, &mut commands.backed_labels);
+        self.draw_check(locator, commands);
     }
 
     /// The marks of a check are the ones of the continuity badges.
-    fn draw_check(&self, locator: &DrawnLocator, lines: &mut Vec<Line>) {
+    fn draw_check(&self, locator: &DrawnLocator, commands: &mut GuiCommandState) {
         let (stations, edges) = &locator.check;
         let values = locator.labels.iter();
         let values = values.filter_map(|label| self.label_pixels(locator, label));
@@ -184,15 +174,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for (at, text, passes) in edges {
             let at = self.badge_pixel(*at);
             if let Some(at) = at.filter(|at| has_label_space(*at, &labels)) {
-                lines.push((vec![at], if *passes { PASS } else { MISS }, text.clone()));
+                let color = if *passes { PASS } else { MISS };
+                let texts = &mut commands.backed_labels;
+                texts.push((vec![at], color, text.clone()));
                 labels.push(at);
             }
         }
-        for (at, miss) in stations {
-            if let Some(at) = self.badge_pixel(*at) {
-                lines.push(station_shape(at, miss.is_none()));
-                lines.extend(station_label(at, miss.as_deref(), &mut labels));
-            }
+        for station in stations {
+            self.draw_station(station, &mut labels, commands);
+        }
+    }
+
+    fn draw_station(
+        &self,
+        (at, miss): &Station,
+        labels: &mut Vec<[i32; 2]>,
+        commands: &mut GuiCommandState,
+    ) {
+        if let Some(at) = self.badge_pixel(*at) {
+            commands.gizmo_lines.push(station_shape(at, miss.is_none()));
+            let text = station_label(at, miss.as_deref(), labels);
+            commands.backed_labels.extend(text);
         }
     }
 
@@ -223,10 +225,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The text and its leader have one size on the screen at each zoom.
             pixel = pixel.map(|pixel| [0, 1].map(|axis| pixel[axis] + NOTE_OFFSET[axis]));
         } else if place == *measured {
-            let down = LABEL_LINE * locator.labels_above(value, place);
-            pixel = pixel.map(|[x, y]| [x, y + down]);
+            pixel = self.free_label_pixel(locator, value);
             end = pixel;
         }
         Some([pixel?, end?])
     }
+
+    /// The first line below the place of `value` on which no earlier label of the locator is.
+    fn free_label_pixel(&self, locator: &DrawnLocator, value: &str) -> Option<[i32; 2]> {
+        let mut taken = Vec::new();
+        for (name, text, at, measured) in &locator.labels {
+            let pixel = self.badge_pixel(*at);
+            let is_moved = at != measured;
+            let pixel = pixel.map(|it| {
+                if is_moved {
+                    it
+                } else {
+                    below(it, text, &taken)
+                }
+            });
+            if name == value {
+                return pixel;
+            }
+            taken.extend(pixel.map(|pixel| (pixel, text.as_str())));
+        }
+        None
+    }
 }
+
+/// Move a text down until it covers none of the `taken` ones.
+fn below([x, mut y]: [i32; 2], text: &str, taken: &[([i32; 2], &str)]) -> [i32; 2] {
+    let covers = |y: i32, ([left, top], other): &([i32; 2], &str)| {
+        let is_beside = x >= left + text_width(other) || *left >= x + text_width(text);
+        !is_beside && (y - top).abs() < LABEL_LINE
+    };
+    while let Some((at, _)) = taken.iter().find(|other| covers(y, other)) {
+        y = at[1] + LABEL_LINE;
+    }
+    [x, y]
+}
+
+#[cfg(test)]
+#[path = "locator_drawing_tests.rs"]
+mod tests;

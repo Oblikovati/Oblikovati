@@ -27,6 +27,7 @@ use oblikovati_api::wire::{
 mod adjacent_boundary;
 mod bezier_pieces;
 pub(crate) mod border_edges;
+pub(crate) mod curvature_range;
 mod curvature_rate;
 pub(crate) mod curve_ends;
 pub(crate) mod curve_nearest;
@@ -52,6 +53,7 @@ mod geometry_readback;
 mod hex_key_tests;
 pub(crate) mod iso_curves;
 pub(crate) mod locator_geometry;
+pub(crate) mod mesh_deviation;
 pub(crate) mod nurbs_extract;
 mod range_box;
 pub(crate) mod sheet_sections;

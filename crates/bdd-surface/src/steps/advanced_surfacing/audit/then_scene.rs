@@ -5,15 +5,13 @@ use super::verify::assert_audit_scene_state;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
-    the local-axis angles of the surface read \"10 20 30\"|\
-    the locator reports the same minimum and maximum deviations as before the save\
+    the local-axis angles of the surface read \"10 20 30\"\
     )$")]
 fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the locator shows the minimum and the maximum label and no comb|\
     the mesh has no link back to the repair|\
     the mesh has the same vertices, triangles and normals as after the repair|\
     the mesh has the same vertices, triangles, normals and texture coordinates|\

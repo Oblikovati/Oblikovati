@@ -28,7 +28,9 @@ fn type_of(kind: LocatorKind) -> &'static str {
     match kind {
         LocatorKind::Distance | LocatorKind::ArcLength => "Distance",
         LocatorKind::Angle => "Angle",
-        LocatorKind::Radius | LocatorKind::Diameter => "Radius / Curvature",
+        LocatorKind::Radius | LocatorKind::Diameter | LocatorKind::MinMaxCurvature => {
+            "Radius / Curvature"
+        }
         LocatorKind::SurfaceContinuity | LocatorKind::CurveContinuity => "Continuity",
         LocatorKind::Annotation => "Annotation",
         LocatorKind::ClosestPoint => "Points",
@@ -37,6 +39,7 @@ fn type_of(kind: LocatorKind) -> &'static str {
         | LocatorKind::CurveSurfaceDeviation
         | LocatorKind::SurfaceDeviation
         | LocatorKind::PlaneDeviation
+        | LocatorKind::MeshDeviation
         | LocatorKind::GapCheck
         | LocatorKind::AngularDeviation => "Deviation",
     }

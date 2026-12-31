@@ -265,6 +265,10 @@ fn the_lines_and_the_name_of_a_gizmo_are_over_the_view() {
     window.commands.gizmo_lines[0].2.clear();
     let bare = window.corners();
     assert!(without < bare && bare < named, "{without} {bare} {named}");
+    window.commands.backed_labels = std::mem::take(&mut window.commands.gizmo_lines);
+    window.commands.backed_labels[0].2 = "Depth".into();
+    let backed = window.corners();
+    assert!(named < backed, "{named} {backed}");
 }
 
 #[test]

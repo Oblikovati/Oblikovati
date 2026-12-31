@@ -4,7 +4,9 @@
 use crate::steps::advanced_surfacing::{
     audit::drawn_panels::{click_panel, look_down_at},
     geometry_probe::{Point3, edge_samples, largest, nearest_on_surface},
-    locator_text::{assert_label_at, assert_label_count, assert_value_shown},
+    locator_text::{
+        assert_browser_row, assert_label_at, assert_value_shown, count_browser_rows, row_values,
+    },
     shared::{add_named_feature, click_ui_widget, start_named_tool},
     surfaces_ext::faces::{add_box, add_box_face},
     tool_picks::{keep_features, new_features},
@@ -68,6 +70,10 @@ fn then_open_shell_area_only(world: &mut BddWorld) {
     assert_value_shown(world, 2000.0, SQUARE_MM);
 }
 
+/// The X and the Z in cm of the corner that the bend rounds, and the size of the round.
+const BEND_CM: [f64; 2] = [5.0, 0.0];
+const NEAR_BEND_CM: f64 = 0.6;
+
 /// The surface is flat to X = 4 cm, and it goes up steeply from X = 6 cm.
 #[given("a surface with one tight bend")]
 fn given_surface_with_tight_bend(world: &mut BddWorld) {
@@ -85,8 +91,8 @@ fn given_sphere_r10(world: &mut BddWorld) {
 
 #[when(regex = r#"^I (?:evaluate min/max curvature|run Min/Max Curvature)$"#)]
 fn when_eval_min_max_curvature(world: &mut BddWorld) {
+    // The tool measures all surfaces until the user changes its mode.
     start_named_tool(world, MIN_MAX);
-    click_panel(world, BENT);
     click_ui_widget(world, "OK");
 }
 
@@ -94,14 +100,36 @@ fn when_eval_min_max_curvature(world: &mut BddWorld) {
     "locators mark the point of maximum curvature at the bend and the point of minimum curvature"
 )]
 fn then_min_max_curvature_locators(world: &mut BddWorld) {
+    let place = limit_place(world, "Max");
+    let from_bend = (place[0] - BEND_CM[0]).hypot(place[2] - BEND_CM[1]);
+    assert!(
+        from_bend <= NEAR_BEND_CM,
+        "expected the largest curvature at the bend, got {place:?}"
+    );
     look_down_at(world, [5.0, 5.0, 0.0]);
-    assert_label_at(world, "Max", [5.0, 5.0, 0.0]);
-    assert_label_count(world, "Min", 1);
+    for name in ["Min", "Max"] {
+        assert_label_at(world, &format!("{name}: "), limit_place(world, name));
+        assert_eq!(count_browser_rows(world, &format!("{name}: ")), 1);
+    }
 }
 
 #[then(r#"one locator labelled "constant" is placed"#)]
 fn then_constant_curvature_locator(world: &mut BddWorld) {
-    assert_label_count(world, "constant", 1);
+    let label = "constant: -0.1/mm";
+    assert_browser_row(world, label);
+    assert_eq!(count_browser_rows(world, "constant: "), 1);
+    for limit in ["Min: ", "Max: "] {
+        assert_eq!(count_browser_rows(world, limit), 0, "{limit}");
+    }
+    look_down_at(world, [0.0; 3]);
+    assert_label_at(world, label, limit_place(world, "constant"));
+}
+
+/// The place in cm that the browser shows for the value `name` of a locator.
+fn limit_place(world: &BddWorld, name: &str) -> Point3 {
+    let place = row_values(world, &format!("{name} at "));
+    let place: Point3 = place.try_into().expect("a place with three coordinates");
+    place.map(|value| value / 10.0)
 }
 
 /// The front of the vehicle goes up from the ground at Y = 0, and the hood goes back from it.

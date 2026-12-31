@@ -20,6 +20,8 @@ pub(crate) enum LocatorSlot {
     Surface,
     /// A plane, or an edge or a face as a whole.
     PlaneOrObject,
+    /// A full mesh.
+    Mesh,
 }
 
 /// The words of a tool and what it takes.
@@ -33,7 +35,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 16] = [
+const TOOLS: [LocatorTool; 18] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -153,7 +155,7 @@ const TOOLS: [LocatorTool; 16] = [
         slots: &[
             (
                 LocatorSlot::PlaneOrObject,
-                "Select a plane OR select a curve or surface",
+                "Select a plane OR select a curve, surface, or mesh",
             ),
             (
                 LocatorSlot::PlaneOrObject,
@@ -196,6 +198,23 @@ const TOOLS: [LocatorTool; 16] = [
         )],
     },
     LocatorTool {
+        kind: LocatorKind::MeshDeviation,
+        command: "Inspect.MeshDeviation",
+        name: "Mesh to Surface",
+        panel: Some("Mesh to Surface Deviation Options"),
+        slots: &[
+            (LocatorSlot::Mesh, "Select a mesh to measure from"),
+            (LocatorSlot::Surface, "Select a surface to measure to"),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::MinMaxCurvature,
+        command: "Inspect.MinMaxCurvature",
+        name: "Min Max Curvature",
+        panel: Some("Min/Max Curvature Options"),
+        slots: &[(LocatorSlot::Surface, "Select surfaces")],
+    },
+    LocatorTool {
         kind: LocatorKind::CurveContinuity,
         command: "Inspect.CurveContinuity",
         name: "Curve Continuity",
@@ -221,14 +240,32 @@ impl LocatorKind {
 }
 
 impl LocatorTool {
-    /// The items that the user must select with these options. Only a guide curve is optional.
+    /// The items that the user must select with these options.
     pub(super) fn wanted_slots(
         &self,
         options: &LocatorOptions,
     ) -> &'static [(LocatorSlot, &'static str)] {
-        let has_no_guide =
-            self.kind == LocatorKind::GapCheck && !self.kind.shows(options, gap::GUIDE);
-        &self.slots[..self.slots.len() - usize::from(has_no_guide)]
+        let has_one_less = match self.kind {
+            LocatorKind::GapCheck => !self.kind.shows(options, gap::GUIDE),
+            LocatorKind::MinMaxCurvature => options.is_for_all(),
+            _ => false,
+        };
+        &self.slots[..self.slots.len() - usize::from(has_one_less)]
+    }
+
+    /// The item `index`. The last item repeats when the tool takes more than its usual number.
+    pub(super) fn slot(&self, index: usize) -> Option<&'static (LocatorSlot, &'static str)> {
+        let last = self.slots.len() - 1;
+        self.slots.get(if self.takes_more() {
+            index.min(last)
+        } else {
+            index
+        })
+    }
+
+    /// The user can select more items than the tool needs.
+    pub(super) fn takes_more(&self) -> bool {
+        self.kind == LocatorKind::MinMaxCurvature
     }
 }
 

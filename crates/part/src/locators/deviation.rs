@@ -16,6 +16,7 @@ use crate::{
         deviation_range::{Deviation, DeviationRange, deviation_range},
         deviation_target::DeviationTarget,
         locator_geometry::is_beyond_border,
+        mesh_deviation::mesh_plane::mesh_plane_deviation,
     },
     vec3::{add, lerp, scale},
 };
@@ -29,7 +30,9 @@ pub(super) const COMB: &str = "Comb";
 impl LocatorKind {
     /// A label has the name of its value, because the locator can have more than one.
     pub(super) fn has_named_values(self) -> bool {
-        self.has_range() || self.is_continuity() || self == Self::ArcLength
+        self.has_range()
+            || self.is_continuity()
+            || matches!(self, Self::ArcLength | Self::MinMaxCurvature)
     }
 
     /// The locator checks its result against tolerances.
@@ -48,6 +51,7 @@ impl LocatorKind {
                 | Self::CurveSurfaceDeviation
                 | Self::SurfaceDeviation
                 | Self::PlaneDeviation
+                | Self::MeshDeviation
                 | Self::GapCheck
         )
     }
@@ -71,17 +75,30 @@ impl EvaluatedPart {
             return Err(wrong_items(locator.kind, &locator.anchors));
         };
         let pair = [self.resolve(from)?, self.resolve(to)?];
-        let (source, target, face) = measured_pair(pair, &locator.options)
+        let (found, face) = measured_range(pair, &locator.options)
             .map_err(|cause| format!("{from} and {to}: {cause}"))?;
-        let range = locator.options.range.unwrap_or([0.0, 1.0]);
-        let found = deviation_range(&source, range, &target)?;
-        let mut reading = reading(locator, &found);
+        let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
             let comb = comb_lines(&found.comb, face.as_ref())?;
             reading.lines.extend(comb);
         }
         Ok(reading)
     }
+}
+
+/// The deviation, and the face of the target if it has one.
+fn measured_range(
+    pair: [Resolved; 2],
+    options: &LocatorOptions,
+) -> Result<(DeviationRange, Option<Shape>), String> {
+    if let [Resolved::Body(mesh), Resolved::Plane(plane)]
+    | [Resolved::Plane(plane), Resolved::Body(mesh)] = &pair
+    {
+        return Ok((mesh_plane_deviation(mesh, *plane)?, None));
+    }
+    let (source, target, face) = measured_pair(pair, options)?;
+    let range = options.range.unwrap_or([0.0, 1.0]);
+    Ok((deviation_range(&source, range, &target)?, face))
 }
 
 /// The source, the target, and the face of the target if it has one. A plane is always the target.
@@ -107,7 +124,7 @@ const WANTED: &str = "expected a curve or a surface";
 fn shape_of(item: Resolved) -> Option<Shape> {
     match item {
         Resolved::Edge(shape) | Resolved::Face(shape) => Some(shape),
-        Resolved::Point(_) | Resolved::Plane(_) => None,
+        Resolved::Point(_) | Resolved::Plane(_) | Resolved::Body(_) => None,
     }
 }
 
@@ -118,7 +135,7 @@ fn target_of(shape: &Shape, options: &LocatorOptions) -> Result<DeviationTarget,
     }
 }
 
-fn reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
+pub(super) fn limits_reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
     let is_shown = |(item, _): &(&str, &Deviation)| locator.kind.shows(&locator.options, item);
     let mean = mean_of(found);
     let values = [(MIN, &found.least), (MEAN, &mean), (MAX, &found.most)];

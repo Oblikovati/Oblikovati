@@ -313,6 +313,7 @@ fn part_manage_has_its_own_panel_inventory() {
             "Author",
             "iLogic",
             "Content Center",
+            "Clean Up",
         ]
     );
     assert_eq!(

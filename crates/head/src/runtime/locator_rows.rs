@@ -27,7 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let part = self.workspace.active_document()?.as_part()?.document();
         let tool = self.running_locator_tool()?;
         let slot = (tool.command.as_str(), tool.anchors.len());
-        if !part.locator_takes_row(slot, &item) {
+        if tool.edited.is_some() || !part.locator_takes_row(slot, &item) {
             return None;
         }
         self.frame.locators.tool.as_mut()?.anchors.push(item);
@@ -39,6 +39,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         choice: &GuiBrowserChoice,
     ) -> Option<Result<(), String>> {
+        if let GuiBrowserChoice::EditLocator(id) = choice {
+            return Some(self.open_locator(*id));
+        }
         let (label, id) = step_of(choice)?;
         let document = self.workspace.active_document_id()?;
         let edited = self

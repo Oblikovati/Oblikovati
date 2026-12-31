@@ -25,6 +25,7 @@ pub(super) const PANEL_LABELS: &[(RibbonPanel, &str)] = {
         (ManageAuthor, "Author"),
         (ManageRules, "iLogic"),
         (ManageContentCenter, "Content Center"),
+        (ManageCleanUp, "Clean Up"),
         (Format, "Format"),
         (Parameters, "Parameters"),
         (ToolOptions, "Options"),
@@ -221,6 +222,7 @@ pub(super) const MANAGE_PART_PANELS: &[RibbonPanel] = {
         ManageAuthor,
         ManageRules,
         ManageContentCenter,
+        ManageCleanUp,
     ]
 };
 

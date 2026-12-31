@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sharp edges, intersections, subsets, deviation, and welds of meshes. The application has none
+//! Sharp edges, intersections, subsets, and welds of meshes. The application has none
 //! of these commands (#4304, review of #4453).
 
 use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, triangles_of};
 use crate::{
     steps::{
         advanced_surfacing::{
-            audit::collections::{add_flat_patch, add_level_patch},
             geometry_probe::Point3,
             nav_pick::view_pick::drag_places,
             shared::{add_named_feature, click_ui_widget},
@@ -25,7 +24,6 @@ const RECONSTRUCT: &str = "Mesh Edge Reconstruct";
 const THEORETICAL: &str = "Mesh Extract Theoretical Intersection";
 const INTERSECT: &str = "Mesh Intersect";
 const SUBSET: &str = "Mesh Subset";
-const DEVIATION: &str = "Mesh to Surface";
 const WELD: &str = "Mesh Weld Vertices";
 const MESH: &str = "WorkMesh";
 /// Largest distance in cm of a place from the shape that it is on.
@@ -236,52 +234,6 @@ fn when_click_subset(world: &mut BddWorld) {
 #[then("a new mesh with 100 triangles exists and the source lost them")]
 fn then_new_mesh_100_tris(world: &mut BddWorld) {
     assert_subset(world, 800, Some(100));
-}
-
-/// The mesh rises from 1 mm to 3 mm over the flat surface.
-#[given("a scan mesh and a fitted surface")]
-fn given_scan_mesh_and_fitted_surface(world: &mut BddWorld) {
-    let slope = |x: f64, _: f64| 0.1 + 0.02 * x;
-    add_mesh(
-        world,
-        MESH,
-        &grid([0.0; 2], [10.0; 2], 10, slope, |_, _| true),
-    );
-    add_flat_patch(world, "Fitted", [-1.0, 11.0], [-1.0, 11.0]);
-}
-
-fn add_locator(world: &mut BddWorld, on_mesh: Point3, on_surface: Point3) {
-    begin(world, DEVIATION);
-    pick_at(world, "Meshes", on_mesh);
-    pick_at(world, "Surfaces", on_surface);
-    accept(world);
-}
-
-#[when("I add a mesh-to-surface locator")]
-fn when_add_mesh_to_surface_locator(world: &mut BddWorld) {
-    add_locator(world, [2.1, 2.4, 0.142], [-0.5, 5.0, 0.0]);
-}
-
-#[then("the locator reports the minimum and maximum deviations")]
-fn then_locator_reports_min_max(world: &mut BddWorld) {
-    expect::text_shown(world, &["1.000 mm", "3.000 mm"]);
-}
-
-/// A grid of 316 x 316 cells has 317 x 317 corners.
-#[given("a mesh with 100000 vertices")]
-fn given_mesh_100000_verts(world: &mut BddWorld) {
-    add_mesh(
-        world,
-        MESH,
-        &grid([0.0; 2], [10.0; 2], 316, |_, _| 0.1, |_, _| true),
-    );
-    add_level_patch(world, "Fitted", [[-1.0, 11.0], [-1.0, 11.0]], 0.0);
-    add_locator(world, [2.1, 2.4, 0.1], [-0.5, 5.0, 0.0]);
-}
-
-#[then("at most 2000 comb needles are drawn")]
-fn then_at_most_2000_comb_needles(world: &mut BddWorld) {
-    expect::text_shown(world, &["2000 needles"]);
 }
 
 /// The two halves of the mesh have their own corners in the line x = 4 cm, 0.005 mm apart.

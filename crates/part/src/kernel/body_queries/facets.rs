@@ -42,7 +42,10 @@ pub(crate) fn tessellate_shape(
 
 /// Each face is a flat facet that carries its own triangle without an error: a new mesh would have
 /// the same triangles, but the copy and the mesh of 200,000 facets took 18 s (#4405).
-fn has_exact_mesh(shape: &Shape, include_uv: bool) -> Result<bool, String> {
+pub(in crate::kernel::body_queries) fn has_exact_mesh(
+    shape: &Shape,
+    include_uv: bool,
+) -> Result<bool, String> {
     let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|cause| cause.to_string())?;
     let is_exact = |mesh: &Triangulation| {

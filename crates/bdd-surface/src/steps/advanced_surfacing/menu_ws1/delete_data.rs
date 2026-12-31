@@ -96,7 +96,17 @@ fn assert_locators(world: &BddWorld, expected: [usize; 2]) {
 
 #[when("I delete locators")]
 fn when_delete_all_locators(world: &mut BddWorld) {
-    open_tool(world, "Delete Locators");
+    // The window is not wide enough for the panel, thus the ribbon shows it as one button.
+    for (label, role) in [
+        ("Manage", "tab"),
+        ("Clean Up", "button"),
+        ("Delete Locators", "button"),
+    ] {
+        expect::text_shown(world, &[label]);
+        let pressed = world.click_widget_with_role(label, role);
+        pressed.unwrap_or_else(|e| panic!("press {label:?} in the ribbon: {e}"));
+    }
+    expect::panel_open(world, &["Delete Locators"], true);
     click_ui_widget(world, "OK");
 }
 
