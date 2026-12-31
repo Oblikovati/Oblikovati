@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `smooth` (smooth_splines_a) Cucumber steps (#4306).
 
-use super::common;
+use super::{common, relation_flow, relation_tool, smooth_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::curve_format;
+use crate::steps::sketch::dimensions_group::line_tool;
+use crate::steps::sketch::pick;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -22,22 +22,27 @@ fn open_smooth_fixture_step(world: &mut BddWorld, relative: String) {
 
 #[given("the sketch contains two independent straight lines")]
 fn two_independent_straight_lines(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    line_tool::curve(world, 1);
+    relation_flow::has(world, smooth_tool::TOOL, 0);
 }
 
 #[when("the user inspect the idle tooltip for the icon at the Smooth control")]
 fn inspect_idle_smooth_tooltip(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    expect::status(world, &["Ready"]);
+    smooth_tool::hover_button(world);
 }
 
 #[then("its label is \"Smooth (G2)\"")]
 fn tooltip_label_is_smooth_g2(world: &mut BddWorld) {
-    expect::text_shown(world, &["Smooth (G2)"]);
+    expect::text_shown(world, &[smooth_tool::LABEL, "curvature-continuous"]);
 }
 
 #[when("the user invoke that icon and select the lower straight line")]
 fn invoke_smooth_and_select_lower_line(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Smooth");
+    relation_tool::open(world, smooth_tool::TOOL);
+    let height = |number| line_tool::ends(world, number)[0][1];
+    let lower = line_tool::curve(world, usize::from(height(1) < height(0)));
+    pick::click(world, lower);
 }
 
 #[when("the user press Escape before selecting a second curve")]
@@ -48,16 +53,18 @@ fn escape_before_second_curve(world: &mut BddWorld) {
 #[then("the sketch returns to Ready without visible geometry movement")]
 fn ready_without_movement(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    trace::is_unchanged(world);
 }
 
 #[given("two adjacent three-point interpolation splines exist")]
 fn two_adjacent_splines_exist(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    smooth_tool::look(world);
+    relation_flow::has(world, smooth_tool::TOOL, 0);
 }
 
 #[given("their junction has visibly different initial curve directions")]
 fn junction_has_different_initial_directions(world: &mut BddWorld) {
-    common::ensure_active_sketch(world);
+    smooth_tool::has_corner(world, true);
 }
 
 #[given(regex = r"^the sketch shows (\d+) dimensions needed$")]
@@ -72,62 +79,57 @@ fn sketch_shows_dimensions_needed_then(world: &mut BddWorld, count: i64) {
 
 #[when("the user invoke the identified Smooth icon in the current ribbon layout")]
 fn invoke_identified_smooth(world: &mut BddWorld) {
-    common::invoke_tool(world, "Sketch.Smooth");
+    smooth_tool::hover_button(world);
+    expect::text_shown(world, &["curvature-continuous"]);
 }
 
 #[when("the user select the first spline near the junction then the adjacent spline")]
 fn select_first_spline_near_junction_then_adjacent(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
-    common::invoke_tool(world, "Sketch.Smooth");
+    smooth_tool::relate(world);
 }
 
 #[then("the first spline reshapes and the command requests the first curve again")]
 fn first_spline_reshapes_and_requests_first(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+    smooth_tool::is_smooth(world, 0);
+    smooth_tool::asks_again(world);
 }
 
 #[then("the original first-spline shape returns")]
 fn original_first_spline_returns(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "spline", 1);
+    trace::is_unchanged(world);
+    relation_flow::has(world, smooth_tool::TOOL, 0);
 }
 
 #[then("the reshaped result returns")]
 fn reshaped_result_returns(world: &mut BddWorld) {
     trace::came_back(world);
+    smooth_tool::is_related(world);
 }
 
 #[given("the user applies Smooth to the first spline followed by the second in this session")]
 #[given("the user applies Smooth to spline A followed by spline B in this session")]
 fn apply_smooth_in_session(world: &mut BddWorld) {
-    common::apply_constraint(world, "smooth", 2);
+    smooth_tool::relate_and_leave(world);
 }
 
 #[given("the spline pair retains its accepted Smooth relation")]
 #[given("the pair retains its accepted Smooth glyph")]
 fn pair_retains_smooth(world: &mut BddWorld) {
-    common::set_all_glyphs(world, true);
+    smooth_tool::is_related(world);
 }
 
 #[when("the user invoke Smooth and select the same first and second spline")]
 fn invoke_smooth_same_pair(world: &mut BddWorld) {
-    let sid = common::ensure_active_sketch(world);
-    let pair = common::resolve_smooth_pair(world, sid);
-    let p0 = super::smooth_curves::spline_interior_point(world, Some(pair[0]));
-    let p1 = super::smooth_curves::spline_interior_point(world, Some(pair[1]));
-    super::smooth_curves::frame_entities(world, &pair);
-    common::invoke_tool(world, "Sketch.Smooth");
-    super::super::pick::click(world, super::super::pick::Target::At(p0));
-    super::super::pick::click(world, super::super::pick::Target::At(p1));
+    smooth_tool::select(world, 2);
 }
 
 #[then("Create Constraint reports \"Failed to create constraint\"")]
 fn create_constraint_reports_failed(world: &mut BddWorld) {
-    expect::text_shown(world, &["Failed to create constraint"]);
+    expect::text_shown(world, &["Create Constraint", "Failed to create constraint"]);
 }
 
 #[then("Cancel is available and no Prompts control is visible")]
 fn cancel_available_no_prompts(world: &mut BddWorld) {
-    expect::menu_open(world, true);
-    curve_format::row_is_offered(world, "Cancel");
-    curve_format::row_is_absent(world, "Prompts");
+    expect::widget_enabled(world, &["Cancel"], true);
+    expect::text_absent(world, &["Prompts"]);
 }

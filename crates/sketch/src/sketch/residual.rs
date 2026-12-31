@@ -105,6 +105,8 @@ pub(super) enum PlanarEquation {
     Smooth {
         kinds: [super::smooth::SmoothCurveKind; 2],
         include_curvature: bool,
+        /// The angle and the curvature that the join still has to lose.
+        gap: [f64; 2],
     },
 }
 pub(super) struct PreparedConstraint {

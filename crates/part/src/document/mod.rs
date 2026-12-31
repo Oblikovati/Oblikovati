@@ -243,6 +243,12 @@ impl PartDocument {
         }
     }
 
+    /// A plane that is grounded now keeps the place that the evaluation found (#4432).
+    pub(crate) fn hold_grounded_planes(&mut self, evaluated: &crate::eval::EvaluatedPart) {
+        self.features
+            .hold_grounded_planes(|id| evaluated.datum_plane(id).ok());
+    }
+
     pub(crate) fn to_eval_snapshot(&self) -> PartEvalSnapshot {
         PartEvalSnapshot {
             parameters: self.parameters.clone(),

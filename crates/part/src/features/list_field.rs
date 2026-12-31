@@ -32,6 +32,9 @@ pub(crate) struct StepSpec {
     pub(crate) summary: fn(&InitialPanelValues) -> [String; 2],
     /// The list can have no steps, thus its fields are not in the panel at the start.
     pub(crate) is_optional: bool,
+    /// Show a list that has one step. That step is also in the fields, thus a panel in which most
+    /// features have one step can omit it.
+    pub(crate) lists_one: bool,
 }
 
 impl RowSpec {
@@ -146,7 +149,7 @@ impl StepSpec {
 
     pub(crate) fn controls(&self, id: &str, values: &InitialPanelValues) -> Vec<PanelControlSpec> {
         let list = self.steps(id, values);
-        if list.steps.is_empty() {
+        if list.steps.is_empty() || (list.steps.len() == 1 && !self.lists_one) {
             return vec![add_button(id, self.add_label)];
         }
         let rows = self.step_rows(id, &list);

@@ -38,6 +38,7 @@ mod machining;
 mod machining_tests;
 mod mass;
 mod named_edge_curves;
+mod origin_shapes;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
@@ -235,6 +236,7 @@ impl PartEvaluationService {
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
         self.publish_evaluation(doc, checkpoints, &result);
+        doc.hold_grounded_planes(&result);
         Ok(result)
     }
 

@@ -68,6 +68,7 @@ pub(crate) const fn irregular(
         titles: ["Members", "Value"],
         summary,
         is_optional: true,
+        lists_one: true,
     }
 }
 

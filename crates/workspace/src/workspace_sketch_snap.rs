@@ -9,7 +9,11 @@ use crate::{
     workspace_sketch_selection::SPLINE_INSERT_TOOL,
 };
 use oblikovati_command_core::{SketchApplicationOptions, ToolPick};
+use oblikovati_sketch::{Sketch2D, SketchKernelService};
 use oblikovati_storage::DocumentFiles;
+
+/// The role of a picked handle. Its end is a point, but one pick is sufficient for a direction.
+const HANDLE_ROLE: &str = "handle";
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The grid, axes, and snap options of the sketch tools.
@@ -43,8 +47,25 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn sketch_pick_at(&self, point: [f64; 2], radius: f64) -> ToolPick {
         let sketch = self.edited_geometry().filter(|_| self.tool_uses_entities());
         sketch
-            .and_then(|sketch| entity_pick(sketch, (point, radius), self.tool_entity_order()))
+            .and_then(|sketch| {
+                self.handle_pick(sketch, point, radius)
+                    .or_else(|| entity_pick(sketch, (point, radius), self.tool_entity_order()))
+            })
             .unwrap_or_else(|| ToolPick::Point2D(self.on_sketch_grid(point)))
+    }
+
+    /// The handle of a spline at `point`, for a relation that can give it a direction. Each entity
+    /// there comes before the handle.
+    fn handle_pick(&self, sketch: &Sketch2D, point: [f64; 2], radius: f64) -> Option<ToolPick> {
+        let tool = self.state.repl.active_tool()?;
+        constraint_of(tool.command_id()).filter(|relation| relation.relates_handles())?;
+        let end = sketch.handle_near(point, radius)?;
+        let near = SketchKernelService::pick_all_near(sketch, point, radius);
+        let is_free = near.iter().all(|found| found.entity == end);
+        is_free.then(|| ToolPick::Entity {
+            id: end.0.to_string(),
+            role: HANDLE_ROLE.into(),
+        })
     }
 
     /// A tool that draws or relates can use the end or the center of a curve. A tool that changes a

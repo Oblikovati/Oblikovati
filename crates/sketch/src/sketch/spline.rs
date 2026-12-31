@@ -5,6 +5,7 @@ use oblikovati_api::types::{
 };
 mod dimension;
 mod handle_place;
+mod handle_relation;
 mod insertion;
 mod owner;
 mod part;

@@ -60,6 +60,25 @@ fn measure_gives_the_diameter_and_the_radius_of_a_round_face() {
     assert_eq!(rows[1..], sizes);
 }
 
+/// A work plane has no size: a click on it removed the report (#4432).
+#[test]
+fn measure_ignores_a_click_on_a_work_plane() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "10 mm"});
+    let plane = call_wire(&mut rt, METHOD_WORK_PLANES_CREATE, plane);
+    rt.step_frame([1280, 800], [1.0; 2], 0.016).expect("frame");
+    let beside = [640, 130];
+    click_model(&mut rt, beside, false);
+    assert_eq!(rt.selected_model_items(), [plane["ref"].as_str().unwrap()]);
+    rt.escape_active_interaction();
+    rt.start_command("Inspect.Measure").unwrap();
+    click_model(&mut rt, TOP_FACE, false);
+    click_model(&mut rt, beside, false);
+    let rows = rt.build_frame_commands().measure_panel.unwrap().rows;
+    assert_eq!(rows, ["Selection 1: Face", "Area 200.000 mm²"]);
+}
+
 #[test]
 fn another_command_and_escape_end_measure_on_the_model() {
     let _lease = crate::test_context::acquire();

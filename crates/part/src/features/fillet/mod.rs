@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Modify.Fillet` (alias `"F"`, shortcut `"Shift+F"`).
 
+mod edge_sets;
 mod face_fillet;
 mod panel;
 mod wire_add;
@@ -25,7 +26,7 @@ use crate::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map,
         },
-        wire_helpers::{first_scalar_f64, scalar, wire_err},
+        wire_helpers::wire_err,
     },
 };
 use oblikovati_api::{
@@ -67,7 +68,11 @@ const FIELDS: &[FieldBlueprint] = &[
         id: "radius",
         label: "Radius",
         dimension: Dimension::Length,
-        default_expr: "2 mm",
+        default_expr: edge_sets::FIRST_RADIUS,
+    },
+    FieldBlueprint::Steps {
+        id: edge_sets::FIELD,
+        spec: &edge_sets::EDGE_SETS,
     },
     choice("type", "Type", &[CONSTANT, VARIABLE, SETBACK], CONSTANT),
     choice("section", "Cross Section", &[ARC, CONIC, G2], ARC),
@@ -173,6 +178,7 @@ fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanel
         (true, true, true) => SETBACK,
         (true, true, false) => CONSTANT,
         (false, true, false) => VARIABLE,
+        (true, false, false) => CONSTANT,
         _ => return InitialPanelValues::new(),
     };
     hydrate_fillet_values(&r, kind, doc)
@@ -199,6 +205,7 @@ fn hydrate_fillet_values(
     ]);
     hydrate_fillet_advanced(&mut values, r);
     add_fillet_extras(&mut values, r, doc);
+    edge_sets::show(&mut values, &r.options, doc);
     values
 }
 
@@ -270,12 +277,7 @@ fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureS
     let PartFeatureDefinition::Fillet(d) = def else {
         return Vec::new();
     };
-    vec![scalar(
-        0,
-        "Radius",
-        "cm",
-        d.radius().resolve(params).unwrap_or(0.0),
-    )]
+    edge_sets::scalars(&d.recipe(), params)
 }
 
 fn apply_edit(
@@ -288,7 +290,7 @@ fn apply_edit(
         return Err(wire_err("edit fillet", "Fillet definition"));
     };
     let mut recipe = d.recipe();
-    recipe.radius = DatumLength::Constant(first_scalar_f64(req)?);
+    edge_sets::edit_radii(&mut recipe, req)?;
     let updated = FilletDefinition::from_recipe(&recipe).map_err(|e| wire_err("edit fillet", e))?;
     Ok(PartFeatureDefinition::Fillet(Box::new(updated)))
 }
