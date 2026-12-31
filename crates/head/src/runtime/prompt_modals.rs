@@ -105,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ApplicationPrompt::OverConstrainedSketch,
             ApplicationPrompt::RemoveSketchConstraintsOnMove,
             ApplicationPrompt::CloseLoop,
+            ApplicationPrompt::RelaxSketchDimensions,
         ] {
             self.frame.shown_once_prompts.remove(&kind);
         }

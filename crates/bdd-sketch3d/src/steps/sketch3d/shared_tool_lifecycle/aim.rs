@@ -3,7 +3,7 @@
 //!
 //! The view shows a line along each axis as a line. A view along an axis shows it as a point.
 
-use super::length_dimension;
+use super::{length_dimension, menu_view};
 use crate::steps::camera_view::Space;
 use crate::steps::expect;
 use crate::steps::sketch::{annotation, pixel_has_selection_color, pixel_is_green};
@@ -26,8 +26,6 @@ const FAR_EYE: Space = [5.0, -6.5, 8.0];
 /// The view for a sketch with an arc: the arc is below the ribbon, and an item on the XY plane fits.
 const ARC_EYE: Space = [5.0, -5.9, 8.4];
 const ARC_TARGET: Space = [1.0, 1.6, 1.4];
-/// A pixel below the items of each scenario, away from the panels.
-const EMPTY: [i16; 2] = [300, 200];
 /// Half of the width and of the height of the free part of the view, in pixels.
 const FREE_HALF: [i16; 2] = [500, 360];
 /// The distance from the eye to the crossing, in centimeters.
@@ -110,6 +108,16 @@ pub(super) fn right_click(world: &mut BddWorld, aim: Aim) {
             frame(world);
             let [_, middle, end] = arc_marks(world);
             pixel_of(world, on_arc(world, [middle, end], MENU_PART))
+        }
+        // The menu is wider than the line below the first mark.
+        Aim::Mark(0) => {
+            frame(world);
+            // A planar sketch would go out of the nearer view.
+            if !has_planar_sketch(world) {
+                let line = ends(world, 0);
+                menu_view::look_at_line(world, line, line_count(world) == 1);
+            }
+            place(world, aim)
         }
         _ => place(world, aim),
     };
@@ -278,9 +286,9 @@ pub(super) fn is_framed(world: &BddWorld) -> bool {
     let camera = world.client().expect("wire client").view().camera();
     let eye = camera.expect("view.getCamera").eye;
     let eye = [eye.x, eye.y, eye.z];
-    [NEAR_EYE, FAR_EYE, ARC_EYE]
-        .iter()
-        .any(|known| is_same(eye, *known))
+    let near_line = menu_view::near_eye(world);
+    let mut known = [NEAR_EYE, FAR_EYE, ARC_EYE].into_iter().chain(near_line);
+    known.any(|known| is_same(eye, known))
 }
 
 /// Turn the view to the oblique direction. A view that has it stays, because a new view can close
@@ -304,10 +312,14 @@ fn has_arc(world: &BddWorld) -> bool {
     rows.iter().any(|row| row.kind == "arc")
 }
 
+fn line_count(world: &BddWorld) -> usize {
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    rows.iter().filter(|row| row.kind == "line").count()
+}
+
 /// Each line of the 3D sketch is in the free part of the view, away from the panels.
 fn shows_all_lines(world: &BddWorld) -> bool {
-    let rows = sketch3d_entities(world, active_sketch3d_index(world));
-    let count = rows.iter().filter(|row| row.kind == "line").count();
+    let count = line_count(world);
     let middle = viewport_offset(world, 0, 0);
     let is_free = |[x, y]: [i16; 2]| {
         (x - middle[0]).abs() < FREE_HALF[0] && (y - middle[1]).abs() < FREE_HALF[1]
@@ -324,13 +336,29 @@ fn is_same(one: Space, other: Space) -> bool {
 
 /// The document has no planar sketch, and the 3D sketch has only lines and their points.
 fn has_only_lines(world: &BddWorld) -> bool {
-    let planar = world.client().expect("wire client").sketch().list();
-    let planar = planar.expect("sketch.list").sketches.unwrap_or_default();
     let rows = sketch3d_entities(world, active_sketch3d_index(world));
-    planar.is_empty()
-        && rows
-            .iter()
-            .all(|row| ["line", "point"].contains(&row.kind.as_str()))
+    let is_line = |kind: &str| ["line", "point"].contains(&kind);
+    !has_planar_sketch(world) && rows.iter().all(|row| is_line(&row.kind))
+}
+
+fn has_planar_sketch(world: &BddWorld) -> bool {
+    let planar = world.client().expect("wire client").sketch().list();
+    let planar = planar.expect("sketch.list").sketches;
+    !planar.unwrap_or_default().is_empty()
+}
+
+/// The places of the 3D sketch that the menu of a click on an empty place must not cover. A planar
+/// sketch is on the left, thus the menu is then on the right for each of them.
+fn menu_items(world: &BddWorld) -> Vec<Space> {
+    if has_planar_sketch(world) {
+        return Vec::new();
+    }
+    let rows = sketch3d_entities(world, active_sketch3d_index(world));
+    let points = rows.iter().flat_map(|row| row.points.iter().flatten());
+    let points = points.flatten();
+    points
+        .filter_map(|at| at.as_slice().try_into().ok())
+        .collect()
 }
 
 fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
@@ -355,7 +383,7 @@ fn place(world: &mut BddWorld, aim: Aim) -> [i16; 2] {
         Aim::Planar([x, y]) => pixel_of(world, [x, y, 0.0]),
         Aim::PlanarCircle(radius) => pixel_of(world, on_circle(radius, CIRCLE_CLICK)),
         Aim::PlanarLength => annotation::place(world, PLANAR_LENGTH),
-        Aim::Empty => viewport_offset(world, EMPTY[0], EMPTY[1]),
+        Aim::Empty => menu_view::empty_place(world, &menu_items(world)),
     }
 }
 

@@ -2,13 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (prompt_steps part a) (#4306).
 
 use super::{
-    ops, rotate_picks, rotate_state, rotate_tool, shift_tool, stretch_shape,
+    ops, question_list, rotate_picks, rotate_state, rotate_tool, shift_tool, stretch_shape,
     stretch_tool::{self, STRETCH},
 };
-use crate::steps::sketch::{
-    dimensions_group::{annotation, round_tool},
-    relation_checks,
-};
+use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -123,18 +120,27 @@ fn escape_and_undo(world: &mut BddWorld) {
 
 #[when("its preference dropdown is opened")]
 fn pref_dropdown_opened(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    question_list::open(world);
 }
 
 #[then("Always, once per operation, this session and ever choices are listed")]
-#[then("once per operation and ever appear gray")]
 fn prompt_choices_inventory(world: &mut BddWorld) {
-    relation_checks::offers_four_choices(world);
+    question_list::offers_all(world);
+}
+
+#[then("once per operation and ever appear gray")]
+fn two_choices_are_gray(world: &mut BddWorld) {
+    question_list::has_gray_choices(world);
 }
 
 #[when("Always show this message is retained and the first operation answered and undone")]
 fn retain_always_answer_and_undo(world: &mut BddWorld) {
-    ops::undo(world);
+    question_list::keep_always(world);
+    stretch_tool::answer_relax(world, "No");
+    shift_tool::pick_end(world, stretch_tool::UPWARD);
+    stretch_tool::pair_moved(world);
+    stretch_tool::finish(world);
+    stretch_tool::undo_trial(world);
 }
 
 #[when("a fresh operation selects the same line and base")]
@@ -155,7 +161,7 @@ fn dim_question_visible(world: &mut BddWorld) {
 
 #[when("Do not show this message again this session is selected")]
 fn select_suppress_this_session(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    question_list::suppress(world);
 }
 
 #[when("No is clicked and the pending operation canceled")]
