@@ -14,6 +14,7 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, Vec3};
+use oblikovati_sketch::{DocumentSketches, SketchError};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -97,6 +98,42 @@ impl<F: DocumentFiles> Workspace<F> {
                     sketches.delete_spatial_entities(ids).map_err(sketch_error)
                 })
             });
+        edited.map(|_| ())
+    }
+
+    /// Free a curve of the open 3D sketch from its source, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.break_spatial_link(7).is_err(), "no part is open");
+    /// ```
+    pub fn break_spatial_link(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        self.edit_spatial("Break Link", |sketches| sketches.break_spatial_link(id))
+    }
+
+    /// Close a curve on a face to a ring, or open a ring, as one Undo entry.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.switch_spatial_ring(7).is_err(), "no part is open");
+    /// ```
+    pub fn switch_spatial_ring(&mut self, id: u64) -> Result<(), WorkspaceError> {
+        self.edit_spatial("Close Spline", |sketches| sketches.switch_spatial_ring(id))
+    }
+
+    fn edit_spatial(
+        &mut self,
+        label: &str,
+        change: impl FnOnce(&mut DocumentSketches) -> Result<(), SketchError>,
+    ) -> Result<(), WorkspaceError> {
+        let document = self.picked_part()?;
+        let edited = self.state.edit_part(document, label, |part| {
+            part.edit_sketches(|sketches, _, _| change(sketches).map_err(sketch_error))
+        });
         edited.map(|_| ())
     }
 

@@ -82,6 +82,8 @@ pub enum GuiBrowserChoice {
     EditSketchPattern(oblikovati_foundation::SketchLocalEntityId),
     /// Change the equations of an equation curve of the open sketch.
     EditEquationCurve(oblikovati_foundation::SketchLocalEntityId),
+    /// Select a curve of the open 3D sketch.
+    SpatialCurve(oblikovati_foundation::SketchLocalEntityId),
     /// Edit or suppress a feature of the open assembly.
     AssemblyFeature {
         id: u64,

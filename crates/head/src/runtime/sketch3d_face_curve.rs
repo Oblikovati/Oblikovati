@@ -3,7 +3,7 @@
 //! and a double-click gives the last point and makes the curve (#4430).
 
 use super::super::DesktopRuntime;
-use oblikovati_gui::Sketch3DPanelKind;
+use oblikovati_gui::{GuiSheetNotice, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
 use std::time::{Duration, Instant};
 
@@ -11,8 +11,7 @@ const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(500);
 /// The pointer can move a small distance between the two presses, in pixels.
 const DOUBLE_CLICK_REACH: i32 = 4;
 
-const EQUAL_POINTS: &str =
-    "Create Curve on Face: Failed to create a spline because two adjoining points were the same";
+const EQUAL_POINTS: &str = "Failed to create a spline because two adjoining points were the same";
 
 /// The last press of the button, until a second press makes it a double-click.
 #[derive(Default)]
@@ -43,6 +42,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.sketch3d_panels.selector_picks("points").len() >= 2 {
             drop(self.commit_sketch3d_panel(true));
         }
+        true
+    }
+
+    /// Tell in a window that two points in sequence are equal, and start again at the first point.
+    /// False for each other cause.
+    pub(in crate::runtime) fn refuses_equal_face_points(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        cause: &str,
+    ) -> bool {
+        // The commit puts its own words around the cause.
+        if kind != Sketch3DPanelKind::CurveOnFace || !cause.contains(EQUAL_POINTS) {
+            return false;
+        }
+        // The refused points must not stay, or the next curve has them as its first points.
+        drop(self.sketch3d_panels.commit(true));
+        self.reset_sketch3d_panel_selectors();
+        self.status_message = kind.prompt().into();
+        self.workspace.set_status_text(kind.prompt());
+        self.frame.sheet_notice = Some(GuiSheetNotice {
+            title: "Create Curve on Face",
+            text: EQUAL_POINTS.into(),
+            answer: "Cancel",
+        });
+        self.frame.scene_dirty = true;
         true
     }
 

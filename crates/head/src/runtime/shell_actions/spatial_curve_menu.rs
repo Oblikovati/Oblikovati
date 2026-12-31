@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The browser rows of the curves on faces, and the commands of a linked curve: Break Link and
+//! Close Spline (#4430).
+
+use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
+use oblikovati_foundation::SketchLocalEntityId;
+use oblikovati_gui::{GuiBrowserCurveOnFace, GuiModelBrowser};
+use oblikovati_workspace::DocumentFiles;
+
+pub(super) const BREAK_LINK: &str = "Sketch3D.BreakLink";
+pub(super) const CLOSE_SPLINE: &str = "Sketch3D.CloseSpline";
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The curves on faces of each 3D sketch of the active part.
+    pub(in crate::runtime) fn read_face_curve_rows(&self, browser: &mut GuiModelBrowser) {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let rows = sketches.into_iter().flatten().flat_map(|sketch| {
+            let curves = sketch.curves_on_face().iter();
+            curves.map(|curve| GuiBrowserCurveOnFace {
+                sketch: sketch.id(),
+                id: SketchLocalEntityId(curve.id.0),
+                ordinal: curve.ordinal,
+                closed: curve.closed,
+                link_broken: curve.link_broken,
+                selected: false,
+            })
+        });
+        browser.curves_on_face = rows.collect();
+    }
+
+    /// A curve that a click in the view selected has a chosen row too.
+    pub(in crate::runtime) fn mark_face_curve_rows(&self, browser: &mut GuiModelBrowser) {
+        let selected = self.selected_model_items();
+        for row in &mut browser.curves_on_face {
+            let item = format!("entity:{}", row.id.0);
+            row.selected = selected.contains(&item);
+        }
+    }
+
+    /// The menu of the row has the same commands as the menu of the curve in the view, and they
+    /// work on the selection.
+    pub(super) fn select_spatial_curve(&mut self, id: SketchLocalEntityId) -> Result<(), String> {
+        if self.open_spatial_sketch().is_none() {
+            return Err(format!("curve {}: expected an open 3D sketch", id.0));
+        }
+        self.select_model_item(format!("entity:{}", id.0), [0; 2], ClickMode::Replace)
+    }
+
+    /// Run Break Link or Close Spline on the selected curve; false for each other command.
+    pub(super) fn try_linked_curve_command(&mut self, command: &str) -> Result<bool, String> {
+        if ![BREAK_LINK, CLOSE_SPLINE].contains(&command) {
+            return Ok(false);
+        }
+        let mut items = self.selected_model_items().iter();
+        let curve = items.find_map(|item| item.strip_prefix("entity:")?.parse().ok());
+        let curve = curve.ok_or("expected a selected curve of the 3D sketch")?;
+        let changed = match command {
+            BREAK_LINK => self.workspace.break_spatial_link(curve),
+            _ => self.workspace.switch_spatial_ring(curve),
+        };
+        changed.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
+        self.status_message = "Ready".into();
+        Ok(true)
+    }
+}

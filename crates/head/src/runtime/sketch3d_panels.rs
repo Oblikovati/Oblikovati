@@ -323,7 +323,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = routing::sketch3d_commit_status(kind, msg, keep_open);
     }
 
-    fn reset_sketch3d_panel_selectors(&mut self) {
+    pub(in crate::runtime) fn reset_sketch3d_panel_selectors(&mut self) {
         let panel = self.shell.property_panel_mut();
         panel.clear_diagnostics();
         let Some(slots) = panel.active_spec().map(selector_slots) else {

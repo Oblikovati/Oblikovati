@@ -36,5 +36,9 @@ fn the_help_names_the_axis_or_the_plane_of_the_command() {
             && center_point.contains("hole")
             && center_point.contains("Excel")
     );
+    let on_face = help("Sketch3D.CurveOnFace");
+    assert!(on_face.starts_with("Curve on Face\n") && on_face.contains("edges or vertices"));
+    let include = help("Sketch3D.IncludeGeometry");
+    assert!(include.contains("imported wireframe") && include.contains("Project Geometry"));
     assert_eq!(command_help("Sketch3D.Line"), None);
 }

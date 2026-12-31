@@ -310,7 +310,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn on_sketch3d_commit_err(&mut self, kind: Sketch3DPanelKind, err: &str) {
-        if self.try_show_coincident_line_notice(kind, err) {
+        if self.try_show_coincident_line_notice(kind, err)
+            || self.refuses_equal_face_points(kind, err)
+        {
             return;
         }
         let doc_name = self.active_doc_display_name();
