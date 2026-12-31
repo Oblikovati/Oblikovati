@@ -15,7 +15,8 @@ use super::{
     sheet_tools::text_sources::{ValueSource, text_choice},
 };
 use crate::runtime::{
-    DesktopRuntime, double_press::LastPress, input_routing::left_button_press_position, prompt_preferences,
+    DesktopRuntime, double_press::LastPress, input_routing::left_button_press_position,
+    prompt_preferences,
 };
 use content::TextContent;
 use format::{changes, new_text, set_format, shown_letters};

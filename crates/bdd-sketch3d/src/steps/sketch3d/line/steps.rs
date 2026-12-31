@@ -17,7 +17,10 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::SKETCH3_D_ENTITY_LINE, wire::{Sketch3DArgs, SketchArgs}};
+use oblikovati_api::{
+    types::SKETCH3_D_ENTITY_LINE,
+    wire::{Sketch3DArgs, SketchArgs},
+};
 
 /// In front of the origin, on the Z axis, at the usual distance of the 3D sketch steps.
 const FRONT_EYE_CM: [f64; 3] = [0.0, 0.0, 15.0];
