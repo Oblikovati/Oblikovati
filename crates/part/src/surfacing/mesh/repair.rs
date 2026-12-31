@@ -14,7 +14,14 @@ use super::{
 };
 use crate::surfacing::primary_surfaces::{vec_add, vec_dist, vec_scale, vec_sub};
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+
+/// The welded vertices by cell. Nothing reads the order of the map.
+type WeldGrid = HashMap<(i64, i64, i64), Vec<usize>>;
+
+/// Side of a cell in weld tolerances. A cell that is much larger than the tolerance keeps the
+/// search in one cell for most vertices; with a side of one tolerance it read 27 (#4405).
+const WELD_CELL_TOLERANCES: f64 = 64.0;
 
 /// Output of `fill_planar_boundary_holes`, pairing the repaired mesh with hole-fill metrics.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,8 +45,8 @@ pub fn weld_duplicate_vertices(mesh: &TriangleMesh, tol: f64) -> Result<Triangle
             "weld tolerance must be finite and >= 0, got {tol}"
         )));
     }
-    let cell = tol.max(crate::tolerances::SINGULARITY_TOL);
-    let (mut grid, mut new_verts) = (BTreeMap::new(), Vec::new());
+    let cell = WELD_CELL_TOLERANCES * tol.max(crate::tolerances::SINGULARITY_TOL);
+    let (mut grid, mut new_verts) = (HashMap::new(), Vec::new());
     let remap: Vec<usize> = mesh
         .vertices
         .iter()
@@ -55,30 +62,29 @@ pub fn weld_duplicate_vertices(mesh: &TriangleMesh, tol: f64) -> Result<Triangle
 fn weld_or_insert_vertex(
     p: [f64; 3],
     (cell, tol): (f64, f64),
-    grid: &mut BTreeMap<(i64, i64, i64), Vec<usize>>,
+    grid: &mut WeldGrid,
     new_verts: &mut Vec<[f64; 3]>,
 ) -> usize {
-    let key = grid_cell(p, cell);
-    if let Some(rep) = find_weld_match(p, key, tol, grid, new_verts) {
+    if let Some(rep) = find_weld_match(p, (cell, tol), grid, new_verts) {
         return rep;
     }
     let idx = new_verts.len();
     new_verts.push(p);
-    grid.entry(key).or_default().push(idx);
+    grid.entry(grid_cell(p, cell)).or_default().push(idx);
     idx
 }
 
+/// The first vertex within `tol` of `p`. Only the cells that the tolerance reaches are read.
 fn find_weld_match(
     p: [f64; 3],
-    (gx, gy, gz): (i64, i64, i64),
-    tol: f64,
-    grid: &BTreeMap<(i64, i64, i64), Vec<usize>>,
+    (cell, tol): (f64, f64),
+    grid: &WeldGrid,
     verts: &[[f64; 3]],
 ) -> Option<usize> {
-    (-1..=1)
-        .flat_map(|dx| {
-            (-1..=1).flat_map(move |dy| (-1..=1).map(move |dz| (gx + dx, gy + dy, gz + dz)))
-        })
+    let low = grid_cell(p.map(|part| part - tol), cell);
+    let high = grid_cell(p.map(|part| part + tol), cell);
+    (low.0..=high.0)
+        .flat_map(|x| (low.1..=high.1).flat_map(move |y| (low.2..=high.2).map(move |z| (x, y, z))))
         .filter_map(|k| grid.get(&k))
         .flatten()
         .copied()
