@@ -76,8 +76,8 @@ fn too_few_rows_are_refused() {
         cause.contains("it needs 4, and the surface has 3"),
         "{cause}"
     );
-    let cause = align(structure(8, 1), ContinuityOrder::G1Tangent).unwrap_err();
-    assert!(cause.contains("align degree 8"), "{cause}");
+    let cause = align(structure(10, 1), ContinuityOrder::G1Tangent).unwrap_err();
+    assert!(cause.contains("align degree 10"), "{cause}");
     let cause = align(structure(3, 65), ContinuityOrder::G1Tangent).unwrap_err();
     assert!(cause.contains("align spans 65"), "{cause}");
 }

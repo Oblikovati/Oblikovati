@@ -93,6 +93,26 @@ pub fn keypoint_circle(
     build_rational_arc(center, u_hat, v_hat, radius, TAU)
 }
 
+/// Construct an exact rational quadratic NURBS ellipse from its half axes. It starts at the end of
+/// `major` and turns `sweep` radians to the end of `minor`; a full turn closes it.
+/// Example: `keypoint_ellipse([0.0; 3], [2.0, 0.0, 0.0], [0.0, 1.0, 0.0], TAU)?`.
+pub fn keypoint_ellipse(
+    center: [f64; 3],
+    major: [f64; 3],
+    minor: [f64; 3],
+    sweep: f64,
+) -> Result<NurbsCurve3D, String> {
+    validate_point(center, "center")?;
+    for (axis, name) in [(major, "major half axis"), (minor, "minor half axis")] {
+        validate_point(axis, name)?;
+        if vec3::norm(axis) <= GEOM_EPS {
+            return Err(format!("{name} {axis:?}: expected a length larger than 0"));
+        }
+    }
+    // An ellipse is the affine image of the unit circle, and the weights do not change.
+    build_rational_arc(center, major, minor, 1.0, sweep)
+}
+
 #[cfg(test)]
 #[path = "keypoint_curves_tests.rs"]
 mod tests;

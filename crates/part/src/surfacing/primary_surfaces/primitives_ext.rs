@@ -14,7 +14,7 @@ use super::{
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
-use crate::surfacing::align_rebuild::rebuild_surface;
+use crate::surfacing::{MAX_DEGREE, align_rebuild::rebuild_surface};
 use std::f64::consts::TAU;
 
 fn validate_degree_spans(
@@ -22,10 +22,10 @@ fn validate_degree_spans(
     spans: Option<usize>,
 ) -> Result<(), PrimarySurfaceError> {
     if let Some(d) = degree
-        && !(1..=7).contains(&d)
+        && !(1..=MAX_DEGREE).contains(&d)
     {
         return Err(PrimarySurfaceError::InvalidInput(format!(
-            "primitive degree ({d}) must be in 1..=7"
+            "primitive degree ({d}) must be in 1..={MAX_DEGREE}"
         )));
     }
     if let Some(s) = spans

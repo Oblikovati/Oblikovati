@@ -17,7 +17,7 @@ use crate::feature::non_parametric_base::{
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
-/// 3D rational or non-rational NURBS curve of degree `1..=7` in database units (`cm`).
+/// 3D rational or non-rational NURBS curve of degree `1..=9` in database units (`cm`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", from = "super::curves_math::NurbsCurve3DRaw")]
 pub struct NurbsCurve3D {
@@ -31,7 +31,7 @@ pub struct NurbsCurve3D {
 }
 
 impl NurbsCurve3D {
-    /// Construct a clamped-uniform CV curve of degree `1..=7` on `[0.0, 1.0]`.
+    /// Construct a clamped-uniform CV curve of degree `1..=9` on `[0.0, 1.0]`.
     /// Example: `NurbsCurve3D::from_cvs(3, vec![[0.,0.,0.], [1.,1.,0.], [2.,1.,0.], [3.,0.,0.]], None)?`.
     pub fn from_cvs(
         degree: usize,

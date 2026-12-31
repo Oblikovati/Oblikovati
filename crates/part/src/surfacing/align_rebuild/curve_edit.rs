@@ -12,11 +12,10 @@ use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::{
     averaged_knots, basis_funs_ders, find_span, solve_linear_system_3d,
 };
+use crate::surfacing::curves_validate::{MAX_DEGREE, MIN_DEGREE};
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
-const MIN_DEGREE: usize = 1;
-const MAX_DEGREE: usize = 7;
 const MIN_SPANS: usize = 1;
 const MAX_SPANS: usize = 64;
 const MIN_FAIR_ITERATIONS: usize = 1;
@@ -135,7 +134,7 @@ fn split_refined_curve(
     Ok((left, right))
 }
 
-/// Elevate `curve` to `target_degree` (`curve.degree..=7`) via exact Bezier decomposition.
+/// Elevate `curve` to `target_degree` (`curve.degree..=9`) via exact Bezier decomposition.
 /// Preserves exact geometry (`< 1e-11`) for both rational and non-rational NURBS curves.
 /// Example: `let quintic = elevate_curve_degree(&cubic, 5)?;`.
 pub fn elevate_curve_degree(

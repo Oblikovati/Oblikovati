@@ -6,7 +6,7 @@
 use crate::a11y::A11yNode;
 
 /// The names of the buttons that accept a panel.
-const ACCEPTS: [&str; 2] = ["OK", "Apply"];
+pub(super) const ACCEPTS: [&str; 2] = ["OK", "Apply"];
 
 /// Whether `name` is a button that accepts the panel.
 ///

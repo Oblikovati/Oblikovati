@@ -176,21 +176,16 @@ impl SurfacingOperation {
     }
 }
 
+/// The references have the first generation curve, the rails, and then the other generation curves.
 pub(super) fn refresh_rail_curves(
-    profile: &mut NurbsCurve3D,
-    rail_1: &mut NurbsCurve3D,
-    rail_2: &mut Option<NurbsCurve3D>,
+    (profile, more_profiles): (&mut NurbsCurve3D, &mut [NurbsCurve3D]),
+    (rail_1, rail_2): (&mut NurbsCurve3D, &mut Option<NurbsCurve3D>),
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    let targets = [profile, rail_1].into_iter().chain(rail_2.as_mut());
     let resolved = ctx.resolve_curves()?;
-    if let Some(c) = resolved.first() {
-        *profile = c.clone();
-    }
-    if let Some(c) = resolved.get(1) {
-        *rail_1 = c.clone();
-    }
-    if let Some(c) = resolved.get(2) {
-        *rail_2 = Some(c.clone());
+    for (target, live) in targets.chain(more_profiles).zip(resolved.iter()) {
+        *target = live.clone();
     }
     Ok(())
 }

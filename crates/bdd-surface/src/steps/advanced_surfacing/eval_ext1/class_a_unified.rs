@@ -1,16 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unified Class-A panel and feature edit steps (#4304).
 
+use crate::steps::advanced_surfacing::accept_buttons::ACCEPTS;
 use crate::steps::advanced_surfacing::assertions::assert_feature_healthy;
 use crate::steps::advanced_surfacing::audit::{
     collections::{add_flat_patch, body_box},
     notes::{recall, remember},
 };
-use crate::steps::advanced_surfacing::domain_checks::live_feature_detail;
+use crate::steps::advanced_surfacing::domain_checks::{create_keypoint_line, live_feature_detail};
 use crate::steps::advanced_surfacing::edit_panel;
 use crate::steps::advanced_surfacing::eval::blackbox::{ensure_part_doc, rebuild_live_document};
 use crate::steps::advanced_surfacing::geometry_probe::{edge_samples, face_key};
-use crate::steps::advanced_surfacing::shared::{add_named_feature, list_model_features};
+use crate::steps::advanced_surfacing::shared::{
+    add_named_feature, click_ui_widget, list_model_features,
+};
+use crate::steps::advanced_surfacing::tool_picks::{begin, new_features, pick_edge_near};
 use crate::steps::drawing::frame_probe::pictures_at;
 use crate::steps::drawing::panel_fields::enter_text;
 use crate::steps::expect;
@@ -62,9 +66,25 @@ fn slot_corner(world: &BddWorld, name: &str) -> [i16; 4] {
     })
 }
 
+/// The button Apply makes the feature and starts a new one. A new part has no curves, thus the step
+/// adds them and starts the tool again.
 #[then("OK and Apply and create new are disabled until all required Selector Slots are populated")]
 fn then_ok_and_apply_new_gated(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["OK", "Apply and create new"], false);
+    expect::widget_enabled(world, &ACCEPTS, false);
+    edit_panel::close_with(world, "Cancel");
+    let sections = [("GateA", 0.0), ("GateB", 5.0)];
+    for (name, y) in sections {
+        create_keypoint_line(world, name, [0.0, y, 0.0], [10.0, y, 0.0]);
+    }
+    begin(world, "Skin");
+    for (_, y) in sections {
+        expect::widget_enabled(world, &ACCEPTS, false);
+        pick_edge_near(world, "U Curves", [5.0, y, 0.0]);
+    }
+    expect::widget_enabled(world, &ACCEPTS, true);
+    click_ui_widget(world, "Apply");
+    expect::widget_enabled(world, &ACCEPTS, false);
+    assert_eq!(new_features(world).len(), 1, "features after Apply");
 }
 
 #[then("no Demo Defaults mode or synthetic geometry dimensions are shown")]
