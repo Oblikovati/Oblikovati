@@ -103,9 +103,7 @@ fn a_search_that_stops_at_the_sample_limit_tells_its_error() {
         let poles = [[size, 0.0, 0.0], [size, size, 0.0], [0.0, size, 0.0]];
         curve(2, &poles, &[0.0, 0.0, 0.0, 1.0, 1.0, 1.0])
     };
-    let started = std::time::Instant::now();
     let found = deviation_range(&bend(5.0), ALL, &near(&bend(6.0))).unwrap();
-    println!("sample limit: {:?}", started.elapsed());
     assert!(
         found.tolerance > ENOUGH_CM && found.tolerance < 0.02,
         "{}",
