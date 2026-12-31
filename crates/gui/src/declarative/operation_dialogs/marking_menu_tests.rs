@@ -242,3 +242,31 @@ fn a_moved_menu_starts_the_command_under_each_label() {
         assert_eq!(fixture.choose(offset), run(&label));
     }
 }
+
+/// Dear ImGui closes only the open group with Escape. A menu of the view leaves completely (#4430).
+#[test]
+fn one_escape_closes_the_menu_together_with_its_open_group() {
+    let mut fixture = opened(MarkingMenuStyle::IconAndText);
+    let rows = vec![GuiViewportMenuRow::group(
+        "Fit Method",
+        vec![row("Fit.Standard", true)],
+    )];
+    fixture.request.commands.viewport_menu = Some(GuiViewportMenu {
+        token: 2,
+        sectors: Vec::new(),
+        rows,
+    });
+    fixture.open();
+    assert_eq!(fixture.choose([20., 16.]), [], "a group is not a command");
+    let guard = crate::accessibility::begin_frame_capture();
+    fixture.frame(&[], &mut Vec::new());
+    let shown = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+    let is_open = shown.iter().any(|it| it.label == "Fit.Standard");
+    assert!(is_open, "the group must be open: {shown:?}");
+    for pressed in [true, false] {
+        let key = crate::GuiKey::Escape;
+        fixture.frame(&[GuiInputEvent::Key { key, pressed }], &mut Vec::new());
+    }
+    fixture.frame(&[], &mut Vec::new());
+    assert!(!fixture.dialogs.viewport_menu_shown());
+}
