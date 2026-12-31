@@ -56,11 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if kind != Sketch3DPanelKind::CurveOnFace || !cause.contains(EQUAL_POINTS) {
             return false;
         }
-        // The refused points must not stay, or the next curve has them as its first points.
-        drop(self.sketch3d_panels.commit(true));
-        self.reset_sketch3d_panel_selectors();
-        self.status_message = kind.prompt().into();
-        self.workspace.set_status_text(kind.prompt());
+        self.start_face_curve_again(kind);
         self.frame.sheet_notice = Some(GuiSheetNotice {
             title: "Create Curve on Face",
             text: EQUAL_POINTS.into(),
@@ -68,6 +64,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         self.frame.scene_dirty = true;
         true
+    }
+
+    fn start_face_curve_again(&mut self, kind: Sketch3DPanelKind) {
+        // The refused points must not stay, or the next curve has them as its first points.
+        drop(self.sketch3d_panels.commit(true));
+        self.reset_sketch3d_panel_selectors();
+        self.status_message = kind.prompt().into();
+        self.workspace.set_status_text(kind.prompt());
     }
 
     /// The click that selected the face is also the first point of the curve.
