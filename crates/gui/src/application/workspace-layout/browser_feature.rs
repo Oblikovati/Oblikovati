@@ -7,6 +7,8 @@ use crate::{
 use imgui::{Condition, MouseButton, TreeNodeFlags, Ui};
 #[path = "browser_feature_edit.rs"]
 pub(crate) mod edit;
+#[path = "browser_feature/health_mark.rs"]
+mod health_mark;
 #[path = "browser_feature_menus.rs"]
 mod menus;
 #[path = "browser_feature_states.rs"]
@@ -57,7 +59,8 @@ impl<'ui> FeatureCtx<'ui, '_> {
         actions: &mut Vec<GuiShellAction>,
     ) -> Option<imgui::TreeNodeToken<'ui>> {
         let glyph = crate::browser::browser_art::feature_glyph(feature.kind);
-        let inset = if glyph.is_some() { "      " } else { "" };
+        let has_picture = glyph.is_some() || feature.problem.is_some();
+        let inset = if has_picture { "      " } else { "" };
         let token = self.push_feature_node(feature, (inset, expansion), view);
         draw_feature_decorations(self.ui, feature, glyph, inset, view);
         self.handle_feature_row(feature, view, actions);
@@ -140,7 +143,8 @@ impl<'ui> FeatureCtx<'ui, '_> {
         view: &BrowserView,
     ) -> Option<imgui::TreeNodeToken<'ui>> {
         let sel = self.state.selected_body_keys.contains(&body.key);
-        let muted = (!body.visible).then(|| push_disabled_text(self.ui));
+        let is_dim = !body.visible || self.state.only_sketch_shown;
+        let muted = is_dim.then(|| push_disabled_text(self.ui));
         let token = build_body_node(self.ui, &body.name, sel, expansion);
         drop(muted);
         let label = crate::browser::browser_art::tree_label_anchor(self.ui);
@@ -263,7 +267,7 @@ fn push_expanded_node<'ui, T: AsRef<str>, L: AsRef<str>>(
         None => node.push(),
     }
 }
-fn push_disabled_text(ui: &Ui) -> imgui::ColorStackToken<'_> {
+pub(crate) fn push_disabled_text(ui: &Ui) -> imgui::ColorStackToken<'_> {
     ui.push_style_color(
         imgui::StyleColor::Text,
         ui.style_color(imgui::StyleColor::TextDisabled),
@@ -284,6 +288,7 @@ fn draw_feature_decorations(
         let start = label[0] + ui.calc_text_size(inset)[0];
         crate::browser::browser_art::strike_feature_name(ui, &feature.name, start);
     }
+    health_mark::draw(ui, feature, label);
 }
 /// One solid's row; a press on it chooses the feature that made it, which outlines the solid.
 pub(crate) fn body_row<'ui>(

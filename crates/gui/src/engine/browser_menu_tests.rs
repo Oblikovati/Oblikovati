@@ -190,7 +190,7 @@ fn a_work_plane_has_rows_for_auto_resize_and_grounded() {
         suppressed: false,
         extended: None,
         kind: "Work Plane",
-        perf_summary: None,
+        problem: None,
     };
     let mut browser = Browser::new();
     browser.request.commands.browser = Some(crate::GuiModelBrowser {

@@ -61,11 +61,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_selection_view(commands);
         self.apply_constraint_filters(commands);
         commands.curvature_settings = self.frame.curvature_settings;
+        self.apply_sketch_windows(commands);
         commands.sketch_image_window = self.sketch_image_window();
-        commands.spline_tension = self.shown_spline_tension();
-        commands.close_loop_notice = self.shows_close_loop_notice();
         commands.theme.clone_from(&self.frame.theme);
         commands.color_scheme = self.color_scheme().ok();
+    }
+
+    fn apply_sketch_windows(&self, commands: &mut GuiCommandState) {
+        commands.spline_tension = self.shown_spline_tension();
+        commands.close_loop_notice = self.shows_close_loop_notice();
+        commands.sketch_doctor = self.shown_sketch_doctor();
+        commands.only_sketch_shown = self.shows_only_sketch();
     }
 
     fn apply_frame_dialogs_and_menus(&self, commands: &mut GuiCommandState) {
@@ -118,6 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_measure(commands);
         self.apply_gizmo_lines(commands);
         self.apply_distance_handles(commands);
+        self.apply_continuity_badges(commands);
         self.apply_select_other(commands);
         self.apply_dimension_properties(commands);
     }

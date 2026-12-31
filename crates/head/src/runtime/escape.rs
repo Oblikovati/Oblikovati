@@ -149,11 +149,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.cancel_head_contextual_panel() || self.cancel_sketch3d_panel()
     }
 
-    fn cancel_head_contextual_panel(&mut self) -> bool {
+    pub(super) fn cancel_head_contextual_panel(&mut self) -> bool {
         if !self.is_head_owned_contextual_panel() {
             return false;
         }
         self.cancel_mirror_panel();
+        self.cancel_badge_panel();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true

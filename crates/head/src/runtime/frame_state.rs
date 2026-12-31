@@ -11,10 +11,11 @@ use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::ViewportEvent;
 
 /// The document, its generation, the clipping planes, and the open sketch: a hidden sketch is in
-/// the scene only during its edit.
+/// the scene only during its edit. The last value tells if the scene has only that sketch.
 pub(super) type SceneStamp = (
     (DocumentId, u64, u64),
     Option<super::edited_sketch::EditedSketch>,
+    bool,
 );
 
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
@@ -78,6 +79,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) spline_tension: Option<u8>,
     /// The document whose user must answer the instructions of Close Loop.
     pub(super) close_loop_notice: Option<oblikovati_foundation::DocumentId>,
+    pub(super) sketch_doctor: Option<shell_actions::sketch_doctor::SketchDoctor>,
+    /// The open sketch, while Hide Others hides everything around it.
+    pub(super) only_sketch: Option<edited_sketch::EditedSketch>,
     pub(super) spatial_pick: Option<shell_actions::spatial_pick_cue::SpatialPick>,
     pub(super) prompt_prefs_path: Option<std::path::PathBuf>,
     /// The window has a renderer that can draw a picture of the model.
@@ -190,6 +194,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_grid: Option<super::sketch_grid::GridKey>,
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
+    pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_target: super::templates::PickTarget,
     pub(super) outlines: selection_presentation::ItemOutlines,

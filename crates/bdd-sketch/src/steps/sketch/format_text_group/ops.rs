@@ -4,10 +4,7 @@
 use crate::world::BddWorld;
 use oblikovati_api::{
     types::SketchFormatModes,
-    wire::{
-        AddConstraintArgs, AddTextArgs, SetSketchPropertyArgs, SetTextFontArgs, SketchArgs,
-        SketchFormatModesView,
-    },
+    wire::{AddConstraintArgs, AddTextArgs, SetTextFontArgs, SketchArgs, SketchFormatModesView},
 };
 
 pub(super) use super::super::shared::*;
@@ -131,20 +128,6 @@ pub(super) fn open_geometry_properties(world: &mut BddWorld) {
     crate::steps::expect::text_shown(world, &["Properties"]);
     click_ui(world, "Properties");
     crate::steps::expect::text_shown(world, &["Line Color", "Line Type", "Line Weight"]);
-}
-
-pub(super) fn set_sketch_property(world: &mut BddWorld, property: &str, value: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .set_property(&SetSketchPropertyArgs {
-            sketch_index: idx,
-            property: property.into(),
-            value: value.into(),
-        })
-        .expect("sketch.setProperty");
 }
 
 /// Add a `parallel` constraint between the first and third non-construction lines of the active

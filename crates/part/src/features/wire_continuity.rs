@@ -449,6 +449,9 @@ fn first_uv(raw: Option<&[f64]>) -> [f64; 2] {
     }
 }
 
+#[path = "wire_continuity_shared.rs"]
+mod shared;
+
 #[cfg(test)]
 #[path = "wire_continuity_tests.rs"]
 mod tests;

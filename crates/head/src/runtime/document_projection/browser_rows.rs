@@ -23,7 +23,7 @@ pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
                 false => Some(row.health_summary.clone()),
             },
             kind: browser_kind(row.kind),
-            perf_summary: None,
+            problem: (!row.healthy).then(|| row.health_summary.clone()),
         })
         .collect()
 }

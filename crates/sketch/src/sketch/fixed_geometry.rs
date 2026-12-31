@@ -37,6 +37,27 @@ impl Sketch2D {
         circle.is_ok_and(|circle| fixed.contains(&circle.center)) && has_size
     }
 
+    /// The points that a Fix relation holds, itself or through coincident points.
+    pub(super) fn held_points(&self) -> BTreeSet<SketchEntityId> {
+        let mut held: BTreeSet<_> = self.fixed_ids().collect();
+        let circles = self.circles().iter();
+        let circles = circles.filter(|circle| held.contains(&circle.id));
+        let centers: Vec<_> = circles.map(|circle| circle.center).collect();
+        held.extend(centers);
+        let mut count = 0;
+        while count != held.len() {
+            count = held.len();
+            for row in &self.constraints {
+                if let PlanarConstraint::Coincident { points } = &row.relation
+                    && points.iter().any(|point| held.contains(point))
+                {
+                    held.extend(points);
+                }
+            }
+        }
+        held
+    }
+
     fn fixed_ids(&self) -> impl Iterator<Item = SketchEntityId> + '_ {
         self.constraints.iter().flat_map(|row| match &row.relation {
             PlanarConstraint::Fix { point, .. } => vec![*point],

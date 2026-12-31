@@ -30,11 +30,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         asked.is_some() && asked == active.map(|document| document.id())
     }
 
+    /// The answer to the instructions, or OK in the menu when the user selected the curves.
     pub(in crate::runtime) fn answer_close_loop(&mut self, accepted: bool) {
         let shown = self.shows_close_loop_notice();
         self.frame.close_loop_notice = None;
-        if shown && accepted {
-            self.select_loop();
+        match (accepted, shown) {
+            (true, true) => self.select_loop(),
+            (true, false) if self.close_loop_is_active() => self.finish_sketch_tool(false),
+            _ => {}
         }
     }
 

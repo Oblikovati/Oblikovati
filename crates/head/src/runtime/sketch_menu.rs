@@ -6,7 +6,10 @@ use super::{
     DesktopRuntime,
     document_settings::unchanged_actions,
     marking_menu::OpenMenu,
-    shell_actions::sketch_spline_menu::{SPLINE_INSERT, region_properties_row},
+    shell_actions::{
+        sketch_doctor::SKETCH_DOCTOR,
+        sketch_spline_menu::{SPLINE_INSERT, region_properties_row},
+    },
     sketch_polygon::POLYGON,
     spline_notice::draws_spline,
 };
@@ -49,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.open_line_menu(position)
             || self.open_pattern_menu(position)
             || self.open_offset_menu(position)
+            || self.open_close_loop_menu(position)
             || self.open_transform_menu(position)
             || self.open_trim_menu(position)
             || self.open_snap_menu(position)
@@ -249,6 +253,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let labels = ["Show All Degrees of Freedom", "Hide All Degrees of Freedom"];
         let dof = GuiShellAction::Command("Sketch.ShowDegreesOfFreedom");
         rows.push(row(labels[usize::from(freedom)], dof));
+        rows.extend(self.only_sketch_rows());
+        rows.push(row("Sketch Doctor", GuiShellAction::Command(SKETCH_DOCTOR)));
     }
 
     /// The actions of the menu on relation marks; `None` for each other action.
