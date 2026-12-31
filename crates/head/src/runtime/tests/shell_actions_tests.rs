@@ -6,7 +6,7 @@ use oblikovati_api::wire::*;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
     GuiAuthoringContext, GuiBrowserChoice, GuiDocumentTemplate, GuiModelBrowser, GuiShellAction,
-    GuiSketchLineStyle, GuiSketchTool, GuiTemplateKind, GuiTemplateUnits,
+    GuiSketchLineStyle, GuiTemplateKind, GuiTemplateUnits, GuiWindowArrangement,
 };
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -311,12 +311,13 @@ fn ribbon_buttons_open_the_panel_of_their_tool() {
 fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
-    rt.handle_shell_action(&GuiShellAction::PlaceSketchTool(
-        GuiSketchTool::GeometryText,
+    // The window does this action itself, thus the host has no implementation.
+    rt.handle_shell_action(&GuiShellAction::ArrangeWindows(
+        GuiWindowArrangement::Cascade,
     ));
     let status = rt.status_message();
     assert!(
-        status.starts_with("PlaceSketchTool") && status.contains("not available"),
+        status.starts_with("ArrangeWindows") && status.contains("not available"),
         "{status}"
     );
     let before = rt.status_message().to_owned();

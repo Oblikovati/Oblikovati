@@ -13,6 +13,7 @@ mod curve_shapes;
 pub mod cv_sculpt;
 mod definition;
 mod detach;
+mod edited_surface;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
@@ -38,6 +39,7 @@ mod resolve_curves;
 mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
+mod resolve_pieces;
 mod side_outputs;
 mod sketch_curves;
 #[cfg(test)]
@@ -77,6 +79,7 @@ pub use kinds::{
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs};
 pub(crate) use network::join_profile;
+pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;

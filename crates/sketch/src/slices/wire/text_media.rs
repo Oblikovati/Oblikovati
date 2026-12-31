@@ -49,8 +49,7 @@ fn insert_text_entity(
     pos: [f64; 2],
     style: SketchTextStyle,
 ) -> Result<SketchEntityId, Error> {
-    let bindings =
-        text_content::bindings_for(style.linked_fields.as_deref(), &ctx.host.parameters)?;
+    let bindings = text_content::bindings_of(&style, &ctx.host.parameters)?;
     let mut geom = clone_geom(ctx, sk_id)?;
     let (anchor_id, text_id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
     geom.add_defining_point(anchor_id, pos)

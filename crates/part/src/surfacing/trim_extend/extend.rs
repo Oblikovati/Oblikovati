@@ -68,14 +68,59 @@ pub fn extend_surface_edge(
     mode: ExtendMode,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
     validate_extend_distance(distance)?;
+    on_u_max(patch, edge_side, |side| extend_u_max(side, distance, mode))
+}
+
+/// The part that [`extend_surface_edge`] adds, as a surface of its own. The surface keeps its shape.
+/// The part has the old edge as a side and the same continuity to the surface as the extension.
+///
+/// Example:
+/// ```ignore
+/// let part = extension_of_edge(&patch, SurfaceBoundaryEdge::UMax, 3.0, ExtendMode::Linear)?;
+/// ```
+pub fn extension_of_edge(
+    patch: &NurbsSurfacePatch,
+    edge_side: SurfaceBoundaryEdge,
+    distance: f64,
+    mode: ExtendMode,
+) -> Result<NurbsSurfacePatch, TrimExtendError> {
+    validate_extend_distance(distance)?;
+    if mode == ExtendMode::Merge {
+        let msg = "extend mode merge: expected linear, extrapolate, circular, or alongEdge for a \
+                   separate surface";
+        return Err(TrimExtendError::InvalidInput(msg.to_owned()));
+    }
+    on_u_max(patch, edge_side, |side| {
+        last_u_span(&extend_u_max(side, distance, mode)?)
+    })
+}
+
+/// The last span along U. The knot before it occurs as often as the degree, thus the last
+/// `degree + 1` rows are its control points.
+fn last_u_span(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, TrimExtendError> {
+    let (degree, first) = (patch.u_degree, patch.poles_u() - patch.u_degree - 1);
+    let (start, end) = (patch.u_knots[patch.poles_u() - 1], patch.u_domain().1);
+    let u_knots = [vec![start; degree + 1], vec![end; degree + 1]].concat();
+    let weights = patch.weights.as_ref().map(|rows| rows[first..].to_vec());
+    let poles = patch.cv_grid[first..].to_vec();
+    let (v_degree, v_knots) = (patch.v_degree, patch.v_knots.clone());
+    Ok(NurbsSurfacePatch::new(
+        degree, v_degree, u_knots, v_knots, poles, weights,
+    )?)
+}
+
+/// Do `change` at the last U side of the patch, which is turned until `edge_side` is that side.
+fn on_u_max(
+    patch: &NurbsSurfacePatch,
+    edge_side: SurfaceBoundaryEdge,
+    change: impl Fn(&NurbsSurfacePatch) -> Result<NurbsSurfacePatch, TrimExtendError>,
+) -> Result<NurbsSurfacePatch, TrimExtendError> {
     match edge_side {
-        SurfaceBoundaryEdge::UMax => extend_u_max(patch, distance, mode),
-        SurfaceBoundaryEdge::UMin => extend_u_min(patch, distance, mode),
-        SurfaceBoundaryEdge::VMax => {
-            transpose_patch(&extend_u_max(&transpose_patch(patch)?, distance, mode)?)
-        }
+        SurfaceBoundaryEdge::UMax => change(patch),
+        SurfaceBoundaryEdge::UMin => on_reversed(patch, change),
+        SurfaceBoundaryEdge::VMax => transpose_patch(&change(&transpose_patch(patch)?)?),
         SurfaceBoundaryEdge::VMin => {
-            transpose_patch(&extend_u_min(&transpose_patch(patch)?, distance, mode)?)
+            transpose_patch(&on_reversed(&transpose_patch(patch)?, change)?)
         }
     }
 }
@@ -90,15 +135,13 @@ fn validate_extend_distance(distance: f64) -> Result<(), TrimExtendError> {
     Ok(())
 }
 
-fn extend_u_min(
+fn on_reversed(
     patch: &NurbsSurfacePatch,
-    distance: f64,
-    mode: ExtendMode,
+    change: impl Fn(&NurbsSurfacePatch) -> Result<NurbsSurfacePatch, TrimExtendError>,
 ) -> Result<NurbsSurfacePatch, TrimExtendError> {
     let (u0, u1) = patch.u_domain();
-    let rev = reverse_u_preserving_domain(patch, u0 + u1)?;
-    let ext = extend_u_max(&rev, distance, mode)?;
-    reverse_u_preserving_domain(&ext, u0 + u1)
+    let changed = change(&reverse_u_preserving_domain(patch, u0 + u1)?)?;
+    reverse_u_preserving_domain(&changed, u0 + u1)
 }
 
 fn extend_u_max(

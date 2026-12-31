@@ -3,7 +3,9 @@
 
 use super::planar_offset::offset_surface;
 use crate::{
-    feature::non_parametric_base::{BrepBodyModel, BrepFaceModel, BrepLoopModel, BsplinePoint2},
+    feature::non_parametric_base::{
+        BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepShellModel, BsplinePoint2,
+    },
     surfacing::primary_surfaces::NurbsSurfacePatch,
     tolerances::CURVE_PARAM_KNOT_TOL,
 };
@@ -27,6 +29,81 @@ pub fn trimmed_face_sheet(
     let mut sheet = surface.to_brep_body_model();
     copy_trims(face, &mut sheet.faces[0]);
     Ok(Some(sheet))
+}
+
+/// Whether the loops of a NURBS face remove a part of its surface.
+///
+/// # Example
+/// `let has_trim = is_trimmed(&body.faces[0])?;`
+pub fn is_trimmed(face: &BrepFaceModel) -> Result<bool, String> {
+    has_effect(face, &surface_of(face)?)
+}
+
+/// The parts of the surface of face `face_index` as a body of their own, and the place of that face
+/// among them. The other surfaces of `body` are not in the result.
+///
+/// # Example
+/// `let (parts, place) = surface_parts(&body, 2)?;`
+pub fn surface_parts(
+    body: &BrepBodyModel,
+    face_index: usize,
+) -> Result<(BrepBodyModel, usize), String> {
+    let count = body.faces.len();
+    let selected = body.faces.get(face_index);
+    let selected =
+        selected.ok_or_else(|| format!("face_index {face_index} out of range 0..{count}"))?;
+    let full = surface_of(selected)?.to_brep_body_model();
+    let is_part = |(index, face): &(usize, &BrepFaceModel)| {
+        let is_trimmed = !selected.loops.is_empty() && !face.loops.is_empty();
+        *index == face_index || (is_trimmed && face.surface == selected.surface)
+    };
+    let parts: Vec<_> = body.faces.iter().enumerate().filter(is_part).collect();
+    let place = parts.iter().position(|(index, _)| *index == face_index);
+    let sheet = sheet_of_parts(full, parts.into_iter().map(|(_, face)| face));
+    Ok((sheet, place.unwrap_or(0)))
+}
+
+/// Give the one surface of `full` the trims of each of `parts`, with one shell for each part.
+fn sheet_of_parts<'a>(
+    mut full: BrepBodyModel,
+    parts: impl Iterator<Item = &'a BrepFaceModel>,
+) -> BrepBodyModel {
+    let surface = full.faces.remove(0);
+    full.lumps[0].shells.clear();
+    for (part, number) in parts.zip(0..) {
+        let mut face = surface.clone();
+        copy_trims(part, &mut face);
+        full.faces.push(face);
+        let faces = vec![number];
+        full.lumps[0].shells.push(BrepShellModel { faces });
+    }
+    full
+}
+
+/// Give `changed` the trims of `parts`, which has the parts of the surface before the change. The
+/// trims are curves in U and V, thus they are right only when the change keeps the ranges of U and V.
+///
+/// # Example
+/// `let body = with_trims_of(fair.to_brep_body_model(), &parts)?;`
+pub fn with_trims_of(
+    changed: BrepBodyModel,
+    parts: &BrepBodyModel,
+) -> Result<BrepBodyModel, String> {
+    if parts.faces.len() == 1 && trimmed_face_sheet(parts, 0)?.is_none() {
+        return Ok(changed);
+    }
+    let ([new], [old, ..]) = (changed.faces.as_slice(), parts.faces.as_slice()) else {
+        let counts = [&changed, parts].map(|body| body.faces.len());
+        return Err(format!("trims for {counts:?} faces: expected one surface"));
+    };
+    let [new, old] = [surface_of(new)?, surface_of(old)?].map(|it| (it.u_domain(), it.v_domain()));
+    if new != old {
+        return Err(format!(
+            "a trimmed surface with U and V {old:?} became {new:?}: expected a surface without a \
+             trim. Untrim or use a natural boundary"
+        ));
+    }
+    Ok(sheet_of_parts(changed, parts.faces.iter()))
 }
 
 /// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.

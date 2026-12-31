@@ -18,6 +18,7 @@ mod extend_surface_geom;
 pub(super) mod extrusion_boolean;
 mod face_chain;
 mod face_offset;
+mod face_shells;
 mod face_volume;
 mod fillet_topology;
 mod fillet_v2;

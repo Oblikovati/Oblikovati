@@ -16,6 +16,7 @@ use super::network::{
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
+use super::resolve_pieces::{EditedSurface, refresh_trim_surface, refresh_untrimmed};
 use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
@@ -29,6 +30,7 @@ use crate::surfacing::curves_math::endpoints_prefer_reversed;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tolerances::{CONFUSION_TOL, SPATIAL_CLOSURE_TOL_CM};
 use crate::vec3;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 impl SurfacingFeatureDefinition {
@@ -161,30 +163,28 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
         let part = snapshot.to_part_eval_snapshot();
-        match (self.recipe.detach, self.recipe.attach) {
-            (Some(detach), _) => Ok(self.detached_pieces(detach, &part, self_id)?.remove(0)),
-            (None, Some(attach)) => self.attached_sources(attach, &part, self_id),
-            (None, None) => self.refreshed_operation(&part, self_id),
-        }
+        self.resolve_with_trims(&part, self_id).map(|(op, _)| op)
     }
 
     /// The stored operation with its inputs and parameters read again.
-    fn refreshed_operation(
+    pub(super) fn refreshed_operation(
         &self,
         part: &DocumentSnapshot,
         self_id: Option<FeatureId>,
-    ) -> Result<SurfacingOperation, String> {
+    ) -> Result<EditedSurface, String> {
         let mut op = self.recipe.operation.clone();
+        let mut trims = None;
         let refs = &self.recipe.input_refs;
         if refs.has_geometry() || self.has_curve_points() {
             let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
             let ctx = ResolveCtx::new(refs, part, self_id, curve_edit_recipe);
             refresh_geometry_inputs(&mut op, &ctx)?;
+            trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
         if !refs.parameter_expressions.is_empty() {
             apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
         }
-        Ok(op)
+        Ok((op, trims))
     }
 }
 
@@ -193,6 +193,8 @@ pub(super) struct ResolveCtx<'a> {
     pub(super) snapshot: &'a DocumentSnapshot,
     pub(super) self_id: Option<FeatureId>,
     pub(super) curve_edit_recipe: Option<&'a CurveEditRecipe>,
+    /// The parts of the surface that the feature changes.
+    pub(super) trims: RefCell<Option<BrepBodyModel>>,
 }
 
 impl<'a> ResolveCtx<'a> {
@@ -207,6 +209,7 @@ impl<'a> ResolveCtx<'a> {
             snapshot,
             self_id,
             curve_edit_recipe,
+            trims: RefCell::default(),
         }
     }
 
@@ -270,7 +273,7 @@ impl<'a> ResolveCtx<'a> {
             *a = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
         }
         if let Some(r) = rb {
-            *b = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
+            *b = self.edited_surface(r)?;
         }
         Ok(())
     }
@@ -431,7 +434,7 @@ fn refresh_single_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    *target = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0;
+    *target = ctx.edited_surface(r)?;
     Ok(())
 }
 
@@ -447,36 +450,18 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
-        SurfacingOperation::UntrimSurface { body, .. } => refresh_trimmed_body(body, ctx),
+        SurfacingOperation::UntrimSurface {
+            body, face_index, ..
+        } => refresh_untrimmed(body, face_index, ctx),
         SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
         _ => refresh_cage(op, ctx),
     }
 }
 
-fn refresh_trimmed_body(body: &mut BrepBodyModel, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(source) = ctx.first_surf_ref() else {
-        return Ok(());
-    };
-    let (_, trimmed) = resolve_surface_body_ref_before(ctx.snapshot, source, ctx.self_id)?;
-    *body = trimmed.ok_or_else(|| format!("surface {source:?} has no body: expected one"))?;
-    Ok(())
-}
-
-fn refresh_trim_surface(
-    base_surface: &mut NurbsSurfacePatch,
-    base_body: &mut Option<Box<BrepBodyModel>>,
+pub(super) fn refresh_trim_tool(
     tool: &mut SurfaceTrimTool,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    if let Some(r) = ctx.first_surf_ref() {
-        let (patch, prior_body) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-        *base_surface = patch;
-        *base_body = prior_body.map(Box::new);
-    }
-    refresh_trim_tool(tool, ctx)
-}
-
-fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     match tool {
         SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
         SurfaceTrimTool::Plane { origin, normal } => refresh_trim_plane(origin, normal, ctx),

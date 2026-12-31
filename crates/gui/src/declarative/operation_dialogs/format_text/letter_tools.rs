@@ -66,22 +66,34 @@ impl LetterToolsUi {
         size.or(self.width_field(ui, draft))
     }
 
-    fn size_field(&mut self, ui: &Ui, controls: &GuiSketchTextControls) -> Option<GuiTextEdit> {
+    pub(super) fn size_field(
+        &mut self,
+        ui: &Ui,
+        controls: &GuiSketchTextControls,
+    ) -> Option<GuiTextEdit> {
+        let size = self.typed_or_listed_size(ui, controls);
+        ui.same_line();
+        ui.plain_text("Size");
+        size.map(|size| GuiTextEdit::Choose(Choice::SIZE, size))
+    }
+
+    fn typed_or_listed_size(
+        &mut self,
+        ui: &Ui,
+        controls: &GuiSketchTextControls,
+    ) -> Option<String> {
         ui.set_next_item_width(SIZE_WIDTH);
         let typed = self.size.draw(ui, "Size", &controls.size);
         ui.same_line_with_spacing(0., 0.);
         let row = size_list(ui, controls);
-        let read = typed.map(|typed| read_size(&typed, &controls.sizes, &controls.units));
-        let size = match read {
+        let read = |typed: String| read_size(&typed, &controls.sizes, &controls.units);
+        match typed.map(read) {
             Some(Err(message)) => {
                 self.refuse(ui, RefusedField::Size, message);
                 row
             }
             read => row.or(read.and_then(Result::ok)),
-        };
-        ui.same_line();
-        ui.plain_text("Size");
-        size.map(|size| GuiTextEdit::Choose(Choice::SIZE, size))
+        }
     }
 
     fn width_field(&mut self, ui: &Ui, draft: &mut TextDraft) -> Option<GuiTextEdit> {
@@ -133,7 +145,7 @@ impl LetterToolsUi {
         edit
     }
 
-    fn color_button(&mut self, ui: &Ui, color: [u8; 3]) {
+    pub(super) fn color_button(&mut self, ui: &Ui, color: [u8; 3]) {
         let origin = ui.cursor_screen_pos();
         let side = ui.frame_height();
         crate::widget_abi::dummy(ui, [side; 2]);
@@ -162,7 +174,7 @@ impl LetterToolsUi {
         self.symbol(ui, draft).or(edit)
     }
 
-    fn symbol(&mut self, ui: &Ui, draft: &mut TextDraft) -> Option<GuiTextEdit> {
+    pub(super) fn symbol(&mut self, ui: &Ui, draft: &mut TextDraft) -> Option<GuiTextEdit> {
         ui.set_next_item_width(SYMBOL_WIDTH);
         let mut chosen = usize::MAX;
         let list = ui.drop_list("##symbol", "Symbol").name("Symbol");

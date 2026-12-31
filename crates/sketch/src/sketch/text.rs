@@ -204,7 +204,10 @@ impl Sketch2D {
         Ok(())
     }
 
-    fn text_mut(&mut self, id: SketchEntityId) -> Result<&mut SketchText2D, SketchError> {
+    pub(super) fn text_mut(
+        &mut self,
+        id: SketchEntityId,
+    ) -> Result<&mut SketchText2D, SketchError> {
         self.texts
             .iter_mut()
             .find(|text| text.id == id)

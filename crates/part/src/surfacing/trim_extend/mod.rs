@@ -18,6 +18,8 @@ mod uv_poly;
 #[cfg(test)]
 mod cos_fit_tests;
 #[cfg(test)]
+mod extension_tests;
+#[cfg(test)]
 mod open_cut_tests;
 #[cfg(test)]
 mod tests;
@@ -28,7 +30,7 @@ mod trim_stage_tests;
 
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface};
 pub use cos_intersect::surface_plane_section_curve;
-pub use extend::{ExtendMode, extend_surface_edge};
+pub use extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 pub(crate) use extend_helpers::{reverse_u_preserving_domain, transpose_patch};
 pub use trim::{TrimKeepRegion, UntrimStages, trim_surface_with_uv_loop, untrim_surface_stages};
 pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};

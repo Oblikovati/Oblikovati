@@ -161,6 +161,7 @@ pub(super) const RULES: &str = "\
 ......#.#..... SketchImage
 ......#.#..... SketchImport
 ......#.#..... CurveFormat
+......#.#..... PathText
 ......#.##.... ToggleCenterPointFormat
 ......#.#..... ToggleSketchFormat
 .#.##.#.##.... PlaceSketchTool

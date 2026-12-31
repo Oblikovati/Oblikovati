@@ -107,6 +107,10 @@ impl Sketch2D {
         for handle in self.spline_handles() {
             edges.entry(handle.end()).or_default().push(handle.parent());
         }
+        for text in &self.texts {
+            let path = text.geometry_path.as_ref().map(|layout| layout.path);
+            edges.entry(text.id).or_default().extend(path);
+        }
         edges
     }
 
