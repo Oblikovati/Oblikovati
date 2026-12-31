@@ -119,6 +119,7 @@ pub use inspection::{SketchEntityConstraintState, SketchEntityInspection, Sketch
 pub use selection_copy::SketchCopyError;
 pub use selection_transform::SketchSelectionTransform;
 
+mod equal_offset;
 mod grounded;
 mod line_residual;
 pub(crate) mod offset_chain;

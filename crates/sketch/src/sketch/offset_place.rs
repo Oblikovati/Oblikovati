@@ -14,7 +14,7 @@ type NewId<'a> = &'a mut dyn FnMut() -> Result<SketchEntityId, SketchError>;
 impl OffsetChain {
     /// Add the curves at `offset` from the chain to `sketch`, positive on the left side; returns
     /// one curve for each curve of the chain. The curves are ordinary geometry. With
-    /// `associated`, lines stay parallel and round curves keep the center of their source. The
+    /// `associated`, lines stay parallel at one distance and round curves keep the center of their source. The
     /// sketch stays unchanged when no such curves exist.
     pub(crate) fn place(
         &self,
@@ -27,6 +27,7 @@ impl OffsetChain {
             sketch: sketch.clone(),
             corners: BTreeMap::new(),
             associated,
+            first_lines: None,
             new_id,
         };
         let mut made = Vec::with_capacity(shapes.len());
@@ -43,6 +44,8 @@ struct Placement<'a> {
     /// The new point at each corner.
     corners: BTreeMap<usize, SketchEntityId>,
     associated: bool,
+    /// The first source line and its offset; the dimension of the distance is between them.
+    first_lines: Option<[SketchEntityId; 2]>,
     new_id: NewId<'a>,
 }
 
@@ -56,6 +59,7 @@ impl Placement<'_> {
         let id = self.add(&source.shape, shape, corners)?;
         if self.associated && matches!(source.shape, ChainShape::Line(_)) {
             self.keep_parallel([source.id, id])?;
+            self.keep_distance([source.id, id])?;
         }
         Ok(id)
     }
@@ -143,6 +147,17 @@ impl Placement<'_> {
         let id = SketchConstraintId((self.new_id)()?.0);
         let relation = LineRelation::Parallel;
         let relation = PlanarConstraint::Lines { lines, relation };
+        self.sketch.add_constraint(id, relation)
+    }
+
+    /// Each line after the first one keeps the distance of the first one.
+    fn keep_distance(&mut self, lines: [SketchEntityId; 2]) -> Result<(), SketchError> {
+        let Some(first) = self.first_lines else {
+            self.first_lines = Some(lines);
+            return Ok(());
+        };
+        let relation = self.sketch.equal_offset_relation(first, lines)?;
+        let id = SketchConstraintId((self.new_id)()?.0);
         self.sketch.add_constraint(id, relation)
     }
 }

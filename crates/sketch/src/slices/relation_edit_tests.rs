@@ -367,3 +367,20 @@ fn coincident_free_point_to_fixed_circle_center_converges_without_stalling() {
     near(at(&solved, center.0)[0], 3.0);
     near(at(&solved, center.0)[1], 4.0);
 }
+
+/// The same entities that the contract reports for a side of an offset loop make this side again.
+#[test]
+fn four_lines_make_an_equal_offset_and_other_shapes_do_not() {
+    let lines = [FLAT_LINE, UPPER_LINE, UPPER_LINE, FLAT_LINE];
+    let mut sketch = sketch_of_each_shape();
+    add(&mut sketch, &request("offset", &lines)).unwrap();
+    assert_eq!(stored(&sketch), ("offset".to_owned(), lines.to_vec()));
+    let ids = lines.map(SketchEntityId);
+    let direct = sketch.equal_offset_relation([ids[0], ids[1]], [ids[2], ids[3]]);
+    assert_eq!(
+        sketch.constraints().last().unwrap().relation,
+        direct.unwrap()
+    );
+    let with_circle = request("offset", &[FLAT_LINE, UPPER_LINE, UPPER_LINE, CIRCLE]);
+    assert!(add(&mut sketch_of_each_shape(), &with_circle).is_err());
+}

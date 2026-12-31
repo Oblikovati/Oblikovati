@@ -3,7 +3,7 @@
 use super::{PlanarEquation, distance, midpoint};
 use crate::sketch::{
     angle, arc_length, arc_midpoint, arc_residual, arc_sweep, axis_collinear, circle_residual,
-    corner_setback, ellipse_axis, ground_constraint, line_residual, linear_equations,
+    corner_setback, ellipse_axis, equal_offset, ground_constraint, line_residual, linear_equations,
     offset_dimension, scalar_length, smooth, symmetric_residual, tangent_distance_residual,
     tangent_residual,
 };
@@ -42,6 +42,7 @@ macro_rules! dispatch_residual {
             E::PointOnCircle => circle_residual::point_on_circle(vars),
             E::EqualRadius => circle_residual::equal_radius(vars),
             E::CircleOffset { target, inward } => eval_circle_offset(vars, *target, *inward),
+            E::EqualOffset { opposite } => equal_offset::equal_offset_residual(vars, *opposite),
             E::LineTangent(side) => tangent_residual::line_tangent(vars, *side),
             E::LineEllipseTangent(side) => tangent_residual::line_ellipse_tangent(vars, *side),
             E::CircleTangent(c) => tangent_residual::circle_tangent(vars, *c),

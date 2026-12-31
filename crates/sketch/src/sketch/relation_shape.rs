@@ -24,6 +24,9 @@ pub(crate) fn relation_shape(relation: &PlanarConstraint) -> Option<RelationShap
             GEO_CONSTRAINT_SYMMETRY,
             vec![elements[0], elements[1], *axis],
         ),
+        EqualOffset {
+            reference, pair, ..
+        } => (GEO_CONSTRAINT_OFFSET, [*reference, *pair].concat()),
         _ => return pair_shape(relation).map(|(kind, pair)| (kind, pair.to_vec())),
     };
     Some(shape)
