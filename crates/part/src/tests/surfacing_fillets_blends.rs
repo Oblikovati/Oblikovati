@@ -210,6 +210,7 @@ fn m49_automotive_flange_certifies_in_martensite() {
         length: 3.0,
         crown: 0.0,
         flip: false,
+        iso_at: None,
     };
     let flange = flange_spec.build().expect("automotive flange");
     let (_, _, flange_area) = certify_patch_brep(&mut reg, &flange, "automotive_flange");

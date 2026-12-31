@@ -304,6 +304,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
             length: 1.0,
             crown: 0.0,
             flip: false,
+            iso_at: None,
         }),
     };
     apply_parameter_expressions(
