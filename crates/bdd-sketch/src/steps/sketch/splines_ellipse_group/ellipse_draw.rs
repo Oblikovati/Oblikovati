@@ -26,6 +26,8 @@ const PICKS: [&str; 3] = [
 ];
 /// The place in the scenario state for the name of the open fixture.
 pub(in crate::steps::sketch) const FIXTURE: &str = "ellipse.fixture";
+/// The name, in place of a fixture, of the ellipse that `pick::seed_level_ellipse` draws.
+pub(in crate::steps::sketch) const DRAWN: &str = "drawn-20-10";
 /// The place in the scenario state for the number of ellipses before the command.
 const ELLIPSES_BEFORE: &str = "ellipses_before";
 /// The visible area is this many times larger than the distance between two picks.
@@ -55,6 +57,8 @@ pub(in crate::steps::sketch) struct Oval {
 
 /// The radii of the ellipse along the axes in the fixtures `axis-…`, in centimeters.
 pub(in crate::steps::sketch) const INITIAL: Oval = level([0.638_325_49, 0.297_885_23]);
+/// The ellipse of 20 mm by 10 mm that `pick::seed_level_ellipse` draws.
+pub(super) const DRAWN_20_10: Oval = level([2.0, 1.0]);
 pub(super) const MAJOR_8: Oval = level([0.8, 0.297_885_23]);
 pub(super) const BOTH_8_4: Oval = level([0.8, 0.4]);
 /// The ellipse through the target points of `measured-pick-targets.opd`.

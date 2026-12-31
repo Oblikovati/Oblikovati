@@ -86,7 +86,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })?;
         let curves = self.curves_of_selection().map(|(_, curves)| curves);
         if let Some(curves) = curves {
-            self.format_owned_curves(target, &curves, &change)?;
+            self.format_owned_items("Geometry Format", target, &curves, &change)?;
         }
         let mut next = self.next_curve_format();
         change(&mut next);
@@ -94,25 +94,68 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(())
     }
 
-    fn format_owned_curves(
+    fn format_owned_items(
         &mut self,
+        label: &str,
         (document, sketch): (DocumentId, DocumentSketchId),
-        curves: &[SketchEntityId],
+        items: &[SketchEntityId],
         change: &impl Fn(&mut SketchEntityFormat),
     ) -> Result<(), WorkspaceError> {
-        self.state
-            .edit_sketch_owner(document, "Geometry Format", |part| {
-                part.edit_sketches(|sketches, _, _| {
-                    let changed = curves.iter().try_for_each(|curve| {
-                        let geometry = sketches.get(sketch)?.geometry();
-                        let mut format =
-                            geometry.entity_format(*curve)?.cloned().unwrap_or_default();
-                        change(&mut format);
-                        sketches.set_entity_format(sketch, *curve, format)
-                    });
-                    changed.map_err(sketch_error)
-                })
+        self.state.edit_sketch_owner(document, label, |part| {
+            part.edit_sketches(|sketches, _, _| {
+                let changed = items.iter().try_for_each(|item| {
+                    let geometry = sketches.get(sketch)?.geometry();
+                    let mut format = geometry.entity_format(*item)?.cloned().unwrap_or_default();
+                    change(&mut format);
+                    sketches.set_entity_format(sketch, *item, format)
+                });
+                changed.map_err(sketch_error)
             })
+        })
+    }
+
+    /// The format of each point and curve that the open sketch has; other numbers give nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.sketch_item_formats(&[7]).is_empty());
+    /// ```
+    pub fn sketch_item_formats(&self, items: &[u64]) -> Vec<SketchEntityFormat> {
+        let Some(sketch) = self.edited_geometry() else {
+            return Vec::new();
+        };
+        let formats = items
+            .iter()
+            .map(|id| sketch.entity_format(SketchEntityId(*id)));
+        let known = formats.filter_map(Result::ok);
+        known
+            .map(|format| format.cloned().unwrap_or_default())
+            .collect()
+    }
+
+    /// Change the format of points and curves of the open sketch, as one undo step. The format of
+    /// the next curves stays.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.format_sketch_items(&[7], |format| format.line_weight = 0.61).is_err());
+    /// ```
+    pub fn format_sketch_items(
+        &mut self,
+        items: &[u64],
+        change: impl Fn(&mut SketchEntityFormat),
+    ) -> Result<(), WorkspaceError> {
+        let target = self.open_sketch().ok_or_else(|| {
+            WorkspaceError::Invalid(format!(
+                "geometry properties: expected an open sketch, got none for {items:?}"
+            ))
+        })?;
+        let items: Vec<_> = items.iter().copied().map(SketchEntityId).collect();
+        self.format_owned_items("Geometry Properties", target, &items, &change)
     }
 
     /// The name and the description of each line type in the text of a `.lin` file.
@@ -132,18 +175,19 @@ impl<F: DocumentFiles> Workspace<F> {
         sessions.entry(document).or_default()
     }
 
-    /// The name of the line type that the open sketch has from a file.
+    /// The names of the line types that the open sketch has from files, the last one first.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.loaded_line_type().is_none());
+    /// assert!(ws.loaded_line_types().is_empty());
     /// ```
-    pub fn loaded_line_type(&self) -> Option<&str> {
-        let (document, sketch) = self.open_sketch()?;
-        let placed = self.state.sketches_of(document)?.get(sketch).ok()?;
-        let loaded = placed.drafting().custom_line_type.as_ref()?;
-        Some(&loaded.name)
+    pub fn loaded_line_types(&self) -> Vec<&str> {
+        let placed = self
+            .open_sketch()
+            .and_then(|(document, sketch)| self.state.sketches_of(document)?.get(sketch).ok());
+        let types = placed.into_iter().flat_map(|it| it.drafting().line_types());
+        types.map(|loaded| loaded.name.as_str()).collect()
     }
 }

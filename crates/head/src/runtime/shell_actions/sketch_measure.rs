@@ -6,7 +6,7 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_gui::{GuiCommandState, GuiMeasureChoice, GuiMeasurePanel};
 use oblikovati_workspace::DocumentFiles;
 
-const COMMAND: &str = "Inspect.Measure";
+pub(super) const COMMAND: &str = "Inspect.Measure";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Start Measure in the open 2D sketch, or on the model without such a sketch. False for each

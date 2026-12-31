@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The Geometry Format window of the open sketch (#4430).
 
+use super::CurveFormatSession;
 use crate::runtime::tests::{
     call_wire,
     sketch_tool_input_tests::{Runtime, click, frame, open_sketch},
@@ -119,11 +120,39 @@ fn a_type_from_a_file_goes_to_the_line_in_one_step() {
     ask(&mut rt, Ask::LoadLineType("BORDER".into()));
     ask(&mut rt, Ask::SetLineType(Some("BORDER".into())));
     assert_eq!(shown(&rt).style.line_type.as_deref(), Some("BORDER"));
-    assert_eq!(rt.workspace().loaded_line_type(), Some("BORDER"));
+    assert_eq!(rt.workspace().loaded_line_types(), ["BORDER"]);
     rt.start_command("Edit.Undo").expect("undo");
-    assert_eq!(rt.workspace().loaded_line_type(), None);
+    assert_eq!(rt.workspace().loaded_line_types(), [""; 0]);
     ask(&mut rt, Ask::ReadLineTypes("/no/such.lin".into()));
     assert!(rt.status_message().contains("/no/such.lin"));
+}
+
+/// The document keeps the types of its curves, and a new session knows nothing about their file.
+#[test]
+fn the_list_has_the_types_of_the_document_in_a_new_session() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_window();
+    let folder = tempfile::tempdir().expect("a folder");
+    let path = folder.path().join("own.lin");
+    let types = "*BORDER,Border __ .\nA,.5,-.25,0,-.25\n*WAVE,Wave _\nA,.5,-.1\n";
+    std::fs::write(&path, types).expect("a file");
+    select(&mut rt, 0);
+    ask(&mut rt, Ask::ReadLineTypes(path.display().to_string()));
+    for name in ["BORDER", "WAVE"] {
+        ask(&mut rt, Ask::LoadLineType(name.into()));
+        ask(&mut rt, Ask::SetLineType(Some(name.into())));
+    }
+    let names = |rt: &Runtime| {
+        let loaded = shown(rt).loaded.into_iter();
+        loaded.map(|row| row.name).collect::<Vec<_>>()
+    };
+    assert_eq!(names(&rt), ["BORDER", "WAVE"], "each type one time");
+    rt.frame.curve_format = CurveFormatSession::default();
+    open(&mut rt);
+    assert_eq!(names(&rt), ["WAVE", "BORDER"]);
+    select(&mut rt, 1);
+    ask(&mut rt, Ask::SetLineType(Some("BORDER".into())));
+    assert_eq!(shown(&rt).style.line_type.as_deref(), Some("BORDER"));
 }
 
 #[test]

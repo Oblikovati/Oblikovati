@@ -150,6 +150,8 @@ fn circle_perimeter_remains_blue(world: &mut BddWorld) {
 #[when("the user right-clicks the circle perimeter away from its center and other curves")]
 fn right_click_circle_perimeter(world: &mut BddWorld) {
     view::right_click(world, Target::CirclePerimeter);
+    // The menu comes after the selection, and it decides which part of the circle is visible.
+    view::menu_is_ready(world);
 }
 
 #[when(

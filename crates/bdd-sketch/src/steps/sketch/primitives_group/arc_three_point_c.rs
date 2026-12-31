@@ -125,11 +125,13 @@ fn chooser_lists_dimension_then_curve(world: &mut BddWorld) {
 
 #[then("the chooser closes and the radius annotation appears blue")]
 fn chooser_closed_radius_selected(world: &mut BddWorld) {
+    pick::chooser_closed(world);
     arc_pick::no_curve_is_selected(world);
 }
 
 #[then("the chooser closes and the complete arc appears blue")]
 fn chooser_closed_complete_arc_selected(world: &mut BddWorld) {
+    pick::chooser_closed(world);
     arc_pick::arc_is_selected(world);
 }
 
