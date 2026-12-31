@@ -307,8 +307,10 @@ impl MarkProjection<'_> {
             return None;
         };
         let (pixel, line) = self.placed_label(label)?;
+        let is_dragged = self.dragged.is_some_and(|(id, _)| self.owns(label, id));
         Some(GuiDimensionLabel {
             pixel,
+            placed: label.placed || is_dragged,
             line,
             bend: label.bend.iter().filter_map(|at| self.pixel(*at)).collect(),
             witnesses: self.segment(label.witnesses),

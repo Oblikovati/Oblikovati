@@ -114,7 +114,7 @@ fn apply_sketch_property(
             .rename(id, val)
             .map_err(|e| Error(e.to_string())),
         "visible" => apply_visible_prop(ctx, id, val),
-        "shared" => set_flag_prop(&mut ctx.session.shared_sketches, id.0, val),
+        "shared" => apply_shared_prop(ctx, id, val),
         "deferUpdates" => set_flag_prop(&mut ctx.session.deferred_sketches, id.0, val),
         "color" | "lineType" | "lineWeight" => update_line_style(ctx, id, prop, val),
         _ => Err(Error(format!(
@@ -131,6 +131,17 @@ fn apply_visible_prop(
     let visible = parse_bool(val)?;
     ctx.sketches
         .set_visible(id, visible)
+        .map_err(|e| Error(e.to_string()))
+}
+
+fn apply_shared_prop(
+    ctx: &mut SketchWireContext<'_>,
+    id: DocumentSketchId,
+    val: &str,
+) -> Result<(), Error> {
+    let shared = parse_bool(val)?;
+    ctx.sketches
+        .set_shared(id, shared)
         .map_err(|e| Error(e.to_string()))
 }
 
@@ -324,7 +335,7 @@ fn sketch_info(ctx: &SketchWireContext<'_>, index: i64, placed: &PlacedSketch) -
     let mut info = base_sketch_info(placed, dof, healthy);
     info.index = index;
     info.editing = ctx.session.editing_sketch == Some(placed.id().0);
-    info.shared = ctx.session.shared_sketches.contains(&placed.id().0);
+    info.shared = ctx.sketches.is_shared(placed.id());
     info.defer_updates = ctx.session.deferred_sketches.contains(&placed.id().0);
     if let Some(owner) = first_dependent(ctx, placed.id().0) {
         info.consumed = true;

@@ -7,6 +7,7 @@ mod gestures;
 mod held_command;
 mod selection_view;
 
+pub(super) use camera_math::ViewFrame;
 pub(super) use gestures::ViewGestures;
 
 use super::DesktopRuntime;
@@ -40,6 +41,8 @@ pub(super) struct ViewNavigation {
     held_key: Option<ViewportPhysicalKey>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
     pub(super) gui_has_pointer: bool,
+    /// A command such as Pan runs, thus a drag over the view belongs to it.
+    pub(super) is_running: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -51,7 +54,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Apply a mouse gesture; `true` when the event must not go to other consumers.
     pub(super) fn try_route_navigation_event(&mut self, event: &ViewportEvent) -> bool {
         // A selection tool shares the middle button and the arrow keys with the view.
-        self.try_route_pick_tool(event) || self.try_route_view_event(event)
+        self.try_route_view_tool(event)
+            || self.try_route_pick_tool(event)
+            || self.try_route_view_event(event)
     }
 
     fn try_route_view_event(&mut self, event: &ViewportEvent) -> bool {
@@ -93,15 +98,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let extent = self.view_extent();
         let camera = self.workspace.camera();
         let next = match command {
-            ViewportNavigation::Pan(pixels) => camera_math::panned(camera, pixels, extent),
+            ViewportNavigation::Pan(pixels) => return self.pan_view(pixels.map(f64::from)),
             ViewportNavigation::Orbit { yaw, pitch } => camera_math::orbited(camera, yaw, pitch),
             ViewportNavigation::Zoom { factor, anchor } => {
+                let anchor = anchor.map(|at| self.proportional_place(at));
                 camera_math::zoomed(camera, factor, anchor, extent)
             }
             ViewportNavigation::Home { .. } => CameraState::default(),
             ViewportNavigation::Fit { .. } | ViewportNavigation::FitDepth => return,
         };
         self.show_view(next);
+    }
+
+    /// Move the model with the pointer, also in a window with two scales.
+    pub(super) fn pan_view(&mut self, pixels: [f64; 2]) {
+        let scales = self.window_scales();
+        let pixels = [0, 1].map(|axis| pixels[axis] / scales[axis]);
+        let next = camera_math::panned(self.workspace.camera(), pixels, self.view_extent());
+        self.show_view(next);
+    }
+
+    /// Where the model point at a pixel is in a window without two scales.
+    fn proportional_place(&self, at: [i32; 2]) -> [f64; 2] {
+        let (scales, extent) = (self.window_scales(), self.view_extent());
+        [0, 1].map(|axis| {
+            let middle = f64::from(extent[axis]) / 2.0;
+            middle + (f64::from(at[axis]) - middle) / scales[axis]
+        })
     }
 
     /// Apply an action of the orientation control or the navigation bar.
@@ -287,7 +310,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let centre = [0, 1].map(|axis| ((a[axis] + b[axis]) / 2.0) as i32);
         let middle = extent.map(|size| (size / 2) as i32);
         let shift = [middle[0] - centre[0], middle[1] - centre[1]];
-        let centred = camera_math::panned(self.workspace.camera(), shift, extent);
+        let centred = camera_math::panned(self.workspace.camera(), shift.map(f64::from), extent);
         self.show_view(camera_math::zoomed(&centred, factor, None, extent));
     }
 

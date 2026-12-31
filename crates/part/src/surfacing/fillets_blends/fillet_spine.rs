@@ -7,7 +7,7 @@ use super::fillet_size::FilletSize;
 use super::fillet_solver::{FilletStation, make_ball_problem, select_spine_direction};
 use super::radius_law::{FilletRadiusLaw, eval_pchip_stations};
 use super::station_places::{self, StationPlace};
-use super::surface_fillet::SurfaceFilletSpec;
+use super::surface_fillet::{FilletPath, SurfaceFilletSpec};
 
 /// The number of traces for a radius law. The length comes from the edge, which changes little with
 /// the radius, thus three traces are usually sufficient.
@@ -66,6 +66,14 @@ impl FilletSpine {
         &self.stations
     }
 
+    /// The traced stations with their parameters.
+    pub(super) fn into_path(self) -> FilletPath {
+        FilletPath {
+            places: self.parameters(),
+            stations: self.stations,
+        }
+    }
+
     /// The parameter of each station.
     pub(super) fn parameters(&self) -> Vec<f64> {
         self.places.iter().map(|place| place.t).collect()
@@ -73,6 +81,9 @@ impl FilletSpine {
 
     /// The station at the parameter `t`. The nearest known station is the start of the solution.
     pub(super) fn station_at(&self, t: f64) -> Result<FilletStation, String> {
+        if let Some(known) = self.places.iter().position(|place| place.t == t) {
+            return Ok(self.stations[known]);
+        }
         let near = self.exchanged_when_swapped(self.nearest_station(t)?);
         let across = if self.sweep.sweep_u_a {
             near.va

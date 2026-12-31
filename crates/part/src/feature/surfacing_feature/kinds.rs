@@ -382,6 +382,9 @@ impl SurfacingMeshKind {
     }
 }
 
+/// The labels of the alignment of a surface and of a curve.
+const SYMMETRY_ALIGN: (&str, &str) = ("SymmetryPlaneAlign", "Symmetry Plane Align");
+
 impl super::SurfacingOperation {
     fn primary_labels(&self) -> Option<(&'static str, &'static str)> {
         Some(match self {
@@ -437,7 +440,7 @@ impl super::SurfacingOperation {
             Self::AlignSurface { .. } => ("AlignSurface", "Align Surface"),
             Self::RebuildSurface { .. } => ("RebuildSurface", "Rebuild Surface"),
             Self::FairSurface { .. } => ("FairSurface", "Fair Surface"),
-            Self::SymmetryPlaneAlign { .. } => ("SymmetryPlaneAlign", "Symmetry Plane Align"),
+            Self::SymmetryPlaneAlign { .. } | Self::SymmetryAlignCurve { .. } => SYMMETRY_ALIGN,
             Self::ReverseUv { .. } => ("ReverseSurfaceUv", "Reverse Surface UV"),
             Self::SubdSurface { .. } => ("SubdSurface", "SubD Surface"),
             _ => ("CvSculpt", "CV Sculpt"),

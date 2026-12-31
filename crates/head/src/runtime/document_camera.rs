@@ -87,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn sync_camera_from_workspace(&mut self) {
-        let next_cam = scene_upload::build_viewport_camera(self.workspace.camera());
+        let next_cam = self.drawn_camera();
         if next_cam != self.current_camera {
             self.current_camera = next_cam;
             self.frame.camera_dirty = true;

@@ -14,8 +14,8 @@ const REQUESTED: &str = "requested";
 const LEVELS: [&str; 3] = ["G0", "G1", "G2"];
 /// Class-A work needs the same curvature on the two sides.
 const FIRST_LEVEL: usize = 2;
-const PASS: [f32; 4] = [0.2, 0.75, 0.3, 1.0];
-const MISS: [f32; 4] = [0.95, 0.25, 0.2, 1.0];
+pub(super) const PASS: [f32; 4] = [0.2, 0.75, 0.3, 1.0];
+pub(super) const MISS: [f32; 4] = [0.95, 0.25, 0.2, 1.0];
 /// Sizes in pixels, thus the zoom does not change them. The line of the small circle fills it.
 const DOT: [[i32; 2]; 5] = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]];
 const TRIANGLE: [[i32; 2]; 4] = [[0, -6], [6, 5], [-6, 5], [0, -6]];
@@ -247,7 +247,7 @@ fn mark(at: [f64; 3], miss: impl Fn(usize) -> Option<String>) -> Mark {
 }
 
 /// A filled circle where the surfaces have the continuity, and a hollow triangle where not.
-fn station_shape(at: [i32; 2], passes: bool) -> Line {
+pub(super) fn station_shape(at: [i32; 2], passes: bool) -> Line {
     let place = |corner: &[i32; 2]| [at[0] + corner[0], at[1] + corner[1]];
     let (shape, color): (&[[i32; 2]], _) = if passes {
         (&DOT, PASS)
@@ -258,7 +258,11 @@ fn station_shape(at: [i32; 2], passes: bool) -> Line {
 }
 
 /// The value of a station that fails. A station near an earlier label shows only its triangle.
-fn station_label(at: [i32; 2], miss: Option<&str>, labels: &mut Vec<[i32; 2]>) -> Option<Line> {
+pub(super) fn station_label(
+    at: [i32; 2],
+    miss: Option<&str>,
+    labels: &mut Vec<[i32; 2]>,
+) -> Option<Line> {
     let has_space = labels.iter().all(|label| apart(*label, at) >= LABEL_SPACE);
     let text = miss.filter(|_| has_space)?;
     labels.push(at);

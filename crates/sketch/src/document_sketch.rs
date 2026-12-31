@@ -24,6 +24,7 @@ mod images;
 mod measured_geometry;
 mod open_notes;
 mod path_text;
+mod sharing;
 mod spatial;
 mod wire_index;
 pub use block_definitions::{SketchBlockDefinition, SketchBlockDefinitionRecipe};
@@ -119,6 +120,7 @@ pub struct DocumentSketches {
     block_definitions: Vec<SketchBlockDefinition>,
     spatial_sketches: Vec<crate::spatial_sketch::SpatialSketch>,
     hide_format_display: bool,
+    shared: BTreeSet<DocumentSketchId>,
     open_notes: open_notes::OpenNotes,
 }
 /// One authored placed sketch, without solver or normal caches.
@@ -184,11 +186,15 @@ pub struct DocumentSketchRecipe {
     pub block_definitions: Vec<SketchBlockDefinitionRecipe>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spatial_sketches: Vec<crate::spatial_sketch::SpatialSketchRecipe>,
+    /// Version 24 stores the sketches that stay at the top level of the browser.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub shared: Vec<DocumentSketchId>,
 }
 impl DocumentSketches {
     /// Compare exact authored contents for dirty/history decisions; example: `baseline.same_recipe(&candidate)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
-        self.spatial_sketches.len() == other.spatial_sketches.len()
+        self.shared == other.shared
+            && self.spatial_sketches.len() == other.spatial_sketches.len()
             && self
                 .spatial_sketches
                 .iter()
@@ -254,6 +260,7 @@ impl DocumentSketches {
     /// Remove a sketch without changing other identities; example: `document.remove(id)?`.
     pub fn remove(&mut self, id: DocumentSketchId) -> Result<PlacedSketch, SketchError> {
         let index = self.index(id)?;
+        self.shared.remove(&id);
         Ok(self.sketches.remove(index))
     }
     /// Rename without changing identity or geometry; example: `document.rename(id, "Mounting holes")?`.
@@ -297,6 +304,7 @@ impl DocumentSketches {
                 .iter()
                 .map(|sketch| sketch.recipe())
                 .collect(),
+            shared: self.shared.iter().copied().collect(),
         }
     }
     /// Restore a complete collection before replacing a document owner; example: `DocumentSketches::from_recipe(&recipe)?`.
@@ -308,6 +316,7 @@ impl DocumentSketches {
             restored.restore_placed_sketch(sketch, recipe.version)?;
         }
         restored.restore_spatial_sketches(&recipe.spatial_sketches)?;
+        restored.restore_shared(recipe)?;
         Ok(restored)
     }
     fn restore_placed_sketch(
@@ -405,9 +414,9 @@ fn geometry_ids(geometry: &Sketch2D) -> Vec<u64> {
         .collect()
 }
 fn validate_document_recipe_version(recipe: &DocumentSketchRecipe) -> Result<(), SketchError> {
-    if !matches!(recipe.version, 1..=23) {
+    if !matches!(recipe.version, 1..=sharing::SHARING_RECIPE_VERSION) {
         return Err(SketchError::Definition(format!(
-            "document sketch recipe version {}: expected 1 through 23",
+            "document sketch recipe version {}: expected 1 through 24",
             recipe.version
         )));
     }

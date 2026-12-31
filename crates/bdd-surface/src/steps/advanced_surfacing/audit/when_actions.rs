@@ -10,6 +10,7 @@ use super::super::{
     ops::fillet::add_live_surface_fillet,
     ops::trim_stages::when_untrim_with_stages_last,
     shared::ensure_part_doc,
+    surfaces_ext::align_both::modify_both,
 };
 use super::actions::{
     create_surface_blend_curve_deg5, delete_round_feature, edit_align_p2_to_g0,
@@ -84,7 +85,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
-    I drag the largest-gap label away from its station|\
     I duplicate the set|\
     I edit an input of the feature so that the surface is rebuilt|\
     I edit the alignment\
@@ -161,7 +161,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I open the Sweep Mode list|\
     I open the Sweep Pivot list|\
     I open the Transform Control list|\
-    I open the document|\
     I open the document and save it again|\
     I open the options of the rig\
     )$")]
@@ -364,8 +363,11 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if step.value == "I set its degree to 7" {
-        rebuild_blend_deg5_to_deg7_3spans(world);
+    match step.value.as_str() {
+        "I set its degree to 7" => rebuild_blend_deg5_to_deg7_3spans(world),
+        "I set Modify to Both with Intersection Fixed" => modify_both(world, "Fixed"),
+        "I set Modify to Both with Intersection Free" => modify_both(world, "Free"),
+        _ => {}
     }
 }
 

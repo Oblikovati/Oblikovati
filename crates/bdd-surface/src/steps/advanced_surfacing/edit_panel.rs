@@ -57,7 +57,7 @@ fn option_node(world: &BddWorld, option: &str) -> Result<A11yNode, String> {
 ///
 /// # Example
 /// `edit_panel::set_open_choice(world, "Continuity", "G0");`
-pub(super) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
+pub(crate) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
     world
         .click_widget(field)
         .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: open the list: {e}"));

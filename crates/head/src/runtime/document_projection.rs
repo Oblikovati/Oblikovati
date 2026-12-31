@@ -30,8 +30,7 @@ use oblikovati_api::{
 use oblikovati_foundation::{DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::declarative::view_models::drawing::GuiDrawingDocument;
 use oblikovati_gui::{
-    GuiBrowserFeature, GuiBrowserKind, GuiBrowserSketch, GuiCommandState, GuiModelBrowser,
-    GuiOccurrencePath,
+    GuiBrowserKind, GuiBrowserSketch, GuiCommandState, GuiModelBrowser, GuiOccurrencePath,
 };
 use oblikovati_workspace::{DocumentFiles, OpenDocument};
 use serde::de::DeserializeOwned;
@@ -205,14 +204,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
-        browser.sketches = self.read_sketch_rows(&browser.features, issues);
+        let consumers = self.sketch_consumers(&browser.features);
+        browser.sketches = self.read_sketch_rows(&consumers, issues);
         self.read_block_rows(browser);
         self.read_image_rows(browser);
         self.read_pattern_rows(browser);
         self.read_equation_rows(browser);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);
         let spatial = spatial.and_then(|r| r.sketches).unwrap_or_default();
-        let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches());
+        let spatial = browser_rows::spatial_sketches(spatial, &self.spatial_sketches(), &consumers);
         browser.sketches.extend(spatial);
         self.read_face_curve_rows(browser);
         // The rows have no use for the entity keys of `body.list`, and a mesh has very many (#4410).
@@ -238,7 +238,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The 2D sketches of a part or of an assembly.
     fn read_sketch_rows(
         &mut self,
-        features: &[GuiBrowserFeature],
+        consumers: &browser_rows::SketchConsumers,
         issues: &mut Vec<String>,
     ) -> Vec<GuiBrowserSketch> {
         let sketches: Option<ListSketchesResult> = self.query(METHOD_SKETCH_LIST, issues);
@@ -248,7 +248,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((id, info))
         };
         let sketches = sketches.into_iter().filter_map(identity).collect();
-        let mut rows = browser_rows::sketches(sketches, features);
+        let mut rows = browser_rows::sketches(sketches, consumers);
         self.mark_hidden_dimensions(&mut rows);
         rows
     }

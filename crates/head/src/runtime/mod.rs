@@ -186,6 +186,7 @@ mod updater_wire;
 pub(crate) mod view_look;
 mod view_mirror;
 mod view_projection;
+mod view_tools;
 pub(crate) mod view_upload;
 mod viewport_pick;
 mod window_state;
@@ -427,6 +428,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.popup_open = output.capture.popup;
         self.frame.browser_has_arrows = output.capture.arrows;
         self.frame.navigation.gui_has_pointer = output.capture.pointer;
+        self.frame.navigation.is_running = output.capture.navigation;
         self.follow_window_tiles(output);
         self.frame.navigation.document_area = output.document_area;
         self.frame

@@ -3,8 +3,11 @@
 
 use super::require_finite_point;
 use crate::vec3::dot as dot3;
-use martensite_tkbrep::brep_adaptor::BRepAdaptorSurface;
-use martensite_tkg3d::adaptor3d::Adaptor3dSurface;
+use martensite_tkbrep::{
+    brep_adaptor::BRepAdaptorSurface,
+    topods::{self, Shape},
+};
+use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::Orientation};
 use martensite_tkmath::gp::Point3;
 use oblikovati_api::wire::{
     FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM,
@@ -157,6 +160,20 @@ pub(super) fn oriented_unit_normal(du: [f64; 3], dv: [f64; 3], reversed: bool) -
     }
     let sign = if reversed { -1.0 } else { 1.0 };
     [sign * nx / len, sign * ny / len, sign * nz / len]
+}
+
+/// The unit normal of a face at its place that is nearest to `at`.
+pub(super) fn face_normal_near(face: &Shape, at: [f64; 3]) -> Result<[f64; 3], String> {
+    let (u, v) = super::face_curves::parameters_on_face(face, at)?;
+    let native = topods::face(face).map_err(|cause| cause.to_string())?;
+    let surface =
+        BRepAdaptorSurface::with_face(&native, true).map_err(|cause| cause.to_string())?;
+    let (_, du, dv) = eval_d1(&surface, u, v)?;
+    Ok(oriented_unit_normal(
+        du,
+        dv,
+        face.orientation() == Orientation::Reversed,
+    ))
 }
 
 pub(super) fn project_point_on_surface(

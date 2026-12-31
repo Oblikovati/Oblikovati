@@ -52,7 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn end_surface_tools(&mut self) {
         self.end_locator_tools();
-        self.frame.pick_tools.stop();
+        self.frame.end_pointer_tools();
         self.end_dynamic_section();
     }
 

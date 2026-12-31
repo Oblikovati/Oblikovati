@@ -26,7 +26,7 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 const ACCELERATED: &str = "Accelerated Surface";
-const ALIGN: &str = "Surface.Align";
+pub(super) const ALIGN: &str = "Surface.Align";
 const REFIT: &str = "Refit Surfaces";
 const SOURCE: &str = "AccelBase1";
 /// The curve on the flat source surface goes along X at this Y in cm.
@@ -149,7 +149,7 @@ fn when_set_continuity_g3(world: &mut BddWorld) {
 
 /// The first patch is flat, and the second one starts at its side and goes up.
 #[given("two patches sharing an edge with only position continuity")]
-fn given_two_patches_g0_only(world: &mut BddWorld) {
+pub(super) fn given_two_patches_g0_only(world: &mut BddWorld) {
     add_flat_patch(world, "PatchG0A", [0.0, 10.0], [0.0, 10.0]);
     // Four CVs across the edge let the first two rows move while the far side stays.
     let row = |y: f64| [10.0, 13.0, 16.0, 20.0].map(|x| [x, y, (x - 10.0) * 0.5]);
@@ -157,11 +157,16 @@ fn given_two_patches_g0_only(world: &mut BddWorld) {
     add_named_feature(world, "networkSurface", args, "PatchG0B");
 }
 
+/// Pick the flat patch, which is the fixed surface, and then the other one.
+pub(super) fn pick_two_patches(world: &mut BddWorld) {
+    pick_at(world, "Fixed and Moved Surface", [5.0, 5.0, 0.0]);
+    pick_at(world, "Fixed and Moved Surface", [15.0, 5.0, 2.5]);
+}
+
 #[when("I align the second patch to the first at tangent continuity with the legacy tool")]
 fn when_align_legacy_g1(world: &mut BddWorld) {
     begin(world, ALIGN);
-    pick_at(world, "Fixed and Moved Surface", [5.0, 5.0, 0.0]);
-    pick_at(world, "Fixed and Moved Surface", [15.0, 5.0, 2.5]);
+    pick_two_patches(world);
     set_open_choice(world, "Continuity", "G1");
     accept(world);
 }
@@ -187,8 +192,7 @@ fn given_deg3_locked_rows(world: &mut BddWorld) {
 
 #[when("I align with Continuity Curvature")]
 fn when_align_curvature_locked(world: &mut BddWorld) {
-    pick_at(world, "Fixed and Moved Surface", [5.0, 5.0, 0.0]);
-    pick_at(world, "Fixed and Moved Surface", [15.0, 5.0, 2.5]);
+    pick_two_patches(world);
     set_open_choice(world, "Continuity", "G2");
     click_ui_widget(world, "OK");
 }

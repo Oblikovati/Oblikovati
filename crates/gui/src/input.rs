@@ -45,6 +45,8 @@ pub struct GuiInputCapture {
     pub popup: bool,
     /// A chosen row of the browser follows the arrow keys, thus they do not turn the view.
     pub arrows: bool,
+    /// A navigation command such as Pan has the pointer over the view, thus a drag selects nothing.
+    pub navigation: bool,
 }
 /// How long Dear ImGui waits for the second press of a double-click, in seconds of the frames.
 /// The window knows the real time between two presses, but the library adds the time of the slow
@@ -118,6 +120,7 @@ pub(crate) fn input_capture(io: &Io) -> GuiInputCapture {
         text: io.want_text_input,
         popup: false,
         arrows: false,
+        navigation: false,
     }
 }
 #[cfg(test)]

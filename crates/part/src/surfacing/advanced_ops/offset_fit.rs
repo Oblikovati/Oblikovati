@@ -30,7 +30,7 @@ pub(super) fn fit_over(
         }
         let is_far = |(_, far): &(_, Vec<bool>)| far.contains(&true);
         for (axis, far) in axes.iter_mut().zip(far).filter(is_far) {
-            *axis = axis.refined(&far)?;
+            *axis = axis.refined(&far, SURFACE_FIT_TOL_CM)?;
         }
     }
 }

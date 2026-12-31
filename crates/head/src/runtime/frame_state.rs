@@ -209,6 +209,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
+    pub(super) view_tools: super::view_tools::ViewTools,
     pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) point_clouds: super::point_clouds::DrawnPointClouds,
@@ -282,6 +283,12 @@ impl RuntimeFrameState {
         self.spatial_marks.end_choice();
         self.sketch3d_selector_explicit = false;
         self.datum_field_chosen = false;
+    }
+
+    /// End the tools that take the pointer in the view.
+    pub(super) fn end_pointer_tools(&mut self) {
+        self.pick_tools.stop();
+        self.view_tools.stop();
     }
 
     pub(super) fn from_env() -> Self {

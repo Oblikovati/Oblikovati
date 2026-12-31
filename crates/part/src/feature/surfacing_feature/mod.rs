@@ -2,6 +2,7 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
+mod aligned_pair;
 pub mod analytic_promote;
 mod analytic_promote_sketch;
 mod attach;
@@ -84,6 +85,7 @@ pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
 };
+pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
@@ -97,7 +99,7 @@ pub(crate) use replacement_chain::current_body;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::CageTuple;
-pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
+pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::sketch2d_curves;
@@ -348,6 +350,14 @@ pub enum SurfacingOperation {
     /// A surface that continues in its image at a symmetry plane.
     SymmetryPlaneAlign {
         base_surface: NurbsSurfacePatch,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// A free curve that continues in its image at a symmetry plane.
+    SymmetryAlignCurve {
+        base_curve: NurbsCurve3D,
+        /// The end to align. Without a value it is the end that is nearest to the plane.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<crate::surfacing::blend_curve::CurveEnd>,
         align: crate::surfacing::align_rebuild::SymmetryAlign,
     },
     /// The same surface with other directions of U and V.

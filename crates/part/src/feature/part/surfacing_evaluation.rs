@@ -294,6 +294,7 @@ pub(super) fn is_one_form(definition: &PartFeatureDefinition) -> bool {
         SurfacingOperation::SubdSurface { .. }
             | SurfacingOperation::MeshSurface { .. }
             | SurfacingOperation::Curve3D { .. }
+            | SurfacingOperation::SymmetryAlignCurve { .. }
             | SurfacingOperation::ProjectedCurves { .. }
     )
 }

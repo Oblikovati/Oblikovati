@@ -214,6 +214,7 @@ fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {
         | Op::SymmetryPlaneAlign { base_surface, .. }
         | Op::DeformSurface { base_surface, .. }
         | Op::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
+        Op::SymmetryAlignCurve { base_curve, .. } => base_curve.control_points.len(),
         Op::Flange { spec } => patch_cv_count(&spec.base_surface),
         Op::TrimSurface {
             base_surface, tool, ..

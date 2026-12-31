@@ -96,6 +96,21 @@ pub(crate) fn spaces_in_line(world: &mut BddWorld, ends: [Point3; 2]) -> usize {
         .count()
 }
 
+/// Number of the needles of a comb that cross the line between two places at the same height of the
+/// view.
+///
+/// # Example
+/// `let needles = needles_between(world, [[0.2, 0.15, 0.0], [8.0, 0.15, 0.0]]);`
+pub(crate) fn needles_between(world: &mut BddWorld, ends: [Point3; 2]) -> usize {
+    let [from, to] = ends.map(|end| pixel_of(world, end));
+    let width = to[0] - from[0];
+    let columns = usize::from(width.unsigned_abs());
+    let colors = pictures_at(world, &[[from[0], from[1], width, 1]], columns).remove(0);
+    let is_needle: Vec<_> = colors.iter().take(columns).map(is_locator_color).collect();
+    let starts = is_needle.windows(2).filter(|pair| !pair[0] && pair[1]);
+    starts.count()
+}
+
 const LINE_PROBES: usize = 60;
 
 fn is_locator_color([red, green, blue]: &[u8; 3]) -> bool {

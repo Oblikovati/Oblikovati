@@ -39,6 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_projection_target(event)
             || self.try_route_pointer_event(event)
             || self.try_route_spatial_click(event)
+            || self.begin_free_box(event)
     }
 
     fn follow_focus(&mut self, event: &ViewportEvent) {
@@ -53,17 +54,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.try_route_relation_click(event)
             || self.try_route_spatial_edit_click(event)
             || self.try_route_sketch3d_pointer_event(event)
-    }
-
-    pub(super) fn handle_close_requested(&mut self) {
-        if self.has_unsaved_documents() {
-            let msg = "Save changes to open documents before closing";
-            self.status_message = msg.to_owned();
-            self.workspace.set_status_text(msg);
-            self.shell.request_application_close();
-            return;
-        }
-        self.frame.exit_requested = true;
     }
 
     pub(super) fn try_route_pointer_event(&mut self, event: &ViewportEvent) -> bool {

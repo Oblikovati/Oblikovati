@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The locators of a part document: add, change, and delete (#4405).
 
-use super::{Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool, tool_of_command};
+use super::{
+    Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool,
+    continuity::{CONTINUITY, PERSISTENCE, keep_limits},
+    tool_of_command,
+};
 use crate::document::PartDocument;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
@@ -35,6 +39,24 @@ impl PartDocument {
         Ok(id)
     }
 
+    /// Whether the user wants a locator of the tool `command` in the document. The other ones go when
+    /// the tool ends.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let off = ("Locator Persistence".to_owned(), PanelValue::Toggle(false));
+    /// assert!(doc.keeps_locator("Inspect.SurfaceContinuity", &[]));
+    /// assert!(!doc.keeps_locator("Inspect.SurfaceContinuity", &[off]));
+    /// ```
+    pub fn keeps_locator(&self, command: &str, options: &[(String, PanelValue)]) -> bool {
+        let options = LocatorOptions::shown(options, self.parameters().units());
+        tool_of_command(command).is_some_and(|tool| tool.kind.shows(&options, PERSISTENCE))
+    }
+
     /// Whether the item `index` of the tool `command` can be the work feature `item` of a row in the
     /// browser.
     ///
@@ -60,19 +82,33 @@ impl PartDocument {
         options: &[(String, PanelValue)],
         view: [f64; 3],
     ) -> Result<Locator, DomainError> {
-        let (tool, anchors) = read_request(command, anchors)?;
+        let options = self.kept_options(command, options, view)?;
+        let (tool, anchors) = read_request((command, &options), anchors)?;
         Ok(Locator {
             id: self.next_locator_id(),
             name: self.free_locator_name(tool.name),
             kind: tool.kind,
             anchors,
-            options: LocatorOptions::chosen(options, view)?,
+            options,
             hidden: false,
             label_offsets: Default::default(),
         })
     }
 
-    fn next_locator_id(&self) -> u64 {
+    fn kept_options(
+        &self,
+        command: &str,
+        options: &[(String, PanelValue)],
+        view: [f64; 3],
+    ) -> Result<LocatorOptions, DomainError> {
+        let mut options = LocatorOptions::chosen(options, view, self.parameters().units())?;
+        if command == CONTINUITY {
+            keep_limits(&mut options);
+        }
+        Ok(options)
+    }
+
+    pub(super) fn next_locator_id(&self) -> u64 {
         let ids = self.extras.locators.iter().map(|locator| locator.id);
         ids.max().unwrap_or(0) + 1
     }
@@ -182,14 +218,15 @@ impl PartDocument {
 }
 
 fn read_request(
-    command: &str,
+    (command, options): (&str, &LocatorOptions),
     anchors: &[String],
 ) -> Result<(&'static LocatorTool, Vec<LocatorAnchor>), DomainError> {
     let tool = tool_of_command(command)
         .ok_or_else(|| refused(format!("command {command:?}"), "a tool that measures"))?;
-    if anchors.len() != tool.slots.len() {
+    let wanted = tool.wanted_slots(options).len();
+    if anchors.len() != wanted {
         let subject = format!("{command} with {} selected items", anchors.len());
-        return Err(refused(subject, &tool.slots.len().to_string()));
+        return Err(refused(subject, &wanted.to_string()));
     }
     let anchors = anchors.iter().map(|anchor| anchor.parse());
     Ok((tool, anchors.collect::<Result<_, _>>()?))

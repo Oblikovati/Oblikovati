@@ -19,6 +19,8 @@ pub enum GuiDimensionLabelRole {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiDimensionLabel {
     pub pixel: [i32; 2],
+    /// The user chose the place of the text, thus it does not go away from a different label.
+    pub placed: bool,
     /// The projected dimension line, when this measurement has a linear line.
     pub line: Option<[[i32; 2]; 2]>,
     /// The points between the ends of a curved dimension line; empty for a straight one.
@@ -39,7 +41,7 @@ impl GuiDimensionLabel {
     /// ```
     /// use oblikovati_gui::{GuiDimensionLabel, GuiDimensionLabelRole};
     /// let label = GuiDimensionLabel {
-    ///     pixel: [5, 9], line: Some([[0, 0], [10, 0]]), bend: vec![[5, 8]], witnesses: None,
+    ///     pixel: [5, 9], placed: false, line: Some([[0, 0], [10, 0]]), bend: vec![[5, 8]], witnesses: None,
     ///     unit: None, text: "90".into(), basic_box: false, edit: None,
     ///     role: GuiDimensionLabelRole::Driving,
     /// };

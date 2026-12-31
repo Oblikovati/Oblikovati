@@ -159,6 +159,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::SketchDimensionsShown { sketch, shown } => {
                 self.show_sketch_dimensions(*sketch, *shown)
             }
+            GuiBrowserChoice::ShareSketch { sketch, shared } => {
+                let request = self.sketch_property_request(*sketch, "shared", *shared)?;
+                self.run_request(&request)
+            }
             GuiBrowserChoice::ShowFeatureDimensions(feature) => {
                 self.show_feature_dimensions(*feature)
             }

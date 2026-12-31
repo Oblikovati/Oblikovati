@@ -88,6 +88,9 @@ impl PlacedSketch {
 
 impl DocumentSketches {
     pub(super) fn placement_recipe_version(&self) -> u32 {
+        if !self.shared.is_empty() {
+            return sharing::SHARING_RECIPE_VERSION;
+        }
         self.sketches
             .iter()
             .filter_map(|s| s.drafting.version())
