@@ -11,6 +11,7 @@ mod achieved_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
+mod blend_points;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
 mod curve_input;
