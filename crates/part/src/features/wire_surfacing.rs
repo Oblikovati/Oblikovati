@@ -20,7 +20,7 @@ use crate::{
         wire_surfacing_cv::parse_cv_sculpt_args,
         wire_surfacing_refs::finalize_with_refs,
     },
-    kernel::body_queries::hex_key,
+    kernel::body_queries::{hex_key, hex_keys},
 };
 use oblikovati_api::wire::{
     FeatureDetail, FeatureInfo, FeatureOutputs, METHOD_SYMMETRY_GET, METHOD_SYMMETRY_REALIZE,
@@ -421,6 +421,5 @@ pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) ->
 }
 
 fn encode_key_list(res: Result<Vec<Vec<u8>>, String>) -> Option<Vec<String>> {
-    res.ok()
-        .map(|list| list.into_iter().map(|k| hex_key(&k)).collect())
+    res.ok().map(|list| hex_keys(&list))
 }
