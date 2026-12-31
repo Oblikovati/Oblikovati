@@ -203,6 +203,7 @@ fn keyboard_router_proves_all_five_precedence_levels() {
         ribbon_keytips_active: true,
         active_tool: Some("Sketch.Line".into()),
         active_environment: SKETCH_ENVIRONMENT,
+        dialog: None,
     };
     assert_eq!(
         router.route(&press(PhysicalKey::Alpha5, Some('5'), plain), &modal_ctx),
@@ -399,6 +400,36 @@ fn macos_command_super_modifier_routes_primary_shortcut_chords() {
             ..
         } if command_id == "Edit.Redo"
     ));
+}
+
+/// The keys of a dialog operate also in its text fields, and only while it is open (stretch-32).
+#[test]
+fn an_open_dialog_has_its_own_chords() {
+    let router = KeyboardRouter::with_canonical_defaults();
+    let alt = KeyModifiers {
+        alt: true,
+        ..KeyModifiers::default()
+    };
+    let in_field = RouterContext {
+        modal_text_focus: true,
+        dialog: Some("Application Options".into()),
+        ..RouterContext::default()
+    };
+    let apply = press(PhysicalKey::A, Some('a'), alt);
+    assert!(matches!(
+        router.route(&apply, &in_field),
+        RouteDecision::InvokeOperation { ref command_id, .. }
+            if command_id == "Tools.ApplyApplicationOptions"
+    ));
+    let letter = press(PhysicalKey::A, Some('a'), KeyModifiers::default());
+    assert_eq!(
+        router.route(&letter, &in_field),
+        RouteDecision::ModalTextWidget
+    );
+    let without = RouterContext::default();
+    assert_eq!(router.route(&apply, &without), RouteDecision::Unhandled);
+    let listed = router.search_operations("ApplyApplicationOptions");
+    assert!(listed.is_empty(), "no work without the dialog: {listed:?}");
 }
 
 /// An open menu had no Escape: the key cancelled a command and the menu stayed (#4308).

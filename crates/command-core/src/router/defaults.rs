@@ -12,6 +12,7 @@ const PLAIN: Held = [false, false, false];
 const CTRL: Held = [true, false, false];
 const SHIFT: Held = [false, false, true];
 const CTRL_SHIFT: Held = [true, false, true];
+const ALT: Held = [false, true, false];
 
 const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, ShortcutChord)] = &[
     (
@@ -166,6 +167,14 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, ShortcutChord)] = &[
     ),
 ];
 
+/// The operation, its name, the title of its dialog, and its chord.
+const DEFAULT_DIALOG_OPS: &[(&str, &str, &str, ShortcutChord)] = &[(
+    "Tools.ApplyApplicationOptions",
+    "Apply Application Options",
+    "Application Options",
+    ShortcutChord::constant(PhysicalKey::A, ALT),
+)];
+
 pub(super) fn canonical_default_operations() -> Vec<BindableOperation> {
     let mut ops: Vec<BindableOperation> = DEFAULT_GLOBAL_OPS
         .iter()
@@ -181,7 +190,15 @@ pub(super) fn canonical_default_operations() -> Vec<BindableOperation> {
                 bind(id, id, name, scope, TriggerMode::PressOnce, chord)
             }),
     );
+    ops.extend(dialog_operations());
     ops
+}
+
+fn dialog_operations() -> impl Iterator<Item = BindableOperation> {
+    DEFAULT_DIALOG_OPS.iter().map(|&(id, name, dialog, chord)| {
+        let scope = BindingScope::Dialog(dialog.into());
+        bind(id, id, name, scope, TriggerMode::PressOnce, chord)
+    })
 }
 
 fn bind(

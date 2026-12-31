@@ -27,7 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if matches!(event, ViewportEvent::CloseRequested) {
-            self.handle_close_requested();
+            self.close_front_window();
             return true;
         }
         self.follow_focus(event);

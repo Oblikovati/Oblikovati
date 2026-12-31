@@ -313,13 +313,14 @@ fn right_click_helix_and_dismiss_menu(world: &mut BddWorld) {
 
 #[then("the helical curve loses its selection highlight but remains in place")]
 fn helix_loses_selection_remains_in_place(world: &mut BddWorld) {
-    verify_frame(world, "helix-unselected-after-f8-f9");
+    look::helix_has_selection_color(world, false);
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
 }
 
 #[then("the dotted helix axis and diameter annotation remain visible")]
 fn axis_and_diameter_remain_visible(world: &mut BddWorld) {
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
+    look::axis_is_shown(world);
 }
 
 #[given(

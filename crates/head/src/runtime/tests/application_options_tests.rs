@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The options of the person: the window follows them, and the next start has them (#4394).
 
-use super::call_wire;
+use super::{call_wire, ribbon_area_tests::click_on};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     types::{STARTUP_EMPTY_WORKSPACE, STARTUP_NEW_PART},
     wire::*,
 };
 use oblikovati_command_core::PanelValue;
-use oblikovati_gui::ShellPanelKind;
+use oblikovati_gui::{GuiAccessibleRole, ShellPanelKind};
+use oblikovati_viewport::{ViewportEvent, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 use std::path::Path;
@@ -100,6 +101,39 @@ fn the_options_panel_shows_the_values_in_effect_and_keeps_the_other_ones() {
     assert_eq!(group(&mut rt, "display")["colorScheme"], json!("Light"));
     let startup = group(&mut rt, "general")["startupAction"].clone();
     assert_eq!(startup, json!(STARTUP_EMPTY_WORKSPACE.0));
+}
+
+fn options_are_open(rt: &Runtime) -> bool {
+    let mut widgets = rt.frame.accessible_widgets.iter();
+    widgets.any(|it| it.label == "Application Options" && it.role == GuiAccessibleRole::Dialog)
+}
+
+/// Stretch-32: Alt+A is Apply only while the options are open, and Alt+F4 closes only them.
+#[test]
+fn the_open_options_take_the_apply_key_and_the_close_request() {
+    let _gui = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    let alt = ViewportModifiers {
+        alt: true,
+        ..Default::default()
+    };
+    let key = ViewportPhysicalKey::A;
+    frame(&mut rt);
+    assert!(!rt.route_physical_key(key, alt, true), "no options");
+    click_on(&mut rt, "File");
+    click_on(&mut rt, "Options...");
+    for _ in 0..3 {
+        frame(&mut rt);
+    }
+    assert!(options_are_open(&rt));
+    assert!(rt.route_physical_key(key, alt, true));
+    rt.push_viewport_event(ViewportEvent::CloseRequested);
+    frame(&mut rt);
+    frame(&mut rt);
+    assert!(!options_are_open(&rt) && !rt.exit_requested());
+    rt.push_viewport_event(ViewportEvent::CloseRequested);
+    frame(&mut rt);
+    assert!(rt.exit_requested());
 }
 
 #[test]

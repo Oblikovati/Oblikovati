@@ -117,7 +117,7 @@ fn split_seam_angle(rest: &str) -> Result<(&str, f64), Error> {
     Ok((hex_part.trim(), angle))
 }
 
-fn decode_hex_key(hex: &str) -> Result<Vec<u8>, Error> {
+pub(super) fn decode_hex_key(hex: &str) -> Result<Vec<u8>, Error> {
     if hex.is_empty() || !hex.len().is_multiple_of(2) {
         return Err(Error(
             sketch_err(format!("hex face key {hex:?}: expected non-empty even hex")).to_string(),

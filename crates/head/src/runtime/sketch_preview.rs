@@ -77,7 +77,7 @@ impl SketchPreviewState {
         &self.sizes
     }
 
-    fn show(&mut self, strokes: Option<Arc<dyn SketchOverlaySampler>>) {
+    pub(super) fn show(&mut self, strokes: Option<Arc<dyn SketchOverlaySampler>>) {
         self.dirty |= strokes.is_some() || self.strokes.is_some();
         self.strokes = strokes;
         self.revision += 1;
