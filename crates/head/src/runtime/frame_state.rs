@@ -206,6 +206,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) blend_drags: super::blend_drags::BlendDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
+    pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
@@ -287,6 +288,7 @@ impl RuntimeFrameState {
     pub(super) fn end_pointer_tools(&mut self) {
         self.pick_tools.stop();
         self.view_tools.stop();
+        self.direct_body_pick.stop();
     }
 
     pub(super) fn from_env() -> Self {

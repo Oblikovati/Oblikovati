@@ -238,7 +238,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Give a click to the running tool that evaluates the model.
     pub(super) fn try_route_evaluation_click(&mut self, position: [i32; 2]) -> bool {
-        self.try_route_locator_click(position) || self.try_route_section_click(position)
+        self.try_route_locator_click(position)
+            || self.try_route_section_click(position)
+            || self.try_route_direct_body_click(position)
     }
 
     pub(super) fn try_route_section_click(&mut self, position: [i32; 2]) -> bool {
