@@ -17,9 +17,9 @@ use super::{
     spec::InitialPanelValues,
     surfacing_slices::{
         achieved, align_panel, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels,
-        detach, fill_panel, fillet_panel, freeform_edits, freeform_face, freeform_mirror,
-        freeform_thicken, planarize, project_curve, shape_panels, skin, symmetric_fillet,
-        symmetry_align,
+        curve_surface, detach, fill_panel, fillet_panel, freeform_edits, freeform_face,
+        freeform_mirror, freeform_thicken, planarize, project_curve, shape_panels, skin,
+        symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -126,6 +126,13 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         symmetry_align::COMMAND => symmetry_align::is_shown(field, shown.0),
         "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
         align_panel::COMMAND => align_panel::align_shows(field, shown.0),
+        _ => curve_tool_shows(command, field, shown),
+    }
+}
+
+fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
         _ => true,
     }
 }

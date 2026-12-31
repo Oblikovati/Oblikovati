@@ -178,15 +178,25 @@ fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
         Op::Network {
             u_curves, v_curves, ..
         } => sum_curve_cvs(u_curves) + sum_curve_cvs(v_curves),
-        Op::Rail {
-            profile,
-            rail_1,
-            rail_2,
-            ..
-        } => curve_cv(profile) + curve_cv(rail_1) + rail_2.as_ref().map_or(0, curve_cv),
+        Op::Rail { .. } => rail_cv_count(operation)?,
         Op::Square { c0, c1, d0, d1, .. } => [c0, c1, d0, d1].into_iter().map(curve_cv).sum(),
         _ => return single_curve(operation).map(curve_cv),
     })
+}
+
+fn rail_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    let SurfacingOperation::Rail {
+        profile,
+        more_profiles,
+        rail_1,
+        rail_2,
+        ..
+    } = operation
+    else {
+        return None;
+    };
+    let rails = curve_cv(rail_1) + rail_2.as_ref().map_or(0, curve_cv);
+    Some(curve_cv(profile) + sum_curve_cvs(more_profiles) + rails)
 }
 
 fn single_curve(operation: &SurfacingOperation) -> Option<&crate::surfacing::NurbsCurve3D> {

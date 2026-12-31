@@ -1,367 +1,219 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Monorail (parallel-transport frame) and Birail (proportional / non-proportional chord scaling)
-//! swept NURBS surface generation with multi-generation curve support (#4251).
+//! A surface from one or more generation curves that move along one rail or between two rails.
+//!
+//! Each generation curve stays at the place where it meets the rails, and the surface is measured
+//! between the generation curves (#4251, #4405).
 
 use super::{
-    NurbsSurfacePatch, PrimarySurfaceError, make_curves_compatible,
-    rail_frames::{
-        BirailFrame, FrameStation, birail_frames, blend_local_profiles, merge_param_grids,
-        parallel_transport_frames,
-    },
-    skin::skin_surface,
-    vec_add, vec_dot, vec_norm, vec_scale, vec_sub,
+    NurbsSurfacePatch, PrimarySurfaceError,
+    basis::compress_knots,
+    make_curves_compatible,
+    rail_contacts::{RailPair, prepared_generations},
+    rail_frames::{RailFrame, RailMotion},
 };
-use crate::surfacing::{ContinuityOrder, curves::NurbsCurve3D};
+use crate::surfacing::{
+    MAX_DEGREE,
+    align_rebuild::elevate_curve_degree,
+    curves::NurbsCurve3D,
+    fit_axis::{FitAxis, SURFACE_FIT_TOL_CM, transposed},
+    section_along_rail::{SectionPoles, section_along_rail, weighted_place},
+};
 use serde::{Deserialize, Serialize};
 
-/// Scaling mode for Birail sweeps between two rails (Alias Rail Transform Control, #4251).
+/// How a generation curve changes when the distance between two rails changes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum RailTransformControl {
-    /// Uniform 3D scaling of the generation profile proportional to rail-to-rail chord length.
+    /// All directions get the scale of the distance between the rails.
     #[default]
     Proportional,
-    /// Scale only along the rail-to-rail chord axis without distorting orthogonal height.
+    /// Only the direction from rail to rail gets the scale, thus the height stays.
     NonProportional,
 }
 
-/// Full option set for `rail_surface_multi` (Alias Rail parity, #4251).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// The options of [`rail_surface_multi`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RailOptions {
     pub transform_control: RailTransformControl,
-    pub max_new_spans: usize,
-    pub start_continuity: ContinuityOrder,
-    pub end_continuity: ContinuityOrder,
+    /// The smallest degree across the rails; a continuity on a rail needs its own rows there.
+    pub fewest_degree: usize,
+    /// The smallest number of spans along the rails; a crown needs rows that it can move.
+    pub fewest_spans: usize,
 }
 
-impl Default for RailOptions {
-    fn default() -> Self {
-        Self {
-            transform_control: RailTransformControl::Proportional,
-            max_new_spans: 10,
-            start_continuity: ContinuityOrder::G0Position,
-            end_continuity: ContinuityOrder::G0Position,
-        }
-    }
-}
-
-/// Sweep a generation `profile` curve along 1 rail (`rail2 == None`, parallel-transport frame)
-/// or 2 rails (`rail2 == Some(r2)`, proportional chord scaling between rails), returning a
-/// smooth skinned NURBS surface patch.
+/// Move `profile` along one rail, or between two rails.
 ///
 /// Example:
 /// ```ignore
 /// let mono = rail_surface(&profile, &rail1, None)?;
 /// let bi = rail_surface(&profile, &rail1, Some(&rail2))?;
-/// ```ignore
+/// ```
 pub fn rail_surface(
     profile: &NurbsCurve3D,
     rail1: &NurbsCurve3D,
     rail2: Option<&NurbsCurve3D>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    rail_surface_multi(
-        std::slice::from_ref(profile),
-        rail1,
-        rail2,
-        &RailOptions::default(),
-    )
+    let only = std::slice::from_ref(profile);
+    rail_surface_multi(only, rail1, rail2, &RailOptions::default())
 }
 
-/// Sweep 1, 2, or more generation curves along 1 rail (`rail_2 == None`) or 2 rails
-/// (`rail_2 == Some(r2)`) with `Proportional` or `NonProportional` transform control and
-/// span-limit control (`RailOptions`).
+/// The surface through all `generations`, with U along them and V along the rails. One generation
+/// curve moves along the complete rails; more of them limit the surface to the part between the
+/// first and the last one.
 ///
 /// Example:
 /// ```ignore
-/// let opts = RailOptions { transform_control: RailTransformControl::NonProportional, ..Default::default() };
-/// let patch = rail_surface_multi(&[gen0, gen1], &rail1, Some(&rail2), &opts)?;
-/// ```ignore
+/// let patch = rail_surface_multi(&[gen0, gen1], &rail1, Some(&rail2), &RailOptions::default())?;
+/// ```
 pub fn rail_surface_multi(
     generations: &[NurbsCurve3D],
     rail_1: &NurbsCurve3D,
     rail_2: Option<&NurbsCurve3D>,
     options: &RailOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    validate_rail_inputs(generations, options)?;
-    let compat = make_curves_compatible(generations)?;
-    let r1 = rail_1.normalized_domain();
-    validate_generations_on_rail(&compat, &r1)?;
-    match rail_2 {
-        None => monorail_sweep_multi(&compat, &r1, options),
-        Some(r2) => birail_sweep_multi(&compat, &r1, &r2.normalized_domain(), options),
+    let (rails, generations, contacts) =
+        prepared_generations(generations, RailPair::new(rail_1, rail_2)).map_err(invalid)?;
+    let generations = with_degree(generations, options.fewest_degree).map_err(invalid)?;
+    let generations = make_curves_compatible(&generations)?;
+    let motion = RailMotion::new(&rails, &contacts, options.transform_control)?;
+    let sections = MovedSections::new(&generations, motion).map_err(invalid)?;
+    sections.surface(&rails.first, options).map_err(invalid)
+}
+
+fn invalid(cause: String) -> PrimarySurfaceError {
+    PrimarySurfaceError::InvalidInput(cause)
+}
+
+fn with_degree(curves: Vec<NurbsCurve3D>, fewest: usize) -> Result<Vec<NurbsCurve3D>, String> {
+    let fewest = fewest.min(MAX_DEGREE);
+    let raised = curves.into_iter().map(|curve| match curve.degree < fewest {
+        true => elevate_curve_degree(&curve, fewest),
+        false => Ok(curve),
+    });
+    raised.collect()
+}
+
+/// The generation curves in the frames of the rails, and what is between them.
+struct MovedSections {
+    motion: RailMotion,
+    section: FitAxis,
+    /// The axis through the contacts, from 0 to 1; `None` for one generation curve.
+    between: Option<FitAxis>,
+    /// For each pole of the section: its places in the frames, with its weight.
+    poles: Vec<Vec<[f64; 4]>>,
+}
+
+impl MovedSections {
+    fn new(generations: &[NurbsCurve3D], motion: RailMotion) -> Result<Self, String> {
+        let shape = &generations[0];
+        let section = FitAxis::new(shape.degree, &shape.knots);
+        let local =
+            |(curve, at): (&NurbsCurve3D, &f64)| motion.frame(*at).map(|it| it.inside(curve));
+        let rows = generations.iter().zip(motion.contacts());
+        let rows = rows.map(local).collect::<Result<Vec<_>, _>>()?;
+        let columns = transposed(&rows);
+        let between = (rows.len() > 1).then(|| FitAxis::through(motion.shares()));
+        let poles = match &between {
+            Some(axis) => axis.solve_rows(columns)?,
+            None => columns,
+        };
+        Ok(Self {
+            motion,
+            section,
+            between,
+            poles,
+        })
+    }
+
+    /// The poles of the section at `t` of the first rail.
+    fn at(&self, t: f64) -> Result<SectionPoles, String> {
+        let frame = self.motion.frame(t)?;
+        let share = self.motion.share(t);
+        let place = |row: &Vec<[f64; 4]>| match &self.between {
+            Some(axis) => weighted_place(axis, row, share),
+            None => row[0],
+        };
+        let poles = self.poles.iter().map(place);
+        Ok(poles.map(|pole| frame.outside(pole)).collect())
+    }
+
+    fn surface(
+        &self,
+        rail: &NurbsCurve3D,
+        options: &RailOptions,
+    ) -> Result<NurbsSurfacePatch, String> {
+        let along = match options.fewest_spans {
+            0 => part_of_rail(rail, self.motion.range(), self.motion.follows_tangent()),
+            spans => uniform_part(self.motion.range(), spans),
+        };
+        let at = |t: f64| self.at(t);
+        let made = section_along_rail(along, &self.section, SURFACE_FIT_TOL_CM, &at)?.patch;
+        section_along_u(made)?.normalized_domain()
     }
 }
 
-fn validate_rail_inputs(
-    generations: &[NurbsCurve3D],
-    options: &RailOptions,
-) -> Result<(), PrimarySurfaceError> {
-    if generations.is_empty() {
-        let msg = "rail_surface_multi requires at least 1 generation curve";
-        return Err(PrimarySurfaceError::InvalidInput(msg.into()));
+/// The degree and the knots of the rail between two of its places. The tangent of a rail is one
+/// time less smooth at a knot than the rail, thus a frame that follows it needs one more knot there.
+fn part_of_rail(rail: &NurbsCurve3D, [start, end]: [f64; 2], follows_tangent: bool) -> FitAxis {
+    let is_inside = |knot: &&f64| {
+        let near = crate::tolerances::CURVE_PARAM_KNOT_TOL;
+        **knot > start + near && **knot < end - near
+    };
+    let mut knots = vec![start; rail.degree + 1];
+    let inner: Vec<f64> = rail
+        .knots
+        .iter()
+        .copied()
+        .filter(|knot| is_inside(&knot))
+        .collect();
+    let (places, counts) = compress_knots(&inner);
+    for (place, count) in places.into_iter().zip(counts) {
+        let count = (count + usize::from(follows_tangent)).min(rail.degree);
+        knots.extend(vec![place; count]);
     }
-    if options.max_new_spans == 0 {
-        let msg = "rail max_new_spans must be >= 1";
-        return Err(PrimarySurfaceError::InvalidInput(msg.into()));
-    }
-    Ok(())
+    knots.extend(vec![end; rail.degree + 1]);
+    FitAxis::new(rail.degree, &knots)
 }
 
-/// Closest parameter `v in [0, 1]` and Euclidean distance from `pt` to `rail`.
-fn closest_param_on_rail(rail: &NurbsCurve3D, pt: [f64; 3]) -> (f64, f64) {
-    let samples = 64usize;
-    let (mut best_v, mut best_d) = (0.0, f64::INFINITY);
-    for i in 0..=samples {
-        let v = (i as f64) / (samples as f64);
-        let d = vec_norm(vec_sub(rail.eval(v), pt));
-        if d < best_d {
-            (best_d, best_v) = (d, v);
-        }
-    }
-    refine_closest_on_rail(rail, pt, (best_v, best_d), 1.0 / (samples as f64))
+fn uniform_part([start, end]: [f64; 2], spans: usize) -> FitAxis {
+    let unit = FitAxis::uniform(3, spans);
+    let knots = unit.knots.iter().map(|at| start + at * (end - start));
+    FitAxis::new(unit.degree, &knots.collect::<Vec<_>>())
 }
 
-fn refine_closest_on_rail(
-    rail: &NurbsCurve3D,
-    pt: [f64; 3],
-    (mut best_v, mut best_d): (f64, f64),
-    step: f64,
-) -> (f64, f64) {
-    let (mut lo, mut hi) = ((best_v - step).max(0.0), (best_v + step).min(1.0));
-    for _ in 0..16 {
-        let (mv, md) = ternary_rail_step(rail, pt, &mut lo, &mut hi);
-        if md < best_d {
-            (best_d, best_v) = (md, mv);
-        }
-    }
-    (best_v, best_d)
+/// The fit has the rail along U, and a rail surface has it along V.
+fn section_along_u(made: NurbsSurfacePatch) -> Result<NurbsSurfacePatch, String> {
+    let (grid, weights) = (transposed(&made.cv_grid), made.weights.as_deref());
+    let turned = weights.map(|rows| {
+        let column = |v: usize| rows.iter().map(|row| row[v]).collect();
+        (0..rows[0].len()).map(column).collect()
+    });
+    let (u, v) = (made.v_knots, made.u_knots);
+    let patch = NurbsSurfacePatch::new(made.v_degree, made.u_degree, u, v, grid, turned);
+    patch.map_err(|cause| cause.to_string())
 }
 
-fn ternary_rail_step(rail: &NurbsCurve3D, pt: [f64; 3], lo: &mut f64, hi: &mut f64) -> (f64, f64) {
-    let (m1, m2) = (*lo + (*hi - *lo) / 3.0, *hi - (*hi - *lo) / 3.0);
-    let d1 = vec_norm(vec_sub(rail.eval(m1), pt));
-    let d2 = vec_norm(vec_sub(rail.eval(m2), pt));
-    if d1 < d2 {
-        *hi = m2;
-        (m1, d1)
-    } else {
-        *lo = m1;
-        (m2, d2)
-    }
-}
-
-fn validate_generations_on_rail(
-    gens: &[NurbsCurve3D],
-    rail: &NurbsCurve3D,
-) -> Result<(), PrimarySurfaceError> {
-    let mut prev = None;
-    for (i, g) in gens.iter().enumerate() {
-        let v = generation_rail_contact(i, g, rail)?;
-        if let Some(p) = prev.filter(|&p| v + 1e-4 < p) {
-            let msg = format!(
-                "generation curves are out of order along rail: G{} (v={v:.3}) precedes G{i} (v={p:.3})",
-                i + 1
-            );
-            return Err(PrimarySurfaceError::InvalidInput(msg));
-        }
-        prev = Some(v);
-    }
-    Ok(())
-}
-
-fn generation_rail_contact(
-    idx: usize,
-    gen_curve: &NurbsCurve3D,
-    rail: &NurbsCurve3D,
-) -> Result<f64, PrimarySurfaceError> {
-    const CONTACT_TOL: f64 = 1e-2;
-    let (v0, d0) = closest_param_on_rail(rail, gen_curve.eval(0.0));
-    let (v1, d1) = closest_param_on_rail(rail, gen_curve.eval(1.0));
-    let (v_touch, min_d) = if d0 <= d1 { (v0, d0) } else { (v1, d1) };
-    if min_d > CONTACT_TOL {
-        let msg = format!(
-            "generation curve G{} and rail must intersect (minimum gap {min_d:.4} > {CONTACT_TOL})",
-            idx + 1
-        );
-        return Err(PrimarySurfaceError::InvalidInput(msg));
-    }
-    Ok(v_touch)
-}
-
-fn station_params_for_rails(
-    max_rail_poles: usize,
-    gen_count: usize,
-    max_new_spans: usize,
-) -> Vec<f64> {
-    let base = (max_rail_poles * 2 + 1).max(9);
-    let cap = max_new_spans.saturating_add(3).max(4);
-    let count = base.min(cap).max(gen_count.max(2));
-    (0..count)
-        .map(|k| (k as f64) / ((count - 1) as f64))
-        .collect()
-}
-
-fn generation_v_params(gen_count: usize) -> Vec<f64> {
-    if gen_count <= 1 {
-        vec![0.0]
-    } else {
-        (0..gen_count)
-            .map(|m| (m as f64) / ((gen_count - 1) as f64))
+impl RailFrame {
+    /// The poles of `curve` in this frame, with their weights.
+    fn inside(&self, curve: &NurbsCurve3D) -> Vec<[f64; 4]> {
+        let weight = |index: usize| curve.weights.as_ref().map_or(1.0, |all| all[index]);
+        let poles = curve.control_points.iter().enumerate();
+        poles
+            .map(|(index, pole)| {
+                let [x, y, z] = self.local(*pole);
+                [x, y, z, weight(index)]
+            })
             .collect()
     }
-}
 
-fn monorail_sweep_multi(
-    gens: &[NurbsCurve3D],
-    rail: &NurbsCurve3D,
-    opt: &RailOptions,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let st = station_params_for_rails(rail.control_points.len(), gens.len(), opt.max_new_spans);
-    let gv = generation_v_params(gens.len());
-    let (merged, si, gi) = merge_param_grids(&st, &gv);
-    let fr = parallel_transport_frames(rail, &merged, &gens[0])?;
-    let locs = project_monorail_profiles(gens, &gi, &fr);
-    let bl = blend_local_profiles(&locs, &gv, &st)?;
-    let secs = lift_monorail_sections(&gens[0], &si, &bl, &fr);
-    skin_surface(&secs)
-}
-
-fn project_monorail_profiles(
-    gens: &[NurbsCurve3D],
-    gi: &[usize],
-    fr: &[FrameStation],
-) -> Vec<Vec<[f64; 3]>> {
-    gens.iter()
-        .zip(gi)
-        .map(|(g, &i)| project_monorail_local(g, fr[i]))
-        .collect()
-}
-
-fn lift_monorail_sections(
-    tmpl: &NurbsCurve3D,
-    si: &[usize],
-    bl: &[Vec<[f64; 3]>],
-    fr: &[FrameStation],
-) -> Vec<NurbsCurve3D> {
-    si.iter()
-        .zip(bl)
-        .map(|(&i, l)| lift_monorail_section(tmpl, l, fr[i]))
-        .collect()
-}
-
-fn project_monorail_local(g: &NurbsCurve3D, (o, t, n, b): FrameStation) -> Vec<[f64; 3]> {
-    g.control_points
-        .iter()
-        .map(|&p| {
-            let d = vec_sub(p, o);
-            [vec_dot(d, t), vec_dot(d, n), vec_dot(d, b)]
-        })
-        .collect()
-}
-
-fn lift_monorail_section(
-    template: &NurbsCurve3D,
-    local_prof: &[[f64; 3]],
-    (origin, t, n, b): FrameStation,
-) -> NurbsCurve3D {
-    let cps = local_prof
-        .iter()
-        .map(|&[a, bt, gm]| {
-            vec_add(
-                origin,
-                vec_add(vec_scale(t, a), vec_add(vec_scale(n, bt), vec_scale(b, gm))),
-            )
-        })
-        .collect();
-    curve_with_cps(template, cps)
-}
-
-fn birail_sweep_multi(
-    gens: &[NurbsCurve3D],
-    r1: &NurbsCurve3D,
-    r2: &NurbsCurve3D,
-    opt: &RailOptions,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let max_p = r1.control_points.len().max(r2.control_points.len());
-    let st = station_params_for_rails(max_p, gens.len(), opt.max_new_spans);
-    let gv = generation_v_params(gens.len());
-    let (merged, si, gi) = merge_param_grids(&st, &gv);
-    let fr = birail_frames(r1, r2, &merged)?;
-    let prop = matches!(opt.transform_control, RailTransformControl::Proportional);
-    let locs = project_birail_profiles(gens, &gi, &fr, prop);
-    let bl = blend_local_profiles(&locs, &gv, &st)?;
-    let secs = lift_birail_sections(&gens[0], &si, &bl, &fr, prop);
-    skin_surface(&secs)
-}
-
-fn project_birail_profiles(
-    gens: &[NurbsCurve3D],
-    gi: &[usize],
-    fr: &[BirailFrame],
-    prop: bool,
-) -> Vec<Vec<[f64; 3]>> {
-    gens.iter()
-        .zip(gi)
-        .map(|(g, &i)| project_birail_local(g, fr[i], prop))
-        .collect()
-}
-
-fn lift_birail_sections(
-    tmpl: &NurbsCurve3D,
-    si: &[usize],
-    bl: &[Vec<[f64; 3]>],
-    fr: &[BirailFrame],
-    prop: bool,
-) -> Vec<NurbsCurve3D> {
-    si.iter()
-        .zip(bl)
-        .map(|(&i, l)| lift_birail_section(tmpl, l, fr[i], prop))
-        .collect()
-}
-
-fn project_birail_local(
-    g: &NurbsCurve3D,
-    (p1, x, y, z, len): BirailFrame,
-    prop: bool,
-) -> Vec<[f64; 3]> {
-    let orth = if prop { len } else { 1.0 };
-    g.control_points
-        .iter()
-        .map(|&p| {
-            let d = vec_sub(p, p1);
-            [
-                vec_dot(d, x) / len,
-                vec_dot(d, y) / orth,
-                vec_dot(d, z) / orth,
-            ]
-        })
-        .collect()
-}
-
-fn lift_birail_section(
-    template: &NurbsCurve3D,
-    local_prof: &[[f64; 3]],
-    (p1, xk, yk, zk, len): BirailFrame,
-    prop: bool,
-) -> NurbsCurve3D {
-    let orth = if prop { len } else { 1.0 };
-    let cps = local_prof
-        .iter()
-        .map(|&[ux, uy, uz]| {
-            let yz = vec_add(vec_scale(yk, uy * orth), vec_scale(zk, uz * orth));
-            vec_add(p1, vec_add(vec_scale(xk, ux * len), yz))
-        })
-        .collect();
-    curve_with_cps(template, cps)
-}
-
-fn curve_with_cps(template: &NurbsCurve3D, control_points: Vec<[f64; 3]>) -> NurbsCurve3D {
-    NurbsCurve3D {
-        degree: template.degree,
-        control_points,
-        weights: template.weights.clone(),
-        knots: template.knots.clone(),
-        periodic: template.periodic,
+    /// The pole in space, multiplied by its weight.
+    fn outside(&self, [x, y, z, weight]: [f64; 4]) -> [f64; 4] {
+        let [x, y, z] = self.world([x, y, z]);
+        [x * weight, y * weight, z * weight, weight]
     }
 }
+
+#[cfg(test)]
+#[path = "rail_tests.rs"]
+mod tests;

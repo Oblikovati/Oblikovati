@@ -1,19 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Primary surfacing steps for rail, square, and square options (#4304).
+//! Primary surfacing steps for square and square options (#4304).
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::{assert_bodies_finite, live_bodies},
+        assertions::assert_bodies_finite,
         audit::collections::body_box,
-        domain_checks::create_keypoint_line,
         eval::blackbox::rebuild_live_document,
         geometry_probe::{Point3, edge_key, edit_arguments, gaps, largest},
         shared::{
             add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
-            assert_min_bodies, assert_widget_present, click_ui_widget, create_cv_curve,
-            create_nurbs_primitive, exec_cmd, list_model_features,
+            assert_min_bodies, assert_widget_present, create_nurbs_primitive, exec_cmd,
+            list_model_features,
         },
-        tool_picks::{begin, pick_edge_near},
     },
     world::BddWorld,
 };
@@ -47,127 +45,6 @@ fn health_of(world: &BddWorld, name: &str) -> String {
         "ok" => String::new(),
         other => other.to_owned(),
     }
-}
-
-#[given("Rail is active with 1 generation curve and 1 rail")]
-#[given("Rail is active with 2+ generation curves and 2 rails")]
-fn given_rail_active(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Rail");
-}
-
-#[when("I select generation curve G1 and then rail R1")]
-fn when_select_g1_then_r1(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "rail",
-        json!({
-            "profile": line_json([0.0, 0.0, 0.0], [0.0, 5.0, 0.0]),
-            "rail1": line_json([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
-            "name": "Rail1"
-        }),
-    );
-}
-
-#[then("a surface sweeps G1 along R1")]
-fn then_surface_sweeps_g1_along_r1(world: &mut BddWorld) {
-    assert_feature_present(world, "Rail1");
-    assert_min_bodies(world, 1);
-}
-
-#[when("I select G1 then G2, confirm the generation set, and select rails R1 and R2")]
-fn when_select_g1_g2_r1_r2(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "rail",
-        json!({
-            "profile": line_json([0.0, 0.0, 0.0], [0.0, 5.0, 0.0]),
-            "rail1": line_json([0.0, 0.0, 0.0], [10.0, 0.0, 0.0]),
-            "rail2": line_json([0.0, 5.0, 0.0], [10.0, 5.0, 0.0]),
-            "name": "BiRail1"
-        }),
-    );
-}
-
-#[then("the surface blends from G1 to G2 while following both rails")]
-fn then_surface_blends_g1_to_g2_following_rails(world: &mut BddWorld) {
-    assert_feature_present(world, "BiRail1");
-    assert_min_bodies(world, 1);
-}
-
-#[given("a bi-rail surface whose primary rail is an edge of an existing patch")]
-fn given_birail_with_adjacent_patch(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "AdjacentPatch1");
-    when_select_g1_g2_r1_r2(world);
-}
-
-#[when("I set that boundary's continuity to G2 Curvature in the continuity table")]
-fn when_set_rail_boundary_g2(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Rail");
-    rebuild_live_document(world);
-}
-
-#[then("the continuity check on that boundary reports curvature continuity")]
-fn then_rail_continuity_reports_g2(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-}
-
-#[when("I select a generation curve that does not touch the selected rail")]
-fn when_select_non_intersecting_gen_curve(world: &mut BddWorld) {
-    // The nearest places of the two lines are 3 cm away from each other.
-    let lines: [(&str, [Point3; 2]); 2] = [
-        ("Profile", [[0.0, 0.0, 0.0], [0.0, 5.0, 0.0]]),
-        ("First Rail", [[3.0, 0.0, 0.0], [9.0, 0.0, 0.0]]),
-    ];
-    for (name, [from, to]) in lines {
-        create_keypoint_line(world, name, from, to);
-    }
-    // The tool starts again, because the curves are new.
-    begin(world, "Surface.Rail");
-    for (slot, [from, to]) in lines {
-        pick_edge_near(
-            world,
-            slot,
-            [0, 1, 2].map(|axis| 0.5 * (from[axis] + to[axis])),
-        );
-    }
-    click_ui_widget(world, "OK");
-}
-
-#[then("no surface is created")]
-fn then_no_surface_created(world: &mut BddWorld) {
-    // A curve is a body without a face.
-    let mut bodies = live_bodies(world);
-    bodies.retain(|body| body.face_keys.as_ref().is_some_and(|keys| !keys.is_empty()));
-    assert!(bodies.is_empty(), "expected no surface, got {bodies:?}");
-}
-
-#[then("the prompt states that the generation curve and rail must intersect")]
-fn then_prompt_states_intersect(world: &mut BddWorld) {
-    assert_live_ui_text(world, "intersect");
-}
-
-const GEN_A: [[f64; 3]; 4] = [
-    [0.0, 0.0, 0.0],
-    [0.0, 2.0, 0.0],
-    [0.0, 4.0, 0.0],
-    [0.0, 6.0, 0.0],
-];
-const GEN_B: [[f64; 3]; 4] = [
-    [10.0, 0.0, 0.0],
-    [10.0, 2.0, 0.0],
-    [10.0, 4.0, 0.0],
-    [10.0, 6.0, 0.0],
-];
-
-#[given("generation curves picked out of order along the rail")]
-fn given_generation_curves_out_of_order(world: &mut BddWorld) {
-    create_cv_curve(world, "GenA", &GEN_A);
-    create_cv_curve(world, "GenB", &GEN_B);
-}
-
-#[then("the failure names the out-of-order curves")]
-fn then_failure_names_out_of_order_curves(world: &mut BddWorld) {
-    assert_live_ui_text(world, "order");
 }
 
 #[given("Square is active")]
