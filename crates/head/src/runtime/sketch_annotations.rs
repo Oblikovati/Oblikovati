@@ -221,8 +221,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         };
         // The view shows the freedom marks, and the status bar keeps "Ready" (degrees-of-freedom-01).
-        if command == "Sketch.ShowConstraints" {
-            self.note_constraint_marks(shown);
+        match command {
+            "Sketch.ShowConstraints" => self.note_constraint_marks(shown),
+            "Sketch.ShowFormat" => self.note_formats(shown),
+            _ => {}
         }
         self.sync_display_from_workspace()?;
         Ok(true)
@@ -234,6 +236,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let state = if shown { "visible" } else { "hidden" };
         self.status_message = format!("Constraint marks are {state}");
+    }
+
+    fn note_formats(&mut self, shown: bool) {
+        let state = if shown { "on" } else { "off" };
+        self.status_message = format!("Show Format is {state}");
     }
 }
 

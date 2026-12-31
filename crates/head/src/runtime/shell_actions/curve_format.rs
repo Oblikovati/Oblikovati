@@ -17,6 +17,8 @@ use oblikovati_workspace::DocumentFiles;
 use std::path::Path;
 
 const COMMAND: &str = "Sketch.Format";
+/// The ribbon button. The check box runs the same command, thus each makes one undo step.
+const SHOW_FORMAT: &str = "Sketch.ShowFormat";
 const STANDARD_FILE: &str = "Standard line types";
 /// The types that the sketch knows without a definition file.
 const STANDARD_TYPES: [[&str; 2]; 6] = [
@@ -190,16 +192,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn show_curve_formats(&mut self, on: bool) -> Result<(), String> {
-        let is_hidden = self
-            .workspace
-            .sketch_format_modes()
-            .suppress_format_overrides;
-        if is_hidden == on {
-            self.toggle_format_mode("Hidden", |modes| &mut modes.suppress_format_overrides)?;
+        let modes = self.workspace.sketch_format_modes();
+        if modes.suppress_format_overrides == on {
+            self.try_toggle_sketch_marks(SHOW_FORMAT)?;
         }
-        self.status_message = format!("Show Format is {}", if on { "on" } else { "off" });
-        // This request makes no undo step, thus the document has the same generation.
-        self.show_accepted_scene()
+        Ok(())
     }
 
     fn read_line_types(&mut self, path: &str) -> Result<(), String> {
