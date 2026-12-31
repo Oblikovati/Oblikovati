@@ -7,6 +7,9 @@ use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportCamera};
 use oblikovati_workspace::DocumentFiles;
 
+/// The name of the text for the status line between the sizes of the fields.
+pub(super) const STATUS_SIZES: &str = "status";
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Call it after the document projection, which gives the units.
     pub(super) fn apply_window_state(&self, commands: &mut GuiCommandState) {
@@ -25,6 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.selected_edge_count = self.count_selected("edge:");
         commands.viewport_zoom_percent = zoom_percent(self.current_camera.scale);
         commands.viewport_coordinates = self.sketch_coordinates(commands);
+        commands.sketch_sizes = self.sketch_status_sizes();
         self.name_model_states(commands);
     }
 
@@ -47,6 +51,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 commands.document_model_states.insert(id.raw(), name);
             }
         }
+    }
+
+    /// A tool that ended has no sizes, but the preview can still have those of its last position.
+    fn sketch_status_sizes(&self) -> Option<String> {
+        self.active_sketch_tool()?;
+        let sizes = self.frame.sketch_preview.sizes();
+        sizes.get(STATUS_SIZES).cloned()
     }
 
     /// The position of the pointer on the plane of the open sketch, in the document units.

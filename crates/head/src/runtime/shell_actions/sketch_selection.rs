@@ -257,10 +257,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.point_tool_start_generation = (command == "Sketch.Point")
             .then(|| self.document_state())
             .flatten();
-        self.workspace.apply_sketch_format_to_tool();
+        self.give_format_to_tool(command);
         self.restore_tool_settings(command);
         if let Some(step) = self.workspace.pick_selection_with_sketch_tool() {
             self.follow_sketch_step(command, &step, None);
+        }
+    }
+
+    /// The Center Point format changes what Point asks for, and the tool gets it after its start.
+    fn give_format_to_tool(&mut self, command: &str) {
+        self.workspace.apply_sketch_format_to_tool();
+        let tool = self.workspace.repl().active_tool();
+        if let Some(tool) = tool.filter(|_| command == "Sketch.Point") {
+            self.status_message = tool.prompt().to_owned();
         }
     }
 

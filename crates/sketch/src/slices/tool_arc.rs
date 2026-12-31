@@ -5,8 +5,8 @@
 use super::{
     SketchToolKind,
     tool_fields::CENTER_ARC_SIZE,
+    tool_measures::side_of,
     tool_recipe::{SketchToolRecipe, ToolPoint},
-    tool_steps::side_of,
 };
 use crate::{sketch::Sketch2D, tolerances::DIRECTION_TOL};
 use oblikovati_command_core::SketchPickCheck;

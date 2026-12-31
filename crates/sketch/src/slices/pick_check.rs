@@ -6,6 +6,7 @@ use super::{
     click_preview::{picked_entity, recipe_after},
     equation_shape::equation_check,
     pattern_stage::is_pattern,
+    status_sizes::{STATUS_SIZES, status_sizes},
     tool_fields::fields_for,
     tool_panel::blends_corner,
     tool_recipe::SketchToolRecipe,
@@ -111,7 +112,8 @@ impl SketchToolSlice {
         has_unit.then(|| parameters.units().preferred_name(field.dimension))
     }
 
-    /// The sizes that a click at `pick` gives, as text for the fields with these identities.
+    /// The sizes that a click at `pick` gives, as text for the fields with these identities, and
+    /// the text for the status line under the name `status`.
     ///
     /// # Example
     /// ```
@@ -121,7 +123,7 @@ impl SketchToolSlice {
     /// let values = [("points".to_owned(), PanelValue::Selection(vec!["0,0".into()]))].into();
     /// let circle = SketchToolSlice::new(SketchToolKind::Circle);
     /// let sizes = circle.sizes_at(&values, &ToolPick::Point2D([0.5, 0.0]), &Sketch2D::default(), &sheet);
-    /// assert_eq!(sizes.unwrap(), [("primary", "5.000 mm".to_owned())]);
+    /// assert_eq!(sizes.unwrap()[0], ("primary", "10.000 mm".to_owned()));
     /// ```
     pub fn sizes_at(
         &self,
@@ -131,7 +133,10 @@ impl SketchToolSlice {
         parameters: &ParameterSheet,
     ) -> Result<Vec<(&'static str, String)>, DomainError> {
         let after = recipe_after(self.kind(), values, pick);
-        shown_sizes(&after, sketch, parameters)
+        let mut sizes = shown_sizes(&after, sketch, parameters)?;
+        let status = status_sizes(&after, sketch, parameters)?;
+        sizes.extend(status.map(|text| (STATUS_SIZES, text)));
+        Ok(sizes)
     }
 }
 

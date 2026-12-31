@@ -87,7 +87,7 @@ fn each_typed_size_of_a_shape_becomes_its_dimension() {
             &[("primary", "44 mm")],
             &[("distance", 44)],
         ),
-        ("Circle", two, &[("primary", "7 mm")], &[("radius", 7)]),
+        ("Circle", two, &[("primary", "7 mm")], &[("diameter", 7)]),
         (
             "Rectangle",
             two,
@@ -187,10 +187,10 @@ fn a_typed_expression_stays_live() {
         &[[0.0, 0.0]],
         &[("primary", "size * 2")],
     );
-    assert_eq!(sizes(&mut bench), [("radius".to_owned(), 20)]);
+    assert_eq!(sizes(&mut bench), [("diameter".to_owned(), 20)]);
     let change = json!({"name": "size", "expression": "15 mm"});
     bench.ok(METHOD_PARAMETERS_SET, change);
-    assert_eq!(sizes(&mut bench), [("radius".to_owned(), 30)]);
+    assert_eq!(sizes(&mut bench), [("diameter".to_owned(), 30)]);
 }
 
 #[test]
@@ -221,9 +221,11 @@ fn over_constrained(behavior: Option<i32>) -> (SketchBench, Result<String, Strin
     if let Some(behavior) = behavior {
         bench.change_settings(json!({"overConstrainedBehavior": behavior}));
     }
-    draw(&mut bench, "Circle", &[[0.0, 0.0]], &[("primary", "7 mm")]);
-    let circle = bench.of_kind("circle")[0]["id"].as_u64().expect("id");
-    let second = bench.apply("DIM", &[circle]);
+    // The typed width is a diameter, and the second dimension is the radius of the same arc.
+    let level = [[0.0, 0.0], [3.0, 0.0]];
+    draw(&mut bench, "Slot", &level, &[("secondary", "8 mm")]);
+    let arc = bench.of_kind("arc")[0]["id"].as_u64().expect("id");
+    let second = bench.apply("DIM", &[arc]);
     (bench, second)
 }
 

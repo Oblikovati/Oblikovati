@@ -11,6 +11,8 @@ use super::{
     transform_stage::{is_staged, staged_prompt},
 };
 
+/// The Center Point format of the ribbon is off (#4430).
+const PLAIN_POINT: &str = "Select Sketch Point";
 const NEXT_LINE: &[&str] = &[
     "Select end of line",
     "Select end of line, or press Enter to finish",
@@ -60,6 +62,7 @@ fn pick_prompt(recipe: &SketchToolRecipe) -> &'static str {
     let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {
+        (0, _) if recipe.kind == SketchToolKind::Point && !recipe.center_point => PLAIN_POINT,
         (0, _) | (_, []) => meta_for(recipe.kind).prompt,
         (done, later) => later[(done - 1).min(later.len() - 1)],
     }
