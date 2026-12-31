@@ -164,12 +164,13 @@ fn then_spline_returns_to_unselected_color(world: &mut BddWorld) {
         return cv_planar::curve_is_blue(world, false);
     }
     expect::selected(world, 0);
+    super::polygon_look::curve_is_selected(world, false);
 }
 
 #[then("its dotted control polygon and control vertices remain visible")]
 #[then("the spline and its control polygon remain visible")]
 fn then_polygon_and_vertices_remain_visible(world: &mut BddWorld) {
-    assert!(count_kind(world, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref()) >= 1);
+    super::polygon_look::polygon_is_shown(world, true);
 }
 
 #[then(regex = r"^the geometric constraint glyphs on the separate line are (shown|hidden)$")]

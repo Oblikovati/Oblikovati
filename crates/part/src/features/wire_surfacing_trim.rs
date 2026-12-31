@@ -18,8 +18,8 @@ use crate::{
         wire_helpers::wire_err,
         wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, collect_refs, eval_length_expr, finalize_with_refs,
-            parse_vec3_slice, resolve_canonical_surface, resolve_curve_input,
+            ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
+            finalize_with_refs, parse_vec3_slice, resolve_canonical_surface, resolve_curve_input,
             resolve_sketch_curve_input,
         },
         wire_surfacing_selected::resolve_latest_surface_input,
@@ -224,10 +224,10 @@ pub(crate) fn wire_add_extend(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Extend = serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_EXTEND, e))?;
     refuse_unused(KIND_EXTEND, &[("targetRef", !args.target_ref.is_empty())])?;
-    let distance = parse_extend_distance(doc, &args.distance)?;
+    let length = parse_extend_length(doc, &args)?;
     let mode = parse_extend_mode(&args.extend_mode, &args.extension_type)?;
     let (target, edge, edge_ref) = resolve_extend_target(doc, eval, &args)?;
-    let op = extend_op(target.patch, edge, distance, mode, args.merge);
+    let op = extend_op(target.patch, edge, length, mode, args.merge);
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([target.geom_ref]),
         sketch_curve_refs: collect_refs([edge_ref]),
@@ -239,29 +239,45 @@ pub(crate) fn wire_add_extend(
 fn extend_op(
     base_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
-    distance: f64,
+    (distance, percent): ExtendLength,
     mode: ExtendMode,
     merge: bool,
 ) -> SurfacingOperation {
     SurfacingOperation::ExtendSurface {
         base_surface,
         edge,
-        distance: Some(distance),
-        percent: None,
+        distance,
+        percent,
         mode,
         merge,
     }
 }
 
-fn parse_extend_distance(doc: &PartDocument, raw: &str) -> Result<f64, DomainError> {
-    let dist = eval_length_expr(doc, raw, "extend.distance")?;
-    if !dist.is_finite() || dist <= 0.0 {
-        return Err(wire_err(
-            "extend.distance",
-            format!("positive finite length, got {dist}"),
-        ));
+/// A distance in cm, or a percentage of the mean length of the surface across the edge.
+type ExtendLength = (Option<f64>, Option<f64>);
+
+fn parse_extend_length(doc: &PartDocument, args: &Extend) -> Result<ExtendLength, DomainError> {
+    let (distance, percent) = (args.distance.trim(), args.percent.trim());
+    if !distance.is_empty() && !percent.is_empty() {
+        let got = format!("a distance or a percentage, got {distance:?} and {percent:?}");
+        return Err(wire_err("extend.percent", got));
     }
-    Ok(dist)
+    if percent.is_empty() {
+        let length = eval_length_expr(doc, distance, "extend.distance")?;
+        return Ok((Some(positive_extension(length, "extend.distance")?), None));
+    }
+    let part = eval_scalar_expr(doc, percent, "extend.percent")?;
+    Ok((None, Some(positive_extension(part, "extend.percent")?)))
+}
+
+fn positive_extension(value: f64, field: &str) -> Result<f64, DomainError> {
+    if value.is_finite() && value > 0.0 {
+        return Ok(value);
+    }
+    Err(wire_err(
+        field,
+        format!("a finite value of more than zero, got {value}"),
+    ))
 }
 
 fn parse_extend_mode(extend_mode: &str, ext_type: &str) -> Result<ExtendMode, DomainError> {

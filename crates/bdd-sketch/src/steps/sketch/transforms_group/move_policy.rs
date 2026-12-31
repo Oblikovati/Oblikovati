@@ -180,15 +180,15 @@ fn relations_always(world: &mut BddWorld) {
     expect::field_value(world, rotate_tool::DIMENSIONS, "Never");
 }
 
-/// The end point of the displacement has a point of the sketch, or it has none.
+/// The end point of the displacement has a point of the sketch, or it has none. A fit point is
+/// not an entity of its own: it is in the points of its spline, thus this reads all rows.
 fn point_at_end(world: &BddWorld, shown: bool) {
     let base = rotate_state::picks(world).center;
     let end = [base[0] + DOWNWARD[0], base[1] + DOWNWARD[1]];
     let is_near = |at: &[f64; 2]| (at[0] - end[0]).hypot(at[1] - end[1]) < NEAR_CM;
     let found = || {
-        let rows = ops::active_sketch_entities(world).into_iter();
-        let mut points = rows.filter(|row| row.kind == "point");
-        points.any(|row| ops::entity_points_cm(&row).iter().any(is_near))
+        let mut rows = ops::active_sketch_entities(world).into_iter();
+        rows.any(|row| ops::entity_points_cm(&row).iter().any(is_near))
     };
     let settled = wait_for(POINT_TIME, || (found() == shown).then_some(()));
     assert!(

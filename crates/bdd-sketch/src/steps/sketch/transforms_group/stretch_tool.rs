@@ -317,13 +317,16 @@ pub(super) fn drag_box_around_end(world: &mut BddWorld) {
     drag_box_over(world, end, end);
 }
 
-/// Drag a box from the right to the left over `upper` and `lower`.
+/// Drag a box from the right to the left over `upper` and `lower`. The drag goes from the lower
+/// right corner to the upper left one, because the lines of the fixtures go up to the right, and a
+/// press on a line selects it.
 ///
 /// # Example
 /// `stretch_tool::drag_box_over(world, upper, lower)`
 pub(super) fn drag_box_over(world: &mut BddWorld, upper: Place, lower: Place) {
-    let [from, to] = box_around(world, [upper, lower]);
-    world.drag_between(from, to, 10).expect("drag a box");
+    let [[right, top], [left, bottom]] = box_around(world, [upper, lower]);
+    let drag = world.drag_between([right, bottom], [left, top], 10);
+    drag.expect("drag a box");
 }
 
 /// Click the two corners of a box around the right end of the first line.
@@ -333,6 +336,18 @@ pub(super) fn drag_box_over(world: &mut BddWorld, upper: Place, lower: Place) {
 pub(super) fn click_corners_around_end(world: &mut BddWorld) {
     let end = right_end(world);
     for corner in box_around(world, [end; 2]) {
+        world.click_at(corner).expect("click a free place");
+    }
+}
+
+/// Click the lower right and the upper left corner of a box around `end`. A line that goes up to
+/// the right is in neither of them.
+///
+/// # Example
+/// `stretch_tool::click_free_corners(world, [4.0, 3.0])`
+pub(super) fn click_free_corners(world: &mut BddWorld, end: Place) {
+    let [[right, top], [left, bottom]] = box_around(world, [end; 2]);
+    for corner in [[right, bottom], [left, top]] {
         world.click_at(corner).expect("click a free place");
     }
 }

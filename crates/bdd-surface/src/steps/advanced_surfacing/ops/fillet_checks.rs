@@ -118,6 +118,30 @@ pub(super) fn assert_curvature_continuous(world: &BddWorld, name: &str, sets: Fi
     }
 }
 
+/// Each section joins the flat sets that `sides` selects (set A, set B) without curvature.
+///
+/// # Example
+/// `assert_curvature_of_sides(world, "SurfaceFillet1", MADE_SETS, [true, false]);`
+pub(super) fn assert_curvature_of_sides(
+    world: &BddWorld,
+    name: &str,
+    sets: FilletSets,
+    sides: [bool; 2],
+) {
+    for index in section_edges(world, name, sets) {
+        let curvatures = tangent_section_curvatures(world, name, sets, index, 2);
+        let ends = edge_samples(world, name, index, 2);
+        for (end, curvature) in ends.into_iter().zip(curvatures) {
+            let (normal, _) = sets.contact(end).expect("a section end on a set");
+            let is_selected = sides[usize::from(normal != sets.first.0)];
+            assert!(
+                !is_selected || curvature.abs() <= FLAT_CURVATURE,
+                "{name}, section {index} at {end:?}: expected no curvature, got {curvature}"
+            );
+        }
+    }
+}
+
 /// Each section is an arc of `radius` cm that touches each set at that distance from the other.
 ///
 /// # Example

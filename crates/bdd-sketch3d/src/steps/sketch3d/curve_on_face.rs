@@ -3,17 +3,19 @@
 
 use super::constraint_ops::{
     active_sketch3d, assert_tooltip_any, assert_ui_absent, assert_ui_contains, bodies_list,
-    create_named_sketch3d, ids_of_kind, set_camera_view, start_tool, status_text,
+    create_named_sketch3d, set_camera_view, start_tool, status_text,
 };
-use super::pick_colour;
+use super::{curve_on_face_look, pick_colour};
 use crate::steps::expect;
 use crate::wait::wait_until_or_last;
-use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
+use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{types::SKETCH3_D_ENTITY_ON_FACE, wire::AddSketch3DSurfaceCurveArgs};
 
 /// The places of the points after the first one, from the middle of the window.
 const ADDITIONAL_POINTS: [[i16; 2]; 2] = [[-24, 6], [-8, -14]];
+/// The two points of the curve that has a third point at the place of the second one.
+const TWO_POINTS: [[i16; 2]; 2] = [[-20, 0], [20, 0]];
 /// A place over the face of the solid that looks to positive Z.
 const FACE_PLACE: [f64; 3] = [-2.5, -1.25, 0.0];
 const CURVE_TIME: std::time::Duration = std::time::Duration::from_secs(3);
@@ -96,12 +98,25 @@ fn then_face_is_highlighted(world: &mut BddWorld) {
     pick_colour::is_highlighted(world);
 }
 
+/// The first click is in the middle of the window.
+fn clicked_places() -> Vec<[i16; 2]> {
+    [[0, 0]].into_iter().chain(ADDITIONAL_POINTS).collect()
+}
+
 #[then("a spline preview follows the selected points on the face")]
+fn then_preview_follows_the_points(world: &mut BddWorld) {
+    curve_on_face_look::preview_connects(world, &clicked_places());
+}
+
 #[then("cyan point markers appear at the selected points")]
+fn then_points_are_marked(world: &mut BddWorld) {
+    curve_on_face_look::points_are_marked(world, &clicked_places());
+}
+
 #[then("the second point is the current spline endpoint")]
-fn then_curve_on_face_visual_feedback(world: &mut BddWorld) {
-    super::assertions::assert_sketch3d_tool_active(world);
-    expect::solid_visible(world);
+fn then_second_point_is_the_endpoint(world: &mut BddWorld) {
+    curve_on_face_look::points_are_marked(world, &TWO_POINTS);
+    curve_on_face_look::preview_connects(world, &TWO_POINTS);
 }
 
 #[when("the user double-clicks a new endpoint on the face")]
@@ -134,9 +149,8 @@ fn then_curve_on_face1_has_the_clicked_points(world: &mut BddWorld) {
 #[then("the curve remains visible on the face")]
 #[then("Curve On Face1 is visible on Solid1")]
 fn then_curve_on_face1_visible(world: &mut BddWorld) {
-    let sid = active_sketch3d(world);
-    assert!(!ids_of_kind(world, sid, SKETCH3_D_ENTITY_ON_FACE.0.as_ref()).is_empty());
-    capture_and_verify_vulkan_frame(world, "curve-on-face-visible");
+    expect::solid_visible(world);
+    curve_on_face_look::curve_is_drawn(world);
 }
 
 #[then("Curve On Face remains active for another placement")]
@@ -159,8 +173,9 @@ fn given_sketch3_empty_and_top_face_visible(world: &mut BddWorld) {
 #[when("the user clicks two distinct points on the face")]
 fn when_click_two_distinct_points_on_face(world: &mut BddWorld) {
     look_at_face(world);
-    super::shared_live::click_viewport_offset(world, -20, 0);
-    super::shared_live::click_viewport_offset(world, 20, 0);
+    for [x, y] in TWO_POINTS {
+        super::shared_live::click_viewport_offset(world, x, y);
+    }
 }
 
 #[then("a Create Curve on Face error dialog opens")]

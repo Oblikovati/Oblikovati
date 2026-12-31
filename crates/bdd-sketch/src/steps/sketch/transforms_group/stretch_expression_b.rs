@@ -7,10 +7,7 @@ use super::{
 };
 use crate::steps::{
     expect,
-    sketch::{
-        dimensions_group::{annotation, round_tool},
-        trace,
-    },
+    sketch::dimensions_group::{annotation, round_tool},
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -130,36 +127,41 @@ fn isolated_pair_remains_fx80(world: &mut BddWorld) {
 
 #[given("the user opens Stretch, enables Precise Input and selects Cartesian Absolute reference")]
 fn open_precise_cartesian_absolute(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Stretch");
+    // The window has the reference only after the selection of the geometry (stretch-06).
+    stretch_tool::open_with_diagonal(world);
+    shift_precise::choose_mode(world, shift_precise::XY);
+    shift_precise::set_reference(world, "Absolute");
 }
 
 #[given("Stretch retains Cartesian Absolute reference and Precise Input on")]
 fn retains_abs_precise_on(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    expect::text_shown(world, &["Absolute reference", shift_precise::XY]);
+    expect::widget_checked(world, &[rotate_tool::PRECISE], true);
 }
 
 #[when("the diagonal is selected and Base Point activated")]
 fn diag_selected_base_activated(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    expect::selected(world, 1);
+    shift_tool::request_base(world, STRETCH);
 }
 
 #[when("the reference menu selects Relative")]
 fn ref_menu_relative(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    shift_precise::set_reference(world, "Relative");
 }
 
 #[when("Precise Input is disabled and Escape pressed")]
 fn precise_disabled_escape(world: &mut BddWorld) {
+    shift_precise::switch_off(world);
     ops::tap_key(world, "Escape");
 }
 
 #[then("Stretch closes with the diagonal at its baseline")]
 fn stretch_closes_diag_baseline(world: &mut BddWorld) {
-    expect::panel_open(world, &["Stretch"], false);
-    trace::is_unchanged(world);
+    shift_tool::ended_unchanged(world, STRETCH);
 }
 
 #[then("no base or endpoint was accepted in this sequence")]
 fn no_base_or_endpoint_accepted(world: &mut BddWorld) {
-    trace::is_unchanged(world);
+    rotate_state::is_at(world, 0);
 }

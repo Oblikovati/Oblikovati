@@ -248,26 +248,6 @@ fn then_cos_created_inputs_untrimmed(world: &mut BddWorld) {
     assert_sets_untrimmed(world);
 }
 
-#[when("I set Construction Type to Existing Theoretical and enter a contact width")]
-fn when_set_existing_theoretical_width(world: &mut BddWorld) {
-    rebuild_fillet_with(
-        world,
-        "5 mm",
-        "chordal",
-        "g1",
-        "0.5",
-        "auto",
-        "SurfaceFillet1",
-    );
-}
-
-#[then("the fillet contact lines are positioned at that width from the true intersection")]
-fn then_contact_lines_at_width(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the fillet contact lines are positioned at that width from the true intersection",
-    );
-}
-
 #[given("a G1 Circular fillet of radius 5 mm between two perpendicular faces")]
 fn given_g1_circular_5mm_perpendicular(world: &mut BddWorld) {
     add_live_surface_fillet(

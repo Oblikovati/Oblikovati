@@ -19,6 +19,8 @@ use oblikovati_workspace::DocumentFiles;
 
 #[path = "sketch3d_face_curve.rs"]
 pub(super) mod face_curve;
+#[path = "sketch3d_face_curve_preview.rs"]
+mod face_curve_preview;
 
 /// The text that a selector shows for an item, and the position of the item.
 type SpatialPick = (String, [f64; 3]);

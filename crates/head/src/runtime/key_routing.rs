@@ -12,6 +12,8 @@ use oblikovati_workspace::DocumentFiles;
 
 /// The frames between a press on a text field and the frame that tells that it takes the keys.
 const FRAMES_TO_FOCUS: u64 = 2;
+/// The title of the window with the chord for Apply.
+const APPLICATION_OPTIONS: &str = "Application Options";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn route_physical_key(
@@ -140,6 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ribbon_keytips_active: self.shell.ribbon_key_tips_shown(),
             active_tool: None,
             active_environment: self.workspace.active_environment(),
+            dialog: self.dialog_with_keys(),
         };
         if let Some(tool) = self.workspace.repl().active_tool() {
             ctx = ctx.with_active_tool(tool);
@@ -149,6 +152,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ctx.in_canvas_dimension_focus = false;
         }
         ctx
+    }
+
+    /// Alt+F4 is for the window in front, and the options are in front while they are open
+    /// (stretch-32).
+    pub(super) fn close_front_window(&mut self) {
+        if !self.shell.dismiss_application_options() {
+            self.handle_close_requested();
+        }
+    }
+
+    /// The open dialog that has chords of its own, as Alt+A for Apply in the options.
+    fn dialog_with_keys(&self) -> Option<String> {
+        let mut widgets = self.frame.accessible_widgets.iter();
+        let is_open = widgets
+            .any(|it| it.role == GuiAccessibleRole::Dialog && it.label == APPLICATION_OPTIONS);
+        is_open.then(|| APPLICATION_OPTIONS.to_owned())
     }
 
     /// Remember a press on a text field, for the keys that come before its next frame.

@@ -59,6 +59,30 @@ fn the_settings_button_is_above_the_values() {
     assert!(button[3] <= field[1], "{button:?} above {field:?}");
 }
 
+/// Stretch-50, stretch-51: the user drags the window lower than the display has space for all of it.
+#[test]
+fn a_part_of_the_window_can_be_below_the_display() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = Probe::new(in_sketch());
+    probe
+        .engine
+        .request_action(GuiShellAction::OpenPreciseInput);
+    let [left, top, right, bottom] = probe.find("Precise Input").bounds;
+    let title = [(left + right) / 2., top + 10.];
+    let below = 900. - bottom + 90.;
+    let button = GuiPointerButton::Left;
+    probe.frame(vec![GuiInputEvent::PointerMoved(title)]);
+    let press = |pressed| GuiInputEvent::PointerButton { button, pressed };
+    probe.frame(vec![press(true)]);
+    let target = [title[0], title[1] + below];
+    probe.frame(vec![GuiInputEvent::PointerMoved(target)]);
+    probe.frame(vec![press(false)]);
+    assert_eq!(probe.find("Precise Input").bounds[1], top + below);
+    probe.request.extent = [1280, 800];
+    let fitted = probe.find("Precise Input").bounds;
+    assert!(fitted[3] <= 800., "a smaller display: {fitted:?}");
+}
+
 #[test]
 fn the_host_can_close_the_window() {
     let _lease = crate::test_context::acquire();
