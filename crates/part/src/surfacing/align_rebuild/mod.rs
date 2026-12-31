@@ -2,6 +2,7 @@
 //! Curve editing, surface continuity measurement & G0–G3 edge alignment,
 //! and surface rebuild & fairing (Milestone M49 P2, #4254).
 
+mod align_locks;
 mod attach;
 mod attach_strip;
 pub mod curve_edit;

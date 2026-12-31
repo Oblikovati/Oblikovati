@@ -34,6 +34,8 @@ pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         choice("slaveEdge", "Moved Edge", SIDES, "UMin"),
         continuity("continuity", "Continuity", "G2"),
         choice("modifyMode", "Modify", &["Edge", "Project"], "Edge"),
+        toggle("lockPosition", "Lock Position", false),
+        toggle("lockTangent", "Lock Tangent", false),
         quantity("tangentScale", "Tangent Scale", Dimension::Unitless, "1.0"),
         quantity(
             "curvatureScale",
@@ -114,6 +116,8 @@ pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "slaveEdgeKey": input.choice("slaveEdge")?,
         "continuity": input.choice("continuity")?.to_lowercase(),
         "modifyMode": input.choice_as("modifyMode", MODIFY_MODES)?,
+        "lockPositionRow": input.toggle("lockPosition")?,
+        "lockTangentRow": input.toggle("lockTangent")?,
         "tangentScale": input.expression("tangentScale")?,
         "curvatureScale": input.expression("curvatureScale")?,
     });
@@ -183,6 +187,8 @@ fn align_panel_values(
         ("slaveEdge", choice_value(&format!("{slave_edge:?}"))),
         ("continuity", shown_continuity(continuity)),
         ("modifyMode", choice_value(align_modify_label(opt.modify))),
+        ("lockPosition", PanelValue::Toggle(opt.lock_position)),
+        ("lockTangent", PanelValue::Toggle(opt.lock_tangent)),
         ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
     ])
