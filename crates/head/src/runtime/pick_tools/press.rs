@@ -132,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pick: ToolPick<'_>,
     ) -> Option<Result<(), String>> {
         let row = match pick {
-            ToolPick::Pixel(at) => return Some(self.change_pick_at(at, PickChange::Toggle)),
+            ToolPick::Pixel(at, _) => return Some(self.change_pick_at(at, PickChange::Toggle)),
             ToolPick::Row(row) => row,
         };
         let Some(Takes::Bodies(kind)) = self.frame.pick_tools.takes() else {

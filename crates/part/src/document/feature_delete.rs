@@ -2,11 +2,29 @@
 //! Deletion of a feature with the parameters that only this feature used.
 
 use super::{PartDocument, invariants, validation_err};
-use crate::feature::FeatureId;
+use crate::{
+    feature::{FeatureId, FeatureReadKey, part::PartFeatureDefinition},
+    history::DocumentSnapshot,
+};
 use oblikovati_foundation::DomainError;
+
+/// The same feature without the reference to `plane`; `None` when it needs the plane otherwise.
+fn with_stored_plane(
+    snapshot: &DocumentSnapshot,
+    reader: &PartFeatureDefinition,
+    plane: FeatureId,
+) -> Result<Option<PartFeatureDefinition>, DomainError> {
+    let PartFeatureDefinition::Surfacing(curve) = reader else {
+        return Ok(None);
+    };
+    let stored = curve.with_stored_plane(snapshot, plane);
+    let stored = stored.map_err(|cause| validation_err("store the plane", cause))?;
+    Ok(stored.map(|stored| PartFeatureDefinition::Surfacing(Box::new(stored))))
+}
 
 impl PartDocument {
     /// Delete a feature if unreferenced by downstream features or sketches, cleaning owned scalars.
+    /// A flat curve does not keep its plane in the part: it stores the place of the plane (#4405).
     ///
     /// # Example
     /// ```no_run
@@ -27,14 +45,35 @@ impl PartDocument {
             &self.sketches,
         )?;
         let sizes = self.size_parameters(id);
-        self.features
-            .remove(id)
-            .map_err(|e| validation_err("delete feature", e))?;
+        self.keep_flat_curves_in_place(id)?;
+        let removed = self.features.remove(id);
+        removed.map_err(|e| validation_err("delete feature", e))?;
         self.extras.model_states.forget_feature(id.0);
         self.remove_owned_scalars(&scalars)?;
         self.remove_unread_parameters(&sizes)?;
         self.bump_generation();
         Ok(())
+    }
+
+    /// Store the place of the plane `id` in each flat curve that uses it. When a different feature
+    /// also uses the plane, nothing changes and the removal tells its readers.
+    fn keep_flat_curves_in_place(&mut self, id: FeatureId) -> Result<(), DomainError> {
+        let key = FeatureReadKey::Feature(id);
+        let features = self.features.features().iter();
+        let readers: Vec<_> = features
+            .filter(|it| it.reads().keys().contains(&key))
+            .collect();
+        if readers.is_empty() {
+            return Ok(());
+        }
+        let snapshot = self.to_eval_snapshot();
+        let kept = readers.into_iter().map(|reader| {
+            let curve = with_stored_plane(&snapshot, reader.definition(), id)?;
+            Ok(curve.map(|curve| (reader.id(), curve)))
+        });
+        let kept: Option<Vec<_>> = kept.collect::<Result<_, DomainError>>()?;
+        let mut kept = kept.unwrap_or_default().into_iter();
+        kept.try_for_each(|(reader, curve)| self.replace_feature(reader, curve))
     }
 
     fn feature_owned_scalar_ids(&self, id: FeatureId) -> Result<Vec<u64>, DomainError> {

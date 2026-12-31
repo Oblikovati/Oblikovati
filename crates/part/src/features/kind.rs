@@ -119,6 +119,8 @@ pub enum PartFeatureKind {
     ContourSections,
     CurveOnSurface,
     SymmetricFillet,
+    ReverseSurfaceUv,
+    SymmetryPlaneAlign,
 }
 
 impl PartFeatureKind {
@@ -235,6 +237,8 @@ impl PartFeatureKind {
         Self::ContourSections,
         Self::CurveOnSurface,
         Self::SymmetricFillet,
+        Self::ReverseSurfaceUv,
+        Self::SymmetryPlaneAlign,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

@@ -21,6 +21,13 @@ type ResolvedSketchFrame<'a> = (
     &'a crate::document_sketch::PlacedSketch,
 );
 
+/// An item that the definition of a feature stores: a point of a curve, or a plane.
+fn stored_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    let point = part.blend_point_place(item)?;
+    let point = point.map(|at| vec![[at, at]]);
+    Ok(point.or_else(|| part.stored_plane_outline(item)))
+}
+
 impl EvaluatedPart {
     /// The border of a selected item as line segments; a point gives one segment without length.
     /// `item` is a panel reference, such as `edge:<key>`, `body/0`, or `sketch:2/profile/1`, or
@@ -43,6 +50,9 @@ impl EvaluatedPart {
             return Ok(axes);
         }
         if let Some(lines) = spatial_item_outline(part, item)? {
+            return Ok(lines);
+        }
+        if let Some(lines) = stored_item_outline(part, item)? {
             return Ok(lines);
         }
         if item.starts_with("freeform/") {

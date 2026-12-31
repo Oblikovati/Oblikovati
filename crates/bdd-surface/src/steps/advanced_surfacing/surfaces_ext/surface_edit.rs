@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Trim Convert, Planarize Hull, and Reverse Surface UV. The application has none of the three
+//! Trim Convert, Planarize Hull, and Reverse Surface UV. The application does not have the first two
 //! commands (#4304, review of #4453).
 
 use crate::{
     steps::{
         advanced_surfacing::{
             audit::notes::{recall, remember},
+            edit_panel::set_open_choice,
             geometry_probe::{Point3, distance, feature_body, minus, surface_at},
             ops::trim_stages::{
                 IN_CIRCLE, OUT_OF_CIRCLE, SECOND_TRIM, given_patch_trimmed_with_hole,
@@ -32,6 +33,7 @@ const PLANARIZE_HULL: &str = "Planarize Hull";
 const REVERSE_UV: &str = "Reverse Surface UV";
 const WAVY: &str = "PlanarizePatch1";
 const UV_PATCH: &str = "UvPatch1";
+const UV_POINTS: &str = "uv-points";
 /// Parameters that a swap or a reversal takes to other places of the surface.
 const PLACES: [[f64; 2]; 3] = [[0.25, 0.75], [0.1, 0.3], [0.9, 0.4]];
 
@@ -223,24 +225,37 @@ fn given_patch_known_uv(world: &mut BddWorld) {
     let row = |y: f64, z: f64| [[0.0, y, 0.0], [5.0, y, z], [10.0, y, 0.0]];
     let args = json!({ "uCurves": [row(0.0, 0.0), row(3.0, 0.5), row(6.0, 0.0)] });
     add_named_feature(world, "networkSurface", args, UV_PATCH);
+    // The change replaces the surface, thus its shape must be read before.
+    let before = PLACES.map(|uv| surface_at(world, UV_PATCH, uv).0);
+    remember(world, UV_POINTS, &before.concat());
 }
 
 #[when("I swap U and V")]
 fn when_swap_uv(world: &mut BddWorld) {
+    change_directions(world, [5.0, 3.0, 0.5], "Swap UV");
+}
+
+/// Change the U and V directions of the surface at the place `at` with the tool of the application.
+///
+/// # Example
+/// `change_directions(world, [5.0, 5.0, 0.0], "Reverse U");`
+pub(crate) fn change_directions(world: &mut BddWorld, at: Point3, operation: &str) {
     begin(world, REVERSE_UV);
-    pick_at(world, "Surface", [5.0, 3.0, 0.5]);
-    click_ui_widget(world, "Swap UV");
+    pick_at(world, "Surface", at);
+    set_open_choice(world, "Operation", operation);
     accept(world);
 }
 
 #[then("the former U direction becomes V and the shape is unchanged")]
 fn then_former_u_becomes_v(world: &mut BddWorld) {
     let swapped = made(world);
-    for [u, v] in PLACES {
-        let before = surface_at(world, UV_PATCH, [u, v]).0;
+    let points = recall(world, UV_POINTS);
+    let (points, _) = points.as_chunks::<3>();
+    assert_eq!(points.len(), PLACES.len(), "points of the first shape");
+    for ([u, v], before) in PLACES.into_iter().zip(points) {
         let after = surface_at(world, &swapped, [v, u]).0;
         assert!(
-            distance(before, after) < 1e-4,
+            distance(*before, after) < 1e-4,
             "({u}, {v}) is at {before:?}, then {after:?}"
         );
     }
@@ -248,10 +263,7 @@ fn then_former_u_becomes_v(world: &mut BddWorld) {
 
 #[when("I reverse its U direction")]
 fn when_reverse_u_direction(world: &mut BddWorld) {
-    begin(world, REVERSE_UV);
-    pick_at(world, "Surface", [1.0, 5.0, 0.0]);
-    click_ui_widget(world, "Reverse U");
-    accept(world);
+    change_directions(world, [1.0, 5.0, 0.0], "Reverse U");
 }
 
 #[then("the hole is still in the same place in 3D")]

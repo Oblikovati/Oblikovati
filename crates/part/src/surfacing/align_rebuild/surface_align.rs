@@ -2,6 +2,7 @@
 //! Surface-to-surface boundary continuity measurement (`G0..G3`) and exact CV-row
 //! alignment (`align_surface_edge`) for Class-A NURBS patches (Milestone M49 P2, #4254).
 
+use super::align_locks::{LockedRows, locked_rows, require_free_rows};
 use super::curve_edit::{collocation_matrix, greville_abscissae};
 use super::surface_align_helpers::{
     DERIV_EPS, boundary_derivative_matrix, continuity_rank, edge_curve_end, edge_layout, end_param,
@@ -45,6 +46,12 @@ pub struct AlignSurfaceOptions {
     pub tangent_scale: f64,
     #[serde(default = "default_align_scale")]
     pub curvature_scale: f64,
+    /// The CV row at the edge of the moved surface stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_position: bool,
+    /// The second CV row of the moved surface stays.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub lock_tangent: bool,
 }
 
 impl Default for AlignSurfaceOptions {
@@ -53,6 +60,8 @@ impl Default for AlignSurfaceOptions {
             modify: AlignModifyMode::Edge,
             tangent_scale: 1.0,
             curvature_scale: 1.0,
+            lock_position: false,
+            lock_tangent: false,
         }
     }
 }
@@ -176,6 +185,7 @@ pub fn align_surface_edge_with_options(
     let Some(rank) = continuity_rank(order) else {
         return Ok(slave.clone());
     };
+    require_free_rows(slave, slave_edge, rank, options)?;
     let r = aligned_master_range(master, master_edge, slave, slave_edge)?;
     let w = refine_slave_to_match_master_edge(master, master_edge, slave, slave_edge, rank, r)?;
     let (cv, wt) =
@@ -211,6 +221,8 @@ fn validate_align_options(options: AlignSurfaceOptions) -> Result<(), String> {
     Ok(())
 }
 
+/// The distance of a CV row from the edge in rows, and its CVs.
+type SolvedRow = (usize, Vec<[f64; 3]>);
 type AlignGridResult = (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>);
 
 fn solve_aligned_cv_grid(
@@ -219,19 +231,41 @@ fn solve_aligned_cv_grid(
     (rank, range): (usize, (f64, f64)),
     opt: AlignSurfaceOptions,
 ) -> Result<AlignGridResult, String> {
+    let rows = solve_rows(m, (work, s_edge), (rank, range), opt)?;
+    let (_, _, cp, ..) = edge_layout(work, s_edge);
+    let sizes = (rank, cp, opt.modify);
+    Ok(apply_solved_rows(work, s_edge, rows, sizes))
+}
+
+fn solve_rows(
+    m: (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    (work, s_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    (rank, range): (usize, (f64, f64)),
+    opt: AlignSurfaceOptions,
+) -> Result<Vec<SolvedRow>, String> {
     let (cd, ck, cp, ad, ak, ap) = edge_layout(work, s_edge);
     let d_mat = boundary_derivative_matrix(cd, ck, cp, s_edge, rank)?;
     let lt = estimate_cross_scale(m.0, m.1, work, s_edge, range)? * opt.tangent_scale;
     let params = greville_abscissae(ap, ad, ak);
     let sc = (edge_flow_sign(m.1, s_edge), lt, opt.curvature_scale);
-    let targets = build_align_targets(m, (ak, ad, ap), &params, &d_mat, sc, (rank, range))?;
-    apply_solved_rows(
-        work,
-        s_edge,
-        (&params, ad, ak),
-        targets,
-        (rank, cp, opt.modify),
-    )
+    let locked = locked_rows(work, s_edge, &params, opt)?;
+    let basis = (&d_mat[..], &locked);
+    let targets = build_align_targets(m, (ak, ad, ap), &params, basis, sc, (rank, range))?;
+    free_rows(&collocation_matrix(&params, ad, ak), targets, &locked)
+}
+
+/// The CVs of each row that the alignment moves. A locked row keeps its CVs without a difference
+/// from the solution.
+fn free_rows(
+    mat: &[Vec<f64>],
+    targets: Vec<Vec<[f64; 3]>>,
+    locked: &LockedRows,
+) -> Result<Vec<SolvedRow>, String> {
+    let is_free = |depth: &usize| locked.get(*depth).is_none_or(Option::is_none);
+    let targets = targets.into_iter().enumerate();
+    let free = targets.filter(|(depth, _)| is_free(depth));
+    free.map(|(depth, rhs)| Ok((depth, solve_linear_system_3d(mat.to_vec(), rhs)?)))
+        .collect()
 }
 
 fn edge_flow_sign(master_edge: SurfaceBoundaryEdge, slave_edge: SurfaceBoundaryEdge) -> f64 {
@@ -252,7 +286,7 @@ fn build_align_targets(
     (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
     (ak, ad, ap): (&[f64], usize, usize),
     params: &[f64],
-    d_mat: &[Vec<f64>],
+    (d_mat, locked): (&[Vec<f64>], &LockedRows),
     scales: (f64, f64, f64),
     (rank, (sm0, sm1)): (usize, (f64, f64)),
 ) -> Result<Vec<Vec<[f64; 3]>>, String> {
@@ -263,7 +297,7 @@ fn build_align_targets(
         let s_m = (sm0 + ((s_val - a_min) / a_span).clamp(0.0, 1.0) * (sm1 - sm0)).clamp(0.0, 1.0);
         let iso = extract_cross_isoparm(master, m_edge, s_m)?;
         let ft = scaled_target_derivs(&iso.derivatives(end_param(&iso, end_m), rank), rank, scales);
-        forward_substitute_depth(&ft, d_mat, &mut rows, k);
+        forward_substitute_depth(&ft, (d_mat, locked), &mut rows, k);
     }
     Ok(rows)
 }
@@ -291,7 +325,7 @@ fn scaled_target_derivs(
 
 fn forward_substitute_depth(
     f_target: &[[f64; 3]],
-    d_mat: &[Vec<f64>],
+    (d_mat, locked): (&[Vec<f64>], &LockedRows),
     target_rows: &mut [Vec<[f64; 3]>],
     col: usize,
 ) {
@@ -301,7 +335,8 @@ fn forward_substitute_depth(
         for j in 0..r {
             rhs = vec3::sub(rhs, vec3::scale(q[j], d_mat[r][j]));
         }
-        q[r] = vec3::scale(rhs, 1.0 / d_mat[r][r]);
+        let kept = locked.get(r).and_then(Option::as_ref);
+        q[r] = kept.map_or_else(|| vec3::scale(rhs, 1.0 / d_mat[r][r]), |row| row[col]);
         target_rows[r][col] = q[r];
     }
 }
@@ -309,22 +344,18 @@ fn forward_substitute_depth(
 fn apply_solved_rows(
     work: &NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
-    (params, ad, ak): (&[f64], usize, &[f64]),
-    targets: Vec<Vec<[f64; 3]>>,
+    rows: Vec<SolvedRow>,
     (rank, cp, modify): (usize, usize, AlignModifyMode),
-) -> Result<AlignGridResult, String> {
+) -> AlignGridResult {
     let (mut cv, mut wt) = (work.cv_grid.clone(), work.weights.clone());
-    let mat = collocation_matrix(params, ad, ak);
-    let mut row0 = Vec::new();
-    for (depth, rhs) in targets.into_iter().enumerate() {
-        let s = solve_linear_system_3d(mat.clone(), rhs)?;
-        write_boundary_row(&mut cv, wt.as_mut(), edge, depth, &s);
-        row0 = if depth == 0 { s } else { row0 };
+    for (depth, row) in rows {
+        write_boundary_row(&mut cv, wt.as_mut(), edge, depth, &row);
     }
+    let row0 = read_boundary_row(&cv, edge, 0);
     if modify == AlignModifyMode::Project && cp > rank + 1 {
         project_interior_rows(work, &mut cv, edge, &row0, (rank, cp));
     }
-    Ok((cv, wt))
+    (cv, wt)
 }
 
 fn project_interior_rows(

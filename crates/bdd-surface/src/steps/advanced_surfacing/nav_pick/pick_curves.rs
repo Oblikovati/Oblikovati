@@ -106,6 +106,8 @@ fn when_pick_middle_blend_point(world: &mut BddWorld) {
 #[when("I box two of them")]
 fn when_box_two_blend_points(world: &mut BddWorld) {
     start_named_tool(world, "Pick Blend Point");
+    // The panel is on the left, thus the curve must be on the right.
+    look_down_at(world, [-2.0, 1.0, 0.0]);
     drag_places(world, [-1.0, 3.5, 0.0], [4.0, -1.0, 0.0]);
 }
 

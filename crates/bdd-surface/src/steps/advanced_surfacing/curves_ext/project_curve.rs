@@ -19,6 +19,7 @@ use crate::{
             tool_windows::fill_field,
         },
         expect,
+        part::panel_scroll::scroll_to,
         shell::live_controls::control,
     },
     world::BddWorld,
@@ -271,7 +272,13 @@ fn then_shows_vector_object(world: &mut BddWorld) {
     edit_panel::open(world, &made(world));
     expect::field_value(world, VECTOR_OPTIONS, "Picked");
     expect::field_value(world, "Vector", "1/1");
-    expect::text_shown(world, &[AXIS_ROW, "Direction"]);
+    let [x, y, z] = GUIDE_DIRECTION;
+    let size = x.hypot(y).hypot(z);
+    let [x, y, z] = [x / size, y / size, z / size];
+    let direction = format!("Direction: {x:.3}, {y:.3}, {z:.3}");
+    // The result is a text below the fields, which are higher than the panel.
+    scroll_to(world, &direction, -2);
+    expect::text_shown(world, &[&format!("Vector: {AXIS_ROW}"), &direction]);
 }
 
 #[then("the projection runs along X")]

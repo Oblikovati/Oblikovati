@@ -136,7 +136,7 @@ fn align_full_edge_constraint(
     let opts = AlignSurfaceOptions {
         modify: AlignModifyMode::Edge,
         tangent_scale: scale,
-        curvature_scale: 1.0,
+        ..Default::default()
     };
     let (m, me, se) = (&c.master_surface, c.master_edge, c.slave_edge);
     let p = align_surface_edge_with_options(m, me, base, se, c.continuity, opts)

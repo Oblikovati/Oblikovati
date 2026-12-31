@@ -83,6 +83,17 @@ fn dragged_distance(handle: &Arrow, length: f64, pixel: f64) -> f64 {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Read the arrows and the ends that the pointer can drag.
+    pub(super) fn refresh_handles(&mut self) {
+        self.refresh_distance_handles();
+        self.refresh_blend_ends();
+    }
+
+    pub(super) fn apply_handles(&self, commands: &mut GuiCommandState) {
+        self.apply_distance_handles(commands);
+        self.apply_blend_drags(commands);
+    }
+
     /// Make the arrows for the present values of the panel.
     pub(super) fn refresh_distance_handles(&mut self) {
         let key = self.handle_key();
@@ -175,10 +186,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// also gets the events of a drag, because a field keeps the keyboard and its old text until
     /// there is a press outside it.
     pub(super) fn keep_event_from_gui(&mut self, event: &ViewportEvent) -> bool {
-        let was_held = self.holds_distance_handle();
-        let consumed =
-            self.try_route_distance_handle(event) || self.consume_runtime_viewport_event(event);
-        consumed && !was_held && !self.holds_distance_handle()
+        let was_held = self.holds_handle();
+        let consumed = self.try_route_distance_handle(event)
+            || self.try_route_blend_drag(event)
+            || self.consume_runtime_viewport_event(event);
+        consumed && !was_held && !self.holds_handle()
+    }
+
+    fn holds_handle(&self) -> bool {
+        self.holds_distance_handle() || self.holds_blend_drag()
     }
 
     fn holds_distance_handle(&self) -> bool {

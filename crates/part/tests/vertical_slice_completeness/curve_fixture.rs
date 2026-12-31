@@ -85,6 +85,15 @@ impl PartFixture {
                 ("contourSections", args)
             }
             PartFeatureKind::SymmetricFillet => ("symmetricFillet", self.contact_line_args()),
+            PartFeatureKind::ReverseSurfaceUv => {
+                let target = json!({ "referenceKey": self.top_face_hex() });
+                let args = json!({ "target": target, "operation": "reverseU" });
+                ("reverseSurfaceUv", args)
+            }
+            PartFeatureKind::SymmetryPlaneAlign => {
+                let target = json!({ "referenceKey": self.top_face_hex() });
+                ("symmetryPlaneAlign", json!({ "target": target }))
+            }
             PartFeatureKind::Detach => {
                 let curve = self.line([0, 0, 0], [6, 0, 0]);
                 ("detach", json!({ "curve": curve }))
@@ -217,6 +226,8 @@ impl PartFixture {
             PartFeatureKind::ProjectCurve => json!({ "create": "curves" }),
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::SymmetricFillet => json!({ "formFactor": "0.8" }),
+            PartFeatureKind::ReverseSurfaceUv => json!({ "operation": "swapUv" }),
+            PartFeatureKind::SymmetryPlaneAlign => json!({ "tangentScale": "0.5" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),
             PartFeatureKind::ContourSections => json!({ "stepSize": "20 mm" }),

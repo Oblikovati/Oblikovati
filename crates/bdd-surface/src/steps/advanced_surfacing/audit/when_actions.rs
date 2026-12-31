@@ -82,7 +82,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I create an exclusive selection set named \"roof\" from that surface|\
-    I delete the construction plane and move one of the blend points|\
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
@@ -104,6 +103,10 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     }
     if step.value == "I create an exclusive selection set named \"roof\" from that surface" {
         create_exclusive_roof_from_surface(world);
+        return;
+    }
+    if step.value == "I edit the alignment" {
+        edit_last_feature(world);
         return;
     }
     if step.value == "I delete the round feature" {
@@ -169,7 +172,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
 
 #[when(regex = "^(?:\
     I path-array the bead along both curves|\
-    I pick the shared blend point|\
     I pick the shared edge for Stitch and Seam and build with stitches enabled|\
     I pick the whole body and the plane surface and intersect them|\
     I pick the whole body, place a region pin and choose Divide|\
