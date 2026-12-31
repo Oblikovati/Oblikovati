@@ -3,9 +3,10 @@
 use super::{
     super::{
         curve_input::shown_curve,
+        keep_source::{KEEP_ORIGINALS, keep_originals, replaces_source},
         panel_parts::{choice, number, quantity, shown_reference, shown_surfaces, toggle},
     },
-    CurveTool, KIND_EDIT_CURVE, TOOLS, edited_curve,
+    CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, TOOLS, edited_curve,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -25,6 +26,8 @@ const LABELS: &[&str] = &[
     TOOLS[2].label,
     TOOLS[3].label,
     TOOLS[4].label,
+    TOOLS[5].label,
+    TOOLS[6].label,
 ];
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
@@ -41,11 +44,20 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         quantity("smoothing", "Smoothing", Dimension::Unitless, "0.5"),
         quantity("iterations", "Iterations", Dimension::Unitless, "10"),
         toggle("lockEnds", "Keep End Tangents", true),
+        toggle("cutLoops", "Cut Curve Loops", false),
+        picks("cutter", "Cutting Curve", SelectorKind::Edge, 0, Some(1)),
+        choice(
+            "keep",
+            "Keep",
+            &[KEPT_PARTS[0].0, KEPT_PARTS[1].0],
+            KEPT_PARTS[0].0,
+        ),
+        keep_originals(true),
     ],
 )];
 
 /// The fields other than the curve and the operation: panel field and argument.
-const FIELDS: [(&str, &str); 8] = [
+const FIELDS: [(&str, &str); 12] = [
     ("surfaces", "surface"),
     ("plane", "plane"),
     ("distance", "distance"),
@@ -54,7 +66,25 @@ const FIELDS: [(&str, &str); 8] = [
     ("smoothing", "smoothing"),
     ("iterations", "iterations"),
     ("lockEnds", "lockEnds"),
+    ("cutLoops", "cutLoops"),
+    ("cutter", "cutter"),
+    ("keep", "keep"),
+    (KEEP_ORIGINALS, KEEP_ORIGINALS),
 ];
+
+/// The panel shows only the fields that the operation reads.
+pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    let label = match values.get("operation") {
+        Some(PanelValue::Choice(label)) => label,
+        _ => TOOLS[0].label,
+    };
+    let tool = TOOLS.iter().find(|tool| tool.label == label);
+    let argument = FIELDS.iter().find(|(shown, _)| *shown == field);
+    match (tool, argument) {
+        (Some(tool), Some((_, argument))) => tool.args.contains(argument),
+        _ => true,
+    }
+}
 
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let tool = selected_tool(input)?;
@@ -82,14 +112,19 @@ fn field_value(input: &mut PanelInput<'_>, field: &'static str) -> Result<Value,
     Ok(match field {
         "surfaces" => json!(input.surfaces(field)?.remove(0)),
         "plane" => json!(input.optional_pick(field)?),
-        "lockEnds" => json!(input.toggle(field)?),
+        "lockEnds" | "cutLoops" | KEEP_ORIGINALS => json!(input.toggle(field)?),
+        "cutter" => {
+            input.single_pick(field)?;
+            input.curves(field)?.remove(0)
+        }
+        "keep" => json!(input.choice_as(field, &KEPT_PARTS)?),
         "smoothing" => json!(input.number(field)?),
         "degree" | "spans" | "iterations" => json!(input.count(field)?),
         _ => json!(input.expression(field)?),
     })
 }
 
-pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let Some(edited) = edited_curve(def) else {
         return InitialPanelValues::new();
     };
@@ -100,6 +135,11 @@ pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPane
         ("surfaces", shown_surfaces(def)),
         ("plane", sel_val(plane)),
         ("operation", choice_value(shown_tool(edited))),
+        ("cutter", shown_curve(def, 1)),
+        (
+            KEEP_ORIGINALS,
+            PanelValue::Toggle(!replaces_source(edited, doc)),
+        ),
     ]);
     shown.extend(shown_sizes(edited.curve_edit_recipe()));
     shown
@@ -114,7 +154,11 @@ fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
         SurfacingCurveKind::ReverseCurve => "Reverse",
         SurfacingCurveKind::RebuildCurve => "Rebuild",
         SurfacingCurveKind::FairCurve => "Fair",
+        SurfacingCurveKind::OffsetCurve if !edited.input_refs().body_refs.is_empty() => {
+            "Offset on Surface"
+        }
         SurfacingCurveKind::OffsetCurve => "Offset",
+        SurfacingCurveKind::TrimmedCurve => "Trim",
         SurfacingCurveKind::ProjectedCurve => "Project",
         _ => "",
     }
@@ -125,6 +169,18 @@ fn shown_fair_sizes(smoothing_factor: f64, iterations: usize, lock: bool) -> Ini
         ("smoothing", number(smoothing_factor)),
         ("iterations", number(iterations as f64)),
         ("lockEnds", PanelValue::Toggle(lock)),
+    ])
+}
+
+fn shown_kept_part(keep_end: bool) -> InitialPanelValues {
+    let (label, ..) = KEPT_PARTS[usize::from(keep_end)];
+    panel_map([("keep", choice_value(label))])
+}
+
+fn shown_offset(distance: f64, cut_loops: bool) -> InitialPanelValues {
+    panel_map([
+        ("distance", expr_val(distance, "cm")),
+        ("cutLoops", PanelValue::Toggle(cut_loops)),
     ])
 }
 
@@ -139,9 +195,11 @@ fn shown_sizes(recipe: Option<&CurveEditRecipe>) -> InitialPanelValues {
             iterations,
             lock_end_tangents,
         }) => shown_fair_sizes(*smoothing_factor, *iterations, *lock_end_tangents),
-        Some(CurveEditRecipe::Offset { distance }) => {
-            panel_map([("distance", expr_val(*distance, "cm"))])
-        }
+        Some(CurveEditRecipe::Offset {
+            distance,
+            cut_loops,
+        }) => shown_offset(*distance, *cut_loops),
+        Some(CurveEditRecipe::Trim { keep_end }) => shown_kept_part(*keep_end),
         _ => InitialPanelValues::new(),
     }
 }

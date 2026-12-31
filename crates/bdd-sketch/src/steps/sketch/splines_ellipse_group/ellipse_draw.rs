@@ -170,7 +170,12 @@ pub(in crate::steps::sketch) fn place_on_curve(world: &BddWorld, oval: Oval, ang
 /// Look at the ellipse, which fills a third of the view.
 pub(super) fn look(world: &BddWorld, oval: Oval) {
     let center = center(world);
-    pick::look_at_area(world, center, oval.radii[0] * 2.0 * AREA);
+    pick::look_at_area(world, center, view_size(oval));
+}
+
+/// The size of the usual view of the ellipse, in centimeters.
+pub(super) fn view_size(oval: Oval) -> f64 {
+    oval.radii[0] * 2.0 * AREA
 }
 
 /// Open Measure and select the curve of the ellipse.

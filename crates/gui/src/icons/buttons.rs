@@ -269,10 +269,22 @@ fn show_command_help_tip(ui: &Ui, action: &GuiShellAction) {
         GuiShellAction::ToggleCenterPointFormat => "Sketch3D.CenterPoint",
         _ => return,
     };
-    if hovered(ui)
-        && let Some(help) = crate::declarative::command_help::command_help(key)
-    {
-        ui.tip_text(help);
+    show_help_of(ui, key);
+}
+
+/// Show the help of `command` while the pointer is on the last button.
+///
+/// # Example
+/// `show_help_of(ui, "Assembly.Joint")`
+pub(crate) fn show_help_of(ui: &Ui, command: &str) {
+    use crate::declarative::{command_help::command_help, command_illustration as picture};
+    let Some(help) = command_help(command) else {
+        return;
+    };
+    match picture::illustration(command) {
+        Some(shown) => picture::draw(ui, &help, &shown, hovered(ui)),
+        None if hovered(ui) => ui.tip_text(help),
+        None => {}
     }
 }
 

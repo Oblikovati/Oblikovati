@@ -2,7 +2,7 @@
 //! The rows of the context menu for the relations of the open 3D sketch (#4431).
 
 use super::{
-    spatial_curve_menu::BREAK_LINK,
+    spatial_curve_menu::{BREAK_LINK, TO_CV, TO_INTERPOLATION},
     spatial_curve_style::CURVE_PROPERTIES,
     spatial_delete::DELETE_IN_SPATIAL_SKETCH,
     spatial_dimensions::{PLANAR_DIMENSION, SPATIAL_DIMENSION},
@@ -351,16 +351,15 @@ fn push_included_curve_rows(rows: &mut Vec<GuiViewportMenuRow>) {
     let repeat = GuiShellAction::Command("Sketch3D.IncludeGeometry");
     rows.insert(0, row("Repeat Include Geometry", repeat));
     rows.push(row("Break Link", GuiShellAction::Command(BREAK_LINK)));
-    let others = [
-        ("Insert Point", "Sketch3D.Point"),
-        ("Find in Browser", FIND_IN_BROWSER),
-        ("Previous View", "View.Previous"),
-        ("Home View", "View.Home"),
-        ("Help Topics", "Help.CommandManual"),
-    ];
-    rows.extend(
-        others.map(|(label, command)| row(label, GuiShellAction::RunCommand(command.into()))),
-    );
+    let run = |label, command: &str| row(label, GuiShellAction::RunCommand(command.into()));
+    rows.push(run("Insert Point", "Sketch3D.Point"));
+    rows.push(row(
+        "Find in Browser",
+        GuiShellAction::Command(FIND_IN_BROWSER),
+    ));
+    rows.push(run("Previous View", "View.Previous"));
+    rows.push(run("Home View", "View.Home"));
+    rows.push(run("Help Topics", "Help.CommandManual"));
 }
 
 fn delete_row() -> GuiViewportMenuRow {
@@ -394,7 +393,7 @@ fn push_spline_rows(
 }
 
 fn push_cv_spline_rows(rows: &mut Vec<GuiViewportMenuRow>) {
-    let convert = GuiShellAction::Command("Sketch3D.Spline");
+    let convert = GuiShellAction::Command(TO_INTERPOLATION);
     rows.push(row("Convert to Interpolation", convert));
     rows.push(row(
         "Insert Vertex",
@@ -403,10 +402,7 @@ fn push_cv_spline_rows(rows: &mut Vec<GuiViewportMenuRow>) {
 }
 
 fn push_interp_spline_rows(rows: &mut Vec<GuiViewportMenuRow>) {
-    rows.push(row(
-        "Convert to CV Spline",
-        GuiShellAction::Command("Sketch3D.ControlPointSpline"),
-    ));
+    rows.push(row("Convert to CV Spline", GuiShellAction::Command(TO_CV)));
     rows.push(row(
         "Fit Method",
         GuiShellAction::Command("Sketch3D.Spline"),

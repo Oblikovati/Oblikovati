@@ -5,6 +5,7 @@ use crate::identity::ReferenceEnvelope;
 use martensite_tkfillet::brep_fillet_api::BRepFilletAPIMakeChamfer;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 mod blend_helpers;
+mod body_closure;
 mod chamfer_v2;
 pub(super) mod combine;
 mod delete_face;

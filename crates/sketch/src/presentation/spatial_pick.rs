@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Which point or curve of a 3D sketch is at the cursor (#4308).
 
-use super::spatial::SpatialStrokes;
+use super::{spatial::SpatialStrokes, spatial_spline_aids::handle_segment};
 use crate::{
     document_sketch::{DocumentSketchId, DocumentSketches},
     kernel::SketchKernelService,
@@ -174,7 +174,7 @@ impl DocumentSketches {
         let sketch = self.spatial_sketches().iter().find(|it| it.editing())?;
         let mut hits = Vec::new();
         for handle in sketch.spline_handles() {
-            let Some(seg) = spline_handle_segment(sketch, handle) else {
+            let Some(seg) = handle_segment(sketch, handle) else {
                 continue;
             };
             push_segment_hits(&mut hits, handle.id.0, &seg, line, &near);
@@ -310,19 +310,6 @@ fn push_segment_hits(
         let at = SketchKernelService::nearest_on_segment(line, pair[0], pair[1]);
         hits.extend(near(at).map(|d| (d, (id, at))));
     }
-}
-
-fn spline_handle_segment(
-    sketch: &SpatialSketch,
-    handle: &crate::spatial_sketch::SpatialSplineHandle,
-) -> Option<[[f64; 3]; 2]> {
-    let spline = sketch.splines().iter().find(|s| s.id == handle.spline)?;
-    let positions = sketch.spline_control_positions(spline)?;
-    let origin = *positions.get(handle.fit_point_index)?;
-    let half = handle.weight.max(1.0);
-    let a = std::array::from_fn(|i| origin[i] - handle.tangent[i] * half);
-    let b = std::array::from_fn(|i| origin[i] + handle.tangent[i] * half);
-    Some([a, b])
 }
 
 impl SpatialSketch {

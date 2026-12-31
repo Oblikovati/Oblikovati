@@ -184,6 +184,7 @@ fn assemble_relationships((ui, origin, state, owners, actions): PanelEnv<'_, '_>
         if draw_cell_icon(ui, origin, icons, (i, lbl, g, dis)) {
             actions.push(GuiShellAction::Command(cmd));
         }
+        crate::icons::show_help_of(ui, cmd);
     }
 }
 

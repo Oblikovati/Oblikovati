@@ -3,7 +3,7 @@
 
 use super::shared::{
     add_feature, assert_live_ui_text, assert_min_bodies, assert_widget_present, click_ui_widget,
-    create_nurbs_primitive, ensure_part_doc, exec_cmd, list_model_features, start_named_tool,
+    create_nurbs_primitive, ensure_part_doc, list_model_features, start_named_tool,
 };
 use super::{
     audit::drawn_panels::click_panel,
@@ -145,11 +145,6 @@ fn when_pair_surfacing_op(world: &mut BddWorld, verb: String) {
         (true, false) => mesh_ops_a::bridge_runs(world),
         (false, _) => mesh_ops_c::intersect_mesh(world, has("FarMesh")),
     }
-}
-
-#[when("I click the mirrored half")]
-fn when_click_mirrored_half(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Symmetry");
 }
 
 #[when("I delete it")]

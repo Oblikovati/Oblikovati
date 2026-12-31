@@ -108,12 +108,10 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the referenced geometry is not stored inside the document|\
     the region pin is shown at the same place on the patch with the same action|\
     the reported minimum and maximum each change by 1 mm|\
-    the result curve covers the first quarter of the parameter range of the original|\
     the result has a primary rolled edge, a primary flange, a secondary rolled edge and a secondary flange|\
     the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\
     the result is one group that holds the projected curves|\
-    the result still runs from the start of the original to the new crossing|\
     the retopo feature lists no projection target\
     )$")]
 fn then_audit_group_44(world: &mut BddWorld, step: &Step) {

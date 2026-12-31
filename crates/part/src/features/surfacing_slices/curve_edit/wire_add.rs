@@ -3,9 +3,10 @@
 use super::{
     super::{
         curve_input::followed_curves,
+        keep_source::{KEEP_ORIGINALS, with_kept_source},
         source_args::{SourceArgs, finalize_from_sources},
     },
-    CurveTool, KIND_EDIT_CURVE, TOOLS,
+    CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, TOOLS,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -25,18 +26,23 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
     integer: &["degree", "spans", "iterations"],
     number: &["smoothing"],
     text: &["surface", "plane", "distance"],
-    boolean: &["lockEnds"],
-    object: &["curve"],
-    choice: &[(
-        "operation",
-        &[
-            TOOLS[0].name,
-            TOOLS[1].name,
-            TOOLS[2].name,
-            TOOLS[3].name,
-            TOOLS[4].name,
-        ],
-    )],
+    boolean: &["lockEnds", "cutLoops", KEEP_ORIGINALS],
+    object: &["curve", "cutter"],
+    choice: &[
+        (
+            "operation",
+            &[
+                TOOLS[0].name,
+                TOOLS[1].name,
+                TOOLS[2].name,
+                TOOLS[3].name,
+                TOOLS[4].name,
+                TOOLS[5].name,
+                TOOLS[6].name,
+            ],
+        ),
+        ("keep", &[KEPT_PARTS[0].1, KEPT_PARTS[1].1]),
+    ],
     ..NO_ARGS
 };
 
@@ -47,7 +53,11 @@ fn resolve_curve_refs(
     tool: &CurveTool,
 ) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let (curve, followed) = followed_curves(doc, eval, source, ("curve", &[]))?;
+    let others: &[&str] = match tool.args.contains(&"cutter") {
+        true => &["cutter"],
+        false => &[],
+    };
+    let (curve, followed) = followed_curves(doc, eval, source, ("curve", others))?;
     refs.sketch_curve_refs = followed.sketch_curve_refs;
     Ok((curve, refs))
 }
@@ -68,7 +78,20 @@ pub(crate) fn add_edited_curve(
     let (kind, recipe) = recipe(doc, source, tool)?;
     let op = SurfacingOperation::Curve3D { kind, curve };
     let opts = (recipe, SurfacingEvalOptions::default());
-    finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)
+    let made = finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)?;
+    keep_or_replace(doc, source, tool, made)
+}
+
+fn keep_or_replace(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+    made: (String, PartFeatureDefinition),
+) -> AddedFeature {
+    match tool.args.contains(&KEEP_ORIGINALS) {
+        true => with_kept_source(doc, source, made),
+        false => Ok(made),
+    }
 }
 
 /// The surface and the plane that the tool uses.
@@ -99,12 +122,18 @@ fn named_tool(source: SourceArgs<'_>) -> Result<&'static CurveTool, DomainError>
 type Recipe = (SurfacingCurveKind, Option<CurveEditRecipe>);
 
 fn offset_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, DomainError> {
-    source.required("plane")?;
-    let distance = source.length(doc, "distance")?;
-    Ok((
-        SurfacingCurveKind::OffsetCurve,
-        Some(CurveEditRecipe::Offset { distance }),
-    ))
+    let recipe = CurveEditRecipe::Offset {
+        distance: source.length(doc, "distance")?,
+        cut_loops: source.switch("cutLoops", false)?,
+    };
+    Ok((SurfacingCurveKind::OffsetCurve, Some(recipe)))
+}
+
+fn trim(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    let keep = source.choice("keep", &KEPT_PARTS)?;
+    Ok(CurveEditRecipe::Trim {
+        keep_end: keep == KEPT_PARTS[1].1,
+    })
 }
 
 fn recipe(
@@ -118,7 +147,12 @@ fn recipe(
         "reverse" => (Kind::ReverseCurve, None),
         "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
-        "offset" => return offset_recipe(doc, source),
+        "offset" => {
+            source.required("plane")?;
+            return offset_recipe(doc, source);
+        }
+        "offsetOnSurface" => return offset_recipe(doc, source),
+        "trim" => (Kind::TrimmedCurve, Some(trim(source)?)),
         _ => (Kind::ProjectedCurve, Some(project)),
     })
 }

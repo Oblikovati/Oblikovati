@@ -361,6 +361,7 @@ fn is_in_place_curve(kind: SurfacingCurveKind) -> bool {
             | SurfacingCurveKind::RebuildCurve
             | SurfacingCurveKind::FairCurve
             | SurfacingCurveKind::PlanarizeCurve
+            | SurfacingCurveKind::TrimmedCurve
     )
 }
 

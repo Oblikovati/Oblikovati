@@ -142,16 +142,18 @@ fn spline_remains_in_place(world: &mut BddWorld) {
 #[when("the user clicks the middle fit point and expands the nearby pick chooser")]
 fn click_middle_and_expand_chooser(world: &mut BddWorld) {
     spline_draw::click_middle_point(world);
+    pick::chooser_open(world);
 }
 
 #[then("the chooser lists a Point followed by a Curve in the active sketch")]
 fn chooser_lists_point_then_curve(world: &mut BddWorld) {
-    assertions::assert_sketch_kind(world, "point", 1);
+    pick::chooser_lists(world, &["Point", "Curve"]);
 }
 
 #[when("the user chooses the Curve candidate and right-clicks empty viewport space")]
 fn choose_curve_candidate_and_right_click(world: &mut BddWorld) {
-    spline_draw::click_curve(world);
+    pick::choose_candidate(world, "Curve", 0);
+    pick::chooser_closed(world);
     spline_draw::right_click_empty(world);
 }
 

@@ -31,6 +31,7 @@ mod browser_view_options;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;
+pub(crate) mod command_illustration;
 pub mod command_window;
 mod constraint_settings_panel;
 mod detached_drawing;

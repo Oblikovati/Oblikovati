@@ -33,6 +33,7 @@ mod item_pick;
 #[cfg(test)]
 mod item_pick_tests;
 mod item_plane;
+mod key_strokes;
 mod machining;
 #[cfg(test)]
 mod machining_tests;

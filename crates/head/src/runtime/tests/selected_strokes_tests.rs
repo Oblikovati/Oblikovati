@@ -7,7 +7,10 @@ use crate::runtime::{
         part_panel_picks_tests::{frame, runtime_over_box},
     },
 };
-use oblikovati_api::{types::Rgba, wire::METHOD_SKETCH3_D_ADD_ENTITY};
+use oblikovati_api::{
+    types::Rgba,
+    wire::{METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_SET_SPLINE_HANDLE},
+};
 use oblikovati_command_core::{SketchLineStyle, SketchOverlayPalette, SketchRenderPrimitive};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -82,4 +85,51 @@ fn a_selected_construction_curve_has_dashes_in_the_color_of_the_selection() {
     click(&mut rt, [4.0, 1.2, 0.0]);
     let blue = rt.outline_color().expect("a color");
     assert_eq!(shown(&mut rt), ((blue, SketchLineStyle::Dash, 3.0), 0));
+}
+
+/// An interpolation spline whose first point has a handle parallel to Z.
+fn runtime_with_handle() -> Runtime {
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let points = json!([[4.0, 0.0, 0.0], [5.0, 1.0, 0.0], [6.0, 0.0, 0.0]]);
+    let spline = json!({"sketchIndex": 0, "kind": "spline", "points": points});
+    let spline = call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, spline);
+    let handle = json!({
+        "sketchIndex": 0, "spline": spline["entityId"], "fitPointIndex": 0, "active": true,
+        "tangent": [0.0, 1.0, 0.0], "weight": 1.0
+    });
+    call_wire(&mut rt, METHOD_SKETCH3_D_SET_SPLINE_HANDLE, handle);
+    frame(&mut rt);
+    rt
+}
+
+/// The color of the only dashed stroke.
+fn color_of_dashes(rt: &mut Runtime) -> Rgba {
+    rt.sync_display_from_workspace().expect("strokes");
+    let source = rt.take_sketch_overlay().flatten().expect("strokes");
+    let batch = source.sample_display(0.01, &SketchOverlayPalette::dark_default());
+    let items = batch.expect("strokes").items.into_iter();
+    let mut colors = items.filter_map(|item| match item.primitive {
+        SketchRenderPrimitive::Paths3D {
+            color,
+            line_style: SketchLineStyle::Dash,
+            ..
+        } => Some(color),
+        _ => None,
+    });
+    colors.next().expect("the handle")
+}
+
+/// A click found the handle, but the view did not show it (#4430).
+#[test]
+fn a_spline_handle_is_visible_and_has_the_color_of_the_selection() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_handle();
+    let usual = SketchOverlayPalette::dark_default().geometry;
+    assert_eq!(color_of_dashes(&mut rt), usual);
+
+    click(&mut rt, [4.0, -0.7, 0.0]);
+    assert_eq!(rt.selected_model_items().len(), 1);
+    let blue = rt.outline_color().expect("a color");
+    assert_eq!(color_of_dashes(&mut rt), blue);
 }
