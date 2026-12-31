@@ -119,7 +119,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::AnswerCloseLoop(_)
         | Action::EditDimensionValue(_)
         | Action::SetSketchLineStyle { .. }
-        | Action::SetBlockDefinitionStyle { .. }
+        | Action::SetBlockStyle { .. }
         | Action::SelectBrowserSketch { .. }
         | Action::SetSketchVisibility { .. }
         | Action::EditSketch { .. }
