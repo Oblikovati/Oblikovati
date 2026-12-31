@@ -27,7 +27,7 @@ pub(crate) fn recall(world: &BddWorld, name: &str) -> Vec<f64> {
 ///
 /// # Example
 /// `start_not_made("a transformer rig with one target surface");`
-pub(super) fn start_not_made(step: &str) -> ! {
+pub(crate) fn start_not_made(step: &str) -> ! {
     panic!("step not implemented: {step:?}; expected a step that makes it in the live application")
 }
 
