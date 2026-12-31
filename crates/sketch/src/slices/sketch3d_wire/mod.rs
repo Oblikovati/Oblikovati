@@ -476,22 +476,22 @@ fn count_equations(sketch: &SpatialSketch) -> usize {
         + sketch.dimensions().iter().filter(|d| !d.driven).count()
 }
 
-pub(super) fn sketch_info(index: usize, sketch: &SpatialSketch) -> Result<Sketch3DInfo, Error> {
-    let dof = analyze_dof(sketch)?;
-    let name = sketch
-        .name()
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
+pub(super) fn sketch_info(
+    sketches: &DocumentSketches,
+    index: usize,
+    sketch: &SpatialSketch,
+) -> Result<Sketch3DInfo, Error> {
+    let default_name = || format!("3D Sketch{}", index + 1);
     Ok(Sketch3DInfo {
         index: wire_count(index)?,
-        name,
+        name: sketch.name().map_or_else(default_name, str::to_owned),
         visible: sketch.visible(),
         dimensions_visible: sketch.dimensions_visible(),
         entity_count: wire_count(entity_count(sketch))?,
-        dof: dof.dof,
+        dof: analyze_dof(sketch)?.dof,
         editing: sketch.editing(),
         healthy: true,
-        shared: false,
+        shared: sketches.is_shared(sketch.id()),
         color: sketch.color().to_owned(),
         defer_updates: sketch.defer_updates(),
     })

@@ -135,6 +135,11 @@ pub enum GuiBrowserChoice {
         sketch: oblikovati_foundation::DocumentSketchId,
         shown: bool,
     },
+    /// Give a sketch that a feature uses a row at the top level, or remove that row.
+    ShareSketch {
+        sketch: oblikovati_foundation::DocumentSketchId,
+        shared: bool,
+    },
     /// Show or hide an attached point cloud.
     ScanVisible {
         name: String,

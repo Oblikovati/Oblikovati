@@ -239,11 +239,27 @@ impl SketchMenuCtx<'_> {
     ) {
         use crate::application::workspace_layout::browser_view::muted_menu_item;
         muted_menu_item(self.ui, "Redefine");
-        let share = share_sketch_label(spatial, self.row.consumed_by.is_some());
-        muted_menu_item(self.ui, share);
+        self.share_item(actions);
         self.sketch_properties_item(spatial, view);
         crate::sketch_delete::sketch_delete_menu(self.ui, self.state, self.row, view, actions);
         muted_menu_item(self.ui, "Measure");
+    }
+
+    /// Only a sketch below a feature can be shared; a shared one can always go back.
+    fn share_item(&self, actions: &mut Vec<GuiShellAction>) {
+        let shared = self.row.is_shared();
+        let choice = crate::GuiBrowserChoice::ShareSketch {
+            sketch: self.row.id,
+            shared: !shared,
+        };
+        let document = self.state.document.unwrap_or(0);
+        let share = GuiShellAction::BrowserChoice { document, choice };
+        let applies = shared || self.row.consumed_by.is_some();
+        let enabled = applies && share.dispatchable(self.state);
+        let item = self.ui.menu_row_config(share_sketch_label(shared));
+        if item.enabled(enabled).build() {
+            actions.push(share);
+        }
     }
 
     fn sketch_properties_item(&self, spatial: bool, view: &mut BrowserView) {
@@ -335,12 +351,8 @@ impl SketchMenuCtx<'_> {
         });
     }
 }
-fn share_sketch_label(spatial: bool, consumed: bool) -> &'static str {
-    if spatial && consumed {
-        "Unshare"
-    } else {
-        "Share Sketch"
-    }
+fn share_sketch_label(shared: bool) -> &'static str {
+    if shared { "Unshare" } else { "Share Sketch" }
 }
 fn record_edit_bounds(ui: &Ui, view: &mut BrowserView) {
     #[cfg(test)]

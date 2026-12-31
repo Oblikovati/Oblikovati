@@ -6,9 +6,7 @@ use super::state::{
 };
 use crate::steps::expect;
 use crate::{
-    steps::sketch3d::shared_live::{
-        active_sketch3d_index, assert_widget_visible, sketch3d_entities,
-    },
+    steps::sketch3d::shared_live::{CHANGE_TIME, active_sketch3d_index, sketch3d_entities},
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -87,13 +85,56 @@ fn lofted_bodies(world: &BddWorld) -> usize {
 
 #[given("the browser shows the sketch both independently and beneath the loft")]
 fn given_browser_shows_shared_sketch(world: &mut BddWorld) {
-    assert_widget_visible(world, "3D Sketch1");
+    // A sketch that one feature uses is only below it; the user shares it to see it twice.
+    let [row] = sketch_rows(world, 1)[..].try_into().expect("one row");
+    world.right_click_at(row).expect("right-click 3D Sketch1");
+    world.click_widget("Share Sketch").expect("Share Sketch");
+    let rows = sketch_rows(world, 2);
+    let below = place_beneath_loft(world);
+    assert!(rows.contains(&below), "{rows:?}: expected {below:?}");
+}
+
+/// The places of the rows of 3D Sketch1, when the browser shows `count` of them.
+fn sketch_rows(world: &BddWorld, count: usize) -> Vec<[i16; 2]> {
+    let find = || {
+        let rows = tree_rows(world);
+        let rows = rows.into_iter().filter(|(name, _)| name == "3D Sketch1");
+        let rows: Vec<_> = rows.map(|(_, at)| at).collect();
+        (rows.len() == count).then_some(rows)
+    };
+    let found = crate::wait::wait_for(CHANGE_TIME, find);
+    found.unwrap_or_else(|| {
+        let rows = tree_rows(world);
+        panic!("browser rows: expected {count} of 3D Sketch1, got {rows:?}")
+    })
+}
+
+/// The rows of the browser from the top to the bottom, each with its center.
+fn tree_rows(world: &BddWorld) -> Vec<(String, [i16; 2])> {
+    let nodes = world.query_widgets().expect("widgets");
+    let rows = nodes.into_iter().filter(|node| node.role == "tree item");
+    let mut rows: Vec<_> = rows
+        .filter_map(|node| Some((node.name.clone(), node.center()?)))
+        .collect();
+    rows.sort_by_key(|(_, [_, y])| *y);
+    rows
+}
+
+/// The first row below the open loft is its sketch.
+fn place_beneath_loft(world: &BddWorld) -> [i16; 2] {
+    let rows = tree_rows(world);
+    let loft = rows.iter().position(|(name, _)| name.starts_with("Loft"));
+    let loft = loft.unwrap_or_else(|| panic!("no loft in {rows:?}"));
+    let (name, at) = &rows[loft + 1];
+    assert_eq!(name, "3D Sketch1", "the row below the loft in {rows:?}");
+    *at
 }
 
 #[when("the user right-clicks the sketch beneath the expanded loft")]
 fn when_right_click_sketch_beneath_loft(world: &mut BddWorld) {
+    let at = place_beneath_loft(world);
     world
-        .right_click_widget("3D Sketch1")
+        .right_click_at(at)
         .expect("right-click 3D Sketch1 beneath loft");
 }
 

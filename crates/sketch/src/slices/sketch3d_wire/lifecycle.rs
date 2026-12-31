@@ -33,7 +33,7 @@ pub(super) fn list(sketches: &DocumentSketches, request: &[u8]) -> Result<Vec<u8
         .spatial_sketches()
         .iter()
         .enumerate()
-        .map(|(i, s)| sketch_info(i, s))
+        .map(|(i, s)| sketch_info(sketches, i, s))
         .collect::<Result<Vec<_>, _>>()?;
     encode_reply(&ListSketches3DResult {
         sketches: Some(items),
@@ -48,7 +48,7 @@ pub(super) fn get(sketches: &DocumentSketches, request: Sketch3DArgs) -> Result<
             request.sketch_index
         ))
     })?;
-    encode_reply(&sketch_info(idx, sketch)?)
+    encode_reply(&sketch_info(sketches, idx, sketch)?)
 }
 
 pub(super) fn delete(
@@ -101,16 +101,16 @@ pub(super) fn set_property(
     request: SetSketch3DPropertyArgs,
 ) -> Result<Vec<u8>, Error> {
     let sketch = spatial_at(sketches, request.sketch_index)?.clone();
-    let updated = apply_property(sketch, &request.property, &request.value)?;
-    sketches.replace_spatial(updated).map_err(api_err)?;
-    let idx = usize::try_from(request.sketch_index).map_err(|_| {
-        Error(format!(
-            "3D sketch index {} out of range (expected >= 0)",
-            request.sketch_index
-        ))
-    })?;
+    if request.property == "shared" {
+        let shared = parse_bool("shared", &request.value)?;
+        sketches.set_shared(sketch.id(), shared).map_err(api_err)?;
+    } else {
+        let updated = apply_property(sketch, &request.property, &request.value)?;
+        sketches.replace_spatial(updated).map_err(api_err)?;
+    }
     let refreshed = spatial_at(sketches, request.sketch_index)?;
-    encode_reply(&sketch_info(idx, refreshed)?)
+    let index = usize::try_from(request.sketch_index).map_err(|cause| Error(cause.to_string()))?;
+    encode_reply(&sketch_info(sketches, index, refreshed)?)
 }
 
 fn apply_property(
@@ -125,7 +125,7 @@ fn apply_property(
         "deferUpdates" => Ok(sketch.with_defer_updates(parse_bool(property, value)?)),
         "color" => Ok(sketch.with_color(value.to_owned())),
         other => Err(Error(format!(
-            "sketch3d.setProperty: unknown property {other:?} (want name|visible|dimensionsVisible|color|deferUpdates)"
+            "sketch3d.setProperty: unknown property {other:?} (want name|visible|shared|dimensionsVisible|color|deferUpdates)"
         ))),
     }
 }

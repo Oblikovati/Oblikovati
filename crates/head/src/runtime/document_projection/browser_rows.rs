@@ -3,13 +3,14 @@
 
 use super::{DesktopRuntime, ProjectionKey};
 use oblikovati_api::wire::{BodyInfo, OccurrenceInfo, OccurrencesResult, Sketch3DInfo, SketchInfo};
-use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
+use oblikovati_foundation::{DatumFeatureId, DocumentSketchId, FeatureReadKey};
 use oblikovati_gui::{
     GuiBrowserBody, GuiBrowserFeature, GuiBrowserOccurrence, GuiBrowserRelationship,
     GuiBrowserSketch, GuiModelBrowser, GuiOccurrencePath, GuiSketchLineStyle,
     declarative::model_browser::BrowserFeatureRow,
 };
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
 
 pub(super) fn features(rows: &[BrowserFeatureRow]) -> Vec<GuiBrowserFeature> {
     rows.iter()
@@ -46,28 +47,31 @@ fn browser_kind(label: &'static str) -> &'static str {
 /// The 2D sketches with their identities, in document order.
 pub(super) fn sketches(
     infos: Vec<(DocumentSketchId, SketchInfo)>,
-    features: &[GuiBrowserFeature],
+    consumers: &SketchConsumers,
 ) -> Vec<GuiBrowserSketch> {
     let rows = infos.into_iter();
-    rows.map(|(id, info)| sketch_row(id, info, features))
+    rows.map(|(id, info)| sketch_row(id, info, consumers.get(&id).copied()))
         .collect()
 }
 
 fn sketch_row(
     id: DocumentSketchId,
     info: SketchInfo,
-    features: &[GuiBrowserFeature],
+    consumed_by: Option<DatumFeatureId>,
 ) -> GuiBrowserSketch {
     GuiBrowserSketch {
         id,
         name: info.name.clone(),
         visible: info.visible,
-        consumed_by: consumer(&info, features),
+        consumed_by,
         line_style: line_style(&info),
         dimensions_shown: true,
         inspection: Ok(info),
     }
 }
+
+/// The first feature that uses each 2D or 3D sketch. The browser puts the sketch below it.
+pub(super) type SketchConsumers = BTreeMap<DocumentSketchId, DatumFeatureId>;
 
 type SpatialChildEntry = (DocumentSketchId, String);
 type SpatialSketchEntry = (DocumentSketchId, bool, Vec<SpatialChildEntry>);
@@ -76,24 +80,31 @@ type SpatialSketchEntry = (DocumentSketchId, bool, Vec<SpatialChildEntry>);
 pub(super) fn spatial_sketches(
     infos: Vec<Sketch3DInfo>,
     entries: &[SpatialSketchEntry],
+    consumers: &SketchConsumers,
 ) -> Vec<GuiBrowserSketch> {
     let mut rows = Vec::with_capacity(entries.len());
     for (info, (id, _, children)) in infos.into_iter().zip(entries) {
-        let visible = info.visible;
-        rows.push(spatial_sketch_row(*id, info));
-        for (child_id, child_name) in children {
-            rows.push(spatial_child_browser_row(*child_id, child_name, visible));
-        }
+        let parent = spatial_sketch_row(*id, info, consumers.get(id).copied());
+        let children = children
+            .iter()
+            .map(|(id, name)| spatial_child_browser_row(*id, name, &parent));
+        let children: Vec<_> = children.collect();
+        rows.push(parent);
+        rows.extend(children);
     }
     rows
 }
 
-fn spatial_sketch_row(id: DocumentSketchId, info: Sketch3DInfo) -> GuiBrowserSketch {
+fn spatial_sketch_row(
+    id: DocumentSketchId,
+    info: Sketch3DInfo,
+    consumed_by: Option<DatumFeatureId>,
+) -> GuiBrowserSketch {
     GuiBrowserSketch {
         id,
         name: info.name.clone(),
         visible: info.visible,
-        consumed_by: None,
+        consumed_by,
         line_style: GuiSketchLineStyle {
             color: hex_color(&info.color),
             ..GuiSketchLineStyle::default()
@@ -103,22 +114,31 @@ fn spatial_sketch_row(id: DocumentSketchId, info: Sketch3DInfo) -> GuiBrowserSke
     }
 }
 
-fn spatial_child_browser_row(id: DocumentSketchId, name: &str, visible: bool) -> GuiBrowserSketch {
-    let info = SketchInfo {
-        name: name.to_owned(),
-        plane: "3D".into(),
-        visible,
-        healthy: true,
-        ..SketchInfo::default()
-    };
+/// A curve of a 3D sketch has its row at each place where the sketch has one.
+fn spatial_child_browser_row(
+    id: DocumentSketchId,
+    name: &str,
+    parent: &GuiBrowserSketch,
+) -> GuiBrowserSketch {
     GuiBrowserSketch {
         id,
         name: name.to_owned(),
-        visible,
-        consumed_by: None,
+        visible: parent.visible,
+        consumed_by: parent.consumed_by,
         line_style: GuiSketchLineStyle::default(),
         dimensions_shown: false,
-        inspection: Ok(info),
+        inspection: Ok(child_info(name, parent)),
+    }
+}
+
+fn child_info(name: &str, parent: &GuiBrowserSketch) -> SketchInfo {
+    SketchInfo {
+        name: name.to_owned(),
+        plane: "3D".into(),
+        visible: parent.visible,
+        shared: parent.is_shared(),
+        healthy: true,
+        ..SketchInfo::default()
     }
 }
 
@@ -138,15 +158,6 @@ fn spatial_info(info: Sketch3DInfo) -> SketchInfo {
         defer_updates: info.defer_updates,
         ..SketchInfo::default()
     }
-}
-
-/// A shared sketch stays at the top level although a feature uses it.
-fn consumer(info: &SketchInfo, features: &[GuiBrowserFeature]) -> Option<DatumFeatureId> {
-    if info.shared || info.owned_by.is_empty() {
-        return None;
-    }
-    let owner = features.iter().find(|row| row.name == info.owned_by)?;
-    Some(owner.id)
 }
 
 fn line_style(info: &SketchInfo) -> GuiSketchLineStyle {
@@ -297,6 +308,23 @@ fn occurrence(path: GuiOccurrencePath, info: OccurrenceInfo, children: Vec<Row>)
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// The consumer of each sketch of the active part, 2D and 3D in the same way.
+    /// The view validates each consumer, thus only a feature with a row is permitted.
+    pub(super) fn sketch_consumers(&self, rows: &[GuiBrowserFeature]) -> SketchConsumers {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let mut consumers = SketchConsumers::new();
+        for feature in part.map_or(&[][..], |part| part.document().features().features()) {
+            for key in feature.reads().keys() {
+                if let FeatureReadKey::Sketch(sketch) = *key {
+                    let first = consumers.entry(DocumentSketchId(sketch));
+                    first.or_insert(DatumFeatureId(feature.id().0));
+                }
+            }
+        }
+        consumers.retain(|_, feature| rows.iter().any(|row| row.id == *feature));
+        consumers
+    }
+
     /// Populate each top-level occurrence row with the unsuppressed UCS features of its part (#4433).
     pub(super) fn populate_occurrence_ucs(&self, rows: &mut [GuiBrowserOccurrence]) {
         let Some(asm) = self

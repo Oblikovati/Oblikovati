@@ -107,6 +107,7 @@ mod runtime_source_tests;
 mod section_preview_tests;
 mod selected_item_menu_tests;
 mod shape_primitives_tests;
+mod shared_sketch_tests;
 pub(super) mod sheet_view_tests;
 mod shell_actions_tests;
 mod shell_panels_failure_tests;
