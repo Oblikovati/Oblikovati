@@ -83,20 +83,31 @@ impl<'payload> ReferenceEnvelope<'payload> {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn encode_current(&self) -> Result<Vec<u8>, ReferenceEnvelopeError> {
-        let length = encoded_payload_length(self.payload.len())?;
-        let mut encoded = Vec::with_capacity(CURRENT_HEADER + self.payload.len());
-        encoded.extend_from_slice(MAGIC);
-        encoded.push(match self.scheme {
-            ReferenceScheme::Semantic => 2,
-            ReferenceScheme::Derived => 3,
-            ReferenceScheme::Legacy | ReferenceScheme::Current => 1,
-        });
-        encoded.extend_from_slice(&self.context.to_le_bytes());
-        encoded.extend_from_slice(&self.kind.to_le_bytes());
-        encoded.extend_from_slice(&length.to_le_bytes());
+        let mut encoded = start_name(self.scheme, (self.context, self.kind), self.payload.len())?;
         encoded.extend_from_slice(self.payload);
         Ok(encoded)
     }
+}
+
+/// The header of a name with room for its payload. A caller that adds the parts of the payload to it
+/// needs one buffer for each name; a mesh has millions of names (#4405).
+pub(super) fn start_name(
+    scheme: ReferenceScheme,
+    (context, kind): (u64, u32),
+    payload: usize,
+) -> Result<Vec<u8>, ReferenceEnvelopeError> {
+    let length = encoded_payload_length(payload)?;
+    let mut encoded = Vec::with_capacity(CURRENT_HEADER + payload);
+    encoded.extend_from_slice(MAGIC);
+    encoded.push(match scheme {
+        ReferenceScheme::Semantic => 2,
+        ReferenceScheme::Derived => 3,
+        ReferenceScheme::Legacy | ReferenceScheme::Current => 1,
+    });
+    encoded.extend_from_slice(&context.to_le_bytes());
+    encoded.extend_from_slice(&kind.to_le_bytes());
+    encoded.extend_from_slice(&length.to_le_bytes());
+    Ok(encoded)
 }
 
 fn require_header(encoded: &[u8], expected: usize) -> Result<(), ReferenceEnvelopeError> {

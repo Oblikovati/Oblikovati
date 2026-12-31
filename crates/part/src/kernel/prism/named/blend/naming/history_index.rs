@@ -2,7 +2,7 @@
 //! O(1) `is_same`-indexed history and incidence lookups for blend naming (#4217).
 use super::*;
 use crate::identity::ReferenceEnvelope;
-use martensite_tkbrep::toptools::IndexedMapOfShape;
+use martensite_tkbrep::{topexp::Explorer, toptools::IndexedMapOfShape};
 
 pub(super) struct HistoryIndex<'a> {
     history: &'a [BlendHistoryRecord],
@@ -136,7 +136,9 @@ impl UpperIncidenceIndex {
         let mut children = IndexedMapOfShape::default();
         let mut parents: Vec<Vec<usize>> = Vec::new();
         for (upper_idx, (_, entity)) in upper.iter().enumerate() {
-            for child in shapes(entity, child_kind)? {
+            // A child that comes two times in one entity gets its parent one time.
+            let found = Explorer::new(entity, child_kind, ShapeEnum::Shape);
+            for child in found.map_err(|cause| cause.to_string())? {
                 let slot = children.add(child).saturating_sub(1);
                 if slot >= parents.len() {
                     parents.resize_with(slot + 1, Vec::new);

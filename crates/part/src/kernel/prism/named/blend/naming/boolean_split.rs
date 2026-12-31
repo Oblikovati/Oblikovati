@@ -83,22 +83,15 @@ impl BlendCandidate {
         history: &DocumentEditHistory,
         document: DocumentGuid,
         entries: Vec<(Vec<u8>, Shape)>,
-    ) -> Result<(ExactReferenceBindings<Shape>, Vec<Vec<u8>>), String> {
-        let expected = entries.clone();
-        let bindings = ExactReferenceBindings::from_entries(document, self.scope.clone(), entries)?;
-        verify_round_trip(&bindings, history, document, &expected)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
-        Ok((bindings, live))
+    ) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+        verified_bindings((history, document), self.scope.clone(), entries)
     }
 
     fn build_lump_topology(
         &self,
         body: Vec<u8>,
         (solid, props): (Shape, crate::kernel::ReleaseProbeProperties),
-        (live, deleted, splits): (Vec<Vec<u8>>, Vec<Vec<u8>>, SplitTopologyNames),
+        (live, deleted, splits): (LiveNames, Vec<Vec<u8>>, SplitTopologyNames),
         bindings: ExactReferenceBindings<Shape>,
     ) -> BlendNamedTopology {
         let mut data = super::section_body::empty_blend_data(solid, body);

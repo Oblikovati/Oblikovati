@@ -117,6 +117,23 @@ fn weld_cleans_duplicate_scan_vertices() {
     assert!((welded.surface_area() - 1.0).abs() < 1e-9);
 }
 
+/// The search reads each cell that the tolerance reaches. Some of these pairs have a cell border
+/// between them, at each position of the grid of cells.
+#[test]
+fn weld_finds_a_duplicate_on_the_other_side_of_a_cell_border() {
+    let tolerance = 1e-5;
+    for step in 0..128 {
+        let x = f64::from(step) * tolerance / 2.0;
+        let near = [x + 0.8 * tolerance, 0.0, 0.0];
+        let far = [x + 1.2 * tolerance, 0.0, 0.0];
+        let points = vec![[x, 0.0, 0.0], near, far, [9.0, 0.0, 0.0], [0.0, 9.0, 0.0]];
+        let mesh = TriangleMesh::new(points, vec![[0, 3, 4]]).unwrap();
+        let welded = weld_duplicate_vertices(&mesh, tolerance).unwrap();
+        assert_eq!(welded.vertices.len(), 4, "x = {x}");
+        assert_eq!(welded.vertices[1], far, "x = {x}");
+    }
+}
+
 #[test]
 fn fill_planar_boundary_holes_closes_interior_quad_hole() {
     // 3x3 planar grid (18 triangles, area 9.0) with center cell (2 triangles) removed.

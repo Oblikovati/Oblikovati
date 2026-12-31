@@ -23,6 +23,10 @@ type WeldGrid = HashMap<(i64, i64, i64), Vec<usize>>;
 /// search in one cell for most vertices; with a side of one tolerance it read 27 (#4405).
 const WELD_CELL_TOLERANCES: f64 = 64.0;
 
+/// The part of a cell between a round coordinate and the border of its cell. Without it each vertex
+/// of a flat mesh at zero was on a border, and its search read two to eight cells (#4405).
+const WELD_CELL_SHIFT: f64 = 0.37;
+
 /// Output of `fill_planar_boundary_holes`, pairing the repaired mesh with hole-fill metrics.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,12 +87,16 @@ fn find_weld_match(
 ) -> Option<usize> {
     let low = grid_cell(p.map(|part| part - tol), cell);
     let high = grid_cell(p.map(|part| part + tol), cell);
+    let is_near = |found: &&usize| vec_dist(p, verts[**found]) <= tol;
+    if low == high {
+        return grid.get(&low)?.iter().find(is_near).copied();
+    }
     (low.0..=high.0)
         .flat_map(|x| (low.1..=high.1).flat_map(move |y| (low.2..=high.2).map(move |z| (x, y, z))))
         .filter_map(|k| grid.get(&k))
         .flatten()
+        .find(is_near)
         .copied()
-        .find(|&r| vec_dist(p, verts[r]) <= tol)
 }
 
 fn remap_non_degenerate_tris(triangles: &[[usize; 3]], remap: &[usize]) -> Vec<[usize; 3]> {
@@ -286,11 +294,8 @@ fn collapse_edge_in_tris(tris: &mut [Option<[usize; 3]>], u: usize, v: usize) ->
 }
 
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {
-    (
-        (p[0] / cell).floor() as i64,
-        (p[1] / cell).floor() as i64,
-        (p[2] / cell).floor() as i64,
-    )
+    let place = |part: f64| (part / cell + WELD_CELL_SHIFT).floor() as i64;
+    (place(p[0]), place(p[1]), place(p[2]))
 }
 
 fn laplacian_step(
