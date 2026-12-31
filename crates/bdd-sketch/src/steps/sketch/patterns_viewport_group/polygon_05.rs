@@ -5,6 +5,7 @@ use super::{ops, polygon_tool};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{annotation, round_tool};
 use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::slots_modify_group::slot_variants;
 use crate::steps::sketch::{panel_checks, shared, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -152,5 +153,8 @@ fn then_six_sided_visible(world: &mut BddWorld) {
 #[then("the profile remains and Ready returns")]
 fn then_profile_remains_ready(world: &mut BddWorld) {
     expect::status(world, &["Ready"]);
+    if slot_variants::has_arc_slot_command(world) {
+        return slot_variants::arc_slot_drawn(world);
+    }
     trace::has_new(world, "line", 6);
 }

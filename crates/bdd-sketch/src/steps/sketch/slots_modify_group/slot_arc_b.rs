@@ -189,7 +189,7 @@ fn sweeps_10427(world: &mut BddWorld) {
 
 #[then("both displayed centers match")]
 fn both_displayed_centers_match(world: &mut BddWorld) {
-    slot_variants::arc_slot_drawn(world);
+    slot_variants::measured_centers_match(world);
 }
 
 #[when("the user selects Slot Three Point Arc and its start, end, curvature and width points")]

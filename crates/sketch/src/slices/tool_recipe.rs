@@ -252,6 +252,7 @@ impl SketchToolRecipe {
             resolved.push(self.resolve_point(raw, before, sketch, sheet)?);
         }
         super::tool_direction::aim_second_point(self, &mut resolved, sheet)?;
+        super::tool_arc::bend_center_arc(self, &mut resolved, sheet)?;
         self.join_chain_start(&mut resolved, sketch)?;
         Ok(resolved)
     }

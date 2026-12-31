@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 REPORTS = Path.home() / "Library/Logs/DiagnosticReports"
+# The runner image already has more than 200 reports of system programs.
+OWN_PROGRAM = "oblikovati"
 SHOWN_CRASHES = 6
 SHOWN_FRAMES = 40
 
@@ -31,8 +33,11 @@ def stack_of(report: dict) -> list[str]:
 
 
 def describe(report: dict) -> str:
-    """The exception, the messages of the frameworks, and the stack."""
-    lines = [json.dumps(report.get(key)) for key in ("exception", "termination", "asi")]
+    """The exception, the messages of the frameworks, and the stack.
+
+    The process number is not here, because it makes equal crashes look different.
+    """
+    lines = [json.dumps(report.get(key)) for key in ("exception", "asi")]
     return "\n".join([*lines, *(f"  {frame}" for frame in stack_of(report))])
 
 
@@ -48,9 +53,11 @@ def different_crashes(paths: list[Path]) -> dict[str, str]:
 
 
 def main() -> None:
-    paths = list(REPORTS.glob("*.ips"))
-    crashes = different_crashes(paths)
-    print(f"{len(paths)} crash reports, {len(crashes)} different ones, in {REPORTS}")
+    every = list(REPORTS.glob("*.ips"))
+    own = [path for path in every if path.name.startswith(OWN_PROGRAM)]
+    crashes = different_crashes(own)
+    print(f"{len(every)} crash reports in {REPORTS}")
+    print(f"{len(own)} of {OWN_PROGRAM}, {len(crashes)} different ones")
     for text, name in list(crashes.items())[:SHOWN_CRASHES]:
         print(f"\n== {name}\n{text}")
 
