@@ -163,6 +163,19 @@ pub(crate) fn row_values(world: &BddWorld, start: &str) -> Vec<f64> {
     })
 }
 
+/// The number of the browser row of a locator that starts with `start`.
+///
+/// # Example
+/// `let needles = row_count_of(world, "Needles: ");`
+pub(crate) fn row_count_of(world: &BddWorld, start: &str) -> usize {
+    eventually("a row of the browser", || {
+        let shown = nodes(world);
+        let mut rows = shown.iter().filter(|node| is_browser_row(node));
+        let row = rows.find_map(|node| node.name.strip_prefix(start)?.parse().ok());
+        row.ok_or_else(|| format!("expected a row {start:?} with a number, got none"))
+    })
+}
+
 /// The browser has a row of a locator with exactly this `text`.
 ///
 /// # Example

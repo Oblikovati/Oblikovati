@@ -2,6 +2,7 @@
 //! The measurement locators of a part in the Model Browser (#4405).
 
 use crate::accessible_controls::AccessibleControls;
+use crate::widget_abi::double_clicked;
 use crate::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
 
@@ -46,6 +47,10 @@ impl LocatorRows<'_> {
         let node = self.ui.tree_node_config(&label).default_open(true).push();
         drop(faded);
         crate::accessibility::record_tree_item(self.ui, &locator.name, true);
+        let is_opened = self.ui.is_item_hovered() && double_clicked(self.ui);
+        if is_opened && !self.state.transaction_open {
+            actions.push(self.action(GuiBrowserChoice::EditLocator(locator.id)));
+        }
         self.menu(locator, actions);
         if node.is_some() {
             for detail in locator.details.iter().chain(&locator.problem) {
@@ -59,14 +64,10 @@ impl LocatorRows<'_> {
         let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
-        if self.ui.is_window_appearing() {
-            locator.name.clone_into(self.name);
-        }
         let enabled = !self.state.transaction_open;
-        let visibility = self.ui.menu_row_config("Visibility").enabled(enabled);
-        if visibility.selected(locator.visible).build() {
-            let (id, visible) = (locator.id, !locator.visible);
-            actions.push(self.action(GuiBrowserChoice::LocatorVisible { id, visible }));
+        self.visibility_row(locator, actions);
+        if self.ui.menu_row_config("Edit").enabled(enabled).build() {
+            actions.push(self.action(GuiBrowserChoice::EditLocator(locator.id)));
         }
         if self.ui.menu_row_config("Delete").enabled(enabled).build() {
             actions.push(self.action(GuiBrowserChoice::DeleteLocator(locator.id)));
@@ -76,7 +77,19 @@ impl LocatorRows<'_> {
         }
     }
 
+    fn visibility_row(&self, locator: &GuiBrowserLocator, actions: &mut Vec<GuiShellAction>) {
+        let row = self.ui.menu_row_config("Visibility");
+        let row = row.enabled(!self.state.transaction_open);
+        if row.selected(locator.visible).build() {
+            let (id, visible) = (locator.id, !locator.visible);
+            actions.push(self.action(GuiBrowserChoice::LocatorVisible { id, visible }));
+        }
+    }
+
     fn name_field(&mut self, locator: &GuiBrowserLocator, actions: &mut Vec<GuiShellAction>) {
+        if self.ui.is_window_appearing() {
+            locator.name.clone_into(self.name);
+        }
         let field = self.ui.input_text("Rename", self.name);
         let entered = field.enter_returns_true(true).build();
         crate::accessibility::record_input(self.ui, "Rename", self.name, true);

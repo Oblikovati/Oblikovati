@@ -4,12 +4,11 @@
 
 use super::curve_edit::{collocation_matrix, greville_abscissae};
 use crate::surfacing::curves_math::{clamped_uniform_knots, solve_linear_system_3d};
+use crate::surfacing::curves_validate::{MAX_DEGREE, MIN_DEGREE};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
-const MIN_DEGREE: usize = 1;
-const MAX_DEGREE: usize = 7;
 const MIN_SPANS: usize = 1;
 const MAX_SPANS: usize = 64;
 const MIN_FAIR_ITERATIONS: usize = 1;

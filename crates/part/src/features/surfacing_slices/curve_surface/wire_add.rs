@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the Rail, Square, and Revolve surfaces.
-use super::{super::curve_input::CurveInputs, KIND_RAIL, KIND_REVOLVE, KIND_SQUARE};
+use super::{super::curve_input::CurveInputs, KIND_REVOLVE, KIND_SQUARE};
 use crate::{
     feature::surfacing_feature::{SurfacingOperation, orient_square_quad_curves},
     features::{
@@ -13,7 +13,8 @@ use crate::{
 use serde_json::Value;
 
 pub(crate) const RAIL_ARGS: ArgTable = ArgTable {
-    text: &["crown"],
+    text: &["crown", "rail1Continuity", "rail2Continuity"],
+    list: &["moreProfiles"],
     object: &["profile", "rail1", "rail2"],
     ..NO_ARGS
 };
@@ -40,30 +41,12 @@ fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFe
     finalize_with_refs(curves.doc, kind, operation, references)
 }
 
-fn crown(curves: &CurveInputs<'_>) -> Result<f64, DomainError> {
+pub(super) fn crown(curves: &CurveInputs<'_>) -> Result<f64, DomainError> {
     let source = curves.source();
     match source.text("crown") {
         None => Ok(0.0),
         Some(_) => source.length(curves.doc, "crown"),
     }
-}
-
-/// Move a profile along one rail, or between two rails.
-pub(crate) fn add_rail(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let mut curves = CurveInputs::new(doc, eval, args, KIND_RAIL);
-    let operation = SurfacingOperation::Rail {
-        profile: curves.curve("profile")?,
-        rail_1: curves.curve("rail1")?,
-        rail_2: curves.optional_curve("rail2")?,
-        crown: crown(&curves)?,
-        continuity: None,
-        parallel: false,
-    };
-    finish(curves, operation)
 }
 
 /// Fill the region between two opposite curves and the two curves that connect them.

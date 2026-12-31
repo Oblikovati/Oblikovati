@@ -3,8 +3,9 @@
 
 use crate::vec3;
 
-pub(super) const MIN_DEGREE: usize = 1;
-pub(crate) const MAX_DEGREE: usize = 7;
+pub(crate) const MIN_DEGREE: usize = 1;
+/// The largest degree of a curve and of a surface; the contract has the same limit (#4405).
+pub(crate) const MAX_DEGREE: usize = 9;
 pub(super) const MIN_WEIGHT: f64 = 1e-12;
 pub(super) const GEOM_EPS: f64 = 1e-12;
 

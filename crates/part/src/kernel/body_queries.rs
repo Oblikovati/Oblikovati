@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Body-level geometric queries, validation, tessellation, and topology inspection (#4217).
 use crate::kernel::{NamedSolid, checked_shape};
-use crate::vec3::{cross as cross3, dot as dot3, sub as sub3};
 use crate::{history::DocumentEditHistory, identity::DocumentGuid};
 use martensite_tkbrep::{
-    brep::BRepTool,
     topexp::Explorer,
     topods::{self, Shape},
     toptools::IndexedMapOfShape,
@@ -27,6 +25,7 @@ use oblikovati_api::wire::{
 mod adjacent_boundary;
 mod bezier_pieces;
 pub(crate) mod border_edges;
+pub(crate) mod curvature_range;
 mod curvature_rate;
 pub(crate) mod curve_ends;
 pub(crate) mod curve_nearest;
@@ -52,6 +51,7 @@ mod geometry_readback;
 mod hex_key_tests;
 pub(crate) mod iso_curves;
 pub(crate) mod locator_geometry;
+pub(crate) mod mesh_deviation;
 pub(crate) mod nurbs_extract;
 mod range_box;
 pub(crate) mod sheet_sections;
@@ -60,6 +60,9 @@ mod spatial_helpers;
 mod strokes;
 #[cfg(test)]
 mod w2a_tests;
+mod wire_plane;
+#[cfg(test)]
+mod wire_plane_tests;
 pub use definition_readback::shape_to_brep_model;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
@@ -403,7 +406,7 @@ fn build_wire_info(
 ) -> Result<WireInfo, String> {
     let edges = count_unique_shapes(wire_shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
     let closed = wire_shape.closed().map_err(|cause| cause.to_string())?;
-    let planar = wire_is_planar(wire_shape)?;
+    let planar = wire_plane::wire_is_planar(wire_shape)?;
     Ok(WireInfo {
         index: index as i64,
         closed,
@@ -438,45 +441,6 @@ pub(crate) fn count_unique_shapes(
     avoid: ShapeEnum,
 ) -> Result<usize, String> {
     Ok(collect_unique_shapes(shape, kind, avoid)?.len())
-}
-
-fn wire_is_planar(wire: &Shape) -> Result<bool, String> {
-    let pts = wire_vertex_points(wire)?;
-    if pts.len() <= 3 {
-        return Ok(true);
-    }
-    let Some(n) = first_noncollinear_normal(&pts) else {
-        return Ok(true);
-    };
-    Ok(pts
-        .iter()
-        .all(|&p| dot3(sub3(p, pts[0]), n).abs() <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL))
-}
-
-fn wire_vertex_points(wire: &Shape) -> Result<Vec<[f64; 3]>, String> {
-    let vertices = collect_unique_shapes(wire, ShapeEnum::Vertex, ShapeEnum::Shape)?;
-    let mut pts = Vec::with_capacity(vertices.len());
-    for v_shape in &vertices {
-        let v = topods::vertex(v_shape).map_err(|cause| cause.to_string())?;
-        let p = BRepTool::pnt(&v).map_err(|cause| cause.to_string())?;
-        pts.push([p.x(), p.y(), p.z()]);
-    }
-    Ok(pts)
-}
-
-fn first_noncollinear_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
-    let p0 = pts[0];
-    for i in 1..pts.len() {
-        let a = sub3(pts[i], p0);
-        for &pj in &pts[(i + 1)..] {
-            let n = cross3(a, sub3(pj, p0));
-            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-            if len > crate::tolerances::DIRECTION_TOL {
-                return Some([n[0] / len, n[1] / len, n[2] / len]);
-            }
-        }
-    }
-    None
 }
 
 pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), String> {

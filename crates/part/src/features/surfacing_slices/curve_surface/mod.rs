@@ -3,6 +3,7 @@
 //!
 //! The API has no kinds for them; the names are those of the previous host.
 mod panel;
+mod rail_add;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, panel_parts::operation, surfacing_slice_spec};
@@ -13,10 +14,11 @@ use crate::{
         spec::prelude::*,
     },
 };
-pub(crate) use wire_add::{
-    RAIL_ARGS, REVOLVE_ARGS, SQUARE_ARGS, add_rail, add_revolve, add_square,
-};
+pub(crate) use panel::rail_shows;
+pub(crate) use rail_add::add_rail;
+pub(crate) use wire_add::{RAIL_ARGS, REVOLVE_ARGS, SQUARE_ARGS, add_revolve, add_square};
 
+pub(crate) const RAIL_COMMAND: &str = "Surface.Rail";
 pub(crate) const KIND_RAIL: &str = "rail";
 pub(crate) const KIND_SQUARE: &str = "square";
 pub(crate) const KIND_REVOLVE: &str = "surfaceRevolve";
@@ -35,15 +37,15 @@ const ANGLE: [ScalarArg; 1] = [ScalarArg {
 pub(crate) const RAIL_SPEC: PartSliceSpec = surfacing_slice_spec(RAIL_CONFIG);
 
 const RAIL_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
-    command_id: "Surface.Rail",
+    command_id: RAIL_COMMAND,
     label: "Rail Surface",
     tab: "Surface",
     category: "Create",
     alias: "SRL",
     primary_word: "SURFRAIL",
     aliases: &[],
-    syntax: "SURFRAIL (profile) (rail1) [rail2]",
-    prompt: "Select a profile curve, and one or two rails",
+    syntax: "SURFRAIL (generation curves) (rail1) [rail2]",
+    prompt: "Select the generation curves, and one or two rails",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 2,

@@ -28,6 +28,7 @@ pub(crate) enum RibbonPanel {
     ManageAuthor,
     ManageRules,
     ManageContentCenter,
+    ManageCleanUp,
     Format,
     Parameters,
     ToolOptions,

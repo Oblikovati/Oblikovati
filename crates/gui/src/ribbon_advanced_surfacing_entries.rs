@@ -80,6 +80,7 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Attach", "Surface.Attach"),
         entry("Detach", "Surface.Detach"),
         entry("Reverse Surface UV", "Surface.ReverseUv"),
+        entry("Geometric Orientation", "Surface.GeometricOrientation"),
         entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
         entry("Zero Transforms", "Surface.ZeroTransforms"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
@@ -154,9 +155,11 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Measure Diameter", "Inspect.MeasureDiameter"),
         entry("Measure Angle", "Inspect.MeasureAngle"),
         entry("Measure Arc Length", "Inspect.MeasureArcLength"),
+        entry("Min/Max Curvature", "Inspect.MinMaxCurvature"),
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+        entry("Mass Properties", "Inspect.MassProperties"),
     ]
 }
 
@@ -167,6 +170,7 @@ fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Curve to Curve", "Inspect.CurveDeviation"),
         entry("Curve to Surface", "Inspect.CurveSurfaceDeviation"),
         entry("Surface to Surface", "Inspect.SurfaceDeviation"),
+        entry("Mesh to Surface", "Inspect.MeshDeviation"),
         entry("Object to Plane", "Inspect.PlaneDeviation"),
         entry("Gap Check", "Inspect.GapCheck"),
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),

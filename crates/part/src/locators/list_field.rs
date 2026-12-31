@@ -37,7 +37,30 @@ pub(super) const DISPLAY: ListField = ListField {
     usual: 2,
 };
 
-const FIELDS: [&ListField; 3] = [&FIND, &SPACING, &DISPLAY];
+/// The surfaces that a check of the curvature measures.
+pub(super) const SCOPE: ListField = ListField {
+    id: "scope",
+    label: "Mode",
+    options: &["Active", "All"],
+    usual: 1,
+};
+pub(super) const CURVATURE: ListField = ListField {
+    id: "curvature",
+    label: "Curvature Type",
+    options: &["Mean", "Gaussian", "Principal Min", "Principal Max"],
+    usual: 3,
+};
+
+pub(super) const PICK_ALL: &str = "All";
+/// What a click in the view takes. It is not an option of the locator.
+pub(super) const PICK: ListField = ListField {
+    id: "pick",
+    label: "Pick",
+    options: &[PICK_ALL, "Plane", "Curve", "Surface", "Mesh"],
+    usual: 0,
+};
+
+const FIELDS: [&ListField; 6] = [&FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK];
 
 /// Whether the panel has an option `value` for the list `id`.
 pub(super) fn is_choice(id: &str, value: &str) -> bool {
@@ -53,18 +76,23 @@ impl ListField {
         index.unwrap_or(self.usual)
     }
 
+    /// The words of the chosen option.
+    pub(super) fn chosen(&self, options: &LocatorOptions) -> &'static str {
+        self.options[self.of(options)]
+    }
+
     pub(super) fn control(&self, options: &LocatorOptions) -> PanelControlSpec {
         PanelControlSpec::EnumChoice {
             id: self.id.into(),
             label: self.label.into(),
             options: self.options.iter().map(|it| (*it).to_owned()).collect(),
-            selected: self.options[self.of(options)].into(),
+            selected: self.chosen(options).into(),
             radio: false,
         }
     }
 
     /// The row of the browser, such as "Display: Tangent".
     pub(super) fn row(&self, options: &LocatorOptions) -> String {
-        format!("{}: {}", self.label, self.options[self.of(options)])
+        format!("{}: {}", self.label, self.chosen(options))
     }
 }

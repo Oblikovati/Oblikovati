@@ -29,7 +29,7 @@ fn click(rt: &mut Runtime, at: [f64; 3]) {
 }
 
 pub(super) fn labels(rt: &Runtime) -> Vec<String> {
-    let lines = rt.build_frame_commands().gizmo_lines.into_iter();
+    let lines = rt.build_frame_commands().backed_labels.into_iter();
     let labels = lines.map(|(_, _, label)| label);
     labels.filter(|label| !label.is_empty()).collect()
 }
@@ -93,7 +93,7 @@ fn the_labels_of_one_station_are_below_each_other() {
     let mut rt = runtime_with_sides(2.0);
     rt.edit_locator_panel("Show Max Labels", &PanelValue::Toggle(true));
     frame(&mut rt);
-    let lines = rt.build_frame_commands().gizmo_lines.into_iter();
+    let lines = rt.build_frame_commands().backed_labels.into_iter();
     let largest = lines.filter(|(_, _, label)| label.starts_with("Largest"));
     let places: Vec<_> = largest.map(|(path, _, _)| path[0]).collect();
     assert_eq!(places.len(), 3);
@@ -110,7 +110,7 @@ fn a_label_below_a_label_moves_from_its_own_line() {
     assert!(rt.commit_locator_panel(false));
     frame(&mut rt);
     let place = |rt: &Runtime| {
-        let mut lines = rt.build_frame_commands().gizmo_lines.into_iter();
+        let mut lines = rt.build_frame_commands().backed_labels.into_iter();
         let label = lines.find(|(_, _, label)| label.starts_with("Largest Angle"));
         label.unwrap().0[0]
     };
@@ -157,6 +157,60 @@ fn all_locators_go_in_one_step_and_cancel_deletes_nothing() {
     assert_eq!((kept(&rt), steps(&mut rt)), (0, before + 1));
     step(&mut rt, false);
     assert_eq!(kept(&rt), 2);
+}
+
+/// The tool starts with all surfaces. In the other mode each click adds a surface to one locator.
+#[test]
+fn a_curvature_check_measures_all_surfaces_or_the_selected_ones() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    assert!(rt.commit_locator_panel(false));
+    let before = kept(&rt);
+    rt.start_command("Inspect.MinMaxCurvature").unwrap();
+    frame(&mut rt);
+    let is_shown = |rt: &Runtime| labels(rt).contains(&"constant: 0/mm".to_owned());
+    assert!(is_shown(&rt), "{:?}", labels(&rt));
+    click(&mut rt, [0.6, 0.7, 0.0]);
+    rt.edit_locator_panel("scope", &PanelValue::Choice("Active".into()));
+    frame(&mut rt);
+    assert_eq!(rt.status_message(), "Select surfaces");
+    assert!(!is_shown(&rt), "{:?}", labels(&rt));
+    click(&mut rt, [0.6, 0.7, 0.0]);
+    click(&mut rt, [3.4, 0.7, 0.0]);
+    assert!(is_shown(&rt), "{:?}", labels(&rt));
+    assert_eq!(kept(&rt), before);
+    assert!(rt.commit_locator_panel(false));
+    assert_eq!(kept(&rt), before + 1);
+}
+
+/// The panel shows the kept options, and OK makes one step. A look without a change makes none.
+#[test]
+fn a_double_click_on_a_label_opens_its_locator_for_one_step() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    let before = steps(&mut rt);
+    let lines = rt.build_frame_commands().backed_labels;
+    let [x, y] = lines.iter().find(|line| line.2 == "10 mm").unwrap().0[0];
+    let on_text = [x + 20, y + 15];
+    assert!(!rt.try_route_locator_click(on_text), "one click");
+    assert!(rt.try_route_locator_click(on_text));
+    assert!(rt.locator_panel_is_open());
+    rt.edit_locator_panel("prefix", &PanelValue::Toggle(true));
+    frame(&mut rt);
+    assert_eq!(labels(&rt), ["Distance: 10 mm"]);
+    assert_eq!(steps(&mut rt), before);
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    assert_eq!((kept(&rt), steps(&mut rt)), (1, before + 1));
+    let id = rt.frame.locators.drawn[0].row.id;
+    let choice = GuiBrowserChoice::EditLocator(id);
+    rt.locator_choice(&choice).unwrap().unwrap();
+    assert!(rt.commit_locator_panel(false));
+    assert_eq!(steps(&mut rt), before + 1);
+    step(&mut rt, false);
+    assert_eq!(labels(&rt), ["10 mm"]);
 }
 
 /// A drag of the marker is one step, and it does not measure a second curve.
@@ -303,7 +357,7 @@ fn an_annotation_shows_its_words_beside_its_point() {
     change(&mut rt, "text", PanelValue::Text("datum A".into()));
     assert!(rt.commit_head_owned_contextual_panel(false));
     frame(&mut rt);
-    let lines = rt.build_frame_commands().gizmo_lines;
+    let lines = rt.build_frame_commands().backed_labels;
     let note = lines.iter().find(|line| line.2 == "datum A").unwrap();
     let at = rt.badge_pixel([0.0; 3]).unwrap();
     assert!(

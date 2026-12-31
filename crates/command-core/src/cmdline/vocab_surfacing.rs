@@ -28,6 +28,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.ReverseUv", "REVERSEUV", &[], CommandCategory::Surface, CommandContext::Part, "Reverse or exchange the U and V directions of a surface.", "REVERSEUV (surface)"),
     CommandSpec::new("Edit.DuplicateObject", "DUPLICATEOBJECT", &["DUPO"], CommandCategory::Surface, CommandContext::Part, "Make copies or instances of surfaces and curves, each one moved more.", "DUPLICATEOBJECT (objects)"),
     CommandSpec::new("Edit.DuplicateMirror", "DUPLICATEMIRROR", &["DUPM"], CommandCategory::Surface, CommandContext::Part, "Make mirrored copies of surfaces and curves.", "DUPLICATEMIRROR (objects)"),
+    CommandSpec::new("Surface.GeometricOrientation", "GEOMETRICORIENTATION", &[], CommandCategory::Surface, CommandContext::Part, "Turn the normal of a surface toward the camera.", "GEOMETRICORIENTATION (surface)"),
     CommandSpec::new("Surface.ZeroTransforms", "ZEROTRANSFORMS", &[], CommandCategory::Surface, CommandContext::Part, "Make the present position of bodies their zero position.", "ZEROTRANSFORMS (bodies)"),
     CommandSpec::new("Surface.SymmetryPlaneAlign", "SYMMETRYPLANEALIGN", &[], CommandCategory::Surface, CommandContext::Part, "Make a surface continue in its image at a symmetry plane.", "SYMMETRYPLANEALIGN (surface)"),
     CommandSpec::new("Surface.CurveOnSurface", "CURVEONSURFACE", &["DRAWCOS"], CommandCategory::Surface, CommandContext::Part, "Draw a curve through points on a surface.", "CURVEONSURFACE (surface) (points)"),

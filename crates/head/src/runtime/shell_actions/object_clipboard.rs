@@ -28,7 +28,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             CUT => self.cut_picks()?,
             PASTE => self.paste_copied()?,
-            _ => return Ok(false),
+            _ => return self.try_expand_instances_command(command),
         }
         Ok(true)
     }

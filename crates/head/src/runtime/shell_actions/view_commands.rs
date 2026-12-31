@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_blend_point_command(command)?
             || self.try_badge_command(command)?
             || self.try_locator_command(command)?
+            || self.try_mass_command(command)?
             || self.try_dynamic_section_command(command)?
             || self.try_direct_body_command(command)?
             || self.try_object_look_command(command)?
@@ -56,7 +57,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_scene_delete_command(command)?
             || self.try_clean_up_command(command)?
             || self.try_object_clipboard_command(command)?
-            || self.try_expand_instances_command(command)?
             || self.try_body_visibility_command(command)?)
     }
 
@@ -95,7 +95,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn confirm_center_of_gravity_update(&mut self) -> Result<(), String> {
         self.frame.sheet_notice = None;
-        let mass = self.document_mass()?;
+        let mass = self.model_mass(0.0)?;
         if mass.mass_g <= 0.0 {
             let found = mass.mass_g;
             return Err(format!(
@@ -112,9 +112,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn document_mass(&mut self) -> Result<MassPropertiesResult, String> {
+    /// The mass of the part or the assembly in front. A surface has a mass only as a wall with a
+    /// thickness above zero.
+    pub(in crate::runtime) fn model_mass(
+        &mut self,
+        shell_thickness_cm: f64,
+    ) -> Result<MassPropertiesResult, String> {
         let args = MassPropertiesArgs {
             include_assembly: true,
+            shell_thickness_cm,
             ..Default::default()
         };
         let request = WireRequest::new(METHOD_ANALYSIS_MASS_PROPERTIES, &args)?;

@@ -12,6 +12,7 @@ pub(super) mod drawn_panels;
 mod duplicated_objects;
 mod given_features;
 mod given_scene;
+mod mesh_locators;
 pub(super) mod notes;
 pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;

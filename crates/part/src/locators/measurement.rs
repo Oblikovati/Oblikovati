@@ -31,6 +31,10 @@ pub(crate) enum ValueUnit {
     Angle,
     /// A difference as a part of the larger value.
     Percent,
+    /// In 1/cm.
+    Curvature,
+    /// In 1/cm².
+    GaussianCurvature,
 }
 
 /// One value of a locator.
@@ -59,8 +63,12 @@ pub(crate) struct LocatorReading {
     pub(crate) marker: Option<Vec3>,
     /// The two places of the smallest and of the largest value.
     pub(crate) spans: Vec<(&'static str, [Vec3; 2])>,
+    /// The name and the place of each value that is at one place only.
+    pub(crate) places: Vec<(&'static str, Vec3)>,
     /// The largest possible error in cm of the smallest and the largest value.
     pub(crate) tolerance: Option<f64>,
+    /// The largest possible error of values that are not lengths.
+    pub(crate) value_error: Option<(f64, ValueUnit)>,
     /// Other rows of the browser.
     pub(crate) notes: Vec<String>,
     /// The places of a check, each with the difference that is too large.
@@ -76,6 +84,8 @@ pub(super) enum Resolved {
     Plane([Vec3; 2]),
     Edge(Shape),
     Face(Shape),
+    /// A full mesh.
+    Body(Shape),
 }
 
 impl EvaluatedPart {
@@ -108,6 +118,8 @@ impl EvaluatedPart {
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
             LocatorKind::AngularDeviation => self.angular_reading(locator),
             LocatorKind::ArcLength => self.arc_length_reading(locator),
+            LocatorKind::MeshDeviation => self.mesh_deviation_reading(locator),
+            LocatorKind::MinMaxCurvature => self.min_max_curvature_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }
@@ -149,7 +161,9 @@ impl EvaluatedPart {
         let (foot, is_tie) = match self.resolve(to)? {
             Resolved::Point(at) => (at, false),
             Resolved::Edge(shape) | Resolved::Face(shape) => nearest_on(&shape, source)?,
-            Resolved::Plane(_) => return Err(format!("{to}: expected a curve or a surface")),
+            Resolved::Plane(_) | Resolved::Body(_) => {
+                return Err(format!("{to}: expected a curve or a surface"));
+            }
         };
         Ok(length_reading([source, foot], along, is_tie))
     }
@@ -157,9 +171,7 @@ impl EvaluatedPart {
     fn place_of(&self, anchor: &LocatorAnchor) -> Result<Vec3, String> {
         match self.resolve(anchor)? {
             Resolved::Point(at) => Ok(at),
-            Resolved::Edge(_) | Resolved::Face(_) | Resolved::Plane(_) => {
-                Err(format!("{anchor}: expected a point or a place on geometry"))
-            }
+            _ => Err(format!("{anchor}: expected a point or a place on geometry")),
         }
     }
 
@@ -175,6 +187,7 @@ impl EvaluatedPart {
             }
             LocatorAnchor::Edge(key) => Resolved::Edge(self.locator_edge(key)?),
             LocatorAnchor::Face(key) => Resolved::Face(self.locator_face(key)?),
+            LocatorAnchor::Body(key) => Resolved::Body(self.locator_body(key)?),
             LocatorAnchor::Work(item) => self.work_item(item)?,
         })
     }

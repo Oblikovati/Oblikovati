@@ -140,8 +140,7 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the document option for rational primitives is off|\
     the document option for rational primitives is on|\
     the edge remains 1 mm from the plane|\
-    the ellipse has keypoints at its centre, start and end|\
-    the ellipse reports half axes 50 mm and 30 mm and the same centre and plane\
+    the ellipse has keypoints at its centre, start and end\
     )$")]
 fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
