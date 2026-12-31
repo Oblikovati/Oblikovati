@@ -5,11 +5,11 @@ mod controls;
 #[cfg(test)]
 #[path = "geometry_properties_tests.rs"]
 mod geometry_properties_tests;
-use super::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE};
+use super::line_style_lists::{ColorPick, ListEscape, StyleLists, type_row, weight_row};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
-use crate::{GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle};
-use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
+use crate::{GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle, GuiStyleVaries};
+use controls::{AnswerOutcome, scale_row};
 use imgui::Ui;
 use oblikovati_foundation::DocumentSketchId;
 
@@ -28,35 +28,33 @@ pub(super) enum PropertiesTarget {
 pub(super) struct Editing {
     pub(super) target: PropertiesTarget,
     pub(super) applied: GuiSketchLineStyle,
-    pub(super) style: GuiSketchLineStyle,
+    pub(super) lists: StyleLists,
     pub(super) applied_mixed_color: bool,
-    pub(super) mixed_color: bool,
     pub(super) mixed_scale: bool,
     pub(super) scale_checked: bool,
     pub(super) scale_shown: f32,
     pub(super) scale_text: String,
     pub(super) refocus_scale: bool,
-    pub(super) weight_focused: bool,
-    pub(super) weight_popup_pos: Option<[f32; 2]>,
 }
 
 impl Editing {
     fn new(target: PropertiesTarget, style: GuiSketchLineStyle, mixed: (bool, bool)) -> Self {
         let (mixed_color, mixed_scale) = mixed;
         let scale_shown = style.scale.unwrap_or(1.);
+        let varies = GuiStyleVaries {
+            color: mixed_color,
+            ..Default::default()
+        };
         Self {
             target,
             applied: style.clone(),
             scale_checked: !mixed_scale && style.scale.is_some(),
-            style,
+            lists: StyleLists::new(style, varies),
             applied_mixed_color: mixed_color,
-            mixed_color,
             mixed_scale,
             scale_shown,
             scale_text: format!("{scale_shown:.2}"),
             refocus_scale: false,
-            weight_focused: false,
-            weight_popup_pos: None,
         }
     }
 }
@@ -65,9 +63,9 @@ impl Editing {
 pub(crate) struct GeometryProperties {
     editing: Option<Editing>,
     opening: bool,
-    color_opening: bool,
     scale_warning_opening: bool,
-    colors: ColorDialog,
+    colors: ColorPick,
+    escape: ListEscape,
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
 }
@@ -105,7 +103,7 @@ impl GeometryProperties {
     }
     /// A frame must follow so the dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        self.opening || self.color_opening || self.scale_warning_opening
+        self.opening || self.colors.is_opening() || self.scale_warning_opening
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState, suspended: bool) {
         if !self.opening && self.document.is_some() && self.document != state.document {
@@ -117,7 +115,7 @@ impl GeometryProperties {
         self.editing = None;
         self.dock_state.set_open(false);
         self.document = None;
-        self.color_opening = false;
+        self.colors.forget_request();
         self.scale_warning_opening = false;
     }
     pub(crate) fn panel(
@@ -158,15 +156,22 @@ impl GeometryProperties {
         let Some(editing) = self.editing.as_mut() else {
             return false;
         };
-        self.color_opening |= color_row(ui, editing);
-        type_row(ui, editing);
-        weight_row(ui, editing);
+        self.colors.row(ui, &mut editing.lists);
+        type_row(ui, &mut editing.lists);
+        weight_row(ui, &mut editing.lists);
         scale_row(ui, editing);
         ui.separator();
         let closed = self.handle_answer(ui, state, actions);
-        self.color_popup(ui);
-        self.scale_warning_popup(ui);
+        self.nested_dialogs(ui);
         closed
+    }
+
+    /// The dialogs above the window come after its controls.
+    fn nested_dialogs(&mut self, ui: &Ui) {
+        if let Some(editing) = self.editing.as_mut() {
+            self.colors.dialog(ui, &mut editing.lists);
+        }
+        self.scale_warning_popup(ui);
     }
 
     fn handle_answer(
@@ -182,22 +187,8 @@ impl GeometryProperties {
         if matches!(outcome, AnswerOutcome::InvalidScale) {
             self.scale_warning_opening = true;
         }
-        let esc = !crate::widget_abi::any_popup_open(ui)
-            && ui.is_window_focused()
-            && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
-        matches!(outcome, AnswerOutcome::Close) || esc
-    }
-    fn color_popup(&mut self, ui: &Ui) {
-        if std::mem::take(&mut self.color_opening) {
-            self.colors.begin();
-            ui.open_popup(COLOR_TITLE);
-        }
-        if let (Some(ColorAnswer::Chosen(color)), Some(editing)) =
-            (self.colors.panel(ui), &mut self.editing)
-        {
-            editing.style.color = Some(color);
-            editing.mixed_color = false;
-        }
+        let escaped = self.escape.closes_window(ui);
+        matches!(outcome, AnswerOutcome::Close) || escaped
     }
     fn scale_warning_popup(&mut self, ui: &Ui) {
         if std::mem::take(&mut self.scale_warning_opening) {
@@ -220,7 +211,7 @@ impl GeometryProperties {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use controls::{DEFAULT, VARIES, color_label, parse_scale, weight_label};
+    use controls::parse_scale;
 
     #[test]
     fn document_change_closes_nested_window_before_docking() {
@@ -237,21 +228,6 @@ mod tests {
         );
         assert!(dialog.editing.is_none());
         assert!(!dialog.dock_state.is_requested());
-    }
-
-    #[test]
-    fn labels_name_a_style_as_its_lists_do() {
-        let mut style = GuiSketchLineStyle::default();
-        assert_eq!(color_label(&style, false), DEFAULT);
-        assert_eq!(color_label(&style, true), VARIES);
-        style.color = Some([255, 0, 0]);
-        assert_eq!(color_label(&style, false), "Red");
-        style.color = Some([255, 128, 64]);
-        assert_eq!(color_label(&style, false), "(255)(128)(64)");
-        assert_eq!(weight_label(None), DEFAULT);
-        assert_eq!(weight_label(Some(0.25)), "0.25 mm");
-        assert_eq!(weight_label(Some(0.61)), "0.61 mm");
-        assert_eq!(weight_label(Some(1.19)), "1.19 mm");
     }
 
     #[test]

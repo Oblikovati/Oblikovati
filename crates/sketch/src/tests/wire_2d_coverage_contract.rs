@@ -385,7 +385,7 @@ fn assert_inference_and_modes(e: &mut WireEnv2D, el_id: u64) {
     );
     let inf = json!({"inferEnabled": true, "constrainEnabled": false, "priority": "none"});
     let iv: InferenceOptionsView = call2d(e, METHOD_SKETCH_SET_INFERENCE_OPTIONS, &inf);
-    assert!(mv.modes.suppress_format_overrides && !e.sk.show_format() && iv.priority == "none");
+    assert!(mv.modes.suppress_format_overrides && e.sk.show_format() && iv.priority == "none");
     let bad = json!({"priority": "x"});
     assert!(err2d(e, METHOD_SKETCH_SET_INFERENCE_OPTIONS, &bad).contains("x"));
     let sc_q = SketchInferenceScopeArgs { sketch_index: sid };

@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch `geometry-properties` (#4306).
 
+use super::format_picture;
+use super::format_picture::{LOWER, OTHER_EDGES, TOP_EDGE, UPPER, preview_is};
+use super::format_tool;
+use super::geometry_properties_b::open_geometry_properties_start;
 use super::ops;
 use crate::steps::expect;
-use crate::steps::sketch::pick;
-use crate::steps::sketch::pick::Side;
-use crate::steps::sketch::pick::Target;
-use crate::steps::sketch::relation_checks;
 use crate::steps::sketch::view_colors;
+use crate::steps::sketch::view_colors::{CUSTOM, PURPLE};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -32,15 +33,12 @@ fn assert_color_field_near(world: &BddWorld, label: &str, expected: i32, tol: i3
     );
 }
 
+const YELLOW_GREEN: view_colors::Color = [207, 221, 40];
+
 #[when("the user open Format color Select and expand Define Custom Colors")]
 fn open_format_color_select_and_define(world: &mut BddWorld) {
-    ops::open_geometry_properties(world);
-    ops::click_ui(world, "Line Color");
-    expect::text_shown(world, &["Select"]);
-    ops::click_ui(world, "Select");
-    expect::text_shown(world, &["Define Custom Colors"]);
-    ops::click_ui(world, "Define Custom Colors");
-    expect::text_shown(world, &["Color Field", "Brightness"]);
+    format_tool::open_colors(world);
+    format_tool::define_colors(world);
 }
 
 #[when(
@@ -75,34 +73,37 @@ fn assert_lum_and_yellow_green_rgb(world: &mut BddWorld) {
 
 #[then("the settled reference shows the top edge yellow-green and other edges purple")]
 fn top_edge_yellow_green_others_purple(world: &mut BddWorld) {
-    relation_checks::edges_are_green(world, [Side::Top]);
-    pick::target_has_selection_color(world, Target::Edge(Side::Left), false);
+    format_picture::has_color(world, TOP_EDGE, YELLOW_GREEN);
+    for edge in OTHER_EDGES {
+        format_picture::has_color(world, edge, PURPLE);
+    }
 }
 
 #[given("the first Custom Colors swatch is blank in this application session")]
 fn first_custom_swatch_is_blank(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    // The custom colors stay for the session, and an earlier scenario can use the same session.
+    world.restart_app().expect("restart the application");
+    open_geometry_properties_start(world);
+    format_tool::open_colors(world);
+    expect::text_shown(world, &["custom color 1 (255, 255, 255)"]);
+    format_tool::click_front(world, "Cancel");
+    expect::panel_open(world, &["Color"], false);
 }
 
 #[when("the user select the upper horizontal segment")]
 fn select_upper_horizontal_segment(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    format_picture::select(world, UPPER);
 }
 
 #[when("the user enter Red 12, Green 234 and Blue 56 using separate inputs")]
 fn enter_rgb_12_234_56(world: &mut BddWorld) {
-    for (field, value) in [("Red", "12"), ("Green", "234"), ("Blue", "56")] {
-        ops::click_ui(world, field);
-        ops::press_ctrl(world, 'a');
-        ops::type_value(world, value);
-    }
+    format_tool::enter_rgb(world, ["12", "234", "56"]);
 }
 
 #[then("the preview is green and Hue 88, Sat 217, Lum 118 are displayed")]
 fn preview_green_and_hsl_displayed(world: &mut BddWorld) {
-    assert_color_field_near(world, "Hue", 88, 2);
-    assert_color_field_near(world, "Saturation", 217, 2);
-    assert_color_field_near(world, "Luminance", 116, 3);
+    preview_is(world, CUSTOM);
+    format_tool::shows_hsl(world, [88, 217, 118]);
 }
 
 #[when("the user click Add to Custom Colors")]
@@ -112,38 +113,43 @@ fn click_add_to_custom_colors(world: &mut BddWorld) {
 
 #[then("the first previously blank custom swatch becomes green and the dialog remains open")]
 fn first_custom_swatch_becomes_green(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
+    expect::text_shown(world, &["custom color 1 (12, 234, 56)"]);
+    expect::panel_open(world, &["Color"], true);
 }
 
 #[when("the user click OK and clear selection")]
 fn click_ok_and_clear_selection(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
+    accept_color(world);
+    format_tool::clear(world);
 }
 
 #[then("the upper segment is green while the lower segment remains purple")]
 fn upper_green_lower_purple(world: &mut BddWorld) {
-    relation_checks::edges_are_green(world, [Side::Top]);
-    pick::target_has_selection_color(world, Target::Edge(Side::Bottom), false);
+    format_picture::has_color(world, UPPER, CUSTOM);
+    format_picture::has_color(world, LOWER, PURPLE);
 }
 
 #[when("the user Undo then Redo")]
 fn undo_then_redo(world: &mut BddWorld) {
     ops::undo(world);
+    format_picture::has_color(world, UPPER, PURPLE);
+    ops::redo(world);
 }
 
 #[then("the upper segment returns to purple then green respectively")]
 fn upper_returns_purple_then_green(world: &mut BddWorld) {
-    relation_checks::edges_are_green(world, [Side::Top]);
+    format_picture::has_color(world, UPPER, CUSTOM);
+    format_picture::has_color(world, LOWER, PURPLE);
 }
 
 #[when("the user reselect the upper segment and expand Format")]
 fn reselect_upper_and_expand_format(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    format_picture::select(world, UPPER);
 }
 
 #[then("its color shows (12)(234)(56) with pattern and weight Default")]
 fn color_shows_custom_pattern_weight_default(world: &mut BddWorld) {
-    expect::text_shown(world, &["(12)(234)(56)", "Default"]);
+    format_tool::shows(world, ["Default", "(12)(234)(56)", "Default"]);
 }
 
 #[when(
@@ -151,22 +157,34 @@ fn color_shows_custom_pattern_weight_default(world: &mut BddWorld) {
 )]
 #[when("the user select the upper segment, open Color Select and expand Define Custom Colors")]
 fn select_upper_open_color_define(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    format_picture::select(world, UPPER);
+    format_tool::open_colors(world);
+    format_tool::define_colors(world);
 }
 
 #[when("the user enter RGB 12, 234, 56 and click Add to Custom Colors")]
 fn enter_rgb_and_add_custom(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Format");
+    format_tool::enter_rgb(world, ["12", "234", "56"]);
+    ops::click_ui(world, "Add to Custom Colors");
+    expect::text_shown(world, &["custom color 1 (12, 234, 56)"]);
 }
 
 #[when("the user click OK to accept the color")]
 fn click_ok_to_accept(world: &mut BddWorld) {
-    ops::click_ui(world, "OK");
+    accept_color(world);
 }
 
 #[then("the upper segment has the accepted custom color")]
 #[then("the accepted segment color is RGB 12, 234, 56")]
 #[then("the segment has accepted custom color (12)(234)(56)")]
 fn upper_has_accepted_custom_color(world: &mut BddWorld) {
-    view_colors::shows(world, view_colors::CUSTOM, true);
+    expect::field_value(world, format_tool::COLOR, "(12)(234)(56)");
+    format_tool::clear(world);
+    format_picture::has_color(world, UPPER, CUSTOM);
+    format_picture::select(world, UPPER);
+}
+
+fn accept_color(world: &mut BddWorld) {
+    format_tool::click_front(world, "OK");
+    expect::panel_open(world, &["Color"], false);
 }

@@ -28,6 +28,8 @@ struct CommittedSketches {
     planar: Vec<ViewportSketchDisplay>,
     spatial: Vec<SpatialStrokes>,
     declines: Vec<SketchRenderDecline>,
+    /// Show Format is off: each curve has the look of a curve without a format.
+    formats_hidden: bool,
 }
 
 impl SketchOverlaySampler for CommittedSketches {
@@ -36,7 +38,7 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        self.sample_with(&ViewportSketchSelection::default(), deflection, palette)
+        self.sample_with(false, deflection, palette)
     }
 
     fn sample_without_handles(
@@ -44,22 +46,23 @@ impl SketchOverlaySampler for CommittedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let hidden = ViewportSketchSelection {
-            spline_handles_hidden: true,
-            ..Default::default()
-        };
-        self.sample_with(&hidden, deflection, palette)
+        self.sample_with(true, deflection, palette)
     }
 }
 
 impl CommittedSketches {
     fn sample_with(
         &self,
-        selection: &ViewportSketchSelection,
+        spline_handles_hidden: bool,
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let mut batch = sample_display_batch(&self.planar, deflection, palette, selection)?;
+        let selection = ViewportSketchSelection {
+            spline_handles_hidden,
+            formats_hidden: self.formats_hidden,
+            ..Default::default()
+        };
+        let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
         for sketch in &self.spatial {
             sketch.append(deflection, palette, &mut batch);
         }
@@ -81,7 +84,10 @@ impl DocumentSketches {
         combs: (&BTreeSet<SketchEntityId>, CurvatureCombLook),
         resolve: impl Fn(&PlacedSketch) -> Result<ResolvedFrame, String>,
     ) -> Arc<dyn SketchOverlaySampler> {
-        let mut result = CommittedSketches::default();
+        let mut result = CommittedSketches {
+            formats_hidden: !self.show_format(),
+            ..Default::default()
+        };
         for sketch in self.sketches().iter().filter(|sketch| sketch.visible()) {
             self.push_planar_overlay(sketch, parameters, file_name, combs, &resolve, &mut result);
         }

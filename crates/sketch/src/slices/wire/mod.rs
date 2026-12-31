@@ -26,7 +26,8 @@ use crate::{
 use oblikovati_api::{
     Error,
     types::{
-        INFERENCE_SCOPE_CURRENT_COMMAND, SketchFormatModes, SketchInferenceScope, SketchSettings,
+        INFERENCE_SCOPE_CURRENT_COMMAND, SketchEntityFormat, SketchFormatModes,
+        SketchInferenceScope, SketchSettings,
     },
     wire::*,
 };
@@ -105,6 +106,9 @@ pub struct SketchWireSession {
     #[serde(skip)]
     pub(super) settings: SketchSettings,
     pub(super) format_modes: SketchFormatModes,
+    /// The line type, the weight, and the color of the next curves.
+    #[serde(skip)]
+    curve_format: SketchEntityFormat,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
     pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
@@ -131,6 +135,7 @@ impl Default for SketchWireSession {
             editing_sketch: None,
             settings: SketchSettingsService::default_settings(),
             format_modes: SketchFormatModes::default(),
+            curve_format: SketchEntityFormat::default(),
             inference_scopes: BTreeMap::new(),
             shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
