@@ -75,6 +75,7 @@ pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+pub(crate) mod zero_transforms;
 
 use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 

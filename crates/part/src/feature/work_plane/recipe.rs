@@ -55,6 +55,7 @@ pub enum WorkPlaneDefinitionRecipe {
     NonParametricBase(crate::feature::non_parametric_base::NonParametricBaseRecipe),
     Surfacing(Box<crate::feature::surfacing_feature::SurfacingFeatureRecipe>),
     RepairBodies(crate::feature::repair_bodies::RepairBodiesRecipe),
+    ZeroTransforms(crate::feature::zero_transforms::ZeroTransformsRecipe),
     Simplify(crate::feature::simplify::SimplifyRecipe),
     MoveBody(crate::feature::move_body::MoveBodyRecipe),
     Shell(crate::feature::shell::ShellRecipe),

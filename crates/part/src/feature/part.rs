@@ -13,6 +13,7 @@ mod blend_evaluation;
 mod body_dependencies;
 mod body_lineage;
 mod body_outputs;
+mod body_placements;
 mod body_resolution;
 mod boundary_patch_evaluation;
 mod builders;
@@ -83,6 +84,7 @@ mod surface_trim_evaluation;
 mod surfacing_evaluation;
 mod thicken_offset_evaluation;
 mod work_plane_evaluation;
+mod zero_transforms_evaluation;
 pub use super::work_plane::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
 pub use error::PartFeatureProgramError;
 /// One owned datum or body input in the common ordered feature program.
@@ -117,6 +119,7 @@ pub enum PartFeatureDefinition {
     NonParametricBase(Box<super::non_parametric_base::NonParametricBaseDefinition>),
     Surfacing(Box<super::surfacing_feature::SurfacingFeatureDefinition>),
     RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
+    ZeroTransforms(Box<super::zero_transforms::ZeroTransformsDefinition>),
     Simplify(Box<super::simplify::SimplifyDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
@@ -223,6 +226,7 @@ impl PartFeatureDefinition {
     fn extra_body_kind(&self) -> Option<&'static str> {
         Some(match self {
             Self::RepairBodies(_) => "repair-bodies",
+            Self::ZeroTransforms(_) => "zero-transforms",
             Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",

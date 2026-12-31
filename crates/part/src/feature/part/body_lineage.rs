@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Route producer namespaces to current body slots across replacing operations.
+use super::body_placements::BodyPlacements;
 use crate::feature::FeatureId;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -110,6 +111,7 @@ pub(super) struct BodyLineageIndex {
     owners: std::sync::Arc<BTreeMap<FeatureId, ProducerOutputs>>,
     /// The bodies that a feature changed in their own slots: it took some of their faces (#4405).
     reduced: std::sync::Arc<BTreeMap<FeatureId, BTreeSet<BodySlot>>>,
+    pub(super) placements: BodyPlacements,
 }
 impl BodyLineageIndex {
     #[cfg(test)]
@@ -187,6 +189,8 @@ impl BodyLineageIndex {
                 std::sync::Arc::make_mut(&mut self.reduced).insert(*feature, slots.clone());
             }
         }
+        self.placements
+            .carry_forward_delta(&before.placements, &after.placements);
     }
     /// Whether `feature` left `slot` in the part with fewer faces.
     pub(super) fn is_reduced_by(&self, feature: FeatureId, slot: BodySlot) -> bool {
@@ -221,6 +225,7 @@ impl BodyLineageIndex {
                 owners.slots.insert(BodySlot::from(next));
             }
         }
+        self.placements.follow_each(&[(current, next.into())]);
         Ok(())
     }
     pub(super) fn retire(&mut self, current: BodySlot) {
@@ -228,6 +233,7 @@ impl BodyLineageIndex {
             owners.slots.remove(&current);
             !owners.slots.is_empty()
         });
+        self.placements.forget(current);
     }
     pub(super) fn replace_many(
         &mut self,
@@ -245,6 +251,7 @@ impl BodyLineageIndex {
                 }
             }
         }
+        self.placements.follow_each(replacements);
         Ok(())
     }
 
@@ -270,6 +277,7 @@ impl BodyLineageIndex {
     }
 
     fn record_reduced(&mut self, replacements: &[(BodySlot, BTreeSet<BodySlot>)], next: FeatureId) {
+        self.placements.follow(replacements);
         let stays = replacements
             .iter()
             .filter(|(slot, targets)| targets.contains(slot));
