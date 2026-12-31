@@ -2,7 +2,6 @@
 //! A double-click opens a text also when the frames are slow (#4430).
 
 use crate::runtime::tests::sketch_tool_input_tests::{Runtime, click, frame, open_sketch};
-use oblikovati_foundation::Instant;
 use oblikovati_gui::{GuiRichText, GuiShellAction, GuiTextEdit};
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use std::time::Duration;
@@ -28,8 +27,7 @@ fn with_text() -> Runtime {
 /// Click the text two times in frames that are 2 s apart. The window tells if the presses were fast.
 fn click_twice_in_slow_frames(rt: &mut Runtime, are_fast: bool) {
     click(rt, PLACE);
-    let press = rt.frame.sketch_text.last_press.as_mut();
-    press.expect("the first press").0 = Instant::now() - Duration::from_secs(2);
+    rt.frame.sketch_text.last_press.age(Duration::from_secs(2));
     let clock = ViewportInput::RepeatedPress(are_fast);
     rt.push_viewport_event(ViewportEvent::Input(clock));
     click(rt, PLACE);

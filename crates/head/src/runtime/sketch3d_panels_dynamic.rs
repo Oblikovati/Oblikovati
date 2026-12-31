@@ -3,8 +3,8 @@
 //! declarative 3D Sketch tool panels (#4431).
 
 use crate::runtime::{
-    DesktopRuntime, assembly_panels_helpers::spec_text, sketch3d_panels_helpers::Sketch3DPicks,
-    sketch3d_picks::face_curve::LastPress,
+    DesktopRuntime, assembly_panels_helpers::spec_text, double_press::LastPress,
+    sketch3d_panels_helpers::Sketch3DPicks,
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadDrag, Sketch3DViewportAction};
