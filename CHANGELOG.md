@@ -224,7 +224,7 @@
 - Added `cargo xtask gate-bdd-shard` for sharded Stage-3 `oblikovati-bdd` enforcement in CI and sharded cross-platform `ci-native` execution across all six supported targets (#4448)
 - **Breaking for add-ins:** changed `sketchIndex` and the indexes of work planes, axes, and points from internal numbers to positions in their lists, as the contract says (#4437)
 - **Breaking for add-ins:** read the numbers of `sketch.addEntity` in centimeters, as the contract says (#4426)
-- Upgraded `Oblikovati.API` to v0.172.0, and all packages to their newest usable versions. Removed four yanked packages (#4378)
+- Upgraded `Oblikovati.API` to v0.173.0, and all packages to their newest usable versions. Removed four yanked packages (#4378)
 - Named a pattern that the API makes in an assembly "Component Pattern N:1", and a revolved surface "RevolutionSrf" (#4428, #4425)
 - Saved a drawing without its model file, and named each view without curves in the save (#4434)
 - Updated the Martensite kernel to `v0.19.1`, Corliss to `v0.1.1`, and Rust to 1.101.0. The areas of faces on extrusion surfaces are exact now, fillets accept more edges and corners, a union with a tangent cone keeps its outer shell, and `serde_json` 1.0.157 closes a stack overflow on deeply nested JSON. A curve projected on a closed surface goes to the side nearest to the curve on each platform, and `files.*` finds an open file also when the slashes of its path are different.
