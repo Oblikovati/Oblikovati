@@ -166,7 +166,7 @@ pub struct PlacedSketchRecipe {
     /// Version 18 stores inserted raster images in authored order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub images: Vec<SketchImage>,
-    /// Version 22 stores fill regions and the loaded line type.
+    /// Version 22 stores fill regions and the loaded line type, version 23 more line types.
     #[serde(default, skip_serializing_if = "SketchDrafting::is_empty")]
     pub drafting: SketchDrafting,
     pub geometry: SketchRecipe,
@@ -402,9 +402,9 @@ fn geometry_ids(geometry: &Sketch2D) -> Vec<u64> {
         .collect()
 }
 fn validate_document_recipe_version(recipe: &DocumentSketchRecipe) -> Result<(), SketchError> {
-    if !matches!(recipe.version, 1..=22) {
+    if !matches!(recipe.version, 1..=23) {
         return Err(SketchError::Definition(format!(
-            "document sketch recipe version {}: expected 1 through 22",
+            "document sketch recipe version {}: expected 1 through 23",
             recipe.version
         )));
     }

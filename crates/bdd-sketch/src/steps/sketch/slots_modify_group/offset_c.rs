@@ -137,6 +137,8 @@ fn escape_and_select_outer_ellipse(world: &mut BddWorld) {
 /// Only the ellipse `number` is selected, and its format is `construction`.
 fn only_ellipse_selected(world: &mut BddWorld, number: usize, construction: bool) {
     expect::selected(world, 1);
+    // The curve below the pointer has the color of the pointer, not the one of the selection.
+    pick::hover(world, Target::Empty);
     let ovals = [source_oval(world), outer_oval(world)];
     for (index, oval) in ovals.into_iter().enumerate() {
         let at = ellipse_draw::place_on_curve(world, oval, ON_CURVE + 1.5);

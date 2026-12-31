@@ -63,8 +63,7 @@ fn append_block_report(
     let mut def_ctx = SketchDrawCtx {
         batch: ctx.batch,
         sketch: &definition,
-        palette: ctx.palette,
-        selected: ctx.selected,
+        ..*ctx
     };
     let markers = report.center_markers.into_iter().map(center_marker);
     for entity in markers.chain(report.entities) {
@@ -170,6 +169,7 @@ pub(super) fn block_display(
         line_color: line_color.or_else(|| sketch.line_color.clone()),
         entity_states: Default::default(),
         wrapped_cylinder: sketch.wrapped_cylinder,
+        line_types: sketch.line_types.clone(),
     }
 }
 

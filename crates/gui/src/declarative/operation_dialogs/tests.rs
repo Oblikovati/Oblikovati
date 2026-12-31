@@ -469,6 +469,19 @@ fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
     assert!(!changes.contains(&GuiCurvatureChange::Apply(applied)));
 }
 
+/// Ellipse-21: the user looks at the selected curve while a slider moves.
+#[test]
+fn the_sketch_keeps_its_colors_behind_the_curvature_settings() {
+    let mut fixture = DialogFixture::new(GuiCommandState::default());
+    let theme = fixture.context.style()[imgui::StyleColor::ModalWindowDimBg];
+    for (settings, wanted) in [(Some(CurvatureCombLook::default()), [0.; 4]), (None, theme)] {
+        fixture.request.commands.curvature_settings = settings;
+        fixture.frame(&[], &mut Vec::new());
+        let veil = fixture.context.style()[imgui::StyleColor::ModalWindowDimBg];
+        assert_eq!(veil, wanted, "{settings:?}");
+    }
+}
+
 #[path = "spline_tension_tests.rs"]
 mod spline_tension_tests;
 

@@ -249,6 +249,7 @@ fn build_planar_display(
         curvature: Vec::new(),
         entity_states,
         wrapped_cylinder,
+        line_types: sketch.drafting().line_types().cloned().collect(),
     }
 }
 
