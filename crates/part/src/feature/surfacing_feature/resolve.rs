@@ -17,7 +17,8 @@ use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
-    EditedSurface, refresh_symmetry, refresh_trim_surface, refresh_untrimmed,
+    EditedSurface, refresh_symmetry, refresh_symmetry_plane, refresh_trim_surface,
+    refresh_untrimmed,
 };
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -432,8 +433,24 @@ fn refresh_surface_pair_op_inputs(
             slave_surface,
             ..
         } => ctx.resolve_surface_pair(master_surface, slave_surface)?,
-        _ => return Ok(false),
+        _ => return refresh_symmetry_align(op, ctx),
     }
+    Ok(true)
+}
+
+fn refresh_symmetry_align(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    let SurfacingOperation::SymmetryPlaneAlign {
+        base_surface,
+        align,
+    } = op
+    else {
+        return Ok(false);
+    };
+    refresh_single_surface(base_surface, ctx)?;
+    refresh_symmetry_plane(&mut align.plane, ctx)?;
     Ok(true)
 }
 

@@ -107,6 +107,10 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
         create_exclusive_roof_from_surface(world);
         return;
     }
+    if step.value == "I edit the alignment" {
+        edit_last_feature(world);
+        return;
+    }
     if step.value == "I delete the round feature" {
         delete_round_feature(world);
         return;

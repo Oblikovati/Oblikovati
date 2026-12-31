@@ -60,6 +60,7 @@ pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
+pub(crate) mod symmetry_align;
 
 use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 
@@ -289,6 +290,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::RebuildSurface { .. } => PartFeatureKind::RebuildSurface,
         O::FairSurface { .. } => PartFeatureKind::FairSurface,
         O::ReverseUv { .. } => PartFeatureKind::ReverseSurfaceUv,
+        O::SymmetryPlaneAlign { .. } => PartFeatureKind::SymmetryPlaneAlign,
         O::CvSculpt { .. } => PartFeatureKind::CvSculpt,
         O::DeformSurface { .. } => PartFeatureKind::Deform,
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,

@@ -12,8 +12,9 @@ use crate::{
     },
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
-        align_rebuild::surface_align::{
-            SurfaceEdgeContinuityReport, measure_surface_edge_continuity,
+        align_rebuild::{
+            measure_mirror_joint,
+            surface_align::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
         },
         primary_surfaces::NurbsSurfacePatch,
     },
@@ -101,25 +102,30 @@ pub(super) fn current_operation(
 }
 
 pub(super) fn is_measured(operation: &SurfacingOperation) -> bool {
-    source(operation).is_some() || matches!(operation, SurfacingOperation::AlignSurface { .. })
+    use SurfacingOperation::{AlignSurface, SymmetryPlaneAlign};
+    source(operation).is_some()
+        || matches!(operation, AlignSurface { .. } | SymmetryPlaneAlign { .. })
 }
 
-/// The differences between the fixed surface and the result, along the aligned edge.
+/// The differences between the fixed surface, or the image, and the result along the aligned edge.
 pub(super) fn joint(
     operation: &SurfacingOperation,
     result: &NurbsSurfacePatch,
 ) -> Option<SurfaceEdgeContinuityReport> {
-    let SurfacingOperation::AlignSurface {
-        master_surface,
-        master_edge,
-        slave_edge,
-        ..
-    } = operation
-    else {
-        return None;
+    let report = match operation {
+        SurfacingOperation::AlignSurface {
+            master_surface: fixed,
+            master_edge: side,
+            slave_edge,
+            ..
+        } => measure_surface_edge_continuity(fixed, *side, result, *slave_edge, STATIONS),
+        SurfacingOperation::SymmetryPlaneAlign {
+            base_surface,
+            align,
+        } => measure_mirror_joint(result, &align.plane, align.side_of(base_surface), STATIONS),
+        _ => return None,
     };
-    let (fixed, edge) = (master_surface, *master_edge);
-    measure_surface_edge_continuity(fixed, edge, result, *slave_edge, STATIONS).ok()
+    report.ok()
 }
 
 pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static str, String); 2] {

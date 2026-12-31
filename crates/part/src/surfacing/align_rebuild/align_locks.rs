@@ -57,9 +57,9 @@ pub(super) fn locked_rows(
     Ok(rows)
 }
 
-/// The alignment gives the weight 1 to the rows that it moves, thus another weight in a locked row
-/// would change the tangent.
-fn require_unit_weights(
+/// The equations of an alignment are for CVs with the weight 1. Another weight in a row that the
+/// alignment reads would change the tangent.
+pub(super) fn require_unit_weights(
     work: &NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
     depth: usize,
@@ -68,7 +68,7 @@ fn require_unit_weights(
     let weights = weights.map_or_else(Vec::new, |grid| read_weight_row(grid, edge, depth));
     match weights.iter().find(|weight| **weight != 1.0) {
         Some(weight) => Err(format!(
-            "locked CV row {depth} has the weight {weight}: expected 1 in each CV"
+            "CV row {depth} has the weight {weight}: expected 1 in each CV"
         )),
         None => Ok(()),
     }

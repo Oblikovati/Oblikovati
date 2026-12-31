@@ -19,7 +19,7 @@ use crate::{
             self, attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
             freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
             keypoint_curve, planarize, project_curve, reverse_uv, subdiv_revolve,
-            surface_primitive, surface_repair, symmetric_fillet,
+            surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -436,6 +436,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::ReverseSurfaceUv,
         &reverse_uv::REVERSE_UV_SPEC,
+    ),
+    (
+        PartFeatureKind::SymmetryPlaneAlign,
+        &symmetry_align::SYMMETRY_ALIGN_SPEC,
     ),
 ];
 

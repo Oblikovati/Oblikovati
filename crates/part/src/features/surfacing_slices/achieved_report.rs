@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The measured results of a surface tool for the wire: `FeatureOutputs.surfaceReport` (#4405).
 //! A value that the feature did not measure is absent, because zero is a measured value.
-use super::achieved::{current_operation, is_measured, joint, largest_distance, reached, source};
+use super::{
+    achieved::{current_operation, is_measured, joint, largest_distance, reached, source},
+    symmetry_align::edge_name,
+};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -78,11 +81,19 @@ fn alignment(
     operation: &SurfacingOperation,
     result: &NurbsSurfacePatch,
 ) -> Option<SurfaceAlignmentReport> {
-    let SurfacingOperation::AlignSurface { continuity, .. } = operation else {
-        return None;
+    let (requested, side) = match operation {
+        SurfacingOperation::AlignSurface { continuity, .. } => (*continuity, None),
+        SurfacingOperation::SymmetryPlaneAlign {
+            base_surface,
+            align,
+        } => (align.continuity, Some(align.side_of(base_surface))),
+        _ => return None,
     };
     let found = joint(operation, result)?;
-    Some(alignment_of(contract_continuity(*continuity), &found))
+    Some(SurfaceAlignmentReport {
+        used_edge_key: side.map_or("", edge_name).into(),
+        ..alignment_of(contract_continuity(requested), &found)
+    })
 }
 
 pub(super) fn alignment_of(

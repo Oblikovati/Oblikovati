@@ -16,6 +16,7 @@ use crate::{
     surfacing::{
         advanced_ops::{refuse_trimmed_side, surface_parts, with_trims_of},
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
+        symmetry::{SurfaceBoundaryEdge, SymmetryPlane},
         uv_directions::{change_uv_directions, edge_numbers_before},
     },
 };
@@ -95,11 +96,34 @@ impl ResolvedSurfacingFeature {
             return Ok(body);
         };
         // An alignment moves one side. That side must be in the surface.
-        if let SurfacingOperation::AlignSurface { slave_edge, .. } = &self.operation {
-            refuse_trimmed_side(parts, *slave_edge)?;
+        if let Some(side) = self.moved_side() {
+            refuse_trimmed_side(parts, side)?;
         }
         with_trims_of(body, parts)
     }
+
+    fn moved_side(&self) -> Option<SurfaceBoundaryEdge> {
+        match &self.operation {
+            SurfacingOperation::AlignSurface { slave_edge, .. } => Some(*slave_edge),
+            SurfacingOperation::SymmetryPlaneAlign {
+                base_surface,
+                align,
+            } => Some(align.side_of(base_surface)),
+            _ => None,
+        }
+    }
+}
+
+/// The plane follows its work plane.
+pub(super) fn refresh_symmetry_plane(
+    plane: &mut SymmetryPlane,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    if let Some(reference) = ctx.work_plane_ref() {
+        let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, reference)?;
+        *plane = SymmetryPlane::new(origin, normal)?;
+    }
+    Ok(())
 }
 
 impl ResolvedSurfacingFeature {

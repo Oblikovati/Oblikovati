@@ -201,6 +201,7 @@ fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {
         | Op::RebuildSurface { base_surface, .. }
         | Op::FairSurface { base_surface, .. }
         | Op::ReverseUv { base_surface, .. }
+        | Op::SymmetryPlaneAlign { base_surface, .. }
         | Op::DeformSurface { base_surface, .. }
         | Op::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
         Op::Flange { spec } => patch_cv_count(&spec.base_surface),

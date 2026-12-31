@@ -435,6 +435,7 @@ impl super::SurfacingOperation {
             Self::AlignSurface { .. } => ("AlignSurface", "Align Surface"),
             Self::RebuildSurface { .. } => ("RebuildSurface", "Rebuild Surface"),
             Self::FairSurface { .. } => ("FairSurface", "Fair Surface"),
+            Self::SymmetryPlaneAlign { .. } => ("SymmetryPlaneAlign", "Symmetry Plane Align"),
             Self::ReverseUv { .. } => ("ReverseSurfaceUv", "Reverse Surface UV"),
             Self::SubdSurface { .. } => ("SubdSurface", "SubD Surface"),
             _ => ("CvSculpt", "CV Sculpt"),

@@ -267,6 +267,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::ReverseSurfaceUv,
         featureargs::KIND_REVERSE_SURFACE_UV,
     ),
+    (
+        PartFeatureKind::SymmetryPlaneAlign,
+        featureargs::KIND_SYMMETRY_PLANE_ALIGN,
+    ),
 ];
 
 const _: () = {

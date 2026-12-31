@@ -7,6 +7,7 @@ use super::eval_helpers::build_subd_body_model;
 use super::eval_mesh::{
     eval_edited_mesh_body, eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh,
 };
+use super::eval_ops::unexpected_variant_err;
 use super::eval_ops::{
     eval_deform_mesh_or_sculpt_op, eval_dressup, eval_extend_align, eval_fillet, eval_primary,
     eval_rebuild_fair,
@@ -20,6 +21,7 @@ use super::{
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
+use crate::surfacing::align_rebuild::align_to_mirror;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
@@ -184,6 +186,7 @@ impl SurfacingOperation {
             | Self::RebuildSurface { .. }
             | Self::FairSurface { .. }
             | Self::ReverseUv { .. }
+            | Self::SymmetryPlaneAlign { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
             | Self::CvSculpt { .. } => true,
@@ -312,14 +315,25 @@ fn eval_secondary_patch_op(
     match op {
         ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(op),
         RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(op),
-        ReverseUv {
-            base_surface,
-            change,
-        } => reversed_patch(base_surface, *change),
+        SymmetryPlaneAlign { .. } | ReverseUv { .. } => eval_direction_op(op),
         DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => {
             eval_deform_mesh_or_sculpt_op(op, opts.mesh_options)
         }
         _ => eval_body_only(op),
+    }
+}
+
+fn eval_direction_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    match op {
+        SurfacingOperation::SymmetryPlaneAlign {
+            base_surface,
+            align,
+        } => align_to_mirror(base_surface, align).map_err(PrimarySurfaceError::InvalidInput),
+        SurfacingOperation::ReverseUv {
+            base_surface,
+            change,
+        } => reversed_patch(base_surface, *change),
+        _ => unexpected_variant_err("symmetry align/reverse UV"),
     }
 }
 
