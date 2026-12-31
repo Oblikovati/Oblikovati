@@ -11,6 +11,7 @@ pub mod appearance;
 pub mod browser_tree;
 pub mod live_controls;
 pub mod live_shell;
+pub mod preset_list;
 pub mod ribbon_panels;
 pub mod shared;
 pub mod verify;
