@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The dialogs' file list: its rows, their order, and how they are chosen, one or several.
+use super::file_multi_select::SelectionKeys;
 use super::folder_browser::file_rows::{FileCell, RowHit, cell_row, details_heading, details_row};
 use super::folder_browser::{FileFilter, FileListView, FolderBrowser, listed};
 use crate::accessible_controls::AccessibleControls;
@@ -100,18 +101,20 @@ impl FolderBrowser {
             let hit = self.file_row(ui, row);
             boxes.push((row.name.clone(), hit.minimum, hit.maximum));
             over_a_row |= hit.hovered;
-            self.row_actions(ui, row, (hit.chosen, hit.hovered), outcome);
+            self.row_actions(ui, row, (hit.chosen, hit.hovered), filter, outcome);
             continue_the_grid(ui, self.view);
         }
         let menu_bounds = self.list.row_menu_bounds;
         self.list.row_menu_bounds = self.row_menu(ui);
-        self.selection_rectangle(ui, over_a_row, &boxes, menu_bounds);
+        let only = self.selection_rectangle(ui, over_a_row, &boxes, menu_bounds);
+        outcome.chosen = only.or(outcome.chosen.take());
     }
     fn row_actions(
         &mut self,
         ui: &Ui,
         row: &FolderEntry,
         (chosen, hovered): (bool, bool),
+        filter: FileFilter<'_>,
         outcome: &mut ListingOutcome,
     ) {
         if hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
@@ -122,6 +125,19 @@ impl FolderBrowser {
             ui.open_popup(ROW_MENU);
         }
         if chosen {
+            self.select_with_keys((row, SelectionKeys::held(ui)), filter, outcome);
+        }
+    }
+
+    fn select_with_keys(
+        &mut self,
+        (row, keys): (&FolderEntry, SelectionKeys),
+        filter: FileFilter<'_>,
+        outcome: &mut ListingOutcome,
+    ) {
+        if keys.extends() && !row.is_folder {
+            outcome.chosen = self.extend_selection(&row.name, keys, filter);
+        } else {
             self.select_clicked_row(row, outcome);
         }
     }
@@ -170,19 +186,17 @@ impl FolderBrowser {
         over_a_row: bool,
         boxes: &[(String, [f32; 2], [f32; 2])],
         menu_bounds: Option<([f32; 2], [f32; 2])>,
-    ) {
+    ) -> Option<String> {
         let ptr = ui.io().mouse_pos;
         if self.starts_drag(ui, (ptr, over_a_row), boxes, menu_bounds) {
             self.list.rectangle_start = Some(ptr);
         }
-        if let Some(start) = self.list.rectangle_start {
-            let (low, high) = rect_bounds(start, ptr);
-            if ui.is_mouse_down(MouseButton::Left) {
-                paint_selection_rect(ui, low, high);
-            } else {
-                self.finish_selection_rectangle(low, high, boxes);
-            }
+        let (low, high) = rect_bounds(self.list.rectangle_start?, ptr);
+        if ui.is_mouse_down(MouseButton::Left) {
+            paint_selection_rect(ui, low, high);
+            return None;
         }
+        self.finish_selection_rectangle(low, high, boxes)
     }
     fn starts_drag(
         &self,
@@ -204,19 +218,18 @@ impl FolderBrowser {
         low: [f32; 2],
         high: [f32; 2],
         boxes: &[(String, [f32; 2], [f32; 2])],
-    ) {
+    ) -> Option<String> {
         self.list.rectangle_start = None;
         self.folder_highlight = None;
         if (high[0] - low[0]).max(high[1] - low[1]) < DRAG_REACH {
-            self.selected = None;
-            return self.several.clear();
+            return self.choose_files(Vec::new());
         }
-        self.several = boxes
+        let crossed = boxes
             .iter()
             .filter(|(_, mn, mx)| rects_overlap(low, high, *mn, *mx))
             .map(|(name, _, _)| name.clone())
             .collect();
-        self.selected = (self.several.len() == 1).then(|| self.several.remove(0));
+        self.choose_files(crossed)
     }
     fn file_row(&self, ui: &Ui, row: &FolderEntry) -> RowHit {
         let highlighted = self.is_row_highlighted(&row.name);

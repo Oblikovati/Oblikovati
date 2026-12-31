@@ -10,11 +10,12 @@ pub(crate) fn create_owner_context() -> Result<imgui::Context, String> {
         );
     }
     let mut context = imgui::Context::create();
+    let io = context.io_mut();
     // Frame capture applies each command's vertex offset before remapping its indices.
-    context
-        .io_mut()
-        .backend_flags
+    io.backend_flags
         .insert(imgui::BackendFlags::RENDERER_HAS_VTX_OFFSET);
+    // A drag on empty space moved the Open dialog, and its buttons left the screen (#4405).
+    io.config_windows_move_from_title_bar_only = true;
     Ok(context)
 }
 
