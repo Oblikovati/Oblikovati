@@ -384,3 +384,14 @@ fn a_relation_takes_the_second_of_two_lines_at_one_place() {
     let again = click(&mut s, "GCCOLLINEAR", &[[4.25, 0.0], [4.25, 0.0]]);
     assert!(again.contains("already exists"), "{again}");
 }
+
+/// A program joins two lines at the origin and fixes this corner. The sketch holds the point there
+/// already, thus both are true and the program continues (#4436).
+#[test]
+fn a_program_can_join_and_fix_a_corner_at_the_origin() {
+    let mut s = Shapes::new();
+    let origin = s.bench.workspace.sketch_entities_near([0.0, 0.0], 1.0e-3)[0].0;
+    s.constrain("coincident", &[origin, origin])
+        .expect("the shared point");
+    s.constrain("fix", &[origin]).expect("the held corner");
+}

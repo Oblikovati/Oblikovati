@@ -17,8 +17,8 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT,
-        OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
+        GEO_CONSTRAINT_FIX, GEO_CONSTRAINT_GROUND, GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY,
+        OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
     },
     wire::{
         AddConstraintArgs, AddConstraintResult, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
@@ -396,7 +396,7 @@ pub(crate) fn add_program_constraint(
     sketch: DocumentSketchId,
     request: &AddConstraintArgs,
 ) -> Result<AddConstraintResult, DomainError> {
-    let is_fixed = has_only_fixed_geometry(part, sketch, request)?;
+    let is_fixed = has_only_fixed_geometry(part, sketch, request)? && !repeats_the_hold(request);
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
     let known = placed.geometry().geometric_constraints().count() as i64;
     match part.add_sketch_constraint(sketch, request) {
@@ -406,6 +406,13 @@ pub(crate) fn add_program_constraint(
         Err(_) if is_fixed => Err(fixed_geometry(request)),
         other => other,
     }
+}
+
+/// A program often fixes the first corner of its geometry, or joins two lines there. At the origin the
+/// sketch holds that point already, and what the program asks for is true (#4436).
+fn repeats_the_hold(request: &AddConstraintArgs) -> bool {
+    let is_fix = request.kind == GEO_CONSTRAINT_FIX.0 || request.kind == GEO_CONSTRAINT_GROUND.0;
+    is_fix || matches!(request.entities.as_deref(), Some([first, second]) if first == second)
 }
 
 fn has_only_fixed_geometry(
