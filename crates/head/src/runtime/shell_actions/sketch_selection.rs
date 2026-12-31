@@ -264,6 +264,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn restore_tool_settings(&mut self, command: &str) {
+        self.follow_dimension_input_mode();
         self.restore_transform_settings(command);
         self.restore_polygon_settings(command);
         self.restore_chamfer_settings(command);
