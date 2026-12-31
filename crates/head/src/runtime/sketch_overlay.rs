@@ -23,6 +23,7 @@ pub(super) struct SketchOverlayState {
     hidden: bool,
     /// The sketch and the entity of each stroke that the window does not show.
     left_out: BTreeSet<(u64, u64)>,
+    handles_hidden: bool,
     pub(super) hover: SpatialHover,
 }
 
@@ -40,6 +41,15 @@ impl SketchOverlayState {
     pub(super) fn leave_out(&mut self, entities: BTreeSet<(u64, u64)>) {
         if entities != self.left_out {
             self.left_out = entities;
+            self.revision += 1;
+            self.dirty = true;
+        }
+    }
+
+    /// Show the tangent handles of the splines, or hide them.
+    pub(super) fn hide_handles(&mut self, hidden: bool) {
+        if hidden != self.handles_hidden {
+            self.handles_hidden = hidden;
             self.revision += 1;
             self.dirty = true;
         }
@@ -146,6 +156,7 @@ struct RevisionedSketches {
     sampler: Arc<dyn SketchOverlaySampler>,
     revision: u64,
     left_out: BTreeSet<(u64, u64)>,
+    handles_hidden: bool,
     /// The item below the pointer.
     hover: Vec<SketchRenderPrimitive>,
 }
@@ -160,7 +171,10 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let mut batch = self.sampler.sample(deflection, palette)?;
+        let mut batch = match self.handles_hidden {
+            true => self.sampler.sample_without_handles(deflection, palette)?,
+            false => self.sampler.sample(deflection, palette)?,
+        };
         let is_shown =
             |key: Option<(u64, u64)>| key.is_none_or(|key| !self.left_out.contains(&key));
         batch.items.retain(|item| is_shown(item.entity_key));
@@ -181,21 +195,13 @@ pub(super) fn strokes_of(
     shown: &oblikovati_workspace::WorkspaceDisplaySnapshot,
 ) -> SketchOverlayUpdate {
     let sampler = shown.sketches.clone()?;
-    Some(shown_strokes(sampler, 1, BTreeSet::new(), Vec::new()))
-}
-
-fn shown_strokes(
-    sampler: Arc<dyn SketchOverlaySampler>,
-    revision: u64,
-    left_out: BTreeSet<(u64, u64)>,
-    hover: Vec<SketchRenderPrimitive>,
-) -> Box<dyn ViewportSketchOverlaySource> {
-    Box::new(RevisionedSketches {
+    Some(Box::new(RevisionedSketches {
         sampler,
-        revision,
-        left_out,
-        hover,
-    })
+        revision: 1,
+        left_out: BTreeSet::new(),
+        handles_hidden: false,
+        hover: Vec::new(),
+    }))
 }
 
 /// The new strokes for the window; the inner value is empty when the window must clear them.
@@ -213,11 +219,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         state.revision += u64::from(changed);
-        let revision = state.revision;
         let sampler = state.sampler.clone().filter(|_| !hidden);
-        let left_out = state.left_out.clone();
-        let hover = state.hover.strokes().to_vec();
-        Some(sampler.map(|sampler| shown_strokes(sampler, revision, left_out, hover)))
+        Some(
+            sampler.map(|sampler| -> Box<dyn ViewportSketchOverlaySource> {
+                Box::new(RevisionedSketches {
+                    sampler,
+                    revision: state.revision,
+                    left_out: state.left_out.clone(),
+                    handles_hidden: state.handles_hidden,
+                    hover: state.hover.strokes().to_vec(),
+                })
+            }),
+        )
     }
 
     /// Tell the user about strokes that the window cannot draw.

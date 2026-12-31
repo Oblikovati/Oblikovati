@@ -152,9 +152,10 @@ pub(super) fn is_drawn(world: &mut BddWorld, shown: bool) {
     let places = on_line(world);
     let pixels = pick::pixels_at(world, &places);
     let share = drawn_share(world, &pixels);
-    assert_eq!(
-        share >= DRAWN,
-        shown,
+    // A hidden line leaves nothing at all of these places.
+    let is_right = if shown { share >= DRAWN } else { share == 0.0 };
+    assert!(
+        is_right,
         "handle line at {places:?} (cm): expected shown = {shown}, a curve covers {share:.2}"
     );
 }

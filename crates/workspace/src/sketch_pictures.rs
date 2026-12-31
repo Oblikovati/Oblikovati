@@ -135,10 +135,26 @@ impl SketchOverlaySampler for ImagesAndStrokes {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String> {
-        let mut batch = self.strokes.sample(deflection, palette)?;
-        batch.items.splice(0..0, self.images.iter().cloned());
-        batch.declines.extend(self.declines.iter().cloned());
-        Ok(batch)
+        let strokes = self.strokes.sample(deflection, palette)?;
+        Ok(self.below(strokes))
+    }
+
+    fn sample_without_handles(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let strokes = self.strokes.sample_without_handles(deflection, palette)?;
+        Ok(self.below(strokes))
+    }
+}
+
+impl ImagesAndStrokes {
+    /// The images below these strokes.
+    fn below(&self, mut strokes: SketchRenderBatch) -> SketchRenderBatch {
+        strokes.items.splice(0..0, self.images.iter().cloned());
+        strokes.declines.extend(self.declines.iter().cloned());
+        strokes
     }
 }
 

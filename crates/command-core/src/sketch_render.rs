@@ -212,4 +212,14 @@ pub trait SketchOverlaySampler: Debug + Send + Sync {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String>;
+
+    /// The same strokes, but not the tangent handles of the splines. A sampler that has no handles
+    /// gives all its strokes.
+    fn sample_without_handles(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        self.sample(deflection, palette)
+    }
 }

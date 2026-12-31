@@ -34,6 +34,7 @@ struct PreviewKey {
     blocks: Vec<u64>,
     /// The selected segments of control polygons and handles of splines.
     spline_parts: Vec<(SketchEntityId, usize)>,
+    handles_hidden: bool,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
     /// The entities of the mark below the pointer.
@@ -116,6 +117,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.hide_replaced_copies();
+        let hidden = key.as_ref().is_some_and(|key| key.handles_hidden);
+        self.frame.sketches.hide_handles(hidden);
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
         // The triad needs the plane in each frame, also when a view without a preview shows it. A
         // plane that is not available is told by the next click.
@@ -152,6 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected: self.workspace.selected_sketch_entities(),
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
+            handles_hidden: self.workspace.spline_handles_hidden(),
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
             regions: self.frame.sketch_input.regions.count(),

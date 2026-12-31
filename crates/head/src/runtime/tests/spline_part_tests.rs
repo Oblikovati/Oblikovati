@@ -11,8 +11,9 @@ use super::{
 };
 use oblikovati_api::{
     types::ORTHOGRAPHIC_PROJECTION,
-    wire::{METHOD_SKETCH_ADD_ENTITY, METHOD_VIEW_SET_CAMERA},
+    wire::{METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_ADD_ENTITY, METHOD_VIEW_SET_CAMERA},
 };
+use oblikovati_command_core::SketchOverlayPalette;
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchMoveAction, GuiViewportMenuRow};
 use oblikovati_viewport::ViewportPhysicalKey as Key;
 use serde_json::json;
@@ -200,4 +201,48 @@ fn move_takes_a_control_vertex_and_changes_the_curve() {
     assert!((height - 1.0).abs() < 0.05, "{spline}");
     rt.apply_sketch_move_shell_action(GuiSketchMoveAction::Done);
     assert_eq!(rt.status_message(), "Ready");
+}
+
+fn stroke_count(rt: &mut Runtime) -> usize {
+    let shown = rt.take_sketch_overlay().flatten().expect("new strokes");
+    let strokes = shown.sample_display(0.01, &SketchOverlayPalette::dark_default());
+    strokes.expect("strokes").items.len()
+}
+
+/// Spline-interpolation, "Selecting a separate dimension hides the planar spline handle line".
+#[test]
+fn a_selected_dimension_hides_the_handles_of_a_spline() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, _) = with_spline("spline");
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[-3.0, -2.0], [-1.0, -2.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let size = json!({"sketchIndex": 0, "kind": "distance", "entities": [line["entityId"]],
+        "expression": "20 mm", "textPoint": [-2.0, -2.5]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, size);
+    rt.sync_display_from_workspace().expect("strokes");
+    click(&mut rt, END);
+    choose(&mut rt, 2);
+    let handle = rt.workspace().selected_spline_parts();
+    assert_eq!(handle.len(), 1);
+    let rows = menu_at(&mut rt, FREE);
+    let activate = row(&rows, "Activate Handle").expect("a row").action.clone();
+    rt.handle_shell_action(&activate);
+    for _ in 0..6 {
+        frame(&mut rt);
+    }
+    let with_handle = stroke_count(&mut rt);
+    let part = rt.workspace().active_document().and_then(|it| it.as_part());
+    let sketches = part.expect("a part").document().sketches();
+    let sketch = sketches.sketches()[0].geometry();
+    let mut dimensions = sketch.dimensional_constraints();
+    let size = dimensions.next().expect("a dimension").0.id.0;
+    drop(dimensions);
+    assert!(rt.workspace_mut().select_sketch_constraint(size, false));
+    frame(&mut rt);
+    assert!(rt.workspace().spline_parts_near(END, 0.1).is_empty());
+    assert!(stroke_count(&mut rt) < with_handle, "no handle line");
+    rt.workspace_mut().clear_selection();
+    frame(&mut rt);
+    assert_eq!(rt.workspace().spline_parts_near(END, 0.1), handle);
+    assert_eq!(stroke_count(&mut rt), with_handle);
 }
