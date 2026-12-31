@@ -14,7 +14,7 @@ impl LocatorValue {
             let words = locator.options.text.as_str();
             return if words.is_empty() { NEW_NOTE } else { words }.to_owned();
         }
-        if locator.options.show_prefix {
+        if locator.options.show_prefix || locator.kind.has_range() {
             return self.named_text(units);
         }
         self.starred_number(units)

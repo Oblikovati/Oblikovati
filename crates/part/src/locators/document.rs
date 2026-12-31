@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The locators of a part document: add, change, and delete (#4405).
 
-use super::{Locator, LocatorAnchor, LocatorOptions, LocatorTool, tool_of_command};
+use super::{Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool, tool_of_command};
 use crate::document::PartDocument;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DomainError;
@@ -33,6 +33,23 @@ impl PartDocument {
         self.extras.locators.push(locator);
         self.bump_generation();
         Ok(id)
+    }
+
+    /// Whether the item `index` of the tool `command` can be the work feature `item` of a row in the
+    /// browser.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_takes_row(("Inspect.PlaneDeviation", 0), "origin/plane/xy"));
+    /// assert!(!doc.locator_takes_row(("Inspect.CurveDeviation", 0), "origin/plane/xy"));
+    /// ```
+    pub fn locator_takes_row(&self, (command, index): (&str, usize), item: &str) -> bool {
+        let slot = tool_of_command(command).and_then(|tool| tool.slots.get(index));
+        let takes_plane = slot.is_some_and(|(slot, _)| *slot == LocatorSlot::PlaneOrObject);
+        takes_plane && (item.starts_with("plane/") || item.starts_with("origin/plane/"))
     }
 
     /// The locator that [`Self::add_locator`] adds.

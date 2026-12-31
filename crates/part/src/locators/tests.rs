@@ -10,15 +10,15 @@ use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
 const DISTANCE: &str = "Inspect.MeasureDistance";
-const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+pub(super) const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 
-struct Model {
-    doc: PartDocument,
-    eval: PartEvaluationService,
+pub(super) struct Model {
+    pub(super) doc: PartDocument,
+    pub(super) eval: PartEvaluationService,
 }
 
 impl Model {
-    fn with(kind: &str, args: &Value) -> Self {
+    pub(super) fn with(kind: &str, args: &Value) -> Self {
         let mut model = Self {
             doc: PartDocument::new(DocumentId::new(1).unwrap(), "Measured"),
             eval: PartEvaluationService::new(),
@@ -27,22 +27,26 @@ impl Model {
         model
     }
 
-    fn call(&mut self, method: &str, request: &Value) {
+    pub(super) fn call(&mut self, method: &str, request: &Value) {
         let request = request.to_string();
         PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &request).unwrap();
     }
 
-    fn add(&mut self, kind: &str, args: &Value) {
+    pub(super) fn add(&mut self, kind: &str, args: &Value) {
         self.call(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }));
     }
 
-    fn edit(&mut self, args: &Value) {
+    pub(super) fn edit(&mut self, args: &Value) {
         let id = self.doc.features().features().last().unwrap().id().0;
         self.call(METHOD_FEATURES_EDIT, &json!({ "id": id, "args": args }));
     }
 
     /// Click each place from above.
-    fn clicks(&mut self, command: &str, places: &[[f64; 2]]) -> Result<Vec<String>, String> {
+    pub(super) fn clicks(
+        &mut self,
+        command: &str,
+        places: &[[f64; 2]],
+    ) -> Result<Vec<String>, String> {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         let pick = |(index, [x, y]): (usize, &[f64; 2])| {
             let line = [[*x, *y, 10.0], DOWN];
@@ -54,7 +58,7 @@ impl Model {
         places.iter().enumerate().map(pick).collect()
     }
 
-    fn measure(
+    pub(super) fn measure(
         &mut self,
         command: &str,
         places: &[[f64; 2]],
@@ -66,25 +70,25 @@ impl Model {
             .unwrap()
     }
 
-    fn shown(&mut self) -> pick::ShownLocator {
+    pub(super) fn shown(&mut self) -> pick::ShownLocator {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         evaluated.shown_locators(&self.doc).remove(0)
     }
 
-    fn text(&mut self) -> String {
+    pub(super) fn text(&mut self) -> String {
         let shown = self.shown();
         assert_eq!(shown.problem, None);
         shown.labels[0].1.clone()
     }
 
-    fn reopen(&mut self) {
+    pub(super) fn reopen(&mut self) {
         let saved = PartCodec::save_opd(&self.doc).unwrap();
         self.doc = PartCodec::load_opd(&saved).unwrap();
         self.eval = PartEvaluationService::new();
     }
 }
 
-fn line(end: [f64; 3]) -> Value {
+pub(super) fn line(end: [f64; 3]) -> Value {
     json!({ "shape": "line", "points": [[0, 0, 0], end] })
 }
 
@@ -92,7 +96,7 @@ fn arc(radius: f64) -> Value {
     json!({ "shape": "arc", "points": [[radius, 0, 0], [0, radius, 0], [-radius, 0, 0]] })
 }
 
-fn flat_surface() -> Value {
+pub(super) fn flat_surface() -> Value {
     let row = |y: f64| [0.0, 5.0, 10.0].map(|along| [along, y, 0.0]);
     json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] })
 }

@@ -45,11 +45,17 @@ pub(crate) struct LocatorReading {
     pub(crate) lines: Vec<Vec<Vec3>>,
     /// The places that the locator found or follows.
     pub(crate) marks: Vec<Vec3>,
+    /// The two places of the smallest and of the largest value.
+    pub(crate) spans: Vec<(&'static str, [Vec3; 2])>,
+    /// The largest possible error in cm of the smallest and the largest value.
+    pub(crate) tolerance: Option<f64>,
 }
 
 /// The geometry of an anchor in the part as it is now.
-enum Resolved {
+pub(super) enum Resolved {
     Point(Vec3),
+    /// A place and the unit normal.
+    Plane([Vec3; 2]),
     Edge(Shape),
     Face(Shape),
 }
@@ -63,18 +69,27 @@ impl EvaluatedPart {
                 let ends = [self.place_of(from)?, self.place_of(to)?];
                 Ok(length_reading(ends, along, false))
             }
-            (LocatorKind::Angle, places) => {
-                let places = places.iter().map(|anchor| self.place_of(anchor));
-                angle_reading(&places.collect::<Result<Vec<_>, _>>()?, along)
-            }
+            (LocatorKind::Angle, sides) => self.sides_reading(sides, along),
             (LocatorKind::Radius, [OnEdge(key, part)]) => self.radius_reading(key, *part),
             (LocatorKind::Diameter, [OnEdge(key, part)]) => self.diameter_reading(key, *part),
-            (LocatorKind::ClosestPoint, [from, to]) => self.closest_reading(from, to, along),
+            (LocatorKind::ClosestPoint | LocatorKind::Deviation, [from, to]) => {
+                self.closest_reading(from, to, along)
+            }
             (LocatorKind::Annotation, [at]) => {
                 Ok(place_reading("Annotation", None, self.place_of(at)?))
             }
+            (kind, _) if kind.has_range() => self.deviation_reading(locator),
             (kind, anchors) => Err(wrong_items(kind, anchors)),
         }
+    }
+
+    fn sides_reading(
+        &self,
+        sides: &[LocatorAnchor],
+        along: Option<Vec3>,
+    ) -> Result<LocatorReading, String> {
+        let places = sides.iter().map(|anchor| self.place_of(anchor));
+        angle_reading(&places.collect::<Result<Vec<_>, _>>()?, along)
     }
 
     fn radius_reading(&self, key: &str, part: f64) -> Result<LocatorReading, String> {
@@ -104,6 +119,7 @@ impl EvaluatedPart {
         let (foot, is_tie) = match self.resolve(to)? {
             Resolved::Point(at) => (at, false),
             Resolved::Edge(shape) | Resolved::Face(shape) => nearest_on(&shape, source)?,
+            Resolved::Plane(_) => return Err(format!("{to}: expected a curve or a surface")),
         };
         Ok(length_reading([source, foot], along, is_tie))
     }
@@ -111,13 +127,13 @@ impl EvaluatedPart {
     fn place_of(&self, anchor: &LocatorAnchor) -> Result<Vec3, String> {
         match self.resolve(anchor)? {
             Resolved::Point(at) => Ok(at),
-            Resolved::Edge(_) | Resolved::Face(_) => {
+            Resolved::Edge(_) | Resolved::Face(_) | Resolved::Plane(_) => {
                 Err(format!("{anchor}: expected a point or a place on geometry"))
             }
         }
     }
 
-    fn resolve(&self, anchor: &LocatorAnchor) -> Result<Resolved, String> {
+    pub(super) fn resolve(&self, anchor: &LocatorAnchor) -> Result<Resolved, String> {
         Ok(match anchor {
             LocatorAnchor::Vertex(key) => {
                 let found = self.vertex_point(key);
@@ -129,18 +145,19 @@ impl EvaluatedPart {
             }
             LocatorAnchor::Edge(key) => Resolved::Edge(self.locator_edge(key)?),
             LocatorAnchor::Face(key) => Resolved::Face(self.locator_face(key)?),
-            LocatorAnchor::Work(item) => Resolved::Point(self.work_place(item)?),
+            LocatorAnchor::Work(item) => self.work_item(item)?,
         })
     }
 
-    fn work_place(&self, item: &str) -> Result<Vec3, String> {
-        if item == ORIGIN_CENTER {
-            return Ok([0.0; 3]);
+    fn work_item(&self, item: &str) -> Result<Resolved, String> {
+        if let Some(found) = origin_item(item) {
+            return Ok(found);
         }
         match self.reference_shape(item) {
-            Ok(ReferenceShape::Point { at }) => Ok(at),
-            Ok(_) => Err(format!("{item}: expected a point")),
-            Err(cause) => Err(format!("the work point is not in the model now: {cause}")),
+            Ok(ReferenceShape::Point { at }) => Ok(Resolved::Point(at)),
+            Ok(ReferenceShape::Plane { at, normal, .. }) => Ok(Resolved::Plane([at, normal])),
+            Ok(_) => Err(format!("{item}: expected a point or a plane")),
+            Err(cause) => Err(format!("{item} is not in the model now: {cause}")),
         }
     }
 
@@ -157,13 +174,22 @@ impl EvaluatedPart {
     }
 }
 
-fn wrong_items(kind: LocatorKind, anchors: &[LocatorAnchor]) -> String {
+pub(super) fn wrong_items(kind: LocatorKind, anchors: &[LocatorAnchor]) -> String {
     let wanted = kind.tool().slots.len();
     format!("{kind:?} on {anchors:?}: expected {wanted} items of the correct kind")
 }
 
-/// The reference of the center of the origin.
-const ORIGIN_CENTER: &str = "origin/point/center";
+/// The items of the origin are not features, thus the part does not resolve them.
+fn origin_item(item: &str) -> Option<Resolved> {
+    let normal = match item {
+        "origin/point/center" => return Some(Resolved::Point([0.0; 3])),
+        "origin/plane/xy" => [0.0, 0.0, 1.0],
+        "origin/plane/xz" => [0.0, 1.0, 0.0],
+        "origin/plane/yz" => [1.0, 0.0, 0.0],
+        _ => return None,
+    };
+    Some(Resolved::Plane([[0.0; 3], normal]))
+}
 
 fn place_reading(name: &'static str, amount: Option<f64>, at: Vec3) -> LocatorReading {
     let value = LocatorValue {
@@ -177,6 +203,8 @@ fn place_reading(name: &'static str, amount: Option<f64>, at: Vec3) -> LocatorRe
         values: vec![value],
         lines: Vec::new(),
         marks: vec![at],
+        spans: Vec::new(),
+        tolerance: None,
     }
 }
 
@@ -194,6 +222,8 @@ fn length_reading(ends: [Vec3; 2], along: Option<Vec3>, is_tie: bool) -> Locator
         values: vec![value],
         lines: vec![ends.to_vec()],
         marks: ends.to_vec(),
+        spans: Vec::new(),
+        tolerance: None,
     }
 }
 
