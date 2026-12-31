@@ -54,7 +54,8 @@ fn the_selection_is_drawn_again_over_new_strokes_of_the_sketch() {
     let _guard = super::lock_gui_runtime();
     let mut rt = open_sketch();
     rt.start_command("Sketch.Line").expect("line tool");
-    [[0.0, 0.0], [2.0, 0.0]].map(|end| click(&mut rt, end));
+    click(&mut rt, [0.0, 0.0]);
+    click(&mut rt, [2.0, 0.0]);
     rt.start_command("Tool.Cancel").expect("end of the chain");
     click(&mut rt, [1.0, 0.0]);
     frame(&mut rt);
