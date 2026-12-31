@@ -123,6 +123,10 @@ impl NativeWaylandWindow {
         Ok(self.events.borrow().state.maximized)
     }
 
+    pub(crate) fn display_name(&self) -> Option<String> {
+        self.events.borrow().state.display_name()
+    }
+
     pub(crate) fn window_screen_bounds(&self) -> Result<[i32; 4], String> {
         // Wayland reports coordinates relative to the surface.
         let [width, height] = self.events.borrow().state.scale.drawable();

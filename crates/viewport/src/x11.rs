@@ -5,6 +5,7 @@ pub(crate) mod input;
 mod keyboard;
 mod keyboard_map;
 pub(crate) mod layout;
+mod monitor;
 mod pixels;
 mod text;
 mod text_channel;
