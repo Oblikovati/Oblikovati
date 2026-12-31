@@ -235,7 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return Some(construction_aux_rows(false));
         }
-        self.selected_spatial_id("occurrence:spline_polygon:")
+        self.selected_spatial_id(crate::runtime::selected_strokes::SPLINE_POLYGON_KEY)
             .map(|_| construction_aux_rows(true))
     }
 

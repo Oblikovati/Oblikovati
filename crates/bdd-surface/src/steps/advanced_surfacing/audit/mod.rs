@@ -9,6 +9,7 @@ pub(super) mod collections;
 mod curve_checks;
 pub(super) mod deviation_places;
 pub(super) mod drawn_panels;
+mod duplicated_objects;
 mod given_features;
 mod given_scene;
 mod mesh_locators;

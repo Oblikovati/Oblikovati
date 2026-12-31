@@ -6,10 +6,12 @@ use super::constraint_ops::{
     create_named_sketch3d, entities3d, ids_of_kind, start_tool,
 };
 use super::curve_look::{self, Stroke, YELLOW};
+use super::intersection_look;
 use crate::steps::expect;
 use crate::{
     steps::{
-        shell::capture_and_verify_vulkan_frame, sketch3d::shared_live::assert_widget_disabled,
+        drawing::frame_probe::colors_at, shell::capture_and_verify_vulkan_frame,
+        sketch3d::shared_live::assert_widget_disabled,
     },
     world::BddWorld,
 };
@@ -141,12 +143,33 @@ fn then_intersection_both_selectors_filled(world: &mut BddWorld) {
 }
 
 #[then("an intersecting-geometry illustration is displayed")]
+fn then_intersection_illustration(world: &mut BddWorld) {
+    let picture = "Intersecting geometry illustration";
+    let node = world.find_widget(picture);
+    let node = node.unwrap_or_else(|e| panic!("panel picture {picture:?}: {e}"));
+    let area = node.bounds.expect("the box of the picture");
+    // The red line is the curve that the two sheets have in common.
+    let red = |[r, g, b]: [u8; 3]| r > 150 && g < 90 && b < 90;
+    let seen = colors_at(world, area);
+    assert!(
+        seen.iter().any(|it| red(*it)),
+        "{area:?}: expected a red curve, got {seen:?}"
+    );
+}
+
 #[then("the selected face appears violet with a blue edge")]
+fn then_selected_face_is_tinted(world: &mut BddWorld) {
+    intersection_look::front_face_is_selected(world);
+}
+
 #[then("XY Plane appears as a translucent blue sheet through the solid")]
+fn then_xy_plane_is_a_sheet(world: &mut BddWorld) {
+    intersection_look::plane_is_a_sheet(world, [[2.6, -0.5, 0.0], [2.6, 1.5, 0.0]]);
+}
+
 #[then("YZ Plane appears translucent blue across the solid")]
-fn then_intersection_preview_frame(world: &mut BddWorld) {
-    expect::panel_open(world, &["Intersection Curve"], true);
-    expect::solid_visible(world);
+fn then_yz_plane_is_a_sheet(world: &mut BddWorld) {
+    intersection_look::plane_is_a_sheet(world, [[0.0, 2.6, 0.5], [0.0, -2.6, 0.5]]);
 }
 
 #[then(expr = "the status hint reads {string}")]

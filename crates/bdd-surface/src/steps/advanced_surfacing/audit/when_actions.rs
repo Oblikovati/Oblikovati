@@ -141,8 +141,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I move a control vertex of the original surface|\
-    I move a control vertex of the source surface|\
     I move a control vertex of the surface|\
     I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\

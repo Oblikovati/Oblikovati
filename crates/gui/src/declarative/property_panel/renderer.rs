@@ -50,6 +50,7 @@ pub(super) fn draw_with_hints(
     let focus = extras.1.focus;
     crate::widget_abi::scrolling_fields(ui, c"##panel-fields", footer, || {
         pages::draw_sections(ui, spec, active_selector, extras, events);
+        crate::declarative::command_illustration::draw_in_panel(ui, &spec.command_id);
         diagnostics::draw_diagnostics(ui, &hints);
     });
     diagnostics::draw_diagnostics(ui, &faults);

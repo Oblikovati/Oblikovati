@@ -441,6 +441,7 @@ impl super::SurfacingOperation {
             return pair;
         }
         match self {
+            Self::PlacedCopy { .. } => ("Copy", "Copy"),
             Self::Flange { .. } => ("Flange", "Flange"),
             Self::SurfaceFillet { .. } => ("SurfaceFillet", "Surface Fillet"),
             Self::TrimSurface { .. } => ("TrimSurface", "Trim Surface"),

@@ -55,6 +55,9 @@ fn a_handle_is_a_dashed_line_through_its_fit_point() {
 fn a_control_polygon_is_dotted_and_only_there_when_it_is_visible() {
     let polygon = |visible| shown(SpatialSplineKind::ControlVertex, visible, json!([]));
     let path = vec![[0.0, 0.0, 0.0], [2.0, 1.0, 0.0], [4.0, 0.0, 0.0]];
-    assert_eq!(polygon(true), [(None, path, SketchLineStyle::Dot)]);
+    assert_eq!(
+        polygon(true),
+        [(Some((7, 10 | 1 << 58)), path, SketchLineStyle::Dot)]
+    );
     assert_eq!(polygon(false), []);
 }

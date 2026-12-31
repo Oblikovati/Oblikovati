@@ -13,6 +13,9 @@ use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
 
+/// The undo step of a deletion.
+pub(super) const DELETE: &str = "Delete";
+
 type Request = Result<WireRequest, String>;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -79,7 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
             C::BodyVisible { key, visible } => self.show_body(key, *visible),
-            C::DeleteItems { sketches, features } => self.delete_browser_items(sketches, features),
+            C::DeleteItems { sketches, features } => self.delete_rows(sketches, features),
             _ => self.run_selection_browser_choice(document, choice),
         }
     }
@@ -284,9 +287,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// One deletion is one undo step.
+    fn delete_rows(
+        &mut self,
+        sketches: &[DocumentSketchId],
+        features: &[DatumFeatureId],
+    ) -> Result<(), String> {
+        self.delete_browser_items(DELETE, sketches, features)
+    }
+
+    /// One deletion is one undo step with the name `step`.
     pub(super) fn delete_browser_items(
         &mut self,
+        step: &str,
         sketches: &[DocumentSketchId],
         features: &[DatumFeatureId],
     ) -> Result<(), String> {
@@ -300,7 +312,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .into_iter()
             .chain(sketches)
             .collect::<Result<Vec<_>, _>>()?;
-        self.run_as_one_step("Delete", &requests)
+        self.run_as_one_step(step, &requests)
     }
 }
 

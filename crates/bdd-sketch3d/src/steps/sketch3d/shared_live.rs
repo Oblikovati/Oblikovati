@@ -346,7 +346,10 @@ fn when_cancel_open_picker(world: &mut BddWorld) {
         .expect("click Cancel in Open picker");
 }
 
+/// The middle of the usual view is on the top face, thus the camera looks at the front first.
 #[when("the user clicks the solid front face")]
 fn when_click_solid_front_face(world: &mut BddWorld) {
+    let (eye, target) = ([0.0, 0.0, 40.0], [0.0; 3]);
+    super::constraint_ops::set_camera_view(world, eye, target, "solid-front-face");
     click_viewport_offset(world, 0, 0);
 }

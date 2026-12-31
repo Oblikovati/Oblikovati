@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Import/restore validation and conflict checking for `Keymap` overlays.
-use super::{Keymap, KeymapContext, chord, validate_optional_chord};
+use super::{Keymap, KeymapAction, KeymapContext, chord, validate_optional_chord};
 use oblikovati_api::wire::KeymapExport;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -74,20 +74,20 @@ impl Keymap {
     }
 
     pub(super) fn check_conflicts(&self) -> Result<(), String> {
-        let mut seen: BTreeMap<(KeymapContext, String), &str> = BTreeMap::new();
+        let mut seen: BTreeMap<(Place, String), &str> = BTreeMap::new();
         for action in &self.actions {
             let chord = self.effective(action);
             if chord.is_empty() {
                 continue;
             }
             let norm = chord::comparison(chord);
-            if let Some(previous) = find_conflict(&seen, action.context, &norm) {
+            if let Some(previous) = find_conflict(&seen, place_of(action), &norm) {
                 return Err(format!(
                     "key chord {chord:?} of {:?}: expected no conflict with action {previous:?}",
                     action.id
                 ));
             }
-            seen.insert((action.context, norm), action.id.as_str());
+            seen.insert((place_of(action), norm), action.id.as_str());
         }
         Ok(())
     }
@@ -120,9 +120,16 @@ fn retain_unknown(
     }
 }
 
+/// Where a chord works, and whether the router drops it while a sketch is open.
+type Place = (KeymapContext, bool);
+
+fn place_of(action: &KeymapAction) -> Place {
+    (action.context, action.stops_in_sketch)
+}
+
 fn find_conflict<'a>(
-    seen: &BTreeMap<(KeymapContext, String), &'a str>,
-    context: KeymapContext,
+    seen: &BTreeMap<(Place, String), &'a str>,
+    context: Place,
     norm: &str,
 ) -> Option<&'a str> {
     seen.iter()
@@ -130,11 +137,12 @@ fn find_conflict<'a>(
         .map(|(_, &previous)| previous)
 }
 
-fn contexts_overlap(a: KeymapContext, b: KeymapContext) -> bool {
+fn contexts_overlap((a, a_stops): Place, (b, b_stops): Place) -> bool {
     if a == b || a == KeymapContext::Global || b == KeymapContext::Global {
         return true;
     }
     // A part can be active below each sketch, but a 2D and a 3D sketch are never open together.
     let is_sketch = |ctx| matches!(ctx, KeymapContext::Sketch2D | KeymapContext::Sketch3D);
-    (a == KeymapContext::Part && is_sketch(b)) || (b == KeymapContext::Part && is_sketch(a))
+    (a == KeymapContext::Part && !a_stops && is_sketch(b))
+        || (b == KeymapContext::Part && !b_stops && is_sketch(a))
 }

@@ -139,6 +139,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.activate_repl_panel(spec);
         self.start_with_presets();
         self.prepare_sketch_tool(command_id);
+        self.use_objects_in_panel(command_id);
         true
     }
 

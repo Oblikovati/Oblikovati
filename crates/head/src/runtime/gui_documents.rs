@@ -118,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_shown_sheets(commands);
         self.apply_deferred_drawing(commands);
         self.apply_model_selection(commands);
+        commands.can_copy = self.can_copy_picks();
         self.apply_selection_place(commands);
         self.apply_sketch_state(commands);
         self.apply_sketch_grid(commands);

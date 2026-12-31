@@ -9,8 +9,7 @@ use oblikovati_api::{
     types::{
         SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_BEND, SKETCH3_D_ENTITY_CIRCLE,
         SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE, SKETCH3_D_ENTITY_EQUATION_CURVE,
-        SKETCH3_D_ENTITY_HELICAL, SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT,
-        SKETCH3_D_ENTITY_SPLINE,
+        SKETCH3_D_ENTITY_LINE, SKETCH3_D_ENTITY_POINT, SKETCH3_D_ENTITY_SPLINE,
     },
     wire::{AddSketch3DEntityArgs, AddSketch3DSurfaceCurveArgs},
 };
@@ -133,62 +132,6 @@ pub(super) fn build_bend_entity_args(
         radius: spec_qty_expr(spec, "radius", "5 mm"),
         ..Default::default()
     })
-}
-
-pub(super) fn build_helix_entity_args(
-    sid: i64,
-    spec: &PropertyPanelSpec,
-    picks: &Sketch3DPicks<'_>,
-) -> Result<AddSketch3DEntityArgs, String> {
-    let (points, axis) = helix_placement(picks)?;
-    let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
-    Ok(AddSketch3DEntityArgs {
-        sketch_index: sid,
-        kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
-        points: Some(points),
-        axis: Some(axis),
-        radius: format!("{} cm", diameter * 0.5),
-        pitch: spec_qty_expr(spec, "pitch", "10 mm"),
-        revolutions: parse_helix_revolutions(spec)?,
-        clockwise: spec_toggle(spec, "clockwise", false),
-        ..Default::default()
-    })
-}
-
-type HelixPlacement = (Vec<Option<Vec<f64>>>, Vec<f64>);
-
-/// The start of the axis with the start side of the curve, and the direction of the axis. The
-/// curve went along Z from the last click, thus it was not at the clicked axis (#4430).
-fn helix_placement(picks: &Sketch3DPicks<'_>) -> Result<HelixPlacement, String> {
-    let clicked: Vec<[f64; 3]> = picks
-        .for_selector("points")
-        .iter()
-        .map(|(at, _)| *at)
-        .collect();
-    let (origin, rest) = clicked
-        .split_first()
-        .ok_or("Helical Curve: got 0 points (expected the start of the axis)")?;
-    let axis = rest.first().map_or([0.0, 0.0, 1.0], |end| {
-        std::array::from_fn(|at| end[at] - origin[at])
-    });
-    let points = [Some(origin), rest.get(1)].into_iter().flatten();
-    Ok((points.map(|at| Some(at.to_vec())).collect(), axis.to_vec()))
-}
-
-fn parse_helix_revolutions(spec: &PropertyPanelSpec) -> Result<f64, String> {
-    let typed = spec_text(spec, "revolutions");
-    let turns = typed.trim().parse::<f64>().map_err(|_| {
-        format!("Helical Curve revolutions: invalid value {typed:?} (expected a number > 0)")
-    })?;
-    positive_value("revolutions", turns)
-}
-
-fn positive_value(field: &str, value: f64) -> Result<f64, String> {
-    (value.is_finite() && value > 0.0)
-        .then_some(value)
-        .ok_or_else(|| {
-            format!("Helical Curve {field}: invalid value {value} (expected finite > 0)")
-        })
 }
 
 fn parse_equation_param(spec: &PropertyPanelSpec, field: &str) -> Result<f64, String> {

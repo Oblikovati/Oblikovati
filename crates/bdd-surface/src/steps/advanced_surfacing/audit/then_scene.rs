@@ -28,7 +28,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the new surface is at the same world position as the instance was|\
     the offset curve has degree 3 and one span|\
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
@@ -174,7 +173,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the tolerances of the combined surface are the ones it was built with|\
     the translation of the group reads \"10 0 0\"|\
-    the translation of the instance reads \"10 0 0\"|\
     the translation of the surface reads \"0 5 0\"|\
     the translation, rotation and scale values of the surface are unchanged|\
     the twist rig exists with the same target and the same axis curve|\

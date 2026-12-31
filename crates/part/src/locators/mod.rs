@@ -49,6 +49,7 @@ mod min_max_curvature_tests;
 mod number_field;
 mod panel;
 mod pick;
+mod pickable;
 mod successor;
 #[cfg(test)]
 mod tests;
