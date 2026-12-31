@@ -27,6 +27,8 @@ const VALID_SHADING_MODES: [&str; 6] = [
     "draft",
 ];
 
+const CURVATURE_MODES: [&str; 2] = ["gaussianCurvature", "meanCurvature"];
+
 /// Dispatch `inspect.setDiagnosticShading` and `body.faceEvaluate` against a live [`PartDocument`].
 pub(super) fn try_dispatch_inspect(
     doc: &mut PartDocument,
@@ -70,29 +72,44 @@ fn validate_shading_args(args: &DiagnosticShadingArgs) -> Result<&str, DomainErr
         ));
     }
     refuse_unused_shading_options(args)?;
+    validate_value_range(args)?;
     validate_optional_vec3(args.pull_direction.as_deref(), "pullDirection")?;
     Ok(mode)
 }
 
 /// The picture colors the whole part in one way, thus an option for less has no effect (#4423).
 fn refuse_unused_shading_options(args: &DiagnosticShadingArgs) -> Result<(), DomainError> {
+    let has_range = CURVATURE_MODES.contains(&args.mode.trim());
     let chosen = |keys: &Option<Vec<String>>| keys.as_ref().is_some_and(|keys| !keys.is_empty());
     let unused = [
         ("bodyKeys", chosen(&args.body_keys)),
         ("faceKeys", chosen(&args.face_keys)),
         ("stripeDirection", args.stripe_direction.is_some()),
-        ("minValue", args.min_value.is_some()),
-        ("maxValue", args.max_value.is_some()),
+        ("minValue", !has_range && args.min_value.is_some()),
+        ("maxValue", !has_range && args.max_value.is_some()),
     ];
-    let names: Vec<_> = unused.iter().filter(|(_, set)| *set).collect();
-    let names: Vec<_> = names.iter().map(|(name, _)| *name).collect();
-    if names.is_empty() {
-        return Ok(());
+    let set = unused.iter().filter(|(_, is_set)| *is_set);
+    let names: Vec<_> = set.map(|(name, _)| *name).collect();
+    match names.as_slice() {
+        [] => Ok(()),
+        names => Err(wire_err(
+            "inspect.setDiagnosticShading",
+            format!("no {}: this version cannot show it", names.join(", ")),
+        )),
     }
-    Err(wire_err(
-        "inspect.setDiagnosticShading",
-        format!("no {}: this version cannot show it", names.join(", ")),
-    ))
+}
+
+/// The curvatures with the first and the last color. The two values come together.
+fn validate_value_range(args: &DiagnosticShadingArgs) -> Result<(), DomainError> {
+    let ends = [&args.min_value, &args.max_value].map(|end| end.as_deref().copied());
+    match ends {
+        [None, None] => Ok(()),
+        [Some(least), Some(greatest)] if least < greatest => Ok(()),
+        _ => Err(wire_err(
+            "inspect.setDiagnosticShading minValue and maxValue",
+            format!("a minValue that is less than the maxValue, got {ends:?}"),
+        )),
+    }
 }
 
 fn validate_optional_vec3(raw: Option<&[f64]>, label: &str) -> Result<(), DomainError> {
