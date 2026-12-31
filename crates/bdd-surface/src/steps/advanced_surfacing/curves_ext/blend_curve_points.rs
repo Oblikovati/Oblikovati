@@ -45,14 +45,17 @@ fn add_curve(world: &mut BddWorld, name: &str, through: &[Point3]) {
 }
 
 /// The places of the blend points, in the order of the curve.
-fn blend_points(world: &BddWorld) -> Vec<Point3> {
-    let mut knots = edge_spline(world, CURVE, 0).knots.unwrap_or_default();
+///
+/// # Example
+/// `let places = blend_points(world, "PointBlend");`
+pub(super) fn blend_points(world: &BddWorld, name: &str) -> Vec<Point3> {
+    let mut knots = edge_spline(world, name, 0).knots.unwrap_or_default();
     knots.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
-    points(eval_edge(world, CURVE, 0, EDGE_EVAL_POINT, knots).points)
+    points(eval_edge(world, name, 0, EDGE_EVAL_POINT, knots).points)
 }
 
 fn assert_blend_points(world: &BddWorld, wanted: &[Point3]) {
-    let read = blend_points(world);
+    let read = blend_points(world, CURVE);
     let is_same = read.len() == wanted.len()
         && read
             .iter()
@@ -119,7 +122,7 @@ fn given_active_end(world: &mut BddWorld) {
 fn given_inserted_point(world: &mut BddWorld) {
     given_three_points(world);
     insert_in_first_span(world);
-    let inserted = blend_points(world)[1];
+    let inserted = blend_points(world, CURVE)[1];
     create_keypoint_line(world, MARKER, inserted, BEYOND);
 }
 
@@ -144,7 +147,7 @@ fn when_remove_one(world: &mut BddWorld) {
 
 #[then("the curve gains a fourth blend point without changing shape until the point is moved")]
 fn then_shape_changes_only_after_move(world: &mut BddWorld) {
-    let mut through = blend_points(world);
+    let mut through = blend_points(world, CURVE);
     assert_eq!(through.len(), 4, "blend points: {through:?}");
     assert_original_shape(world);
     through[1][1] += 1.0;
@@ -180,7 +183,10 @@ fn then_four_points_in_order(world: &mut BddWorld) {
 
 #[then("the inserted point is at the same position on the curve")]
 fn then_inserted_point_stays(world: &mut BddWorld) {
-    let [marked, read] = [edge_samples(world, MARKER, 0, 2)[0], blend_points(world)[1]];
+    let [marked, read] = [
+        edge_samples(world, MARKER, 0, 2)[0],
+        blend_points(world, CURVE)[1],
+    ];
     let gap = distance(marked, read);
     assert!(
         gap <= SAME_POINT_CM,

@@ -2,6 +2,7 @@
 //! Extended Advanced Surfacing curve black-box Cucumber step modules (#4304).
 
 mod attach_joints;
+mod blend_curve_bases;
 mod blend_curve_points;
 mod blend_curves;
 mod blend_curves_b;

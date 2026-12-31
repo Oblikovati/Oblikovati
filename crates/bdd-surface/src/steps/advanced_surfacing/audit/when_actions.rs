@@ -147,7 +147,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I move a control vertex of that curve|\
     I move a control vertex of the original surface|\
     I move a control vertex of the source surface|\
     I move a control vertex of the surface|\
@@ -295,7 +294,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
     I save the document, reopen it and move a neighbouring blend point|\
-    I save the document, reopen it and move one of its blend points|\
     I save the document, reopen it and move the construction plane 1 mm along its normal|\
     I save the document, reopen it and move the curve|\
     I save the document, reopen it and move the source curve|\
