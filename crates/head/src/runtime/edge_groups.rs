@@ -73,6 +73,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if matches!(item, Ok(Some(_))) {
             return item;
         }
+        self.item_beside_profiles(field, at, item)
+    }
+
+    /// What the field takes when no item of its own kind is at the cursor.
+    fn item_beside_profiles(
+        &mut self,
+        field: &SelectorField,
+        at: [i32; 2],
+        item: Result<Option<String>, String>,
+    ) -> Result<Option<String>, String> {
+        if field.id == SelectorKind::SURFACE_POINTS {
+            return self.surface_point_at(at);
+        }
         if !self.takes_open_curve(field) {
             return self.face_as_profile(field, at).unwrap_or(item);
         }
@@ -81,6 +94,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(curve) => Ok(Some(curve)),
             None => item,
         }
+    }
+
+    /// The coordinates of the place on a surface at the cursor (#4405).
+    fn surface_point_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let hit = self.pick_surface_at(at)?;
+        Ok(hit.map(|hit| hit.point.map(|value| value.to_string()).join(",")))
     }
 
     /// The face at the cursor, when no profile is there and the field has no other item.

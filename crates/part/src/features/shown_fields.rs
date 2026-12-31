@@ -13,9 +13,9 @@ use super::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        achieved, attach, curve_edit, curve_fillet, curve_kept, curve_panels, detach, fillet_panel,
-        freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize, project_curve,
-        shape_panels, symmetric_fillet,
+        achieved, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels, detach,
+        fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize,
+        project_curve, shape_panels, symmetric_fillet,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -112,6 +112,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
+        contour::COMMAND => contour::is_shown(field, shown.0),
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_kept::is_shown(field),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
         fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
@@ -348,6 +349,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         project_curve::COMMAND => project_curve::refusal(field, values),
         detach::COMMAND => detach::refusal(field, values),
         attach::COMMAND => attach::refusal(field, values),
+        contour::COMMAND => contour::refusal(field, values),
         _ => None,
     }
 }

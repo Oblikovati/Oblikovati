@@ -40,6 +40,8 @@ fn derived_curve_entries() -> [SurfacingRibbonEntry; 9] {
         entry("Project", "Surface.ProjectCos"),
         entry("Curve & COS Offset", "Surface.OffsetCurve"),
         entry("Curve & COS Trim", "Surface.TrimCurve"),
+        entry("Contour", "Surface.Contour"),
+        entry("Curve on Surface", "Surface.CurveOnSurface"),
     ]
 }
 

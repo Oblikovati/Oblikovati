@@ -4,10 +4,10 @@ use super::{AddKind, kind};
 use crate::features::{
     arg_schema::surfaces as args,
     surfacing_slices::{
-        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
-        freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
-        planarize, project_curve, subdiv_revolve, surface_primitive, surface_repair,
-        symmetric_fillet,
+        attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
+        freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
+        keypoint_curve, planarize, project_curve, subdiv_revolve, surface_curve, surface_primitive,
+        surface_repair, symmetric_fillet,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -255,6 +255,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Join two curves or two surfaces into one body.",
         &attach::ATTACH_ARGS,
         attach::add_attach,
+    ),
+    kind(
+        featureargs::KIND_CONTOUR_SECTIONS,
+        "Cut surfaces with parallel planes and keep the section curves as one feature.",
+        &contour::CONTOUR_ARGS,
+        contour::add_contour,
+    ),
+    kind(
+        featureargs::KIND_CURVE_ON_SURFACE,
+        "Draw a curve through points on a surface; the curve stays on the surface.",
+        &surface_curve::SURFACE_CURVE_ARGS,
+        surface_curve::add_surface_curve,
     ),
     kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,
