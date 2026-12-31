@@ -172,7 +172,7 @@ pub(super) fn collapse_assembly_origin(world: &mut BddWorld) {
             .and_then(|n| n.center())
     {
         world.click_at(pt).expect("collapse assembly Origin");
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        world.settle_input();
     }
 }
 
@@ -253,7 +253,7 @@ fn pick_joint_planes(world: &mut BddWorld, movable: &str) {
     world
         .click_at(planes[1].center().expect("first plane center"))
         .expect("click first plane");
-    std::thread::sleep(std::time::Duration::from_millis(60));
+    world.settle_input();
     world
         .click_at(planes[2].center().expect("second plane center"))
         .expect("click second plane");
@@ -365,7 +365,7 @@ fn click_widgets_spaced(world: &mut BddWorld, nodes: &[crate::a11y::A11yNode]) {
         world
             .click_at(node.center().expect("origin widget center"))
             .expect("click origin widget");
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        world.settle_input();
     }
 }
 
@@ -402,7 +402,7 @@ fn show_joint_tab_if_hidden(world: &mut BddWorld, all: &[crate::a11y::A11yNode])
         .and_then(|n| n.center());
     if let Some(pt) = joint_tab {
         world.click_at(pt).expect("click Joint tab in Edit Joint");
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        world.settle_input();
     }
 }
 

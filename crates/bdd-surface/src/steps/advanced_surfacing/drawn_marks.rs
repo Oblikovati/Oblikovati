@@ -15,7 +15,6 @@ use crate::{
     },
     world::BddWorld,
 };
-use std::time::Duration;
 
 /// Samples along each side of the area around the place of an edge.
 const EDGE_SAMPLES: u8 = 8;
@@ -23,8 +22,6 @@ const EDGE_SAMPLES: u8 = 8;
 const VISIBLE: u8 = 12;
 /// Half of the length in pixels of the row of pixels that goes across a line.
 const REACH: i16 = 15;
-/// The picture follows a change of the display with a delay.
-const DRAWN: Duration = Duration::from_millis(500);
 /// Width in pixels of the browser at the left side of the view.
 const BROWSER_PX: i16 = 365;
 /// Height in pixels of the ribbon above the view.
@@ -50,7 +47,7 @@ fn run_of_marks(column: &[[u8; 3]]) -> usize {
 /// `let width = line_width(world, [5.0, 0.0, 0.0]);`
 pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
     look_down_at(world, at);
-    std::thread::sleep(DRAWN);
+    world.settle_input();
     let [x, y] = pixel_of(world, at);
     let side = 2 * REACH;
     let picture = pictures_at(world, &[[x, y - REACH, 1, side]], side as usize).remove(0);
@@ -61,7 +58,7 @@ pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
 /// Colours at `places`, when the camera looks down at `target`.
 fn colours_at(world: &mut BddWorld, target: Point3, places: &[Point3]) -> Vec<f64> {
     look_down_at(world, target);
-    std::thread::sleep(DRAWN);
+    world.settle_input();
     let areas: Vec<_> = places.iter().map(|at| area_at(world, *at)).collect();
     let pictures = pictures_at(world, &areas, 4);
     let values = pictures.concat().concat();
@@ -168,7 +165,7 @@ fn inside([left, top, width, height]: [i16; 4]) -> [i16; 4] {
 /// # Example
 /// `let count = steps_across(world, window_area(world, "Top"));`
 pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i16; 4]) -> usize {
-    std::thread::sleep(DRAWN);
+    world.settle_input();
     let side = width as usize;
     let row = [left, top + height / 2, width, 1];
     let picture = pictures_at(world, &[row], side).remove(0);
@@ -181,7 +178,7 @@ pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i1
 /// # Example
 /// `let height = height_of_line(world, [0.0; 3]);`
 pub(crate) fn height_of_line(world: &mut BddWorld, middle: Point3) -> usize {
-    std::thread::sleep(DRAWN);
+    world.settle_input();
     let [x, y] = pixel_of(world, middle);
     let above = y - view_area(world)[1];
     let side = above as usize;

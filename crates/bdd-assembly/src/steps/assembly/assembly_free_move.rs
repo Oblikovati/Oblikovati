@@ -16,7 +16,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use std::time::Duration;
 
 fn first_ungrounded_name(world: &BddWorld) -> String {
     list_occurrences(world)
@@ -46,7 +45,7 @@ fn user_presses_v(world: &mut BddWorld) {
     world
         .click_at(empty)
         .expect("focus the viewport before pressing V");
-    std::thread::sleep(Duration::from_millis(120));
+    world.settle_input();
     world
         .key_combo(&[KEYSYM_SHIFT_L], b'v' as u32)
         .expect("press Shift+V for Free Move");
@@ -55,7 +54,7 @@ fn user_presses_v(world: &mut BddWorld) {
 #[when("the user presses Escape twice")]
 fn user_presses_escape_twice(world: &mut BddWorld) {
     world.tap_key("Escape").expect("press Escape first time");
-    std::thread::sleep(Duration::from_millis(120));
+    world.settle_input();
     world.tap_key("Escape").expect("press Escape second time");
 }
 

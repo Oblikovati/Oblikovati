@@ -119,7 +119,7 @@ pub(super) fn select_combo_option(world: &mut BddWorld, combo: &str, option: &st
     let _ = click_widget_live(world, combo);
     let _ = wait_for_widget(world, option);
     click_menu_item_live(world, option);
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 pub(super) fn click_checkbox_live(world: &mut BddWorld, name: &str) {
@@ -142,7 +142,7 @@ pub(super) fn double_click_until_dialog(world: &mut BddWorld, pos: [i16; 2], dia
 
 pub(super) fn click_edge_twice(world: &mut BddWorld, pos: [i16; 2]) {
     world.click_at(pos).expect("click drawing edge");
-    std::thread::sleep(std::time::Duration::from_millis(60));
+    world.settle_input();
 }
 
 /// Sheet endpoints `(x1, y1, x2, y2)` and offset of the fixture edge a linear dimension measures:
