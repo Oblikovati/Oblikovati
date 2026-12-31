@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    Sketch2D, SketchError, SketchPoint2D, SketchRelationId, compile, residual::PreparedConstraint,
+    Sketch2D, SketchError, SketchPoint2D, SketchRelationId, compile,
+    residual::{PlanarEquation, PreparedConstraint},
 };
 use crate::parameter::ParameterCollection;
 use oblikovati_solve::{
@@ -34,7 +35,7 @@ impl GroundedSketch {
             .collect()
     }
     /// The equation of the relation `source`, for a solve that goes to its target in steps.
-    pub fn equation_mut(&mut self, source: usize) -> &mut super::residual::PlanarEquation {
+    pub fn equation_mut(&mut self, source: usize) -> &mut PlanarEquation {
         &mut self.sources[source].original.equation
     }
     /// Collect per-constraint equation evidence rows mapped back to `sketch`.
@@ -125,8 +126,10 @@ impl<'a> FixedColumns<'a> {
     /// add this relation, thus it must not tell that the sketch is over-constrained (#4432). Radii
     /// that do not agree stay a conflict.
     ///
-    /// Fix holds the fit points of a spline and not its shape between them, thus a Smooth relation
-    /// of a join that is smooth already is not one too many (smooth-11).
+    /// The same applies to a geometric relation that the fixed geometry satisfies: Fix on the ends of
+    /// a horizontal line does not make its Horizontal relation wrong (slot-center-point-arc-12), and
+    /// Fix does not hold the shape of a spline, thus Smooth stays useful (smooth-11). A dimension is
+    /// different, because its value is one too many then.
     fn satisfy(&self, residual: &GroundedResidual, origin: SketchRelationId) -> bool {
         let is_arc = matches!(origin, SketchRelationId::ArcCircularity(_));
         if is_arc && residual.variables.is_empty() {
@@ -136,9 +139,9 @@ impl<'a> FixedColumns<'a> {
         if !columns.all(|column| self.columns.contains(column)) {
             return false;
         }
-        match residual.original.equation {
-            super::residual::PlanarEquation::Smooth { .. } => self.are_at_target(residual),
-            _ => is_arc && self.radii_agree(residual),
+        match is_arc {
+            true => self.radii_agree(residual),
+            false => is_geometric(&residual.original) && self.are_at_target(residual),
         }
     }
 
@@ -168,6 +171,22 @@ impl<'a> FixedColumns<'a> {
             rows.iter()
                 .all(|row| row.value().abs() <= ROUND_SHARE * size)
         })
+    }
+}
+
+/// True for a relation without a size that also does not hold a place itself. A relation of a line
+/// with itself tells nothing, thus it stays one too many.
+fn is_geometric(relation: &PreparedConstraint) -> bool {
+    match relation.equation {
+        PlanarEquation::Smooth { .. }
+        | PlanarEquation::Coordinate(_)
+        | PlanarEquation::Midpoint
+        | PlanarEquation::PointOnLine => true,
+        PlanarEquation::Lines { .. } => {
+            let (first, second) = relation.variables.split_at(relation.variables.len() / 2);
+            first != second
+        }
+        _ => false,
     }
 }
 

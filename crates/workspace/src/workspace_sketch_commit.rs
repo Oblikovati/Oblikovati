@@ -17,8 +17,8 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior,
-        SketchMoveDimensionPolicy,
+        GEO_CONSTRAINT_SMOOTH, GEO_CONSTRAINT_SYMMETRY, OVER_CONSTRAINED_PROMPT,
+        OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
     },
     wire::{
         AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
@@ -363,9 +363,11 @@ fn add_new_constraint(
     let entities = request.entities.clone().unwrap_or_default();
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
     let is_fixed = placed.has_only_fixed_geometry(moved_by(request, &entities));
-    let turns_axis = is_fixed && request.kind == GEO_CONSTRAINT_SYMMETRY.0;
+    // Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each
+    // other relation of fixed geometry changes nothing, also when the geometry satisfies it.
+    let is_idle = is_fixed && request.kind != GEO_CONSTRAINT_SMOOTH.0;
     match part.add_new_sketch_constraint(sketch, request) {
-        Ok(_) if turns_axis => Err(fixed_geometry(request, &entities)),
+        Ok(_) if is_idle => Err(fixed_geometry(request, &entities)),
         Ok(_) => Ok(()),
         Err(cause) if !is_fixed || cause.to_string().contains("already exists") => Err(cause),
         Err(_) => Err(fixed_geometry(request, &entities)),
