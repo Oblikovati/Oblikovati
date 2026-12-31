@@ -7,7 +7,9 @@ use super::super::{
         NurbsSurfacePatch,
         basis::{averaged_clamped_knots, collocation_matrix, solve_linear_system},
     },
-    trim_extend::{CurveOnSurface2D, TrimKeepRegion, trim_surface_with_uv_loop},
+    trim_extend::{
+        CurveOnSurface2D, TrimKeepRegion, trim_surface_along_curve, trim_surface_with_uv_loop,
+    },
 };
 use super::contact_build::divides_both;
 use super::edge_eval::{SurfaceEdgeSide, extract_edge_curve};
@@ -22,6 +24,8 @@ use serde::{Deserialize, Serialize};
 const GEOM_EPS: f64 = 1e-12;
 const EDGE_SNAP_TOL: f64 = 1e-5;
 const COLLINEAR_TOL: f64 = 1e-9;
+/// Places for each control point of a contact curve that must be on the surface.
+const BOUNDARY_CHECKS: usize = 4;
 
 /// Full output of a Class-A surface fillet operation including optional contact UV curves,
 /// trimmed support surfaces, and stitched multi-face shell.
@@ -234,13 +238,24 @@ fn trim_support_surface(
     d_corner: [f64; 3],
 ) -> Result<BrepBodyModel, String> {
     let corner_uv = corner_uv_direction(surface, mid_uv, d_corner)?;
-    let uv_loop = build_fillet_trim_uv_loop(surface, uvs, corner_uv);
-    let mut body = trim_surface_with_uv_loop(surface, &uv_loop, TrimKeepRegion::KeepInside)
-        .map_err(|e| e.to_string())?;
+    let mut body = trim_at_contact(surface, cos, fillet_trim_line(surface, uvs, corner_uv))?;
     if let Some(face) = body.faces.first_mut() {
         cos.attach_to_face(face);
     }
     Ok(body)
+}
+
+fn trim_at_contact(
+    surface: &NurbsSurfacePatch,
+    cos: &CurveOnSurface2D,
+    (contact, corners): (Vec<[f64; 2]>, [[f64; 2]; 2]),
+) -> Result<BrepBodyModel, String> {
+    if let Some(curve) = curved_boundary(surface, cos, &contact) {
+        return Ok(trim_surface_along_curve(surface, &curve, &corners));
+    }
+    let uv_loop = [contact, corners.to_vec()].concat();
+    trim_surface_with_uv_loop(surface, &uv_loop, TrimKeepRegion::KeepInside)
+        .map_err(|e| e.to_string())
 }
 
 fn corner_uv_direction(
@@ -258,11 +273,32 @@ fn corner_uv_direction(
     Ok(((g22 * r1 - g12 * r2) / det, (g11 * r2 - g12 * r1) / det))
 }
 
-fn build_fillet_trim_uv_loop(
+/// The contact curve as a boundary with its ends exactly on the sides of the surface. `None` for a
+/// straight contact line, whose polygon has no other places, and for a curve that leaves the
+/// surface.
+fn curved_boundary(
+    surface: &NurbsSurfacePatch,
+    cos: &CurveOnSurface2D,
+    contact: &[[f64; 2]],
+) -> Option<CurveOnSurface2D> {
+    let mut curve = cos.clone();
+    *curve.control_points.first_mut()? = *contact.first()?;
+    *curve.control_points.last_mut()? = *contact.last()?;
+    let ((u0, u1), (v0, v1)) = (surface.u_domain(), surface.v_domain());
+    let is_inside = |[u, v]: [f64; 2]| {
+        (u0 - GEOM_EPS..=u1 + GEOM_EPS).contains(&u) && (v0 - GEOM_EPS..=v1 + GEOM_EPS).contains(&v)
+    };
+    let steps = BOUNDARY_CHECKS * curve.control_points.len();
+    let mut places = (0..=steps).map(|i| curve.eval(i as f64 / steps as f64));
+    (contact.len() > 2 && places.all(is_inside)).then_some(curve)
+}
+
+/// The contact line without its places on straight parts, and the two corners that close the loop.
+fn fillet_trim_line(
     surface: &NurbsSurfacePatch,
     uvs: &[[f64; 2]],
     corner_dir: (f64, f64),
-) -> Vec<[f64; 2]> {
+) -> (Vec<[f64; 2]>, [[f64; 2]; 2]) {
     let dom = (surface.u_domain(), surface.v_domain());
     let (u0, u1) = dom.0;
     let (v0, v1) = dom.1;
@@ -272,10 +308,9 @@ fn build_fillet_trim_uv_loop(
         .iter()
         .map(|&[u, v]| [snap_boundary(u, u0, u1), snap_boundary(v, v0, v1)])
         .collect();
-    let mut uv_loop = simplify_collinear_uv(&snapped);
-    let ends = (uv_loop[0], uv_loop[uv_loop.len() - 1]);
-    uv_loop.extend(trim_loop_cap(spans_u, dom, ends, corner_dir));
-    uv_loop
+    let contact = simplify_collinear_uv(&snapped);
+    let ends = (contact[0], contact[contact.len() - 1]);
+    (contact, trim_loop_cap(spans_u, dom, ends, corner_dir))
 }
 
 fn trim_loop_cap(

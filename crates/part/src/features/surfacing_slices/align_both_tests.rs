@@ -32,7 +32,7 @@ fn both_surfaces_take_the_places_of_their_sources() {
         let made = part.panel(
             Kind::AlignSurface,
             &[
-                ("surfaces", selected([&fixed, &moved])),
+                ("surfaces", selected([&moved, &fixed])),
                 ("continuity", chosen("G1")),
                 ("modify", chosen("Both")),
                 ("intersection", chosen(intersection)),
@@ -56,7 +56,7 @@ fn the_influence_moves_the_two_edges_to_the_middle_of_the_gap() {
     let made = part.panel(
         Kind::AlignSurface,
         &[
-            ("surfaces", selected([&fixed, &moved])),
+            ("surfaces", selected([&moved, &fixed])),
             ("continuity", chosen("G0")),
             ("positionInfluence", typed("1")),
         ],
@@ -72,7 +72,7 @@ fn the_influence_moves_the_two_edges_to_the_middle_of_the_gap() {
 fn a_locked_tangent_and_two_changed_surfaces_do_not_agree() {
     let (mut part, [fixed, moved]) = part();
     let values = [
-        ("surfaces", selected([&fixed, &moved])),
+        ("surfaces", selected([&moved, &fixed])),
         ("modify", chosen("Both")),
         ("lockTangent", ON),
     ];

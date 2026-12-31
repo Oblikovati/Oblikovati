@@ -2,6 +2,8 @@
 //! Surface-to-surface boundary continuity measurement (`G0..G3`) and exact CV-row
 //! alignment (`align_surface_edge`) for Class-A NURBS patches (Milestone M49 P2, #4254).
 
+pub use super::align_direction::AlignDirection;
+use super::align_direction::{require_direction, turn};
 use super::align_locks::{LockedRows, locked_rows, require_free_rows};
 use super::align_options::validate_align_options;
 pub use super::align_options::{AlignModifyMode, AlignSurfaceOptions};
@@ -143,6 +145,7 @@ pub fn align_surface_edge_with_options(
         return Ok(slave.clone());
     };
     require_free_rows(slave, slave_edge, rank, options)?;
+    require_direction(options, order, [(master, master_edge), (slave, slave_edge)])?;
     let (w, r) = refined_slave((master, master_edge), (slave, slave_edge), rank)?;
     let (cv, wt) =
         solve_aligned_cv_grid((master, master_edge), (&w, slave_edge), (rank, r), options)?;
@@ -201,8 +204,11 @@ fn solve_rows(
     let params = greville_abscissae(ap, ad, ak);
     let sc = (edge_flow_sign(m.1, s_edge), lt, opt.curvature_scale);
     let locked = locked_rows(work, s_edge, &params, opt)?;
-    let basis = (&d_mat[..], &locked);
-    let targets = build_align_targets(m, (ak, ad, ap), &params, basis, sc, (rank, range))?;
+    let places = master_places((ak, ad, ap), &params, range);
+    let mut derivatives = target_derivatives(m, &places, sc, rank)?;
+    let along = edge_directions(m, &places)?;
+    turn(&mut derivatives, opt.direction, away_sign(s_edge), &along)?;
+    let targets = rows_from_derivatives(&derivatives, (&d_mat, &locked));
     free_rows(&collocation_matrix(&params, ad, ak), targets, &locked)
 }
 
@@ -220,38 +226,66 @@ fn free_rows(
         .collect()
 }
 
-fn edge_flow_sign(master_edge: SurfaceBoundaryEdge, slave_edge: SurfaceBoundaryEdge) -> f64 {
-    let fm = if edge_curve_end(master_edge) == CurveEnd::End {
-        1.0
-    } else {
-        -1.0
-    };
-    let fs = if edge_curve_end(slave_edge) == CurveEnd::Start {
-        1.0
-    } else {
-        -1.0
-    };
-    fm * fs
+/// -1 when the parameter of the surface rises to the edge.
+fn away_sign(edge: SurfaceBoundaryEdge) -> f64 {
+    match edge_curve_end(edge) {
+        CurveEnd::Start => 1.0,
+        CurveEnd::End => -1.0,
+    }
 }
 
-fn build_align_targets(
-    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+fn edge_flow_sign(master_edge: SurfaceBoundaryEdge, slave_edge: SurfaceBoundaryEdge) -> f64 {
+    -away_sign(master_edge) * away_sign(slave_edge)
+}
+
+/// The places on the edge of the fixed surface, from 0 to 1, that belong to `params`.
+fn master_places(
     (ak, ad, ap): (&[f64], usize, usize),
     params: &[f64],
-    (d_mat, locked): (&[Vec<f64>], &LockedRows),
-    scales: (f64, f64, f64),
-    (rank, (sm0, sm1)): (usize, (f64, f64)),
-) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    (sm0, sm1): (f64, f64),
+) -> Vec<f64> {
     let (a_min, a_span) = (ak[ad], (ak[ap] - ak[ad]).max(DERIV_EPS));
+    let part = |s_val: &f64| ((s_val - a_min) / a_span).clamp(0.0, 1.0);
+    let place = |s_val| (sm0 + part(s_val) * (sm1 - sm0)).clamp(0.0, 1.0);
+    params.iter().map(place).collect()
+}
+
+/// At each place: the position and the derivatives across the edge that the moved surface needs.
+fn target_derivatives(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    places: &[f64],
+    scales: (f64, f64, f64),
+    rank: usize,
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
     let end_m = edge_curve_end(m_edge);
-    let mut rows = vec![vec![[0.0; 3]; ap]; rank + 1];
-    for (k, &s_val) in params.iter().enumerate() {
-        let s_m = (sm0 + ((s_val - a_min) / a_span).clamp(0.0, 1.0) * (sm1 - sm0)).clamp(0.0, 1.0);
-        let iso = extract_cross_isoparm(master, m_edge, s_m)?;
-        let ft = scaled_target_derivs(&iso.derivatives(end_param(&iso, end_m), rank), rank, scales);
-        forward_substitute_depth(&ft, (d_mat, locked), &mut rows, k);
+    let at = |place: &f64| {
+        let iso = extract_cross_isoparm(master, m_edge, *place)?;
+        let across = iso.derivatives(end_param(&iso, end_m), rank);
+        Ok(scaled_target_derivs(&across, rank, scales))
+    };
+    places.iter().map(at).collect()
+}
+
+/// The first derivative along the edge of the fixed surface at each place.
+fn edge_directions(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    places: &[f64],
+) -> Result<Vec<[f64; 3]>, String> {
+    let edge = extract_boundary_curve(master, m_edge)?;
+    let (start, end) = edge.domain();
+    let at = |place: &f64| edge.derivatives(start + place * (end - start), 1)[1];
+    Ok(places.iter().map(at).collect())
+}
+
+fn rows_from_derivatives(
+    derivatives: &[Vec<[f64; 3]>],
+    (d_mat, locked): (&[Vec<f64>], &LockedRows),
+) -> Vec<Vec<[f64; 3]>> {
+    let mut rows = vec![vec![[0.0; 3]; derivatives.len()]; d_mat.len()];
+    for (col, target) in derivatives.iter().enumerate() {
+        forward_substitute_depth(target, (d_mat, locked), &mut rows, col);
     }
-    Ok(rows)
+    rows
 }
 
 fn scaled_target_derivs(

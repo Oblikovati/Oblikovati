@@ -29,16 +29,16 @@ use serde_json::{Value, json};
 
 /// The first X of each surface. All of them have a width of 6 cm and a gap to the next one.
 const STARTS: [f64; 3] = [0.0, 6.5, 13.0];
-const EDITED: usize = 1;
+pub(super) const EDITED: usize = 1;
 
 /// One face of the part: its body, its key, and the range in X of its edges.
 #[derive(Clone, Debug, PartialEq)]
-struct Face {
-    made_by: FeatureId,
-    body: String,
-    key: String,
+pub(super) struct Face {
+    pub(super) made_by: FeatureId,
+    pub(super) body: String,
+    pub(super) key: String,
     /// In micrometres, so that two equal places compare as equal.
-    range: [i64; 2],
+    pub(super) range: [i64; 2],
 }
 
 fn patch(start: f64) -> NurbsSurfacePatch {
@@ -73,7 +73,7 @@ fn part_with(body: BrepBodyModel) -> (Fixture, Vec<Face>) {
     (part, made)
 }
 
-fn faces(part: &mut Fixture) -> Vec<Face> {
+pub(super) fn faces(part: &mut Fixture) -> Vec<Face> {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let mut found = Vec::new();
@@ -110,7 +110,7 @@ fn range_in_x(
     [places.clone().min().unwrap(), places.max().unwrap()]
 }
 
-fn failures(part: &mut Fixture) -> String {
+pub(super) fn failures(part: &mut Fixture) -> String {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     let health = evaluated.evaluation().health().iter();
     let failed = health.filter(|record| !format!("{:?}", record.status).contains("Healthy"));
@@ -338,7 +338,7 @@ fn an_extension_without_a_merge_is_a_separate_surface() {
 }
 
 /// The area in square centimetres of each face that covers a part of the surface in the middle.
-fn edited_areas(part: &mut Fixture, before: &[Face]) -> Vec<f64> {
+pub(super) fn edited_areas(part: &mut Fixture, before: &[Face]) -> Vec<f64> {
     let kept: Vec<_> = before.iter().map(|face| face.key.clone()).collect();
     let edited = faces(part).into_iter().filter(|face| {
         let others = [&kept[0], &kept[2]];
@@ -356,7 +356,7 @@ fn edited_areas(part: &mut Fixture, before: &[Face]) -> Vec<f64> {
         .collect()
 }
 
-fn part_with_a_trimmed_surface(keep: TrimKeepRegion) -> (Fixture, Vec<Face>) {
+pub(super) fn part_with_a_trimmed_surface(keep: TrimKeepRegion) -> (Fixture, Vec<Face>) {
     let (mut part, before) = part_with_three_surfaces();
     let plane = add_plane(&mut part);
     let mode = match keep {
@@ -420,7 +420,7 @@ fn a_deform_of_a_trimmed_surface_keeps_its_trims() {
 
 /// The align closes a gap of 5 mm along 6 cm, and the other edits bend the surface, thus an area can
 /// be a little larger. A lost trim adds 15 cm2.
-fn assert_areas(part: &mut Fixture, before: &[Face], expected: &[f64], label: &str) {
+pub(super) fn assert_areas(part: &mut Fixture, before: &[Face], expected: &[f64], label: &str) {
     assert_eq!(failures(part), "", "{label}");
     let mut areas = edited_areas(part, before);
     areas.sort_by(f64::total_cmp);
@@ -445,21 +445,6 @@ fn a_merged_extension_of_a_trimmed_surface_is_a_failure_and_the_trim_stays() {
         areas.len() == 1 && (areas[0] - 21.0).abs() < 1e-6,
         "{areas:?}"
     );
-}
-
-/// The trim removed the side at the greatest U. The align moved it, thus the visible edge did not
-/// come to the other surface and nobody got a message.
-#[test]
-fn an_align_of_a_side_that_the_trim_removed_is_a_failure() {
-    let (mut part, before) = part_with_a_trimmed_surface(TrimKeepRegion::KeepInside);
-    let current = faces(&mut part).remove(EDITED).key;
-    let args = json!({ "masterFaceKey": before[2].key, "slaveFaceKey": current,
-                       "masterEdgeKey": "uMin", "slaveEdgeKey": "uMax", "continuity": "g1" });
-    let made = part.try_add("alignSurface", args).unwrap().to_string();
-    assert!(made.contains("Untrim or use a natural boundary"), "{made}");
-    let areas = edited_areas(&mut part, &before);
-    assert_eq!(areas.len(), 1);
-    assert!((areas[0] - 21.0).abs() < 1e-6, "{areas:?}");
 }
 
 /// The two parts of an imported divided surface are one surface, also in a body with others.

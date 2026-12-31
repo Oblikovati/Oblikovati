@@ -55,8 +55,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the U direction of the result surface is still reversed|\
     the Variant Lister shows the group \"Review\" containing the variant \"Trim off\"|\
     the alignment definition records Alignment Type Directional with the vector option View|\
-    the alignment definition records Alignment Type Directional with the vector option X|\
-    the alignment definition records Alignment Type Directional with the vector option Z|\
     the alignment definition records Modify Both with Intersection Fixed|\
     the alignment definition records Modify Both with Intersection Free|\
     the alignment definition records Modify Interior Allowed Both Start And End|\
@@ -121,8 +119,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the copies are listed in a group of the surface array|\
     the copies are listed in one group of the path array|\
     the copy is unchanged|\
-    the crown value field accepts a fraction of the section|\
-    the crown value field accepts a length in document units|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
     the curve has four CVs|\

@@ -11,6 +11,12 @@ mod achieved_report_tests;
 mod achieved_tests;
 #[cfg(test)]
 mod align_both_tests;
+mod align_direction_panel;
+pub(crate) mod align_panel;
+#[cfg(test)]
+mod align_panel_tests;
+#[cfg(test)]
+mod align_trims_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
@@ -41,6 +47,7 @@ mod edits_network;
 mod edits_network_tests;
 mod edits_stitch;
 pub(crate) mod fillet_panel;
+mod fillet_shape_panel;
 pub(crate) mod freeform_bridge;
 pub(crate) mod freeform_edits;
 pub(crate) mod freeform_face;
@@ -103,12 +110,21 @@ use crate::{
     features::{
         PartFeatureKind,
         spec::{
-            ApplyEditFn, FEATURE_WIRE, FeatureScalarsFn, HydrateEditFn, PartSliceMeta,
-            PartSliceSpec, SectionBlueprint,
+            ApplyEditFn, FEATURE_WIRE, FeatureScalarsFn, HydrateEditFn, InitialPanelValues,
+            PartSliceMeta, PartSliceSpec, SectionBlueprint,
         },
     },
 };
 use oblikovati_api::types::ButtonStyle;
+
+/// The changes of other fields that the edit of `field` causes in a panel. Each edit removes the
+/// measured results, because they are those of the accepted inputs (#4405).
+pub(crate) fn follow_edit(command: &str, field: &str, values: &mut InitialPanelValues) {
+    achieved::forget(values);
+    if command == align_panel::COMMAND {
+        align_panel::follow_edit(field, values);
+    }
+}
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
 pub(super) struct SurfacingSliceConfig {

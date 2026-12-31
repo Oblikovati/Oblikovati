@@ -2,10 +2,14 @@
 //! Wire handler for canonical F05 Class-A surface fillets (`surfaceFillet`) deserializing
 //! `oblikovati_api::wire::featureargs::SurfaceFillet` (#4252, #4261).
 
+mod shape;
 mod sizes;
 
 pub(super) use self::sizes::parse_curvature_side;
-use self::sizes::{parse_fillet_sizes, parse_form_factor};
+use self::{
+    shape::{parse_crown, parse_spans},
+    sizes::{parse_fillet_sizes, parse_form_factor},
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -22,7 +26,9 @@ use crate::{
     },
     surfacing::{
         ContinuityOrder,
-        fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
+        fillets_blends::{
+            FilletCurvatureSide, FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec,
+        },
         primary_surfaces::NurbsSurfacePatch,
     },
 };
@@ -71,10 +77,10 @@ fn build_fillet_spec(
 ) -> Result<SurfaceFilletSpec, DomainError> {
     let mode = parse_section_mode(&args.section_mode)?;
     let continuity = parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?;
-    let side = (KIND_SURFACE_FILLET, args.curvature_side.as_str());
-    let side = parse_curvature_side(side, has_curvature(mode, continuity))?;
     Ok(SurfaceFilletSpec {
-        curvature_side: side,
+        curvature_side: curvature_side(args, mode, continuity)?,
+        crown: parse_crown(doc, args, mode)?,
+        spans: parse_spans(args)?,
         form_factor: parse_form_factor(doc, args)?,
         continuity,
         trim_type: parse_trim_type((KIND_SURFACE_FILLET, &args.trim_type))?,
@@ -83,6 +89,15 @@ fn build_fillet_spec(
         mode,
         ..parse_fillet_sizes(doc, args, mode)?.fillet_between(surfaces)
     })
+}
+
+fn curvature_side(
+    args: &SurfaceFillet,
+    mode: SurfaceFilletMode,
+    continuity: ContinuityOrder,
+) -> Result<FilletCurvatureSide, DomainError> {
+    let given = (KIND_SURFACE_FILLET, args.curvature_side.as_str());
+    parse_curvature_side(given, has_curvature(mode, continuity))
 }
 
 fn has_curvature(mode: SurfaceFilletMode, continuity: ContinuityOrder) -> bool {
