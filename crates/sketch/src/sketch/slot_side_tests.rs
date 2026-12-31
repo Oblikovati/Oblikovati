@@ -88,7 +88,7 @@ fn freedoms(sketch: &Sketch2D, width: f64) -> usize {
     outcome.numerical().structure.degrees_of_freedom
 }
 
-const TURNS: [[f64; 2]; 3] = [[0.0, 1.5707963267948966], [0.3, 1.9], [-2.0, 0.4]];
+const TURNS: [[f64; 2]; 3] = [[0.0, std::f64::consts::FRAC_PI_2], [0.3, 1.9], [-2.0, 0.4]];
 
 #[test]
 fn a_full_width_slot_needs_five_dimensions_as_each_slot_of_this_kind() {
