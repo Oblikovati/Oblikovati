@@ -63,7 +63,7 @@ fn home_workspace_is_active(world: &mut BddWorld) {
 #[when("the user chooses New")]
 fn user_chooses_new(world: &mut BddWorld) {
     click_widget_live(world, "New");
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    world.settle_input();
     world.assembly.active_dialog = Some("New document".into());
 }
 
@@ -73,7 +73,7 @@ fn user_selects_standard_mm_oad(world: &mut BddWorld) {
         let _ = click_widget_live(world, "Metric");
     }
     let _ = click_widget_live(world, "Standard (mm).oad");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     if !world
         .find_widget("Standard (mm).oad")
         .is_ok_and(|n| n.checked)
@@ -86,7 +86,7 @@ fn user_selects_standard_mm_oad(world: &mut BddWorld) {
 #[when("the user chooses Create")]
 fn user_chooses_create(world: &mut BddWorld) {
     let _ = click_widget_live(world, "Create");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     if world.find_widget("Project File").is_ok() {
         world
             .tap_key("Return")

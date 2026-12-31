@@ -3,7 +3,9 @@
 
 use super::{WireRequest, representations::model_state_request, unavailable};
 use crate::runtime::{
-    DesktopRuntime, document_projection::hidden_datums::datum_prefix, model_selection::ClickMode,
+    DesktopRuntime,
+    document_projection::hidden_datums::datum_prefix,
+    model_selection::{ClickMode, tool_clicks::ToolPick},
 };
 use oblikovati_api::wire::*;
 use oblikovati_command_core::OriginItem;
@@ -24,6 +26,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.edit_sketch_pattern(*id);
         }
         let delegated = self.curve_choice(choice);
+        let delegated = delegated.or_else(|| self.take_pick_for_open_tool(ToolPick::Row(choice)));
+        let delegated = delegated.or_else(|| self.locator_choice(choice));
         let delegated = delegated.or_else(|| self.block_choice(choice));
         let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));
         if let Some(done) = delegated {
@@ -200,7 +204,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The API text of a work feature, such as `plane/4`.
-    fn datum_reference(&self, feature: DatumFeatureId) -> Result<String, String> {
+    pub(in crate::runtime) fn datum_reference(
+        &self,
+        feature: DatumFeatureId,
+    ) -> Result<String, String> {
         let rows = self.frame.projection.browser_features();
         let row = rows.iter().find(|row| row.id == feature);
         let kind = row.map(|row| row.kind);

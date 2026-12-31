@@ -15,7 +15,8 @@ use super::{
     sheet_tools::text_sources::{ValueSource, text_choice},
 };
 use crate::runtime::{
-    DesktopRuntime, input_routing::left_button_press_position, prompt_preferences,
+    DesktopRuntime, double_press::LastPress, input_routing::left_button_press_position,
+    prompt_preferences,
 };
 use content::TextContent;
 use format::{changes, new_text, set_format, shown_letters};
@@ -28,15 +29,10 @@ use oblikovati_gui::{
 use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 use presets::{NamedContent, SavedPresets, TextKey, TextPresets};
-use std::time::Duration;
 
 pub(super) const SKETCH_TEXT: &str = "Sketch.Text";
 const PRESETS_KEY: &str = "sketch_text_presets";
 const FONTS: [&str; 3] = ["Tahoma", "Arial", "Times New Roman"];
-/// The longest time between two clicks of a client, which have no time of the window.
-const DOUBLE_CLICK: Duration = Duration::from_millis(500);
-/// The two presses of a double-click can be this number of pixels apart.
-const DOUBLE_CLICK_REACH: i32 = 4;
 
 /// The text that the window writes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -66,9 +62,7 @@ pub(in crate::runtime) struct SketchTextState {
     reads_presets: bool,
     /// Tells the window that the host replaced the text.
     revision: u64,
-    last_press: Option<(Instant, [i32; 2])>,
-    /// The window tells before each press if it came fast after the press before it.
-    is_repeated: bool,
+    last_press: LastPress,
     on_path: path_text::PathTextState,
 }
 
@@ -80,12 +74,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Vec<ViewportEvent> {
         events.retain(|event| {
             if let ViewportEvent::Input(ViewportInput::RepeatedPress(repeated)) = event {
-                self.frame.sketch_text.is_repeated = *repeated;
+                self.note_press_clock(*repeated);
             }
             let press = left_button_press_position(event);
             !press.is_some_and(|pixel| self.press_for_sketch_text(pixel))
         });
         events
+    }
+
+    /// A frame has one press at most, thus the time is for the next press of each tool.
+    fn note_press_clock(&mut self, is_repeated: bool) {
+        self.frame.sketch_text.last_press.note_clock(is_repeated);
+        let curve = &mut self.frame.spatial_tools.face_curve_press;
+        curve.note_clock(is_repeated);
     }
 
     fn press_for_sketch_text(&mut self, pixel: [i32; 2]) -> bool {
@@ -118,14 +119,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The window measures the time between two presses of the user. The time at which the frames
-    /// handle them is longer when the frames are slow, and the text then did not open (#4430).
     fn double_clicked_text(&mut self, pixel: [i32; 2]) -> Option<u64> {
-        let state = &mut self.frame.sketch_text;
-        let is_repeated = std::mem::take(&mut state.is_repeated);
-        let (at, before) = state.last_press.replace((Instant::now(), pixel))?;
-        let is_near = (0..2).all(|axis| (pixel[axis] - before[axis]).abs() <= DOUBLE_CLICK_REACH);
-        if !is_near || !(is_repeated || at.elapsed() <= DOUBLE_CLICK) {
+        let last = &mut self.frame.sketch_text.last_press;
+        if !last.is_doubled_by(Instant::now(), pixel) {
             return None;
         }
         let (point, radius) = self.sketch_position(pixel).ok()?;

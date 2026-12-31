@@ -85,12 +85,33 @@ pub(crate) fn face_uv_near(face: &Shape, at: Vec3) -> Result<[f64; 2], String> {
     Ok([part(u, [u0, u1]), part(v, [v0, v1])])
 }
 
+/// The nearest place of an edge or inside the borders of a face.
+pub(super) fn nearest_place(shape: &Shape, at: Vec3) -> Result<Vec3, String> {
+    places_near(shape, at).map(|(nearest, _)| nearest)
+}
+
+/// Whether `foot`, the place of `face` that is nearest to `at`, is on a border. A nearest place inside
+/// the borders is square to `at`.
+pub(crate) fn is_beyond_border(face: &Shape, at: Vec3, foot: Vec3) -> Result<bool, String> {
+    let (u, v) = super::face_curves::parameters_on_face(face, foot)?;
+    let (surface, _) = surface_and_range(face)?;
+    let (_, along_u, along_v) = super::evaluate_helpers::eval_d1(&surface, u, v)?;
+    let Some(normal) = normalize(cross(along_u, along_v), SINGULARITY_TOL) else {
+        return Ok(false);
+    };
+    Ok(norm(cross(sub(at, foot), normal)) > PICK_HIT_TOL_CM)
+}
+
+fn places_near(shape: &Shape, at: Vec3) -> Result<(Vec3, bool), String> {
+    let nearest = nearest_places(&make_vertex_shape(at)?, shape)?;
+    let (_, places) = nearest.ok_or("closest point: expected one place on the geometry")?;
+    nearest_of(at, &places)
+}
+
 /// The nearest place of an edge or inside the borders of a face, and whether a different place is as
 /// near.
 pub(crate) fn nearest_on(shape: &Shape, at: Vec3) -> Result<(Vec3, bool), String> {
-    let nearest = nearest_places(&make_vertex_shape(at)?, shape)?;
-    let (_, places) = nearest.ok_or("closest point: expected one place on the geometry")?;
-    let (nearest, is_tie) = nearest_of(at, &places)?;
+    let (nearest, is_tie) = places_near(shape, at)?;
     // On the axis of a circle all its places are as near, and the kernel can give only one.
     Ok((nearest, is_tie || is_on_axis(shape, at)?))
 }

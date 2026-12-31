@@ -176,7 +176,7 @@ fn given_opaque_shaded_surfaces(world: &mut BddWorld) {
 /// Largest difference in one colour channel between the two halves of the front surface.
 fn contrast_of_halves(world: &mut BddWorld) -> u8 {
     look_down_at(world, [5.0, 5.0, 1.0]);
-    std::thread::sleep(std::time::Duration::from_millis(500));
+    world.settle_input();
     let areas = OVER_AND_BESIDE.map(|at| area_at(world, at));
     let pictures = pictures_at(world, &areas, 1);
     let pairs = pictures[0][0].iter().zip(pictures[1][0]);

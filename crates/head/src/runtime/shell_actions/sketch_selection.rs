@@ -48,12 +48,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         extend: bool,
     ) {
         let near = self.workspace.sketch_entities_near(point, radius);
-        match (self.leader_before(&near, position), near.first()) {
-            (Some(dimension), _) => {
-                self.workspace.select_sketch_constraint(dimension, extend);
-            }
-            (None, Some((entity, _))) => {
-                self.workspace.select_sketch_entity(*entity, extend);
+        let leader = self.leader_before(&near, position);
+        match (leader, self.first_by_priority(&near)) {
+            (Some(line), _) => drop(self.workspace.select_sketch_constraint(line, extend)),
+            (None, Some(entity)) => {
+                self.workspace.select_sketch_entity(entity, extend);
                 self.frame.sketch_input.entity_press = Some(position);
             }
             (None, None) => self.select_beside_entities(position, (point, radius), extend),

@@ -18,7 +18,7 @@ const EYE: [f64; 3] = [9.0, 7.0, 12.0];
 
 /// Turn the view, make the click, and keep the places of the view that it changed.
 pub(super) fn after(world: &mut BddWorld, choose_plane: impl FnOnce(&mut BddWorld)) {
-    let [x, y, z] = super::super::click_target::nth_entity_click_target(world, "line", 0);
+    let [x, y, z] = view_target(world);
     let eye = [x + EYE[0], y + EYE[1], z + EYE[2]];
     super::super::constraint_ops::set_camera_view(world, eye, [x, y, z], "mirror-plane");
     let before = samples(&capture_framebuffer(world));
@@ -29,6 +29,17 @@ pub(super) fn after(world: &mut BddWorld, choose_plane: impl FnOnce(&mut BddWorl
         .map(|at| format!("{at}:{}", before[at]))
         .collect();
     world.sketch.kv.insert(KEY.into(), covered.join(" "));
+}
+
+/// The first line of the sketch. A sketch for an intersection curve has no line (#4405), and there
+/// the solid at the origin is in the middle of the view.
+fn view_target(world: &mut BddWorld) -> [f64; 3] {
+    let sketch = super::super::constraint_ops::current_sketch3d(world);
+    let entities = super::super::constraint_ops::entities3d(world, sketch);
+    if entities.iter().any(|entity| entity.kind == "line") {
+        return super::super::click_target::nth_entity_click_target(world, "line", 0);
+    }
+    [0.0; 3]
 }
 
 /// The plane covers a large part of the view.

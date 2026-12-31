@@ -8,8 +8,10 @@ use super::super::{
 };
 use crate::world::BddWorld;
 use cucumber::{given, then};
+use oblikovati_api::types::WORK_PLANE_OFFSET;
 use oblikovati_api::wire::{
-    CreateSketchArgs, CreateWorkPlaneArgs, SketchCoordinateFrameArgs, WorkPlaneInfo,
+    CreateSketchArgs, CreateWorkPlaneArgs, RedefineWorkPlaneArgs, ScalarEdit,
+    SketchCoordinateFrameArgs, WorkPlaneInfo,
 };
 
 /// Origin in cm of the tilted plane, for the position 1 2 3 mm.
@@ -68,9 +70,44 @@ pub(crate) fn create_plane(
 pub(crate) fn create_named_plane(world: &mut BddWorld, name: &str, height: f64) {
     let level = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     create_plane(world, [0.0, 0.0, height], level, true);
+    name_new_plane(world, name);
+}
+
+fn name_new_plane(world: &mut BddWorld, name: &str) {
     let features = list_model_features(world);
     let id = features.last().expect("the feature of the new plane").id;
     rename_feature(world, id, name);
+}
+
+/// Make a visible plane on the XY plane of the origin that can move along its normal.
+pub(super) fn create_offset_plane(world: &mut BddWorld, name: &str) {
+    let args = CreateWorkPlaneArgs {
+        kind: WORK_PLANE_OFFSET.0.into(),
+        refs: Some(vec!["origin/plane/xy".into()]),
+        offset: "0 mm".into(),
+        visible: Some(Box::new(true)),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let made = client.work_planes().create(&args);
+    made.unwrap_or_else(|e| panic!("workPlanes.create({args:?}): {e}"));
+    name_new_plane(world, name);
+}
+
+/// Give the only plane of `create_offset_plane` the distance `offset`, such as "1 mm".
+pub(super) fn move_offset_plane(world: &BddWorld, offset: &str) {
+    let args = RedefineWorkPlaneArgs {
+        index: only_plane(world).index,
+        scalars: Some(vec![ScalarEdit {
+            index: 0,
+            value: offset.into(),
+        }]),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let moved = client.work_planes().redefine(&args);
+    let moved = moved.unwrap_or_else(|e| panic!("workPlanes.redefine({args:?}): {e}"));
+    assert!(moved.plane.healthy, "expected a healthy plane: {moved:?}");
 }
 
 fn assert_plane_at(world: &BddWorld, name: &str, height: f64) {

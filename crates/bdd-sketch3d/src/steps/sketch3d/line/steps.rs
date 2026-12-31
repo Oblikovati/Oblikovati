@@ -17,7 +17,10 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::SKETCH3_D_ENTITY_LINE, wire::Sketch3DArgs};
+use oblikovati_api::{
+    types::SKETCH3_D_ENTITY_LINE,
+    wire::{Sketch3DArgs, SketchArgs},
+};
 
 /// In front of the origin, on the Z axis, at the usual distance of the 3D sketch steps.
 const FRONT_EYE_CM: [f64; 3] = [0.0, 0.0, 15.0];
@@ -299,9 +302,25 @@ fn line_command_ends(world: &mut BddWorld) {
 #[then("the accepted straight segment remains visible")]
 #[then("the accepted segment remains visible")]
 fn accepted_segment_visible(world: &mut BddWorld) {
-    let line = SKETCH3_D_ENTITY_LINE.0.as_ref();
-    let found = wait_for(CHANGE_TIME, || (count_kind(world, line) > 0).then_some(()));
-    assert!(found.is_some(), "3D sketch: expected a line, found none");
+    let found = wait_for(CHANGE_TIME, || (open_sketch_lines(world) > 0).then_some(()));
+    assert!(found.is_some(), "open sketch: expected a line, found none");
+}
+
+/// The number of lines in the 2D sketch when one is open, else in the 3D sketch. The scenarios of
+/// the shared tools use one text for the two types of sketch.
+fn open_sketch_lines(world: &BddWorld) -> usize {
+    let client = world.client().expect("wire client");
+    let listed = client.sketch().list().expect("sketch.list").sketches;
+    let mut sketches = listed.into_iter().flatten();
+    let Some(open) = sketches.find(|sketch| sketch.editing) else {
+        return count_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref());
+    };
+    let args = SketchArgs {
+        sketch_index: open.index,
+    };
+    let rows = client.sketch().entities(&args).expect("sketch.entities");
+    let entities = rows.entities.into_iter().flatten();
+    entities.filter(|entity| entity.kind == "line").count()
 }
 
 #[then("no dynamic length field is visible in the captured interface state")]

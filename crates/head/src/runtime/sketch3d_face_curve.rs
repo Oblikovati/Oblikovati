@@ -3,33 +3,11 @@
 //! and a double-click gives the last point and makes the curve (#4430).
 
 use super::super::DesktopRuntime;
+use oblikovati_foundation::Instant;
 use oblikovati_gui::{GuiSheetNotice, Sketch3DPanelKind};
 use oblikovati_workspace::DocumentFiles;
-use std::time::{Duration, Instant};
-
-const DOUBLE_CLICK_TIME: Duration = Duration::from_millis(500);
-/// The pointer can move a small distance between the two presses, in pixels.
-const DOUBLE_CLICK_REACH: i32 = 4;
 
 const EQUAL_POINTS: &str = "Failed to create a spline because two adjoining points were the same";
-
-/// The last press of the button, until a second press makes it a double-click.
-#[derive(Default)]
-pub(in crate::runtime) struct LastPress(Option<(Instant, [i32; 2])>);
-
-impl LastPress {
-    /// Whether a press at `position` is the second one of a double-click.
-    fn is_doubled_by(&mut self, now: Instant, position: [i32; 2]) -> bool {
-        let is_double = self.0.take().is_some_and(|(before, at)| {
-            let is_near = |axis: usize| (position[axis] - at[axis]).abs() <= DOUBLE_CLICK_REACH;
-            now.duration_since(before) <= DOUBLE_CLICK_TIME && is_near(0) && is_near(1)
-        });
-        if !is_double {
-            self.0 = Some((now, position));
-        }
-        is_double
-    }
-}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Make the curve on the second press of a double-click; false for each other press. The first

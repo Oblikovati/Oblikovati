@@ -84,7 +84,9 @@ fn validate_multi_station(stations: &[(f64, f64)]) -> Result<(), String> {
     Ok(())
 }
 
-fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
+/// The value at `t` of the smooth function through the stations. It rises only between stations
+/// that rise.
+pub(super) fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
     let n = stations.len();
     if t <= stations[0].0 {
         return stations[0].1;

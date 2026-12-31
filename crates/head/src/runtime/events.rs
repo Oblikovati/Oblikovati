@@ -92,6 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_cursor(*position);
             self.frame.marks.entity_first = self.entity_has_priority(*position);
             self.drag_sketch_label(*position);
+            self.drag_locator_label(*position);
         }
         if let Some(position) = input_routing::right_button_press_position(event) {
             self.frame.viewport_menu.pressed_at = Some(position);
@@ -103,6 +104,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => {
                 self.release_sketch_label(position);
+                self.release_locator_label(position);
                 self.release_sketch_entity(position);
                 self.release_sketch_window(position);
                 self.release_last_corner(position);

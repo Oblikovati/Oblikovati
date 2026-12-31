@@ -293,7 +293,7 @@ impl<'a> ResolveCtx<'a> {
         Ok(self.resolve_curves()?.into_iter().next())
     }
 
-    fn resolve_surface_pair(
+    pub(super) fn resolve_surface_pair(
         &self,
         a: &mut NurbsSurfacePatch,
         b: &mut NurbsSurfacePatch,

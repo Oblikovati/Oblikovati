@@ -49,7 +49,7 @@ pub(crate) use definition::build_model_definition_shape;
 pub(crate) use definition_surfaces::canonical_frame;
 pub(crate) use face_split::{FaceSplitSpec, UvSplitCurve};
 pub(crate) use facet_sheet::try_build_facet_sheet;
-pub(crate) use nurbs::certify_shape;
+pub(crate) use nurbs::{build_nurbs_edge, certify_shape};
 pub(crate) use recorded_trim::POLE_EDGE;
 pub(crate) use stitch_split::BrepOperand;
 

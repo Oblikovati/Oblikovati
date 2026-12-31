@@ -167,7 +167,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The place at the pixel in the plane through `from` that is parallel to the screen.
-    fn place_beside(&self, from: [f64; 3], pixel: [i32; 2]) -> Result<[f64; 3], String> {
+    pub(in crate::runtime) fn place_beside(
+        &self,
+        from: [f64; 3],
+        pixel: [i32; 2],
+    ) -> Result<[f64; 3], String> {
         let (ray, _) = self.view_line_at(pixel)?;
         let mirror = self.view_mirror();
         let camera = [self.current_camera.eye, self.current_camera.target];

@@ -134,7 +134,7 @@ pub(crate) fn click_place(world: &mut BddWorld, at: Point3) {
     let clicked = world.click_at(place);
     clicked.unwrap_or_else(|e| panic!("click {at:?} cm at {place:?}: {e}"));
     // The application reads the click in a later frame.
-    std::thread::sleep(Duration::from_millis(500));
+    world.settle_input();
 }
 
 #[cfg(test)]

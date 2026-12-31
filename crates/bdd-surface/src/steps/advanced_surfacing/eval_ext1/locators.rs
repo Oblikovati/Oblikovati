@@ -4,18 +4,20 @@
 use crate::steps::advanced_surfacing::{
     audit::{
         collections::{add_centred_patch, add_flat_patch, add_level_patch, body_box},
+        deviation_places::look_from_front,
         drawn_panels::{area_at, click_place, look_down_at, pixel_of},
         notes::{recall, remember},
     },
     domain_checks::create_keypoint_circle,
     eval_ext2::locators::{add_points, measure},
-    geometry_probe::{Point3, edge_samples, edit_arguments},
+    geometry_probe::{Point3, edge_samples},
+    label_drag::assert_leader,
     locator_text::{DEGREES, MM, assert_label_at, assert_value_shown, shown_with_unit},
     shared::{add_named_feature, click_ui_widget, create_cv_curve, start_named_tool},
     tool_picks::{assert_nothing_made, keep_features},
     tool_windows::{fill_field, open_tool},
 };
-use crate::steps::{drawing::frame_probe::pictures_at, expect};
+use crate::steps::drawing::frame_probe::pictures_at;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use serde_json::json;
@@ -25,7 +27,7 @@ const SIDES: [&str; 2] = ["CreaseSideA", "CreaseSideB"];
 const ON_CREASE: Point3 = [5.0, 5.0, 0.0];
 const NOTED: &str = "NotedSrf";
 /// Place in cm of the annotation on the surface.
-const NOTED_AT: Point3 = [2.0, 5.0, 0.0];
+pub(crate) const NOTED_AT: Point3 = [2.0, 5.0, 0.0];
 /// Distance in cm that the surface goes along X.
 const MOVE_CM: f64 = 3.0;
 const CIRCLE: &str = "SourceCircle";
@@ -99,20 +101,24 @@ fn when_annotate_point_on_surface(world: &mut BddWorld, text: String) {
 #[then(regex = r#"^a label reading "([^"]+)" is shown with a leader to the point$"#)]
 fn then_label_reading_shown(world: &mut BddWorld, expected: String) {
     assert_label_at(world, &expected, NOTED_AT);
+    assert_leader(world, NOTED_AT, [16, -16]);
 }
 
+/// Add a surface, and the annotation "datum A" on it at `NOTED_AT`.
+///
+/// # Example
+/// `add_annotation(world);`
 #[given("an annotation anchored on a surface")]
-fn given_annotation_anchored_on_surface(world: &mut BddWorld) {
+pub(crate) fn add_annotation(world: &mut BddWorld) {
     given_a_surface(world);
     annotate(world, "datum A");
 }
 
 #[when("I move the surface")]
 fn when_move_the_surface(world: &mut BddWorld) {
-    let row = |y: f64| [0.0, 5.0, 10.0].map(|x| [x + MOVE_CM, y, 0.0]);
-    let args = json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] });
-    edit_arguments(world, NOTED, &args);
-    let start = body_box(world, NOTED)[0][0];
+    let args = json!({ "bodyIndex": 0, "translation": [MOVE_CM, 0.0, 0.0] });
+    add_named_feature(world, "moveBody", args, "MovedSrf");
+    let start = body_box(world, "MovedSrf")[0][0];
     assert!(
         (start - MOVE_CM).abs() < 1e-6,
         "surface starts at {start} cm"
@@ -123,6 +129,7 @@ fn when_move_the_surface(world: &mut BddWorld) {
 fn then_leader_start_moves_with_it(world: &mut BddWorld) {
     let [x, y, z] = NOTED_AT;
     assert_label_at(world, "datum A", [x + MOVE_CM, y, z]);
+    assert_leader(world, [x + MOVE_CM, y, z], [16, -16]);
 }
 
 #[given(regex = r"^a construction point ([0-9.]+) mm above a plane surface$")]
@@ -135,6 +142,7 @@ fn given_point_above_plane(world: &mut BddWorld, height_mm: f64) {
 #[when("I add a closest-point locator between them")]
 fn when_add_closest_point_locator(world: &mut BddWorld) {
     measure(world, "Closest Point", &[[5.0, 5.0, 0.5], NOTED_AT]);
+    click_ui_widget(world, "OK");
 }
 
 #[then(regex = r"^a locator displays ([0-9.]+) mm and marks the foot point on the surface$")]
@@ -159,7 +167,7 @@ fn when_measure_closest_point_to_circle(world: &mut BddWorld) {
 #[then("the label is marked with an asterisk")]
 fn then_label_marked_with_asterisk(world: &mut BddWorld) {
     assert_value_shown(world, 20.0, MM);
-    expect::text_shown(world, &["*"]);
+    assert_label_at(world, " mm *", [0.0; 3]);
 }
 
 #[given("two nearly coincident curves")]
@@ -172,9 +180,20 @@ fn given_two_nearly_coincident_curves(world: &mut BddWorld) {
 #[when("I add a deviation locator")]
 fn when_add_deviation_locator(world: &mut BddWorld) {
     start_named_tool(world, "Deviation");
-    for curve in ["DevCrvA01", "DevCrvB01"] {
-        click_ui_widget(world, curve);
+    look_from_front(world, [5.0, 0.0, 0.0]);
+    for height in [0.0, 0.05] {
+        click_place(world, [5.0, 0.0, height]);
     }
+}
+
+/// Add two curves that are 0.5 mm apart, and a Deviation locator at their middle.
+///
+/// # Example
+/// `add_curve_deviation(world);`
+pub(crate) fn add_curve_deviation(world: &mut BddWorld) {
+    given_two_nearly_coincident_curves(world);
+    when_add_deviation_locator(world);
+    assert_value_shown(world, 0.5, MM);
 }
 
 #[then("a locator displays the distance between the curves at the chosen location")]
@@ -193,9 +212,7 @@ fn given_curve_above_surface(world: &mut BddWorld, height_mm: f64) {
 
 #[when("I pick a point on the curve then the surface")]
 fn when_pick_point_on_curve_then_surface(world: &mut BddWorld) {
-    start_named_tool(world, "Deviation");
-    click_ui_widget(world, "BaseCurve");
-    click_ui_widget(world, "DeviationSrf");
+    measure(world, "Deviation", &[[1.0, 0.0, 0.2], [1.0, 3.0, 0.0]]);
 }
 
 #[then(regex = r"^the deviation shows ([0-9.]+)$")]

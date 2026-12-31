@@ -12,8 +12,6 @@ use std::time::Duration;
 type Color = [u8; 3];
 
 const PICTURE_TIME: Duration = Duration::from_secs(2);
-/// The time between two pictures of a view that must not change.
-const FRAMES: Duration = Duration::from_millis(150);
 /// The compared part of the view is a square with this side, in pixels. It has the origin near its
 /// left side, because the panel of the command covers the view at the left.
 const SIDE: usize = 200;
@@ -194,7 +192,7 @@ fn settles(world: &mut BddWorld, name: &str, wanted: &str, fits: impl Fn(&[bool]
 fn still_view(world: &mut BddWorld) -> Vec<Color> {
     let mut last = view(world);
     let settled = wait_for(PICTURE_TIME, || {
-        std::thread::sleep(FRAMES);
+        world.settle_input();
         let before = std::mem::replace(&mut last, view(world));
         (count(&differences(&before, &last)) == 0).then_some(())
     });

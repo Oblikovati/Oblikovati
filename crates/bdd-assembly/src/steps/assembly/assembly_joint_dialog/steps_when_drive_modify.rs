@@ -410,7 +410,7 @@ fn when_select_conflict_joint_and_pick_both(world: &mut BddWorld, step: &cucumbe
     super::collapse_assembly_origin(world);
     super::steps_when::select_joint_type_gui(world, kind);
     click_widget_live(world, &p2);
-    std::thread::sleep(std::time::Duration::from_millis(50));
+    world.settle_input();
     click_widget_live(world, &p1);
     accept_joint_confirmation_or_ok(world);
 }

@@ -234,7 +234,7 @@ fn focus_viewport_center(world: &mut BddWorld) {
         world
             .click_at([wx.saturating_add(ww / 2), wy.saturating_add(wh / 2)])
             .expect("focus viewport before tab switch");
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        world.settle_input();
     }
 }
 

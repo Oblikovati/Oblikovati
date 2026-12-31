@@ -309,7 +309,7 @@ fn expand_occurrence_row_if_needed(world: &mut BddWorld, occ_name: &str) {
     }
     let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
     world.click_at(arrow).expect("expand occurrence row");
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    world.settle_input();
 }
 
 /// True when the UCS1 row is clipped by (or within 24 px of) the window bottom.
@@ -335,7 +335,7 @@ fn collapse_relationships_branch(world: &mut BddWorld) {
     world
         .click_at(arrow)
         .expect("click Relationships collapse arrow");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 pub(super) fn wait_browser_flushes_at_least(world: &BddWorld, min_count: usize) -> usize {

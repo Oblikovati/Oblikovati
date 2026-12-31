@@ -21,7 +21,6 @@ use crate::{
     world::BddWorld,
 };
 use oblikovati_api::wire::{BodyInfo, SelectArgs};
-use std::time::Duration;
 
 /// Distance in cm between a box that the user drags and the objects in it.
 const MARGIN_CM: f64 = 1.0;
@@ -80,7 +79,7 @@ pub(crate) fn drag_places(world: &mut BddWorld, from: Point3, to: Point3) {
     let dragged = world.drag_between(start, end, 8);
     dragged.unwrap_or_else(|e| panic!("drag from {from:?} to {to:?} cm: {e}"));
     // The application reads the release of the button in a later frame.
-    std::thread::sleep(Duration::from_millis(500));
+    world.settle_input();
 }
 
 /// Look down at the objects `names`, and drag a box from left to right around all of them.
