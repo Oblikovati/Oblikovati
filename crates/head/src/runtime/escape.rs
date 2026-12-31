@@ -56,6 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn escape_question(&mut self) -> bool {
         self.close_sheet_notice()
             || self.escape_sketch_image()
+            || self.shows_sketch_import()
             || self.answer_transform_page(false)
             || self.dismiss_constraint_dialog()
             || self.escape_viewport_menu()

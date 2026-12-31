@@ -144,6 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.sketch_selection_action(action))
             .or_else(|| self.curvature_settings_action(action))
             .or_else(|| self.sketch_image_action(action))
+            .or_else(|| self.sketch_import_action(action))
             .or_else(|| self.spline_tension_action(action))
             .or_else(|| self.sketch_doctor_action(action))
             .or_else(|| self.only_sketch_action(action))

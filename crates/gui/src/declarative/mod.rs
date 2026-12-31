@@ -158,6 +158,10 @@ pub use operation_dialogs::sketch_doctor::{
 pub use operation_dialogs::sketch_image::{
     GuiImageProperties, GuiImageTurn, GuiSketchImageAction, GuiSketchImageWindow,
 };
+pub use operation_dialogs::sketch_import::{
+    GuiDrawingImport, GuiPointForm, GuiSketchImportAction, GuiSketchImportPage,
+    GuiSketchImportWindow,
+};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,

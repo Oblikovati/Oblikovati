@@ -87,7 +87,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_toggle_dimension_edit(command_id)?
             || self.try_sketch_projection_command(command_id)?
             || self.try_sketch_spline_command(command_id)?
-            || self.try_sketch_image_command(command_id)?)
+            || self.try_sketch_image_command(command_id)?
+            || self.try_sketch_import_command(command_id)?)
     }
 
     fn try_assembly_builtin(&mut self, command_id: &str) -> Result<bool, String> {
