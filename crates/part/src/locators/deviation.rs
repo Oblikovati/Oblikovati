@@ -5,8 +5,9 @@
 use super::{
     Locator, LocatorKind, LocatorOptions,
     continuity::{EDGE_LABELS, MAX_LABELS},
+    curve_continuity::SIMPLE,
     gap::{GUIDE, MODIFY_RANGE},
-    measurement::{LocatorReading, LocatorValue, Resolved, wrong_items},
+    measurement::{LocatorReading, LocatorValue, Resolved, ValueUnit, wrong_items},
 };
 use crate::{
     eval::EvaluatedPart,
@@ -18,7 +19,6 @@ use crate::{
     vec3::{add, lerp, scale},
 };
 use martensite_tkbrep::topods::Shape;
-use oblikovati_foundation::Dimension;
 
 pub(super) const MIN: &str = "Min";
 pub(super) const MEAN: &str = "Mean";
@@ -28,7 +28,12 @@ pub(super) const COMB: &str = "Comb";
 impl LocatorKind {
     /// A label has the name of its value, because the locator can have more than one.
     pub(super) fn has_named_values(self) -> bool {
-        self.has_range() || self == Self::SurfaceContinuity
+        self.has_range() || self.is_continuity()
+    }
+
+    /// The locator checks its result against tolerances.
+    pub(super) fn is_continuity(self) -> bool {
+        matches!(self, Self::SurfaceContinuity | Self::CurveContinuity)
     }
 
     /// The locator has a smallest and a largest value.
@@ -48,7 +53,7 @@ impl LocatorKind {
     pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
-            GUIDE | MODIFY_RANGE | MAX_LABELS | EDGE_LABELS => false,
+            GUIDE | MODIFY_RANGE | MAX_LABELS | EDGE_LABELS | SIMPLE => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)
@@ -176,7 +181,7 @@ pub(super) fn deviation_value(name: &'static str, found: &Deviation) -> LocatorV
     LocatorValue {
         name,
         amount: Some(found.distance),
-        dimension: Dimension::Length,
+        unit: ValueUnit::Length,
         at,
         is_tie: false,
     }

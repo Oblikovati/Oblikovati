@@ -3,10 +3,12 @@
 
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
-    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections, is_choice},
+    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
+    curve_continuity::{SIMPLE, curve_continuity_sections},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
+    list_field::is_choice,
     number_field::number_field,
     tool_of_command,
 };
@@ -24,7 +26,7 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 10] = [
+const SWITCHES: [&str; 11] = [
     MIN,
     MEAN,
     MAX,
@@ -35,6 +37,7 @@ const SWITCHES: [&str; 10] = [
     PERSISTENCE,
     MAX_LABELS,
     EDGE_LABELS,
+    SIMPLE,
 ];
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -139,6 +142,7 @@ impl LocatorTool {
                 panel.actions.ok_label = "Go";
                 continuity_sections(options, units)
             }
+            LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
         };
         Some(panel)

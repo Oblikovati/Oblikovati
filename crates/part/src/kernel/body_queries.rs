@@ -28,6 +28,7 @@ mod adjacent_boundary;
 mod bezier_pieces;
 pub(crate) mod border_edges;
 mod curvature_rate;
+pub(crate) mod curve_ends;
 pub(crate) mod deviation_range;
 pub(crate) mod deviation_target;
 #[cfg(test)]

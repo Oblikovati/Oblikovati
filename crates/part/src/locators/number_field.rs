@@ -74,7 +74,25 @@ pub(super) const RATIO_LIMIT: NumberField = NumberField {
     limits: [0.0, 1.0],
 };
 
-const FIELDS: [&NumberField; 7] = [
+/// How much larger than the differences the bars at a joint are.
+pub(super) const TANGENCY_SCALE: NumberField = NumberField {
+    id: "tangencyScale",
+    label: "Tangency Scale",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 10.0,
+    limits: [0.1, 100.0],
+};
+pub(super) const CURVATURE_SCALE: NumberField = NumberField {
+    id: "curvatureScale",
+    label: "Curvature Scale",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 5.0,
+    limits: [0.1, 100.0],
+};
+
+const FIELDS: [&NumberField; 9] = [
     &RADIUS,
     &SAMPLES,
     &PER_SPAN,
@@ -82,6 +100,8 @@ const FIELDS: [&NumberField; 7] = [
     &GAP_LIMIT,
     &ANGLE_LIMIT,
     &RATIO_LIMIT,
+    &TANGENCY_SCALE,
+    &CURVATURE_SCALE,
 ];
 
 /// The field with this identity in a panel; `None` for a field that has no number.
