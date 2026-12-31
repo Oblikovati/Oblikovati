@@ -21,7 +21,7 @@ use oblikovati_api::{
         OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy,
     },
     wire::{
-        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
+        AddConstraintArgs, AddConstraintResult, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
         METHOD_SKETCH_ADD_DIMENSION,
     },
 };
@@ -353,28 +353,59 @@ fn add_new_relation(
     Ok(())
 }
 
-/// Add the constraint. The refusal tells when fixed geometry is the cause, because then the user
-/// must select other geometry.
+/// Add the constraint of a tool. The refusal tells when fixed geometry is the cause, because then the
+/// user must select other geometry.
 fn add_new_constraint(
     part: &mut PartDocument,
     sketch: DocumentSketchId,
     request: &AddConstraintArgs,
 ) -> Result<(), DomainError> {
-    let entities = request.entities.clone().unwrap_or_default();
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let is_fixed = placed.has_only_fixed_geometry(moved_by(request, &entities));
-    // Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each
-    // other relation of fixed geometry changes nothing, also when the geometry satisfies it.
-    let is_idle = is_fixed && request.kind != GEO_CONSTRAINT_SMOOTH.0;
+    let is_fixed = has_only_fixed_geometry(part, sketch, request)?;
     match part.add_new_sketch_constraint(sketch, request) {
-        Ok(_) if is_idle => Err(fixed_geometry(request, &entities)),
+        Ok(_) if is_fixed && !is_useful_when_fixed(request) => Err(fixed_geometry(request)),
         Ok(_) => Ok(()),
         Err(cause) if !is_fixed || cause.to_string().contains("already exists") => Err(cause),
-        Err(_) => Err(fixed_geometry(request, &entities)),
+        Err(_) => Err(fixed_geometry(request)),
     }
 }
 
-fn fixed_geometry(request: &AddConstraintArgs, entities: &[u64]) -> DomainError {
+/// Add the constraint of a program. It refuses fixed geometry as a tool does, but a constraint that
+/// the sketch already has gives its index and no error.
+pub(crate) fn add_program_constraint(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    request: &AddConstraintArgs,
+) -> Result<AddConstraintResult, DomainError> {
+    let is_fixed = has_only_fixed_geometry(part, sketch, request)?;
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let known = placed.geometry().geometric_constraints().count() as i64;
+    match part.add_sketch_constraint(sketch, request) {
+        Ok(reply) if is_fixed && reply.index >= known && !is_useful_when_fixed(request) => {
+            Err(fixed_geometry(request))
+        }
+        Err(_) if is_fixed => Err(fixed_geometry(request)),
+        other => other,
+    }
+}
+
+fn has_only_fixed_geometry(
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+    request: &AddConstraintArgs,
+) -> Result<bool, DomainError> {
+    let entities = request.entities.as_deref().unwrap_or_default();
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    Ok(placed.has_only_fixed_geometry(moved_by(request, entities)))
+}
+
+/// Fix does not hold the shape of a spline, thus Smooth can still say something about it. Each other
+/// relation of fixed geometry changes nothing, also when the geometry satisfies it.
+fn is_useful_when_fixed(request: &AddConstraintArgs) -> bool {
+    request.kind == GEO_CONSTRAINT_SMOOTH.0
+}
+
+fn fixed_geometry(request: &AddConstraintArgs) -> DomainError {
+    let entities = request.entities.as_deref().unwrap_or_default();
     let subject = format!("sketch constraint {:?} of {entities:?}", request.kind);
     crate::workspace_tool_commit::domain_err(&subject, FIXED_GEOMETRY)
 }

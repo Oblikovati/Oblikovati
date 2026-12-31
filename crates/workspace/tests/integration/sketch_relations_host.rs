@@ -236,11 +236,8 @@ fn symmetric_refuses_two_fixed_points_with_a_free_axis() {
     assert_eq!(s.bench.entities(), before);
 }
 
-/// Two fixed level lines are parallel already. The relation says nothing, thus the tool tells the
-/// user to select other geometry.
-#[test]
-fn a_tool_refuses_a_relation_that_fixed_geometry_satisfies() {
-    let mut s = Shapes::new();
+/// Two level lines with fixed ends.
+fn fixed_level_lines(s: &mut Shapes) -> [u64; 2] {
     let level = [[0.0, -1.0], [0.0, -1.2]].map(|[x, y]| {
         let ends = json!({"points": [[x, y], [x + 0.4, y]]});
         s.bench.add("line", ends)
@@ -251,8 +248,44 @@ fn a_tool_refuses_a_relation_that_fixed_geometry_satisfies() {
             s.constrain("fix", &[end]).expect("fix");
         }
     }
-    let before = s.bench.entities();
-    let refused = s.bench.apply("GCPARALLEL", &level).unwrap_err();
-    assert!(refused.contains("reference or fixed geometry"), "{refused}");
-    assert_eq!(s.bench.entities(), before);
+    level
+}
+
+/// Fixed level lines are parallel already. The relation says nothing, thus the tool tells the user to
+/// select other geometry, and a program gets the same answer. A fixed oblique line cannot become
+/// horizontal (`horizontal-02`).
+#[test]
+fn a_tool_and_a_program_refuse_a_relation_of_fixed_geometry() {
+    for (tool, kind) in [("GCPARALLEL", "parallel"), ("GCHORIZONTAL", "horizontal")] {
+        let mut s = Shapes::new();
+        let fixed = match kind {
+            "parallel" => fixed_level_lines(&mut s).to_vec(),
+            _ => {
+                s.constrain("ground", &s.lines.clone()[1..2])
+                    .expect("ground");
+                vec![s.lines[1]]
+            }
+        };
+        let before = s.bench.entities();
+        let refusals = [
+            s.bench.apply(tool, &fixed).unwrap_err(),
+            s.constrain(kind, &fixed).unwrap_err(),
+        ];
+        for refused in refusals {
+            assert!(refused.contains("reference or fixed geometry"), "{refused}");
+            assert!(refused.contains(&fixed[0].to_string()), "{refused}");
+        }
+        assert_eq!(s.bench.entities(), before);
+    }
+}
+
+/// The relation was there before Fix, thus a program gets its index as for each other relation.
+#[test]
+fn a_program_gets_the_index_of_a_known_relation_of_fixed_geometry() {
+    let mut s = Shapes::new();
+    let line = s.lines[2];
+    let first = s.constrain("vertical", &[line]).expect("vertical");
+    s.constrain("ground", &[line]).expect("ground");
+    let again = s.constrain("vertical", &[line]).expect("the same relation");
+    assert_eq!(again["index"], first["index"]);
 }
