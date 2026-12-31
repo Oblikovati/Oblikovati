@@ -207,7 +207,7 @@ pub(super) fn options_panel(
     panel
 }
 
-fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
+pub(super) fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
     let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
     let found = controls.find_map(|control| match control {
         PanelControlSpec::TextInput { id, value, .. } if id == field => Some(value.trim()),

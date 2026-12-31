@@ -70,6 +70,12 @@ pub(super) fn blend_fillet_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let mut entries = shape_entries();
+    entries.extend(object_entries());
+    entries
+}
+
+fn shape_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Trim", "Surface.Trim"),
         entry("Untrim", "Surface.Untrim"),
@@ -83,9 +89,17 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Geometric Orientation", "Surface.GeometricOrientation"),
         entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
         entry("Zero Transforms", "Surface.ZeroTransforms"),
+    ]
+}
+
+/// The commands for complete objects.
+fn object_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),
+        entry("Group", "Edit.Group"),
+        entry("Ungroup", "Edit.Ungroup"),
     ]
 }
 

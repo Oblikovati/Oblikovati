@@ -59,6 +59,7 @@ mod analysis_commands;
 mod analysis_specs;
 mod analysis_study;
 mod body_flags;
+mod body_groups;
 mod datum_preview;
 mod dimension_pick;
 mod dimension_placement;

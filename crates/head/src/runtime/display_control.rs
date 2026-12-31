@@ -49,7 +49,19 @@ fn shows(panel: &PropertyPanelSpec, part: &str) -> bool {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn try_display_control(&mut self, command: &str) -> Result<bool, String> {
+    /// Start Xray, Display Control, Group, or Ungroup.
+    pub(super) fn try_display_panel_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_xray_command(command)?
+            || self.try_display_control(command)?
+            || self.try_group_command(command)?)
+    }
+
+    /// The panel of one of these commands is open.
+    pub(super) fn display_panel_is_open(&self) -> bool {
+        self.xray_panel_is_open() || self.display_control_is_open() || self.group_panel_is_open()
+    }
+
+    fn try_display_control(&mut self, command: &str) -> Result<bool, String> {
         if command != COMMAND {
             return Ok(false);
         }
@@ -61,7 +73,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    pub(super) fn display_control_is_open(&self) -> bool {
+    fn display_control_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
         spec.is_some_and(|spec| spec.command_id == COMMAND)
     }

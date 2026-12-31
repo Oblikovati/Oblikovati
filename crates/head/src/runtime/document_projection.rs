@@ -224,6 +224,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The rows of a part that are not sketches, features or bodies.
     fn read_part_extras(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        if let Err(issue) = self.nest_group_rows(browser) {
+            issues.push(issue);
+        }
         browser.scans = self.scan_rows(issues);
         browser.layers = self.layer_rows();
         self.read_part_assets(browser, issues);
