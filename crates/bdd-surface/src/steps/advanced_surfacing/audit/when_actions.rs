@@ -6,7 +6,7 @@ use super::super::{
         create_keypoint_arc, create_keypoint_line, edit_feature_scalar,
         project_curve_onto_latest_face, save_close_and_reopen_active_part,
     },
-    eval::blackbox::{ensure_cv_curve, ensure_surface_patch},
+    eval::blackbox::ensure_cv_curve,
     ops::fillet::add_live_surface_fillet,
     ops::trim_stages::when_untrim_with_stages_last,
     shared::ensure_part_doc,
@@ -17,6 +17,7 @@ use super::actions::{
 };
 use super::collections::{create_exclusive_roof_from_surface, rename_panel_to_panel_lh};
 use super::curve_checks::arc_points;
+use super::notes::start_not_made;
 use super::reopened_surfaces::edit_last_feature;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
@@ -124,7 +125,7 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     } else if step.value.starts_with("I create a tube flange ")
         || step.value.starts_with("I build ")
     {
-        ensure_surface_patch(world, "AuditSurface1");
+        start_not_made(&step.value);
     }
 }
 
@@ -160,7 +161,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\
     I move the control vertex of the free curve back by 5 mm|\
-    I move the cutting curve along the trimmed curve and rebuild|\
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
@@ -343,7 +343,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I select an isoparametric curve in the interior of the patch|\
     I select one edge as side 1, the facing edge as side 2 and both profile curves|\
     I select one wall as side A, the other wall as side B and the floor as the bridge, and build|\
-    I select that shared edge of the first surface as the contact line and then the second surface|\
     I select the end of the first curve and then the second curve|\
     I select the four curves in loop order and confirm|\
     I select the four fillets and accept|\
@@ -381,7 +380,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I switch the chordal mode from Chordal distance to Tangent length|\
     I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
-    I trim the curve by the cutting curve and keep the part from its start to the crossing|\
     I trim the patch along that curve|\
     I turn Deviation Check on|\
     I turn Double Sided on and accept|\

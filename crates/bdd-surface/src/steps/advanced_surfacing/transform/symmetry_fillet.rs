@@ -8,8 +8,9 @@ use crate::{
             edit_panel::set_open_choice,
             geometry_probe::{Point3, SAME_POINT_CM, distance, edge_samples, feature_body, minus},
             joints::assert_tangent_to_others,
-            shared::{assert_live_ui_text, create_cv_curve},
-            tool_picks::{accept, made, pick_at},
+            ops::fillet::create_perpendicular_fillet_sets,
+            shared::{assert_live_ui_text, click_ui_widget, create_cv_curve},
+            tool_picks::{accept, made, pick_at, pick_edge_near, pick_face_near},
             tool_windows::open_tool,
         },
         expect,
@@ -151,6 +152,22 @@ fn then_tangent_corrected_edge_remains(world: &mut BddWorld, gap_mm: f64) {
 fn given_symmetric_fillet_waits(world: &mut BddWorld) {
     create_cv_curve(world, "FreeCurve", &FREE_CURVE);
     open_tool(world, SYMMETRIC_FILLET);
+}
+
+/// Two squares of 10 cm, on z = 0 and on y = 0. Both have the edge along X.
+#[given("two surfaces that meet at an edge")]
+fn given_surfaces_that_meet(world: &mut BddWorld) {
+    create_perpendicular_fillet_sets(world);
+}
+
+/// The tool can refuse the edge, thus this step does not expect that the panel closes.
+#[when(
+    "I select that shared edge of the first surface as the contact line and then the second surface"
+)]
+fn when_select_shared_edge(world: &mut BddWorld) {
+    pick_edge_near(world, "Set A", [5.0, 0.0, 0.0]);
+    pick_face_near(world, "Set B", [5.0, 0.0, 5.0]);
+    click_ui_widget(world, "OK");
 }
 
 #[given("a symmetric fillet preview with Section Type G2 Curvature")]

@@ -25,6 +25,7 @@ fn given_pivot_surface(world: &mut BddWorld) {
 
 #[when("I centre its pivot")]
 #[when("I centre the pivot with CV Bounding Box")]
+#[given("I have centred the pivot with CV Bounding Box")]
 fn when_center_pivot(world: &mut BddWorld) {
     exec_cmd(world, "Surface.CenterPivot");
 }

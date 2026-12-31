@@ -3,6 +3,7 @@
 //! and non-destructive untrimming back to the natural domain (Milestone M49 P2, #4253).
 
 use super::TrimExtendError;
+use super::straight_runs::without_straight_points;
 use super::uv_notch::subtract_notch_from_outer;
 use super::uv_poly::clip_uv_polygon_to_domain;
 use crate::feature::non_parametric_base::{
@@ -271,7 +272,8 @@ pub(crate) fn orient_uv_polygon(pts: &[[f64; 2]], want_ccw: bool) -> Vec<[f64; 2
     out
 }
 
-pub(crate) fn pcurve_loop_from_polygon(pts: &[[f64; 2]]) -> BrepLoopModel {
+pub(crate) fn pcurve_loop_from_polygon(polygon: &[[f64; 2]]) -> BrepLoopModel {
+    let pts = without_straight_points(polygon);
     let n = pts.len();
     let uses = (0..n)
         .map(|i| linear_pcurve_use(pts[i], pts[(i + 1) % n]))

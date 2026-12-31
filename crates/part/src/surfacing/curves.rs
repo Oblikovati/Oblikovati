@@ -84,9 +84,18 @@ impl NurbsCurve3D {
                 points.len()
             ));
         }
-        let params = centripetal_parameters(points)?;
-        let knots = averaged_knots(&params, degree);
-        let matrix = collocation_matrix(points.len(), degree, &params, &knots);
+        Self::through_at(degree, points, &centripetal_parameters(points)?)
+    }
+
+    /// The curve that is at `points[i]` for the parameter `params[i]`, from 0 to 1. Its ends are
+    /// free, thus more points give a better curve also at the ends.
+    pub(crate) fn through_at(
+        degree: usize,
+        points: &[[f64; 3]],
+        params: &[f64],
+    ) -> Result<Self, String> {
+        let knots = averaged_knots(params, degree);
+        let matrix = collocation_matrix(points.len(), degree, params, &knots);
         let control_points = solve_linear_system_3d(matrix, points.to_vec())?;
         Self::from_explicit(degree, control_points, None, knots)
     }

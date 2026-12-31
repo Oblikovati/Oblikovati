@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit Curve: reverse, rebuild, fair, offset, or project a curve (#4395).
+//! Edit Curve: reverse, rebuild, fair, offset, project, or trim a curve (#4395, #4405).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
 mod panel;
 mod wire_add;
 
-use super::{SurfacingSliceConfig, surfacing_slice_spec};
+use super::{SurfacingSliceConfig, keep_source::KEEP_ORIGINALS, surfacing_slice_spec};
 use crate::{
     feature::surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition},
     features::{
@@ -13,8 +13,10 @@ use crate::{
         spec::prelude::*,
     },
 };
+pub(crate) use panel::is_shown;
 pub(crate) use wire_add::{EDIT_CURVE_ARGS, add_edited_curve};
 
+pub(crate) const COMMAND: &str = "Surface.EditCurve";
 pub(crate) const KIND_EDIT_CURVE: &str = "editCurve";
 
 /// One operation: panel text, API name, and the arguments that it reads.
@@ -24,7 +26,10 @@ struct CurveTool {
     args: &'static [&'static str],
 }
 
-const TOOLS: [CurveTool; 5] = [
+/// Panel text and API name of the part that a trim keeps.
+const KEPT_PARTS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
+
+const TOOLS: [CurveTool; 7] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
@@ -39,12 +44,22 @@ const TOOLS: [CurveTool; 5] = [
     tool(
         "Offset",
         "offset",
-        &["curve", "operation", "plane", "distance"],
+        &["curve", "operation", "plane", "distance", "cutLoops"],
     ),
     tool(
         "Project",
         "project",
         &["curve", "operation", "surface", "plane"],
+    ),
+    tool(
+        "Offset on Surface",
+        "offsetOnSurface",
+        &["curve", "operation", "surface", "distance"],
+    ),
+    tool(
+        "Trim",
+        "trim",
+        &["curve", "operation", "cutter", "keep", KEEP_ORIGINALS],
     ),
 ];
 
@@ -59,14 +74,14 @@ const SCALARS: [ScalarArg; 1] = [ScalarArg {
 }];
 
 pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.EditCurve",
+    command_id: COMMAND,
     label: "Edit Curve",
     tab: "Surface",
     category: "Modify",
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project|Trim]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
@@ -90,7 +105,7 @@ fn edited_curve(def: &PartFeatureDefinition) -> Option<&SurfacingFeatureDefiniti
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let recipe = edited_curve(def).and_then(SurfacingFeatureDefinition::curve_edit_recipe);
     let distance = match recipe {
-        Some(CurveEditRecipe::Offset { distance }) => Some(*distance),
+        Some(CurveEditRecipe::Offset { distance, .. }) => Some(*distance),
         _ => None,
     };
     scalar_list(&SCALARS, [distance])
@@ -104,3 +119,6 @@ fn apply_edit(
 ) -> Result<PartFeatureDefinition, DomainError> {
     edit_with_args(doc, eval, request, &SCALARS)
 }
+
+#[cfg(test)]
+mod tests;
