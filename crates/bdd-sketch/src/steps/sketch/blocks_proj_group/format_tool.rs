@@ -83,6 +83,16 @@ fn close(world: &mut BddWorld) {
     expect::panel_open(world, &[WINDOW], false);
 }
 
+/// Give the selected curves the color of this name.
+///
+/// # Example
+/// `format_tool::assign_color(world, "Red")`
+pub(super) fn assign_color(world: &mut BddWorld, color: &str) {
+    ops::open_folded_tool(world, "Format", WINDOW);
+    choose(world, props::COLOR, color);
+    close(world);
+}
+
 /// The separate line of the fixture gets a red, broken line with the window Geometry Format.
 ///
 /// # Example
