@@ -72,7 +72,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             value: value.clone(),
             at: *at,
             pressed: position,
-            start: Vec3::sub(self.place_beside(*at, position)?, by),
+            start: Vec3::sub(self.place_beside(*at, position).ok()?, by),
             by: [0.0; 3],
         })
     }
@@ -100,17 +100,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !locator.is_note || at != measured {
             return Some([0.0; 3]);
         }
-        Some(Vec3::sub(self.place_beside(*at, pixel)?, *at))
-    }
-
-    /// The place below the pointer that is as far away in the view as `at`.
-    fn place_beside(&self, at: [f64; 3], position: [i32; 2]) -> Option<[f64; 3]> {
-        let (ray, _) = self.view_line_at(position).ok()?;
-        let normal = Vec3::sub(self.current_camera.target, self.current_camera.eye);
-        let slope = Vec3::dot(ray.direction, normal);
-        let part = Vec3::dot(Vec3::sub(at, ray.origin), normal) / slope;
-        let place = Vec3::add(ray.origin, Vec3::scale(ray.direction, part));
-        place.iter().all(|value| value.is_finite()).then_some(place)
+        Some(Vec3::sub(self.place_beside(*at, pixel).ok()?, *at))
     }
 
     pub(in crate::runtime) fn drag_locator_label(&mut self, position: [i32; 2]) {
@@ -120,7 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let place = self.place_beside(drag.at, position);
-        if let (Some(place), Some((_, Some(drag)))) = (place, &mut self.frame.locators.mover) {
+        if let (Ok(place), Some((_, Some(drag)))) = (place, &mut self.frame.locators.mover) {
             drag.by = Vec3::sub(place, drag.start);
         }
     }

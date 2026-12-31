@@ -4,24 +4,36 @@
 use super::achieved::{current_operation, is_measured, joint, largest_distance, reached, source};
 use crate::{
     document::PartDocument,
+    eval::EvaluatedPart,
     feature::{FeatureId, surfacing_feature::SurfacingOperation},
     surfacing::{
         ContinuityOrder,
         align_rebuild::surface_align::SurfaceEdgeContinuityReport,
-        fillets_blends::{SurfaceFilletSpec, measured_radius_stations},
+        fillets_blends::{
+            ContactResult, FilletSide, FilletTrimType, SurfaceFilletSpec, contact_result,
+            measured_radius_stations, measured_sides,
+        },
         primary_surfaces::NurbsSurfacePatch,
     },
 };
-use oblikovati_api::wire::{RadiusStationReport, SurfaceAlignmentReport, SurfaceReport};
+use oblikovati_api::wire::{
+    FilletSideReport, RadiusStationReport, SurfaceAlignmentReport, SurfaceReport,
+};
 
 const MM_PER_CM: f64 = 10.0;
+/// A smaller part of a contact line without a fillet is not a message to the user.
+const SHORT: f64 = 1.0e-3;
 
 /// The report of a feature that measures its result.
 ///
 /// # Example
-/// `let deviation = surface_report(doc, id).and_then(|report| report.max_deviation);`
-pub(crate) fn surface_report(doc: &PartDocument, id: FeatureId) -> Option<SurfaceReport> {
-    let current = current_operation(doc, id, is_reported)?;
+/// `let deviation = surface_report(doc, &evaluated, id).and_then(|report| report.max_deviation);`
+pub(crate) fn surface_report(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<SurfaceReport> {
+    let current = current_operation(doc, Some(evaluated), (id, is_reported))?;
     if let SurfacingOperation::SurfaceFillet { spec } = &current {
         return fillet_report(spec);
     }
@@ -77,12 +89,73 @@ fn contract_continuity(order: ContinuityOrder) -> &'static str {
 
 /// Only a circular section has a radius.
 fn fillet_report(spec: &SurfaceFilletSpec) -> Option<SurfaceReport> {
-    let stations = measured_radius_stations(spec)?;
-    let stations = stations
-        .into_iter()
-        .map(|(position, radius)| RadiusStationReport { position, radius });
+    let sides = measured_sides(spec).ok()?;
+    let stations = measured_radius_stations(spec).map(|stations| {
+        let stations = stations.into_iter();
+        let report = |(position, radius)| RadiusStationReport { position, radius };
+        stations.map(report).collect()
+    });
+    let sides = (1..)
+        .zip(&sides)
+        .map(|(side, found)| side_report(side, found));
     Some(SurfaceReport {
-        radius_stations: Some(stations.collect()),
+        radius_stations: stations,
+        sides: Some(sides.collect()),
         ..SurfaceReport::default()
     })
+}
+
+fn side_report(side: i64, found: &FilletSide) -> FilletSideReport {
+    FilletSideReport {
+        side,
+        requested: contract_continuity(found.requested).into(),
+        achieved: contract_continuity(found.achieved).into(),
+        max_g1_angle_deg: found.max_angle_deg,
+        max_g2_curv_diff: found.max_curvature_diff,
+    }
+}
+
+/// What the user must know of the result of a feature, one line for each fact: the continuity at
+/// the two sides of a fillet, and the part of its contact line that it uses.
+///
+/// # Example
+/// `let lines = result_lines(doc, &evaluated, id); // "Side 1: G2"`
+pub(crate) fn result_lines(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Vec<String> {
+    let is_fillet = |operation: &SurfacingOperation| {
+        matches!(operation, SurfacingOperation::SurfaceFillet { .. })
+    };
+    match current_operation(doc, Some(evaluated), (id, is_fillet)) {
+        Some(SurfacingOperation::SurfaceFillet { spec }) => fillet_lines(&spec),
+        _ => Vec::new(),
+    }
+}
+
+fn fillet_lines(spec: &SurfaceFilletSpec) -> Vec<String> {
+    let sides = measured_sides(spec).into_iter().flatten();
+    let side = |(number, found): (usize, FilletSide)| {
+        let achieved = contract_continuity(found.achieved).to_uppercase();
+        format!("Side {number}: {achieved}")
+    };
+    let mut lines: Vec<_> = (1..).zip(sides).map(side).collect();
+    if let (Some(contact), Ok(Some(used))) = (&spec.contact, contact_result(spec)) {
+        lines.extend(contact_lines(spec, contact.range, &used));
+    }
+    lines
+}
+
+/// A fillet ends where no ball touches both surfaces, and a short one trims nothing.
+fn contact_lines(spec: &SurfaceFilletSpec, range: [f64; 2], used: &ContactResult) -> Vec<String> {
+    let [start, end] = used.part.map(|part| 100.0 * part);
+    let is_short = used.part.iter().zip(range);
+    let is_short = is_short.fold(false, |short, (part, asked)| {
+        short || (part - asked).abs() > SHORT
+    });
+    let stays = spec.trim_type == FilletTrimType::Automatic && !used.is_trimmed;
+    let range = is_short.then(|| format!("Range: {start:.1} % to {end:.1} % of the contact line"));
+    let trim = stays.then(|| "Not trimmed: the fillet does not divide both surfaces".to_owned());
+    range.into_iter().chain(trim).collect()
 }

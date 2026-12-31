@@ -67,6 +67,7 @@ impl PartFixture {
                 let args = json!({ "curve": curve, "second": second, "radius": "1 cm" });
                 ("curveFillet", args)
             }
+            PartFeatureKind::SymmetricFillet => ("symmetricFillet", self.contact_line_args()),
             PartFeatureKind::Detach => {
                 let curve = self.line([0, 0, 0], [6, 0, 0]);
                 ("detach", json!({ "curve": curve }))
@@ -170,6 +171,24 @@ impl PartFixture {
         json!({ "featureId": self.add_feature("keypointCurve", args) })
     }
 
+    /// A curve on the floor z = 0 that is 2 cm from the wall x = 0, and the wall.
+    fn contact_line_args(&mut self) -> Value {
+        let wall = self.square(|y, along| [0.0, y, along]);
+        let floor = self.square(|y, along| [along, y, 0.0]);
+        let key = self.last_body_key();
+        let line = self.line([2, 0, 1], [2, 6, 1]);
+        let args = json!({ "curve": line, "operation": "project", "surface": key });
+        let line = self.add_feature("editCurve", args);
+        assert!(line > floor);
+        json!({ "contactCurves": [{ "featureId": line }], "setB": [{ "featureId": wall }] })
+    }
+
+    fn square(&mut self, place: impl Fn(f64, f64) -> [f64; 3]) -> u64 {
+        let steps = [0.0, 2.0, 4.0, 6.0];
+        let rows = steps.map(|y| steps.map(|along| place(y, along)));
+        self.add_feature("networkSurface", json!({ "uCurves": rows }))
+    }
+
     pub(crate) fn curve_edit_args(kind: PartFeatureKind) -> Option<Value> {
         Some(match kind {
             PartFeatureKind::RailSurface | PartFeatureKind::SquareSurface => {
@@ -180,6 +199,7 @@ impl PartFixture {
             PartFeatureKind::PlanarizeCurve => json!({ "principalPlane": "yz" }),
             PartFeatureKind::ProjectCurve => json!({ "create": "curves" }),
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
+            PartFeatureKind::SymmetricFillet => json!({ "formFactor": "0.8" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),
             PartFeatureKind::SubdivRevolve => json!({ "sweepEnd": "180 deg" }),

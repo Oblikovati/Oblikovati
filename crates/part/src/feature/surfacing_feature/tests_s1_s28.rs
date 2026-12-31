@@ -119,6 +119,7 @@ fn s15_s20_fillet_g0_g3_and_normal_hint_error() {
     ] {
         let op = SurfacingOperation::SurfaceFillet {
             spec: Box::new(SurfaceFilletSpec {
+                contact: None,
                 surface_a: sa.clone(),
                 surface_b: sb.clone(),
                 mode,
@@ -141,6 +142,7 @@ fn s15_s20_fillet_g0_g3_and_normal_hint_error() {
     // S20: non-meeting surfaces mention flipping surface normals while keeping substring.
     let bad = SurfacingOperation::SurfaceFillet {
         spec: Box::new(SurfaceFilletSpec {
+            contact: None,
             surface_a: sa,
             surface_b: sb,
             mode: SurfaceFilletMode::Circular,

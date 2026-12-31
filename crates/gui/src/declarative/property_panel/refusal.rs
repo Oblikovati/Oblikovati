@@ -9,6 +9,8 @@ use std::collections::BTreeSet;
 const REFUSED_INPUT: &str = "panel.refused";
 /// The code of the note that [`GenericPropertyPanel::set_defects`] gives.
 const DEFECT_NOTE: &str = "panel.defect";
+/// The code of the lines that [`GenericPropertyPanel::set_result_lines`] gives.
+const RESULT_LINE: &str = "panel.result";
 
 impl GenericPropertyPanel {
     /// Stop OK and Apply with the reason why the values make no feature; `None` permits them again.
@@ -32,6 +34,32 @@ impl GenericPropertyPanel {
         if let Some(reason) = reason {
             let refusal = Diagnostic::new(Severity::Error, REFUSED_INPUT, reason);
             controls::push_unique_diagnostic(spec, refusal);
+        }
+    }
+
+    /// Show what the user must know of the previewed result, for example the continuity of a fillet
+    /// at its sides. An empty list removes the lines.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Surface.Fillet", "Surface Fillet"));
+    /// panel.set_result_lines(&["Side 1: G2".to_owned()]);
+    /// assert!(panel.active_spec().unwrap().is_valid(), "a result does not stop OK");
+    /// assert_eq!(panel.active_spec().unwrap().diagnostics.len(), 1);
+    /// panel.set_result_lines(&[]);
+    /// assert!(panel.active_spec().unwrap().diagnostics.is_empty());
+    /// ```
+    pub fn set_result_lines(&mut self, lines: &[String]) {
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        spec.diagnostics.retain(|told| told.code != RESULT_LINE);
+        for line in lines {
+            let line = Diagnostic::new(Severity::Info, RESULT_LINE, line);
+            controls::push_unique_diagnostic(spec, line);
         }
     }
 

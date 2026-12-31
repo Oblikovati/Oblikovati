@@ -5,6 +5,7 @@
 //! keeps the items here and draws their outlines.
 
 mod api_selection;
+mod tool_clicks;
 mod wire_bodies;
 
 use super::DesktopRuntime;
@@ -225,7 +226,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let Some(placed) = self.try_place_on_click(pixel) {
+        if let Some(placed) = self.take_click_for_open_tool(pixel) {
             return placed;
         }
         self.close_select_other();
@@ -237,16 +238,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.select_at(pixel, if adds { ClickMode::Toggle } else { mode })?;
         self.report_model_selection();
         Ok(())
-    }
-
-    fn try_place_on_click(&mut self, pixel: [i32; 2]) -> Option<Result<(), String>> {
-        if self.places_component() {
-            return Some(self.place_component_at(pixel));
-        }
-        if self.places_copies() {
-            return Some(self.place_copies_at(pixel));
-        }
-        self.offer_click_to_freeform_panel(pixel).then_some(Ok(()))
     }
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {

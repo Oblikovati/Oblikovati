@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The report has only values that the feature measured on its result (#4405).
+use super::achieved_report::result_lines;
 use crate::features::{
     PartFeatureKind as Kind,
     test_args_fixture::{Fixture, chosen, fixture, selected, typed},
@@ -91,5 +92,34 @@ fn only_a_circular_fillet_reports_a_radius() {
         assert!((radius - 0.8).abs() < 1e-6, "{station}");
     }
     let chamfer = outputs(&mut part, Kind::SurfaceFillet, &values("Chamfer"));
-    assert!(chamfer.is_null(), "{chamfer}");
+    let report = &chamfer["surfaceReport"];
+    assert!(report.get("radiusStations").is_none(), "{chamfer}");
+    for side in report["sides"].as_array().unwrap() {
+        assert_eq!([&side["requested"], &side["achieved"]], ["g0", "g0"]);
+    }
+}
+
+#[test]
+fn a_fillet_reports_the_continuity_of_each_side() {
+    let mut part = fixture();
+    let values = [
+        (
+            "surfaces",
+            selected([&part.add_surface(0.0, 0.0), &part.add_wall()]),
+        ),
+        ("radius", typed("8 mm")),
+        ("sectionMode", chosen("G2Curvature")),
+        ("curvatureSide", chosen("Side 1 Only")),
+        ("flipNormalB", PanelValue::Toggle(true)),
+    ];
+    let made = outputs(&mut part, Kind::SurfaceFillet, &values);
+    let sides = made["surfaceReport"]["sides"].as_array().unwrap();
+    let found: Vec<_> = sides.iter().map(|side| side["achieved"].as_str()).collect();
+    assert_eq!(found, [Some("g2"), Some("g1")], "{made}");
+    let id = part.doc.features().features().last().unwrap().id();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    assert_eq!(
+        result_lines(&part.doc, &evaluated, id),
+        ["Side 1: G2", "Side 2: G1"]
+    );
 }

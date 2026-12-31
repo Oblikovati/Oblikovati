@@ -90,6 +90,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
             "SurfaceFillet1",
             SurfacingOperation::SurfaceFillet {
                 spec: Box::new(SurfaceFilletSpec {
+                    contact: None,
                     surface_a: sa,
                     surface_b: sb,
                     mode: SurfaceFilletMode::Circular,

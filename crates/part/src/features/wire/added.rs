@@ -60,7 +60,7 @@ pub(super) fn measured_outputs(
     if !evaluated.feature_health_summary(id).is_empty() || doc.feature_suppressed(id).ok()? {
         return None;
     }
-    let report = surface_report(doc, id)?;
+    let report = surface_report(doc, evaluated, id)?;
     Some(Box::new(FeatureOutputs {
         surface_report: Some(Box::new(report)),
         ..build_feature_outputs(id, evaluated)

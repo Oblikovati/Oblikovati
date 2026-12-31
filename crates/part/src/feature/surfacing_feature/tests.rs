@@ -207,6 +207,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
     let ops = vec![
         SurfacingOperation::SurfaceFillet {
             spec: Box::new(SurfaceFilletSpec {
+                contact: None,
                 surface_a: sa,
                 surface_b: sb,
                 mode: SurfaceFilletMode::Circular,

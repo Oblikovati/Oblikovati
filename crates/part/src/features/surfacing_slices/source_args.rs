@@ -101,6 +101,18 @@ impl<'a> SourceArgs<'a> {
         })
     }
 
+    /// As [`Self::choice`], but the first value of the table when the request has no `key`.
+    pub(super) fn choice_or_first(
+        self,
+        key: &str,
+        names: &[(&str, &'static str)],
+    ) -> Result<&'static str, DomainError> {
+        match self.text(key) {
+            None => Ok(names[0].1),
+            Some(_) => self.choice(key, names),
+        }
+    }
+
     /// Refuse an argument that the selected operation does not read.
     pub(super) fn only(self, used: &[&str]) -> Result<(), DomainError> {
         let given = self.args.as_object().into_iter().flatten();

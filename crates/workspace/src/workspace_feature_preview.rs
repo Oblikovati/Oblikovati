@@ -65,7 +65,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(mut snapshot) = self.active_display_snapshot()? else {
             return Ok(None);
         };
-        let mut faces = self.previewed_faces(&request)?;
+        let (mut faces, result_lines) = self.previewed_faces(&request)?;
         let color = change_color(&request.values);
         tint_changes(&snapshot.faces, &mut faces, color);
         if let ToolLaunchMode::Edit { target_id } = request.mode {
@@ -74,7 +74,7 @@ impl<F: DocumentFiles> Workspace<F> {
         if !faces.iter().any(|face| face.color.is_some()) {
             self.append_removed_faces(&request, &snapshot.faces, &mut faces)?;
         }
-        snapshot.faces = faces;
+        (snapshot.faces, snapshot.result_lines) = (faces, result_lines);
         Ok(Some(snapshot))
     }
 
@@ -99,6 +99,24 @@ impl<F: DocumentFiles> Workspace<F> {
         let eval = self.state.dependencies.part_service_mut(request.document);
         let way = (&request.command as &str, request.mode);
         refused_values(&mut copy, eval, way, &request.values, source)
+    }
+
+    /// Why the open panel can never use one of `items` in `field`. The pick then changes nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(workspace.pick_refusal("edges", &[]).is_none(), "no panel is open");
+    /// ```
+    pub fn pick_refusal(&mut self, field: &str, items: &[String]) -> Option<String> {
+        let slice = PartFeatureSlice::new(self.panel_feature_kind()?);
+        let document = self.active_document_id()?;
+        let part = self.state.require_part(document).ok()?;
+        let mut copy = part.document().clone();
+        let eval = self.state.dependencies.part_service_mut(document);
+        let mut items = items.iter();
+        items.find_map(|item| slice.pick_refusal(&mut copy, eval, field, item))
     }
 
     /// The edges and the faces that stopped the last call of [`Self::feature_preview`]. The list is
@@ -205,13 +223,20 @@ impl<F: DocumentFiles> Workspace<F> {
     fn previewed_faces(
         &mut self,
         request: &PreviewRequest,
-    ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
+    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<String>), WorkspaceError> {
         let (copy, evaluated) = self.previewed_part(request)?;
         let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
         if request.command == "Pattern.Mirror" {
             append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
         }
-        Ok(faces)
+        let edited = match request.mode {
+            ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
+            ToolLaunchMode::Create => None,
+        };
+        Ok((
+            faces,
+            PartFeatureSlice::result_lines(&copy, &evaluated, edited),
+        ))
     }
 
     /// A copy of the part that has the feature of the panel, and its result.
