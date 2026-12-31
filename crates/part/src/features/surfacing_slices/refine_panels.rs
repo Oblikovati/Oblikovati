@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the surface fillet, align, rebuild, and fair tools as API arguments (#4308).
+use super::achieved;
 use super::panel_parts::{
     choice, continuity, number, operation, quantity, shown_choice, shown_continuity,
     shown_surfaces, surfaces, toggle,
@@ -98,6 +99,7 @@ pub(super) const REBUILD_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         toggle("nonRational", "Non-Rational", false),
         // Zero means that the spans stay as they are. A longer label leaves no space for the value.
         quantity("maxDeviation", "Max Deviation", Dimension::Length, "0 cm"),
+        achieved::ROW,
     ],
 }];
 
@@ -123,6 +125,7 @@ pub(super) const FAIR_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             Dimension::Unitless,
             "1.0",
         ),
+        achieved::ROW,
     ],
 }];
 
@@ -172,6 +175,7 @@ pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 }
 
 pub(super) fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&[achieved::FIELD]);
     let mut args = json!({
         "targetFaceKey": one_surface(input)?,
         "degreeU": input.count("degreeU")?,
@@ -187,6 +191,7 @@ pub(super) fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest
 }
 
 pub(super) fn fair_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    input.not_applicable(&[achieved::FIELD]);
     let args = json!({
         "targetFaceKey": one_surface(input)?,
         "smoothingFactor": input.expression("smoothingFactor")?,

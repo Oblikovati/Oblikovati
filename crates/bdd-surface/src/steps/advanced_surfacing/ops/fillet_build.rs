@@ -3,21 +3,37 @@
 
 use super::fillet::create_perpendicular_fillet_sets;
 use crate::{
-    steps::advanced_surfacing::{
-        geometry_probe::{dot, live_faces},
-        shared::{
-            assert_live_ui_text, assert_widget_present, click_ui_widget, create_nurbs_primitive,
-            exec_cmd, list_model_features, send_key,
+    steps::{
+        advanced_surfacing::{
+            assertions::assert_feature_healthy,
+            geometry_probe::live_faces,
+            shared::{
+                add_named_feature, assert_live_ui_text, assert_widget_present, click_ui_widget,
+                send_key,
+            },
+            tool_picks::{
+                accept, assert_nothing_made, begin, made, pick_from_corner, pick_from_low_corner,
+            },
         },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SelectArgs;
+use serde_json::json;
+
+const SETS: &str = "Support Surfaces";
+
+/// A cube of 10 cm with six flat faces. The `"cube"` of the other steps is a rounded cage body.
+fn add_nurbs_cube(world: &mut BddWorld, name: &str) {
+    let args = json!({ "shape": "cube", "width": "10 cm", "depth": "10 cm", "height": "10 cm" });
+    add_named_feature(world, "surfacePrimitive", args, name);
+}
 
 #[given("a disposable NURBS cube of six single-span bicubic faces is displayed in wireframe")]
 fn given_disposable_nurbs_cube(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "FilletCube1");
+    add_nurbs_cube(world, "FilletCube1");
 }
 
 #[when("I pick a face where several faces overlap on screen")]
@@ -99,59 +115,51 @@ fn then_build_control_available(world: &mut BddWorld) {
     assert_widget_present(world, "Build");
 }
 
-/// Start Surface Fillet and pick `keys` as its two sets.
-fn pick_fillet_sets(world: &mut BddWorld, keys: Vec<String>) {
-    exec_cmd(world, "Surface.Fillet");
-    world
-        .client()
-        .expect("wire client")
-        .model()
-        .select(&SelectArgs {
-            refs: Some(keys),
-            mode: "replace".into(),
-        })
-        .expect("model.select(fillet sets)");
+/// The panel has the two sets. Without this check, "no fillet" is also true for an empty panel.
+fn assert_two_sets(world: &BddWorld) {
+    expect::field_value(world, SETS, "2/2");
 }
 
 #[given("two parallel opposite faces of the cube are the two fillet sets")]
 fn given_parallel_opposite_faces(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", "ParallelCube1");
-    let mut faces = live_faces(world);
-    let first = faces.remove(0);
-    let opposite = faces.iter().find(|f| dot(f.normal, first.normal) < -0.999);
-    let opposite = opposite
-        .unwrap_or_else(|| panic!("expected a face opposite to {first:?}, got {faces:?}"))
-        .key
-        .clone();
-    pick_fillet_sets(world, vec![first.key, opposite]);
-}
-
-/// No feature of the model is a surface fillet.
-fn assert_no_surface_fillet(world: &BddWorld) {
-    let features = list_model_features(world);
-    let fillet = |f: &&oblikovati_api::wire::FeatureInfo| f.kind.to_lowercase().contains("fillet");
-    let found = features.iter().find(fillet);
-    assert!(found.is_none(), "expected no surface fillet, got {found:?}");
+    add_nurbs_cube(world, "ParallelCube1");
+    let faces = live_faces(world);
+    let facing = |z: f64| {
+        let found = faces.iter().find(|face| face.normal[2] * z > 0.999);
+        found
+            .unwrap_or_else(|| panic!("expected a face with normal Z {z}, got {faces:?}"))
+            .point
+    };
+    let (top, bottom) = (facing(1.0), facing(-1.0));
+    begin(world, "Surface.Fillet");
+    pick_from_corner(world, SETS, top);
+    pick_from_low_corner(world, SETS, bottom);
+    assert_two_sets(world);
 }
 
 #[then("no fillet surface is created")]
 fn then_no_fillet_surface_created(world: &mut BddWorld) {
-    assert_no_surface_fillet(world);
+    // The kind of a fillet is "surfacing", thus the check compares the features before the tool.
+    assert_nothing_made(world);
 }
 
 #[given("two fillet sets with one normal arrow pointing away from the fillet side")]
 fn given_opposed_normal_arrows(world: &mut BddWorld) {
     // The fillet of these sets needs the flipped normal of set B, thus set B starts opposed.
-    let (first, second) = create_perpendicular_fillet_sets(world);
-    pick_fillet_sets(world, vec![first, second]);
+    create_perpendicular_fillet_sets(world);
+    begin(world, "Surface.Fillet");
+    pick_from_corner(world, SETS, [7.0, 7.0, 0.0]);
+    pick_from_corner(world, SETS, [7.0, 0.0, 7.0]);
+    assert_two_sets(world);
 }
 
 #[then("no fillet is created until I flip that arrow")]
 fn then_no_fillet_until_flip(world: &mut BddWorld) {
-    assert_no_surface_fillet(world);
+    // The kind of a fillet is "surfacing", thus the check compares the features before the tool.
+    assert_nothing_made(world);
     click_ui_widget(world, "Flip Side B");
-    click_ui_widget(world, "Build");
-    let features = list_model_features(world);
-    let built = features.iter().any(|f| f.kind.contains("illet"));
-    assert!(built, "expected a fillet after the flip, got {features:?}");
+    // A property panel accepts its values with OK, as in the step "I click Build".
+    accept(world);
+    let fillet = made(world);
+    assert_feature_healthy(world, &fillet);
 }
