@@ -38,8 +38,7 @@ pub(super) use ink::{
 };
 pub(super) use seed::{
     DRAWN_TOP, dimension_top_side, draw_rectangle, seed_circle, seed_crossed_rectangle,
-    seed_dimensioned_arc, seed_dimensioned_arc_at, seed_level_ellipse, seed_rectangle,
-    seed_separate_line,
+    seed_dimensioned_arc, seed_dimensioned_arc_at, seed_level_ellipse, seed_separate_line,
 };
 pub(super) use shapes::Side;
 pub(super) use tint::{has_selection_tint, note_background};

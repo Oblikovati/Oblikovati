@@ -12,24 +12,7 @@ use super::{
     Side, Target, click, look_at_area, look_at_sketch, rounded, screen_sketch, shapes::part_of,
 };
 use crate::{mm_point, steps::expect, world::BddWorld};
-use oblikovati_api::wire::{
-    AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs, SketchRectangleArgs,
-};
-
-/// A rectangle of 40 mm by 30 mm from the origin, with its two size dimensions.
-///
-/// # Example
-/// `pick::seed_rectangle(world)`
-pub(in crate::steps::sketch) fn seed_rectangle(world: &mut BddWorld) {
-    let sketch_index = ensure_active_sketch(world);
-    let size = SketchRectangleArgs {
-        sketch_index,
-        width: "40 mm".into(),
-        height: "30 mm".into(),
-    };
-    let client = world.client().expect("wire client");
-    client.sketch().rectangle(&size).expect("sketch.rectangle");
-}
+use oblikovati_api::wire::{AddConstraintArgs, AddDimensionArgs, AddSketchEntityArgs};
 
 /// Two corners in centimeters. No edge is on an axis, and the first side is the top one in the Front
 /// view.
