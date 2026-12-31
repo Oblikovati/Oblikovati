@@ -23,8 +23,8 @@ fn command(id: &str, state: &GuiCommandState) -> bool {
         return state.active_sketch.is_some() && !state.transaction_open;
     }
     if id == "View.SliceGraphics" {
-        let in_sketch = state.active_sketch.is_some() || state.active_spatial_sketch.is_some();
-        return in_sketch && !state.transaction_open;
+        // The cut is at the plane of the sketch, and a 3D sketch has none.
+        return state.active_sketch.is_some() && !state.transaction_open;
     }
     if id == "Freeform.AddDistance" && !state.freeform_display.smooth {
         return false;

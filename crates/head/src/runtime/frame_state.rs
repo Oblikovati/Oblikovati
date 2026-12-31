@@ -128,6 +128,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sketch_input: sketch_tool_input::SketchToolInput,
     pub(super) transform: super::sketch_transform_session::TransformSession,
     pub(super) blocks: super::sketch_blocks::SketchBlockSession,
+    pub(super) images: super::sketch_images::SketchImageSession,
     pub(super) sketch_preview: sketch_preview::SketchPreviewState,
     pub(super) feature_preview: super::feature_preview::FeaturePreviewState,
     /// Part feature panel deferred while the user creates an initial 2D sketch on a chosen plane (#4432).
@@ -257,6 +258,7 @@ impl RuntimeFrameState {
     /// End the tools that work in the view without a panel, because a new command starts.
     pub(super) fn end_canvas_tools(&mut self) {
         self.sheet_tool.end();
+        self.images = Default::default();
         self.spatial_relation = None;
         self.spatial_edit = None;
         self.spatial_marks.end_choice();

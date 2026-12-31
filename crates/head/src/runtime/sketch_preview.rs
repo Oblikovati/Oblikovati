@@ -42,6 +42,8 @@ struct PreviewKey {
     problem: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// A new image waits for its place.
+    places_image: bool,
     /// The tension in the open Spline Tension window.
     tension: Option<u8>,
 }
@@ -143,12 +145,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch()?;
         let tool = self.workspace.repl().active_tool();
-        let document = self.workspace.active_document();
         Some(PreviewKey {
             cursor: self.previewed_cursor(),
             typed: self.typed_preview_place(),
             camera: self.current_camera,
-            document: document.map(|document| (document.id(), document.generation())),
+            document: self.previewed_document(),
             tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
             selected: self.workspace.selected_sketch_entities(),
             blocks: self.workspace.selected_sketch_blocks(),
@@ -157,8 +158,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             pointed: self.entities_of_hovered_mark(),
             problem: self.entities_of_problem(),
             regions: self.frame.sketch_input.regions.count(),
+            places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
+    }
+
+    /// The document and its generation, which changes with each edit.
+    fn previewed_document(&self) -> Option<(DocumentId, u64)> {
+        let document = self.workspace.active_document()?;
+        Some((document.id(), document.generation()))
     }
 
     /// The typed position of the active tool. Move has its own preview.
@@ -190,6 +198,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(tight);
         }
         let place = self.previewed_place(key);
+        if key.places_image {
+            return self.image_outline(place.map(|(at, _)| at), plane);
+        }
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
         let pointed = [key.pointed.as_slice(), &key.problem].concat();

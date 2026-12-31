@@ -129,6 +129,7 @@ mod sketch_chamfer;
 mod sketch_dimension_menu;
 mod sketch_equation;
 mod sketch_grid;
+mod sketch_images;
 mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
@@ -155,6 +156,7 @@ pub(crate) mod test_updater_fakes;
 #[cfg(test)]
 mod tests;
 mod theme_files;
+mod transform_menu;
 mod update_events;
 pub mod updater_bridge;
 mod updater_wire;

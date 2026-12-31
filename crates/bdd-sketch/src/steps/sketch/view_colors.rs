@@ -28,8 +28,6 @@ pub(super) const YELLOW: Color = [255, 255, 0];
 /// The color of a usual curve in the dark theme.
 pub(super) const PURPLE: Color = [155, 140, 255];
 pub(super) const CYAN: Color = [0, 255, 255];
-pub(super) const GREEN: Color = [0, 255, 0];
-pub(super) const BLUE: Color = [0, 0, 255];
 pub(super) const WHITE: Color = [255, 255, 255];
 /// The custom color of the scenarios for geometry properties.
 pub(super) const CUSTOM: Color = [12, 234, 56];

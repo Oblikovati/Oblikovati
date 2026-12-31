@@ -68,10 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(self.try_view_command(command_id)
             || self.try_display_mode_command(command_id)
             || self.try_visibility_command(command_id)?
-            || self.try_toggle_sketch_marks(command_id)?
-            || self.try_toggle_dimension_edit(command_id)?
-            || self.try_sketch_projection_command(command_id)?
-            || self.try_sketch_spline_command(command_id)?
+            || self.try_sketch_builtin(command_id)?
             || self.try_line_menu_command(command_id)
             || self.try_open_priority_menu(command_id)?
             || self.try_return_command(command_id)?
@@ -83,6 +80,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_select_tangencies(command_id)?
             || self.try_freeform_command(command_id)
             || self.try_analysis_command(command_id))
+    }
+
+    fn try_sketch_builtin(&mut self, command_id: &str) -> Result<bool, String> {
+        Ok(self.try_toggle_sketch_marks(command_id)?
+            || self.try_toggle_dimension_edit(command_id)?
+            || self.try_sketch_projection_command(command_id)?
+            || self.try_sketch_spline_command(command_id)?
+            || self.try_sketch_image_command(command_id)?)
     }
 
     fn try_assembly_builtin(&mut self, command_id: &str) -> Result<bool, String> {

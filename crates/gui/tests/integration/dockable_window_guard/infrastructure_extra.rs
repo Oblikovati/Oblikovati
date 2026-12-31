@@ -29,6 +29,16 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/addin_panels/front_modal.rs", "modal:old"),
     // The list of items below the pointer closes after one choice.
     ("declarative/select_other.rs", "WINDOW"),
+    // The file window of a sketch image waits for one answer. The properties stay in front until
+    // the user accepts them, because each of their controls changes the image (#4430).
+    (
+        "declarative/operation_dialogs/sketch_image/chooser.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_image/properties.rs",
+        "modal:WINDOW",
+    ),
     // The question about unapplied changes and the picture chooser wait for one answer (#4429).
     (
         "declarative/operation_dialogs/appearance/picture_chooser.rs",

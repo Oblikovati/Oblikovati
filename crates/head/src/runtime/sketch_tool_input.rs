@@ -151,6 +151,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn dispatch_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
+        if self.place_sketch_image(position) {
+            return true;
+        }
         let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
         if !waits {
             return self.select_in_sketch(position, extend);

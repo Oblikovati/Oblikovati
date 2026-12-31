@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part b) (#4306).
 
-use super::{ops, rotate_tool, scale_tool, stretch_tool};
-use crate::steps::sketch::relation_checks;
+use super::{ops, question_list, rotate_tool, scale_tool, stretch_tool};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -49,14 +48,18 @@ fn replace_factor_2_and_apply(world: &mut BddWorld) {
 
 #[given("Scale uses Prompt constraint policies with the dimension-governed line selected")]
 fn scale_prompt_oblique_selected(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Scale");
+    scale_tool::open(world, false, true);
+    rotate_tool::set_policies(world, "Prompt");
+    rotate_tool::pick_lines(world, &[0]);
 }
 
 #[when(
     "the user choose its left endpoint as base and open the dimensional-question message dropdown"
 )]
 fn choose_left_base_open_dim_dropdown(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    scale_tool::pick_left_end(world, 0);
+    stretch_tool::asks_to_relax(world, true);
+    question_list::open(world);
 }
 
 #[then(
@@ -64,20 +67,23 @@ fn choose_left_base_open_dim_dropdown(world: &mut BddWorld) {
 )]
 #[then("the same four alternatives are visible")]
 fn four_alternatives_visible(world: &mut BddWorld) {
-    relation_checks::offers_four_choices(world);
+    question_list::offers_all(world);
 }
 
 #[when("the user keep Always show this message and answer No to dimensional relaxation")]
 fn keep_always_answer_no_dim(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    question_list::keep_always(world);
+    stretch_tool::answer_relax(world, "No");
 }
 
 #[when("the user open the geometric-question message dropdown")]
 fn open_geom_dropdown(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    rotate_tool::asks_to_remove_relations(world, true);
+    question_list::open(world);
 }
 
 #[when("the user keep Always show this message and answer Yes to geometric constraint removal")]
 fn keep_always_answer_yes_geom(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    question_list::keep_always(world);
+    rotate_tool::answer(world, "Yes");
 }

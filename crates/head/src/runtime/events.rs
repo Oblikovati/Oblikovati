@@ -296,7 +296,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.edit_shell_panel_field(field_id, value);
             return;
         }
-        if self.press_sketch_tool_button(field_id, &value)
+        if self.choose_question_frequency(field_id, &value)
+            || self.press_sketch_tool_button(field_id, &value)
             || self.browse_for_model(field_id)
             || self.press_table_button(field_id)
             || self.edit_label_text(field_id)

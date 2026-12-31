@@ -32,6 +32,7 @@ pub mod section_view;
 pub mod sheet_notice;
 pub mod simplify_window;
 pub mod sketch_doctor;
+pub mod sketch_image;
 pub mod sketch_move;
 pub(super) mod spline_tension;
 pub mod style_editor;
@@ -65,6 +66,7 @@ pub(crate) struct OperationDialogs {
     doctor: sketch_doctor::SketchDoctorUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
+    sketch_image: sketch_image::SketchImageUi,
     sketch_move: sketch_move::SketchMoveUi,
     viewport_menu: viewport_menu::ViewportMenuUi,
     inference_scope: inference_scope::InferenceScopeUi,
@@ -187,7 +189,7 @@ impl OperationDialogs {
         self.section_view.draw(ui, state, actions);
         self.constraint.draw(ui, state, actions);
         self.visibility.draw(ui, state, actions);
-        self.draw_spline_dialogs(ui, state, actions);
+        self.draw_curve_and_image_dialogs(ui, state, actions);
         self.drawing_prompt.draw(ui, state, actions);
         self.format_text.draw(ui, state, actions);
         self.apply_precise_toggle(self.sketch_move.draw(ui, state, actions));
@@ -196,7 +198,7 @@ impl OperationDialogs {
         self.precise_input.draw(ui, request, look.icons, actions);
     }
 
-    fn draw_spline_dialogs(
+    fn draw_curve_and_image_dialogs(
         &mut self,
         ui: &imgui::Ui,
         state: &GuiCommandState,
@@ -206,6 +208,7 @@ impl OperationDialogs {
         self.tension.draw(ui, state, actions);
         self.close_loop.draw(ui, state, actions);
         self.doctor.draw(ui, state, actions);
+        self.sketch_image.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {

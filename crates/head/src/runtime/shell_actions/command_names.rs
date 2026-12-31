@@ -211,7 +211,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Repair.IntersectFaces",
     "Sketch.ImportPoints",
     "Sketch.InsertAcad",
-    "Sketch.InsertImage",
     "Sketch3D.ImportPoints",
     "Sketch3D.Mirror",
     "Sketch3D.Move",

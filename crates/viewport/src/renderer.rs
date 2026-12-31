@@ -20,6 +20,7 @@ mod navigation;
 mod sketch_display;
 mod sketch_grid;
 mod sketch_hover;
+mod sketch_image;
 mod sketch_marker;
 mod sketch_palette;
 mod sketch_preview;

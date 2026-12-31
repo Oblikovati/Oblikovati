@@ -61,16 +61,14 @@ pub(super) fn sketch_constraint_status(
     let doc = active_part(ws)?;
     let sid = resolve_sketch_id(doc, args.sketch_index).map_err(|e| Error(e.to_string()))?;
     let placed = doc.sketches().get(sid).map_err(|e| Error(e.to_string()))?;
-    let result = if placed
-        .geometry_projections()
-        .iter()
-        .any(|p| p.ground_constraint.is_none())
-    {
+    let mut projections = placed.geometry_projections().iter();
+    let mut result = if projections.any(|p| p.ground_constraint.is_none()) {
         analyze_with_unconstrained_projections(doc, placed)?
     } else {
         doc.analyze_sketch_constraints(sid, super::sketch::SKETCH_SOLVE_TOL_CM)
             .map_err(|e| Error(e.to_string()))?
     };
+    result.dof += placed.image_freedom() as i64;
     encode_wire_reply(&result)
 }
 

@@ -14,6 +14,8 @@ mod browser_types;
 pub use browser_types::*;
 #[path = "browser_block_rows.rs"]
 mod block_rows;
+#[path = "browser_image_rows.rs"]
+mod image_rows;
 #[path = "browser_sketch_row.rs"]
 pub(crate) mod sketch_rows;
 use crate::application::workspace_layout::{

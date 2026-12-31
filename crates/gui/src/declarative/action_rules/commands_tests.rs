@@ -37,7 +37,7 @@ fn project_cut_edges_requires_an_open_sketch() {
 }
 
 #[test]
-fn slice_graphics_requires_active_2d_or_3d_sketch() {
+fn slice_graphics_requires_a_sketch_with_a_plane() {
     let mut state = GuiCommandState {
         document: Some(1),
         ..Default::default()
@@ -48,5 +48,5 @@ fn slice_graphics_requires_active_2d_or_3d_sketch() {
     assert!(slice.enabled(&state));
     state.active_sketch = None;
     state.active_spatial_sketch = Some(oblikovati_foundation::DocumentSketchId(1));
-    assert!(slice.enabled(&state));
+    assert!(!slice.enabled(&state));
 }

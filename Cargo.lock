@@ -3433,6 +3433,8 @@ dependencies = [
 name = "oblikovati-workspace"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "image",
  "oblikovati-api",
  "oblikovati-assembly",
  "oblikovati-assets",

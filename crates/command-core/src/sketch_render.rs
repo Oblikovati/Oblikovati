@@ -5,6 +5,7 @@
 //! plain types are the contract between them (#4308).
 use oblikovati_api::types::Rgba;
 use std::fmt::Debug;
+use std::sync::Arc;
 
 /// Dash pattern of a sampled sketch stroke.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -146,6 +147,18 @@ pub enum SketchRenderPrimitive {
         width: f64,
         transient: bool,
     },
+    /// An image on the plane of a sketch, below the curves.
+    Image2D {
+        plane: SketchRenderPlane,
+        /// The lower left, lower right, upper right, and upper left corner.
+        corners: [[f64; 2]; 4],
+        /// The width and the height in pixels.
+        extent: [u32; 2],
+        /// Red, green, blue, and alpha of each pixel in sRGB, from the upper left one, row by row.
+        /// A turn, a mask, and the transparency are already in them. They are shared, thus a new
+        /// frame copies no pixels, and a renderer knows the ones that it has.
+        rgba: Arc<[u8]>,
+    },
 }
 
 impl SketchRenderPrimitive {
@@ -159,6 +172,9 @@ impl SketchRenderPrimitive {
             Self::Paths2D { plane, paths, .. } => {
                 let points = paths.iter().flatten();
                 points.map(|point| plane.to_model(*point)).collect()
+            }
+            Self::Image2D { plane, corners, .. } => {
+                corners.iter().map(|at| plane.to_model(*at)).collect()
             }
             Self::Paths3D { paths, .. } => paths.iter().flatten().copied().collect(),
         }

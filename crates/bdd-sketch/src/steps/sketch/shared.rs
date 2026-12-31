@@ -65,16 +65,32 @@ pub(super) fn finish_and_save(world: &mut BddWorld) {
 /// # Example
 /// `close_and_reopen(world, "Sketch1")`
 pub(super) fn close_and_reopen(world: &mut BddWorld, sketch: &str) {
-    let path = world.shell.active_document_path.clone();
-    let path = path.expect("the file of the open document");
+    close_document(world);
+    open_closed_document(world);
+    let index = sketch_index_named(world, sketch);
+    edit_and_sync(world, index);
+}
+
+/// Close the saved document.
+///
+/// # Example
+/// `close_document(world)`
+pub(super) fn close_document(world: &mut BddWorld) {
     let id = world.shell.active_document_id.expect("an open document");
     let client = world.client().expect("wire client");
     let args = CloseDocumentArgs { id, force: false };
     client.documents().close(&args).expect("documents.close");
+}
+
+/// Open the file of the document that `close_document` closed.
+///
+/// # Example
+/// `open_closed_document(world)`
+pub(super) fn open_closed_document(world: &mut BddWorld) {
+    let path = world.shell.active_document_path.clone();
+    let path = path.expect("the file of the closed document");
     open_document_wire(world, &path);
     world.sketch.active_sketch_index = None;
-    let index = sketch_index_named(world, sketch);
-    edit_and_sync(world, index);
 }
 
 /// Put a copy of a file that is not a document, such as a line type file, in the folder of the

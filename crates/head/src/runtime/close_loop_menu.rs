@@ -5,7 +5,7 @@ use super::{
     DesktopRuntime, marking_menu::OpenMenu, shell_actions::close_loop::CLOSE_LOOP,
     sketch_menu::cancel_sectors,
 };
-use oblikovati_gui::{GuiMarkingSector, GuiShellAction};
+use oblikovati_gui::{GuiShellAction, GuiViewportMenu};
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -23,9 +23,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// OK accepts the selected curves, as the Enter key. Cancel changes nothing.
-    pub(super) fn close_loop_sectors(&self) -> Vec<GuiMarkingSector> {
+    pub(super) fn close_loop_menu(&self) -> GuiViewportMenu {
         let mut sectors = cancel_sectors("Cancel (ESC)");
         sectors[0].row.action = GuiShellAction::AnswerCloseLoop(true);
-        sectors
+        self.menu_of(sectors, Vec::new())
     }
 }

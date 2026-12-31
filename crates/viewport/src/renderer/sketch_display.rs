@@ -2,11 +2,15 @@
 //! Pure committed sketch overlay state consuming host-sampled `ViewportSketchOverlaySource` (#4308).
 
 use super::sketch_hover::SketchHoverOverlay;
+use super::sketch_image::{self, SketchImageTextures};
 use super::sketch_structure::{self, SketchStructure};
 use crate::ViewportSketchOverlaySource;
-use martensite_tkservice::graphic3d::Graphic3dStructureSource;
+use martensite_tkservice::graphic3d::{Graphic3dStructureSource, Graphic3dZLayerId};
 use martensite_tkv3d::v3d::V3dViewer;
-use oblikovati_command_core::{SketchOverlayPalette, SketchRenderBatch, SketchRenderDecline};
+use oblikovati_command_core::{
+    SketchOverlayPalette, SketchRenderBatch, SketchRenderDecline, SketchRenderItem,
+    SketchRenderPrimitive,
+};
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -17,8 +21,15 @@ pub(super) struct SketchDisplayOverlay {
     pub(super) palette: SketchOverlayPalette,
     pub(super) declines: Vec<SketchRenderDecline>,
     structures: Vec<SketchStructure>,
+    textures: SketchImageTextures,
     text_structures: BTreeMap<(u64, u64), usize>,
     pub(super) replaced_text: Option<(u64, u64)>,
+}
+
+/// Where the images of a new overlay go, and the textures that are on the device now.
+pub(super) struct PictureStage<'a> {
+    layer: Graphic3dZLayerId,
+    before: &'a SketchImageTextures,
 }
 
 impl SketchDisplayOverlay {
@@ -54,32 +65,54 @@ impl SketchDisplayOverlay {
         deflection: f64,
         palette: &SketchOverlayPalette,
         replaced_text: Option<(u64, u64)>,
+        pictures: &PictureStage<'_>,
     ) -> Self {
         let mut result = Self {
             last_revision: revision,
             last_deflection: deflection,
             palette: palette.clone(),
             declines: overlay.declines,
-            structures: Vec::with_capacity(overlay.items.len()),
             replaced_text,
             ..Self::default()
         };
-        result.push_items(viewer, overlay.items);
+        result.push_items(viewer, overlay.items, pictures);
         result
     }
 
     fn push_items(
         &mut self,
         viewer: &V3dViewer,
-        items: Vec<oblikovati_command_core::SketchRenderItem>,
+        items: Vec<SketchRenderItem>,
+        pictures: &PictureStage<'_>,
     ) {
         for item in items {
-            self.push_item(viewer, item);
+            let built = self.build_item(viewer, &item.primitive, pictures);
+            self.push_item(item, built);
         }
     }
 
-    fn push_item(&mut self, viewer: &V3dViewer, item: oblikovati_command_core::SketchRenderItem) {
-        match sketch_structure::build_primitive(viewer, &item.primitive) {
+    fn build_item(
+        &mut self,
+        viewer: &V3dViewer,
+        primitive: &SketchRenderPrimitive,
+        pictures: &PictureStage<'_>,
+    ) -> Result<SketchStructure, String> {
+        let SketchRenderPrimitive::Image2D {
+            plane,
+            corners,
+            extent,
+            rgba,
+        } = primitive
+        else {
+            return sketch_structure::build_primitive(viewer, primitive);
+        };
+        let pixels = (*extent, rgba);
+        let texture = self.textures.keep_or_make(pixels, pictures.before)?;
+        sketch_image::build(viewer, pictures.layer, (plane, *corners), &texture)
+    }
+
+    fn push_item(&mut self, item: SketchRenderItem, built: Result<SketchStructure, String>) {
+        match built {
             Ok(structure) => {
                 if let Some(key) = item.entity_key.filter(|_| item.is_text) {
                     self.text_structures.insert(key, self.structures.len());
@@ -128,6 +161,7 @@ impl SketchDisplayOverlay {
 
     pub(super) fn clear(&mut self) {
         self.structures.clear();
+        self.textures = SketchImageTextures::default();
         self.text_structures.clear();
         self.declines.clear();
         self.source = None;
@@ -202,8 +236,16 @@ impl super::RenderView {
             deflection,
             &self.sketch_palette,
             self.sketches.replaced_text,
+            &self.picture_stage()?,
         );
         Ok((display, hover))
+    }
+
+    pub(super) fn picture_stage(&self) -> Result<PictureStage<'_>, String> {
+        Ok(PictureStage {
+            layer: self.picture_layer()?,
+            before: &self.sketches.textures,
+        })
     }
 
     pub(crate) fn sketch_declines(&self) -> &[SketchRenderDecline] {
