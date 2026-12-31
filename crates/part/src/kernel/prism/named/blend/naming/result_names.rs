@@ -397,6 +397,14 @@ fn matching_parent_names(
     Ok(parents)
 }
 
+/// The check of [`require_unique`] for names in their byte order.
+pub(super) fn require_different_neighbors(names: &[(Vec<u8>, Shape)]) -> Result<(), String> {
+    match names.windows(2).find(|pair| pair[0].0 == pair[1].0) {
+        Some(pair) => require_unique(pair),
+        None => Ok(()),
+    }
+}
+
 pub(super) fn require_unique(names: &[(Vec<u8>, Shape)]) -> Result<(), String> {
     let mut seen = BTreeMap::new();
     for (name, shape) in names {

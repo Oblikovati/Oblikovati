@@ -91,15 +91,16 @@ fn push_stl_vertex(
 }
 
 fn parse_stl_vertex_line(line: &str) -> Result<Option<[f64; 3]>, DomainError> {
-    let trimmed = line.trim();
-    let Some(rest) = trimmed.strip_prefix("vertex ") else {
+    let Some(rest) = line.trim_ascii_start().strip_prefix("vertex ") else {
         return Ok(None);
     };
-    let coords: Vec<f64> = rest
-        .split_whitespace()
-        .map(|tok| tok.parse::<f64>())
-        .collect::<Result<_, _>>()
-        .map_err(|e| wire_err(KIND_MESH, format!("valid STL vertex coordinates: {e}")))?;
+    // A large mesh has millions of these lines, thus the text is ASCII and the list has its size.
+    let mut coords: Vec<f64> = Vec::with_capacity(3);
+    for token in rest.split_ascii_whitespace() {
+        coords.push(token.parse().map_err(|cause| {
+            wire_err(KIND_MESH, format!("valid STL vertex coordinates: {cause}"))
+        })?);
+    }
     if coords.len() != 3 || coords.iter().any(|v| !v.is_finite()) {
         return Err(wire_err(
             KIND_MESH,
