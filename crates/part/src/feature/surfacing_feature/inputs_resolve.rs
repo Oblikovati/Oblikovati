@@ -95,12 +95,13 @@ pub(crate) fn resolve_surface_body_ref_before(
     r: &SurfacingGeometryRef,
     before_feature: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let t = unpack_surface_body_ref(r)?;
+    let mut t = unpack_surface_body_ref(r)?;
     let slice = feature_prefix_slice(snapshot, before_feature);
     let idx = find_feature_index(slice, t.name, t.feature_id)
         .ok_or_else(|| format!("referenced surface feature {:?} not found", t.name))?;
     let init = &slice[idx];
-    if let Some(end) = follow_surfacing_chain(slice, idx, OutputRole::of_reference(r)) {
+    if let Some(end) = follow_surfacing_chain(slice, idx, r) {
+        (t.face_index, t.reference_key) = end.face(t.face_index, t.reference_key);
         return resolve_surfacing_chain_face(snapshot, &end, init.id(), &t);
     }
     let id = Some(init.id());
@@ -454,7 +455,7 @@ fn resolve_curve3d_feature(
 ) -> Option<Result<NurbsCurve3D, String>> {
     let slice = feature_prefix_slice(snapshot, before_feature);
     let start = find_feature_index(slice, edge.body_feature_name()?, edge.bound_feature_id())?;
-    let end = follow_surfacing_chain(slice, start, OutputRole::of_reference(edge))?;
+    let end = follow_surfacing_chain(slice, start, edge)?;
     match body_operation(snapshot, &end) {
         Ok(super::SurfacingOperation::Curve3D { curve, .. }) => Some(Ok(curve)),
         Ok(_) => None,

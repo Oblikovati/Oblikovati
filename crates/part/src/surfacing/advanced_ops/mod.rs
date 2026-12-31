@@ -8,5 +8,5 @@ pub mod planar_offset;
 #[cfg(test)]
 mod tests;
 
-pub use offset_trimmed::{offset_trimmed_sheet, trimmed_face_sheet};
+pub use offset_trimmed::{offset_trimmed_sheet, surface_parts, trimmed_face_sheet};
 pub use planar_offset::{offset_surface, set_planar};

@@ -16,11 +16,11 @@ use super::network::{
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
+use super::resolve_pieces::{refresh_trim_surface, refresh_untrimmed};
 use super::{
     CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
     SurfacingOperation,
 };
-use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
@@ -447,36 +447,18 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
-        SurfacingOperation::UntrimSurface { body, .. } => refresh_trimmed_body(body, ctx),
+        SurfacingOperation::UntrimSurface {
+            body, face_index, ..
+        } => refresh_untrimmed(body, face_index, ctx),
         SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
         _ => refresh_cage(op, ctx),
     }
 }
 
-fn refresh_trimmed_body(body: &mut BrepBodyModel, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(source) = ctx.first_surf_ref() else {
-        return Ok(());
-    };
-    let (_, trimmed) = resolve_surface_body_ref_before(ctx.snapshot, source, ctx.self_id)?;
-    *body = trimmed.ok_or_else(|| format!("surface {source:?} has no body: expected one"))?;
-    Ok(())
-}
-
-fn refresh_trim_surface(
-    base_surface: &mut NurbsSurfacePatch,
-    base_body: &mut Option<Box<BrepBodyModel>>,
+pub(super) fn refresh_trim_tool(
     tool: &mut SurfaceTrimTool,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    if let Some(r) = ctx.first_surf_ref() {
-        let (patch, prior_body) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-        *base_surface = patch;
-        *base_body = prior_body.map(Box::new);
-    }
-    refresh_trim_tool(tool, ctx)
-}
-
-fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     match tool {
         SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
         SurfaceTrimTool::Plane { origin, normal } => refresh_trim_plane(origin, normal, ctx),

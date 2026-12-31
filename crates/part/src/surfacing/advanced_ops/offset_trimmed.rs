@@ -3,7 +3,9 @@
 
 use super::planar_offset::offset_surface;
 use crate::{
-    feature::non_parametric_base::{BrepBodyModel, BrepFaceModel, BrepLoopModel, BsplinePoint2},
+    feature::non_parametric_base::{
+        BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepShellModel, BsplinePoint2,
+    },
     surfacing::primary_surfaces::NurbsSurfacePatch,
     tolerances::CURVE_PARAM_KNOT_TOL,
 };
@@ -27,6 +29,47 @@ pub fn trimmed_face_sheet(
     let mut sheet = surface.to_brep_body_model();
     copy_trims(face, &mut sheet.faces[0]);
     Ok(Some(sheet))
+}
+
+/// The parts of the surface of face `face_index` as a body of their own, and the place of that face
+/// among them. The other surfaces of `body` are not in the result.
+///
+/// # Example
+/// `let (parts, place) = surface_parts(&body, 2)?;`
+pub fn surface_parts(
+    body: &BrepBodyModel,
+    face_index: usize,
+) -> Result<(BrepBodyModel, usize), String> {
+    let count = body.faces.len();
+    let selected = body.faces.get(face_index);
+    let selected =
+        selected.ok_or_else(|| format!("face_index {face_index} out of range 0..{count}"))?;
+    let full = surface_of(selected)?.to_brep_body_model();
+    let is_part = |(index, face): &(usize, &BrepFaceModel)| {
+        let is_trimmed = !selected.loops.is_empty() && !face.loops.is_empty();
+        *index == face_index || (is_trimmed && face.surface == selected.surface)
+    };
+    let parts: Vec<_> = body.faces.iter().enumerate().filter(is_part).collect();
+    let place = parts.iter().position(|(index, _)| *index == face_index);
+    let sheet = sheet_of_parts(full, parts.into_iter().map(|(_, face)| face));
+    Ok((sheet, place.unwrap_or(0)))
+}
+
+/// Give the one surface of `full` the trims of each of `parts`, with one shell for each part.
+fn sheet_of_parts<'a>(
+    mut full: BrepBodyModel,
+    parts: impl Iterator<Item = &'a BrepFaceModel>,
+) -> BrepBodyModel {
+    let surface = full.faces.remove(0);
+    full.lumps[0].shells.clear();
+    for (part, number) in parts.zip(0..) {
+        let mut face = surface.clone();
+        copy_trims(part, &mut face);
+        full.faces.push(face);
+        let faces = vec![number];
+        full.lumps[0].shells.push(BrepShellModel { faces });
+    }
+    full
 }
 
 /// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.

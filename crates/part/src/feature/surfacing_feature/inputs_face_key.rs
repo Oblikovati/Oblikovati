@@ -2,6 +2,7 @@
 //! Persistent face `reference_key` resolution for `SurfacingGeometryRef::SurfaceBody`,
 //! matching `NamedSolid` semantic provenance before any legacy `face_index` fallback (#4251).
 
+use super::SurfacingGeometryRef;
 use crate::feature::{
     FeatureId, non_parametric_base::BrepBodyModel, sketch_prism::SketchPrismDefinition,
 };
@@ -9,6 +10,89 @@ use crate::identity::{DocumentGuid, ReferenceEnvelope, SemanticReferenceName};
 use crate::kernel::body_queries::decode_hex_key;
 use crate::prism_name::{SketchPrismReferenceRole, sketch_prism_output_reference_name};
 
+/// How a reference selects a face of its body.
+#[derive(Debug, PartialEq)]
+pub(super) enum FacePlace {
+    Number(usize),
+    Key(String),
+}
+
+impl FacePlace {
+    /// Whether two references to one body can select the same face. A key that has no number and a
+    /// number do not tell, thus they can be the same.
+    pub(super) fn may_be_same(one: &SurfacingGeometryRef, other: &SurfacingGeometryRef) -> bool {
+        match (Self::of(one), Self::of(other)) {
+            (Some(Self::Number(one)), Some(Self::Number(other))) => one == other,
+            (Some(Self::Key(one)), Some(Self::Key(other))) => one == other,
+            _ => true,
+        }
+    }
+
+    fn of(reference: &SurfacingGeometryRef) -> Option<Self> {
+        match reference.face_selection()? {
+            (index, Some(key)) => Self::of_key(key, index),
+            (index, None) => Some(Self::Number(index)),
+        }
+    }
+
+    /// The key of a body leaves the selection to the number.
+    fn of_key(key: &str, face_index: usize) -> Option<Self> {
+        let bytes = decode_hex_key(key).ok()?;
+        if ReferenceEnvelope::decode(&bytes).ok()?.kind != FACE_KIND {
+            return Some(Self::Number(face_index));
+        }
+        Some(match base_face_number(&bytes) {
+            Some(number) => Self::Number(number),
+            None => Self::Key(key.to_ascii_lowercase()),
+        })
+    }
+}
+
+/// The number, from 0, of a face that has its name from its place in the body.
+fn base_face_number(key: &[u8]) -> Option<usize> {
+    let payload = ReferenceEnvelope::decode(key).ok()?.payload;
+    let (_, number) = payload.split_last_chunk::<8>()?;
+    let number = u64::from_le_bytes(*number);
+    let document = SemanticReferenceName::decode(key).ok()?.document();
+    let producer = FeatureId(ReferenceEnvelope::decode(key).ok()?.context);
+    let index = usize::try_from(number.checked_sub(1)?).ok()?;
+    let is_name = |tag: &str| base_face_key(document, producer, tag, index).as_deref() == Some(key);
+    BASE_TAGS_SURFACE
+        .iter()
+        .any(|tag| is_name(tag))
+        .then_some(index)
+}
+
+/// The feature that made the entity with this key.
+pub(super) fn producer_of_key(key: &str) -> Option<FeatureId> {
+    let bytes = decode_hex_key(key).ok()?;
+    let envelope = ReferenceEnvelope::decode(&bytes).ok()?;
+    Some(FeatureId(envelope.context))
+}
+
+fn base_face_key(
+    document: DocumentGuid,
+    producer: FeatureId,
+    tag: &str,
+    index: usize,
+) -> Option<Vec<u8>> {
+    let number = index as u64 + 1;
+    let name = SemanticReferenceName::new(document, producer.0, FACE_KIND, tag, "face", &[number]);
+    name.ok()?.encode().ok()
+}
+
+/// The keys that face `index` of a body from its definition can have.
+pub(super) fn base_face_keys(
+    document: DocumentGuid,
+    producer: FeatureId,
+    index: usize,
+) -> impl Iterator<Item = Vec<u8>> {
+    let tags = BASE_TAGS_SURFACE.iter();
+    tags.filter_map(move |tag| base_face_key(document, producer, tag, index))
+}
+
+/// The kind of a face in a reference envelope.
+pub(super) const FACE_KIND: u32 = 1;
 const BASE_TAGS_SOLID: &[&str] = &["base-solid", "base-surface"];
 const BASE_TAGS_SURFACE: &[&str] = &["base-surface", "base-solid"];
 
@@ -190,11 +274,9 @@ fn match_owner_tags(
     want: &[u8],
 ) -> Option<usize> {
     for &tag in tags {
-        if let Some(idx) = (0..face_count).find(|&i| {
-            SemanticReferenceName::new(doc, fid.0, 1, tag, "face", &[(i + 1) as u64])
-                .and_then(|s| s.encode())
-                .is_ok_and(|encoded| encoded == want)
-        }) {
+        let is_wanted =
+            |&index: &usize| base_face_key(doc, fid, tag, index).as_deref() == Some(want);
+        if let Some(idx) = (0..face_count).find(is_wanted) {
             return Some(idx);
         }
     }

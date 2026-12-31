@@ -12,6 +12,7 @@ use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
 use super::inputs_resolve::feature_prefix_slice;
 use super::replacement_chain::follow_surfacing_chain;
 use super::resolve::ResolveCtx;
+use super::resolve_pieces::surface_and_parts;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::mesh::TriangleMesh;
@@ -107,9 +108,9 @@ pub(crate) fn mesh_of_body(
     if let Some(upstream_mesh) = find_upstream_mesh(snapshot, r, before) {
         return Ok(upstream_mesh);
     }
-    let (patch, trimmed) = resolve_surface_body_ref_before(snapshot, r, before)?;
+    let (patch, trimmed) = surface_and_parts(snapshot, r, before, 0)?;
     match trimmed {
-        Some(sheet) => mesh_of_sheet(&sheet),
+        Some((sheet, _)) => mesh_of_sheet(&sheet),
         None => Ok(mesh_of_patch(&patch)),
     }
 }
@@ -171,7 +172,7 @@ fn find_upstream_mesh(
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
-    let end = follow_surfacing_chain(features, start, None)?;
+    let end = follow_surfacing_chain(features, start, r)?;
     mesh_from_surfacing(snapshot, end.record.id(), end.definition)
 }
 

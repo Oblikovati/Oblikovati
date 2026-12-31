@@ -2,14 +2,17 @@
 //! The surface that an offset reads, with the trims of the selected face (#4405).
 
 use super::{
-    OutputRole, SurfacingGeometryRef, SurfacingOperation,
+    SurfacingGeometryRef, SurfacingOperation,
     inputs_face_key::resolve_body_face_index,
     inputs_resolve::{feature_prefix_slice, resolve_surface_body_ref_before},
     replacement_chain::follow_surfacing_chain,
     resolve::ResolveCtx,
 };
 use crate::{
-    feature::{FeatureId, non_parametric_base::BrepBodyModel},
+    feature::{
+        AuthoredFeature, FeatureId, non_parametric_base::BrepBodyModel,
+        work_geometry::WorkGeometryDefinition,
+    },
     history::DocumentSnapshot,
     surfacing::{advanced_ops::trimmed_face_sheet, primary_surfaces::NurbsSurfacePatch},
 };
@@ -68,52 +71,78 @@ pub(crate) fn surface_and_trim(
     let Some(body) = body else {
         return Ok((surface, None));
     };
-    let index = match face_of_surfacing_source(snapshot, source, before, &body)? {
-        Some(index) => index,
-        None => only_face_with(&surface, &body)?,
-    };
+    let index = selected_face(snapshot, source, before, (&surface, &body))?;
     let sheet = trimmed_face_sheet(&body, index)?;
     Ok((surface, sheet.map(Box::new)))
 }
 
+/// The place of the face of `source` in the `body` that the source gives with its `surface`.
+pub(super) fn selected_face(
+    snapshot: &DocumentSnapshot,
+    source: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+    (surface, body): (&NurbsSurfacePatch, &BrepBodyModel),
+) -> Result<usize, String> {
+    match face_with_key(snapshot, source, before, body)? {
+        Some(index) => Ok(index),
+        None => only_face_with(surface, body),
+    }
+}
+
 /// The two parts of a divided surface have the same surface, thus only the key tells them apart.
-fn face_of_surfacing_source(
+fn face_with_key(
     snapshot: &DocumentSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,
     body: &BrepBodyModel,
 ) -> Result<Option<usize>, String> {
-    let SurfacingGeometryRef::SurfaceBody {
-        face_index,
-        reference_key,
-        ..
-    } = source
-    else {
+    let slice = feature_prefix_slice(snapshot, before);
+    let first = source_position(slice, source).zip(source.face_selection());
+    let Some((first, (index, key))) = first else {
         return Ok(None);
     };
-    let owners = surfacing_owners(snapshot, before, source);
-    let index = owners.map(|(name, owners)| {
-        resolve_body_face_index(body, name, *face_index, reference_key.as_deref(), owners)
-    });
-    index.transpose()
+    let root = &slice[first];
+    let (latest, (index, key)) = match follow_surfacing_chain(slice, first, source) {
+        Some(end) => (end.record, end.face(index, key)),
+        None if is_imported(root) => (root, (index, key)),
+        None => return Ok(None),
+    };
+    // Both the newest feature of the in-place edits and the first one can own the key of a face.
+    resolve_body_face_index(body, latest.name(), index, key, (latest.id(), root.id())).map(Some)
 }
 
-/// The newest feature of the in-place edits and the first one: both can own the key of a face.
-fn surfacing_owners<'a>(
-    snapshot: &'a DocumentSnapshot,
-    before: Option<FeatureId>,
+fn is_imported(record: &AuthoredFeature<WorkGeometryDefinition>) -> bool {
+    matches!(
+        record.definition(),
+        WorkGeometryDefinition::NonParametricBase(_)
+    )
+}
+
+impl SurfacingGeometryRef {
+    /// The number and the key that select a face, for a reference to a surface.
+    pub(super) fn face_selection(&self) -> Option<(usize, Option<&str>)> {
+        match self {
+            Self::SurfaceBody {
+                face_index,
+                reference_key,
+                ..
+            } => Some((*face_index, reference_key.as_deref())),
+            _ => None,
+        }
+    }
+}
+
+fn source_position(
+    slice: &[AuthoredFeature<WorkGeometryDefinition>],
     source: &SurfacingGeometryRef,
-) -> Option<(&'a str, (FeatureId, FeatureId))> {
-    let SurfacingGeometryRef::SurfaceBody { feature, .. } = source else {
-        return None;
-    };
-    let slice = feature_prefix_slice(snapshot, before);
-    let first = slice.iter().position(|f| match source.bound_feature_id() {
-        Some(id) => f.id() == id,
-        None => f.name() == feature,
-    })?;
-    let latest = follow_surfacing_chain(slice, first, OutputRole::of_reference(source))?.record;
-    Some((latest.name(), (latest.id(), slice[first].id())))
+) -> Option<usize> {
+    let name = source.body_feature_name()?;
+    slice
+        .iter()
+        .position(|record| match source.bound_feature_id() {
+            Some(id) => record.id() == id,
+            None => record.name() == name,
+        })
 }
 
 fn only_face_with(surface: &NurbsSurfacePatch, body: &BrepBodyModel) -> Result<usize, String> {
