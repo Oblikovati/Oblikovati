@@ -12,8 +12,11 @@ use crate::{
             joints::assert_curvature_with_others,
             ops::trim_stages::given_surface_trimmed_twice,
             shared::{add_named_feature, click_ui_widget, create_cv_curve},
-            surfaces_ext::surface_edit::{cvs_of, face_spline},
-            tool_picks::{accept, begin, made, pick_at},
+            surfaces_ext::{
+                orientation::add_facing,
+                surface_edit::{cvs_of, face_spline},
+            },
+            tool_picks::{accept, assert_nothing_made, begin, made, pick_at},
             tool_windows::fill_field,
         },
         expect,
@@ -81,13 +84,20 @@ fn is_moved(by: &Point3) -> bool {
 }
 
 /// Open the panel for P1 and P2 of the fixture.
-fn open_align(world: &mut BddWorld, continuity: &str) {
+///
+/// # Example
+/// `open_align(world, "G2");`
+pub(crate) fn open_align(world: &mut BddWorld, continuity: &str) {
     keep_sides(world);
     begin(world, ALIGN);
     set_open_choice(world, "Continuity", continuity);
 }
 
-fn pick_sides(world: &mut BddWorld) {
+/// Pick P1, which stays, and then P2, which moves.
+///
+/// # Example
+/// `pick_sides(world);`
+pub(crate) fn pick_sides(world: &mut BddWorld) {
     for middle in MIDDLES {
         pick_at(world, PICKS, middle);
     }
@@ -207,18 +217,23 @@ fn then_continuity_reports_matching_g3(world: &mut BddWorld) {
 #[given("a trimmed surface edge")]
 fn given_trimmed_surface_edge(world: &mut BddWorld) {
     given_surface_trimmed_twice(world);
+    add_facing(world, "FixedSrf", 12.0, true);
 }
 
-/// The two trims leave the part from x = 2 cm to x = 8 cm.
+/// The two trims leave the part from x = 2 cm to x = 8 cm. The panel takes the fixed surface first,
+/// and the side at the lowest U of the other one is its edge to modify.
 #[when("I pick it as the edge to modify")]
 fn when_pick_trimmed_edge_to_modify(world: &mut BddWorld) {
     begin(world, ALIGN);
+    pick_at(world, PICKS, [14.5, 2.5, 0.0]);
     pick_at(world, PICKS, [5.0, 5.0, 0.0]);
+    expect::field_value(world, PICKS, "2/2");
 }
 
 #[then(regex = r#"^the pick is refused with the prompt "([^"]+)"$"#)]
 fn then_pick_refused_with_prompt(world: &mut BddWorld, expected_prompt: String) {
     assert_accessible_text_contains(world, &expected_prompt);
+    assert_nothing_made(world);
 }
 
 /// Two flat patches with a gap from x = 9.9 to x = 10.1 cm.
