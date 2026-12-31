@@ -268,7 +268,8 @@ fn apply_saved_camera(
     if kind_persists_camera(kind)
         && let Some(saved) = to_saved_camera(camera.0, camera.1)
     {
-        return pkg.with_saved_camera(Some(&saved)).map_err(codec_err);
+        let pkg = pkg.with_saved_camera(Some(&saved)).map_err(codec_err)?;
+        return pkg.with_view_optics(&camera.0.optics).map_err(codec_err);
     }
     Ok(pkg)
 }

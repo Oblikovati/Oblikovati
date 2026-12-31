@@ -208,6 +208,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let was_held = self.holds_handle();
         let consumed = self.try_route_distance_handle(event)
             || self.try_route_blend_drag(event)
+            || self.delete_key_takes_objects(event)
             || self.consume_runtime_viewport_event(event);
         consumed && !was_held && !self.holds_handle()
     }

@@ -285,7 +285,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// One deletion is one undo step.
-    fn delete_browser_items(
+    pub(super) fn delete_browser_items(
         &mut self,
         sketches: &[DocumentSketchId],
         features: &[DatumFeatureId],

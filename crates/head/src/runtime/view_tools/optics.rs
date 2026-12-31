@@ -2,8 +2,9 @@
 //! What the picture of one document has in addition to its camera: another scale in the vertical
 //! direction, and the clipping planes (#4405).
 
-use oblikovati_foundation::DocumentId;
+use crate::runtime::scene_upload;
 use oblikovati_viewport::ViewportCamera;
+use oblikovati_workspace::CameraState;
 
 /// The near plane is not nearer to the eye, in centimeters.
 pub(super) const LEAST_NEAR: f64 = 0.0001;
@@ -15,17 +16,6 @@ const SCALES: [f64; 2] = [0.01, 100.0];
 /// The horizontal and the vertical scale of an orthographic window.
 pub(super) type Scales = [f64; 2];
 pub(super) const PROPORTIONAL: Scales = [1.0; 2];
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(in crate::runtime) struct ViewOptics {
-    pub(super) document: Option<DocumentId>,
-    /// The scales that the window shows now.
-    pub(super) scales: Option<Scales>,
-    /// The last scales, for the command that shows them again.
-    pub(super) kept_scales: Option<Scales>,
-    /// The distances of the near and the far plane in centimeters.
-    pub(super) planes: Option<[f64; 2]>,
-}
 
 /// One number is the vertical scale, and the horizontal one stays as it is.
 pub(super) fn read_scales(numbers: &[f64]) -> Result<Scales, String> {
@@ -50,19 +40,42 @@ pub(super) fn valid_planes([near, far]: [f64; 2]) -> [f64; 2] {
     [near, far.max(near * LEAST_DEPTH)]
 }
 
-impl ViewOptics {
-    /// The camera for the picture. A perspective view has the same scale in all directions.
-    pub(super) fn dress(&self, camera: ViewportCamera) -> ViewportCamera {
-        let [near, far] = self.planes.unwrap_or([camera.near, camera.far]);
-        let scales = self.scales.filter(|_| !camera.perspective);
-        let [across, up] = scales.unwrap_or(PROPORTIONAL);
-        ViewportCamera {
-            near,
-            far,
-            scale: camera.scale / across,
-            stretch: camera.stretch * up / across,
-            ..camera
-        }
+/// The scales of the picture. A perspective view has the same scale in all directions.
+pub(super) fn shown_scales(camera: &CameraState) -> Scales {
+    let scales = camera.optics.scales.filter(|_| camera.orthographic);
+    scales.unwrap_or(PROPORTIONAL)
+}
+
+/// The camera as the view draws it, with the scales and the clipping planes.
+pub(in crate::runtime) fn drawn_camera(state: &CameraState) -> ViewportCamera {
+    let camera = scene_upload::build_viewport_camera(state);
+    let [near, far] = state.optics.planes.unwrap_or([camera.near, camera.far]);
+    let [across, up] = shown_scales(state);
+    ViewportCamera {
+        near,
+        far,
+        scale: camera.scale / across,
+        stretch: camera.stretch * up / across,
+        ..camera
+    }
+}
+
+/// The camera of the document for a camera of the picture, which already has the scales of the
+/// camera `shown`.
+pub(in crate::runtime) fn camera_of_picture(
+    drawn: &ViewportCamera,
+    shown: &CameraState,
+) -> CameraState {
+    let mut state = scene_upload::camera_state_from_viewport(drawn);
+    state.optics = shown.optics;
+    let [across, _] = shown_scales(&state);
+    let camera = ViewportCamera {
+        scale: drawn.scale * across,
+        ..*drawn
+    };
+    CameraState {
+        optics: shown.optics,
+        ..scene_upload::camera_state_from_viewport(&camera)
     }
 }
 

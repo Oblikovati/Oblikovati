@@ -65,8 +65,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
     a patch with three curves-on-surface, one of which crosses it from edge to edge|\
     a periodic curve of degree 3 with five different CVs|\
-    a persistent curve continuity locator made with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
-    a persistent curve continuity locator made with a tangent tolerance of 0\\.1 degrees|\
     a planar curve in the XY plane mapped onto a curved target surface with Create History on|\
     a planar curve in the XZ plane mapped onto a curved target surface with Create History on|\
     a point on the target is added as a clamper\
@@ -246,7 +244,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
-    edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\
     four adjacent surfaces unified with Unify Type Visual|\
     four adjacent surfaces where two face inward, with known control point positions|\
     four fillets with natural side edges that meet at the apex of a pyramid|\

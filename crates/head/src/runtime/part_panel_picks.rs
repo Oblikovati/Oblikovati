@@ -40,7 +40,7 @@ impl SelectorField {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give a click to the active selector of the open panel; false when the click is not for it.
-    pub(super) fn try_route_panel_click(&mut self, position: [i32; 2]) -> bool {
+    pub(super) fn try_route_panel_click(&mut self, position: [i32; 2], adds: bool) -> bool {
         if self.view_is_covered(position) {
             return false;
         }
@@ -50,6 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !(self.part_panel_is_open() || self.assembly_panel_takes_items()) {
             return false;
         }
+        self.frame.continuous_picks.note_click(adds);
         self.apply_panel_field_click(position);
         true
     }
@@ -86,7 +87,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         self.status_message = match self.items_for_click(&field, position) {
-            Ok(Some(items)) => self.toggle_items(&field, items),
+            Ok(Some(items)) => match self.finish_feature_before(&field.id, &items) {
+                Ok(()) => self.toggle_items(&field, items),
+                Err(reason) => reason,
+            },
             Ok(None) => self.missing_item_message(&field),
             Err(reason) => reason,
         };
@@ -417,7 +421,7 @@ fn goes_to_next_selector(spec: &PropertyPanelSpec) -> bool {
         .unwrap_or(true)
 }
 
-fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
+pub(super) fn selector_fields(spec: &PropertyPanelSpec) -> Vec<SelectorField> {
     spec.sections
         .iter()
         .flat_map(|section| &section.controls)

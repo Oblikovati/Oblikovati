@@ -42,6 +42,7 @@ pub mod report;
 pub mod run_folder;
 pub mod scenario_queue;
 pub mod scroll_into_view;
+pub mod second_display;
 pub mod sketch_points;
 pub mod snapshot;
 pub mod step_bindings;

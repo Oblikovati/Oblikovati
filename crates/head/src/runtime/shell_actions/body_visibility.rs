@@ -77,7 +77,8 @@ pub(in crate::runtime) fn is_picked(body: &BodyInfo, items: &[String]) -> bool {
             GeometryKind::Body => it.key == body.key,
             GeometryKind::Vertex => false,
         },
-        ModelItem::Other(row) => row == format!("body/{}", body.index),
+        // An add-in can pick a body with the key that the API gave.
+        ModelItem::Other(row) => row == body.key || row == format!("body/{}", body.index),
         _ => false,
     })
 }
@@ -207,7 +208,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(reply.bodies.unwrap_or_default())
     }
 
-    fn listed<T: DeserializeOwned>(&mut self, method: &'static str) -> Result<T, String> {
+    pub(super) fn listed<T: DeserializeOwned>(
+        &mut self,
+        method: &'static str,
+    ) -> Result<T, String> {
         let reply = self.request_reply(&WireRequest::without_arguments(method))?;
         serde_json::from_slice(&reply)
             .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))

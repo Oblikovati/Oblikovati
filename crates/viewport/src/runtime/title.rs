@@ -38,6 +38,15 @@ impl Viewport {
         native.window_maximized()
     }
 
+    /// The display that shows the window, for the settings of each display. `None` when the window
+    /// system does not tell it; example: `view.display_name()`.
+    pub fn display_name(&self) -> Option<String> {
+        match self.target.as_ref()? {
+            ViewTarget::Native(native) => native.display_name(),
+            _ => None,
+        }
+    }
+
     /// Read physical screen bounds after a native geometry event; example: `view.window_screen_bounds()?`.
     #[cfg(target_os = "linux")]
     pub fn window_screen_bounds(&self) -> Result<[i32; 4], String> {
