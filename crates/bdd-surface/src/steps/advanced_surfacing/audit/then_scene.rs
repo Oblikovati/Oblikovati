@@ -6,8 +6,6 @@ use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     the local-axis angles of the surface read \"10 20 30\"|\
-    the locator is present at the joint with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
-    the locator reports pass or fail against a tangent tolerance of 0\\.1 degrees|\
     the locator reports the same minimum and maximum deviations as before the save\
     )$")]
 fn then_audit_group_40(world: &mut BddWorld, step: &Step) {

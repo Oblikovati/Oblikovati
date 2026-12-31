@@ -5,7 +5,7 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{change, frame, runtime_over_rectangle},
 };
 use crate::runtime::{DesktopRuntime, model_selection::tool_clicks::ToolPick};
-use oblikovati_command_core::{OriginItem, PanelValue};
+use oblikovati_command_core::{OriginItem, PanelControlSpec, PanelValue};
 use oblikovati_gui::GuiBrowserChoice;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -134,6 +134,81 @@ fn a_check_without_persistence_goes_with_its_tool() {
         assert!(rt.commit_locator_panel(false));
         assert_eq!(kept(&rt), usize::from(persists));
     }
+}
+
+#[test]
+fn all_locators_go_in_one_step_and_cancel_deletes_nothing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    click(&mut rt, [0.0; 3]);
+    click(&mut rt, [1.0, 0.0, 0.0]);
+    rt.start_command("Inspect.DeleteLocators").unwrap();
+    assert_eq!(kept(&rt), 2);
+    let before = steps(&mut rt);
+    assert!(rt.cancel_head_contextual_panel());
+    assert_eq!((kept(&rt), steps(&mut rt)), (2, before));
+    rt.start_command("Inspect.DeleteLocators").unwrap();
+    change(&mut rt, "Distance", PanelValue::Toggle(false));
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    assert_eq!(kept(&rt), 2, "the type is off");
+    assert!(rt.status_message().contains("Nothing to delete"));
+    change(&mut rt, "Distance", PanelValue::Toggle(true));
+    assert!(rt.commit_head_owned_contextual_panel(false));
+    assert_eq!((kept(&rt), steps(&mut rt)), (0, before + 1));
+    step(&mut rt, false);
+    assert_eq!(kept(&rt), 2);
+}
+
+/// A drag of the marker is one step, and it does not measure a second curve.
+#[test]
+fn the_marker_of_an_arc_length_follows_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    rt.start_command("Inspect.MeasureArcLength").unwrap();
+    let place = [0.3, 0.0, 0.0];
+    click(&mut rt, place);
+    let before = steps(&mut rt);
+    let [from, to] = [place, [0.7, 0.0, 0.0]].map(|at| rt.badge_pixel(at).unwrap());
+    let partial = |rt: &Runtime| {
+        let label = labels(rt).remove(0);
+        let number = label.strip_prefix("Partial Length: ").unwrap();
+        number.trim_end_matches(" mm").parse::<f64>().unwrap()
+    };
+    assert!(rt.try_route_locator_click(from));
+    rt.drag_locator_marker(to);
+    let held = partial(&rt);
+    assert!((held - 7.0).abs() < 0.2, "{held} mm while the user drags");
+    assert_eq!(steps(&mut rt), before);
+    rt.release_locator_marker();
+    frame(&mut rt);
+    assert_eq!(partial(&rt), held);
+    assert_eq!((steps(&mut rt), kept(&rt)), (before + 1, 1));
+}
+
+#[test]
+fn unpick_forgets_the_edge_and_next_keeps_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    rt.start_command("Inspect.AngularDeviation").unwrap();
+    let before = kept(&rt);
+    let unpick_is_enabled = |rt: &Runtime| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+        controls.any(
+            |it| matches!(it, PanelControlSpec::Button { id, enabled: true, .. } if id == "unpick"),
+        )
+    };
+    let on_edge = [2.0, 0.7, 0.0];
+    click(&mut rt, on_edge);
+    assert!(unpick_is_enabled(&rt));
+    rt.edit_locator_panel("unpick", &PanelValue::Toggle(true));
+    assert!(!unpick_is_enabled(&rt));
+    rt.edit_locator_panel("next", &PanelValue::Toggle(true));
+    assert_eq!(kept(&rt), before, "nothing is selected");
+    click(&mut rt, on_edge);
+    rt.edit_locator_panel("next", &PanelValue::Toggle(true));
+    assert_eq!(kept(&rt), before + 1);
+    assert!(rt.locator_panel_is_open() && !unpick_is_enabled(&rt));
 }
 
 #[test]

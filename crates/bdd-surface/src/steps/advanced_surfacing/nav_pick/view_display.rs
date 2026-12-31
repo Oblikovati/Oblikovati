@@ -272,10 +272,20 @@ fn when_calibrate_on_screen(world: &mut BddWorld) {
     click_ui_widget(world, "Calibrate");
 }
 
-/// The private display of a run has one monitor, thus only the tool can tell the other display.
+/// The application asks the window system for its display some times in each second.
+const DISPLAY_CHECK: std::time::Duration = std::time::Duration::from_millis(600);
+
+/// The tool must be used while the second display is there.
 #[when("I move the window to display B")]
 fn when_move_window_display_b(world: &mut BddWorld) {
-    start_named_tool(world, TRUE_SCALE);
+    when_toggle_1_1(world);
+    assert_true_scale(world);
+    let moved = world.with_window_on_second_display(|world| {
+        std::thread::sleep(DISPLAY_CHECK);
+        when_toggle_1_1(world);
+        expect::text_shown(world, &["calibrate this display"]);
+    });
+    moved.unwrap_or_else(|e| panic!("move the window to display B: {e}"));
 }
 
 #[when("I toggle 1:1")]

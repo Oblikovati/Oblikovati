@@ -3,7 +3,7 @@
 
 use super::{
     Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool,
-    continuity::{CONTINUITY, PERSISTENCE, keep_limits},
+    continuity::{PERSISTENCE, keep_limits},
     tool_of_command,
 };
 use crate::document::PartDocument;
@@ -102,7 +102,7 @@ impl PartDocument {
         view: [f64; 3],
     ) -> Result<LocatorOptions, DomainError> {
         let mut options = LocatorOptions::chosen(options, view, self.parameters().units())?;
-        if command == CONTINUITY {
+        if tool_of_command(command).is_some_and(|tool| tool.kind.is_continuity()) {
             keep_limits(&mut options);
         }
         Ok(options)
@@ -210,7 +210,7 @@ impl PartDocument {
         Ok(())
     }
 
-    fn locator_mut(&mut self, id: u64) -> Result<&mut Locator, DomainError> {
+    pub(super) fn locator_mut(&mut self, id: u64) -> Result<&mut Locator, DomainError> {
         let mut locators = self.extras.locators.iter_mut();
         let found = locators.find(|locator| locator.id == id);
         found.ok_or_else(|| refused(format!("locator {id}"), "a locator of this part"))

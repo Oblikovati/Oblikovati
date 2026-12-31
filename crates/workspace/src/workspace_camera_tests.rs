@@ -15,6 +15,7 @@ fn frustum_and_scale_round_trip_and_clamp_fov() {
         up: [0.0, 1.0, 0.0],
         fov_degrees: 45.0,
         orthographic: false,
+        ..CameraState::default()
     };
     let (scale, _, _) = state.frustum_bounds();
     let back =

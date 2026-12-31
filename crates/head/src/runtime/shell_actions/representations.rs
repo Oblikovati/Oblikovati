@@ -2,7 +2,10 @@
 //! The model states and the design views of a part (#4308).
 
 use super::WireRequest;
-use crate::runtime::{DesktopRuntime, scene_upload::camera_state_from_viewport};
+use crate::runtime::{
+    DesktopRuntime,
+    scene_upload::{build_viewport_camera, camera_state_from_viewport},
+};
 use oblikovati_api::{
     types::{
         ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, PartDesignViewCamera, Point, Vector,
@@ -12,7 +15,7 @@ use oblikovati_api::{
 };
 use oblikovati_gui::{GuiBrowserChoice, GuiPartViewOption};
 use oblikovati_viewport::ViewportCamera;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{CameraState, DocumentFiles};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// `None` when the choice is not about a design view.
@@ -133,7 +136,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn show_saved_camera(&mut self, camera: &PartDesignViewCamera) {
         self.workspace.set_camera_projection(camera.projection);
-        self.show_view(camera_state_from_viewport(&ViewportCamera {
+        let optics = self.workspace.camera().optics;
+        let shown = camera_state_from_viewport(&ViewportCamera {
             eye: [camera.eye.x, camera.eye.y, camera.eye.z],
             target: [camera.target.x, camera.target.y, camera.target.z],
             up: [camera.up.x, camera.up.y, camera.up.z],
@@ -142,11 +146,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             far: camera.far,
             perspective: camera.projection != ORTHOGRAPHIC_PROJECTION,
             ..ViewportCamera::default()
-        }));
+        });
+        self.show_view(CameraState { optics, ..shown });
     }
 
+    /// The design view has the height of the view without the scales of the window.
     fn save_design_view_camera(&mut self, id: u64) -> Result<(), String> {
-        let camera = saved_camera(&self.current_camera);
+        let camera = saved_camera(&build_viewport_camera(self.workspace.camera()));
         let args = CapturePartDesignViewCameraArgs { id, camera };
         self.run_request(&WireRequest::new(
             METHOD_PART_DESIGN_VIEWS_CAPTURE_CAMERA,

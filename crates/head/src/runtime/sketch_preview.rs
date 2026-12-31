@@ -2,7 +2,7 @@
 
 //! The strokes at the cursor while a sketch is open, and the view of a sketch that opens (#4308).
 
-use super::{DesktopRuntime, scene_upload, window_state::STATUS_SIZES};
+use super::{DesktopRuntime, view_tools::optics::camera_of_picture, window_state::STATUS_SIZES};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
@@ -339,7 +339,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn face_plane(&mut self, plane: ViewportPlaneFrame) -> Result<(), String> {
         let camera = self.current_camera.facing_sketch(plane)?;
         self.remember_view();
-        self.show_view(scene_upload::camera_state_from_viewport(&camera));
+        self.show_view(camera_of_picture(&camera, self.workspace.camera()));
         Ok(())
     }
 }

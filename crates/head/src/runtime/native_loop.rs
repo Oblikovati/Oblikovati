@@ -254,6 +254,7 @@ impl NativeLoopContext {
         let extent = self.view.drawable_extent()?;
         let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
+        desktop.watch_display(|| self.view.display_name());
         let elapsed = self.state.elapsed_dt();
         let gui_output = desktop.step_frame(extent, scale, elapsed)?;
         if let Some(action) = gui_output.window_action {

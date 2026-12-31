@@ -96,13 +96,17 @@ pub(super) fn nearest_place(shape: &Shape, at: Vec3) -> Result<Vec3, String> {
 /// Whether `foot`, the place of `face` that is nearest to `at`, is on a border. A nearest place inside
 /// the borders is square to `at`.
 pub(crate) fn is_beyond_border(face: &Shape, at: Vec3, foot: Vec3) -> Result<bool, String> {
-    let (u, v) = super::face_curves::parameters_on_face(face, foot)?;
+    let normal = face_normal_near(face, foot)?;
+    Ok(normal.is_some_and(|normal| norm(cross(sub(at, foot), normal)) > PICK_HIT_TOL_CM))
+}
+
+/// The unit normal of the surface of a face at its place nearest to `at`; `None` where the surface
+/// has no tangent plane, such as at the top of a cone.
+pub(crate) fn face_normal_near(face: &Shape, at: Vec3) -> Result<Option<Vec3>, String> {
+    let (u, v) = super::face_curves::parameters_on_face(face, at)?;
     let (surface, _) = surface_and_range(face)?;
     let (_, along_u, along_v) = super::evaluate_helpers::eval_d1(&surface, u, v)?;
-    let Some(normal) = normalize(cross(along_u, along_v), SINGULARITY_TOL) else {
-        return Ok(false);
-    };
-    Ok(norm(cross(sub(at, foot), normal)) > PICK_HIT_TOL_CM)
+    Ok(normalize(cross(along_u, along_v), SINGULARITY_TOL))
 }
 
 fn places_near(shape: &Shape, at: Vec3) -> Result<(Vec3, bool), String> {

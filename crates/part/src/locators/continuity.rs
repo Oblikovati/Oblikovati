@@ -3,7 +3,8 @@
 
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
-    measurement::{LocatorReading, LocatorValue, wrong_items},
+    list_field::{FIND, SPACING},
+    measurement::{LocatorReading, LocatorValue, ValueUnit, wrong_items},
     number_field::{ANGLE_LIMIT, GAP_LIMIT, NumberField, PER_SPAN, RATIO_LIMIT, STEP},
     panel::{reset_button, section, switch},
 };
@@ -13,59 +14,31 @@ use crate::{
     kernel::body_queries::edge_stations::Spacing,
     surfacing::tool_contract::ClassAContinuityTolerances,
 };
-use oblikovati_command_core::{PanelControlSpec, PanelSection};
-use oblikovati_foundation::{Dimension, UnitsOfMeasure};
+use oblikovati_command_core::PanelSection;
+use oblikovati_foundation::UnitsOfMeasure;
 
 pub(super) const CONTINUITY: &str = "Inspect.SurfaceContinuity";
-pub(super) const FIND: &str = "find";
-pub(super) const SPACING: &str = "spacing";
 pub(super) const PERSISTENCE: &str = "Locator Persistence";
 pub(super) const MAX_LABELS: &str = "Show Max Labels";
 pub(super) const EDGE_LABELS: &str = "Show Edge Labels";
-const LEVELS: [&str; 3] = [
-    "G0 Positional Continuity",
-    "G1 Tangent Continuity",
-    "G2 Curvature Continuity",
-];
-const SPACINGS: [&str; 2] = ["Arc Length", "# Per Span"];
 /// The user must select two surfaces with a common border.
-const NO_EDGES: &str = "No shared edges within tolerance";
-const MM_PER_CM: f64 = 10.0;
-
-fn choice(id: &str, label: &str, options: &[&str], selected: usize) -> PanelControlSpec {
-    PanelControlSpec::EnumChoice {
-        id: id.into(),
-        label: label.into(),
-        options: options.iter().map(|it| (*it).to_owned()).collect(),
-        selected: options[selected].into(),
-        radio: false,
-    }
-}
+pub(super) const NO_EDGES: &str = "No shared edges within tolerance";
+pub(super) const MM_PER_CM: f64 = 10.0;
 
 impl LocatorOptions {
-    /// 0 is G0 and 2 is G2, which class-A work needs.
-    fn level(&self) -> usize {
-        self.chosen_index(FIND, &LEVELS, 2)
+    pub(super) fn is_by_length(&self) -> bool {
+        SPACING.of(self) == 0
     }
 
-    fn is_by_length(&self) -> bool {
-        self.chosen_index(SPACING, &SPACINGS, 1) == 0
-    }
-
-    fn chosen_index(&self, id: &str, options: &[&str], usual: usize) -> usize {
-        let chosen = self.choices.get(id);
-        let index = chosen.and_then(|chosen| options.iter().position(|it| it == chosen));
-        index.unwrap_or(usual)
-    }
-
-    fn check_spacing(&self) -> Spacing {
+    /// The spacing, with `step` as the field of the length between two places.
+    pub(super) fn check_spacing(&self, step: &NumberField) -> Spacing {
         match self.is_by_length() {
-            true => Spacing::Length(STEP.of(self)),
+            true => Spacing::Length(step.of(self)),
             false => Spacing::PerSpan(PER_SPAN.of(self) as usize),
         }
     }
 
-    fn limits(&self) -> ClassAContinuityTolerances {
+    pub(super) fn limits(&self) -> ClassAContinuityTolerances {
         ClassAContinuityTolerances {
             position_mm: GAP_LIMIT.of(self) * MM_PER_CM,
             tangent_deg: ANGLE_LIMIT.of(self).to_degrees(),
@@ -75,24 +48,14 @@ impl LocatorOptions {
     }
 }
 
-/// Whether the panel has an option `value` for the list `id`.
-pub(super) fn is_choice(id: &str, value: &str) -> bool {
-    match id {
-        FIND => LEVELS.contains(&value),
-        SPACING => SPACINGS.contains(&value),
-        _ => false,
-    }
-}
-
 pub(super) fn continuity_sections(
     options: &LocatorOptions,
     units: &UnitsOfMeasure,
 ) -> Vec<PanelSection> {
-    let by_count = usize::from(!options.is_by_length());
     let check = vec![
-        choice(FIND, "Find", &LEVELS, options.level()),
-        choice(SPACING, "Check Spacing By", &SPACINGS, by_count),
-        spacing_field(options).control(options, units),
+        FIND.control(options),
+        SPACING.control(options),
+        spacing_field(options, STEP).control(options, units),
     ];
     let shows = |item: &str| LocatorKind::SurfaceContinuity.shows(options, item);
     let shown = |item: &str| switch(item, item, shows(item));
@@ -104,22 +67,26 @@ pub(super) fn continuity_sections(
     ]
 }
 
-fn spacing_field(options: &LocatorOptions) -> NumberField {
+pub(super) fn spacing_field(options: &LocatorOptions, step: NumberField) -> NumberField {
     match options.is_by_length() {
-        true => STEP,
+        true => step,
         false => PER_SPAN,
     }
 }
 
 /// What the browser tells about the options of a check.
 pub(super) fn continuity_rows(options: &LocatorOptions, units: &UnitsOfMeasure) -> Vec<String> {
-    let limits = [GAP_LIMIT, ANGLE_LIMIT, RATIO_LIMIT].map(|field| field.row(options, units));
     let mut rows = vec![
-        format!("Find: {}", LEVELS[options.level()]),
-        spacing_field(options).row(options, units),
+        FIND.row(options),
+        spacing_field(options, STEP).row(options, units),
     ];
-    rows.extend(limits);
+    rows.extend(limit_rows(options, units));
     rows
+}
+
+/// The tolerances of a check.
+pub(super) fn limit_rows(options: &LocatorOptions, units: &UnitsOfMeasure) -> [String; 3] {
+    [GAP_LIMIT, ANGLE_LIMIT, RATIO_LIMIT].map(|field| field.row(options, units))
 }
 
 /// A file keeps the tolerances with which the user made the locator.
@@ -138,7 +105,7 @@ impl EvaluatedPart {
         };
         let found = self.find_shared_edges(&EdgeSearch {
             wants: &wants,
-            spacing: locator.options.check_spacing(),
+            spacing: locator.options.check_spacing(&STEP),
         });
         match (found.edges.is_empty(), found.problems.first()) {
             (true, Some(problem)) => Err(problem.clone()),
@@ -167,12 +134,12 @@ fn is_side(anchor: &LocatorAnchor, [face, edge]: EdgeSide<'_>) -> bool {
     }
 }
 
-fn shown_if<Item>(is_on: bool, items: Vec<Item>) -> Vec<Item> {
+pub(super) fn shown_if<Item>(is_on: bool, items: Vec<Item>) -> Vec<Item> {
     if is_on { items } else { Vec::new() }
 }
 
 fn reading(options: &LocatorOptions, edges: &[SharedEdge]) -> LocatorReading {
-    let (level, limits) = (options.level(), options.limits());
+    let (level, limits) = (FIND.of(options), options.limits());
     let is_on = |item| LocatorKind::SurfaceContinuity.shows(options, item);
     let summaries = edges.iter().map(|edge| summary(edge, level, limits));
     let summaries: Vec<_> = summaries.collect();
@@ -206,14 +173,14 @@ fn summary(
 }
 
 /// How to read one difference of a station, with the name of its largest value.
-type Difference = (&'static str, Dimension, fn(&EdgeStation) -> f64);
+type Difference = (&'static str, ValueUnit, fn(&EdgeStation) -> f64);
 
 const DIFFERENCES: [Difference; 3] = [
-    ("Largest Gap", Dimension::Length, |it| it.gap_mm / MM_PER_CM),
-    ("Largest Angle", Dimension::Angle, |it| {
+    ("Largest Gap", ValueUnit::Length, |it| it.gap_mm / MM_PER_CM),
+    ("Largest Angle", ValueUnit::Angle, |it| {
         it.angle_deg.to_radians()
     }),
-    ("Largest Curvature Difference", Dimension::Unitless, |it| {
+    ("Largest Curvature Difference", ValueUnit::Percent, |it| {
         it.curvature_ratio
     }),
 ];
@@ -221,13 +188,13 @@ const DIFFERENCES: [Difference; 3] = [
 /// The station with the largest value of each checked difference. The first one of equal values counts.
 fn largest(edges: &[SharedEdge], level: usize) -> Vec<LocatorValue> {
     let stations: Vec<_> = edges.iter().flat_map(|edge| &edge.stations).collect();
-    let value = |&(name, dimension, read): &Difference| {
+    let value = |&(name, unit, read): &Difference| {
         let by_value = |a: &&&EdgeStation, b: &&&EdgeStation| read(a).total_cmp(&read(b));
         let worst = stations.iter().rev().max_by(by_value)?;
         Some(LocatorValue {
             name,
             amount: Some(read(worst)),
-            dimension,
+            unit,
             at: worst.at,
             is_tie: false,
         })
