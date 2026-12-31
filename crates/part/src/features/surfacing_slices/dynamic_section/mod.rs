@@ -5,6 +5,7 @@
 //! the end of the tool with Persistent Sections makes curves, as a Contour.
 
 mod evaluate;
+mod first;
 mod panel;
 mod settings;
 #[cfg(test)]
