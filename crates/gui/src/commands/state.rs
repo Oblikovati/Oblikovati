@@ -200,6 +200,8 @@ pub struct GuiCommandState {
     pub curve_format: Option<crate::GuiCurveFormatWindow>,
     /// The open window of the sketch images.
     pub sketch_image_window: Option<crate::GuiSketchImageWindow>,
+    /// The open window of Import Points or Import AutoCAD drawing.
+    pub sketch_import_window: Option<crate::GuiSketchImportWindow>,
     /// The accepted tension of the selected spline, while the Spline Tension window is open.
     pub spline_tension: Option<u8>,
     /// The menu of the right mouse button in the viewport.

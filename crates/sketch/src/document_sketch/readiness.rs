@@ -51,6 +51,28 @@ impl PlacedSketch {
             }
         })
     }
+    /// Why the last solve found no geometry for the current sizes. A sketch that waits for a solve
+    /// has no failure.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_parameters::ParameterCollection;
+    /// fn show(placed: &oblikovati_sketch::PlacedSketch, parameters: &ParameterCollection<u64>) {
+    ///     println!("{:?}", placed.solve_failure(parameters, &Ok(Vec::new())));
+    /// }
+    /// ```
+    #[must_use]
+    pub fn solve_failure(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        projections: &Result<Vec<crate::sketch::SketchPoint2D>, SketchError>,
+    ) -> Option<SketchReadinessError> {
+        let solved = self.require_converged_with_projection_inputs(parameters, projections);
+        solved.err().filter(|failure| {
+            use SketchReadinessCause as Cause;
+            matches!(failure.cause, Cause::Failed(_) | Cause::Unconverged(_))
+        })
+    }
     fn require_health<'a>(
         &'a self,
         health: PlacedSketchHealth<'a>,

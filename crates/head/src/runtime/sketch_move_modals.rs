@@ -29,6 +29,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.is_prompt_suppressed(ApplicationPrompt::RemoveSketchConstraintsOnMove);
         let stage = if suppressed {
             self.frame.sketch_move_approved_geom = true;
+            self.frame.sketch_move_released = self.relations_that_move_removes();
             GuiSketchMoveStage::Target
         } else {
             GuiSketchMoveStage::ConfirmConstraintRemoval
@@ -213,6 +214,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn answer_constraint_removal(&mut self, confirm: bool) {
         self.frame.sketch_move_approved_geom = confirm;
         self.frame.sketch_move_declined_geom = !confirm;
+        self.frame.sketch_move_released = match confirm {
+            true => self.relations_that_move_removes(),
+            false => Vec::new(),
+        };
         if confirm {
             self.consume_once_prompt(ApplicationPrompt::RemoveSketchConstraintsOnMove);
         }

@@ -7,7 +7,7 @@ use super::{
     sketch_annotation_tests::dimensioned_line,
     sketch_tool_input_tests::{Runtime, entities, press},
 };
-use oblikovati_api::wire::METHOD_SKETCH_ADD_CONSTRAINT;
+use oblikovati_api::wire::{METHOD_COMMANDS_EXECUTE, METHOD_SKETCH_ADD_CONSTRAINT};
 use oblikovati_foundation::{ApplicationPrompt, PromptFrequency};
 use oblikovati_gui::{
     GuiPrecisePoint, GuiShellAction, GuiSketchMoveAction as Action,
@@ -77,6 +77,32 @@ fn no_refuses_the_move_although_the_question_is_suppressed() {
     rt.give_sketch_point([2.0, 3.0], NEAR);
     assert_eq!(stage(&rt), Some(Stage::ConstrainedRejection));
     assert_eq!(entities(&mut rt, "line"), before);
+}
+
+/// Fix-09: the lock goes away with Yes, and not only after the end point. No keeps it.
+#[test]
+fn the_mark_of_a_removed_relation_goes_away_with_the_answer() {
+    let _lease = crate::test_context::acquire();
+    for confirm in [true, false] {
+        let mut rt = dimensioned_line();
+        fix_start(&mut rt);
+        call_wire(
+            &mut rt,
+            METHOD_COMMANDS_EXECUTE,
+            json!({"id": "Sketch.ShowAllConstraints"}),
+        );
+        act(&mut rt, Action::Start);
+        rt.give_sketch_point(MIDDLE, NEAR);
+        rt.give_sketch_point(MIDDLE, NEAR);
+        rt.refresh_sketch_annotations();
+        let marks = rt.sketch_relation_glyphs().len();
+        assert!(marks > 0, "the lock is visible");
+        act(&mut rt, Action::RespondConstraintRemoval(confirm));
+        let left = rt.sketch_relation_glyphs().len();
+        assert_eq!(left < marks, confirm, "{left} of {marks} marks");
+        act(&mut rt, Action::Done);
+        assert_eq!(rt.sketch_relation_glyphs().len(), marks, "nothing moved");
+    }
 }
 
 #[test]

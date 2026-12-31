@@ -57,6 +57,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         asks.then_some(GuiSketchMoveStage::ConfirmConstraintRemoval)
     }
 
+    /// The relations that Move removes in one of its two directions.
+    pub(super) fn relations_that_move_removes(&mut self) -> Vec<u64> {
+        let plans = TRIAL_MOVES.map(|by| self.trial_move(by));
+        let changes = plans
+            .into_iter()
+            .flatten()
+            .filter_map(|plan| plan.geometric);
+        let removed = changes.flatten().map(|change| change.index);
+        let id = |index| self.open_sketch_relation(usize::try_from(index).ok()?);
+        removed.filter_map(id).collect()
+    }
+
+    /// The identity of the relation at `index` in the open sketch. The index does not count dimensions.
+    fn open_sketch_relation(&self, index: usize) -> Option<u64> {
+        let part = self.workspace.active_document()?.as_part()?.document();
+        let placed = part.sketches().get(self.active_sketch()?).ok()?;
+        let row = placed.geometry().geometric_constraints().nth(index)?;
+        Some(row.id.0)
+    }
+
     fn trial_move(&mut self, by: [f64; 2]) -> Option<PlanSketchMoveResult> {
         let sketch = self.active_sketch_index()?;
         let entities = self.frame.sketch_move_picked.clone();
@@ -90,6 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch_move_base = None;
         self.frame.sketch_move_approved_geom = false;
         self.frame.sketch_move_declined_geom = false;
+        self.frame.sketch_move_released.clear();
         self.show_move_selection();
     }
 

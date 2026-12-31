@@ -41,6 +41,8 @@ fn a_session_setting_keeps_the_history() {
     }
     let kept = bench.ok(METHOD_SKETCH_GET_FORMAT_MODES, json!({}));
     assert_eq!(kept, modes, "the session keeps the new modes");
+    let shown = bench.workspace.sketch_format_modes();
+    assert!(shown.suppress_format_overrides, "the view has the new mode");
 }
 
 #[test]

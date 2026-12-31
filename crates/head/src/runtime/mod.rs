@@ -133,6 +133,7 @@ mod sketch_frame_tool;
 mod sketch_grid;
 mod sketch_hover;
 mod sketch_images;
+mod sketch_import;
 mod sketch_marks;
 mod sketch_menu;
 mod sketch_move_modals;
