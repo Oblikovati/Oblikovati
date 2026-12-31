@@ -3,6 +3,7 @@
 use super::{
     clipboard::ClipboardSelection, geometry::DrawableScale, input::SeatInput, wayland_error,
 };
+use crate::display_identity::display_identity;
 use crate::{ViewportEvent, ViewportWindowAction};
 use smithay_client_toolkit::{
     activation::{ActivationHandler, ActivationState, RequestData},
@@ -41,6 +42,8 @@ pub(super) struct WindowState {
     restored_size: [u32; 2],
     registry: RegistryState,
     output: OutputState,
+    /// The displays that show a part of the window; the last one is the newest.
+    shown_on: Vec<wl_output::WlOutput>,
     activation: Option<ActivationState>,
 }
 
@@ -77,12 +80,20 @@ impl WindowState {
             restored_size: spec.1,
             registry: RegistryState::new(globals),
             output: OutputState::new(globals, qh),
+            shown_on: Vec::new(),
             activation: ActivationState::bind(globals, qh).ok(),
         }
     }
 
     pub(super) fn is_our_surface(&self, surface: &wl_surface::WlSurface) -> bool {
         self.shell.wl_surface() == surface
+    }
+
+    pub(super) fn display_name(&self) -> Option<String> {
+        let info = self.output.info(self.shown_on.last()?)?;
+        let output = info.name.unwrap_or(info.model);
+        let (width, height) = info.physical_size;
+        Some(display_identity(&output, [width, height].map(i64::from)))
     }
 
     pub(super) fn set_visible(&mut self, visible: bool) {
@@ -252,17 +263,23 @@ impl CompositorHandler for WindowState {
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
+        surface: &wl_surface::WlSurface,
+        output: &wl_output::WlOutput,
     ) {
+        if self.is_our_surface(surface) {
+            self.shown_on.push(output.clone());
+        }
     }
     fn surface_leave(
         &mut self,
         _: &Connection,
         _: &QueueHandle<Self>,
-        _: &wl_surface::WlSurface,
-        _: &wl_output::WlOutput,
+        surface: &wl_surface::WlSurface,
+        output: &wl_output::WlOutput,
     ) {
+        if self.is_our_surface(surface) {
+            self.shown_on.retain(|known| known != output);
+        }
     }
 }
 

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Win32 custom-chrome non-client frame handling so no light strip appears above the app bar (#4239).
+use crate::display_identity::display_identity;
 use crate::win32_frame_math::{CustomHitTest, FrameRect, custom_client_rect, custom_hit_test};
 use std::ptr;
 use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM},
-    Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow},
+    Graphics::Gdi::{
+        CreateDCW, DeleteDC, GetDeviceCaps, GetMonitorInfoW, HORZSIZE, MONITOR_DEFAULTTONEAREST,
+        MONITORINFO, MONITORINFOEXW, MonitorFromWindow, VERTSIZE,
+    },
     UI::{
         HiDpi::{GetDpiForWindow, GetSystemMetricsForDpi},
         WindowsAndMessaging::*,
@@ -163,6 +167,44 @@ fn monitor_work_area(hwnd: HWND) -> Option<FrameRect> {
         return None;
     }
     Some(to_frame_rect(info.rcWork))
+}
+
+impl super::NativeWindow {
+    /// The display that has the window. Example: `native.display_name()` is `\\.\DISPLAY1` with
+    /// a size.
+    pub fn display_name(&self) -> Option<String> {
+        display_name(self.hwnd)
+    }
+}
+
+/// The name of the display that has the window, and the size of its glass.
+fn display_name(hwnd: HWND) -> Option<String> {
+    // SAFETY: the caller gives a live window, and the result is only a handle to read.
+    let monitor = unsafe { MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFOEXW::default();
+    info.monitorInfo.cbSize = size_of::<MONITORINFOEXW>() as u32;
+    // SAFETY: `info` is live and writable, and `cbSize` tells that it has the longer form. A null
+    // monitor gives zero.
+    if unsafe { GetMonitorInfoW(monitor, (&raw mut info).cast()) } == 0 {
+        return None;
+    }
+    let output = String::from_utf16_lossy(&info.szDevice);
+    let output = output.trim_end_matches('\0');
+    Some(display_identity(output, glass_size(&info.szDevice)?))
+}
+
+/// The width and the height in millimeters.
+fn glass_size(device: &[u16; 32]) -> Option<[i64; 2]> {
+    // SAFETY: `device` is a terminated name from the system, and the other parameters are optional.
+    let context = unsafe { CreateDCW(device.as_ptr(), ptr::null(), ptr::null(), ptr::null()) };
+    if context.is_null() {
+        return None;
+    }
+    // SAFETY: `context` is live until `DeleteDC`.
+    let size = [HORZSIZE, VERTSIZE].map(|side| unsafe { GetDeviceCaps(context, side as i32) });
+    // SAFETY: this function made `context` and does not use it again.
+    unsafe { DeleteDC(context) };
+    Some(size.map(i64::from))
 }
 
 fn to_frame_rect(rect: RECT) -> FrameRect {

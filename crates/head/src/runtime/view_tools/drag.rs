@@ -65,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.view_tools.last_drag = Some(position);
         let moved = [0, 1].map(|axis| f64::from(position[axis] - last[axis]));
         match tool.change {
-            Change::Scales | Change::Display => {}
+            Change::Scales | Change::Display | Change::Grid => {}
             Change::Track => self.pan_view(moved),
             Change::Planes => {
                 let [near, far] = self.shown_planes();

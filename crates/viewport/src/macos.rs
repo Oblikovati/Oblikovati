@@ -109,6 +109,12 @@ impl NativeWindow {
         let _ = self.cocoa.do_resize();
     }
 
+    /// The display with the most of the window, for the settings of each display.
+    pub fn display_name(&self) -> Option<String> {
+        let screen = ns_window_for(&self.cocoa).ok()?.screen()?;
+        Some(screen.localizedName().to_string())
+    }
+
     /// Return the window backing scale factor, defaulting to `1.0` when unavailable.
     pub fn backing_scale(&self) -> f32 {
         ns_window_for(&self.cocoa)

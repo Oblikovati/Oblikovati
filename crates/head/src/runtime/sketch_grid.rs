@@ -2,7 +2,7 @@
 
 //! Grid and axes of the open sketch as lines in the model (#4308, #4429).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, view_tools::grid::PartGrid};
 use oblikovati_api::types::{Rgba, SketchSettings};
 use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_gui::GuiCommandState;
@@ -21,14 +21,18 @@ const AXIS_COLORS: [Rgba; 2] = [rgba([0.92, 0.18, 0.18, 1.]), rgba([0.20, 0.80, 
 const MINOR_COLOR: Rgba = rgba([0.58, 0.64, 0.72, 0.18]);
 const MAJOR_COLOR: Rgba = rgba([0.68, 0.76, 0.86, 0.35]);
 
-type Segment = [[f64; 2]; 2];
+pub(super) type Segment = [[f64; 2]; 2];
 
-/// What the grid in the view depends on. The camera does not change it.
+/// What the grid in the view depends on.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct GridKey {
-    plane: ViewportPlaneFrame,
-    options: SketchApplicationOptions,
-    settings: Option<SketchSettings>,
+pub(super) enum GridKey {
+    /// The camera does not change the grid of a sketch.
+    Sketch {
+        plane: ViewportPlaneFrame,
+        options: SketchApplicationOptions,
+        settings: Option<SketchSettings>,
+    },
+    Part(PartGrid),
 }
 
 const fn rgba([r, g, b, a]: [f32; 4]) -> Rgba {
@@ -42,13 +46,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.sketch_options = Some(self.workspace.sketch_options().clone());
     }
 
-    /// The grid when it is not the one that the view shows, else `None`. No sketch has no lines.
+    /// The grid when it is not the one that the view shows, else `None`. A part without an open
+    /// sketch has a grid only after Grid Preset.
     pub(super) fn take_sketch_grid(&mut self) -> Option<Vec<ViewportGridLines>> {
-        let key = self.known_sketch_plane().map(|plane| GridKey {
+        let sketch = self.known_sketch_plane().map(|plane| GridKey::Sketch {
             plane,
             options: self.workspace.sketch_options().clone(),
             settings: self.active_sketch_settings(),
         });
+        let key = sketch.or_else(|| self.part_grid().map(GridKey::Part));
         if self.frame.sketch_grid == key {
             return None;
         }
@@ -58,21 +64,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// The axes come last, thus they are over the grid.
 fn grid_lines(key: &GridKey) -> Vec<ViewportGridLines> {
-    let steps = GridSteps::of(&key.options, key.settings.as_ref());
+    match key {
+        GridKey::Part(grid) => {
+            let [minor, major] = grid.segments();
+            line_batches(grid.plane, [&minor, &major], &[])
+        }
+        GridKey::Sketch {
+            plane,
+            options,
+            settings,
+        } => {
+            let steps = GridSteps::of(options, settings.as_ref());
+            let [minor, major] = [steps.minor_segments(options), steps.major_segments(options)];
+            line_batches(*plane, [&minor, &major], &axis_segments(options))
+        }
+    }
+}
+
+/// The axes come last, thus they are over the grid.
+fn line_batches(
+    plane: ViewportPlaneFrame,
+    [minor, major]: [&[Segment]; 2],
+    axes: &[Segment],
+) -> Vec<ViewportGridLines> {
     let batch = |color: &Rgba, segments: &[Segment]| ViewportGridLines {
         color: color.clone(),
         lines: segments
             .iter()
-            .filter_map(|it| in_model(key.plane, it))
+            .filter_map(|it| in_model(plane, it))
             .collect(),
     };
-    let mut lines = vec![
-        batch(&MINOR_COLOR, &steps.minor_segments(&key.options)),
-        batch(&MAJOR_COLOR, &steps.major_segments(&key.options)),
-    ];
-    let axes = axis_segments(&key.options);
+    let mut lines = vec![batch(&MINOR_COLOR, minor), batch(&MAJOR_COLOR, major)];
     let axes = axes.chunks(1).zip(&AXIS_COLORS);
     lines.extend(axes.map(|(axis, color)| batch(color, axis)));
     lines
@@ -136,13 +159,27 @@ impl GridSteps {
     /// One line in each direction for each index, as long as the major grid.
     fn crosses(&self, indexes: impl Iterator<Item = i64>) -> Vec<Segment> {
         let reach = (self.major_every * MAJOR_CELLS_PER_SIDE) as f64;
-        let [half_x, half_y] = self.minor.map(|step| step * reach);
-        let cross = |index: i64| {
-            let [x, y] = self.minor.map(|step| step * index as f64);
-            [[[x, -half_y], [x, half_y]], [[-half_x, y], [half_x, y]]]
-        };
-        indexes.flat_map(cross).collect()
+        let ends = self.minor.map(|step| [-step * reach, step * reach]);
+        let indexes: Vec<i64> = indexes.collect();
+        let line = |axis| lines_across(axis, self.minor[axis], &indexes, ends[1 - axis]);
+        [0, 1].into_iter().flat_map(line).collect()
     }
+}
+
+/// Lines at the multiples `indexes` of `step` along `axis`, each between `ends` of the other axis.
+pub(super) fn lines_across(
+    axis: usize,
+    step: f64,
+    indexes: &[i64],
+    ends: [f64; 2],
+) -> impl Iterator<Item = Segment> {
+    indexes.iter().map(move |index| {
+        let mut line = [[ends[0]; 2], [ends[1]; 2]];
+        for end in &mut line {
+            end[axis] = step * *index as f64;
+        }
+        line
+    })
 }
 
 fn valid_grid_step(snap: f64, snaps: f64, fallback: f64) -> f64 {

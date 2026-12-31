@@ -212,6 +212,23 @@ fn the_center_of_gravity_message_keeps_the_frequency_only_with_ok() {
 }
 
 #[test]
+fn a_question_runs_its_command_only_with_ok() {
+    let _lease = crate::test_context::acquire();
+    let command = GuiShellAction::Command("Edit.DeleteModel.Confirm");
+    for (answer, is_run) in [("OK", true), ("Cancel", false)] {
+        let mut probe = assembly();
+        probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+            title: crate::DELETE_MODEL_TITLE,
+            text: "Delete model?".into(),
+            answer: "OK",
+        });
+        let actions = probe.press(answer, GuiPointerButton::Left);
+        assert_eq!(actions.contains(&command), is_run, "{actions:?}");
+        assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+    }
+}
+
+#[test]
 fn the_message_about_an_outdated_component_offers_its_frequency() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();
