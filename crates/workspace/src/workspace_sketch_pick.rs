@@ -8,7 +8,7 @@
 use crate::{
     types::WorkspaceError,
     workspace::Workspace,
-    workspace_sketch_commit::{edited_sketch, tool_session},
+    workspace_sketch_commit::{constraint_of, edited_sketch, tool_session},
     workspace_sketch_spline_part::SplinePart,
 };
 use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
@@ -135,7 +135,25 @@ impl<F: DocumentFiles> Workspace<F> {
         let pick = self.with_midpoint_role(pick, (point, radius));
         let step = self.state.repl.apply_viewport_pick(pick);
         let step = self.commit_finished_tool(step);
+        let step = self.with_repeated_pair(step);
         self.place_line_segments(step)
+    }
+
+    /// The step with the refusal of Symmetric for two picks that are symmetric already.
+    fn with_repeated_pair(&self, step: CommandLineResult) -> CommandLineResult {
+        let tool = self.state.repl.active_tool();
+        let relation = tool.and_then(|tool| constraint_of(tool.command_id()));
+        let picks = tool.map(|tool| tool.commit_values()).unwrap_or_default();
+        let checked = relation
+            .zip(self.edited_geometry())
+            .map(|(relation, sketch)| relation.refuse_repeated_pair(&picks, sketch));
+        match checked {
+            Some(Err(cause)) if step.error.is_empty() => CommandLineResult {
+                error: cause.to_string(),
+                ..step
+            },
+            _ => step,
+        }
     }
 
     /// A pick of a line near its midpoint tells that place, because a relation can use it as a point.

@@ -45,6 +45,7 @@ mod relation_edit;
 mod relation_edit_tests;
 mod relation_operands;
 mod relation_preserve;
+mod repeated_pair;
 mod sketch3d_meta;
 mod sketch3d_slice;
 #[cfg(test)]

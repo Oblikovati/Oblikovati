@@ -336,3 +336,18 @@ fn the_midpoint_of_a_free_line_is_a_point_only_as_the_second_pick() {
     );
     assert_eq!(s.bench.of_kind("point").len(), points + 1);
 }
+
+/// `symmetric-13`: the second point tells that the pair is symmetric already, before the axis.
+#[test]
+fn symmetric_refuses_a_symmetric_pair_before_the_axis() {
+    let mut s = Shapes::new();
+    let pair = [[2.5, 0.2], [1.5, 0.2]];
+    let ends = pair.map(|at| s.bench.add("point", json!({"points": [at]})));
+    let first = click(&mut s, "GCSYMMETRIC", &pair);
+    assert_eq!(first, "", "a new pair waits for its axis");
+    s.bench.workspace.escape_command_line();
+    s.constrain("symmetry", &[ends[0], ends[1], s.lines[2]])
+        .expect("symmetry");
+    let again = click(&mut s, "GCSYMMETRIC", &[pair[1], pair[0]]);
+    assert!(again.contains("already exists"), "{again}");
+}
