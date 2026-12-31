@@ -143,7 +143,7 @@ fn pattern_strokes(
     }
 }
 
-fn no_strokes(plane: SketchRenderPlane) -> SketchClickStrokes {
+pub(super) fn no_strokes(plane: SketchRenderPlane) -> SketchClickStrokes {
     SketchClickStrokes {
         plane,
         result: None,

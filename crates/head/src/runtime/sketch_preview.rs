@@ -45,8 +45,9 @@ struct PreviewKey {
     regions: usize,
     /// A new image waits for its place.
     places_image: bool,
-    /// The tension in the open Spline Tension window.
-    tension: Option<u8>,
+    /// The tension in the open Spline Tension window, and the base point of Move while it waits for
+    /// the end point.
+    window: (Option<u8>, Option<[f64; 2]>),
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -167,7 +168,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             problem: self.entities_of_problem(),
             regions: self.frame.sketch_input.regions.count(),
             places_image: self.places_sketch_image(),
-            tension: self.frame.spline_tension,
+            window: (self.frame.spline_tension, self.base_of_waiting_move()),
         })
     }
 
@@ -219,6 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
         let pointed = [key.pointed.as_slice(), &key.problem].concat();
         let strokes = workspace.point_out_sketch_entities(strokes, plane, &pointed);
+        let strokes = self.with_moved_geometry(strokes, plane, place);
         Some(self.shade_region_loops(strokes, plane))
     }
 

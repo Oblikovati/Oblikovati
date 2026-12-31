@@ -199,6 +199,22 @@ impl<F: DocumentFiles> Workspace<F> {
             _ => strokes,
         }
     }
+
+    /// The strokes with `entities` at the place where a move by `by` centimeters puts them.
+    ///
+    /// # Example
+    /// `workspace.preview_sketch_move(strokes, plane, (&picked, [1.0, 0.0]))`
+    pub fn preview_sketch_move(
+        &self,
+        strokes: Arc<dyn SketchOverlaySampler>,
+        plane: SketchRenderPlane,
+        moved: (&[u64], [f64; 2]),
+    ) -> Arc<dyn SketchOverlaySampler> {
+        match self.edited_geometry() {
+            Some(sketch) => SketchKernelService::preview_move(strokes, plane, sketch, moved),
+            None => strokes,
+        }
+    }
 }
 
 /// The entities, the relations and the parts of splines that are selected.
