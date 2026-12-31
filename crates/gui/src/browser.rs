@@ -157,7 +157,7 @@ impl BrowserTree<'_> {
     fn modeling_tail(&self, end: &str, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         self.origin(view, actions);
         self.parameters();
-        self.blocks(view);
+        self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
         self.layers(actions);
@@ -298,11 +298,11 @@ impl BrowserTree<'_> {
             }
         }
     }
-    fn blocks(&self, view: &mut BrowserView) {
+    fn blocks(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         if !self.browser.block_definitions.is_empty()
             && let Some(_blocks) = self.branch(block_rows::BRANCH, true)
         {
-            block_rows::definition_rows(self.ui, self.browser, view);
+            block_rows::definition_rows(self.ui, self.state, view, actions);
         }
     }
     fn sketches(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

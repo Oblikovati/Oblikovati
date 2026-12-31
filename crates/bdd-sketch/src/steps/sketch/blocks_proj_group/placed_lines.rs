@@ -6,15 +6,12 @@ use super::super::{
     format_text_group::curve_format,
     measure_tool,
     pick::{self, Target},
-    shared::{active_sketch_index, invoke_tool, tap_key},
+    shared::tap_key,
 };
-use crate::{steps::expect, wait::wait_for, world::BddWorld};
-use oblikovati_api::wire::SketchArgs;
-use std::time::Duration;
+use super::block_tool;
+use super::placed_block::{Place, are_at, origins};
+use crate::{steps::expect, world::BddWorld};
 
-type Place = [f64; 2];
-
-const PLACE_TIME: Duration = Duration::from_millis(3000);
 /// Length of the line of `Block1`, in centimeters: the contract does not give the curves of a
 /// block, and Measure checks this value.
 const LINE_LENGTH: f64 = 20.6514;
@@ -47,7 +44,7 @@ pub(super) fn target(world: &BddWorld) -> Place {
 
 /// Start Place Block and click the sketch origin.
 pub(super) fn place_first(world: &mut BddWorld) {
-    invoke_tool(world, "Sketch.PlaceBlock");
+    block_tool::choose_for_definition(world, "Block1", "Place Block");
     let middle = [LINE_LENGTH / 2.0, TARGET_HEIGHT / 2.0];
     pick::look_at_area(world, middle, VIEW_SIZE);
     pick::click(world, Target::At([0.0, 0.0]));
@@ -59,37 +56,6 @@ fn place_second(world: &mut BddWorld) {
     let at = target(world);
     pick::click(world, Target::At(at));
     are_at(world, &[[0.0, 0.0], at]);
-}
-
-/// The sketch has one block at each of `places`, in the order of the clicks.
-fn are_at(world: &BddWorld, places: &[Place]) {
-    let mut found = Vec::new();
-    let settled = wait_for(PLACE_TIME, || {
-        found = origins(world);
-        let fits = |(at, wanted): (&Place, &Place)| {
-            (at[0] - wanted[0]).hypot(at[1] - wanted[1]) < SAME_PLACE
-        };
-        let all = found.len() == places.len() && found.iter().zip(places).all(fits);
-        all.then_some(())
-    });
-    assert!(
-        settled.is_some(),
-        "placed blocks: expected them at {places:?}, got {found:?}"
-    );
-}
-
-fn origins(world: &BddWorld) -> Vec<Place> {
-    let sketch_index = active_sketch_index(world);
-    let client = world.client().expect("wire client");
-    let listed = client
-        .sketch()
-        .block_instances(&SketchArgs { sketch_index });
-    let blocks = listed.expect("sketch.blockInstances").instances;
-    let places = blocks.unwrap_or_default().into_iter().map(|block| {
-        let place = block.position.unwrap_or_default();
-        Place::try_from(place.as_slice()).expect("two coordinates")
-    });
-    places.collect()
 }
 
 /// Open Measure and click the line of each placed block.

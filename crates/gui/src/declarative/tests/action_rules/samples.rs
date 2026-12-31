@@ -325,9 +325,9 @@ fn part_features() -> Vec<GuiShellAction> {
 }
 
 fn block_style(document: u64) -> GuiShellAction {
-    GuiShellAction::SetBlockDefinitionStyle {
+    GuiShellAction::SetBlockStyle {
         document,
-        name: "Block1".into(),
+        block: crate::GuiBlockTarget::Definition("Block1".into()),
         style: Default::default(),
     }
 }

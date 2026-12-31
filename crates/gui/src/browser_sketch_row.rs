@@ -23,7 +23,7 @@ pub(super) fn sketch_row(
     }
     record_sketch_item(ui, row, view, chosen);
     SketchMenuCtx { ui, state, row }.draw(view, action, actions);
-    sketch_children(ui, state, row.id, actions);
+    sketch_children(ui, state, (row.id, view), actions);
 }
 fn is_sketch_selected(state: &GuiCommandState, id: DocumentSketchId) -> bool {
     state
@@ -52,14 +52,14 @@ fn record_sketch_item(ui: &Ui, row: &GuiBrowserSketch, view: &mut BrowserView, c
 fn sketch_children(
     ui: &Ui,
     state: &GuiCommandState,
-    sketch: DocumentSketchId,
+    (sketch, view): (DocumentSketchId, &mut BrowserView),
     actions: &mut Vec<GuiShellAction>,
 ) {
     rectangular_patterns(ui, state, sketch, actions);
     circular_patterns(ui, state, sketch, actions);
     equation_curves(ui, state, sketch, actions);
     curves_on_face(ui, state, sketch, actions);
-    super::block_rows::instance_rows(ui, state, sketch, actions);
+    super::block_rows::instance_rows(ui, state, (sketch, view), actions);
     super::image_rows::image_rows(ui, state, sketch, actions);
 }
 fn curves_on_face(

@@ -24,8 +24,9 @@ fn in_browser(action: &Action, state: &GuiCommandState) -> Option<bool> {
             document, sketch, ..
         } => takes_edits(state, *document) && has_sketch(state, *sketch),
         Action::EditSketch { document, sketch } => can_open(state, *document, *sketch),
-        Action::SetSketchLineStyle { document, .. }
-        | Action::SetBlockDefinitionStyle { document, .. } => takes_edits(state, *document),
+        Action::SetSketchLineStyle { document, .. } | Action::SetBlockStyle { document, .. } => {
+            takes_edits(state, *document)
+        }
         Action::SetDocumentSketchSettings { document, .. } => {
             takes_edits(state, *document) && state.document_sketch_settings.is_some()
         }
