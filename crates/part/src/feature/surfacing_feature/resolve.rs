@@ -20,6 +20,7 @@ use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
     EditedSurface, refresh_symmetry, refresh_trim_surface, refresh_untrimmed,
 };
+use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
@@ -180,10 +181,20 @@ impl SurfacingFeatureDefinition {
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
         refresh_sizes(&mut op, refs, part)?;
-        // The sizes give the places of the planes, thus the sections come after them.
-        refresh_sections(&mut op, refs, part, self_id)?;
+        refresh_curves_on_surfaces(&mut op, refs, part, self_id)?;
         Ok((op, trims))
     }
+}
+
+/// The sizes give the places of the section planes, thus this comes after `refresh_sizes`.
+fn refresh_curves_on_surfaces(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+    self_id: Option<FeatureId>,
+) -> Result<(), String> {
+    refresh_sections(op, refs, part, self_id)?;
+    refresh_surface_curve(op, refs, part, self_id)
 }
 
 fn refresh_sizes(

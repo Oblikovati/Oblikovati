@@ -184,10 +184,21 @@ fn curve_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
             ..
         } => curve_cv(profile) + curve_cv(rail_1) + rail_2.as_ref().map_or(0, curve_cv),
         Op::Square { c0, c1, d0, d1, .. } => [c0, c1, d0, d1].into_iter().map(curve_cv).sum(),
-        Op::Revolve { profile, .. } | Op::Curve3D { curve: profile, .. } => curve_cv(profile),
-        Op::SetPlanar { boundary, .. } => curve_cv(boundary),
-        _ => return None,
+        _ => return single_curve(operation).map(curve_cv),
     })
+}
+
+fn single_curve(operation: &SurfacingOperation) -> Option<&crate::surfacing::NurbsCurve3D> {
+    use SurfacingOperation as Op;
+    match operation {
+        Op::Revolve { profile: curve, .. }
+        | Op::Curve3D { curve, .. }
+        | Op::CurveOnSurface { curve, .. }
+        | Op::SetPlanar {
+            boundary: curve, ..
+        } => Some(curve),
+        _ => None,
+    }
 }
 
 fn patch_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {

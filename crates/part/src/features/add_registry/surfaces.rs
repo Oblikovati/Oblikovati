@@ -6,7 +6,8 @@ use crate::features::{
     surfacing_slices::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
-        keypoint_curve, planarize, subdiv_revolve, surface_primitive, surface_repair,
+        keypoint_curve, planarize, subdiv_revolve, surface_curve, surface_primitive,
+        surface_repair,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -248,6 +249,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Cut surfaces with parallel planes and keep the section curves as one feature.",
         &contour::CONTOUR_ARGS,
         contour::add_contour,
+    ),
+    kind(
+        featureargs::KIND_CURVE_ON_SURFACE,
+        "Draw a curve through points on a surface; the curve stays on the surface.",
+        &surface_curve::SURFACE_CURVE_ARGS,
+        surface_curve::add_surface_curve,
     ),
     kind(
         subdiv_revolve::KIND_SUBDIV_REVOLVE,

@@ -23,6 +23,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Curve & COS Offset", "Surface.OffsetCurve"),
         entry("Curve & COS Trim", "Surface.TrimCurve"),
         entry("Contour", "Surface.Contour"),
+        entry("Curve on Surface", "Surface.CurveOnSurface"),
     ]
 }
 

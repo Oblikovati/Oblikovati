@@ -63,9 +63,7 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a panel gap built with the primary range from 0\\.2 to 0\\.8 and the secondary range from 0 to 1|\
     a patch trimmed along one curve-on-surface that also carries a second curve-on-surface no trim uses|\
     a patch trimmed in two stages with one region pin in each stage|\
-    a patch with a closed curve-on-surface that no trim uses|\
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
-    a patch with one hidden curve-on-surface and one curve-on-surface used by a trim|\
     a patch with three curves-on-surface, one of which crosses it from edge to edge|\
     a periodic curve of degree 3 with five different CVs|\
     a persistent curve continuity locator made with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\

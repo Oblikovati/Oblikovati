@@ -15,6 +15,7 @@ use crate::{
     },
     features::{
         feature_args::refuse_unused,
+        surfacing_slices::surface_curve::report::visual_curve_refusal,
         wire_helpers::wire_err,
         wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_refs::{
@@ -174,11 +175,23 @@ fn resolve_curve_tool_ref(
         ..Default::default()
     };
     let c = resolve_curve_input(doc, eval, &sel, "trim.toolRef")?;
+    refuse_visual_tool(doc, c.geom_ref.as_ref())?;
     let tool = SurfaceTrimTool::Curve3D {
         curve: c.curve,
         direction,
     };
     Ok((tool, collect_refs([c.geom_ref])))
+}
+
+fn refuse_visual_tool(
+    doc: &PartDocument,
+    tool: Option<&SurfacingGeometryRef>,
+) -> Result<(), DomainError> {
+    let Some(SurfacingGeometryRef::ModelEdge { feature_id, .. }) = tool else {
+        return Ok(());
+    };
+    let refusal = feature_id.and_then(|id| visual_curve_refusal(doc, id));
+    refusal.map_or(Ok(()), |cause| Err(wire_err("trim.toolRef", cause)))
 }
 
 pub(super) fn plane_reference(

@@ -257,7 +257,9 @@ impl SurfacingOperation {
         mesh_options: Option<MeshFeatureOptions>,
     ) -> Option<Result<BrepBodyModel, String>> {
         match self {
-            Self::Curve3D { curve, .. } => Some(eval_curve_3d_body(curve)),
+            Self::Curve3D { curve, .. } | Self::CurveOnSurface { curve, .. } => {
+                Some(eval_curve_3d_body(curve))
+            }
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
             Self::MeshSurface {
                 kind,

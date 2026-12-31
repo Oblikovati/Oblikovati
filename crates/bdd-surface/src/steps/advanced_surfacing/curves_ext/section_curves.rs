@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sections of a surface and curves that a user draws on it (#4405).
+//! Sections of a surface (#4405).
 //!
-//! The application has no Dynamic Section or New Curve on Surface tool yet. Each step
-//! starts the tool by its name, thus the failure names the tool that is not there.
+//! The application has no Dynamic Section tool yet. The step starts the tool by its name, thus the
+//! failure names the tool that is not there.
 use crate::{
     steps::{
         advanced_surfacing::{
             assertions::live_bodies,
             edit_panel::set_open_choice,
             geometry_probe::{Point3, SAME_POINT_CM, body_edges, nearest_on_surface},
-            shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
-            tool_picks::{accept, begin, new_features, pick_at, pick_face_near},
+            shared::{add_named_feature, click_ui_widget, send_key},
+            tool_picks::{accept, begin, new_features, pick_face_near},
             tool_windows::fill_field,
         },
         expect,
@@ -23,13 +23,6 @@ use serde_json::json;
 const PANEL: &str = "CurvedPanel";
 const LENGTH_CM: f64 = 9.0;
 const STEP_CM: f64 = 1.0;
-/// Four places in the plane of patch P1 of the fixture, in cm.
-const DRAWN: [Point3; 4] = [
-    [2.0, 2.0, 0.0],
-    [4.0, 5.0, 0.0],
-    [6.0, 4.0, 0.0],
-    [8.0, 7.0, 0.0],
-];
 
 /// A panel with an arch along X and along Y, from the origin to 9 cm.
 #[given("a curved panel")]
@@ -133,62 +126,4 @@ fn then_five_sections(world: &mut BddWorld) {
     let places = section_places(world);
     assert_even_steps(&places);
     assert_eq!(places.len(), 5, "sections at {places:?}");
-}
-
-#[given("New Curve on Surface is active with degree 3")]
-fn given_new_curve_on_surface(world: &mut BddWorld) {
-    begin(world, "New Curve on Surface");
-    expect::field_value(world, "Degree", "3");
-}
-
-#[when("I pick patch P1 and click four points on it and finish")]
-fn when_draw_on_patch(world: &mut BddWorld) {
-    pick_face_near(world, "Surface", DRAWN[1]);
-    for at in DRAWN {
-        pick_at(world, "Points", at);
-    }
-    accept(world);
-}
-
-#[then("a curve-on-surface lies on P1 through those points")]
-fn then_curve_through_points(world: &mut BddWorld) {
-    let made = crate::steps::advanced_surfacing::tool_picks::made(world);
-    let hit =
-        crate::steps::advanced_surfacing::geometry_probe::nearest_on_edge(world, &made, 0, &DRAWN);
-    let largest = hit.distances.iter().copied().fold(0.0, f64::max);
-    // A click has the accuracy of one pixel of the view.
-    assert!(
-        largest <= 0.05,
-        "the curve is {largest} cm from a clicked place"
-    );
-}
-
-/// The trim takes the curve as its tool, and it then makes a surface with a smaller boundary.
-#[then("it can be used as a trim boundary")]
-fn then_curve_trims_patch(world: &mut BddWorld) {
-    begin(world, "Surface.Trim");
-    pick_face_near(world, "Surface", DRAWN[0]);
-    pick_at(world, "Cutting Tool", DRAWN[1]);
-    accept(world);
-    assert_eq!(new_features(world).len(), 1, "the trimmed patch");
-}
-
-#[given("a Visual curve on surface")]
-fn given_visual_curve(world: &mut BddWorld) {
-    given_curved_panel(world);
-    start_named_tool(world, "New Curve on Surface");
-    click_ui_widget(world, "Visual");
-}
-
-#[when("I use it as a trim input")]
-fn when_trim_with_visual_curve(world: &mut BddWorld) {
-    begin(world, "Surface.Trim");
-    pick_at(world, "Cutting Tool", DRAWN[1]);
-}
-
-/// The tool gives a reason, and OK stays unavailable.
-#[then("it is rejected")]
-fn then_visual_curve_rejected(world: &mut BddWorld) {
-    expect::text_shown(world, &["visual"]);
-    expect::widget_enabled(world, &["OK"], false);
 }

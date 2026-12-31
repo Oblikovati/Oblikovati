@@ -241,7 +241,6 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     it has the same active CV, the same three passive CVs and the same weight for each passive CV|\
     it has the same keypoints as before|\
     it is a checkbox that is off|\
-    it is still listed among the curves-on-surface of the patch|\
     it is still periodic after I save the document, close it and open it again|\
     it lists a distance locator between the two points\
     )$")]
