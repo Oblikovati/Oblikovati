@@ -333,3 +333,112 @@ fn an_extension_without_a_merge_is_a_separate_surface() {
         assert_eq!(part.body_count(), 2, "{mode}");
     }
 }
+
+/// The area in square centimetres of each face that covers a part of the surface in the middle.
+fn edited_areas(part: &mut Fixture, before: &[Face]) -> Vec<f64> {
+    let kept: Vec<_> = before.iter().map(|face| face.key.clone()).collect();
+    let edited = faces(part).into_iter().filter(|face| {
+        let others = [&kept[0], &kept[2]];
+        !others.contains(&&face.key)
+    });
+    let edited: Vec<_> = edited.collect();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let place = (evaluated.scope(), evaluated.document_guid());
+    let bodies = evaluated.evaluation().ordered_bodies();
+    let area =
+        |(solid, face): (&NamedSolid, &Face)| solid.face_area_cm2(place.0, place.1, &face.key).ok();
+    bodies
+        .flat_map(|solid| edited.iter().map(move |face| (solid, face)))
+        .filter_map(area)
+        .collect()
+}
+
+fn part_with_a_trimmed_surface(keep: TrimKeepRegion) -> (Fixture, Vec<Face>) {
+    let (mut part, before) = part_with_three_surfaces();
+    let plane = add_plane(&mut part);
+    let mode = match keep {
+        TrimKeepRegion::Divide => "divide",
+        _ => "keepInside",
+    };
+    let key = &before[EDITED].key;
+    let args = json!({ "targetFaceKey": key, "toolRef": plane, "trimMode": mode });
+    part.add("trim", args);
+    assert_kept(&mut part, &before, &[EDITED], mode);
+    (part, before)
+}
+
+/// An edit that changes only the control points keeps the trims, also after a second edit. The full
+/// surface has 36 cm2, and the part before the plane has 21 cm2.
+#[test]
+fn an_edit_of_a_trimmed_surface_keeps_its_trims() {
+    for (keep, expected) in [
+        (TrimKeepRegion::KeepInside, vec![21.0]),
+        (TrimKeepRegion::Divide, vec![15.0, 21.0]),
+    ] {
+        let (mut first, before) = part_with_a_trimmed_surface(keep);
+        assert_areas(&mut first, &before, &expected, "trim");
+        let (mut untrimmed, same) = part_with_three_surfaces();
+        for (kind, args) in edits(&mut untrimmed, &same).into_iter().take(4) {
+            let mut part = first.clone_of();
+            let current = faces(&mut part).remove(EDITED).key;
+            let args = args.to_string().replace(&before[EDITED].key, &current);
+            part.add(kind, serde_json::from_str(&args).unwrap());
+            assert_kept(&mut part, &before, &[EDITED], kind);
+            assert_areas(&mut part, &before, &expected, kind);
+            let current = faces(&mut part).remove(EDITED).key;
+            let again = json!({ "targetFaceKey": current, "smoothingFactor": "0.2" });
+            part.add("fairSurface", again);
+            assert_areas(&mut part, &before, &expected, &format!("fair after {kind}"));
+        }
+    }
+}
+
+/// The align closes a gap of 5 mm along 6 cm, and the other edits bend the surface, thus an area can
+/// be a little larger. A lost trim adds 15 cm2.
+fn assert_areas(part: &mut Fixture, before: &[Face], expected: &[f64], label: &str) {
+    assert_eq!(failures(part), "", "{label}");
+    let mut areas = edited_areas(part, before);
+    areas.sort_by(f64::total_cmp);
+    let is_near = |(area, expected): (&f64, &f64)| (area - expected).abs() < 3.0;
+    let is_right = areas.len() == expected.len() && areas.iter().zip(expected).all(is_near);
+    assert!(
+        is_right,
+        "{label}: areas {areas:?}, expected about {expected:?}"
+    );
+}
+
+/// A trim follows the old side, thus a merged extension would not be in the surface.
+#[test]
+fn a_merged_extension_of_a_trimmed_surface_is_a_failure_and_the_trim_stays() {
+    let (mut part, before) = part_with_a_trimmed_surface(TrimKeepRegion::KeepInside);
+    let edge = part.edge([6.5, 3.0, 0.0]);
+    let args = json!({ "edgeRef": edge, "distance": "5 mm", "merge": true });
+    let made = part.try_add("extend", args).unwrap().to_string();
+    assert!(made.contains("Untrim or use a natural boundary"), "{made}");
+    let areas = edited_areas(&mut part, &before);
+    assert!(
+        areas.len() == 1 && (areas[0] - 21.0).abs() < 1e-6,
+        "{areas:?}"
+    );
+}
+
+/// The two parts of an imported divided surface are one surface, also in a body with others.
+#[test]
+fn an_edit_of_one_part_changes_all_parts_of_the_surface() {
+    let left = [[0.0, 0.0], [0.5, 0.0], [0.5, 1.0], [0.0, 1.0]];
+    let divided = trim_surface_with_uv_loop(&patch(STARTS[1]), &left, TrimKeepRegion::Divide);
+    let mut body = three_surfaces();
+    body.faces.splice(1..2, divided.unwrap().faces);
+    body.lumps[0].shells[0].faces = vec![0, 1, 2, 3];
+    let mut part = fixture();
+    let surfaces = NonParametricBaseOutputType::Surface;
+    let base = NonParametricBaseDefinition::new(body, surfaces).unwrap();
+    let base = PartFeatureDefinition::NonParametricBase(Box::new(base));
+    part.doc.append_feature("Imported", base).unwrap();
+    let mut before = faces(&mut part);
+    let fair = json!({ "targetFaceKey": before[1].key, "smoothingFactor": "0.4" });
+    part.add("fairSurface", fair);
+    assert_kept(&mut part, &before, &[1, 2], "fair of a part");
+    before.remove(2);
+    assert_areas(&mut part, &before, &[18.0, 18.0], "fair of a part");
+}

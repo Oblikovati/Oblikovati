@@ -5,13 +5,17 @@ use super::{
     inputs_face_key::{FACE_KIND, base_face_keys},
 };
 use crate::{
-    feature::{FeatureId, non_parametric_base::BsplineSurfaceModel},
+    feature::{
+        FeatureId,
+        non_parametric_base::{BrepFaceModel, BsplineSurfaceModel},
+    },
     history::DocumentEditHistory,
     identity::{DocumentGuid, ReferenceEnvelope},
     kernel::{
         NamedSolid,
         body_queries::{decode_hex_key, hex_key},
     },
+    surfacing::advanced_ops::is_trimmed,
 };
 
 type Place<'a> = (&'a DocumentEditHistory, DocumentGuid);
@@ -96,5 +100,12 @@ fn trimmed_surface(
     face: &[u8],
 ) -> Result<Option<BsplineSurfaceModel>, String> {
     let face = solid.body_face_geometry(history, document, &hex_key(face), false)?;
-    Ok(face.surface.bspline.filter(|_| face.trimmed))
+    let face = BrepFaceModel {
+        surface: face.surface,
+        loops: face.loops.unwrap_or_default(),
+        ..Default::default()
+    };
+    // A plane or a cylinder is one face of a solid, thus it has no other parts.
+    let has_parts = face.surface.bspline.is_some() && is_trimmed(&face)?;
+    Ok(face.surface.bspline.filter(|_| has_parts))
 }

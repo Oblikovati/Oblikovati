@@ -4,7 +4,8 @@
 //! The body of the source can have other surfaces. They are not an input of the tool, because they
 //! stay in their body (#4405).
 use super::{
-    SurfaceTrimTool, SurfacingGeometryRef,
+    ResolvedSurfacingFeature, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef,
+    SurfacingOperation,
     inputs_resolve::resolve_surface_body_ref_before,
     resolve::{ResolveCtx, refresh_trim_tool},
     resolve_offset::selected_face,
@@ -12,7 +13,10 @@ use super::{
 use crate::{
     feature::{FeatureId, non_parametric_base::BrepBodyModel},
     history::DocumentSnapshot,
-    surfacing::{advanced_ops::surface_parts, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{
+        advanced_ops::{surface_parts, with_trims_of},
+        primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
+    },
 };
 
 /// The surface of `source`, and the parts of it with the place of the selected one when the source
@@ -34,6 +38,55 @@ pub(super) fn surface_and_parts(
     let selected = selected_face(snapshot, source, before, (&surface, &body))?;
     let parts = surface_parts(&body, selected)?;
     Ok((surface, Some(parts)))
+}
+
+/// An operation, and the parts of the surface that it changes when they have trims.
+pub(super) type EditedSurface = (SurfacingOperation, Option<BrepBodyModel>);
+
+impl SurfacingFeatureDefinition {
+    /// The operation, and the parts of the trimmed surface that it changes in place.
+    pub(super) fn resolve_with_trims(
+        &self,
+        part: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<EditedSurface, String> {
+        let op = match (self.recipe.detach, self.recipe.attach) {
+            (Some(detach), _) => self.detached_pieces(detach, part, self_id)?.remove(0),
+            (None, Some(attach)) => self.attached_sources(attach, part, self_id)?,
+            (None, None) => return self.refreshed_operation(part, self_id),
+        };
+        Ok((op, None))
+    }
+}
+
+impl ResolveCtx<'_> {
+    /// The surface that the feature changes. Its trims go to the result (#4405).
+    pub(super) fn edited_surface(
+        &self,
+        source: &SurfacingGeometryRef,
+    ) -> Result<NurbsSurfacePatch, String> {
+        let (surface, parts) = surface_and_parts(self.snapshot, source, self.self_id, 0)?;
+        self.trims.replace(parts.map(|(body, _)| body));
+        Ok(surface)
+    }
+}
+
+impl ResolvedSurfacingFeature {
+    /// The surface of this feature, for an operation that makes one surface without a trim.
+    pub(super) fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+        let options = self.eval_options();
+        self.operation.build_patch_with_options(&options)
+    }
+
+    /// The body of this feature. An edit of a trimmed surface keeps the trims.
+    pub(crate) fn build_body(&self) -> Result<BrepBodyModel, String> {
+        let options = self.eval_options();
+        let body = self.operation.build_body_model_with_options(&options)?;
+        match &self.trims {
+            Some(parts) => with_trims_of(body, parts),
+            None => Ok(body),
+        }
+    }
 }
 
 pub(super) fn refresh_untrimmed(

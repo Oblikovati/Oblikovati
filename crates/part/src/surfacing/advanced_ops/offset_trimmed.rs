@@ -31,6 +31,14 @@ pub fn trimmed_face_sheet(
     Ok(Some(sheet))
 }
 
+/// Whether the loops of a NURBS face remove a part of its surface.
+///
+/// # Example
+/// `let has_trim = is_trimmed(&body.faces[0])?;`
+pub fn is_trimmed(face: &BrepFaceModel) -> Result<bool, String> {
+    has_effect(face, &surface_of(face)?)
+}
+
 /// The parts of the surface of face `face_index` as a body of their own, and the place of that face
 /// among them. The other surfaces of `body` are not in the result.
 ///
@@ -70,6 +78,32 @@ fn sheet_of_parts<'a>(
         full.lumps[0].shells.push(BrepShellModel { faces });
     }
     full
+}
+
+/// Give `changed` the trims of `parts`, which has the parts of the surface before the change. The
+/// trims are curves in U and V, thus they are right only when the change keeps the ranges of U and V.
+///
+/// # Example
+/// `let body = with_trims_of(fair.to_brep_body_model(), &parts)?;`
+pub fn with_trims_of(
+    changed: BrepBodyModel,
+    parts: &BrepBodyModel,
+) -> Result<BrepBodyModel, String> {
+    if parts.faces.len() == 1 && trimmed_face_sheet(parts, 0)?.is_none() {
+        return Ok(changed);
+    }
+    let ([new], [old, ..]) = (changed.faces.as_slice(), parts.faces.as_slice()) else {
+        let counts = [&changed, parts].map(|body| body.faces.len());
+        return Err(format!("trims for {counts:?} faces: expected one surface"));
+    };
+    let [new, old] = [surface_of(new)?, surface_of(old)?].map(|it| (it.u_domain(), it.v_domain()));
+    if new != old {
+        return Err(format!(
+            "a trimmed surface with U and V {old:?} became {new:?}: expected a surface without a \
+             trim. Untrim or use a natural boundary"
+        ));
+    }
+    Ok(sheet_of_parts(changed, parts.faces.iter()))
 }
 
 /// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.

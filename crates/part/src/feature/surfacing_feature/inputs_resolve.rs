@@ -133,16 +133,14 @@ fn resolve_surfacing_chain_face(
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     let (owners, name) = ((end.record.id(), root), end.record.name());
     let resolved = surface_inputs(snapshot, end)?;
-    let eval_opts = resolved.eval_options();
-    if let Ok(patch) = resolved.operation.build_patch_with_options(&eval_opts) {
+    if resolved.trims.is_none()
+        && let Ok(patch) = resolved.build_patch()
+    {
         let tag = end.role.map(OutputRole::tag);
         validate_single_patch_ref_key((name, tag), target.reference_key, owners)?;
         return Ok((with_unit_domain(patch, end.definition)?, None));
     }
-    let body = resolved
-        .operation
-        .build_body_model_with_options(&eval_opts)?;
-    extract_body_face_patch(name, body, target, owners)
+    extract_body_face_patch(name, resolved.build_body()?, target, owners)
 }
 
 fn surface_inputs(
@@ -173,6 +171,7 @@ fn side_surface(
         boundary_options: None,
         sides: Vec::new(),
         role: Some(role),
+        trims: None,
     })
 }
 

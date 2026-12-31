@@ -136,3 +136,22 @@ fn the_parts_of_one_surface_leave_the_other_surfaces_out() {
     assert_eq!(alone.faces[0].surface, body.faces[3].surface);
     assert!(surface_parts(&body, 4).unwrap_err().contains("0..4"));
 }
+
+#[test]
+fn a_changed_surface_takes_the_trims_only_with_the_same_ranges() {
+    let parts = trimmed(&LEFT_HALF, TrimKeepRegion::Divide);
+    let kept = with_trims_of(plane().to_brep_body_model(), &parts).expect("trims");
+    assert_eq!(kept.faces.len(), 2);
+    assert_eq!(kept.faces[1].loops, parts.faces[1].loops);
+    let mut longer = plane();
+    longer.u_knots.iter_mut().for_each(|knot| *knot *= 2.0);
+    let longer = longer.to_brep_body_model();
+    let cause = with_trims_of(longer.clone(), &parts).unwrap_err();
+    assert!(
+        cause.contains("Untrim or use a natural boundary"),
+        "{cause}"
+    );
+    let full = trimmed(&AROUND, TrimKeepRegion::KeepInside);
+    assert!(is_trimmed(&parts.faces[0]).unwrap() && !is_trimmed(&full.faces[0]).unwrap());
+    assert_eq!(with_trims_of(longer.clone(), &full), Ok(longer));
+}
