@@ -74,7 +74,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
     I create a line from 0 0 0 to 20 0 0|\
-    I create a linear array with Number 5 on Axis 1 and Number 5 on Axis 2|\
     I create a tube flange on the curve with Create Flange on|\
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
