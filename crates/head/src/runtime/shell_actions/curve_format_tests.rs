@@ -142,14 +142,20 @@ fn a_loaded_type_is_not_in_the_list_of_a_different_document() {
 }
 
 #[test]
-fn the_formats_hide_and_show_without_a_new_step() {
+fn the_check_box_and_the_ribbon_button_each_make_one_step() {
     let _lease = crate::test_context::acquire();
     let mut rt = with_window();
     assert!(shown(&rt).shows_formats);
     ask(&mut rt, Ask::ShowFormats(false));
     assert!(!shown(&rt).shows_formats);
-    ask(&mut rt, Ask::ShowFormats(true));
+    ask(&mut rt, Ask::ShowFormats(false));
+    rt.start_command("Sketch.ShowFormat").expect("the button");
     assert!(shown(&rt).shows_formats);
+    for shows in [false, true] {
+        rt.start_command("Edit.Undo").expect("undo");
+        frame(&mut rt);
+        assert_eq!(shown(&rt).shows_formats, shows);
+    }
     ask(&mut rt, Ask::Close);
     assert_eq!(rt.build_frame_commands().curve_format, None);
 }

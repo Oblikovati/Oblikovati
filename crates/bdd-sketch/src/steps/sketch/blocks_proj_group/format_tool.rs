@@ -4,12 +4,17 @@
 use super::{block_props_tool as props, ops, placed_block};
 use crate::{
     steps::expect,
-    steps::sketch::{dimensions_group::line_tool, pick, view_colors},
+    steps::sketch::{
+        dimensions_group::line_tool,
+        format_text_group::format_tool::{apply_loaded, choose},
+        pick, view_colors,
+    },
     wait::wait_for,
     world::BddWorld,
 };
 use std::time::Duration;
 
+const WINDOW: &str = "Geometry Format";
 const SHOW_TIME: Duration = Duration::from_millis(3000);
 /// The line that the fixture has beside its rectangle: the first one in the sketch.
 const SEPARATE_LINE: usize = 0;
@@ -59,23 +64,33 @@ pub(super) fn activate(world: &mut BddWorld) {
     formats_shown(world, true);
 }
 
-/// Choose the line type, the color, and the weight that new geometry gets.
+/// Load the line type from the definition file and choose the color and the weight. Without a
+/// selected curve, these become the format of new geometry.
 ///
 /// # Example
 /// `format_tool::set_creation_format(world, ["BORDER", "Blue", "3.99 mm"])`
-pub(super) fn set_creation_format(world: &mut BddWorld, choices: [&str; 3]) {
-    ops::open_folded_tool(world, "Format", "Geometry Format");
-    for (list, choice) in [props::LINE_TYPE, props::COLOR, props::WEIGHT]
-        .iter()
-        .zip(choices)
-    {
-        choose(world, list, choice);
-    }
+pub(super) fn set_creation_format(world: &mut BddWorld, [line_type, color, weight]: [&str; 3]) {
+    expect::selected(world, 0);
+    ops::open_folded_tool(world, "Format", WINDOW);
+    apply_loaded(world, line_type);
+    choose(world, props::COLOR, color);
+    choose(world, props::WEIGHT, weight);
+    close(world);
 }
 
-fn choose(world: &mut BddWorld, list: &str, choice: &str) {
-    props::choose(world, list, choice);
-    expect::field_value(world, list, choice);
+fn close(world: &mut BddWorld) {
+    ops::tap_key(world, "Escape");
+    expect::panel_open(world, &[WINDOW], false);
+}
+
+/// Give the selected curves the color of this name.
+///
+/// # Example
+/// `format_tool::assign_color(world, "Red")`
+pub(super) fn assign_color(world: &mut BddWorld, color: &str) {
+    ops::open_folded_tool(world, "Format", WINDOW);
+    choose(world, props::COLOR, color);
+    close(world);
 }
 
 /// The separate line of the fixture gets a red, broken line with the window Geometry Format.
@@ -86,11 +101,10 @@ pub(super) fn assign_to_line(world: &mut BddWorld) {
     look_at_line(world);
     pick::click(world, line_tool::curve(world, SEPARATE_LINE));
     expect::selected(world, 1);
-    ops::open_folded_tool(world, "Format", "Geometry Format");
+    ops::open_folded_tool(world, "Format", WINDOW);
     choose(world, props::LINE_TYPE, "Dashed");
     choose(world, props::COLOR, "Red");
-    ops::tap_key(world, "Escape");
-    expect::panel_open(world, &["Geometry Format"], false);
+    close(world);
 }
 
 fn look_at_line(world: &BddWorld) {
@@ -109,13 +123,20 @@ pub(super) fn line_has_format(world: &mut BddWorld, assigned: bool) {
     pick::click(world, pick::Target::Empty);
     expect::selected(world, 0);
     let ends = line_tool::ends(world, SEPARATE_LINE);
-    placed_block::line_is_broken(world, ends.map(|end| inside(end, ends)), assigned);
-    let color = if assigned {
-        view_colors::RED
-    } else {
-        view_colors::PURPLE
-    };
-    line_is_colored(world, color);
+    line_shows(world, ends, assigned.then_some(view_colors::RED));
+}
+
+/// The view shows the line between `ends` as a broken line in `assigned`, or with the default look.
+///
+/// # Example
+/// `format_tool::line_shows(world, [[0.0, 0.0], [1.0, 0.0]], Some(view_colors::BLUE))`
+pub(super) fn line_shows(
+    world: &mut BddWorld,
+    ends: [[f64; 2]; 2],
+    assigned: Option<view_colors::Color>,
+) {
+    placed_block::line_is_broken(world, ends.map(|end| inside(end, ends)), assigned.is_some());
+    line_has_color(world, ends, assigned);
 }
 
 /// A place near `end` on the line. The point at the end hides the pattern there.
@@ -123,9 +144,17 @@ fn inside(end: [f64; 2], [from, to]: [[f64; 2]; 2]) -> [f64; 2] {
     [0, 1].map(|axis| end[axis] + ((from[axis] + to[axis]) / 2.0 - end[axis]) * POINT_PART)
 }
 
-/// The area is longer than one gap of the broken line.
-fn line_is_colored(world: &mut BddWorld, color: view_colors::Color) {
-    let [from, to] = line_tool::ends(world, SEPARATE_LINE);
+/// The line between `ends` has the color `assigned`, or the default purple. The area is longer than
+/// one gap of the broken line.
+///
+/// # Example
+/// `format_tool::line_has_color(world, [[0.0, 0.0], [1.0, 0.0]], None)`
+pub(super) fn line_has_color(
+    world: &mut BddWorld,
+    [from, to]: [[f64; 2]; 2],
+    assigned: Option<view_colors::Color>,
+) {
+    let color = assigned.unwrap_or(view_colors::PURPLE);
     let at = [0, 1].map(|axis| from[axis] + (to[axis] - from[axis]) * COLORED_PART);
     let [x, y] = pick::pixel_at(world, at);
     let [half, size] = COLOR_AREA;

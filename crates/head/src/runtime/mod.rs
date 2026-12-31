@@ -70,6 +70,7 @@ mod freeform_interaction;
 mod freeform_specs;
 mod gui_documents;
 mod guid_source;
+mod image_links;
 pub mod in_place_edit;
 mod input_routing;
 mod key_routing;
@@ -281,6 +282,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         }
         self.frame.last_scene_stamp = stamp;
+        self.find_missing_images()?;
         let snapshot = self
             .workspace
             .active_display_snapshot()

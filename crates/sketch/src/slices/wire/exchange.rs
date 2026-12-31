@@ -6,11 +6,12 @@ use crate::{
     document_sketch::{DocumentSketchId, WorkPlaneOrigin},
     sketch::{Sketch2D, SketchEntityId, SketchError},
     slices::{
-        drawing_file::{DrawingCurve, read_curves},
+        drawing_file::{DrawingCurve, read_curves, read_unit},
         drawing_insert::insert_curves,
     },
 };
 use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::{Dimension, UnitsOfMeasure, convert_value};
 use std::fmt::Write as _;
 
 pub(super) fn try_dispatch(
@@ -32,7 +33,7 @@ fn import_dxf(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     let args: ImportDXFArgs = decode_args(METHOD_IMPORT_DXF, request)?;
     let raw = read_non_empty_file(METHOD_IMPORT_DXF, &args.path)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DXF)?;
-    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DXF, &args.path, &raw)?;
+    let (entities, is_3d) = parse_entities((METHOD_IMPORT_DXF, &args.path), &raw, &ctx.units)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDXFResult {
         is3_d: is_3d,
@@ -46,7 +47,7 @@ fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     let raw = read_non_empty_file(METHOD_IMPORT_DWG, &args.path)?;
     reject_binary_dwg_header(&raw)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DWG)?;
-    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DWG, &args.path, &raw)?;
+    let (entities, is_3d) = parse_entities((METHOD_IMPORT_DWG, &args.path), &raw, &ctx.units)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDWGResult {
         is3_d: is_3d,
@@ -55,11 +56,12 @@ fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     })
 }
 
-/// A file without a known entity is refused, because an empty sketch would look like a success.
+/// The curves in centimeters. A file without a known entity is refused, because an empty sketch
+/// would look like a success.
 fn parse_entities(
-    method: &str,
-    path: &str,
+    (method, path): (&str, &str),
     raw: &[u8],
+    units: &UnitsOfMeasure,
 ) -> Result<(Vec<DrawingCurve>, bool), Error> {
     let (entities, is_3d) = read_curves(raw);
     if entities.is_empty() {
@@ -67,7 +69,19 @@ fn parse_entities(
             "{method} file {path:?}: expected at least one LINE, CIRCLE, ARC, or POINT entity in an ASCII DXF stream"
         )));
     }
-    Ok((entities, is_3d))
+    let scale = drawing_scale(raw, units)?;
+    let entities = entities.into_iter().map(|curve| curve.scaled(scale));
+    Ok((entities.collect(), is_3d))
+}
+
+/// The centimeters of one unit of the drawing. A drawing without a unit has the length unit of the
+/// document, as in the window Import AutoCAD Drawing.
+fn drawing_scale(raw: &[u8], units: &UnitsOfMeasure) -> Result<f64, Error> {
+    match read_unit(raw) {
+        Some(unit) => convert_value(1.0, unit, "cm")
+            .map_err(|cause| Error(format!("drawing unit {unit:?}: {cause}"))),
+        None => Ok(units.from_preferred(1.0, Dimension::Length).value),
+    }
 }
 
 fn reject_binary_dwg_header(raw: &[u8]) -> Result<(), Error> {
@@ -181,7 +195,10 @@ fn build_imported_geometry(
 }
 
 fn build_ascii_dxf(ctx: &SketchWireContext<'_>) -> (String, usize) {
-    let mut out = String::from("0\nSECTION\n2\nENTITIES\n");
+    // The positions are in centimeters, which is unit 5 of a drawing.
+    let mut out = String::from(
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n5\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n",
+    );
     let mut count = 0;
     for placed in ctx.sketches.sketches() {
         count += write_sketch_dxf_entities(placed.geometry(), &mut out);
