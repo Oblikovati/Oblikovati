@@ -15,7 +15,11 @@ use crate::{
         wire_helpers::dto::resolve_open_or_closed_profile,
     },
     kernel::body_queries::hex_key,
-    surfacing::{fillets_blends::FlangeDirection, tool_contract::ContinuityOrder},
+    surfacing::{
+        fillets_blends::{FlangeDirection, FlangeSpec},
+        iso_curve::IsoCurve,
+        tool_contract::ContinuityOrder,
+    },
     vec3,
 };
 use oblikovati_sketch::DocumentSketchId;
@@ -187,7 +191,7 @@ fn ruled_of_side(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
         FlangeDirection::PullDirection(direction) => ("sweep", Some(direction)),
     };
     panel_map([
-        ("edges", shown_list(&surface.input_refs().sketch_curve_refs)),
+        ("edges", flange_source(surface, spec)),
         ("type", shown_choice(RULINGS, ruling)),
         ("distance", expr_val(spec.length, "cm")),
         ("draftAngle", expr_val(spec.draft_angle_deg, "deg")),
@@ -195,6 +199,24 @@ fn ruled_of_side(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
         ("flip", PanelValue::Toggle(spec.flip)),
         ("chain", PanelValue::Toggle(false)),
     ])
+}
+
+/// The edge of a flange, or the isoparametric curve inside its surface.
+fn flange_source(surface: &SurfacingFeatureDefinition, spec: &FlangeSpec) -> PanelValue {
+    let refs = surface.input_refs();
+    let Some(at) = spec.iso_at else {
+        return shown_list(&refs.sketch_curve_refs);
+    };
+    let curve = |source: &SurfacingGeometryRef| match source {
+        SurfacingGeometryRef::SurfaceBody { reference_key, .. } => Some(IsoCurve {
+            constant_v: !spec.edge.is_u_boundary(),
+            at,
+            face: reference_key.clone()?,
+        }),
+        _ => None,
+    };
+    let curves = refs.body_refs.iter().filter_map(curve);
+    sel_val(curves.map(|curve| curve.to_string()).collect())
 }
 
 fn sweep_direction_and_flip(step: [f64; 3]) -> (PanelValue, bool) {

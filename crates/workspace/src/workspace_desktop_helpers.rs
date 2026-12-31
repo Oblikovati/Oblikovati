@@ -281,7 +281,7 @@ fn part_browser_item(
     evaluated: &EvaluatedPart,
 ) -> Option<WorkspaceBrowserItem> {
     let id = FeatureId::new(raw_id).ok()?;
-    let health_summary = evaluated.feature_health_summary(DatumFeatureId(raw_id));
+    let health_summary = evaluated.feature_defect_text(DatumFeatureId(raw_id));
     Some(WorkspaceBrowserItem {
         id,
         name: name.to_owned(),

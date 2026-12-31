@@ -174,6 +174,12 @@ impl RenderView {
         Ok([VISIBLE_ON_FACES, HIDDEN_ON_FACES])
     }
 
+    /// The layers without a depth test: for dashed lines below the edges, and for solid lines.
+    pub(super) fn layers_over_faces(&self) -> Result<[Graphic3dZLayerId; 2], String> {
+        self.edge_layers()
+            .map(|layers| [layers.dashed, layers.grid])
+    }
+
     pub(super) fn grid_layer(&self) -> Result<Graphic3dZLayerId, String> {
         self.edge_layers().map(|layers| layers.grid)
     }

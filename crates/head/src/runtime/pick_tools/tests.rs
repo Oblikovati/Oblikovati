@@ -134,6 +134,24 @@ fn pick_visible_leaves_out_a_hidden_surface() {
 }
 
 #[test]
+fn pick_by_layer_completes_the_layer_and_then_unpicks_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_two_levels();
+    add_patch(&mut rt, [-1.0, 0.1], [-0.2, 0.9], 0.0);
+    let bodies = rt.listed_bodies().unwrap();
+    let keys = [&bodies[0].key, &bodies[2].key];
+    let layer = json!({"name": "A", "bodyKeys": keys});
+    call_wire(&mut rt, "collections.create", layer);
+    frame(&mut rt);
+    run(&mut rt, "Select.PickByLayer");
+    assert!(rt.status_message().contains("surfaces, faces or shells"));
+    click(&mut rt, ViewportButton::Left, [0.6, 0.5]);
+    assert_eq!(rt.selected_model_items(), ["body/0", "body/2"]);
+    click(&mut rt, ViewportButton::Left, [-0.6, 0.5]);
+    assert!(rt.selected_model_items().is_empty());
+}
+
+#[test]
 fn the_buttons_toggle_add_and_unpick() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_with_two_levels();

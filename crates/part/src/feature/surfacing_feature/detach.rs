@@ -17,7 +17,6 @@ use crate::{
     },
 };
 use serde::{Deserialize, Serialize};
-use std::sync::Arc;
 
 /// Where a feature divides its source.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -65,11 +64,7 @@ impl SurfacingFeatureDefinition {
     /// let halves = definition.with_detach(DetachRecipe { at: 0.5, in_v: false });
     /// ```
     pub fn with_detach(self, detach: DetachRecipe) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.detach = Some(detach);
-        Self {
-            recipe: Arc::new(recipe),
-        }
+        self.with_change(|recipe| recipe.detach = Some(detach))
     }
 
     /// Where this feature divides its source, when it does.

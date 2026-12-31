@@ -7,6 +7,7 @@ use super::{
     curve_overlay::{Outline, ShownCurves},
     datum_preview::DatumPanelKey,
     object_looks::ShownLines,
+    pick_tools::is_cv,
     placement_guides::ShownGuides,
     selected_strokes::SELECTED_WIDTH,
     view_mirror::ViewMirror,
@@ -123,7 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document: self.shown_document(),
             curves: self.shown_curves(),
             mirror: self.view_mirror(),
-            lines: self.frame.object_looks.shown_lines(),
+            lines: self.front_lines(),
             selected: self.outlined_items(),
             defective: self.defective_items(),
             panel: self.datum_panel_key(),
@@ -271,8 +272,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         cross: f64,
     ) -> Result<(), String> {
         let [hulls, vertices] = self.shown_hulls()?;
+        let first = overlay.lines.len();
         overlay.add_outline(&hulls, (&palette.border, cross));
         overlay.add_outline(&vertices, (&CURVE_COLOR, cross));
+        overlay.lift_lines_from(first);
         Ok(())
     }
 
@@ -301,8 +304,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for item in items.iter().filter(|item| has_outline(item)) {
             match self.outline_of(item) {
                 Ok(lines) => {
+                    let first = overlay.lines.len();
                     overlay.fill_plane(item, &lines, style.0);
                     overlay.add_outline(&lines, style);
+                    if is_cv(item) {
+                        overlay.lift_lines_from(first);
+                    }
                 }
                 Err(cause) => self.status_message = format!("{item:?} is not shown: {cause}"),
             }
@@ -372,10 +379,9 @@ impl WorkOverlay {
                 border: palette.border.clone(),
             }),
             &[start, end] => self.lines.push(ViewportDatumAxis {
-                endpoints: [start, end],
-                color: AXIS_COLOR,
                 width: AXIS_WIDTH,
                 selected: false,
+                ..solid([start, end], &AXIS_COLOR)
             }),
             points => {
                 self.has_crosses = true;
@@ -393,6 +399,9 @@ impl WorkOverlay {
             } else {
                 &CURVE_COLOR
             };
+            if let Some(opacity) = looks.xray {
+                self.add_seen_through(lines, color, (looks.curve_width, opacity));
+            }
             self.add_lines(lines, color, looks.curve_width);
         }
         self.add_lines(&looks.boxes, &CURVE_COLOR, BOX_WIDTH);
@@ -406,6 +415,7 @@ impl WorkOverlay {
             width,
             // The view draws a line that is not selected as a center line, with dashes and dots.
             selected: true,
+            over_faces: false,
         }));
     }
 
@@ -444,6 +454,14 @@ impl WorkOverlay {
         }
     }
 
+    /// A hull goes along the edges of its surface, which would hide it. Thus the view draws a hull
+    /// and its CVs over the model.
+    fn lift_lines_from(&mut self, first: usize) {
+        for line in &mut self.lines[first..] {
+            line.over_faces = true;
+        }
+    }
+
     fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], (color, cross): (&Rgba, f64)) {
         for line in lines {
             if line[0] != line[1] {
@@ -463,6 +481,7 @@ fn solid(endpoints: [[f64; 3]; 2], color: &Rgba) -> ViewportDatumAxis {
         color: color.clone(),
         width: SELECTED_WIDTH,
         selected: true,
+        over_faces: false,
     }
 }
 

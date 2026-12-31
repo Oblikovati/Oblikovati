@@ -3,6 +3,7 @@
 //! with exact length and draft-angle verification (Milestone M49 P1, #4252).
 
 use super::super::{
+    align_rebuild::detach_patch,
     curves::NurbsCurve3D,
     fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
     primary_surfaces::NurbsSurfacePatch,
@@ -46,6 +47,10 @@ pub struct FlangeSpec {
     /// Flip the reference pull/normal direction.
     #[serde(default)]
     pub flip: bool,
+    /// Put the flange on the isoparametric curve at this fraction of the range across `edge`, and
+    /// not on the edge (#4405). `edge` is then `UMax` or `VMax`: the end of the part before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub iso_at: Option<f64>,
 }
 
 impl FlangeSpec {
@@ -64,6 +69,9 @@ impl FlangeSpec {
 /// Example: `let flange = build_flange(&spec)?;`
 pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     validate_flange_spec(spec)?;
+    if let Some(at) = spec.iso_at {
+        return build_flange(&at_inner_curve(spec, at)?);
+    }
     let edge = extract_edge_curve_primary(&spec.base_surface, spec.edge, false)?;
     let has_crown = spec.crown.abs() > GEOM_EPS;
     let across = usize::from(has_crown) + 1;
@@ -76,6 +84,23 @@ pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     };
     let flange = section_along_rail(rail.clone(), &section, SURFACE_FIT_TOL_CM, &section_at)?;
     Ok(flange.patch)
+}
+
+/// The same flange on the part of the surface that ends at the isoparametric curve. A closed
+/// surface stays complete, and it then starts and ends at the curve.
+fn at_inner_curve(spec: &FlangeSpec, at: f64) -> Result<FlangeSpec, String> {
+    let in_v = !spec.edge.is_u_boundary();
+    let before = detach_patch(&spec.base_surface, in_v, at)?.swap_remove(0);
+    let edge = match in_v {
+        true => SurfaceEdgeSide::VMax,
+        false => SurfaceEdgeSide::UMax,
+    };
+    Ok(FlangeSpec {
+        base_surface: before,
+        edge,
+        iso_at: None,
+        ..spec.clone()
+    })
 }
 
 /// The weight of a rational edge at `u`. A flange with the weights of its edge is exact on a

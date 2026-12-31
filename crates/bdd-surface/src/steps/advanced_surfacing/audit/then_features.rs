@@ -8,7 +8,6 @@ use cucumber::{gherkin::Step, then};
     \"L1\" is the current layer|\
     \"hood\" is marked Exclusive and \"roof\" is not|\
     \"k1\" comes before \"k2\" at the level where the group was|\
-    24 copies of the bead are created|\
     72 copies are created in one group of the array|\
     Auto Scale is off and the scale value reads 5|\
     Auto Smooth U is on and Max Smoothing Deviation shows 0\\.5 mm|\
@@ -172,7 +171,6 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     a blend curve of degree 5 with one span is created|\
     a blend is built whose cross-section follows the first profile at its position and the second profile at its position|\
     a corner patch closes the corner|\
-    a flange is previewed along that isoparametric curve|\
     a passive CV that is farther along the hull moves by less than a nearer one|\
     a seam follows the shared edge across both surfaces|\
     a subdivision body is created from the region|\

@@ -75,7 +75,6 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the badge geometry follows the mesh while keeping its relative height|\
     the badge has the same conformed shape as before the save|\
     the badge has the same position, rotation and scale on the panel as before the save|\
-    the bead and its copies form a grid of 25 items|\
     the bend path of the rig is the same chain of two curves|\
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\

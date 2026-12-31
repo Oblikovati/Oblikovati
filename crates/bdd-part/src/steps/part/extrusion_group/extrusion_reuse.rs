@@ -6,12 +6,17 @@ use crate::steps::expect;
 use crate::{
     steps::part::{
         panel, preset_ops,
-        shared::{click_part_widget, ensure_live_sketch_rect, open_part_fixture, open_part_panel},
+        shared::{
+            click_part_widget, ensure_live_sketch_rect, open_part_fixture, right_click_part_widget,
+        },
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::SketchArgs;
+
+/// The feature and its source sketch, as the panel of an accepted feature names them.
+const BREADCRUMB: [&str; 2] = ["Extrusion1", "Sketch1"];
 
 #[given("a fresh copy of `fixtures/cad/extrusion/extrusion-dimension-pick.opd` is open")]
 fn given_open_two_profile_sketch(world: &mut BddWorld) {
@@ -96,20 +101,33 @@ fn given_extrude_waits_for_active_sketch(world: &mut BddWorld) {
 #[given("a feature Properties panel shows the accepted feature and its source sketch")]
 fn given_open_source_breadcrumb(world: &mut BddWorld) {
     let _ = ensure_live_sketch_rect(world);
-    open_part_panel(world, "Create.Extrude", "Extrude");
+    preset_ops::open_draft(world, "Extrude");
+    panel::accept(world, "Extrude");
+    right_click_part_widget(world, "Extrusion1");
+    click_part_widget(world, "Edit Feature");
+    for step in BREADCRUMB {
+        expect::text_shown(world, &[step]);
+    }
 }
 
+/// A click on the name of the panel is a click on its middle, thus on a group of its fields.
 #[when("the user chooses the source sketch in the breadcrumb")]
 fn when_choose_breadcrumb_sketch(world: &mut BddWorld) {
-    click_part_widget(world, "Extrude");
+    panel::press(world, BREADCRUMB[1], "tab");
 }
 
 #[then("the source sketch becomes the active edit context")]
 fn then_source_is_active(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch1"]);
+    expect::widget_enabled(world, &["Finish Sketch"], true);
 }
 
 #[then("the breadcrumb distinguishes the current sketch from its parent feature")]
 fn then_source_receives_active_accent(world: &mut BddWorld) {
-    expect::text_shown(world, &["Sketch1"]);
+    let nodes = world.query_widgets().expect("query widgets");
+    let active = BREADCRUMB.map(|name| {
+        let step = nodes.iter().find(|n| n.role == "tab" && n.name == name);
+        step.unwrap_or_else(|| panic!("the step {name:?} in the breadcrumb"))
+            .checked
+    });
+    assert_eq!(active, [false, true], "active steps of {BREADCRUMB:?}");
 }

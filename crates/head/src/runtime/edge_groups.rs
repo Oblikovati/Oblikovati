@@ -34,6 +34,9 @@ const FACE_CHAIN_TOGGLES: [&str; 4] = [
 const EXTRUDE_COMMAND: &str = "Create.Extrude";
 const SURFACE_OUTPUT: &str = "surface";
 const SHELL_COMMAND: &str = "Modify.Shell";
+const FLANGE_COMMAND: &str = "Surface.RuledSurface";
+/// The start of the reference of a curve inside a surface.
+const ISO_CURVE: &str = "iso:";
 const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
 
 /// The edges that the user clicked, for the selection that the runtime stored last.
@@ -86,14 +89,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if field.id == SelectorKind::SURFACE_POINTS {
             return self.surface_point_at(at);
         }
-        if !self.takes_open_curve(field) {
-            return self.face_as_profile(field, at).unwrap_or(item);
+        if self.takes_iso_curve(field) && matches!(item, Ok(None)) {
+            return self.iso_curve_at(at);
         }
-        // A sketch with a free end has no certified profile, and the search for one then fails.
+        if self.takes_open_curve(field) {
+            return self.open_curve_at(at, item);
+        }
+        self.face_as_profile(field, at).unwrap_or(item)
+    }
+
+    /// A sketch with a free end has no certified profile, and the search for one then fails.
+    fn open_curve_at(
+        &mut self,
+        at: [i32; 2],
+        item: Result<Option<String>, String>,
+    ) -> Result<Option<String>, String> {
         match self.item_at(SelectorKind::SketchEntity, at)? {
             Some(curve) => Ok(Some(curve)),
             None => item,
         }
+    }
+
+    /// Only a flange starts on a curve inside a surface (#4405).
+    fn takes_iso_curve(&self, field: &SelectorField) -> bool {
+        let spec = self.shell.property_panel().active_spec();
+        field.kind == SelectorKind::Edge
+            && spec.is_some_and(|spec| spec.command_id == FLANGE_COMMAND)
+    }
+
+    fn iso_curve_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let Some(hit) = self.pick_surface_at(at)? else {
+            return Ok(None);
+        };
+        let curve = self.workspace.iso_curve_near(&hit);
+        curve.map_err(|cause| cause.to_string())
     }
 
     /// The coordinates of the place on a surface at the cursor (#4405).
@@ -141,7 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         items: Vec<String>,
     ) -> Result<Vec<String>, String> {
         let chain = match field.kind {
-            SelectorKind::Edge if self.edge_chain_is_on() => {
+            SelectorKind::Edge if self.edge_chain_is_on() && !has_iso_curve(&items) => {
                 self.workspace.edge_group(&items, "Chain", [0.0; 3])
             }
             SelectorKind::AnyEntity if self.has_boundary_chain(field) => {
@@ -369,4 +398,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
         controls.find(|control| control.id() == id)
     }
+}
+
+fn has_iso_curve(items: &[String]) -> bool {
+    items.iter().any(|item| item.starts_with(ISO_CURVE))
 }

@@ -83,6 +83,7 @@ mod sketch_options_panel;
 pub(crate) mod sketch_pick_cue;
 mod snap_spacing;
 pub mod software_update;
+pub(crate) mod source_breadcrumb;
 pub mod view_models;
 mod viewport_legends;
 pub(crate) mod window_tiles;
@@ -159,7 +160,8 @@ pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::{
-    DELETE_ACTIVE_TITLE, DELETE_MODEL_TITLE, OUTDATED_COMPONENT_TITLE, notice_command,
+    CLEAN_UP_TITLE, DELETE_ACTIVE_TITLE, DELETE_MODEL_TITLE, OUTDATED_COMPONENT_TITLE,
+    notice_command,
 };
 pub use operation_dialogs::simplify_window::*;
 pub use operation_dialogs::sketch_doctor::{
@@ -203,6 +205,7 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use source_breadcrumb::GuiSourceBreadcrumb;
 pub use viewport_legends::GuiViewportLegend;
 pub(crate) use viewport_legends::ViewportLegends;
 pub use window_tiles::{GuiWindowArrangement, GuiWindowTile};

@@ -2,6 +2,7 @@
 //! Curve on Surface: a curve through places on a surface, which stays on that surface (#4405).
 mod panel;
 pub(crate) mod report;
+mod unused;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};

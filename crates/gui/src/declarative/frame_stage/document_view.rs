@@ -6,7 +6,10 @@ use crate::GuiShellAction;
 use crate::application::document_creation::workspaces::WorkspaceArea;
 use crate::application::document_tabs::previews::{PreviewKey, front_key};
 use crate::application::viewport_orientation::ViewControlVisibility;
-use crate::declarative::operation_dialogs::OperationWindow;
+use crate::declarative::{operation_dialogs::OperationWindow, source_breadcrumb};
+
+/// The distance of the source breadcrumb from the corner of the document area.
+const SOURCE_MARGIN: f32 = 8.0;
 
 impl FrameStage<'_> {
     pub(super) fn draw_document_view(
@@ -189,6 +192,8 @@ impl FrameStage<'_> {
             .measure
             .draw(ui, &request.commands, front, actions);
         self.workspace.selection_toolbar(ui, request, actions);
+        let corner = [front.left, front.top].map(|side| side + SOURCE_MARGIN);
+        source_breadcrumb::draw_over_sketch(ui, &request.commands, corner, actions);
     }
 }
 

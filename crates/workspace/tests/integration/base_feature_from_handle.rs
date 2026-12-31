@@ -25,7 +25,7 @@ fn add_base_feature(part: &mut TestPart, handle: &Value, label: &str) {
     );
 }
 
-fn save_and_reopen(part: &mut TestPart) {
+pub(super) fn save_and_reopen(part: &mut TestPart) {
     let host = part.host();
     let id = call(&host, METHOD_DOCUMENTS_LIST, json!({}))["documents"][0]["id"].clone();
     let save = json!({"document": id, "newFullDocumentName": PATH});

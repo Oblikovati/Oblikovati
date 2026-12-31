@@ -9,10 +9,11 @@ use crate::steps::advanced_surfacing::{
         notes::{recall, remember},
         saved_planes::create_named_plane,
     },
+    curves_ext::drawn_on_surface::draw_on_flat_patch,
     domain_checks::create_keypoint_line,
-    eval::blackbox::{create_studio_appearance, ensure_cv_curve, ensure_part_doc, tap_named_key},
+    eval::blackbox::{create_studio_appearance, ensure_part_doc, tap_named_key},
     eval_ext2::canvas_picture::make_canvas,
-    geometry_probe::{edge_samples, largest},
+    geometry_probe::{edge_samples, feature_body, largest},
     shared::{click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{SIDE_CURVES, create_surface_from_boundaries, lift_first_side},
     tool_picks::{accept, begin, made},
@@ -23,9 +24,16 @@ use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::{
     json::EmptyObject,
-    wire::{BodyCollectionInfo, CollectionsCreateArgs, SelectArgs},
+    wire::{AssignAppearanceArgs, BodyCollectionInfo, CollectionsCreateArgs, SelectArgs},
 };
 
+/// The switches of the panel of Clean Up.
+const CLEAN_UP_CATEGORIES: [&str; 4] = [
+    "Delete Empty Layers and Folders",
+    "Delete Unused Shaders",
+    "Delete Unused Curves on Surface",
+    "Delete Locators",
+];
 const UNUSED_SHADER: &str = "StudioShader";
 const CANVAS_PLANE: &str = "CanvasPlane";
 const HISTORY_SURFACE: &str = "HistorySrf";
@@ -194,23 +202,59 @@ fn then_plane_remains_without_image(world: &mut BddWorld) {
 #[given("a scene with an empty layer and an unused shader")]
 fn given_scene_empty_layer_unused_shader(world: &mut BddWorld) {
     create_studio_appearance(world, UNUSED_SHADER);
+    for shader in [UNUSED_SHADER, "default"] {
+        assign_to_part(world, shader);
+    }
+    assert!(has_unused_shader(world), "the part keeps {UNUSED_SHADER:?}");
     create_scene_col(world, "EmptyLayer", None);
 }
 
+/// The part keeps a copy of each appearance that it had, thus the first one is then unused.
+fn assign_to_part(world: &BddWorld, name: &str) {
+    let client = world.client().expect("wire client");
+    let known = client.appearances().list().expect("appearances.list");
+    let mut known = known.appearances.unwrap_or_default().into_iter();
+    let found = known.find(|it| it.display_name == name || it.id == name);
+    let args = AssignAppearanceArgs {
+        scope: "part".into(),
+        key: String::new(),
+        appearance_id: found.unwrap_or_else(|| panic!("no appearance {name:?}")).id,
+    };
+    let assigned = client.appearances().assign(&args);
+    assigned.unwrap_or_else(|e| panic!("model.assignAppearance({name:?}): {e}"));
+}
+
+/// The library of the project also has the shader, and Clean Up does not change the library.
+fn has_unused_shader(world: &BddWorld) -> bool {
+    let client = world.client().expect("wire client");
+    let shaders = client.appearances().list().expect("appearances.list");
+    let mut shaders = shaders.appearances.unwrap_or_default().into_iter();
+    shaders.any(|it| it.display_name == UNUSED_SHADER && it.source == "document")
+}
+
+/// Each category is on at the start. The command asks before it deletes, thus the user confirms.
 #[when("I clean up with those categories selected")]
 #[when("I run Clean Up with all categories on")]
 fn when_clean_up(world: &mut BddWorld) {
     start_named_tool(world, "Clean Up");
+    expect::widget_checked(world, &CLEAN_UP_CATEGORIES, true);
+    let before = list_scene_collections(world).len();
+    click_ui_widget(world, "OK");
+    expect::dialog_open(world, true);
+    expect::text_shown(world, &["1 layers?"]);
+    assert_eq!(
+        list_scene_collections(world).len(),
+        before,
+        "layers before the answer"
+    );
+    click_ui_widget(world, "OK");
+    expect::dialog_open(world, false);
 }
 
 #[then("the empty layer and the unused shader are removed")]
 fn then_empty_layer_and_shader_removed(world: &mut BddWorld) {
     assert_no_collection(world);
-    let client = world.client().expect("wire client");
-    let shaders = client.appearances().list().expect("appearances.list");
-    let shaders = shaders.appearances.unwrap_or_default();
-    let found = shaders.iter().any(|a| a.display_name == UNUSED_SHADER);
-    assert!(!found, "expected no {UNUSED_SHADER:?}, got {shaders:?}");
+    assert!(!has_unused_shader(world), "expected no {UNUSED_SHADER:?}");
 }
 
 fn assert_no_collection(world: &BddWorld) {
@@ -220,15 +264,20 @@ fn assert_no_collection(world: &BddWorld) {
 
 #[given("a group whose only child is an unused curve-on-surface on its own layer")]
 fn given_group_with_unused_cos_on_own_layer(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-    let keys = live_bodies(world).into_iter().map(|b| b.key).collect();
-    create_scene_col(world, "CurveLayer", Some(keys));
+    let [start, end] = [[2.0, 2.0, 0.0], [8.0, 6.0, 0.0]];
+    let curve = draw_on_flat_patch(world, &[start, end]);
+    let body = feature_body(world, &curve);
+    create_scene_col(world, "CurveLayer", Some(vec![body.key]));
 }
 
 #[then("the curve-on-surface, the group and the layer are all removed")]
 fn then_cos_group_layer_removed(world: &mut BddWorld) {
     assert_no_collection(world);
-    assert_no_bodies(world);
+    let left = live_bodies(world);
+    assert!(
+        left.len() == 1 && left[0].faces == 1,
+        "expected only the surface below the curve, got {left:?}"
+    );
 }
 
 /// Click a place in the view for each guideline.

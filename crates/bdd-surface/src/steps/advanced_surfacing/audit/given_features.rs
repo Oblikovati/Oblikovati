@@ -43,7 +43,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    Multi-Surface Draft is active|\
     Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
     Rail is active with 1 generation curve and 2 rails|\
@@ -251,7 +250,6 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a disposable surface patch is open|\
     a document with one referenced file|\
     a document with one referenced file that has been moved away on disk|\
     a draft flange preview on two curves|\

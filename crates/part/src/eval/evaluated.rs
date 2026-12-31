@@ -62,6 +62,7 @@ pub struct EvaluatedPart {
     evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     stats: EvaluationStats,
     pub(super) names: super::health_text::FeatureNames,
+    pub(super) broken: super::health_text::BrokenHistories,
     /// The service gives the same cache to each of its results.
     pub(crate) locators: Arc<Mutex<LocatorCache>>,
 }
@@ -83,6 +84,7 @@ impl EvaluatedPart {
             evaluation,
             stats,
             names: Default::default(),
+            broken: Default::default(),
             locators: Default::default(),
         }
     }

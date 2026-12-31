@@ -185,6 +185,7 @@ fn recipe_round_trips_for_all_primary_operations() {
                 length: 2.0,
                 crown: 0.0,
                 flip: false,
+                iso_at: None,
             }),
         },
     ];

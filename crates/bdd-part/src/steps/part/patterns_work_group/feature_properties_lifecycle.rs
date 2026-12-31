@@ -6,7 +6,7 @@ use crate::{
     steps::part::{
         panel,
         patterns_work_group::ops::{
-            assert_body_count_at_least, assert_feature_exists, model_tree, select_refs,
+            assert_body_count_at_least, assert_feature_exists, face_keys, model_tree, select_refs,
             work_surface_count,
         },
         shared::{
@@ -14,10 +14,15 @@ use crate::{
             click_part_widget, execute_part_command, right_click_part_widget, tap_part_key,
         },
         shared_fixtures::{ensure_live_solid_box, import_into_part},
+        solid_pick,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use std::time::Duration;
+
+const FIT_TIME: Duration = Duration::from_secs(5);
 
 #[given(
     regex = r"^a (Properties panel|task dialog|in-canvas toolbar|work geometry input|Freeform task dialog) is open for (creating a new feature|editing a feature|editing a selection|choosing a reference|creating a new form) with a pending change$"
@@ -199,7 +204,8 @@ fn import_stl_into_part(world: &mut BddWorld, relative: String) {
 )]
 fn open_fit_mesh_face_and_pick_facet(world: &mut BddWorld) {
     panel::open(world, "Part.FitMeshFace", "Fit Mesh Face");
-    select_refs(world, &["mesh/0/facet/0"]);
+    let facet = face_keys(world, 0).remove(0);
+    solid_pick::click_face(world, 0, &facet);
     panel::choose(world, "Face Type", "Plane");
 }
 
@@ -207,11 +213,16 @@ fn open_fit_mesh_face_and_pick_facet(world: &mut BddWorld) {
 fn fit_mesh_face_has_valid_preview(world: &mut BddWorld) {
     expect::panel_open(world, &["Fit Mesh Face"], true);
     panel::field_holds(world, "Face Type", "Plane");
+    expect::widget_enabled(world, &["Apply"], true);
 }
 
+/// The click on Apply and the request for the surfaces go to the application on two ways, thus the
+/// request can arrive before the click.
 #[then("the resulting surface is added to the model")]
 fn fitted_surface_added(world: &mut BddWorld) {
-    assert!(work_surface_count(world) >= 1, "expected fitted surface");
+    let count = || (work_surface_count(world) >= 1).then_some(());
+    let added = wait_for(FIT_TIME, count);
+    assert!(added.is_some(), "expected a fitted surface, got none");
 }
 
 #[then("the task dialog stays open with its selection cleared")]
@@ -222,13 +233,16 @@ fn fit_mesh_face_stays_open_cleared(world: &mut BddWorld) {
 
 #[when("the user cancels a subsequent uncommitted selection")]
 fn cancel_subsequent_fit_mesh_face(world: &mut BddWorld) {
+    let facet = face_keys(world, 0).remove(1);
+    solid_pick::click_face(world, 0, &facet);
+    expect::widget_enabled(world, &["Apply"], true);
     click_part_widget(world, "Cancel");
 }
 
 #[then("the dialog closes and the fitted surface remains")]
 fn fit_mesh_face_closes_surface_remains(world: &mut BddWorld) {
     assert_panel_closed(world, "Fit Mesh Face");
-    assert!(work_surface_count(world) >= 1, "expected fitted surface");
+    assert_eq!(work_surface_count(world), 1, "fitted surfaces");
 }
 
 #[given("the part with an accepted solid is Ready")]

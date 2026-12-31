@@ -136,8 +136,18 @@ impl KnownNames<'_> {
             return body.map_or_else(|| text.to_owned(), owner_name);
         }
         let part = self.part_of_sketch(text);
-        part.or_else(|| self.bare_key(text))
+        part.or_else(|| self.iso_curve(text))
+            .or_else(|| self.bare_key(text))
             .unwrap_or_else(|| text.to_owned())
+    }
+
+    /// `iso:u:0.5:<face key>`, a curve inside a surface.
+    fn iso_curve(&self, text: &str) -> Option<String> {
+        let (direction, rest) = text.strip_prefix("iso:")?.split_once(':')?;
+        let (at, face) = rest.split_once(':')?;
+        let surface = self.geometry((GeometryKind::Face, face));
+        let direction = direction.to_uppercase();
+        Some(format!("{surface}: Isoparametric {direction} {at}"))
     }
 
     /// Some features keep the key of an edge or a face without its kind.
