@@ -215,31 +215,47 @@ fn needs_file(image: &SketchImage) -> bool {
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Read the files that the images of a document show. An image whose file is away shows what
-    /// the document kept.
+    /// the document kept. True when a file is not as it was at the last read.
     pub(crate) fn read_linked_pictures(
         &mut self,
         document: DocumentId,
-    ) -> Result<(), WorkspaceError> {
-        let references = self.linked_references(document);
-        let folder = self.state.require_document(document)?.path();
-        let folder = folder.and_then(Path::parent).map(PathBuf::from);
-        for reference in references {
-            let path = folder.clone().unwrap_or_default().join(&reference);
+    ) -> Result<bool, WorkspaceError> {
+        let mut changed = false;
+        for (reference, path) in self.picture_files(document, needs_file)? {
+            let read = self.files.read(&path).ok();
             let known = &mut self.state.aux.sketch_pictures.files;
-            match self.files.read(&path) {
-                Ok(bytes) => known.insert(reference, bytes),
-                Err(_) => known.remove(&reference),
+            if known.get(&reference) == read.as_ref() {
+                continue;
+            }
+            changed = true;
+            match read {
+                Some(bytes) => known.insert(reference, bytes),
+                None => known.remove(&reference),
             };
         }
-        Ok(())
+        Ok(changed)
     }
 
-    fn linked_references(&self, document: DocumentId) -> Vec<String> {
+    /// The references of the images that `wanted` takes, each one time, with their files. A
+    /// reference can start at the folder of the document.
+    pub(crate) fn picture_files(
+        &self,
+        document: DocumentId,
+        wanted: fn(&SketchImage) -> bool,
+    ) -> Result<BTreeMap<String, PathBuf>, WorkspaceError> {
+        let folder = self.state.require_document(document)?.path();
+        let folder = folder.and_then(Path::parent).unwrap_or(Path::new(""));
         let sketches = self.state.sketches_of(document).into_iter();
         let sketches = sketches.flat_map(|all| all.sketches());
         let images = sketches.flat_map(|sketch| sketch.images());
-        let images = images.filter(|image| needs_file(image));
-        images.map(|image| image.reference.clone()).collect()
+        let references = images.filter(|image| wanted(image));
+        let references = references.map(|image| image.reference.clone());
+        Ok(references
+            .map(|reference| {
+                let path = folder.join(&reference);
+                (reference, path)
+            })
+            .collect())
     }
 }
 

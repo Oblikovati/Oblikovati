@@ -11,6 +11,8 @@ use imgui::Ui;
 use std::rc::Rc;
 
 const SIZE: [f32; 2] = [760., 500.];
+/// The height of one row of options.
+const ROW: f32 = 26.;
 
 /// How the user left the window.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +29,7 @@ pub(super) struct FileChooser {
     open: Option<OpenChooser>,
     /// The folder of the last opened file.
     folder: Option<String>,
+    size: [f32; 2],
 }
 
 struct OpenChooser {
@@ -81,7 +84,16 @@ impl FileChooser {
             types,
             open: None,
             folder: None,
+            size: SIZE,
         }
+    }
+
+    /// Make space for more `rows` of options.
+    ///
+    /// Example: `FileChooser::new("Resolve Link", FileTypeList::sketch_images).with_rows(3)`.
+    pub(super) fn with_rows(mut self, rows: usize) -> Self {
+        self.size[1] += rows as f32 * ROW;
+        self
     }
 
     /// Open the window or forget it, as the application wants it.
@@ -105,7 +117,7 @@ impl FileChooser {
         options: impl FnOnce(&Ui),
     ) -> Option<FileChoice> {
         self.follow(ui, is_wanted);
-        center_dialog(ui, SIZE);
+        center_dialog(ui, self.size);
         let _window = ui.modal_dialog(self.title)?;
         let Some(open) = &mut self.open else {
             ui.close_current_popup();

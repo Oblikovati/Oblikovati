@@ -99,6 +99,7 @@ mod workspace_keymap;
 mod workspace_line_chain;
 mod workspace_parameters;
 mod workspace_pick;
+mod workspace_picture_links;
 mod workspace_project_file;
 mod workspace_projection_pick;
 mod workspace_projection_sync;
