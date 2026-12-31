@@ -5,8 +5,9 @@ use super::blocks::{append_block, wrapped_display_point, wrapped_display_polylin
 use super::curvature::append_curvature;
 use super::entity_style::{
     BlockLineOverride, entity_color_for, entity_line_style_with_override,
-    entity_line_width_with_override, geometry_text_color, sketch_text_color,
+    entity_line_width_with_override, geometry_text_color, loaded_pattern, sketch_text_color,
 };
+use super::line_pattern::dashes;
 use super::spline_handles::append_spline_handles;
 use super::spline_polygon::append_spline_polygons;
 use super::types::{
@@ -28,6 +29,8 @@ pub(super) struct SketchDrawCtx<'a> {
     pub sketch: &'a ViewportSketchDisplay,
     pub palette: &'a SketchOverlayPalette,
     pub selected: &'a ViewportSketchSelection,
+    /// The half of a screen pixel, in the sketch.
+    pub deflection: f64,
 }
 
 /// Sample committed sketch layers into pure 2D/3D viewport strokes and local declines.
@@ -47,6 +50,7 @@ pub fn sample_display_batch(
             sketch,
             palette,
             selected: &selected,
+            deflection,
         };
         append_sketch(&mut ctx, deflection)?;
     }
@@ -159,9 +163,8 @@ fn push_rendered_entity(
     block_override: Option<BlockLineOverride<'_>>,
     is_text: bool,
 ) {
-    let show_format = !ctx.selected.formats_hidden;
     let color = resolved_entity_color(ctx, entity.entity, identity, is_text, override_color);
-    let primitive = build_entity_primitive(ctx.sketch, entity, &color, show_format, block_override);
+    let primitive = build_entity_primitive(ctx, entity, &color, block_override);
     let entity_key = Some((ctx.sketch.sketch.0, identity.0));
     ctx.batch.items.push(SketchRenderItem {
         entity_key,
@@ -218,23 +221,35 @@ fn resolve_entity_text_color(
 }
 
 fn build_entity_primitive(
-    sketch: &ViewportSketchDisplay,
+    ctx: &SketchDrawCtx<'_>,
     entity: &SketchDisplayEntity,
     color: &Rgba,
-    show_format: bool,
     block_override: Option<BlockLineOverride<'_>>,
 ) -> SketchRenderPrimitive {
-    let line_style = entity_line_style_with_override(sketch, entity, show_format, block_override);
+    let paths = match &entity.primitive {
+        SketchDisplayPrimitive::Point(p) => {
+            return build_point_primitive(ctx.sketch, entity.entity, *p, color);
+        }
+        SketchDisplayPrimitive::Curve(pts) => std::slice::from_ref(pts),
+        SketchDisplayPrimitive::GlyphEdges(edges) => edges,
+    };
+    build_stroke_primitive(ctx, (entity, paths), color, block_override)
+}
+
+fn build_stroke_primitive(
+    ctx: &SketchDrawCtx<'_>,
+    (entity, paths): (&SketchDisplayEntity, &[Vec<[f64; 2]>]),
+    color: &Rgba,
+    block_override: Option<BlockLineOverride<'_>>,
+) -> SketchRenderPrimitive {
+    let (sketch, show_format) = (ctx.sketch, !ctx.selected.formats_hidden);
     let width = entity_line_width_with_override(sketch, entity, show_format, block_override);
-    match &entity.primitive {
-        SketchDisplayPrimitive::Point(p) => build_point_primitive(sketch, entity.entity, *p, color),
-        SketchDisplayPrimitive::Curve(pts) => {
-            build_paths_primitive(sketch, std::slice::from_ref(pts), color, line_style, width)
-        }
-        SketchDisplayPrimitive::GlyphEdges(edges) => {
-            build_paths_primitive(sketch, edges, color, line_style, width)
-        }
+    if let Some(pattern) = loaded_pattern(sketch, entity.entity, show_format, block_override) {
+        let paths = dashes(paths, pattern, 2.0 * ctx.deflection);
+        return build_paths_primitive(sketch, &paths, color, SketchLineStyle::Solid, width);
     }
+    let line_style = entity_line_style_with_override(sketch, entity, show_format, block_override);
+    build_paths_primitive(sketch, paths, color, line_style, width)
 }
 
 fn build_point_primitive(

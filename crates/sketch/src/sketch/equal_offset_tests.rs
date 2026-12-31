@@ -113,6 +113,55 @@ fn the_loop_stays_uniform_with_one_free_direction_without_its_dimension() {
     assert_inside(&kept, &made, 0.5);
 }
 
+/// The source and the offset of each side that follows another side, with the followed side.
+fn followed_sides(sketch: &Sketch2D) -> Vec<([SketchEntityId; 2], [SketchEntityId; 2])> {
+    let relations = sketch.constraints().iter().map(|row| &row.relation);
+    let sides = relations.filter_map(|relation| match relation {
+        PlanarConstraint::EqualOffset {
+            reference, pair, ..
+        } => Some((*reference, *pair)),
+        _ => None,
+    });
+    sides.collect()
+}
+
+#[test]
+fn a_deleted_first_side_gives_its_distance_to_the_next_side() {
+    let (whole, sources, made) = offset_loop(0.5);
+    let pair = |index: usize| [sources[index], made[index]];
+    for first in [sources[0], made[0]] {
+        let mut sketch = whole.clone();
+        sketch.delete_entities(&[first]).unwrap();
+        assert_eq!(
+            followed_sides(&sketch),
+            [(pair(1), pair(2)), (pair(1), pair(3))],
+            "{first:?}"
+        );
+        // The corner of a deleted offset line stays with the next line, and with it the dimension.
+        let _ = sketch.remove_dimensional_constraint(DIMENSION);
+        let start = sketch.line(made[1]).unwrap().endpoints[0];
+        sketch
+            .add_offset_dimension(DIMENSION, start, sources[1], DISTANCE, false)
+            .unwrap();
+        let moved = solved(&sketch, "1 cm").0;
+        let corners = [1, 2, 3].map(|side| moved.line(made[side]).unwrap().endpoints);
+        let places = [corners[0][1], corners[1][0]].map(|end| moved.point(end).unwrap().position);
+        for [x, y] in places {
+            let right_or_left = (x - 5.0).abs().min((x - 1.0).abs());
+            assert!(right_or_left < 1e-7 && (y - 3.0).abs() < 1e-7, "[{x}, {y}]");
+        }
+    }
+}
+
+#[test]
+fn a_deleted_side_that_follows_leaves_the_others_as_they_are() {
+    let (mut sketch, sources, made) = offset_loop(0.5);
+    let pair = |index: usize| [sources[index], made[index]];
+    sketch.delete_entities(&[made[2]]).unwrap();
+    let expected = [(pair(0), pair(1)), (pair(0), pair(3))];
+    assert_eq!(followed_sides(&sketch), expected);
+}
+
 #[test]
 fn a_saved_loop_still_follows_its_dimension() {
     let (sketch, _, made) = offset_loop(0.5);

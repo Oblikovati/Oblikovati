@@ -6,6 +6,10 @@ use super::{
     PlanarConstraint, Sketch2D, SketchEntityId, SketchError, line_residual::signed_offset,
 };
 use oblikovati_solve::{ad::DualNumber, residual::ResidualError};
+use std::collections::{BTreeMap, BTreeSet};
+
+/// A source line and its offset.
+type LinePair = [SketchEntityId; 2];
 
 /// Where the two pairs start in the variables: each pair has a point of the offset, and then the
 /// two ends of its source.
@@ -50,6 +54,39 @@ impl Sketch2D {
             points.extend(self.line(source)?.endpoints);
         }
         Ok(points)
+    }
+
+    /// Give the sides that follow a retired side a new reference: the first side that stays. The
+    /// relation of that side to the retired one is lost, and the others keep one distance with it.
+    pub(super) fn hand_over_offset_reference(&mut self, retired: &BTreeSet<SketchEntityId>) {
+        let mut heirs: BTreeMap<LinePair, (LinePair, bool)> = BTreeMap::new();
+        let is_lost = |lines: &LinePair| lines.iter().any(|line| retired.contains(line));
+        for (reference, pair, opposite) in self.equal_offsets_mut() {
+            if !is_lost(reference) || is_lost(pair) {
+                continue;
+            }
+            let Some((heir, heir_opposite)) = heirs.get(reference) else {
+                heirs.insert(*reference, (*pair, *opposite));
+                continue;
+            };
+            *reference = *heir;
+            *opposite ^= *heir_opposite;
+        }
+    }
+
+    fn equal_offsets_mut(
+        &mut self,
+    ) -> impl Iterator<Item = (&mut LinePair, &mut LinePair, &mut bool)> {
+        self.constraints
+            .iter_mut()
+            .filter_map(|row| match &mut row.relation {
+                PlanarConstraint::EqualOffset {
+                    reference,
+                    pair,
+                    opposite,
+                } => Some((reference, pair, opposite)),
+                _ => None,
+            })
     }
 }
 

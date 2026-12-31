@@ -149,6 +149,7 @@ mod spatial_sketch_tests;
 mod spline_insert_tests;
 mod spline_part_tests;
 mod spline_tension_tests;
+mod split_marks_tests;
 mod surface_output_tests;
 mod surface_shading_tests;
 mod sweep_selection_tests;

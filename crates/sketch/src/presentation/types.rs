@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pure sketch display, preview, hover, and stroke types independent of GPU/viewport crates (#4308).
 
-use crate::document_sketch::{DocumentSketchId, SketchBlockInstance};
+use crate::document_sketch::{DocumentSketchId, SketchBlockInstance, SketchCustomLineType};
 use crate::sketch::{
     Sketch2D, SketchEntityConstraintState, SketchEntityId, SketchPlane, SketchTextDisplayDecline,
 };
@@ -27,6 +27,8 @@ pub struct ViewportSketchDisplay {
     pub entity_states: BTreeMap<SketchEntityId, SketchEntityConstraintState>,
     /// Optional cylindrical support mapping developed `(s, z)` coordinates onto a 3D cylinder (#4187).
     pub wrapped_cylinder: Option<WrappedCylinderFrame>,
+    /// The line types with a pattern from a definition file.
+    pub line_types: Vec<SketchCustomLineType>,
 }
 
 /// Requested density and maximum tooth length as a fraction of the curve span.

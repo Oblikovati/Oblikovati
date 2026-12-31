@@ -277,6 +277,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         state.revision += u64::from(changed);
+        self.frame.sketch_preview.draw_over_new_sketches();
         let sampler = state.sampler.clone().filter(|_| !hidden);
         Some(sampler.map(|sampler| state.shown_strokes(sampler)))
     }

@@ -6,7 +6,7 @@ use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{angle_tool, line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::shared_asserts::distance;
-use crate::steps::sketch::{curve_format, measure_tool, trace, view_colors, widget_state};
+use crate::steps::sketch::{curve_format, measure_tool, trace, widget_state};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -92,8 +92,7 @@ fn invoke_split_and_select_line_between_arc(world: &mut BddWorld) {
 #[when("the user invokes Split and opens the sketch context menu")]
 fn invoke_split_and_open_menu(world: &mut BddWorld) {
     split_tool::open(world);
-    let place = pick::clear_place(world, view_colors::middle(world));
-    world.right_click_at(place).expect("right-click the view");
+    pick::right_click(world, Target::Empty);
     curve_format::row_is_offered(world, "Split");
 }
 
