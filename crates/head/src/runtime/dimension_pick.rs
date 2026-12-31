@@ -205,6 +205,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.active_sketch_tool().is_some() && pick.is_some_and(|pick| !pick.picked.is_empty())
     }
 
+    /// The first Escape closes the command and the instruction stays (scale-29). The next Escape
+    /// finds no command, and ends the instruction too (rotate-19).
+    pub(super) fn end_pick_without_command(&mut self) {
+        if self.panel_command().is_none() {
+            self.end_dimension_pick();
+        }
+    }
+
     /// The instruction of one command is not for the next command.
     pub(super) fn end_pick_of_other_command(&mut self) {
         let active = self.panel_command();

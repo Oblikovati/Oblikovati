@@ -274,3 +274,17 @@ fn a_selected_sketch_does_not_answer_the_request_for_a_feature() {
     super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Escape]);
     assert!(!rt.status_message().contains("Select a feature"));
 }
+
+/// Scenario rotate-19: the first Escape closes the tool, and the second one ends its request.
+#[test]
+fn a_second_escape_ends_the_request_for_a_feature() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started("Sketch.Rotate");
+    let (field_id, tool) = ("primary".into(), QuantityTool::FeatureDimension);
+    rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
+    let escape = [ViewportPhysicalKey::Escape];
+    super::sketch_tool_input_tests::press(&mut rt, &escape);
+    assert!(rt.status_message().contains("Select a feature"));
+    super::sketch_tool_input_tests::press(&mut rt, &escape);
+    assert_eq!(rt.status_message(), "Ready");
+}

@@ -15,6 +15,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn escape_active_interaction(&mut self) {
+        self.end_pick_without_command();
         if self.escape_question()
             || self.escape_assembly_window()
             || self.escape_model_pick()
