@@ -5,6 +5,8 @@
 //! The sketch knows only planes without a border. The evaluated part has the exact surface, thus it computes the
 //! curve, and the sketch keeps the result.
 
+use super::{sketch::active_part_id, sketch_placement::decode_hex_key};
+use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::AddSketch3DSurfaceCurveArgs;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{EvaluatedPart, PartDocument};
@@ -39,6 +41,44 @@ pub(super) struct FaceCurveSolver<'a> {
 enum Operand<'a> {
     Face(&'a ModelFace),
     Plane([Vec3; 2]),
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The curve that Curve on Face makes through the parameters `uv` of a face of the active
+    /// Part, for the picture of the open command. `face` is a reference key, also with `face:`
+    /// before it. Less than two points have no curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.face_curve_points("face:0a", &[[0.0, 0.0], [1.0, 1.0]]).is_err());
+    /// ```
+    pub fn face_curve_points(
+        &mut self,
+        face: &str,
+        uv: &[[f64; 2]],
+    ) -> Result<Vec<[f64; 3]>, WorkspaceError> {
+        if uv.len() < 2 {
+            return Ok(Vec::new());
+        }
+        let name = face.strip_prefix("face:").unwrap_or(face);
+        let key = decode_hex_key(name).map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        let part = active_part_id(&self.state);
+        let part = part.map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        // The result of the part is kept until the part changes, thus this call is cheap.
+        let evaluated = self.state.evaluate_part(part)?;
+        Ok(smooth_path(&evaluated, &key, uv)?)
+    }
+}
+
+/// A smooth curve between the parameters, not between the points, stays on the surface.
+fn smooth_path(
+    evaluated: &EvaluatedPart,
+    key: &[u8],
+    pairs: &[[f64; 2]],
+) -> Result<Path, DomainError> {
+    evaluated.uv_points_on_face(key, &Sketch3D::smooth_parameters(pairs))
 }
 
 impl FaceCurveSolver<'_> {
@@ -152,9 +192,7 @@ impl FaceCurveSolver<'_> {
             let expected = format!("two or more [u, v] pairs in uv, got {} numbers", raw.len());
             return Err(refused("onFace", expected));
         }
-        // A smooth curve between the parameters, not between the points, stays on the surface.
-        let smooth = Sketch3D::smooth_parameters(pairs);
-        self.evaluated.uv_points_on_face(&face.key, &smooth)
+        smooth_path(self.evaluated, &face.key, pairs)
     }
 
     fn projection(
