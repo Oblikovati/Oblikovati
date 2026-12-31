@@ -92,6 +92,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(found)
     }
 
+    /// The number and the name of each curve of a visible 3D sketch at `pixel`. A view without a
+    /// sight line has none.
+    pub(in crate::runtime) fn closed_curve_names_at(&self, pixel: [i32; 2]) -> Vec<(u64, String)> {
+        let found = self.closed_curves_at(pixel).unwrap_or_default();
+        let rows = found.ending.into_iter().chain(found.through);
+        rows.filter_map(|(item, name)| {
+            let SpatialItem::Entity(item) = item else {
+                return None;
+            };
+            Some((item.strip_prefix("entity:")?.parse().ok()?, name))
+        })
+        .collect()
+    }
+
     /// The points and the curves of the visible 2D sketches.
     pub(super) fn planar_rows_at(&mut self, pixel: [i32; 2]) -> Result<Vec<Row>, String> {
         let (line, aperture) = self.sight_line(pixel)?;

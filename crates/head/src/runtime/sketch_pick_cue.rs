@@ -3,7 +3,11 @@
 //! The items at the place of a click in the open sketch. The window names the selected one beside
 //! the click, and its list offers the others (#4430).
 
-use super::{DesktopRuntime, part_panels::bounds_contain};
+use super::{
+    DesktopRuntime,
+    part_panels::bounds_contain,
+    sketch_pick_rows::{mark_pick_item, pick_entity_row, refused_candidate},
+};
 use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::{GeometryKind, ModelItem, PanelValue};
 use oblikovati_foundation::{DocumentId, SketchLocalEntityId as SketchEntityId};
@@ -22,6 +26,8 @@ pub(super) enum PickedItem {
     Constraint(u64),
     /// A segment of a control polygon or a tangent handle, as its spline and its number.
     SplinePart((SketchEntityId, usize)),
+    /// A curve of a visible 3D sketch.
+    Spatial(u64),
 }
 
 pub(super) struct SketchPick {
@@ -52,6 +58,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) {
         let mut items = self.collect_sketch_pick_items(pixel, midpoint, entities);
         items.extend(self.spline_part_items(pixel));
+        items.extend(self.spatial_curve_items(pixel, entities));
         self.frame.sketch_pick = self.document_state().map(|state| SketchPick {
             state,
             pixel,
@@ -112,7 +119,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// True while a tool or Move uses the clicks.
-    fn takes_only_entities(&self) -> bool {
+    pub(super) fn takes_only_entities(&self) -> bool {
         self.active_sketch_tool().is_some() || self.frame.sketch_move.is_some()
     }
 
@@ -234,6 +241,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ([entity], [], []) => PickedItem::Entity(*entity),
             ([], [constraint], []) => PickedItem::Constraint(*constraint),
             ([], [], [part]) => PickedItem::SplinePart(*part),
+            ([], [], []) => PickedItem::Spatial(self.selected_spatial_curve()?),
             _ => return None,
         };
         pick.items.iter().position(|(item, _)| *item == selected)
@@ -346,13 +354,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.takes_only_entities() {
             return self.give_tool_candidate(item);
         }
-        match item {
-            PickedItem::Entity(id) => self.workspace.select_sketch_entity(id, false),
-            PickedItem::Constraint(id) => self.workspace.select_sketch_constraint(id, false),
-            PickedItem::SplinePart(part) => self.workspace.select_spline_part(part, false),
-        };
         self.set_pick_list_open(false);
-        self.report_sketch_selection();
+        self.select_picked_item(item);
         Ok(())
     }
 
@@ -445,48 +448,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// The status line tells why the tool keeps the pick that it has.
-fn refused_candidate(item: PickedItem) -> String {
-    match item {
-        PickedItem::SplinePart((spline, segment)) => format!(
-            "Segment {} of the control polygon of spline {}: expected a curve or a point of the sketch",
-            segment + 1,
-            spline.0
-        ),
-        _ => format!("sketch candidate {item:?}: expected an entity for a tool"),
-    }
-}
-
-fn mark_pick_item(id: u64, dimension: bool) -> (PickedItem, String) {
-    let word = if dimension { "Dimension" } else { "Constraint" };
-    (PickedItem::Constraint(id), word.to_owned())
-}
-
-fn pick_entity_row(
-    (id, kind): &(u64, SketchEntityKind),
-    sketch: &str,
-    midpoint: Option<u64>,
-) -> (PickedItem, String) {
-    let word = if Some(*id) == midpoint && kind.0 == "line" {
-        "Middle Point"
-    } else {
-        entity_word(kind)
-    };
-    (PickedItem::Entity(*id), format!("{word} ({sketch})"))
-}
-
 pub(super) fn is_point(kind: &SketchEntityKind) -> bool {
     kind.0 == "point"
-}
-
-fn entity_word(kind: &SketchEntityKind) -> &'static str {
-    match kind.0.as_ref() {
-        "point" => "Point",
-        "ellipse" | "ellipticalArc" => "Ellipse",
-        "text" => "Text",
-        "image" => "Image",
-        _ => "Curve",
-    }
 }
 
 fn is_beside(place: [i32; 2], pixel: [i32; 2]) -> bool {

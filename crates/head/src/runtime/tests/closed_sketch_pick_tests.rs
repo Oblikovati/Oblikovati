@@ -5,9 +5,13 @@ use super::{
     call_wire,
     model_selection_tests::click_model,
     part_panel_picks_tests::{frame, runtime_over_box},
-    sketch_tool_input_tests::Runtime,
+    sketch_tool_input_tests::{Runtime, click, open_sketch},
 };
-use oblikovati_api::wire::METHOD_SKETCH3_D_ADD_ENTITY;
+use oblikovati_api::wire::{
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH_EDIT, METHOD_SKETCH3_D_ADD_ENTITY,
+    METHOD_SKETCH3_D_CREATE,
+};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction};
 use serde_json::json;
 
 const END: [f64; 3] = [4.0, -1.0, 0.0];
@@ -39,6 +43,43 @@ fn the_end_of_a_line_is_a_point_with_a_cue_and_a_toolbar() {
         ["1. Point (3D Sketch1)", "2. Curve (3D Sketch1)"]
     );
     assert_eq!(shown.sketch_item_place.expect("a place").pixel, at);
+}
+
+/// `sketch/viewport-entity-interaction`: the end of a 3D line is at a point of the open 2D sketch.
+#[test]
+fn a_click_in_the_open_sketch_offers_the_curve_of_a_visible_3d_sketch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let spatial = call_wire(&mut rt, METHOD_SKETCH3_D_CREATE, json!({}));
+    let line = json!({"sketchIndex": spatial["sketchIndex"], "kind": "line",
+        "points": [[1.0, 1.0, 0.0], [1.0, 1.0, 3.0]]});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, line);
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[1.0, 1.0], [3.0, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    call_wire(&mut rt, METHOD_SKETCH_EDIT, json!({"sketchIndex": 0}));
+    frame(&mut rt);
+    click(&mut rt, [1.0, 1.0]);
+    frame(&mut rt);
+    let cue = rt.build_frame_commands().sketch_pick_cue.expect("a cue");
+    assert_eq!(cue.active, 0);
+    assert_eq!(
+        cue.candidates,
+        [
+            "1. Point (Sketch1)",
+            "2. Curve (Sketch1)",
+            "3. Curve (3D Sketch1)"
+        ]
+    );
+    rt.handle_shell_action(&GuiShellAction::SketchPickCue(GuiPickCueChoice::Choose(2)));
+    frame(&mut rt);
+    let cue = rt.build_frame_commands().sketch_pick_cue.expect("a cue");
+    assert_eq!(cue.active, 2);
+    assert!(rt.selected_model_items()[0].starts_with("entity:"));
+    assert!(!rt.has_sketch_selection());
+    click(&mut rt, [1.0, 1.0]);
+    frame(&mut rt);
+    assert!(rt.has_sketch_selection());
+    assert_eq!(rt.selected_model_items(), Vec::<String>::new());
 }
 
 #[test]
