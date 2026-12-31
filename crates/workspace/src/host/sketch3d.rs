@@ -268,6 +268,11 @@ fn dispatch_spatial_sketch(
     })
 }
 
+/// The bodies and the planes that a projection of the part `id` can go onto.
+pub(crate) fn projection_geometry(ws: &mut WorkspaceState, id: DocumentId) -> SpatialHostGeometry {
+    build_host_context(ws, id, METHOD_SKETCH3_D_ADD_SURFACE_CURVE).geometry
+}
+
 fn needs_host_context(method: &str) -> bool {
     matches!(
         method,

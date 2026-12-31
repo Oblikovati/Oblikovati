@@ -99,7 +99,9 @@ impl DocumentSketches {
         flat: &Sketch2D,
         ids: &mut RecipeIdAllocator,
     ) -> Result<(), SketchError> {
-        self.import_spatial(|recipe| FlatImport::new(flat, recipe, ids)?.add_curves())
+        self.import_spatial(|recipe| {
+            FlatImport::new(flat, &FlatPlacement::xy(), recipe, ids)?.add_curves()
+        })
     }
 
     fn import_spatial(
@@ -157,9 +159,25 @@ fn push_line(
     Ok(())
 }
 
+/// Where the flat curves go: the place of each position, and the axis of a counterclockwise turn.
+pub(super) struct FlatPlacement<'a> {
+    pub(super) place: &'a dyn Fn([f64; 2]) -> Result<[f64; 3], String>,
+    pub(super) normal: [f64; 3],
+}
+
+impl FlatPlacement<'_> {
+    fn xy() -> Self {
+        Self {
+            place: &|[x, y]| Ok([x, y, 0.0]),
+            normal: [0.0, 0.0, 1.0],
+        }
+    }
+}
+
 /// The work of one import of flat curves: each point has one copy in the 3D sketch.
-struct FlatImport<'a> {
+pub(super) struct FlatImport<'a> {
     flat: &'a Sketch2D,
+    placement: &'a FlatPlacement<'a>,
     recipe: &'a mut SpatialSketchRecipe,
     ids: &'a mut RecipeIdAllocator,
     copies: BTreeMap<SketchEntityId, (SketchEntityId, [f64; 3])>,
@@ -167,27 +185,35 @@ struct FlatImport<'a> {
 
 impl<'a> FlatImport<'a> {
     /// The center of a circle is a position in a 3D sketch, thus it gets no point of its own.
-    fn new(
+    pub(super) fn new(
         flat: &'a Sketch2D,
+        placement: &'a FlatPlacement<'a>,
         recipe: &'a mut SpatialSketchRecipe,
         ids: &'a mut RecipeIdAllocator,
     ) -> Result<Self, String> {
         let mut import = Self {
             flat,
+            placement,
             recipe,
             ids,
             copies: BTreeMap::new(),
         };
-        let points = flat.points().iter();
-        for point in points.filter(|it| !is_only_center(flat, it.id)) {
-            let place = lifted(point.position);
-            let id = push_points(import.recipe, &[place], import.ids)?[0];
-            import.copies.insert(point.id, (id, place));
-        }
+        import.add_points()?;
         Ok(import)
     }
 
-    fn add_curves(mut self) -> Result<(), String> {
+    fn add_points(&mut self) -> Result<(), String> {
+        let flat = self.flat;
+        let points = flat.points().iter();
+        for point in points.filter(|it| !is_only_center(flat, it.id)) {
+            let place = (self.placement.place)(point.position)?;
+            let id = push_points(self.recipe, &[place], self.ids)?[0];
+            self.copies.insert(point.id, (id, place));
+        }
+        Ok(())
+    }
+
+    pub(super) fn add_curves(mut self) -> Result<(), String> {
         for line in self.flat.lines() {
             let [(start, _), (end, _)] =
                 [self.copy(line.endpoints[0])?, self.copy(line.endpoints[1])?];
@@ -209,7 +235,7 @@ impl<'a> FlatImport<'a> {
         })
     }
 
-    /// A clockwise turn about Z is a counterclockwise turn about the opposite axis.
+    /// A clockwise turn about the normal is a counterclockwise turn about the opposite axis.
     fn add_arc(&mut self, arc: &SketchArc2D) -> Result<(), String> {
         let [(center, c), (start, s), (end, e)] = [
             self.copy(arc.center)?,
@@ -225,10 +251,15 @@ impl<'a> FlatImport<'a> {
             c,
             s,
             e,
-            turn_axis(arc),
+            self.turn_axis(arc),
         )?;
         self.recipe.arcs.push(arc);
         Ok(())
+    }
+
+    fn turn_axis(&self, arc: &SketchArc2D) -> [f64; 3] {
+        let side = if arc.counter_clockwise { 1.0 } else { -1.0 };
+        self.placement.normal.map(|part| side * part)
     }
 
     fn add_circles(&mut self) -> Result<(), String> {
@@ -237,11 +268,11 @@ impl<'a> FlatImport<'a> {
                 .flat
                 .point(circle.center)
                 .map_err(|cause| cause.to_string())?;
-            let place = lifted(center.position);
+            let place = (self.placement.place)(center.position)?;
             let made = SpatialSketchCircle::from_center_normal_x_axis_radius(
                 next(self.ids)?,
                 place,
-                [0.0, 0.0, 1.0],
+                self.placement.normal,
                 None,
                 circle.radius,
                 false,
@@ -257,14 +288,6 @@ fn is_only_center(flat: &Sketch2D, id: SketchEntityId) -> bool {
     let is_in_arc = |arc: &SketchArc2D| [arc.center, arc.start, arc.end].contains(&id);
     let is_center = flat.circles().iter().any(|circle| circle.center == id);
     is_center && !ends_line && !flat.arcs().iter().any(is_in_arc)
-}
-
-fn turn_axis(arc: &SketchArc2D) -> [f64; 3] {
-    [0.0, 0.0, if arc.counter_clockwise { 1.0 } else { -1.0 }]
-}
-
-fn lifted([x, y]: [f64; 2]) -> [f64; 3] {
-    [x, y, 0.0]
 }
 
 #[cfg(test)]
