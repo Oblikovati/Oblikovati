@@ -47,8 +47,7 @@ pub(super) fn open_fixture(world: &mut BddWorld, relative: &str) {
 /// # Example
 /// `finish_and_save(world)`
 pub(super) fn finish_and_save(world: &mut BddWorld) {
-    open_ribbon_tool(world, "Sketch", "Finish Sketch");
-    expect::text_absent(world, &["Finish Sketch"]);
+    finish_sketch(world);
     press_ctrl(world, 's');
     let is_saved = |world: &BddWorld| {
         let client = world.client().expect("wire client");
@@ -58,6 +57,24 @@ pub(super) fn finish_and_save(world: &mut BddWorld) {
     };
     let saved = wait_for(SAVE_TIME, || is_saved(world).then_some(()));
     saved.expect("documents: expected no change without a save after Ctrl+S");
+}
+
+fn finish_sketch(world: &mut BddWorld) {
+    open_ribbon_tool(world, "Sketch", "Finish Sketch");
+    expect::text_absent(world, &["Finish Sketch"]);
+}
+
+/// Finish the sketch, and save the document with the new file name `name` beside its old file.
+///
+/// # Example
+/// `finish_and_save_as(world, "Part6.opd")`
+pub(super) fn finish_and_save_as(world: &mut BddWorld, name: &str) {
+    finish_sketch(world);
+    let id = world.shell.active_document_id.expect("an open document");
+    let path = world.shell.active_document_path.as_ref();
+    let target = path.expect("the file of the document").with_file_name(name);
+    save_document_copy(world, id, &target, name);
+    world.shell.active_document_path = Some(target);
 }
 
 /// Close the saved document, open its file again, and edit the sketch named `sketch`.

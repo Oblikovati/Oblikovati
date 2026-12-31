@@ -112,6 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         self.restart_table_panel();
+        self.end_path_text();
         self.frame.blocks.placing = false;
         // The loops and the report of an earlier start can be of a different document (#4430).
         self.frame.sketch_input.regions = Default::default();

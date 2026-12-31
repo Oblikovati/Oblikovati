@@ -141,6 +141,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
         self.end_format_with_sketch();
+        self.follow_path_text();
         self.end_notice_without_sketch();
         self.end_doctor_without_sketch();
         self.show_block_geometry();

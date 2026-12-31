@@ -4,14 +4,11 @@
 use super::{SketchWireContext, clone_geom, parse_angle_rad, parse_length_cm};
 use crate::{
     document_sketch::DocumentSketchId,
-    sketch::{SketchEntityId, SketchText2D, SketchTextParameterBinding},
+    sketch::{SketchEntityId, SketchText2D, SketchTextParameterBinding, bind_text_fields},
 };
 use oblikovati_api::{
     Error,
-    types::{
-        SKETCH_TEXT_FIELD_MODEL_PARAMETER, SketchTextField, SketchTextStyle, TextHorizontalAlign,
-        TextVerticalAlign,
-    },
+    types::{SketchTextStyle, TextHorizontalAlign, TextVerticalAlign},
     wire::{AddTextArgs, EditTextArgs},
 };
 use oblikovati_foundation::UnitsOfMeasure;
@@ -49,27 +46,6 @@ fn vertical(name: &str) -> TextVerticalAlign {
     TextVerticalAlign(name.trim().to_owned().into())
 }
 
-/// The identity of the parameter behind each parameter field, so that a rename keeps the link.
-pub(super) fn bindings_for(
-    fields: Option<&[SketchTextField]>,
-    parameters: &Parameters,
-) -> Result<Vec<SketchTextParameterBinding>, Error> {
-    let fields = fields.unwrap_or_default().iter();
-    let linked = fields.filter(|field| field.kind == SKETCH_TEXT_FIELD_MODEL_PARAMETER);
-    linked
-        .map(|field| {
-            let parameter_id = parameters.find(&field.parameter).ok_or_else(|| {
-                Error(format!(
-                    "linkedFields at {}: expected the name of a parameter of the document, got {:?}",
-                    field.at, field.parameter
-                ))
-            })?;
-            let at = field.at;
-            Ok(SketchTextParameterBinding { at, parameter_id })
-        })
-        .collect()
-}
-
 /// The authored style with the current names of its parameters.
 pub(super) fn current_style(text: &SketchText2D, parameters: &Parameters) -> SketchTextStyle {
     let mut style = text.style.clone();
@@ -98,10 +74,19 @@ fn patch_content(
         bindings.clear();
     }
     if let Some(fields) = args.linked_fields.as_deref() {
-        bindings = bindings_for(fields.as_deref(), parameters)?;
         style.linked_fields.clone_from(fields);
+        bindings = bindings_of(style, parameters)?;
     }
     Ok(bindings)
+}
+
+/// The parameters behind the fields of `style`.
+pub(super) fn bindings_of(
+    style: &SketchTextStyle,
+    parameters: &Parameters,
+) -> Result<Vec<SketchTextParameterBinding>, Error> {
+    let fields = style.linked_fields.as_deref();
+    bind_text_fields(fields, |name| parameters.find(name)).map_err(refused)
 }
 
 /// Apply the fields that an edit gives. The other fields stay.

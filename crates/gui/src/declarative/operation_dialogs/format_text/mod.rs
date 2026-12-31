@@ -7,6 +7,7 @@ mod draft;
 mod layout_tools;
 mod letter_tools;
 mod paragraphs;
+pub mod path_text;
 mod presets;
 mod result;
 mod rich_text;
@@ -189,7 +190,7 @@ impl FormatTextUi {
     fn contents(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
         let ShownText { editor, sketch } = *shown;
         let mut edit = self.format_controls(ui, shown);
-        edit = self.text_area(ui).or(edit);
+        edit = text_area(ui, &mut self.draft, TEXT_SIZE).or(edit);
         let size = [TEXT_SIZE[0], RESULT_HEIGHT];
         ui.child_window("##format-text-result")
             .size(size)
@@ -235,26 +236,6 @@ impl FormatTextUi {
         letter_tools::emphasis_boxes(ui, &styles, &mut self.draft)
     }
 
-    fn text_area(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
-        let mut selected = None;
-        let label = "##format-text-area";
-        let changed = crate::widget_abi::input_text_multiline_always(
-            ui,
-            label,
-            &mut self.draft.buffer,
-            TEXT_SIZE,
-            |typed| selected = Some(typed.selection()),
-        );
-        crate::accessibility::record_input(ui, "Text", &self.draft.buffer, true);
-        if changed {
-            self.draft.take_typed();
-        }
-        if let Some(bytes) = selected {
-            self.draft.select_bytes(bytes);
-        }
-        changed.then(|| GuiTextEdit::Text(self.draft.shown.clone()))
-    }
-
     fn insert_button(&mut self, ui: &Ui, inserted: &str, source: &str) -> Option<GuiTextEdit> {
         let _disabled = ui.begin_disabled(inserted.is_empty());
         if !ui.push_button("Insert") {
@@ -263,6 +244,25 @@ impl FormatTextUi {
         self.draft.insert(inserted, source);
         Some(GuiTextEdit::Text(self.draft.shown.clone()))
     }
+}
+
+fn text_area(ui: &Ui, draft: &mut TextDraft, size: [f32; 2]) -> Option<GuiTextEdit> {
+    let mut selected = None;
+    let changed = crate::widget_abi::input_text_multiline_always(
+        ui,
+        "##format-text-area",
+        &mut draft.buffer,
+        size,
+        |typed| selected = Some(typed.selection()),
+    );
+    crate::accessibility::record_input(ui, "Text", &draft.buffer, true);
+    if changed {
+        draft.take_typed();
+    }
+    if let Some(bytes) = selected {
+        draft.select_bytes(bytes);
+    }
+    changed.then(|| GuiTextEdit::Text(draft.shown.clone()))
 }
 
 /// The lists in two columns.

@@ -27,7 +27,7 @@ pub(super) fn place_on_line(
         GeometryTextPosition::First => -(offset_w + max_h),
         GeometryTextPosition::Second => offset_w,
     };
-    let positions = horizontal_positions(glyphs, style, layout, len);
+    let positions = glyph_positions(glyphs, style, layout, len);
     Ok(map_line_glyphs(glyphs, &positions, origin, dir, up, perp))
 }
 
@@ -90,12 +90,12 @@ fn place_line_edge(
 
 pub(super) fn place_on_arc(
     glyphs: &[CharSample],
-    layout: &SketchGeometryTextLayout,
+    (style, layout): (&SketchTextStyle, &SketchGeometryTextLayout),
     arc: &ArcPath,
     working_scale: f64,
 ) -> Result<Vec<Vec<[f64; 2]>>, String> {
     let (a_base, step_sign, r_base) = arc_placement_basis(arc, layout, working_scale);
-    let positions = arc_positions(glyphs, layout, arc.radius * arc.sweep.abs());
+    let positions = glyph_positions(glyphs, style, layout, arc.radius * arc.sweep.abs());
     let mut paths = Vec::new();
     for (glyph, s_start) in glyphs.iter().zip(positions) {
         let shift = layout.start_angle_rad + (s_start + glyph.width * 0.5) / arc.radius;
@@ -158,7 +158,8 @@ fn place_arc_edge(
         .collect()
 }
 
-fn horizontal_positions(
+/// Where each letter starts on a curve with the length `span`.
+fn glyph_positions(
     glyphs: &[CharSample],
     style: &SketchTextStyle,
     layout: &SketchGeometryTextLayout,
@@ -182,19 +183,6 @@ fn aligned_start(style: &SketchTextStyle, span: f64, total_w: f64) -> f64 {
     } else {
         0.0
     }
-}
-
-fn arc_positions(
-    glyphs: &[CharSample],
-    layout: &SketchGeometryTextLayout,
-    arc_len: f64,
-) -> Vec<f64> {
-    let gap = if layout.fit_to_path && glyphs.len() > 1 {
-        fit_gap(glyphs, arc_len)
-    } else {
-        default_gap(glyphs, layout.stretch_percent)
-    };
-    advance_positions(glyphs, 0.0, gap)
 }
 
 fn fit_gap(glyphs: &[CharSample], span: f64) -> f64 {
