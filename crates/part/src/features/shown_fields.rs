@@ -316,8 +316,7 @@ pub(crate) fn disabled_fields(
         "Surface.Extend" if Shown(values).choice("extent", "Distance") == "Distance" => {
             &["percent"]
         }
-        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::FIELDS,
-        _ => &[],
+        _ => achieved::disabled(command),
     }
 }
 

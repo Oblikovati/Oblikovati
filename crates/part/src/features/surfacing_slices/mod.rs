@@ -3,6 +3,7 @@
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
 pub(crate) mod achieved;
+mod achieved_curve;
 mod achieved_report;
 #[cfg(test)]
 mod achieved_report_tests;

@@ -2,6 +2,7 @@
 //! The panel of Edit Curve. Each operation reads its own fields; the request names the others.
 use super::{
     super::{
+        achieved,
         curve_input::shown_curve,
         keep_source::{KEEP_ORIGINALS, keep_originals, replaces_source},
         panel_parts::{choice, number, quantity, shown_reference, shown_surfaces, toggle},
@@ -53,6 +54,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             KEPT_PARTS[0].0,
         ),
         keep_originals(true),
+        achieved::ROW,
     ],
 )];
 
@@ -74,6 +76,9 @@ const FIELDS: [(&str, &str); 12] = [
 
 /// The panel shows only the fields that the operation reads.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    if !achieved::is_shown(field, values) {
+        return false;
+    }
     let label = match values.get("operation") {
         Some(PanelValue::Choice(label)) => label,
         _ => TOOLS[0].label,
@@ -89,6 +94,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let tool = selected_tool(input)?;
     input.single_pick("curve")?;
+    input.not_applicable(&[achieved::FIELD]);
     let mut args = json!({
         "curve": input.curves("curve")?.remove(0),
         "operation": tool.name,
