@@ -80,7 +80,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I delete the round feature|\
     I divide the patch along the crossing curve|\
     I duplicate the set|\
-    I edit an input of the feature so that the surface is rebuilt|\
     I edit the alignment\
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {

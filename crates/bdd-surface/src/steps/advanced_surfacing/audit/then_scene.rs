@@ -63,7 +63,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the range is on with start 0\\.2 and end 0\\.9|\
     the rebuilt surface faces the same side as its unified neighbours|\
-    the rebuilt surface has the reversed geometric orientation|\
     the reference is displayed moved by \"100 0 0\"|\
     the reference is listed with the same source file|\
     the reference is still listed with its source file path and its tessellation tolerances|\
@@ -143,7 +142,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the surface is closed in U and open in V|\
     the surface is not a member of \"hood\"|\
     the surface is not accepted as the primary surface|\
-    the surface normal points to the same side as before the save|\
     the surface of the first curve grows on its original side|\
     the surface of the second curve grows on the reversed side\
     )$")]

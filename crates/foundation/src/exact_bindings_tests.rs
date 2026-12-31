@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::DerivedReferenceName;
+use crate::{DerivedReferenceName, ReferenceScheme, SemanticReferenceName};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 struct Owner(Arc<AtomicU64>);
@@ -182,4 +182,20 @@ fn an_admitted_name_of_another_scheme_is_still_no_parent() {
     let refused = ExactReferenceBindings::from_entries(doc, owner.evaluation_scope(), entries);
     let cause = refused.err().unwrap();
     assert!(cause.contains("expected semantic or derived"), "{cause}");
+}
+
+#[test]
+fn verified_entries_refuse_an_entity_that_does_not_come_back() {
+    let (owner, doc, face, _) = fixture();
+    let entries = || vec![(face_key(doc, 2), 5_u8), (face.clone(), 7)];
+    let build = |is_same: fn(&u8, &u8) -> bool| {
+        let guard = (owner.evaluation_scope(), &owner);
+        ExactReferenceBindings::from_verified_entries(doc, guard, entries(), is_same)
+    };
+    let bindings = build(u8::eq).unwrap();
+    assert_eq!(bindings.bind(&owner, doc, &face, 1), Ok(&7));
+    let shared = bindings.shared_keys(&owner, doc).unwrap();
+    assert_eq!(*shared, [face.clone(), face_key(doc, 2)]);
+    let lost = build(|_, given| *given != 7).err().unwrap();
+    assert!(lost.contains("exact entity round trip"), "{lost}");
 }

@@ -63,12 +63,14 @@ pub(super) fn draw_controls(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     for control in &mut section.controls {
+        let top = ui.cursor_screen_pos()[1];
         draw_one_control(
             (ui, control, fields),
             active_selector,
             custom_drawer,
             events,
         );
+        fields.hints.hold(ui, control.id(), top);
     }
 }
 

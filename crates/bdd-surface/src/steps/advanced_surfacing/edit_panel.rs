@@ -5,6 +5,7 @@ use crate::{
     a11y::A11yNode,
     steps::{
         expect,
+        part::panel_scroll::reveal,
         shell::live_controls::{click, control, eventually},
     },
     world::BddWorld,
@@ -53,11 +54,21 @@ fn option_node(world: &BddWorld, option: &str) -> Result<A11yNode, String> {
     })
 }
 
+/// Scroll the panel to `field` when the other fields hide it, as a user does.
+fn show_field(world: &mut BddWorld, field: &str) {
+    let nodes = world.query_widgets().expect("query widgets");
+    let is_it = |node: &A11yNode| node.name == field && node.center().is_some();
+    if !nodes.iter().any(is_it) {
+        reveal(world, field);
+    }
+}
+
 /// Set the list `field` of the open panel to `option`, and leave the panel open.
 ///
 /// # Example
 /// `edit_panel::set_open_choice(world, "Continuity", "G0");`
 pub(crate) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
+    show_field(world, field);
     world
         .click_widget(field)
         .unwrap_or_else(|e| panic!("set {field:?} to {option:?}: open the list: {e}"));

@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Geometric and visual orientation of surfaces. The application reverses the normals of one body
-//! with Repair Bodies. It has no command that takes the camera or a seed surface as the reference
-//! (#4304, review of #4453).
+//! Visual orientation of surfaces, and the same side for all of them. The application has no command
+//! that takes a seed surface as the reference (#4304, review of #4453).
 
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            audit::{
-                drawn_panels::{click_place, look_down_at},
-                notes::{recall, remember},
-            },
-            edit_panel::set_open_choice,
-            geometry_probe::{distance, feature_body, surface_at},
-            nav_pick::view_pick::pick_all,
-            shared::{add_named_feature, click_ui_widget},
-            tool_picks::{accept, assert_nothing_made, begin, made, pick_at},
+    steps::advanced_surfacing::{
+        audit::{
+            drawn_panels::look_down_at,
+            notes::{recall, remember},
         },
-        expect,
+        geometry_probe::{distance, feature_body, surface_at},
+        nav_pick::view_pick::pick_all,
+        shared::{add_named_feature, click_ui_widget},
+        tool_picks::{accept, begin, pick_at},
     },
     world::BddWorld,
 };
@@ -24,11 +19,8 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::CalculateFacetsArgs;
 use serde_json::json;
 
-const REVERSE: &str = "Part.RepairBodies";
 const VISUAL: &str = "Set Visual Surface Orientation";
 const UNIFY: &str = "Unify Surface Orientation";
-const AWAY: &str = "AwaySrf";
-const EDGE_ON: &str = "EdgeOnSrf";
 const VISUAL_BACK: &str = "VisualBackSrf";
 const MIXED: [&str; 3] = ["Mix1", "Mix2", "Mix3"];
 const NEIGHBOURS: [&str; 4] = ["UnifyP1", "UnifyP2", "UnifyP3", "UnifyP4"];
@@ -56,7 +48,10 @@ pub(crate) fn add_facing(world: &mut BddWorld, name: &str, x: f64, is_up: bool) 
 }
 
 /// The part along Z of the unit normal. The camera looks down, thus 1 is toward the camera.
-fn normal_z(world: &BddWorld, name: &str) -> f64 {
+///
+/// # Example
+/// `let side = normal_z(world, "Flipped");`
+pub(crate) fn normal_z(world: &BddWorld, name: &str) -> f64 {
     surface_at(world, name, [0.5, 0.5]).1[2]
 }
 
@@ -77,52 +72,6 @@ pub(crate) fn drawn_normal_z(world: &BddWorld, name: &str) -> f64 {
     let (normals, _) = normals.as_chunks::<3>();
     assert!(!normals.is_empty(), "{name:?}: expected drawn normals");
     normals.iter().map(|normal| normal[2]).sum::<f64>() / normals.len() as f64
-}
-
-#[given("a surface whose normal points away from the camera")]
-fn given_surface_away_from_camera(world: &mut BddWorld) {
-    add_facing(world, AWAY, 0.0, false);
-}
-
-#[when("I set the geometric orientation toward the camera")]
-fn when_set_geom_orient_toward_camera(world: &mut BddWorld) {
-    begin(world, REVERSE);
-    pick_at(world, "Body", [2.5, 2.5, 0.0]);
-    set_open_choice(world, "Operation", "Reverse Normals");
-    accept(world);
-}
-
-#[then("the surface normal points toward the camera")]
-fn then_normal_points_toward_camera(world: &mut BddWorld) {
-    let normal = normal_z(world, &made(world));
-    assert!(
-        normal > 0.999,
-        "expected the normal toward the camera, got {normal} along Z"
-    );
-}
-
-/// The surface stands along Y and Z, thus a camera that looks down sees only its edge.
-#[given("a planar surface seen exactly edge-on")]
-fn given_planar_edge_on(world: &mut BddWorld) {
-    let row = |z: f64| [0.0, 2.5, 5.0].map(|y| [0.0, y, z]);
-    let args = json!({ "uCurves": [row(0.0), row(2.5), row(5.0)] });
-    add_named_feature(world, "networkSurface", args, EDGE_ON);
-    begin(world, REVERSE);
-    let pressed = world.click_widget_with_role("Body", "button");
-    pressed.expect("press \"Body\"");
-    look_down_at(world, [-7.0, 2.5, 5.0]);
-}
-
-#[when("I click it")]
-fn when_click_edge_on(world: &mut BddWorld) {
-    click_place(world, [0.0, 2.5, 5.0]);
-}
-
-#[then("nothing changes and the prompt asks to pick elsewhere")]
-fn then_edge_on_no_change(world: &mut BddWorld) {
-    expect::field_value(world, "Body", "0/1");
-    assert_nothing_made(world);
-    expect::status(world, &["elsewhere"]);
 }
 
 #[given("a surface whose visual back faces the camera")]

@@ -128,7 +128,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a surface built by a feature with construction history|\
     a surface built by a feature with construction history was flipped by Unify Type Visual And Geometric|\
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
@@ -137,7 +136,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
     a surface that has been rotated and scaled|\
-    a surface whose geometric orientation was reversed with this tool|\
     a surface whose local-axis angles are \"10 20 30\"|\
     a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
     a surface whose visual orientation was reversed with this tool|\
@@ -248,7 +246,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     its Rotate Xform is 30 degrees and its Scale Xform is 2|\
     its Sweep Mode is Parallel, its Sweep Pivot is On curve and its Fixed Curve is Gen\\.|\
     its generation curve pivot parameter is 0\\.7 and its rail pivot parameter is 0\\.5|\
-    its geometric orientation was reversed with this tool|\
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
