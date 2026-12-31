@@ -27,6 +27,7 @@ pub fn sample_sketch_preview_members(
     members
         .iter()
         .enumerate()
+        .filter(|(_, id)| !geometry.is_collapsed_slot_side(**id))
         .map(|(member_index, id)| {
             let center = geometry.is_center_point(*id) || geometry.is_implicit_circular_center(*id);
             sample_member(&index, *id, member_index, center, options)

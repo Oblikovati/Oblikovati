@@ -21,6 +21,7 @@ mod center_point;
 mod centerline;
 mod coincident_snap;
 mod curve_format;
+mod slot_side;
 pub use curve_format::{SketchCurveFormat, SketchCurveFormatChange};
 mod circle;
 mod circle_residual;
@@ -232,19 +233,18 @@ impl Sketch2D {
         &self.constraints
     }
     /// Collect all authored point-to-point coincidence pairs without exposing constraint enums.
+    /// The ends of a collapsed slot side are in the center of the slot, thus they are pairs too.
     ///
     /// # Example
     /// ```no_run
     /// let sketch = oblikovati_sketch::Sketch2D::default(); assert!(sketch.coincident_point_pairs().is_empty());
     /// ```
     pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
-        self.constraints
-            .iter()
-            .filter_map(|c| match c.relation {
-                PlanarConstraint::Coincident { points } => Some(points),
-                _ => None,
-            })
-            .collect()
+        let authored = self.constraints.iter().filter_map(|c| match c.relation {
+            PlanarConstraint::Coincident { points } => Some(points),
+            _ => None,
+        });
+        authored.chain(self.collapsed_side_joints()).collect()
     }
     /// Add an ellipse by center, major-axis direction, and `[major, minor]` radii.
     ///

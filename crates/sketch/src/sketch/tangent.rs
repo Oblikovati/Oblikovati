@@ -304,6 +304,11 @@ fn select_pinned_contact(values: &[f64], touch: [f64; 2]) -> Result<CircleContac
     let mut values = values.to_vec();
     values.extend(touch);
     let variables = constants(&values)?;
+    if values[4] == 0.0 || values[5] == 0.0 {
+        // The side opens between the two centers.
+        tangent_residual::pinned_circular_tangent(&variables, CircleContact::External)?;
+        return Ok(CircleContact::External);
+    }
     let dot = tangent_residual::radial_contact_dot(&variables)?.value();
     let contact = if dot <= 0.0 {
         CircleContact::External

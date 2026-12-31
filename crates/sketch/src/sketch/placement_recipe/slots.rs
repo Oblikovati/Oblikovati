@@ -124,7 +124,7 @@ impl SketchPlacementRecipe {
         Ok(slot_recipe(points, members, relations, fields))
     }
     /// Build a center-point arc slot with a construction center arc and driving Radius, Sweep, and Width fields.
-    /// Supports both normal slots (`width < 2 * radius`) and full-width slots (`width == 2 * radius`) where the inner arc collapses to the center.
+    /// Supports both normal slots (`width < 2 * radius`) and full-width slots (`width == 2 * radius`) where the inner arc has the radius zero until the width is smaller.
     pub fn center_point_arc_slot(
         center: [f64; 2],
         endpoints: [[f64; 2]; 2],
@@ -133,11 +133,12 @@ impl SketchPlacementRecipe {
     ) -> Result<Self, SketchError> {
         let width = Self::arc_slot_width_from_point(center, endpoints, ccw, point_on_slot)?;
         let frame = ArcSlotFrame::new(center, endpoints, width, ccw)?;
-        if frame.inner <= crate::tolerances::DIRECTION_TOL {
-            Ok(full_width_center_point_arc_slot(&frame, ccw))
+        let points = if frame.inner <= crate::tolerances::DIRECTION_TOL {
+            full_width_points(&frame)
         } else {
-            standard_center_point_arc_slot(&frame, endpoints, ccw)
-        }
+            open_arc_slot_points(&frame, endpoints, ccw)?
+        };
+        Ok(center_point_arc_recipe(&frame, points, ccw))
     }
     /// Build a three-point arc slot with its construction center arc and 4 tangent constraints.
     pub fn three_point_arc_slot(
@@ -334,59 +335,48 @@ fn construction_arc(center: usize, endpoints: [usize; 2], ccw: bool) -> SketchPl
     }
 }
 
-fn full_width_center_point_arc_slot(frame: &ArcSlotFrame, ccw: bool) -> SketchPlacementRecipe {
+/// The points of a slot whose inner side has the radius zero: both ends of this side are in the center.
+fn full_width_points(frame: &ArcSlotFrame) -> Vec<[f64; 2]> {
     let outer = frame.radius + frame.width / 2.0;
-    let outer_start = offset_ray(frame.center, frame.from_dir, outer);
-    let outer_end = offset_ray(frame.center, frame.to_dir, outer);
-    let points = vec![
+    vec![
         frame.center,
-        outer_start,
-        outer_end,
+        offset_ray(frame.center, frame.from_dir, outer),
+        offset_ray(frame.center, frame.to_dir, outer),
+        frame.center,
+        frame.center,
         frame.start,
         frame.end_on_radius,
-    ];
-    let (members, relations) = full_width_arc_slot_graph(ccw);
-    let fields = center_point_arc_fields(frame, 3, [outer_start, frame.center], 2);
-    slot_recipe(points, members, relations, fields)
-}
-
-fn full_width_arc_slot_graph(
-    ccw: bool,
-) -> (Vec<SketchPlacementMember>, Vec<SketchPlacementRelation>) {
-    let members = vec![
-        boundary(arc(0, [1, 2], ccw)),
-        boundary(arc(4, [2, 0], ccw)),
-        boundary(arc(3, [0, 1], ccw)),
-        construction_arc(0, [3, 4], ccw),
-    ];
-    let relations = [[0, 1], [0, 2]]
-        .map(SketchPlacementRelation::CircularTangent)
-        .to_vec();
-    (members, relations)
+    ]
 }
 
 fn offset_ray(center: [f64; 2], dir: [f64; 2], radius: f64) -> [f64; 2] {
     [center[0] + dir[0] * radius, center[1] + dir[1] * radius]
 }
 
-fn standard_center_point_arc_slot(
+fn open_arc_slot_points(
     frame: &ArcSlotFrame,
     endpoints: [[f64; 2]; 2],
-    ccw: bool,
-) -> Result<SketchPlacementRecipe, SketchError> {
-    let layout = SketchSlotPlacement::Arc {
+    counter_clockwise: bool,
+) -> Result<Vec<[f64; 2]>, SketchError> {
+    let slot = SketchSlotPlacement::Arc {
         center: frame.center,
         endpoints,
-        counter_clockwise: ccw,
-    }
-    .layout(frame.width)?;
-    let points: Vec<_> = [4, 0, 2, 3, 1, 7, 6]
-        .map(|index| layout.points[index])
-        .to_vec();
+        counter_clockwise,
+    };
+    let layout = slot.layout(frame.width)?;
+    let points = [4, 0, 2, 3, 1, 7, 6].map(|index| layout.points[index]);
+    Ok(points.to_vec())
+}
+
+fn center_point_arc_recipe(
+    frame: &ArcSlotFrame,
+    points: Vec<[f64; 2]>,
+    ccw: bool,
+) -> SketchPlacementRecipe {
     let (mut members, relations) = shared_center_arc_slot_graph(ccw);
     members.push(construction_arc(0, [5, 6], ccw));
     let fields = center_point_arc_fields(frame, 4, [points[1], points[4]], 3);
-    Ok(slot_recipe(points, members, relations, fields))
+    slot_recipe(points, members, relations, fields)
 }
 
 fn center_point_arc_fields(
