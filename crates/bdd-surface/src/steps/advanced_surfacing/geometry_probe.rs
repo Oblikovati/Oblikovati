@@ -98,7 +98,7 @@ pub(crate) fn eval_edge(
 }
 
 /// Edge `index` of the body of `name` as a B-spline.
-fn edge_spline(world: &BddWorld, name: &str, index: usize) -> BSplineCurveDef {
+pub(crate) fn edge_spline(world: &BddWorld, name: &str, index: usize) -> BSplineCurveDef {
     let geometry = world
         .client()
         .expect("wire client")

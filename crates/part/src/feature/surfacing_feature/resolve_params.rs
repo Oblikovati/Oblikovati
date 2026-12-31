@@ -77,6 +77,7 @@ fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity
         (SurfacingOperation::Rail { crown, .. }, "crown")
         | (SurfacingOperation::Network { crown, .. }, "crown")
         | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
+        (SurfacingOperation::ContourSections { planes, .. }, _) => return planes.set_size(key, cm),
         (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
             *angle_rad = qty.value;
         }

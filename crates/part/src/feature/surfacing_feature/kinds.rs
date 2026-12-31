@@ -418,6 +418,8 @@ impl super::SurfacingOperation {
             Self::MeshSurface { kind, .. } => {
                 Some((kind.default_feature_prefix(), kind.browser_kind_name()))
             }
+            Self::CurveOnSurface { .. } => Some(("CurveOnSurface", "Curve on Surface")),
+            Self::ContourSections { .. } => Some(("Contour", "Contour")),
             _ => None,
         }
     }

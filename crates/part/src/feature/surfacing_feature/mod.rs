@@ -9,6 +9,7 @@ mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
+mod contour_sections;
 mod curve_kind;
 mod curve_projection;
 mod curve_shapes;
@@ -46,6 +47,7 @@ mod resolve_params;
 mod resolve_pieces;
 mod side_outputs;
 mod sketch_curves;
+mod surface_curve;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -60,6 +62,8 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
+pub(crate) use contour_sections::sectioned_surfaces;
+pub use contour_sections::{SectionCurve, SectionPlanes};
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_projection::{CurveProjection, ProjectionVector};
 pub use curve_shapes::KeypointShape;
@@ -94,6 +98,7 @@ pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::sketch2d_curves;
+pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
@@ -263,6 +268,18 @@ pub enum SurfacingOperation {
         degree: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         spans: Option<usize>,
+    },
+    /// A curve that the user draws on a surface.
+    CurveOnSurface {
+        shape: SurfaceCurveShape,
+        curve: NurbsCurve3D,
+        /// The largest distance in cm between the curve and the surface.
+        max_distance: f64,
+    },
+    /// The section curves of surfaces at parallel planes.
+    ContourSections {
+        planes: SectionPlanes,
+        curves: Vec<SectionCurve>,
     },
     SetPlanar {
         boundary: NurbsCurve3D,

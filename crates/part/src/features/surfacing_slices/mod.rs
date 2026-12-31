@@ -11,10 +11,13 @@ mod achieved_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
+mod blend_points;
+pub(crate) mod contour;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
 mod curve_input;
-mod curve_panels;
+pub(crate) mod curve_kept;
+pub(crate) mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
@@ -56,6 +59,7 @@ pub(crate) mod shape_panels;
 mod sketch_loop;
 mod source_args;
 pub(crate) mod subdiv_revolve;
+pub(crate) mod surface_curve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
@@ -253,6 +257,11 @@ fn freeform_kind_from_def(
 }
 
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    match op {
+        SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
+        SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
+        _ => {}
+    }
     if let Some(k) = primary_surfacing_op_kind(op) {
         return k;
     }

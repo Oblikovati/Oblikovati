@@ -71,7 +71,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free|\
-    a blend curve planarized to a construction plane|\
     a blend curve whose blend points are hidden|\
     a blend curve whose degree was set to 7|\
     a blend curve whose middle blend point has an edited tangent direction and a tangent length of twice its initial value|\
@@ -79,7 +78,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a blend curve with a blend point attached to a curve and set to interpolation Direction|\
     a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
     a blend curve with a blend point attached to a curve and set to interpolation Location|\
-    a blend curve with three blend points and a fourth point inserted between the first and the second|\
     a blend point set to Directed along world X|\
     a blend point that was attached to a surface and then detached|\
     a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\
@@ -249,7 +247,6 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     a curve-to-curve locator with Show Mean on and Show Comb off|\
     a curve-to-surface locator on a curve lying near a surface|\
     a curve-to-surface locator with Show Mean on and Show Comb off|\
-    a curved panel with sections perpendicular to X every 10 mm between -500 and 500 mm|\
     a degree 5 blend curve with four blend points|\
     a deviation locator placed at the middle of a curve|\
     a deviation locator whose label was dragged aside\

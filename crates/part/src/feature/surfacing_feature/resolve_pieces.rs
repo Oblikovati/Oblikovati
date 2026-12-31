@@ -7,7 +7,7 @@ use super::{
     ResolvedSurfacingFeature, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef,
     SurfacingOperation,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
-    resolve::{ResolveCtx, refresh_single_curve},
+    resolve::{ResolveCtx, refresh_single_curve, refresh_single_surface},
     resolve_offset::selected_face,
 };
 use crate::{
@@ -15,6 +15,7 @@ use crate::{
     history::DocumentSnapshot,
     surfacing::{
         advanced_ops::{refuse_trimmed_side, surface_parts, with_trims_of},
+        fillets_blends::SurfaceFilletSpec,
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
         symmetry::{SurfaceBoundaryEdge, SymmetryPlane},
         uv_directions::{change_uv_directions, edge_numbers_before},
@@ -114,11 +115,37 @@ impl ResolvedSurfacingFeature {
     }
 }
 
-/// The plane follows its work plane.
-pub(super) fn refresh_symmetry_plane(
-    plane: &mut SymmetryPlane,
+/// Read the two surfaces and the contact line of a fillet again.
+pub(super) fn refresh_fillet(
+    spec: &mut SurfaceFilletSpec,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
+    if let Some(contact) = &mut spec.contact {
+        contact.curves = ctx.resolve_curves()?;
+    }
+    Ok(())
+}
+
+/// Read the surface of a Symmetry Plane Align and its plane again. `false` for another operation.
+pub(super) fn refresh_symmetry_align(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    let SurfacingOperation::SymmetryPlaneAlign {
+        base_surface,
+        align,
+    } = op
+    else {
+        return Ok(false);
+    };
+    refresh_single_surface(base_surface, ctx)?;
+    refresh_symmetry_plane(&mut align.plane, ctx)?;
+    Ok(true)
+}
+
+/// The plane follows its work plane.
+fn refresh_symmetry_plane(plane: &mut SymmetryPlane, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     if let Some(reference) = ctx.work_plane_ref() {
         let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, reference)?;
         *plane = SymmetryPlane::new(origin, normal)?;

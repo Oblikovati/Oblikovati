@@ -260,6 +260,14 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         "workPointFromGeometry",
     ),
     (
+        PartFeatureKind::ContourSections,
+        featureargs::KIND_CONTOUR_SECTIONS,
+    ),
+    (
+        PartFeatureKind::CurveOnSurface,
+        featureargs::KIND_CURVE_ON_SURFACE,
+    ),
+    (
         PartFeatureKind::SymmetricFillet,
         featureargs::KIND_SYMMETRIC_FILLET,
     ),

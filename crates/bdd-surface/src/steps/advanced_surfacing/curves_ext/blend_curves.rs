@@ -36,10 +36,6 @@ fn feature_id_by_name(world: &BddWorld, name: &str) -> u64 {
         .id
 }
 
-#[given("a blend curve with three blend points is present")]
-#[given("the blend curve's end point is active")]
-#[given("a blend curve")]
-#[given("a blend curve with two points")]
 #[given("a degree 3 blend curve")]
 #[given("a blend curve with G3 ends at degree 7")]
 #[given("a blend curve attached to another curve at G1 is present")]
@@ -68,21 +64,12 @@ fn given_blend_curve_present(world: &mut BddWorld) {
     exec_cmd(world, "Surface.BlendCurve");
 }
 
-#[when("I add a blend point in the middle of a span")]
-#[when("I insert a blend point in its interior")]
-fn when_add_blend_point_middle(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("the curve gains a fourth blend point without changing shape until the point is moved")]
-#[then("the blend curve is extended to the new point")]
-#[then("the curve shape is unchanged within 0.01 mm")]
 #[then("the curve changes shape through that point while the attachment stays G1")]
 #[then("the point stays on the curve")]
 #[then("the tangent length stays at 0.01 mm and direction is unchanged")]
 fn then_blend_curve_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented(
-        "the curve gains a fourth blend point without changing shape until the point is moved",
+        "the curve changes shape through that point while the attachment stays G1",
     );
 }
 
@@ -92,17 +79,6 @@ fn then_blend_curve_rebuilt_deg5(world: &mut BddWorld) {
     assert_min_features(world, 4);
 }
 
-#[when("I add a point beyond the end")]
-fn when_add_point_beyond_end(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[when("I remove one")]
-fn when_remove_one_blend_point(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "BLENDPOINT remove 0");
-}
-
-#[then("the removal is refused")]
 #[then("the change is refused")]
 fn then_change_refused(world: &mut BddWorld) {
     assert_live_ui_text(world, "refused");

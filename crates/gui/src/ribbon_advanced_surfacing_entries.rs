@@ -13,6 +13,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("CV Curve", "Surface.CvCurve"),
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
         entry("Blend Curve", "Surface.BlendCurve"),
+        entry("Blend Curve Add Points", "Surface.BlendCurveAddPoints"),
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
@@ -22,6 +23,8 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Project", "Surface.ProjectCos"),
         entry("Curve & COS Offset", "Surface.OffsetCurve"),
         entry("Curve & COS Trim", "Surface.TrimCurve"),
+        entry("Contour", "Surface.Contour"),
+        entry("Curve on Surface", "Surface.CurveOnSurface"),
     ]
 }
 

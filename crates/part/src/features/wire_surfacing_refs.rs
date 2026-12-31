@@ -191,6 +191,20 @@ pub(super) fn resolve_curve_input(
     build_resolved_curve(doc, &evaluated, geom_ref, label)
 }
 
+/// The feature that has the edge with the reference key `key`.
+pub(super) fn feature_of_edge(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    key: &str,
+) -> Option<FeatureId> {
+    let edge = SurfacingEntityRef {
+        reference_key: key.to_owned(),
+        ..Default::default()
+    };
+    let found = lookup::locate_curve_slot(doc, evaluated, &edge, "edge");
+    found.ok().map(|(feature, _, _)| feature)
+}
+
 /// The inputs of `doc` with the geometry of its evaluated bodies.
 pub(super) fn live_sources(
     doc: &mut PartDocument,
