@@ -114,46 +114,38 @@ impl<'a> ContactTrace<'a> {
         chosen.clone()
     }
 
-    /// `count` sections in the run, with equal steps of the parameter or of the length.
+    /// `count` sections in the run at equal parts of it, and these parts.
     pub(super) fn stations(
         &self,
         run: &ContactRun,
         count: usize,
     ) -> Result<(Vec<f64>, Vec<FilletStation>), String> {
-        let places: Vec<f64> = self.places(run.ends, count);
-        let balls = places.iter().map(|place| self.ball(*place, run.signs.0));
-        let stations = balls.map(|ball| ball.map(|it| it.station));
-        let stations: Vec<_> = stations.collect::<Result<_, _>>()?;
-        Ok((places, stations))
-    }
-
-    fn places(&self, [first, last]: [f64; 2], count: usize) -> Vec<f64> {
         let part = |i: usize| i as f64 / (count - 1) as f64;
-        let between = |[a, b]: [f64; 2], at: f64| a + at * (b - a);
-        let lengths = [first, last].map(|place| self.line.length_at(place));
-        let place = |i: usize| match i {
-            0 => first,
-            i if i == count - 1 => last,
-            i if self.contact.follows_line => between([first, last], part(i)),
-            i => self.line.place_at(between(lengths, part(i))),
-        };
-        (0..count).map(place).collect()
+        let parts: Vec<f64> = (0..count).map(part).collect();
+        let stations = parts.iter().map(|part| self.station_at(run, *part));
+        let stations = stations.collect::<Result<_, _>>()?;
+        Ok((parts, stations))
     }
 
-    /// The largest distance in cm between the two edges of `fillet` and what they must touch: the
-    /// contact line and the second surface. `along` has a place on the line for each parameter.
-    pub(super) fn largest_gap(
-        &self,
-        fillet: &NurbsSurfacePatch,
-        along: impl Iterator<Item = (f64, f64)>,
-    ) -> f64 {
-        let gap = |(u, place): (f64, f64)| {
-            let at_line = self.line.distance(fillet.eval(u, 0.0), place);
-            let end = fillet.eval(u, 1.0);
-            let [ub, vb] = closest_point_on_patch(self.surfaces[1], end, None);
-            at_line.max(vec3::dist(end, self.surfaces[1].eval(ub, vb)))
-        };
-        along.map(gap).fold(0.0, f64::max)
+    /// The section at a part of the run, from 0 to 1.
+    pub(super) fn station_at(&self, run: &ContactRun, part: f64) -> Result<FilletStation, String> {
+        let ball = self.ball(self.place(run.ends, part), run.signs.0)?;
+        Ok(ball.station)
+    }
+
+    /// The place at a part of the parameters, or at a part of the length.
+    fn place(&self, [first, last]: [f64; 2], part: f64) -> f64 {
+        let between = |a: f64, b: f64| a + part * (b - a);
+        // The length has an error, and the ends are exact.
+        match part {
+            0.0 => first,
+            1.0 => last,
+            _ if self.contact.follows_line => between(first, last),
+            _ => {
+                let [from, to] = [first, last].map(|place| self.line.length_at(place));
+                self.line.place_at(between(from, to))
+            }
+        }
     }
 
     fn longest_run(&self, sign_a: f64) -> Result<ContactRun, String> {

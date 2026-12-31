@@ -11,9 +11,9 @@ use crate::{
             edit_first_scalar, face_key, feature_body, feature_id, gaps, largest, minus,
             nearest_on_surface, surface_at,
         },
-        shared::{
-            add_named_feature, create_cv_curve, exec_cmd, list_model_features, start_named_tool,
-        },
+        shared::{add_named_feature, create_cv_curve, exec_cmd, list_model_features},
+        surfaces_ext::surface_edit::change_directions,
+        tool_picks::made,
     },
     world::BddWorld,
 };
@@ -108,23 +108,54 @@ fn then_open_boundary_marks_failure(world: &mut BddWorld) {
 
 #[then("the surface rebuilds")]
 fn then_surface_rebuilds(world: &mut BddWorld) {
-    assert_follows_boundary(world, PROCEDURAL_SURFACE);
+    // A change of the directions replaces the surface in its body.
+    let surface = panel_name(world);
+    assert_follows_boundary(world, &surface);
 }
 
-/// Start the tool that the application must have to change the directions of a surface.
-fn reverse_surface_directions(world: &mut BddWorld) {
-    start_named_tool(world, "Reverse Surface UV");
+/// The point at (u, v) of the boundary surface is at `place([u, v])` of the changed surface. The
+/// boundary surface is made again from the same curves, because the change replaces it.
+fn assert_directions(world: &mut BddWorld, place: fn([f64; 2]) -> [f64; 2]) {
+    let changed = made(world);
+    add_square_on_sides(world, "FirstDirections");
+    for uv in [[0.25, 0.5], [0.1, 0.3], [0.9, 0.4]] {
+        let (expected, _) = surface_at(world, "FirstDirections", uv);
+        let (found, _) = surface_at(world, &changed, place(uv));
+        assert!(
+            distance(expected, found) <= SAME_POINT_CM,
+            "{uv:?} is at {expected:?} cm, and {changed} has {found:?} cm there"
+        );
+    }
 }
+
+/// The surface of the curves has the opposite U direction in the result.
+///
+/// # Example
+/// `assert_u_still_reversed(world);`
+pub(crate) fn assert_u_still_reversed(world: &mut BddWorld) {
+    assert_directions(world, |[u, v]| [1.0 - u, v]);
+}
+
+/// U and V of the surface of the curves are V and U of the result.
+///
+/// # Example
+/// `assert_uv_still_exchanged(world);`
+pub(crate) fn assert_uv_still_exchanged(world: &mut BddWorld) {
+    assert_directions(world, |[u, v]| [v, u]);
+}
+
+/// A place on the surface of `create_surface_from_boundaries`.
+const ON_SURFACE: Point3 = [5.0, 5.0, 0.0];
 
 #[given("the U direction of its result surface was reversed")]
 fn given_u_direction_reversed(world: &mut BddWorld) {
-    reverse_surface_directions(world);
+    change_directions(world, ON_SURFACE, "Reverse U");
 }
 
 #[given("a committed Class-A surface feature whose result surface had U and V exchanged")]
 fn given_surface_with_exchanged_uv(world: &mut BddWorld) {
     create_surface_from_boundaries(world, PROCEDURAL_SURFACE);
-    reverse_surface_directions(world);
+    change_directions(world, ON_SURFACE, "Swap UV");
 }
 
 #[given("a committed Class-A surface feature driven by upstream curves")]

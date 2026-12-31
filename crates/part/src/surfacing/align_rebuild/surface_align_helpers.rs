@@ -128,6 +128,19 @@ pub(super) fn read_boundary_row(
     }
 }
 
+/// As `read_boundary_row`, for the weights.
+pub(super) fn read_weight_row(
+    weights: &[Vec<f64>],
+    edge: SurfaceBoundaryEdge,
+    depth: usize,
+) -> Vec<f64> {
+    let dims = (weights.len(), weights[0].len());
+    let along_v = matches!(edge, SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax);
+    let count = if along_v { dims.1 } else { dims.0 };
+    let places = (0..count).map(|index| edge_grid_index(edge, dims, depth, index));
+    places.map(|(iu, iv)| weights[iu][iv]).collect()
+}
+
 pub(super) fn write_boundary_row(
     cv_grid: &mut [Vec<[f64; 3]>],
     mut weights: Option<&mut Vec<Vec<f64>>>,

@@ -7,7 +7,7 @@ use super::{
     ResolvedSurfacingFeature, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef,
     SurfacingOperation,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
-    resolve::{ResolveCtx, refresh_single_curve},
+    resolve::{ResolveCtx, refresh_single_curve, refresh_single_surface},
     resolve_offset::selected_face,
 };
 use crate::{
@@ -15,7 +15,10 @@ use crate::{
     history::DocumentSnapshot,
     surfacing::{
         advanced_ops::{refuse_trimmed_side, surface_parts, with_trims_of},
+        fillets_blends::SurfaceFilletSpec,
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
+        symmetry::{SurfaceBoundaryEdge, SymmetryPlane},
+        uv_directions::{change_uv_directions, edge_numbers_before},
     },
 };
 
@@ -80,16 +83,86 @@ impl ResolvedSurfacingFeature {
 
     /// The body of this feature. An edit of a trimmed surface keeps the trims.
     pub(crate) fn build_body(&self) -> Result<BrepBodyModel, String> {
+        // The old trims do not fit a surface with other directions, thus they change with it.
+        if let (SurfacingOperation::ReverseUv { change, .. }, Some(parts)) =
+            (&self.operation, &self.trims)
+        {
+            let mut changed = parts.clone();
+            change_uv_directions(&mut changed, *change)?;
+            return Ok(changed);
+        }
         let options = self.eval_options();
         let body = self.operation.build_body_model_with_options(&options)?;
         let Some(parts) = &self.trims else {
             return Ok(body);
         };
         // An alignment moves one side. That side must be in the surface.
-        if let SurfacingOperation::AlignSurface { slave_edge, .. } = &self.operation {
-            refuse_trimmed_side(parts, *slave_edge)?;
+        if let Some(side) = self.moved_side() {
+            refuse_trimmed_side(parts, side)?;
         }
         with_trims_of(body, parts)
+    }
+
+    fn moved_side(&self) -> Option<SurfaceBoundaryEdge> {
+        match &self.operation {
+            SurfacingOperation::AlignSurface { slave_edge, .. } => Some(*slave_edge),
+            SurfacingOperation::SymmetryPlaneAlign {
+                base_surface,
+                align,
+            } => Some(align.side_of(base_surface)),
+            _ => None,
+        }
+    }
+}
+
+/// Read the two surfaces and the contact line of a fillet again.
+pub(super) fn refresh_fillet(
+    spec: &mut SurfaceFilletSpec,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
+    if let Some(contact) = &mut spec.contact {
+        contact.curves = ctx.resolve_curves()?;
+    }
+    Ok(())
+}
+
+/// Read the surface of a Symmetry Plane Align and its plane again. `false` for another operation.
+pub(super) fn refresh_symmetry_align(
+    op: &mut SurfacingOperation,
+    ctx: &ResolveCtx<'_>,
+) -> Result<bool, String> {
+    let SurfacingOperation::SymmetryPlaneAlign {
+        base_surface,
+        align,
+    } = op
+    else {
+        return Ok(false);
+    };
+    refresh_single_surface(base_surface, ctx)?;
+    refresh_symmetry_plane(&mut align.plane, ctx)?;
+    Ok(true)
+}
+
+/// The plane follows its work plane.
+fn refresh_symmetry_plane(plane: &mut SymmetryPlane, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    if let Some(reference) = ctx.work_plane_ref() {
+        let (origin, normal) = resolve_work_plane_ref(ctx.snapshot, reference)?;
+        *plane = SymmetryPlane::new(origin, normal)?;
+    }
+    Ok(())
+}
+
+impl ResolvedSurfacingFeature {
+    /// The number that each edge of `body` had in the source, when this feature gives the edges
+    /// another sequence. A reference to an edge has its number (#4405).
+    pub(crate) fn source_edge_numbers(&self, body: &BrepBodyModel) -> Option<Vec<usize>> {
+        match &self.operation {
+            SurfacingOperation::ReverseUv { change, .. } => {
+                Some(edge_numbers_before(body, *change))
+            }
+            _ => None,
+        }
     }
 }
 

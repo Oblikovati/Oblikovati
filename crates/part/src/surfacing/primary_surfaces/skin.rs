@@ -108,26 +108,6 @@ pub fn skin_surface(sections: &[NurbsCurve3D]) -> Result<NurbsSurfacePatch, Prim
     skin_surface_with_options(sections, &SkinOptions::default())
 }
 
-/// As [`skin_surface`] for three or more sections, but with the V parameter of each section. The
-/// parameters go from 0 to 1, for example to follow the parameters of a curve along the sections.
-pub(crate) fn skin_surface_at(
-    sections: &[NurbsCurve3D],
-    v_params: &[f64],
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if sections.len() < 3 || sections.len() != v_params.len() {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "{} sections with {} parameters: expected three or more sections with one parameter each",
-            sections.len(),
-            v_params.len()
-        )));
-    }
-    validate_distinct_sections(sections)?;
-    let compat = make_curves_compatible(sections)?;
-    let v_degree = (compat.len() - 1).min(3);
-    let v_knots = averaged_clamped_knots(v_params, v_degree);
-    solve_multi_section_skin(&compat, v_degree, v_params, v_knots)
-}
-
 /// Construct a lofted NURBS skin surface with full Alias option parity (Crown, Closed topology,
 /// Flow Control, Rebuild / Min Span Length, Structure, and boundary continuity metadata).
 ///

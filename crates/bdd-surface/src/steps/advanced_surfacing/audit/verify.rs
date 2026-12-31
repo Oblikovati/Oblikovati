@@ -27,6 +27,8 @@ use crate::{
                 assert_freeform_other_edges_smooth, assert_no_surface_bodies,
             },
             shared::list_model_features,
+            surfaces_ext::surface_results::{assert_u_still_reversed, assert_uv_still_exchanged},
+            transform::symmetry_fillet::{assert_projection_off, assert_square_to_plane},
         },
         expect,
     },
@@ -64,6 +66,8 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
         | "every other edge of the cube has crease weight 0" => {
             assert_freeform_other_edges_smooth(world, [0, 1]);
         }
+        "Project For Position is off" => assert_projection_off(world),
+        "U and V of the result surface are still exchanged" => assert_uv_still_exchanged(world),
         _ => expect::not_implemented(step),
     }
 }
@@ -134,6 +138,8 @@ fn assert_body_state(world: &mut BddWorld, step: &str) {
         "the document contains the three surfaces and no group node" => {
             assert_three_surfaces_no_group(world);
         }
+        "the edge remains 1 mm from the plane" => assert_square_to_plane(world, 0.1),
+        "the U direction of the result surface is still reversed" => assert_u_still_reversed(world),
         "no surface is created or changed" => assert_no_surface_bodies(world),
         _ if step.starts_with("no surface is created") => assert_no_bodies(world),
         _ => expect::not_implemented(step),

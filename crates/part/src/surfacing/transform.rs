@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Object transforms about `ObjectPivot` for ADR-0044 NURBS curves, surfaces, and B-Rep bodies (#4249).
 
-use super::ObjectPivot;
+use super::{
+    ObjectPivot,
+    uv_directions::{UvChange, change_face_uv},
+};
 use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepLoopModel, BrepSurfaceModel,
-    BsplineCurve2dModel, BsplineCurveModel, BsplinePoint3, BsplineSurfaceModel,
+    BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepSurfaceModel, BsplineCurveModel,
+    BsplinePoint3, BsplineSurfaceModel,
 };
 use crate::vec3;
 use serde::{Deserialize, Serialize};
@@ -95,17 +98,13 @@ pub fn transform_bspline_curve(
     Ok(out)
 }
 
-/// Transform a NURBS surface about `pivot`. For reflections (`det < 0`), reverses U parameterization
-/// so the surface's natural normal `dS/du x dS/dv` remains valid and outward-consistent.
-/// Example: `transform_bspline_surface(&surf, &ObjectPivot::default(), SurfacingTransform::MirrorPlane { origin: [0.;3], normal: [0.,1.,0.] })?`.
-pub fn transform_bspline_surface(
-    surface: &BsplineSurfaceModel,
+fn move_surface_poles(
+    surface: &mut BsplineSurfaceModel,
     pivot: &ObjectPivot,
     transform: SurfacingTransform,
-) -> Result<BsplineSurfaceModel, String> {
+) -> Result<(), String> {
     transform.validate()?;
-    let mut out = surface.clone();
-    for pole in &mut out.poles {
+    for pole in &mut surface.poles {
         let p = transform.apply_point(pivot, [pole.x, pole.y, pole.z])?;
         *pole = BsplinePoint3 {
             x: p[0],
@@ -113,10 +112,7 @@ pub fn transform_bspline_surface(
             z: p[2],
         };
     }
-    if transform.is_reflection() {
-        reverse_bspline_surface_u(&mut out)?;
-    }
-    Ok(out)
+    Ok(())
 }
 
 /// Transform an entire ADR-0044 `BrepBodyModel` about `pivot`, handling negative-determinant reflections cleanly.
@@ -218,38 +214,18 @@ fn transform_brep_face(
     pivot: &ObjectPivot,
     transform: SurfacingTransform,
 ) -> Result<(), String> {
-    if let Some(bs) = &face.surface.bspline {
-        let u_bounds = knot_bounds(&bs.knots_u);
-        face.surface.bspline = Some(transform_bspline_surface(bs, pivot, transform)?);
-        if transform.is_reflection() {
-            reflect_bspline_face_trims(face, u_bounds);
-        }
-        return Ok(());
+    if let Some(surface) = &mut face.surface.bspline {
+        move_surface_poles(surface, pivot, transform)?;
+        return match transform.is_reflection() {
+            true => change_face_uv(face, UvChange::ReverseU),
+            false => Ok(()),
+        };
     }
     transform_analytic_surface(&mut face.surface, pivot, transform)?;
     if transform.is_reflection() {
         face.param_reversed = !face.param_reversed;
     }
     Ok(())
-}
-
-fn reflect_bspline_face_trims(face: &mut BrepFaceModel, u_bounds: Option<(f64, f64)>) {
-    if let Some((u_min, u_max)) = u_bounds {
-        remap_face_uv_for_reversed_u(face, u_min, u_max);
-    }
-    for lp in all_trim_loops(face) {
-        lp.uses.reverse();
-        for edge_use in &mut lp.uses {
-            edge_use.opposed = !edge_use.opposed;
-        }
-    }
-}
-
-/// The loops of the face and of its trim stages: an untrim uses the stages on the same surface.
-fn all_trim_loops(face: &mut BrepFaceModel) -> impl Iterator<Item = &mut BrepLoopModel> {
-    let stages = face.trim_stages.iter_mut();
-    let earlier = stages.flat_map(|stage| &mut stage.loops);
-    face.loops.iter_mut().chain(earlier)
 }
 
 fn validate_rotate(axis: [f64; 3], angle_rad: f64) -> Result<(), String> {
@@ -334,70 +310,6 @@ fn scale_surface_radii(surface: &mut BrepSurfaceModel, s: f64) {
     surface.radius *= s;
     surface.major_radius *= s;
     surface.minor_radius *= s;
-}
-
-fn reverse_bspline_surface_u(surf: &mut BsplineSurfaceModel) -> Result<(), String> {
-    let (pu, pv) = validate_bspline_grid_dims(surf)?;
-    swap_surface_u_rows(surf, pu, pv);
-    if let Some((u_min, u_max)) = knot_bounds(&surf.knots_u) {
-        let sum = u_min + u_max;
-        surf.knots_u = surf.knots_u.iter().rev().map(|&k| sum - k).collect();
-    }
-    Ok(())
-}
-
-fn validate_bspline_grid_dims(surf: &BsplineSurfaceModel) -> Result<(usize, usize), String> {
-    if surf.poles_u < 2 || surf.poles_v < 2 {
-        return Err(format!(
-            "reverse U: surface poles ({}, {}) must be >= 2x2",
-            surf.poles_u, surf.poles_v
-        ));
-    }
-    let (pu, pv) = (surf.poles_u as usize, surf.poles_v as usize);
-    if surf.poles.len() != pu.saturating_mul(pv) {
-        return Err(format!(
-            "reverse U: pole count {} does not match {pu}x{pv}",
-            surf.poles.len()
-        ));
-    }
-    Ok((pu, pv))
-}
-
-fn swap_surface_u_rows(surf: &mut BsplineSurfaceModel, pu: usize, pv: usize) {
-    for u in 0..(pu / 2) {
-        let opp = pu - 1 - u;
-        for v in 0..pv {
-            surf.poles.swap(u * pv + v, opp * pv + v);
-            if let Some(w) = &mut surf.weights
-                && w.len() == surf.poles.len()
-            {
-                w.swap(u * pv + v, opp * pv + v);
-            }
-        }
-    }
-}
-
-fn remap_face_uv_for_reversed_u(face: &mut BrepFaceModel, u_min: f64, u_max: f64) {
-    let sum = u_min + u_max;
-    let uses = all_trim_loops(face).flat_map(|lp| &mut lp.uses);
-    for pcurve in uses.filter_map(|edge_use| edge_use.pcurve.as_mut()) {
-        remap_pcurve_u(pcurve, sum);
-    }
-    for cos in &mut face.curves_on_surface {
-        remap_pcurve_u(cos, sum);
-    }
-}
-
-fn remap_pcurve_u(pc: &mut BsplineCurve2dModel, u_sum: f64) {
-    for pole in &mut pc.poles {
-        pole.x = u_sum - pole.x;
-    }
-}
-
-fn knot_bounds(knots: &[f64]) -> Option<(f64, f64)> {
-    let first = *knots.first()?;
-    let last = *knots.last()?;
-    (first.is_finite() && last.is_finite()).then_some((first, last))
 }
 
 fn rodrigues_rotate(v: [f64; 3], unit_axis: [f64; 3], angle_rad: f64) -> [f64; 3] {
