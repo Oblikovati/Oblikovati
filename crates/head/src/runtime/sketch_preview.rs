@@ -9,7 +9,7 @@ use oblikovati_command_core::{
     SketchRenderPrimitive,
 };
 use oblikovati_foundation::{Dimension, DocumentId, SketchLocalEntityId as SketchEntityId};
-use oblikovati_gui::GuiPrecisePoint;
+use oblikovati_gui::{GuiPrecisePoint, GuiSketchPickCue};
 use oblikovati_viewport::{ViewportCamera, ViewportPlaneFrame, ViewportSketchPreviewSource};
 use oblikovati_workspace::DocumentFiles;
 use std::{
@@ -34,10 +34,13 @@ struct PreviewKey {
     blocks: Vec<u64>,
     /// The selected segments of control polygons and handles of splines.
     spline_parts: Vec<(SketchEntityId, usize)>,
+    handles_hidden: bool,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
     /// The entities of the mark below the pointer.
     pointed: Vec<u64>,
+    /// The entities of the problem that Sketch Doctor shows.
+    problem: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
     /// A new image waits for its place.
@@ -59,6 +62,8 @@ pub(super) struct SketchPreviewState {
     told: BTreeSet<DocumentId>,
     /// The position in the fields of Precise Input that the user did not accept.
     pub(super) typed: Option<GuiPrecisePoint>,
+    /// The name of the point below the pointer.
+    pub(super) cue: Option<GuiSketchPickCue>,
 }
 
 impl SketchPreviewState {
@@ -116,6 +121,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.hide_replaced_copies();
+        let hidden = key.as_ref().is_some_and(|key| key.handles_hidden);
+        self.frame.sketches.hide_handles(hidden);
+        self.frame.sketch_preview.cue = None;
         let strokes = key.as_ref().and_then(|key| self.strokes_at(key));
         // The triad needs the plane in each frame, also when a view without a preview shows it. A
         // plane that is not available is told by the next click.
@@ -133,31 +141,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
         self.end_notice_without_sketch();
+        self.end_doctor_without_sketch();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
+        self.follow_sketch_frame();
     }
 
     /// `None` when no sketch is open. The cursor is `None` while it is not over the model.
     fn preview_key(&self) -> Option<PreviewKey> {
         self.active_sketch()?;
-        let tool = self.workspace.repl().active_tool();
-        let document = self.workspace.active_document();
         Some(PreviewKey {
             cursor: self.previewed_cursor(),
             typed: self.typed_preview_place(),
             camera: self.current_camera,
-            document: document.map(|document| (document.id(), document.generation())),
-            tool: tool.map(|tool| (tool.command_id().to_owned(), tool.commit_values())),
+            document: self.previewed_document(),
+            tool: self.tool_and_values(),
             selected: self.workspace.selected_sketch_entities(),
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
+            handles_hidden: self.workspace.spline_handles_hidden(),
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
+            problem: self.entities_of_problem(),
             regions: self.frame.sketch_input.regions.count(),
             places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
+    }
+
+    /// The document and its generation, which changes with each edit.
+    fn previewed_document(&self) -> Option<(DocumentId, u64)> {
+        let document = self.workspace.active_document()?;
+        Some((document.id(), document.generation()))
+    }
+
+    fn tool_and_values(&self) -> Option<(String, BTreeMap<String, PanelValue>)> {
+        let tool = self.workspace.repl().active_tool()?;
+        Some((tool.command_id().to_owned(), tool.commit_values()))
     }
 
     /// The typed position of the active tool. Move has its own preview.
@@ -192,9 +213,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if key.places_image {
             return self.image_outline(place.map(|(at, _)| at), plane);
         }
+        self.frame.sketch_preview.cue = self.cue_of_pointed_point(key.cursor, place);
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
-        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
+        let pointed = [key.pointed.as_slice(), &key.problem].concat();
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &pointed);
         Some(self.shade_region_loops(strokes, plane))
     }
 

@@ -8,9 +8,11 @@ use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::shared::open_folded_tool;
+use crate::steps::sketch::shared_asserts::active_sketch_entities;
 use crate::steps::sketch::{trace, view_colors};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_bdd_core::steps::sketch::pick::planar;
 
 const HORIZONTAL: &str = "Horizontal";
 /// The frame of the mark that the pointer has in this command, and its place beside the pointer.
@@ -217,5 +219,11 @@ fn both_lines_remain_in_place(world: &mut BddWorld) {
     if world.is_sketch3d() {
         return crate::steps::sketch3d::assertions::assert_sketch3d_kind(world, "line", 2);
     }
-    relation_flow::ended_unchanged(world, HORIZONTAL, 2);
+    // The scenarios of the selection use these words for a rectangle with a branch, without a
+    // command before it.
+    let rows = active_sketch_entities(world);
+    match rows.iter().filter(|row| row.kind == "line").count() {
+        2 => relation_flow::ended_unchanged(world, HORIZONTAL, 2),
+        _ => planar::geometry_is_unchanged(world),
+    }
 }

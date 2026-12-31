@@ -18,6 +18,8 @@ use crate::{steps::expect, world::BddWorld};
 
 pub(super) const SCALE: &str = "Scale";
 pub(super) const FACTOR: &str = "Factor";
+/// The text of the dimension between the two level lines, whose parameter is d69.
+pub(super) const SPACING: &str = "25";
 /// The view is this many centimeters wide when an ellipse goes away from the sketch origin.
 const WIDE_VIEW: f64 = 13.0;
 /// A typed factor gives exact places, and the solver has a residual.
@@ -285,6 +287,45 @@ pub(super) fn undo_trial(world: &mut BddWorld) {
 pub(super) fn open_menu(world: &mut BddWorld) {
     click_ui(world, "Factor menu");
     expect::menu_open(world, true);
+}
+
+/// Choose Select Feature Dimension in the menu of Factor.
+///
+/// # Example
+/// `scale_tool::choose_feature_dimension(world)`
+pub(super) fn choose_feature_dimension(world: &mut BddWorld) {
+    open_menu(world);
+    click_ui(world, "Select Feature Dimension");
+}
+
+/// Click the dimension between the two level lines.
+///
+/// # Example
+/// `scale_tool::click_spacing(world)`
+pub(super) fn click_spacing(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    annotation::click(world, SPACING);
+}
+
+/// Scale tells that it cannot scale the geometry, and names the settings that can help.
+///
+/// # Example
+/// `scale_tool::tells_failure(world)`
+pub(super) fn tells_failure(world: &BddWorld) {
+    let parts = [
+        "could not be scaled",
+        "Constraint Settings for Sketch Edit Tools",
+    ];
+    expect::text_shown(world, &parts);
+}
+
+/// Close the message about the failure.
+///
+/// # Example
+/// `scale_tool::dismiss_failure(world)`
+pub(super) fn dismiss_failure(world: &mut BddWorld) {
+    click_ui(world, "Cancel");
+    expect::text_absent(world, &["could not be scaled"]);
 }
 
 /// Scale the ellipse and undo that, thus the menu of Factor has a recent value and the sketch has

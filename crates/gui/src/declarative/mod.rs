@@ -152,6 +152,9 @@ pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::OUTDATED_COMPONENT_TITLE;
 pub use operation_dialogs::simplify_window::*;
+pub use operation_dialogs::sketch_doctor::{
+    GuiDoctorPage, GuiDoctorStep, GuiDoctorTreatment, GuiSketchDoctor,
+};
 pub use operation_dialogs::sketch_image::{
     GuiImageProperties, GuiImageTurn, GuiSketchImageAction, GuiSketchImageWindow,
 };
@@ -169,7 +172,7 @@ pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
 pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
-    GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
+    GenericPropertyPanel, LAST_ANSWER, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};

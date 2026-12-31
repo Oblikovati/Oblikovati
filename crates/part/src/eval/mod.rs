@@ -122,6 +122,14 @@ impl Default for PartEvaluationService {
     }
 }
 
+/// A replay finds the body places itself; the places of the last evaluation can be wrong now.
+fn replay_snapshot(doc: &PartDocument) -> PartEvalSnapshot {
+    PartEvalSnapshot {
+        sketch_frames: Default::default(),
+        ..doc.to_eval_snapshot()
+    }
+}
+
 impl PartEvaluationService {
     /// Construct a service with the default certified Martensite resolution policy.
     pub fn new() -> Self {
@@ -226,17 +234,19 @@ impl PartEvaluationService {
         if self.is_exact_cache_hit(doc)
             && let Some(cached) = &self.published_result
         {
-            return Ok(self.cache_hit_result(doc, cached));
+            let result = self.cache_hit_result(doc, cached);
+            doc.keep_sketch_frames(result.evaluation().sketch_frames());
+            return Ok(result);
         }
         self.reset_if_foreign_document(doc.guid());
-        let snapshot = doc.to_eval_snapshot();
+        let snapshot = replay_snapshot(doc);
         let (checkpoints, solved_sketches, kernel_evals, evaluated_features) =
             self.run_incremental(doc.guid(), doc.derived_sources(), &snapshot)?;
         doc.adopt_solved_sketches(solved_sketches);
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
         self.publish_evaluation(doc, checkpoints, &result);
-        doc.hold_grounded_planes(&result);
+        doc.keep_evaluated_places(&result);
         Ok(result)
     }
 
@@ -261,7 +271,7 @@ impl PartEvaluationService {
         candidate: &mut PartDocument,
     ) -> Result<EvaluatedPart, DomainError> {
         candidate.solve_dirty_sketches()?;
-        let snapshot = candidate.to_eval_snapshot();
+        let snapshot = replay_snapshot(candidate);
         let (checkpoints, _, kernel_evals, evaluated_features) =
             self.run_incremental(candidate.guid(), candidate.derived_sources(), &snapshot)?;
         self.total_feature_evaluations += kernel_evals;

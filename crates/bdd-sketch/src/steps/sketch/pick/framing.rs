@@ -82,10 +82,21 @@ pub(in crate::steps::sketch) fn look_closer(world: &BddWorld, closer: f64) {
 /// # Example
 /// `pick::look_at_curves(world)`
 pub(in crate::steps::sketch) fn look_at_curves(world: &BddWorld) {
+    look_at_curves_by(world, CLOSE, [0.0; 2]);
+}
+
+/// As [`look_at_curves`], from `part` of the usual distance, and with the middle of the view moved
+/// by `beside`, in parts of the size of the view.
+///
+/// # Example
+/// `pick::look_at_curves_by(world, 0.5, [0.3, 0.0])`
+pub(in crate::steps::sketch) fn look_at_curves_by(world: &BddWorld, part: f64, beside: [f64; 2]) {
     let mut rows = active_sketch_entities(world);
     rows.retain(|row| row.kind != "point");
     if let Some((middle, size)) = extent(&rows) {
-        look_at(world, (middle, size * CLOSE));
+        let size = size * part;
+        let middle = [0, 1].map(|axis| middle[axis] + beside[axis] * size);
+        look_at(world, (middle, size));
     }
 }
 

@@ -26,7 +26,7 @@ pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 use crate::{
     design_view::PartDesignViews,
     eval_source::{PartEvalSnapshot, SketchSolveLimits},
-    feature::{FeatureSequence, part::PartFeatureDefinition},
+    feature::{FeatureSequence, part::PartFeatureDefinition, work_geometry::EvaluatedSketchFrames},
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
     origin_visibility::OriginVisibility,
@@ -118,6 +118,8 @@ pub struct PartDocument {
     pub(super) features: PartFeatureGraph,
     pub(super) extras: PartExtras,
     pub(super) derived_sources: Arc<DerivedSources>,
+    /// The places in the bodies that the sketches read, from the last evaluation.
+    pub(super) sketch_frames: EvaluatedSketchFrames,
     generation: u64,
     /// The identity of this content. A copy has the same one until one of the two changes.
     revision: Arc<()>,
@@ -171,6 +173,7 @@ impl PartDocument {
             features: fields.features,
             extras: fields.extras,
             derived_sources: Arc::default(),
+            sketch_frames: Default::default(),
             generation: 1,
             revision: Arc::default(),
         }
@@ -222,7 +225,8 @@ impl PartDocument {
         let datums = self
             .features
             .evaluate_work_geometry(&self.parameters)
-            .map_err(|e| validation_err("evaluate datums", e))?;
+            .map_err(|e| validation_err("evaluate datums", e))?
+            .with_sketch_frames(&self.sketch_frames);
         let limits = SketchSolveLimits::default();
         let (candidate, _) = self.sketches.solve_pending_with_limits(
             &self.parameters,
@@ -243,8 +247,14 @@ impl PartDocument {
         }
     }
 
+    /// The document keeps the places that only the evaluation finds.
+    pub(crate) fn keep_evaluated_places(&mut self, evaluated: &crate::eval::EvaluatedPart) {
+        self.hold_grounded_planes(evaluated);
+        self.keep_sketch_frames(evaluated.evaluation().sketch_frames());
+    }
+
     /// A plane that is grounded now keeps the place that the evaluation found (#4432).
-    pub(crate) fn hold_grounded_planes(&mut self, evaluated: &crate::eval::EvaluatedPart) {
+    fn hold_grounded_planes(&mut self, evaluated: &crate::eval::EvaluatedPart) {
         self.features
             .hold_grounded_planes(|id| evaluated.datum_plane(id).ok());
     }
@@ -258,6 +268,7 @@ impl PartDocument {
             ipart_factory: self.extras.ipart_factory.clone(),
             freeform_cages: self.extras.freeform_cages.clone(),
             live_inputs: Default::default(),
+            sketch_frames: self.sketch_frames.clone(),
         }
     }
 

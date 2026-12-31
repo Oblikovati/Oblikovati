@@ -355,7 +355,10 @@ impl BrowserTree<'_> {
         }
         let children = view.take_bodies_expansion();
         let label = format!("Solid Bodies ({})", self.browser.bodies.len());
+        let is_dim = self.state.only_sketch_shown;
+        let muted = is_dim.then(|| browser_feature::push_disabled_text(self.ui));
         let token = self.push_bodies_node(&label, children);
+        drop(muted);
         browser_feature::bodies_menu(self.ui, self.state, self.browser, view, actions);
         if let Some(_folder) = token {
             for body in &self.browser.bodies {

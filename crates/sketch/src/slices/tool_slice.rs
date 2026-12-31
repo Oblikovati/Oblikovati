@@ -18,7 +18,7 @@ use oblikovati_command_core::{
     CommandSlice, FeatureSlice, InteractiveTool, PanelValue, PropertyPanelSpec, RecipeCodec,
     ShortcutChord, Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId, RecipeIdAllocator};
+use oblikovati_foundation::{Diagnostic, DomainError, FeatureId, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -274,6 +274,60 @@ impl SketchToolSlice {
     ) -> Result<(String, Vec<u64>), DomainError> {
         let recipe = SketchToolRecipe::from_values(SketchToolKind::Doctor, values);
         super::doctor::examine(sketch, recipe.text("check"))
+    }
+
+    /// The code and the name of each test of Sketch Doctor, in the order of its dialog.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let tests = SketchToolSlice::doctor_tests();
+    /// assert_eq!(tests[3], ("sketch.open-loop", "Open loops"));
+    /// ```
+    pub fn doctor_tests() -> [(&'static str, &'static str); 5] {
+        super::doctor::tests()
+    }
+
+    /// The problems of `sketch` that the tests with these codes find. The message tells what is
+    /// wrong and how to correct it, and the defect has the name of the problem.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+    /// let codes = SketchToolSlice::doctor_tests().map(|(code, _)| code);
+    /// assert!(SketchToolSlice::diagnose(&Sketch2D::default(), &codes).unwrap().is_empty());
+    /// ```
+    pub fn diagnose(
+        sketch: &crate::Sketch2D,
+        tests: &[&str],
+    ) -> Result<Vec<Diagnostic>, DomainError> {
+        super::doctor::diagnose(sketch, tests)
+    }
+
+    /// The entities that have `problem`; none when it is not from [`Self::diagnose`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let other = Diagnostic::new(Severity::Error, "E1", "Zero length");
+    /// assert!(SketchToolSlice::entities_of_problem(&other).is_empty());
+    /// ```
+    pub fn entities_of_problem(problem: &Diagnostic) -> Vec<u64> {
+        super::doctor::entities_of(problem)
+    }
+
+    /// Close Loop is a treatment for `problem`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let open = Diagnostic::new(Severity::Warning, "sketch.open-loop", "Open");
+    /// assert!(SketchToolSlice::can_close_loop(&open));
+    /// ```
+    pub fn can_close_loop(problem: &Diagnostic) -> bool {
+        super::doctor::can_close(problem)
     }
 }
 

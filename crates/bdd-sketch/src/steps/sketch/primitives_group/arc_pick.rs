@@ -7,6 +7,7 @@ use super::super::{
     pick::{self, Target},
     shared::tap_key,
     shared_asserts::{active_sketch_entities, entity_points_cm},
+    trace,
 };
 use crate::{steps::expect, world::BddWorld};
 use oblikovati_api::wire::SketchEntityInfo;
@@ -72,9 +73,13 @@ pub(super) fn click_leader_end(world: &mut BddWorld) {
     pick::chooser_open(world);
 }
 
-/// The arc and its annotation have the size of the fixture.
+/// The arc and its annotation have the size that the arc had at the start.
 pub(super) fn dimension_is_in_place(world: &BddWorld) {
-    round_tool::shows_size(world, ANNOTATION, ("arc", 4.294_132_9));
+    let radii = trace::start_radii(world);
+    let radius = radii.first().expect("start: expected an arc") * 10.0;
+    let text = format!("{radius:.3}");
+    let text = text.trim_end_matches('0').trim_end_matches('.');
+    round_tool::shows_size(world, text, ("arc", radius));
 }
 
 /// Choose the candidate `number`; the first one is 1.

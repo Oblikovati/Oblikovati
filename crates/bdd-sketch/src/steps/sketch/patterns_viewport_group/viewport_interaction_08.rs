@@ -7,6 +7,7 @@ use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::pick::Side;
 use crate::steps::sketch::pick::{self, Target};
+use crate::steps::sketch::shared_asserts::{active_sketch_entities, entity_points_cm};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -63,12 +64,31 @@ fn edit_sketch2_with_3d_line(world: &mut BddWorld) {
 
 #[given("the 3D line endpoint and planar sketch point overlap at (-20, -12.5, 20) mm")]
 fn verify_2d_3d_overlap(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    pick::look_at_sketch(world);
+    let spatial = overlap_pixel(world);
+    let rows = active_sketch_entities(world);
+    let places: Vec<_> = rows.iter().flat_map(entity_points_cm).collect();
+    let pixels = pick::pixels_at(world, &places);
+    let is_same = |at: &[i16; 2]| (0..2).all(|axis| (at[axis] - spatial[axis]).abs() <= 1);
+    assert!(
+        pixels.iter().any(is_same),
+        "pixel {spatial:?} of the 3D end: expected a planar point there, got {pixels:?}"
+    );
+}
+
+/// The end of the line in the 3D sketch, in centimeters of the model.
+const SPATIAL_END: [f64; 3] = [-2.0, -1.25, 2.0];
+
+fn overlap_pixel(world: &BddWorld) -> [i16; 2] {
+    let view = pick::screen_sketch(world).1;
+    let pixel = view.camera.pixel(SPATIAL_END);
+    pick::rounded(pixel.expect("the 3D end is in the view"))
 }
 
 #[when("the user clicks their overlapping viewport location")]
 fn click_2d_3d_overlap(world: &mut BddWorld) {
-    pick::click(world, Target::LineEnd);
+    let at = overlap_pixel(world);
+    world.click_at(at).expect("click the place of both points");
 }
 
 #[given(

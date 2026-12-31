@@ -7,7 +7,8 @@ use oblikovati_command_core::{
     ApplicationPrompt, PanelControlSpec, PanelLifecycleActions, PanelSection, PanelValue,
     PromptFrequency, PropertyPanelSpec,
 };
-use oblikovati_gui::{GuiShellAction, QUESTION_FREQUENCY, question_frequency_view};
+use oblikovati_foundation::{Defect, Diagnostic, Severity};
+use oblikovati_gui::{GuiShellAction, LAST_ANSWER, QUESTION_FREQUENCY, question_frequency_view};
 use oblikovati_workspace::{DocumentFiles, Workspace};
 
 const DIMENSIONS: &str = "Relax Dimensions";
@@ -18,6 +19,12 @@ const QUESTION_TEXT: &str =
     "The selected geometry is constrained to other geometry. Remove these constraints?";
 const REFUSED_TEXT: &str = "The selected geometry could not be rotated";
 const SCALE_REFUSED_TEXT: &str = "The selected geometry could not be scaled. See Constraint Settings for Sketch Edit Tools (Constraint Policies)";
+
+fn units_diagnostic(field: &str, conflict: &str) -> Diagnostic {
+    const CODE: &str = "P008";
+    let defect = Defect::new(CODE, field, conflict, "a value with the units of the field");
+    Diagnostic::new(Severity::Error, CODE, conflict).with_defect(defect)
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show the open page in place of the fields, and a value that the tool refuses in red.
@@ -34,6 +41,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(field) = self.workspace.refused_sketch_tool_field() {
             spec.refused_fields.insert(field.to_owned());
             spec.actions.can_apply = false;
+            if let Some(conflict) = self.workspace.sketch_tool_units_conflict() {
+                spec.refuse_field(field, units_diagnostic(field, &conflict));
+            }
         }
     }
 
@@ -58,6 +68,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// Return gives the answer that has the keyboard, which is No when a question opens
+    /// (stretch-46). False when no question is open.
+    pub(super) fn answer_question_with_key(&mut self) -> bool {
+        if !matches!(self.frame.transform.page, Some(TransformPage::Question(_))) {
+            return false;
+        }
+        let mut widgets = self.frame.accessible_widgets.iter();
+        let accepts = widgets.any(|it| it.focused && it.label == "Yes");
+        self.answer_transform_page(accepts)
+    }
+
     /// Open the page of the next question that the tool has. A question that the user suppressed
     /// has the answer No (stretch-31, scale-27).
     pub(super) fn ask_transform_question(&mut self) {
@@ -66,6 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             if !self.is_prompt_suppressed(prompt) {
                 self.consume_once_prompt(prompt);
                 self.frame.transform.page = Some(TransformPage::Question(question));
+                self.shell.property_panel_mut().focus_field(LAST_ANSWER);
                 return;
             }
             let on = PanelValue::Toggle(true);

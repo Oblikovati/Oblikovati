@@ -97,14 +97,45 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(measure) = measure.filter(|_| running) else {
             return Ok(Vec::new());
         };
-        let ((document, sketch), picks) = (measure.sketch, measure.picks.clone());
+        let (sketch, picks) = (measure.sketch, measure.picks.clone());
+        self.measured_rows(sketch, &picks)
+    }
+
+    /// The length of the curve at `point` as Measure reports it, with its unit. The lengths of the
+    /// input are in centimeters. `None` when the open sketch has no curve with a length there.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.measured_length([0.0, 0.0], 0.1).unwrap(), None);
+    /// ```
+    pub fn measured_length(
+        &mut self,
+        point: [f64; 2],
+        radius: f64,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let item = measured_item(&self.state, point, radius)?;
+        let Some((item, sketch)) = item.zip(open_sketch(&self.state)) else {
+            return Ok(None);
+        };
+        let rows = self.measured_rows(sketch, &[item])?;
+        let mut lengths = rows.iter().filter_map(|row| row.strip_prefix("Length "));
+        Ok(lengths.next().map(str::to_owned))
+    }
+
+    fn measured_rows(
+        &mut self,
+        (document, sketch): (DocumentId, DocumentSketchId),
+        picks: &[SketchMeasureItem],
+    ) -> Result<Vec<String>, WorkspaceError> {
         let evaluated = self.evaluate_part(document)?;
         let part = self.state.require_part(document)?.document();
         let plane = evaluated.sketch_plane(part, sketch);
         let plane = plane.map_err(WorkspaceError::Invalid)?;
         let geometry = part.sketches().measure_geometry(sketch);
         let output = (plane, part.parameters().units());
-        let report = geometry.map_err(refused)?.report(&picks, output);
+        let report = geometry.map_err(refused)?.report(picks, output);
         report.map_err(WorkspaceError::Invalid)
     }
 
