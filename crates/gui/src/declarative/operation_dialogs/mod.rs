@@ -70,6 +70,7 @@ pub(crate) struct OperationDialogs {
     doctor: sketch_doctor::SketchDoctorUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
+    path_text: format_text::path_text::PathTextUi,
     sketch_image: sketch_image::SketchImageUi,
     sketch_import: sketch_import::SketchImportUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -101,6 +102,7 @@ impl OperationDialogs {
         self.sketch_move.register_dockable(registry)?;
         self.inference_scope.register_dockable(registry)?;
         self.curve_format.register_dockable(registry)?;
+        self.path_text.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
         self.dimension_properties.register_dockable(registry)?;
@@ -121,6 +123,7 @@ impl OperationDialogs {
         self.sketch_move.sync_before_docking(state);
         self.inference_scope.sync_before_docking(state);
         self.curve_format.sync_before_docking(state);
+        self.path_text.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
         self.dimension_properties.sync_before_docking(state);
@@ -213,6 +216,7 @@ impl OperationDialogs {
     ) {
         self.curvature.draw(ui, state, actions);
         self.curve_format.draw(ui, state, actions);
+        self.path_text.draw(ui, state, actions);
         self.tension.draw(ui, state, actions);
         self.close_loop.draw(ui, state, actions);
         self.doctor.draw(ui, state, actions);

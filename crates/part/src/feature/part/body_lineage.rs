@@ -108,6 +108,8 @@ struct ProducerOutputs {
 #[derive(Clone, Default)]
 pub(super) struct BodyLineageIndex {
     owners: std::sync::Arc<BTreeMap<FeatureId, ProducerOutputs>>,
+    /// The bodies that a feature changed in their own slots: it took some of their faces (#4405).
+    reduced: std::sync::Arc<BTreeMap<FeatureId, BTreeSet<BodySlot>>>,
 }
 impl BodyLineageIndex {
     #[cfg(test)]
@@ -180,6 +182,16 @@ impl BodyLineageIndex {
                 std::sync::Arc::make_mut(&mut self.owners).insert(*producer, outputs.clone());
             }
         }
+        for (feature, slots) in after.reduced.iter() {
+            if !before.reduced.contains_key(feature) {
+                std::sync::Arc::make_mut(&mut self.reduced).insert(*feature, slots.clone());
+            }
+        }
+    }
+    /// Whether `feature` left `slot` in the part with fewer faces.
+    pub(super) fn is_reduced_by(&self, feature: FeatureId, slot: BodySlot) -> bool {
+        let slots = self.reduced.get(&feature);
+        slots.is_some_and(|slots| slots.contains(&slot))
     }
     pub(super) fn candidates(
         &self,
@@ -253,9 +265,21 @@ impl BodyLineageIndex {
                 }
             }
         }
+        self.record_reduced(replacements, next);
         Ok(())
     }
 
+    fn record_reduced(&mut self, replacements: &[(BodySlot, BTreeSet<BodySlot>)], next: FeatureId) {
+        let stays = replacements
+            .iter()
+            .filter(|(slot, targets)| targets.contains(slot));
+        let stays: BTreeSet<BodySlot> = stays.map(|(slot, _)| *slot).collect();
+        if !stays.is_empty() {
+            std::sync::Arc::make_mut(&mut self.reduced).insert(next, stays);
+        }
+    }
+
+    /// A source can be one of its own targets: it then stays with a part of its faces.
     fn validate_grouped_replacements(
         &self,
         replacements: &[(BodySlot, BTreeSet<BodySlot>)],
@@ -264,8 +288,9 @@ impl BodyLineageIndex {
         let mut seen = BTreeSet::new();
         for (current, target_slots) in replacements {
             let live = self.owners.values().any(|o| o.slots.contains(current));
-            let valid_targets =
-                !target_slots.is_empty() && target_slots.iter().all(|s| new_slots.contains(s));
+            let is_known = |slot: &BodySlot| new_slots.contains(slot) || slot == current;
+            let valid_targets = target_slots.iter().all(is_known)
+                && target_slots.iter().any(|slot| new_slots.contains(slot));
             if !live || !seen.insert(*current) || !valid_targets {
                 return Err(format!(
                     "body replacement {current:?} -> {target_slots:?}: expected distinct live source and registered output slots"

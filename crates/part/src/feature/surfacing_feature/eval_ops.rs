@@ -22,7 +22,7 @@ use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, rail_surface, revolve_nurbs_surface, skin_surface,
     skin_surface_with_options, square_coons_patch,
 };
-use crate::surfacing::trim_extend::extend_surface_edge;
+use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use crate::vec3;
 
@@ -390,9 +390,11 @@ fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
     };
     let dist = resolve_extend_distance(base_surface, *edge, *distance, *percent)
         .map_err(PrimarySurfaceError::InvalidInput)?;
-    let effective = if *merge { mode.merged() } else { *mode };
-    extend_surface_edge(base_surface, *edge, dist, effective)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
+    let made = match *merge || *mode == ExtendMode::Merge {
+        true => extend_surface_edge(base_surface, *edge, dist, mode.merged()),
+        false => extension_of_edge(base_surface, *edge, dist, *mode),
+    };
+    made.map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
 }
 
 fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {

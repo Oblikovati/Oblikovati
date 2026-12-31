@@ -146,6 +146,7 @@ pub use operation_dialogs::format_text::{
     GuiNewTextPreset, GuiRichText, GuiSketchTextChoice, GuiSketchTextControls, GuiTextChoice,
     GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextField, GuiTextPresetOrder, GuiTextPresets,
     GuiTextRun,
+    path_text::{GuiPathFollow, GuiPathTextAction, GuiPathTextChoice, GuiPathTextWindow},
 };
 pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;

@@ -108,6 +108,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::SketchImage(_)
         | Action::SketchImport(_)
         | Action::CurveFormat(_)
+        | Action::PathText(_)
         | Action::HideSketchConstraint(_)
         | Action::RemoveSpatialRelations(_)
         | Action::RemoveSketchRelations(_)

@@ -162,7 +162,7 @@ fn apply_body_delta<Body, Failure, E>(
         }
     }
     for (slot, body) in &prev_after.bodies {
-        if slot.feature == id {
+        if slot.feature == id || prev_after.body_lineage.is_reduced_by(id, *slot) {
             target.bodies.insert(*slot, rebind(body)?);
         }
     }

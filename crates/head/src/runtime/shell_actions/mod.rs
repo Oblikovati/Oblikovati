@@ -163,6 +163,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.curve_format_action(action))
             .or_else(|| self.spline_tension_action(action))
             .or_else(|| self.sketch_doctor_action(action))
+            .or_else(|| self.path_text_action(action))
     }
 
     fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {

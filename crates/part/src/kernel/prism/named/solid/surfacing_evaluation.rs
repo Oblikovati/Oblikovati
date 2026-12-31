@@ -85,9 +85,7 @@ fn classify_surfacing_output(
 fn build_certified_surfacing_shape(
     input: &ResolvedSurfacingFeature,
 ) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
-    let body_model = input
-        .operation
-        .build_body_model_with_options(&input.eval_options())?;
+    let body_model = input.build_body()?;
     let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)?;
     let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;

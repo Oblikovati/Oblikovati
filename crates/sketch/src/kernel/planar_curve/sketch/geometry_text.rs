@@ -22,9 +22,11 @@ use martensite_tkv3d::std_prs::StdPrsBRepFontTextOptions;
 use oblikovati_api::types::SketchTextStyle;
 use std::f64::consts::TAU;
 
+/// One letter. Its base line is at zero, thus all letters of a text stand on one line.
 struct CharSample {
     edges: Vec<Vec<[f64; 2]>>,
     width: f64,
+    /// The top of the letter above its base line.
     height: f64,
     em: f64,
 }
@@ -64,7 +66,7 @@ fn place_glyphs_on_path(
         ResolvedPath::Line { p0, p1 } => {
             place_on_line(glyphs, style, layout, p0, p1, working_scale)
         }
-        ResolvedPath::Arc(arc) => place_on_arc(glyphs, layout, &arc, working_scale),
+        ResolvedPath::Arc(arc) => place_on_arc(glyphs, (style, layout), &arc, working_scale),
     }
 }
 
@@ -291,9 +293,9 @@ fn extract_char_sample(
 ) -> Result<CharSample, String> {
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(shape, &mut bounds, false, false).map_err(|e| e.to_string())?;
-    let [min_x, min_y, _, max_x, max_y, _] = bounds.get().map_err(|e| e.to_string())?;
-    let (width, height) = ((max_x - min_x).max(em * 0.2), (max_y - min_y).max(em * 0.2));
-    let mut edges = collect_glyph_edges(shape, [min_x, min_y], options)?;
+    let [min_x, _, _, max_x, max_y, _] = bounds.get().map_err(|e| e.to_string())?;
+    let (width, height) = ((max_x - min_x).max(em * 0.2), max_y.max(em * 0.2));
+    let mut edges = collect_glyph_edges(shape, min_x, options)?;
     append_char_decorations(&mut edges, width, height, em, underline, strike);
     Ok(CharSample {
         edges,
@@ -321,7 +323,7 @@ fn append_char_decorations(
 
 fn collect_glyph_edges(
     shape: &topods::Shape,
-    [min_x, min_y]: [f64; 2],
+    min_x: f64,
     options: SketchSamplingOptionsV1,
 ) -> Result<Vec<Vec<[f64; 2]>>, String> {
     let mut edges = Vec::new();
@@ -329,11 +331,7 @@ fn collect_glyph_edges(
         Explorer::new(shape, ShapeEnum::Edge, ShapeEnum::Shape).map_err(|e| e.to_string())?;
     while explorer.more() {
         let raw = edge_samples(explorer.current(), options)?;
-        edges.push(
-            raw.into_iter()
-                .map(|[x, y]| [x - min_x, y - min_y])
-                .collect(),
-        );
+        edges.push(raw.into_iter().map(|[x, y]| [x - min_x, y]).collect());
         Explorer::next(&mut explorer).map_err(|e| e.to_string())?;
     }
     Ok(edges)

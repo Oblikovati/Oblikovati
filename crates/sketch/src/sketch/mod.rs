@@ -103,6 +103,7 @@ mod geometry;
 mod geometry_text;
 mod point_ownership;
 pub use geometry::require_position;
+pub(crate) use geometry_text::geometry_text_path_anchor;
 pub use geometry_text::{GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout};
 mod inference;
 mod inspection;
@@ -177,6 +178,7 @@ pub use tangent_distance::{TangentDistanceContact, TangentDistanceOptions, Tange
 pub use text::{
     SketchText2D, sketch_text_width_factor, uniform_sketch_text_color, uniform_sketch_text_width,
 };
+pub(crate) use text_field_values::bind_text_fields;
 pub use text_field_values::{SketchTextParameterBinding, resolve_document_sketch_text};
 
 pub use text_fields::resolve_sketch_text_display;

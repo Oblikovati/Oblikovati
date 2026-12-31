@@ -2,7 +2,10 @@
 //! Bind authored field names to document identities before evaluating their values.
 use super::{SketchError, resolve_sketch_text_display};
 use crate::parameter::ParameterCollection;
-use oblikovati_api::types::{SKETCH_TEXT_FIELD_FILE_NAME, SketchTextField, SketchTextStyle};
+use oblikovati_api::types::{
+    SKETCH_TEXT_FIELD_FILE_NAME, SKETCH_TEXT_FIELD_MODEL_PARAMETER, SketchTextField,
+    SketchTextStyle,
+};
 use std::borrow::Cow;
 
 const STANDARD_FIELD_DECIMALS: u8 = 3;
@@ -13,6 +16,27 @@ const STANDARD_FIELD_DECIMALS: u8 = 3;
 pub struct SketchTextParameterBinding {
     pub at: u32,
     pub parameter_id: u64,
+}
+
+/// The identity of the parameter behind each parameter field, so that a rename keeps the link.
+pub(crate) fn bind_text_fields(
+    fields: Option<&[SketchTextField]>,
+    find: impl Fn(&str) -> Option<u64>,
+) -> Result<Vec<SketchTextParameterBinding>, SketchError> {
+    let fields = fields.unwrap_or_default().iter();
+    let linked = fields.filter(|field| field.kind == SKETCH_TEXT_FIELD_MODEL_PARAMETER);
+    linked
+        .map(|field| {
+            let parameter_id = find(&field.parameter).ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "linkedFields at {}: expected the name of a parameter of the document, got {:?}",
+                    field.at, field.parameter
+                ))
+            })?;
+            let at = field.at;
+            Ok(SketchTextParameterBinding { at, parameter_id })
+        })
+        .collect()
 }
 
 /// Derive text for the current document state, for example with file name `"Part6.opd"`.
