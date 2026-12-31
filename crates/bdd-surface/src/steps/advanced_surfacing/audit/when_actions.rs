@@ -4,7 +4,7 @@
 use super::super::{
     domain_checks::{
         create_keypoint_arc, create_keypoint_line, edit_feature_scalar,
-        project_curve_onto_latest_face, save_close_and_reopen_active_part,
+        save_close_and_reopen_active_part,
     },
     eval::blackbox::ensure_cv_curve,
     ops::fillet::add_live_surface_fillet,
@@ -90,8 +90,7 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I drag the largest-gap label away from its station|\
     I duplicate the set|\
     I edit an input of the feature so that the surface is rebuilt|\
-    I edit the alignment|\
-    I edit the feature and change Vector Options to View\
+    I edit the alignment\
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
@@ -125,7 +124,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I edit the feature and change Vector Options to X|\
     I edit the mapping|\
     I edit the modification|\
     I edit the panel gap|\
@@ -176,7 +174,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I pick the shared blend point|\
     I pick the shared edge for Stitch and Seam and build with stitches enabled|\
     I pick the whole body and the plane surface and intersect them|\
-    I pick the whole body as the target and project the curve along Z|\
     I pick the whole body, place a region pin and choose Divide|\
     I pick two points on the border and create a collar between them|\
     I place a cylinder primitive by typing the position 0 0 0|\
@@ -184,9 +181,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I place two blend points on the interior of the surface and finish|\
     I project it along a direction vector|\
     I project tangent at that end with Transform Control Tangent|\
-    I project the curve along the picked vector object|\
-    I project the curve onto the patch|\
-    I project the curve onto the patch along Z|\
     I read its structure|\
     I rebuild it with Rebuild Type Reduce Spans|\
     I reform a subdivision body to it with Create History on\
@@ -209,13 +203,7 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
         );
     } else if step.value == "I place two blend points on the interior of the surface and finish" {
         create_surface_blend_curve_deg5(world);
-    } else if step.value == "I project the curve onto the patch along Z" {
-        project_curve_onto_latest_face(world, "ProjSourceCurve", "XY Plane", "ProjectedFreeCurve");
-    } else if step.value.starts_with("I project ")
-        || step
-            .value
-            .starts_with("I pick the whole body as the target and project ")
-    {
+    } else if step.value.starts_with("I project ") {
         open_audit_properties_panel(world, &step.value);
     }
 }
@@ -391,7 +379,6 @@ fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     I turn groove off for side B and leave it on for side A|\
     I turn stitch off for side B and leave it on for side A|\
     I turn symmetry off on that layer and restore the variant|\
-    I turn the view and rebuild the document|\
     I unify with Unify Type Visual|\
     I untrim with Untrim Stages All and Used in Trim on\
     )$")]

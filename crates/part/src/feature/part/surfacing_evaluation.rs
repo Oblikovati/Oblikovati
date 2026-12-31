@@ -36,7 +36,19 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         feature: FeatureId,
         definition: &SurfacingFeatureDefinition,
     ) -> Result<(), SurfacingFailure> {
-        let edit = (snapshot, feature, definition);
+        if let Some(projection) = definition.curve_projection() {
+            let made = (feature, definition);
+            return self.evaluate_projected_curves(snapshot, backend, made, projection);
+        }
+        self.evaluate_resolved(backend, (snapshot, feature, definition))
+    }
+
+    fn evaluate_resolved(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+    ) -> Result<(), SurfacingFailure> {
+        let (snapshot, feature, definition) = edit;
         let sources = self.with_live_inputs(snapshot, backend, feature, definition);
         match definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature)) {
             Ok(resolved) if resolved.sides.is_empty() => {
@@ -186,7 +198,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         inputs
     }
 
-    fn with_live_inputs<'a>(
+    pub(super) fn with_live_inputs<'a>(
         &mut self,
         snapshot: &'a DocumentSnapshot,
         backend: &PartKernelEvaluator<'_>,
@@ -253,7 +265,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     }
 
     /// The body of `source` among the live bodies that the output `role` of `feature` became.
-    fn live_slot(
+    pub(super) fn live_slot(
         &self,
         place: (&DocumentEditHistory, DocumentGuid),
         source: &SurfacingGeometryRef,
@@ -273,7 +285,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
 }
 
 /// A subdivision form, a mesh, or a curve: an edit always changes the complete body.
-fn is_one_form(definition: &PartFeatureDefinition) -> bool {
+pub(super) fn is_one_form(definition: &PartFeatureDefinition) -> bool {
     let PartFeatureDefinition::Surfacing(made) = definition else {
         return matches!(definition, PartFeatureDefinition::Freeform(_));
     };
@@ -282,6 +294,7 @@ fn is_one_form(definition: &PartFeatureDefinition) -> bool {
         SurfacingOperation::SubdSurface { .. }
             | SurfacingOperation::MeshSurface { .. }
             | SurfacingOperation::Curve3D { .. }
+            | SurfacingOperation::ProjectedCurves { .. }
     )
 }
 

@@ -10,6 +10,7 @@ mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
 mod curve_kind;
+mod curve_projection;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
@@ -60,6 +61,7 @@ pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
 pub use curve_kind::SurfacingCurveKind;
+pub use curve_projection::{CurveProjection, ProjectionVector};
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
@@ -81,7 +83,7 @@ pub use kinds::{
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
     SurfacingMeshKind,
 };
-pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs};
+pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub(crate) use network::join_profile;
 pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
@@ -361,6 +363,12 @@ pub enum SurfacingOperation {
     Curve3D {
         kind: SurfacingCurveKind,
         curve: NurbsCurve3D,
+    },
+    /// The projections of one curve. A closed target can have several of them.
+    ProjectedCurves {
+        curves: Vec<NurbsCurve3D>,
+        /// The curves belong to the surface, and are not free curves in space.
+        on_surface: bool,
     },
     DeformSurface {
         kind: SurfacingDeformKind,

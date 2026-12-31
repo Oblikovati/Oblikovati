@@ -14,7 +14,7 @@ use super::{
     spec::InitialPanelValues,
     surfacing_slices::{
         achieved, attach, curve_edit, curve_fillet, detach, fillet_panel, freeform_edits,
-        freeform_face, freeform_mirror, freeform_thicken, planarize, shape_panels,
+        freeform_face, freeform_mirror, freeform_thicken, planarize, project_curve, shape_panels,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -63,7 +63,7 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         extrude::COMMAND => extrude::ends::is_shown(field, values),
         hole::COMMAND | "Modify.Slot" => slot_shows(command, field, shown, values),
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
-        planarize::COMMAND => planarize::is_shown(field, values),
+        planarize::COMMAND | project_curve::COMMAND => projection_shows(command, field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
@@ -74,6 +74,13 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         "Pattern.Mirror" => mirror_shows(field, shown),
         "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
         _ => modify_shows(command, field, shown),
+    }
+}
+
+fn projection_shows(command: &str, field: &str, values: &InitialPanelValues) -> bool {
+    match command {
+        planarize::COMMAND => planarize::is_shown(field, values),
+        _ => project_curve::is_shown(field, values),
     }
 }
 
@@ -295,6 +302,7 @@ pub(crate) fn disabled_fields(
 ) -> &'static [&'static str] {
     match command {
         planarize::COMMAND => planarize::disabled(values),
+        project_curve::COMMAND => project_curve::disabled(values),
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
@@ -332,6 +340,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         "Surface.Extend" => extend_refusal(field, values),
         "Surface.RuledSurface" => ruled_refusal(field, values),
         planarize::COMMAND => planarize::refusal(field, values),
+        project_curve::COMMAND => project_curve::refusal(field, values),
         detach::COMMAND => detach::refusal(field, values),
         attach::COMMAND => attach::refusal(field, values),
         _ => None,
