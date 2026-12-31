@@ -54,7 +54,7 @@ fn handle_delete(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: FeatureRefArgs = decode_json(METHOD_FEATURES_DELETE, json)?;
-    doc.delete_feature(FeatureId(args.id))?;
+    super::broken_history::delete_feature(doc, eval, FeatureId(args.id))?;
     let _ = eval.evaluate(doc)?;
     encode_json(&DeleteFeatureResult {
         id: args.id,

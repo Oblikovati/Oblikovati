@@ -93,6 +93,41 @@ fn the_delete_key_asks_before_a_picked_curve_goes_away() {
     assert_eq!(bodies(&mut rt), 2, "one undo step");
 }
 
+/// Add a line 1 cm beside the last line, and return its ID.
+fn offset_last_line(rt: &mut Runtime) -> u64 {
+    let source = rt.feature_order().pop().unwrap().0;
+    let args = json!({
+        "curve": {"featureId": source}, "operation": "offset",
+        "plane": "origin/plane/xy", "distance": "-1 cm"
+    });
+    let request = json!({"kind": "editCurve", "args": args});
+    let made = call_wire(rt, METHOD_FEATURES_ADD, request);
+    frame(rt);
+    made["id"].as_u64().unwrap()
+}
+
+/// The line of `box_and_line` is the source of a second line beside it.
+#[test]
+fn an_object_stays_with_a_mark_when_its_source_goes_away() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = box_and_line();
+    let made = offset_last_line(&mut rt);
+    let problem = |rt: &Runtime| {
+        let rows = rt.frame.projection.browser_features().iter();
+        let mut rows = rows.filter(|row| made == row.id.0);
+        rows.next().expect("the row of the offset").problem.clone()
+    };
+    assert_eq!(problem(&rt), None);
+    click_at(&mut rt, [1.0, -0.5]);
+    assert!(press_delete(&mut rt) && rt.accept_sheet_notice());
+    frame(&mut rt);
+    assert_eq!(bodies(&mut rt), 2, "the box and the offset");
+    assert_eq!(problem(&rt).as_deref(), Some("History broken"));
+    rt.start_command("edit.undo").unwrap();
+    frame(&mut rt);
+    assert_eq!((bodies(&mut rt), problem(&rt)), (3, None), "one undo step");
+}
+
 #[test]
 fn delete_model_removes_all_features_and_sketches_in_one_step() {
     let _lease = crate::test_context::acquire();
