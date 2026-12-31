@@ -212,6 +212,13 @@ fn surfacing_symmetry_accepts_origin_and_custom_work_planes_and_rejects_unknown(
             .is_empty()
     );
 
+    // The view would draw the mirrored half over the real one (#4405).
+    let after = doc.symmetry_state();
+    assert!(
+        !after.enabled && !after.work_plane_ref.is_empty(),
+        "{after:?}"
+    );
+
     let bad_req = json!({ "enabled": true, "workPlaneRef": "MissingSymPlane" }).to_string();
     let err = crate::features::wire_surfacing::try_dispatch_surfacing(
         &mut doc,
