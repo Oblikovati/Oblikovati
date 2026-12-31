@@ -18,7 +18,6 @@ use oblikovati_api::{
 pub(crate) use oblikovati_bdd_core::steps::drawing::helpers::{
     WIDGET_WAIT_TIMEOUT, find_bounds, wait_for_widget,
 };
-use std::time::Duration;
 
 pub(crate) fn record_wire(world: &mut BddWorld, action: &str) {
     world
@@ -387,7 +386,7 @@ pub(crate) fn click_dialog_button_live(world: &mut BddWorld, name: &str) {
         Ok(Some(center)) => world.click_at(center).expect("click dialog button"),
         hidden => panic!("dialog button {name:?}: expected it on the screen, got {hidden:?}"),
     };
-    std::thread::sleep(Duration::from_millis(80));
+    world.settle_input();
 }
 
 fn below_ribbon_y(world: &BddWorld, nodes: &[A11yNode]) -> i16 {
@@ -437,7 +436,7 @@ pub(crate) fn click_dialog_checkbox_live(world: &mut BddWorld, name: &str) {
     let center = wait_for(WIDGET_WAIT_TIMEOUT, || find_checkbox_center(world, name))
         .unwrap_or_else(|| panic!("checkbox {name:?} not found"));
     world.click_at(center).expect("click checkbox");
-    std::thread::sleep(Duration::from_millis(80));
+    world.settle_input();
 }
 
 fn find_checkbox_center(world: &BddWorld, name: &str) -> Option<[i16; 2]> {

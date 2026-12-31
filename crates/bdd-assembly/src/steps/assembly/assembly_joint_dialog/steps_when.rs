@@ -27,12 +27,12 @@ pub(super) fn select_joint_type_gui(world: &mut BddWorld, kind_name: &str) {
     {
         super::invalidate_a11y_cache();
         world.click_at(pt).expect("click exact joint type item");
-        std::thread::sleep(std::time::Duration::from_millis(40));
+        world.settle_input();
         return;
     }
     open_joint_type_combo(world, &nodes);
     click_joint_type_option_when_listed(world, kind_name);
-    std::thread::sleep(std::time::Duration::from_millis(40));
+    world.settle_input();
 }
 
 /// Opens the Type combo, by its cached centre when known, so the type list items appear.
@@ -98,7 +98,7 @@ fn when_cancel_joint_dialog(world: &mut BddWorld) {
     super::invalidate_a11y_cache();
     world.click_at(pt).expect("click Cancel");
     if has_combo {
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        world.settle_input();
         world
             .click_at(pt)
             .expect("click Cancel after closing combo");

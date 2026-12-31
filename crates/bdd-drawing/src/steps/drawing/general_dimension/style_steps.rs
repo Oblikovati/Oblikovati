@@ -259,10 +259,10 @@ fn when_select_dim_open_ribbon_style_selector(world: &mut BddWorld) {
     world
         .click_at(sheet_mm_to_screen(world, LINEAR_DIM_TEXT_MM))
         .expect("select dimension");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "By Standard");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 #[then("the list offers By Standard and the copied local style")]
@@ -276,7 +276,7 @@ fn then_ribbon_selector_offers_styles(world: &mut BddWorld) {
 fn when_choose_copied_style(world: &mut BddWorld) {
     let copied = wait_for_widget(world, "Copy of ");
     click_menu_item_live(world, &copied.name);
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 #[then("the selector shows the copied style")]
@@ -301,9 +301,9 @@ fn then_dim_displays_inch_suffix(world: &mut BddWorld) {
 fn when_choose_by_standard_from_selector(world: &mut BddWorld) {
     open_ribbon_tab(world, "Annotate");
     let _ = click_widget_live(world, "Copy of ");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
     click_menu_item_live(world, "By Standard");
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 #[then("the selector shows By Standard")]

@@ -167,6 +167,7 @@ impl BrowserTree<'_> {
         self.features(view, actions);
         self.layers(actions);
         self.scans(actions);
+        self.locators(view, actions);
         self.components(view).components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end);
@@ -342,6 +343,17 @@ impl BrowserTree<'_> {
                 state: self.state,
             }
             .draw(scans, actions);
+        }
+    }
+    fn locators(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        use crate::declarative::browser_locators::{BRANCH, LocatorRows};
+        let locators = &self.browser.locators;
+        if !locators.is_empty()
+            && let Some(_locators) = self.branch(BRANCH, true)
+        {
+            let (ui, state) = (self.ui, self.state);
+            let name = &mut view.representations.rename_buffer;
+            LocatorRows { ui, state, name }.draw(locators, actions);
         }
     }
     fn features(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

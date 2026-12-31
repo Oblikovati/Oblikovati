@@ -132,6 +132,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn pick_sketch_move_base(&mut self, point_cm: [f64; 2]) {
+        // The user did not tell which item of the list to move, thus there is nothing to move yet.
+        if self.pick_list_has_no_answer() {
+            self.reset_sketch_move_to_geometry();
+            return;
+        }
         self.frame.sketch_move_base = Some(point_cm);
         // The typed end point is a displacement from the base point.
         self.put_triad_at_tool_step(point_cm);

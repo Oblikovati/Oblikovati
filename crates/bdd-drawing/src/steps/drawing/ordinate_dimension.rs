@@ -141,7 +141,7 @@ fn then_origin_indicator_follows_pointer(world: &mut BddWorld) {
         let at = right_of_view(world, gap);
         let at = sheet_mm_to_screen(world, at);
         world.hover_at(at).expect("move the pointer");
-        std::thread::sleep(std::time::Duration::from_millis(300));
+        world.settle_input();
         let shown = wait_for_marks(world, ORIGIN_MARK, 1)[0];
         assert!((middle(shown)[0] - at[0]).abs() < 4, "{shown:?} at {at:?}");
         places.push(shown);

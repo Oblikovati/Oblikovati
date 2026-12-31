@@ -6,6 +6,6 @@ mod class_a;
 mod class_a_blend;
 mod class_a_unified;
 mod eval_diagnostics;
-mod locators;
+pub(super) mod locators;
 pub(super) mod misc;
 mod studio_deform;

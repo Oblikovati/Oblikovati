@@ -106,24 +106,6 @@ fn then_non_subdiv_prompt(world: &mut BddWorld) {
     assert_live_ui_text(world, "subdivision");
 }
 
-#[given("a patch and its rebuilt copy")]
-#[given("surface B is a 1 mm offset of A")]
-fn given_patch_and_rebuilt_copy(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SrfA");
-    create_nurbs_primitive(world, "plane", "SrfB");
-}
-
-#[when("I add a surface-to-surface locator")]
-fn when_add_s2s_locator(world: &mut BddWorld) {
-    submit_line(world, "S2SLOCATOR SrfA SrfB");
-}
-
-#[then("the locator reports the minimum and maximum distances between them")]
-#[then("the maximum deviation shows 1")]
-fn then_s2s_reports_min_max(world: &mut BddWorld) {
-    assert_live_ui_text(world, "1");
-}
-
 #[given("a disposable curved panel with a curve-on-surface is open")]
 fn given_curved_panel_with_cos(world: &mut BddWorld) {
     create_nurbs_primitive(world, "plane", "SeamPanel1");

@@ -2,9 +2,11 @@
 //! Automotive Draft/Pull Flange and Tube Flange NURBS surface builders
 //! with exact length and draft-angle verification (Milestone M49 P1, #4252).
 
-use super::super::primary_surfaces::{
-    NurbsSurfacePatch,
-    basis::{collocation_matrix, greville_abscissae, solve_linear_system},
+use super::super::{
+    curves::NurbsCurve3D,
+    fit_axis::FitAxis,
+    primary_surfaces::NurbsSurfacePatch,
+    section_along_rail::{SectionPoles, plain_pole, section_along_rail, weighted_place},
 };
 use super::edge_eval::{
     EdgePointFrame, SurfaceEdgeSide, clamped_bezier_knots, eval_edge_frame,
@@ -63,17 +65,29 @@ impl FlangeSpec {
 pub fn build_flange(spec: &FlangeSpec) -> Result<NurbsSurfacePatch, String> {
     validate_flange_spec(spec)?;
     let edge = extract_edge_curve_primary(&spec.base_surface, spec.edge, false)?;
-    let gu = greville_abscissae(edge.control_points.len(), edge.degree, &edge.knots);
     let has_crown = spec.crown.abs() > GEOM_EPS;
-    let v_deg = usize::from(has_crown) + 1;
+    let across = usize::from(has_crown) + 1;
     let trig = spec.draft_angle_deg.to_radians().sin_cos();
-    let sections: Vec<_> = gu
-        .iter()
-        .map(|&u| build_flange_section(spec, u, trig, has_crown))
-        .collect::<Result<_, _>>()?;
-    let cv = solve_flange_cv_grid(&gu, edge.degree, &edge.knots, &sections, v_deg + 1)?;
-    let vk = clamped_bezier_knots(v_deg);
-    NurbsSurfacePatch::new(edge.degree, v_deg, edge.knots, vk, cv, None).map_err(|e| e.to_string())
+    let rail = FitAxis::new(edge.degree, &edge.knots);
+    let section = FitAxis::new(across, &clamped_bezier_knots(across));
+    section_along_rail(rail.clone(), &section, &|u| {
+        let poles = build_flange_section(spec, u, trig, has_crown)?;
+        Ok(with_weight(&poles, edge_weight(&edge, &rail, u)))
+    })
+}
+
+/// The weight of a rational edge at `u`. A flange with the weights of its edge is exact on a
+/// cylinder.
+fn edge_weight(edge: &NurbsCurve3D, rail: &FitAxis, u: f64) -> f64 {
+    match edge.weights {
+        Some(_) => weighted_place(rail, &edge.to_homogeneous(), u)[3],
+        None => 1.0,
+    }
+}
+
+fn with_weight(poles: &[[f64; 3]], weight: f64) -> SectionPoles {
+    let weighted = |pole: &[f64; 3]| plain_pole(*pole).map(|part| part * weight);
+    poles.iter().map(weighted).collect()
 }
 
 fn validate_flange_spec(spec: &FlangeSpec) -> Result<(), String> {
@@ -128,26 +142,6 @@ fn flange_section_poles(
     let nf = vec3::normalize(vec3::cross(edge_tan, ruling), GEOM_EPS).unwrap_or(normal);
     let mid = vec3::add(vec3::lerp(p0, p1, 0.5), vec3::scale(nf, 2.0 * c));
     vec![p0, mid, p1]
-}
-
-fn solve_flange_cv_grid(
-    greville_u: &[f64],
-    u_deg: usize,
-    u_knots: &[f64],
-    sections: &[Vec<[f64; 3]>],
-    nv: usize,
-) -> Result<Vec<Vec<[f64; 3]>>, String> {
-    let nu = greville_u.len();
-    let mat_u = collocation_matrix(greville_u, u_deg, u_knots);
-    let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-    for j in 0..nv {
-        let rhs: Vec<[f64; 3]> = (0..nu).map(|i| sections[i][j]).collect();
-        let solved = solve_linear_system(mat_u.clone(), rhs).map_err(|e| e.to_string())?;
-        for i in 0..nu {
-            cv_grid[i][j] = solved[i];
-        }
-    }
-    Ok(cv_grid)
 }
 
 fn resolve_pull_vector(spec: &FlangeSpec, frame: &EdgePointFrame) -> Result<[f64; 3], String> {
