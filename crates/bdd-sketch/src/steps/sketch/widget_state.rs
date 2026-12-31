@@ -7,10 +7,11 @@ use std::time::Duration;
 const SETTLE_TIME: Duration = Duration::from_secs(3);
 const FIT_METHODS: [&str; 3] = ["Standard", "AutoCAD", "Minimum Energy"];
 /// The problems that Sketch Doctor finds.
-const FINDINGS: [&str; 4] = [
+const FINDINGS: [&str; 5] = [
     "Self-intersecting loop",
     "Open loop",
-    "Redundant point",
+    "Overlapping curves",
+    "Redundant points",
     "Missing coincident constraint",
 ];
 
@@ -128,18 +129,5 @@ pub(super) fn checked_boxes_are(world: &BddWorld, count: usize) {
         let nodes = shown(world).into_iter();
         let boxes = nodes.filter(|node| node.role == "check box");
         boxes.map(|node| node.checked).collect()
-    });
-}
-
-/// The bodies in the Model Browser are dim, or they are not.
-///
-/// # Example
-/// `widget_state::browser_is_dim(world, true)`
-pub(super) fn browser_is_dim(world: &BddWorld, dim: bool) {
-    settles(&Some(!dim), "bodies in the browser enabled", || {
-        let nodes = shown(world);
-        let mut rows = nodes.iter().filter(|node| node.role == "tree item");
-        let bodies = rows.find(|node| node.name.starts_with("Solid Bodies"));
-        bodies.map(|node| node.enabled)
     });
 }
