@@ -475,17 +475,15 @@ impl GenericPropertyPanel {
         let focus = self.pending_focus.take();
         let trail = left_field::FieldTrail::default();
         let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
-        let hints = hints
-            .with_picks(&self.pick_names)
-            .with_kept(&self.kept_field);
+        let hints = hints.with_picks(&self.pick_names, &self.kept_field);
         let drawer = (custom_drawer, hints);
         renderer::draw_with_hints(ui, spec, &mut self.active_selector, drawer, events);
-        self.table_cell_active |= table::frame_cell_active();
         self.settle_left_field(ui, trail, events);
         self.finish_events(events);
     }
 
     fn finish_events(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        self.table_cell_active |= table::frame_cell_active();
         self.kept_field.follow(events);
         if self.disable_single_enter {
             events.retain(|event| *event != PropertyPanelEvent::Confirm);

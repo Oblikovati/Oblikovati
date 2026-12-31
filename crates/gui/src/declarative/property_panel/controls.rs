@@ -63,12 +63,14 @@ pub(super) fn draw_controls(
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     for control in &mut section.controls {
+        let top = ui.cursor_screen_pos()[1];
         draw_one_control(
             (ui, control, fields),
             active_selector,
             custom_drawer,
             events,
         );
+        fields.hints.hold(ui, control.id(), top);
     }
 }
 
@@ -83,7 +85,6 @@ fn draw_one_control(
     let is_quantity = matches!(control, PanelControlSpec::QuantityInput { .. });
     let _state = ui.begin_disabled(disabled && !is_quantity);
     let _refused = fields.refusal_color(ui, control.id());
-    let top = ui.cursor_screen_pos()[1];
     let drawn = draw_text_input(ui, control, fields, events)
         || draw_quantity_input(ui, control, fields, events)
         || draw_choice(ui, control, fields.lists, events);
@@ -91,7 +92,6 @@ fn draw_one_control(
         draw_control((ui, control, !disabled), active, drawer, events);
         super::pick_names::draw_pick_names(ui, control, &fields.hints);
     }
-    fields.hints.hold(ui, control.id(), top);
 }
 
 fn draw_control(

@@ -42,17 +42,14 @@ impl<'a> PanelHints<'a> {
         }
     }
 
-    /// The same hints with the names of the picks.
-    pub(super) const fn with_picks(self, picks: &'a super::pick_names::PickNames) -> Self {
+    /// The same hints with the names of the picks, and with the field that must stay in the view.
+    pub(super) const fn with_picks(
+        self,
+        picks: &'a super::pick_names::PickNames,
+        kept: &'a super::kept_field::KeptField,
+    ) -> Self {
         Self {
             picks: Some(picks),
-            ..self
-        }
-    }
-
-    /// The same hints with the field that must stay in the view.
-    pub(super) const fn with_kept(self, kept: &'a super::kept_field::KeptField) -> Self {
-        Self {
             kept: Some(kept),
             ..self
         }
