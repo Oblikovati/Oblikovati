@@ -27,6 +27,7 @@ const SECOND: Line = ("NormalCurve", [5.0, 15.0, 0.0]);
 const PICKED: &str = "Srf1";
 const LAYER: &str = "TemplateLayer";
 const TEMPLATE: &str = "Template";
+const PICK_NOTHING: &str = "Pick Nothing";
 
 fn add_line(world: &mut BddWorld, (name, at): Line) {
     let [x, y, z] = at;
@@ -75,6 +76,8 @@ fn then_first_curve_is_templated(world: &mut BddWorld) {
 #[then("the second curve is normal")]
 fn then_second_curve_is_normal(world: &mut BddWorld) {
     let (name, at) = SECOND;
+    // Pick Template adds to the selection, and the first curve is picked.
+    start_named_tool(world, PICK_NOTHING);
     pick_place_with(world, "Pick Template", at);
     assert_reported(world, &[]);
     assert_marks(world, name, &[at], false);
@@ -113,6 +116,9 @@ fn when_template_and_make_normal(world: &mut BddWorld) {
     create_collection(world, LAYER, None, Some(vec![key]));
     remember(world, "template-box", &body_box(world, PICKED).concat());
     let at = middle_of_picked(world);
+    // The kept picture has the colour of a surface that is not picked.
+    start_named_tool(world, PICK_NOTHING);
+    assert_reported(world, &[]);
     remember_places(world, PICKED, &[at]);
     pick_all(world, &[PICKED]);
     start_named_tool(world, TEMPLATE);

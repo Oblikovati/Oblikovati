@@ -117,12 +117,12 @@ fn a_template_has_the_reference_color_and_only_pick_template_selects_it() {
     assert!(rt.selected_model_items().is_empty(), "a template");
     run(&mut rt, "Select.PickTemplate");
     click_and_settle(&mut rt, [1.0, 0.5]);
-    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    assert_eq!(rt.selected_model_items(), ["body/0"]);
     run(&mut rt, "View.Template");
     assert!(!is_blue(&rt), "normal again");
     run(&mut rt, "Select.PickObject");
     click_and_settle(&mut rt, [1.0, 0.5]);
-    assert!(rt.selected_model_items()[0].starts_with("face:"));
+    assert_eq!(rt.selected_model_items(), ["body/0"]);
 }
 
 #[test]

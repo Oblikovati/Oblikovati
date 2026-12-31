@@ -157,8 +157,6 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         ("intersection", &["fixed"]),
         ("alignmentType", &["default"]),
         ("alignmentVector", &[]),
-        ("lockPositionRow", &["false"]),
-        ("lockTangentRow", &["false"]),
         ("positionInfluence", &["0"]),
         ("blendRows", &["0"]),
         ("partialMode", &["off"]),

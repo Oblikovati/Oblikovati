@@ -61,6 +61,7 @@ fn an_align_moves_the_second_surface_to_the_first() {
     ];
     values.push(("modifyMode", chosen("Project")));
     values.push(("tangentScale", typed("1.5")));
+    values.push(("lockPosition", PanelValue::Toggle(true)));
     part.panel(Kind::AlignSurface, &values);
     let SurfacingOperation::AlignSurface {
         master_edge,
@@ -77,7 +78,8 @@ fn an_align_moves_the_second_surface_to_the_first() {
     let expected = AlignSurfaceOptions {
         modify: AlignModifyMode::Project,
         tangent_scale: 1.5,
-        curvature_scale: 1.0,
+        lock_position: true,
+        ..Default::default()
     };
     assert_eq!(*options, Some(expected));
 }

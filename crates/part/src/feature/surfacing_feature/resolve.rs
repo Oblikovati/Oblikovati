@@ -19,7 +19,8 @@ use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
-    EditedSurface, refresh_symmetry, refresh_trim_surface, refresh_untrimmed,
+    EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_trim_surface,
+    refresh_untrimmed,
 };
 use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
@@ -31,7 +32,6 @@ use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::endpoints_prefer_reversed;
-use crate::surfacing::fillets_blends::SurfaceFilletSpec;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tolerances::{CONFUSION_TOL, SPATIAL_CLOSURE_TOL_CM};
 use crate::vec3;
@@ -294,7 +294,7 @@ impl<'a> ResolveCtx<'a> {
         Ok(self.resolve_curves()?.into_iter().next())
     }
 
-    fn resolve_surface_pair(
+    pub(super) fn resolve_surface_pair(
         &self,
         a: &mut NurbsSurfacePatch,
         b: &mut NurbsSurfacePatch,
@@ -430,6 +430,7 @@ fn refresh_surface_op_inputs(
         SurfacingOperation::ExtendSurface { base_surface, .. }
         | SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. }
+        | SurfacingOperation::ReverseUv { base_surface, .. }
         | SurfacingOperation::DeformSurface { base_surface, .. }
         | SurfacingOperation::CvSculpt { base_surface, .. } => {
             refresh_single_surface(base_surface, ctx)?;
@@ -454,20 +455,12 @@ fn refresh_surface_pair_op_inputs(
             slave_surface,
             ..
         } => ctx.resolve_surface_pair(master_surface, slave_surface)?,
-        _ => return Ok(false),
+        _ => return refresh_symmetry_align(op, ctx),
     }
     Ok(true)
 }
 
-fn refresh_fillet(spec: &mut SurfaceFilletSpec, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
-    if let Some(contact) = &mut spec.contact {
-        contact.curves = ctx.resolve_curves()?;
-    }
-    Ok(())
-}
-
-fn refresh_single_surface(
+pub(super) fn refresh_single_surface(
     target: &mut NurbsSurfacePatch,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {

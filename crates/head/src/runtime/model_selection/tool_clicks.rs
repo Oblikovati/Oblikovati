@@ -10,7 +10,6 @@ use oblikovati_workspace::DocumentFiles;
 /// What the user clicked.
 #[derive(Clone, Copy)]
 pub(in crate::runtime) enum ToolPick<'a> {
-    /// A pixel of the view, and what the held keys do with the selection.
     Pixel([i32; 2], ClickMode),
     Row(&'a GuiBrowserChoice),
 }
@@ -21,6 +20,7 @@ enum ClickTool {
     Copies,
     BlendPoints,
     Locator,
+    Selection,
     Freeform,
 }
 
@@ -30,23 +30,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         pick: ToolPick<'_>,
     ) -> Option<Result<(), String>> {
+        use ToolPick::{Pixel, Row};
         match (self.open_click_tool(), pick) {
-            (ClickTool::Component, ToolPick::Pixel(at, _)) => Some(self.place_component_at(at)),
-            (ClickTool::Copies, ToolPick::Pixel(at, _)) => Some(self.place_copies_at(at)),
-            (ClickTool::BlendPoints, ToolPick::Pixel(at, mode)) => {
-                Some(self.click_blend_point(at, mode))
+            (ClickTool::Component, Pixel(at, _)) => Some(self.place_component_at(at)),
+            (ClickTool::Copies, Pixel(at, _)) => Some(self.place_copies_at(at)),
+            (ClickTool::BlendPoints, Pixel(at, mode)) => Some(self.click_blend_point(at, mode)),
+            (ClickTool::Locator, pick) => self.take_locator_pick(pick),
+            (ClickTool::Selection, pick) => self.toggle_tool_pick(pick),
+            // A Freeform panel does not take a click beside its cage.
+            (ClickTool::Freeform, Pixel(at, _)) => {
+                self.offer_click_to_freeform_panel(at).then_some(Ok(()))
             }
-            (tool, ToolPick::Pixel(at, _)) => self.offer_click(&tool, at).then_some(Ok(())),
-            (ClickTool::Locator, ToolPick::Row(row)) => self.take_locator_row(row),
-            (_, ToolPick::Row(_)) => None,
+            (_, Row(_)) => None,
         }
     }
 
-    /// True when the tool takes the click. A Freeform panel does not take one beside its cage.
-    fn offer_click(&mut self, tool: &ClickTool, at: [i32; 2]) -> bool {
-        match tool {
-            ClickTool::Locator => self.try_route_locator_click(at),
-            _ => self.offer_click_to_freeform_panel(at),
+    fn take_locator_pick(&mut self, pick: ToolPick<'_>) -> Option<Result<(), String>> {
+        match pick {
+            ToolPick::Pixel(at, _) => self.try_route_locator_click(at).then_some(Ok(())),
+            ToolPick::Row(row) => self.take_locator_row(row),
         }
     }
 
@@ -59,6 +61,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ClickTool::BlendPoints
         } else if self.locator_tool_runs() {
             ClickTool::Locator
+        } else if self.pick_tool_runs() {
+            ClickTool::Selection
         } else {
             ClickTool::Freeform
         }

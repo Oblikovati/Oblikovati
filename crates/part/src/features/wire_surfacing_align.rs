@@ -106,34 +106,20 @@ fn parse_boundary_edge(
     }
 }
 
-fn eval_align_scale(doc: &PartDocument, raw: &str, key: &str) -> Result<f64, DomainError> {
-    eval_scalar_expr_or(doc, raw, 1.0, key)
-}
-
 fn parse_align_options(
     doc: &PartDocument,
     args: &AlignSurface,
 ) -> Result<Option<AlignSurfaceOptions>, DomainError> {
-    if align_options_blank(args) {
-        return Ok(None);
-    }
+    let scale = |raw: &str, key| eval_scalar_expr_or(doc, raw, 1.0, key);
     let options = AlignSurfaceOptions {
         modify: parse_modify_mode(&args.modify_mode)?,
-        tangent_scale: eval_align_scale(doc, &args.tangent_scale, "alignSurface.tangentScale")?,
-        curvature_scale: eval_align_scale(
-            doc,
-            &args.curvature_scale,
-            "alignSurface.curvatureScale",
-        )?,
+        tangent_scale: scale(&args.tangent_scale, "alignSurface.tangentScale")?,
+        curvature_scale: scale(&args.curvature_scale, "alignSurface.curvatureScale")?,
+        lock_position: args.lock_position_row,
+        lock_tangent: args.lock_tangent_row,
     };
     // The default values and no values are one recipe, so an edit finds no difference.
     Ok((options != AlignSurfaceOptions::default()).then_some(options))
-}
-
-fn align_options_blank(args: &AlignSurface) -> bool {
-    args.modify_mode.trim().is_empty()
-        && args.tangent_scale.trim().is_empty()
-        && args.curvature_scale.trim().is_empty()
 }
 
 fn parse_modify_mode(raw: &str) -> Result<AlignModifyMode, DomainError> {

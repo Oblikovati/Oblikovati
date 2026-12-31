@@ -31,6 +31,7 @@ pub mod symmetry;
 pub mod tool_contract;
 pub mod transform;
 pub mod trim_extend;
+pub mod uv_directions;
 
 pub use blend_curve::{BlendEndpointState, CurveEnd};
 pub use curves::NurbsCurve3D;

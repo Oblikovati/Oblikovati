@@ -2,6 +2,7 @@
 //! Curve editing, surface continuity measurement & G0–G3 edge alignment,
 //! and surface rebuild & fairing (Milestone M49 P2, #4254).
 
+mod align_locks;
 mod attach;
 mod attach_strip;
 pub mod curve_edit;
@@ -12,6 +13,7 @@ pub mod surface_align;
 mod surface_align_helpers;
 mod surface_align_refine;
 pub mod surface_rebuild;
+mod symmetry_align;
 
 #[cfg(test)]
 mod tests;
@@ -29,3 +31,4 @@ pub use surface_align::{
 pub use surface_rebuild::{
     fair_surface_with_options, rebuild_surface, rebuild_surface_with_options,
 };
+pub use symmetry_align::{SymmetryAlign, align_to_mirror, measure_mirror_joint};

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::feature::non_parametric_base::{BrepEdgeUseModel, BsplinePoint2};
+use crate::feature::non_parametric_base::{
+    BrepEdgeUseModel, BrepLoopModel, BsplineCurve2dModel, BsplinePoint2,
+};
 use std::f64::consts::FRAC_PI_2;
 
 fn p3(x: f64, y: f64, z: f64) -> BsplinePoint3 {
@@ -24,6 +26,22 @@ fn unit_patch() -> BsplineSurfaceModel {
         knots_v: vec![0.0, 0.0, 1.0, 1.0],
         periodic_u: false,
         periodic_v: false,
+    }
+}
+
+fn one_face(surface: BsplineSurfaceModel) -> BrepBodyModel {
+    let surface = BrepSurfaceModel {
+        kind: "bspline".into(),
+        bspline: Some(surface),
+        ..Default::default()
+    };
+    let face = BrepFaceModel {
+        surface,
+        ..Default::default()
+    };
+    BrepBodyModel {
+        faces: vec![face],
+        ..Default::default()
     }
 }
 
@@ -61,7 +79,8 @@ fn mirror_plane_reverses_u_poles_and_preserves_outward_normal() {
         normal: [0.0, 1.0, 0.0],
     };
     assert!(mirror.is_reflection());
-    let mirrored = transform_bspline_surface(&surf, &ObjectPivot::default(), mirror).unwrap();
+    let mirrored = transform_brep_body(&one_face(surf), &ObjectPivot::default(), mirror).unwrap();
+    let mirrored = mirrored.faces[0].surface.bspline.clone().unwrap();
     // Original normal is +Z (dU = +X, dV = +Y). Mirrored across XZ should also have +Z normal!
     let p00 = [
         mirrored.poles[0].x,

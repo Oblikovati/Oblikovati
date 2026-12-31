@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curves that continue each other as one line with one place and one length (#4405).
 
-use super::super::{
-    NurbsCurve3D, align_rebuild::curve_math::closest_point_distance, curve_tools::reverse_curve,
-};
+use super::super::{NurbsCurve3D, curve_tools::reverse_curve};
 use super::measured_radius::{interpolate, length_fractions};
 use crate::{tolerances, vec3};
 use std::borrow::Cow;
@@ -38,15 +36,6 @@ impl<'a> ContactLine<'a> {
         let index = (place.max(0.0) as usize).min(last);
         let (first, end) = self.curves[index].domain();
         self.curves[index].eval(first + (place - index as f64) * (end - first))
-    }
-
-    /// The distance from `point` to the line; its nearest place is near `place`.
-    pub(super) fn distance(&self, point: [f64; 3], place: f64) -> f64 {
-        let last = self.curves.len() - 1;
-        let index = (place.max(0.0) as usize).min(last);
-        let (first, end) = self.curves[index].domain();
-        let start = first + (place - index as f64) * (end - first);
-        closest_point_distance(&self.curves[index], point, start)
     }
 
     /// The part of the length (0 to 1) before `place`.

@@ -6,8 +6,8 @@ use crate::features::{
     surfacing_slices::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
-        keypoint_curve, planarize, project_curve, subdiv_revolve, surface_curve, surface_primitive,
-        surface_repair, symmetric_fillet,
+        keypoint_curve, planarize, project_curve, reverse_uv, subdiv_revolve, surface_curve,
+        surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -219,6 +219,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a fillet from a curve on one surface to a second surface.",
         &symmetric_fillet::SYMMETRIC_FILLET_ARGS,
         symmetric_fillet::add_symmetric_fillet,
+    ),
+    kind(
+        featureargs::KIND_REVERSE_SURFACE_UV,
+        "Reverse or exchange the U and V directions of a surface.",
+        &reverse_uv::REVERSE_UV_ARGS,
+        reverse_uv::add_reverse_uv,
+    ),
+    kind(
+        featureargs::KIND_SYMMETRY_PLANE_ALIGN,
+        "Make a surface continue in its image at a symmetry plane.",
+        &symmetry_align::SYMMETRY_ALIGN_ARGS,
+        symmetry_align::add_symmetry_align,
     ),
     kind(
         curve_edit::KIND_EDIT_CURVE,

@@ -28,7 +28,7 @@ struct Overlaid {
 /// The active pick session and the events that no client has received yet.
 #[derive(Default)]
 pub(super) struct ViewportPickState {
-    session: Option<BeginPickArgs>,
+    pub(super) session: Option<BeginPickArgs>,
     /// The size of the last frame; `None` until a window draws one.
     pub(super) extent: Option<[u32; 2]>,
     events: Vec<ViewportPickedEvent>,

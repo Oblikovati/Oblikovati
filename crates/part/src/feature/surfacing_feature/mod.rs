@@ -343,6 +343,16 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<AlignSurfaceOptions>,
     },
+    /// A surface that continues in its image at a symmetry plane.
+    SymmetryPlaneAlign {
+        base_surface: NurbsSurfacePatch,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// The same surface with other directions of U and V.
+    ReverseUv {
+        base_surface: NurbsSurfacePatch,
+        change: crate::surfacing::uv_directions::UvChange,
+    },
     RebuildSurface {
         base_surface: NurbsSurfacePatch,
         u_degree: usize,
