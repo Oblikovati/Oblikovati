@@ -190,6 +190,19 @@ fn a_click_on_a_closed_curve_over_an_edge_offers_the_solid_behind_it() {
 }
 
 #[test]
+fn include_geometry_shows_the_edge_below_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_closed_lines(&[]);
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    rt.start_command("Sketch3D.IncludeGeometry").expect("tool");
+    frame(&mut rt);
+    let at = rt.view_pixel([1.0, 0.0, 0.5]).expect("pixel");
+    rt.note_cursor(at);
+    assert!(rt.refresh_spatial_hover());
+    assert_eq!(rt.frame.sketches.hover.strokes().len(), 1);
+}
+
+#[test]
 fn a_crowded_corner_offers_the_newest_point_before_the_edge_and_the_ending_curves() {
     let _lease = crate::test_context::acquire();
     let corner = [2.0, 0.0, 0.5];

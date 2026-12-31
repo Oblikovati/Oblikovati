@@ -249,6 +249,7 @@ pub(super) fn aim_and_right_click_3d_point(world: &mut BddWorld, target: [f64; 3
 /// Aim the camera at the `nth` live entity of `kind` and click it; fails when the sketch
 /// has no such entity instead of clicking an arbitrary spot.
 pub(super) fn aim_and_click_nth_entity(world: &mut BddWorld, kind: &str, nth: usize) {
+    super::geometry_trace::note_first(world);
     let target = nth_entity_click_target(world, kind, nth);
     aim_and_click_3d_point(world, target);
 }

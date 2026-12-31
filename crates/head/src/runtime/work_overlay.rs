@@ -7,6 +7,7 @@ use super::{
     datum_preview::DatumPanelKey,
     object_looks::ShownLines,
     placement_guides::ShownGuides,
+    selected_strokes::SELECTED_WIDTH,
     view_mirror::ViewMirror,
 };
 use oblikovati_api::{
@@ -42,7 +43,6 @@ const DEFECT_COLOR: Rgba = Rgba {
     b: 0.1,
     a: 1.0,
 };
-const SELECTED_WIDTH: f32 = 3.0;
 /// The faces that a panel makes have the same color.
 const PREVIEW_COLOR: Rgba = {
     let [r, g, b, a] = WorkspaceDisplaySnapshot::ADDED_RGBA;
@@ -140,7 +140,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((document.id(), document.generation()))
     }
 
+    /// The strokes show a selected construction curve, because an outline would cover its dashes.
     fn outlined_items(&self) -> Vec<String> {
+        let mut items = self.items_in_selection_color();
+        items.retain(|item| self.construction_stroke(item).is_none());
+        items
+    }
+
+    /// The items that the view shows in the color of the selection.
+    pub(super) fn items_in_selection_color(&self) -> Vec<String> {
         if let Some(items) = self.relation_items() {
             return items;
         }
@@ -262,6 +270,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let has_face = items.any(|item| ModelItem::of(item).is_own_face());
         let scheme = self.color_scheme().ok()?;
         Some(scheme.geometry_selection(has_face))
+    }
+
+    pub(super) fn outline_color(&self) -> Option<Rgba> {
+        self.overlay_palette().map(|palette| palette.selected)
     }
 
     fn overlay_palette(&self) -> Option<Palette> {

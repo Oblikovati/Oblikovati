@@ -80,16 +80,16 @@ impl FrameStage<'_> {
 
     /// Take the actions that only open a window of the GUI, and return the operation window.
     fn take_utility_requests(&mut self) -> Option<OperationWindow> {
-        let mut opened = None;
+        let (mut opened, commands) = (None, &self.request.commands);
         self.actions.retain(|action| {
             match action {
-                GuiShellAction::OpenInferenceScope => {
-                    opened = Some(OperationWindow::InferenceScope);
+                GuiShellAction::OpenSpatialCurveStyle(shown) => {
+                    self.workspace.view.geometry.request_curves(shown.clone());
                 }
-                GuiShellAction::OpenPreciseInput => opened = Some(OperationWindow::PreciseInput),
-                GuiShellAction::OpenIProperties => {
-                    self.panels.metadata.open(&self.request.commands)
+                GuiShellAction::OpenInferenceScope | GuiShellAction::OpenPreciseInput => {
+                    opened = operation_window(action);
                 }
+                GuiShellAction::OpenIProperties => self.panels.metadata.open(commands),
                 GuiShellAction::OpenHistoryBrowser => self.panels.history_browser.open(),
                 GuiShellAction::OpenSelectionFilter => self.panels.selection_filter.open(),
                 _ => return true,
@@ -189,5 +189,13 @@ impl FrameStage<'_> {
             .measure
             .draw(ui, &request.commands, front, actions);
         self.workspace.selection_toolbar(ui, request, actions);
+    }
+}
+
+fn operation_window(action: &GuiShellAction) -> Option<OperationWindow> {
+    match action {
+        GuiShellAction::OpenInferenceScope => Some(OperationWindow::InferenceScope),
+        GuiShellAction::OpenPreciseInput => Some(OperationWindow::PreciseInput),
+        _ => None,
     }
 }
