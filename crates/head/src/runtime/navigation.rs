@@ -40,6 +40,8 @@ pub(super) struct ViewNavigation {
     held_key: Option<ViewportPhysicalKey>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
     pub(super) gui_has_pointer: bool,
+    /// A command such as Pan runs, thus a drag over the view belongs to it.
+    pub(super) is_running: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {

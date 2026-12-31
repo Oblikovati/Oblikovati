@@ -162,6 +162,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    pub(super) fn handle_close_requested(&mut self) {
+        if self.has_unsaved_documents() {
+            let msg = "Save changes to open documents before closing";
+            self.status_message = msg.to_owned();
+            self.workspace.set_status_text(msg);
+            self.shell.request_application_close();
+            return;
+        }
+        self.frame.exit_requested = true;
+    }
+
     /// The open dialog that has chords of its own, as Alt+A for Apply in the options.
     fn dialog_with_keys(&self) -> Option<String> {
         let mut widgets = self.frame.accessible_widgets.iter();

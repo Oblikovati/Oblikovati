@@ -52,6 +52,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// No tool of the head waits for a click in the view.
+    pub(in crate::runtime) fn clicks_are_free(&self) -> bool {
+        matches!(
+            self.open_click_tool(),
+            ClickTool::Selection | ClickTool::Freeform
+        )
+    }
+
     fn open_click_tool(&self) -> ClickTool {
         if self.places_component() {
             ClickTool::Component
