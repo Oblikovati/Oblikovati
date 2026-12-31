@@ -6,7 +6,7 @@ use crate::{
     steps::{
         advanced_surfacing::{
             audit::notes::{recall, remember},
-            geometry_probe::{Point3, distance, face_key, feature_body, minus, surface_at},
+            geometry_probe::{Point3, distance, feature_body, minus, surface_at},
             ops::trim_stages::{
                 IN_CIRCLE, OUT_OF_CIRCLE, SECOND_TRIM, given_patch_trimmed_with_hole,
                 given_surface_trimmed_twice,
@@ -21,7 +21,10 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use oblikovati_api::{types::BSplineSurfaceDef, wire::BodyFaceGeometryArgs};
+use oblikovati_api::{
+    types::BSplineSurfaceDef,
+    wire::{BodyFaceGeometryArgs, BodyInfo},
+};
 use serde_json::json;
 
 const TRIM_CONVERT: &str = "Trim Convert";
@@ -85,9 +88,21 @@ fn given_wavy_second_cv_row(world: &mut BddWorld) {
 
 /// The CVs of the surface of the feature `name`, one list for each row along X.
 fn cv_rows(world: &BddWorld, name: &str) -> Vec<Vec<Point3>> {
+    let (poles, width) = body_cvs(world, &feature_body(world, name));
+    rows_along_x(&poles, width)
+}
+
+/// The CVs in cm of the first face of `body`, and the number of CVs in one of its rows.
+///
+/// # Example
+/// `let (cvs, width) = body_cvs(world, &live_bodies(world)[0]);`
+pub(crate) fn body_cvs(world: &BddWorld, body: &BodyInfo) -> (Vec<Point3>, usize) {
+    let face = body.face_keys.as_ref().and_then(|keys| keys.first());
     let args = BodyFaceGeometryArgs {
-        body_key: feature_body(world, name).key,
-        face_key: face_key(world, name),
+        body_key: body.key.clone(),
+        face_key: face
+            .unwrap_or_else(|| panic!("expected a face on {body:?}"))
+            .clone(),
         as_nurbs: true,
         ..Default::default()
     };
@@ -96,10 +111,10 @@ fn cv_rows(world: &BddWorld, name: &str) -> Vec<Vec<Point3>> {
     let read = read.unwrap_or_else(|e| panic!("body.faceGeometry({args:?}): {e}"));
     let surface = serde_json::to_value(&read.surface).expect("serialize the surface");
     let spline: BSplineSurfaceDef = serde_json::from_value(surface["bspline"].clone())
-        .unwrap_or_else(|e| panic!("{name:?}: expected a B-spline surface, got {surface}: {e}"));
+        .unwrap_or_else(|e| panic!("{args:?}: expected a B-spline surface, got {surface}: {e}"));
     let poles = spline.poles.unwrap_or_default();
-    let poles: Vec<Point3> = poles.iter().map(|p| [p.x, p.y, p.z]).collect();
-    rows_along_x(&poles, usize::try_from(spline.poles_v).expect("a CV count"))
+    let poles = poles.iter().map(|p| [p.x, p.y, p.z]).collect();
+    (poles, usize::try_from(spline.poles_v).expect("a CV count"))
 }
 
 /// Split `poles` in rows of `width`, and exchange rows and columns when a row goes along Y.
