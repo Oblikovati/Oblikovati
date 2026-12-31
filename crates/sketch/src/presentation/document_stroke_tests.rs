@@ -159,6 +159,26 @@ fn the_line_color_of_the_sketch_colors_its_curves() {
     assert_eq!((shown.r, shown.g, shown.a), (1.0, 0.0, 1.0));
 }
 
+/// Show Format was only for the API: the picture showed the formats in each state (#4430).
+#[test]
+fn hidden_formats_give_a_curve_the_default_look() {
+    let mut sketches = document();
+    let (plain, width, style, _) = curve(&sample(&sketches, None), Id(3));
+    let format = oblikovati_api::types::SketchEntityFormat {
+        line_type: oblikovati_api::types::SKETCH_LINE_DASHED,
+        override_color: color(255),
+        line_weight: 2.0,
+    };
+    sketches
+        .set_entity_format(SKETCH, Id(3), format)
+        .expect("format");
+    let (shown, _, dashed, _) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!((shown.r, dashed), (1.0, SketchLineStyle::Dash));
+    sketches.set_show_format(false);
+    let (hidden, hidden_width, hidden_style, _) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!((hidden, hidden_width, hidden_style), (plain, width, style));
+}
+
 /// A projection is fully constrained too; the earlier picture showed only that (#4430).
 #[test]
 fn a_projected_curve_has_the_projected_color_until_its_link_is_broken() {

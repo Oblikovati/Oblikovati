@@ -20,6 +20,8 @@ mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod drawing_file;
+mod drawing_insert;
 mod equation_shape;
 mod fillet_memory;
 mod line_inference;

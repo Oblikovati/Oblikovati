@@ -3449,6 +3449,8 @@ dependencies = [
  "serde_json",
  "serde_yaml_ng",
  "tempfile",
+ "xml",
+ "zip",
 ]
 
 [[package]]

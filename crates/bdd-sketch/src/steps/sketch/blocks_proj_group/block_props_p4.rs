@@ -4,7 +4,7 @@
 
 use super::{
     block_props_tool::{self as props, TWO_CIRCLES},
-    block_tool, ops, placed_block,
+    block_tool, format_tool, ops, placed_block,
 };
 use crate::{
     steps::{
@@ -24,7 +24,7 @@ const LAST_WEIGHT: &str = "3.99 mm";
 
 #[when("the user activate Show Format")]
 fn activate_show_format(world: &mut BddWorld) {
-    props::show_formats(world);
+    format_tool::activate(world);
 }
 
 fn outline_is_broken(world: &mut BddWorld, broken: bool) {
