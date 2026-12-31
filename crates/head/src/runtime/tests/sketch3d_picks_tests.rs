@@ -23,6 +23,8 @@ use serde_json::{Value, json};
 mod face_curve_menu;
 #[path = "sketch3d_helix_axis_tests.rs"]
 mod helix_axis_tests;
+#[path = "sketch3d_helix_preview_tests.rs"]
+mod helix_preview_tests;
 #[path = "sketch3d_transform_tests.rs"]
 mod transform;
 

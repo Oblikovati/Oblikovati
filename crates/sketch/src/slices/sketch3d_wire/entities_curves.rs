@@ -3,6 +3,8 @@
 
 #[path = "entities_bend.rs"]
 mod bend;
+#[path = "helix_preview.rs"]
+mod helix_preview;
 
 pub(super) use bend::add_bend;
 

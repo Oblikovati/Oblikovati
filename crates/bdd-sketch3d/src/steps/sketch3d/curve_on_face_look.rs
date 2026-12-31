@@ -46,7 +46,11 @@ pub(super) fn preview_connects(world: &mut BddWorld, places: &[[i16; 2]]) {
     }
 }
 
-fn preview_color(world: &BddWorld) -> [u8; 3] {
+/// The color of the theme for a curve that a command did not make yet.
+///
+/// # Example
+/// `curve_on_face_look::preview_color(world)`
+pub(super) fn preview_color(world: &BddWorld) -> [u8; 3] {
     let theme = world.client().expect("wire client").theme().active();
     let colors = theme.expect("theme.active").colors.unwrap_or_default();
     let text = colors.get(TOKEN_SKETCH_PREVIEW.0.as_ref());

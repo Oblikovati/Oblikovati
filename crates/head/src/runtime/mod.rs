@@ -344,6 +344,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         self.refresh_face_curve_preview();
+        self.refresh_helix_preview();
         Ok(gui_events)
     }
 
