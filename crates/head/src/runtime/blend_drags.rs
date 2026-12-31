@@ -25,6 +25,9 @@ const GRIP: f64 = 26.0;
 const LEAST_DRAG: i32 = 4;
 const MM_PER_CM: f64 = 10.0;
 
+/// The pixels, the color, and the text of a line over the view.
+type GizmoLine = (Vec<[i32; 2]>, [f32; 4], String);
+
 /// An attached end of a blend curve, as the view shows it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct ShownEnd {
@@ -295,7 +298,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn add_end_lines(&self, end: &ShownEnd, lines: &mut Vec<(Vec<[i32; 2]>, [f32; 4], String)>) {
+    fn add_end_lines(&self, end: &ShownEnd, lines: &mut Vec<GizmoLine>) {
         let Some(at) = self.end_pixel(end.at) else {
             return;
         };

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The tools of a blend curve with clicks and keys on the live runtime (#4405).
-use super::front_part;
 use crate::runtime::DesktopRuntime;
 use crate::runtime::model_selection::ClickMode;
 use crate::runtime::tests::{
