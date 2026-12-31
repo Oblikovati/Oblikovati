@@ -2,8 +2,8 @@
 //! Picks of hulls, CVs, and parts of subdivision bodies with the pointer (#4304, review of #4453).
 
 use super::view_pick::{
-    assert_edges_picked, assert_picked, assert_points_picked, box_around, drag_places,
-    pick_place_with, pick_with, picked_refs,
+    assert_drawn_picked, assert_edges_picked, assert_picked, assert_points_picked, box_around,
+    drag_places, pick_place_with, pick_with, picked_refs,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -14,7 +14,8 @@ use crate::steps::{
         },
         eval::blackbox::{ensure_cv_curve, ensure_subd_body},
         geometry_probe::{Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id},
-        shared::{create_nurbs_primitive, list_model_features, start_named_tool},
+        shared::{click_ui_widget, create_nurbs_primitive, list_model_features, start_named_tool},
+        shared_steps::show_tool_icon,
         transform::known_patch::{cvs, flat_patch},
     },
     expect,
@@ -30,6 +31,10 @@ const HULLED: &str = "Patch1";
 const HULL_CURVE: &str = "BaseCurve";
 const SUBD: &str = "BaseSubD";
 const NURBS: &str = "NurbsSurface";
+/// The seam of the torus with the radii 5 cm and 2 cm goes through this CV, in cm. A circle has its
+/// next CVs on the corners of the square around it.
+const SEAM_CV: Point3 = [7.0, 0.0, 0.0];
+const BESIDE_SEAM: [Point3; 2] = [[7.0, 7.0, 0.0], [7.0, -7.0, 0.0]];
 /// Distance in cm from a block of CVs to the box around it.
 const BLOCK_EDGE_CM: f64 = 0.4;
 
@@ -69,8 +74,9 @@ fn pick_cv_block(world: &mut BddWorld, count: usize) {
 
 #[given("a CV on the seam of a periodic surface is picked")]
 fn given_cv_on_periodic_seam(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cylinder", "PeriodicSrf");
-    start_named_tool(world, "Pick CV");
+    create_nurbs_primitive(world, "torus", "PeriodicSrf");
+    pick_place_with(world, "Pick CV", SEAM_CV);
+    assert_points_picked(world, &[SEAM_CV], &BESIDE_SEAM);
 }
 
 #[given("a 3 x 3 block of CVs is picked")]
@@ -101,6 +107,9 @@ fn then_eight_neighbors_added(world: &mut BddWorld) {
 #[then("CVs on both sides of the seam are picked")]
 fn then_cvs_both_sides_seam(world: &mut BddWorld) {
     assert_selection_exact(world, 9);
+    for at in BESIDE_SEAM {
+        assert_drawn_picked(world, at, true);
+    }
 }
 
 #[then("only the centre CV remains picked")]
@@ -268,15 +277,10 @@ fn click_edge_with(world: &mut BddWorld, tool: &str) {
     click_place(world, at);
 }
 
-#[when("I box-pick both with Pick Subdiv")]
+/// The scenario tells what the tool "Pick Subdiv" takes.
+#[when(regex = r"^(?:I box-pick both with Pick Subdiv|I box both with Pick Subdivision Body)$")]
 fn when_box_pick_subdiv(world: &mut BddWorld) {
     start_named_tool(world, "Pick Subdiv");
-    box_around(world, &[SUBD, NURBS]);
-}
-
-#[when("I box both with Pick Subdivision Body")]
-fn when_box_pick_subdivision_body(world: &mut BddWorld) {
-    start_named_tool(world, "Pick Subdivision Body");
     box_around(world, &[SUBD, NURBS]);
 }
 
@@ -291,9 +295,17 @@ fn when_click_subd_edge_loop(world: &mut BddWorld) {
     click_edge_with(world, "Pick Subdiv Edge Loop");
 }
 
-#[when(regex = r"^(?:I apply Pick Subdiv Edge Loop From Edge|I run Loop from Edge)$")]
+#[when("I apply Pick Subdiv Edge Loop From Edge")]
 fn when_apply_loop_from_edge(world: &mut BddWorld) {
     start_named_tool(world, "Pick Subdiv Edge Loop From Edge");
+}
+
+/// The window shows the refusal to a user who clicks the button; the API gives it as an error.
+#[when("I run Loop from Edge")]
+fn when_click_loop_from_edge(world: &mut BddWorld) {
+    let name = "Pick Subdiv Edge Loop From Edge";
+    show_tool_icon(world, name);
+    click_ui_widget(world, name);
 }
 
 #[then("only the subdivision body is picked")]
@@ -301,19 +313,22 @@ fn then_only_subd_picked(world: &mut BddWorld) {
     assert_picked(world, &[SUBD]);
 }
 
-/// A loop of faces goes around the body, thus it has four faces of a box.
+/// Each of the six sides of the box has n by n faces, and a loop goes over four sides.
 #[then("all faces around the loop are picked")]
 fn then_all_faces_loop_picked(world: &mut BddWorld) {
     let name = subd_name(world);
     let keys = feature_body(world, &name).face_keys.unwrap_or_default();
+    let along = ((keys.len() / 6) as f64).sqrt() as usize;
+    assert_eq!(6 * along * along, keys.len(), "faces of a divided box");
+    let around = 4 * along;
     eventually("picked faces", || {
         let refs = picked_refs(world)?;
         let is_face = |text: &String| {
             let key = text.strip_prefix("face:");
             key.is_some_and(|key| keys.iter().any(|face| face == key))
         };
-        let is_loop = refs.len() == 4 && refs.iter().all(is_face);
-        let message = || format!("expected four faces of {name:?} picked, got {refs:?}");
+        let is_loop = refs.len() == around && refs.iter().all(is_face);
+        let message = || format!("expected {around} faces of {name:?} picked, got {refs:?}");
         is_loop.then_some(()).ok_or_else(message)
     });
 }

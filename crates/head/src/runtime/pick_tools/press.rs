@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The pointer of the selection tools: a click, or a box that the user drags (#4405).
+
+use super::{
+    BodyKind, PickChange, Takes,
+    pixel_window::{Pixel, PixelWindow},
+};
+use crate::runtime::{
+    DesktopRuntime, input_routing::released_button, model_selection::tool_clicks::ToolPick,
+    sketch_marks::DRAG_START_PIXELS,
+};
+use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiSelectionWindow};
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
+use oblikovati_workspace::DocumentFiles;
+
+/// A button that is down over the free view.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct BoxPress {
+    button: ViewportButton,
+    at: Pixel,
+}
+
+fn is_drag(from: Pixel, to: Pixel) -> bool {
+    (0..2).any(|axis| (to[axis] - from[axis]).abs() >= DRAG_START_PIXELS)
+}
+
+fn pressed_button(event: &ViewportEvent) -> Option<BoxPress> {
+    match event {
+        ViewportEvent::Input(ViewportInput::Button {
+            button,
+            pressed: true,
+            position,
+            ..
+        }) => Some(BoxPress {
+            button: *button,
+            at: *position,
+        }),
+        _ => None,
+    }
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Give the buttons to the running tool. True when no other part of the window may read the
+    /// event. The middle button also turns the view, thus it always goes on.
+    pub(in crate::runtime) fn try_route_pick_tool(&mut self, event: &ViewportEvent) -> bool {
+        if self.try_step_picks(event) {
+            return true;
+        }
+        if let Some(press) = pressed_button(event) {
+            return self.press_for_pick(press);
+        }
+        let Some((button, at)) = released_button(event) else {
+            return false;
+        };
+        let press = self.frame.pick_tools.press;
+        let Some(press) = press.filter(|press| press.button == button) else {
+            return false;
+        };
+        self.frame.pick_tools.press = None;
+        if let Err(reason) = self.release_pick(press, at) {
+            self.status_message = reason;
+        }
+        self.frame.pick_tools.tool.is_some() && button != ViewportButton::Middle
+    }
+
+    fn press_for_pick(&mut self, press: BoxPress) -> bool {
+        self.frame.pick_tools.press = None;
+        let has_tool = self.frame.pick_tools.tool.is_some();
+        let is_wanted = has_tool || press.button == ViewportButton::Left;
+        if !is_wanted || !self.view_is_free() || self.view_is_covered(press.at) {
+            return false;
+        }
+        self.frame.pick_tools.press = Some(press);
+        has_tool && press.button != ViewportButton::Middle
+    }
+
+    /// No panel, no sketch, and no other pick waits for the pointer in the open part.
+    fn view_is_free(&self) -> bool {
+        let is_part = self.is_active_part();
+        let in_sketch = self.is_sketch_authoring_active(self.workspace.active_document_id());
+        let has_panel = self.part_panel.is_active()
+            || self.is_head_owned_contextual_panel()
+            || self.workspace.repl().active_tool().is_some();
+        let waits = self.frame.pick.session.is_some()
+            || self.section_view_awaits_plane()
+            || self.model_measure_runs();
+        is_part && !in_sketch && !has_panel && !waits
+    }
+
+    fn release_pick(&mut self, press: BoxPress, at: Pixel) -> Result<(), String> {
+        let takes = self.frame.pick_tools.takes();
+        if is_drag(press.at, at) {
+            // The middle button turned the view.
+            if press.button == ViewportButton::Middle {
+                return Ok(());
+            }
+            let kind = takes.unwrap_or(Takes::Bodies(BodyKind::Normal));
+            let hit = self.items_in(kind, PixelWindow::of_drag(press.at, at))?;
+            let change = takes.map_or(PickChange::Replace, |_| change_of(press.button));
+            self.change_picks(hit, change);
+            return Ok(());
+        }
+        self.change_pick_at(press.at, change_of(press.button))
+    }
+
+    /// Without a tool, the window did the work of the click at the press.
+    fn change_pick_at(&mut self, at: Pixel, change: PickChange) -> Result<(), String> {
+        let Some(takes) = self.frame.pick_tools.takes() else {
+            return Ok(());
+        };
+        let hit = self.items_at(takes, at)?;
+        self.change_hit(hit, change);
+        Ok(())
+    }
+
+    fn change_hit(&mut self, hit: Vec<String>, change: PickChange) {
+        if hit.is_empty() {
+            self.status_message = "Nothing to pick at this place".into();
+        } else {
+            self.change_picks(hit, change);
+        }
+    }
+
+    pub(in crate::runtime) fn pick_tool_runs(&self) -> bool {
+        self.frame.pick_tools.tool.is_some()
+    }
+
+    /// A click that the window gives to the tool, and not the pointer itself. A row of the browser
+    /// is a body for a tool that takes bodies; `None` for each other row.
+    pub(in crate::runtime) fn toggle_tool_pick(
+        &mut self,
+        pick: ToolPick<'_>,
+    ) -> Option<Result<(), String>> {
+        let row = match pick {
+            ToolPick::Pixel(at) => return Some(self.change_pick_at(at, PickChange::Toggle)),
+            ToolPick::Row(row) => row,
+        };
+        let Some(Takes::Bodies(kind)) = self.frame.pick_tools.takes() else {
+            return None;
+        };
+        let hit = match row {
+            GuiBrowserChoice::Body { key, .. } => self.body_rows(kind, |body| body.key == *key),
+            GuiBrowserChoice::ToggleFeatureSelection(feature) => {
+                self.body_rows(kind, |body| body.feature_id == feature.0)
+            }
+            _ => return None,
+        };
+        Some(hit.map(|hit| self.change_hit(hit, PickChange::Toggle)))
+    }
+
+    fn items_at(&mut self, takes: Takes, at: Pixel) -> Result<Vec<String>, String> {
+        match takes {
+            Takes::Bodies(kind) => self.body_at(kind, at),
+            Takes::Vertices(group) => self.vertices_at(group, at),
+            Takes::FaceLoop => self.face_loop_at(at),
+            Takes::EdgeLoop => self.edge_loop_at(at),
+        }
+    }
+
+    /// A box takes no loops, because one loop goes around the complete body.
+    fn items_in(&mut self, takes: Takes, window: PixelWindow) -> Result<Vec<String>, String> {
+        match takes {
+            Takes::Bodies(kind) => self.bodies_in(kind, window),
+            Takes::Vertices(group) => self.vertices_in(group, window),
+            Takes::FaceLoop | Takes::EdgeLoop => Err("Click one edge or face for a loop".into()),
+        }
+    }
+
+    /// Show the box while the button is down.
+    pub(in crate::runtime) fn apply_pick_window(&self, commands: &mut GuiCommandState) {
+        let press = self.frame.pick_tools.press;
+        let press = press.filter(|press| press.button != ViewportButton::Middle);
+        let Some((from, to)) = press.map(|press| press.at).zip(self.sketch_cursor()) else {
+            return;
+        };
+        if is_drag(from, to) {
+            commands.selection_window = Some(GuiSelectionWindow {
+                corners: [from, to],
+                crossing: to[0] < from[0],
+            });
+        }
+    }
+}
+
+const fn change_of(button: ViewportButton) -> PickChange {
+    match button {
+        ViewportButton::Middle => PickChange::Add,
+        ViewportButton::Right => PickChange::Unpick,
+        _ => PickChange::Toggle,
+    }
+}

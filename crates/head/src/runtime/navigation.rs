@@ -50,6 +50,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Apply a mouse gesture; `true` when the event must not go to other consumers.
     pub(super) fn try_route_navigation_event(&mut self, event: &ViewportEvent) -> bool {
+        // A selection tool shares the middle button and the arrow keys with the view.
+        self.try_route_pick_tool(event) || self.try_route_view_event(event)
+    }
+
+    fn try_route_view_event(&mut self, event: &ViewportEvent) -> bool {
         let navigation = &mut self.frame.navigation;
         if navigation.gui_has_pointer
             && !navigation.gestures.dragging()

@@ -206,6 +206,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let filter = &self.frame.pick_filter;
         commands.selection_mode = filter.mode();
         commands.selection_filter = self.is_active_part().then(|| filter.0.clone());
+        self.apply_pick_window(commands);
     }
 }
 

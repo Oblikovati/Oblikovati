@@ -6,7 +6,7 @@ use super::shared::{
     create_nurbs_primitive, ensure_part_doc, list_model_features, start_named_tool,
 };
 use super::{
-    audit::drawn_panels::click_panel,
+    audit::{collections::add_flat_patch, drawn_panels::click_panel},
     captured_panel::assert_captured,
     nav_pick::view_pick::assert_reported,
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
@@ -55,7 +55,8 @@ fn given_closed_shell(world: &mut BddWorld) {
 
 #[given("a patch with hulls displayed")]
 fn given_patch_with_hulls(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "Patch1");
+    // Only a NURBS surface has hulls; the plane of the primitives is a subdivision body.
+    add_flat_patch(world, "Patch1", [0.0, 10.0], [0.0, 10.0]);
     world
         .client()
         .expect("wire client")
@@ -231,10 +232,20 @@ fn tumbled_camera_args(eye: Point, target: Point, up: Vector, fov: f64) -> SetCa
     }
 }
 
-/// The icon can be on the Surface tab, and a narrow window shows its group as one button.
-fn show_tool_icon(world: &mut BddWorld, tool: &str) {
+/// Open the part of the ribbon that has the icon `tool`. It can be on the Surface tab or on the
+/// View tab, and a narrow window shows its group as one button.
+///
+/// # Example
+/// `show_tool_icon(world, "Pick Visible");`
+pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
     let is_shown = |world: &BddWorld| nodes(world).iter().any(|node| node.name == tool);
-    for (opener, role) in [("Surface", "tab"), ("Evaluate", "button")] {
+    let openers = [
+        ("Surface", "tab"),
+        ("Evaluate", "button"),
+        ("View", "tab"),
+        ("Visibility", "button"),
+    ];
+    for (opener, role) in openers {
         if is_shown(world) {
             return;
         }
