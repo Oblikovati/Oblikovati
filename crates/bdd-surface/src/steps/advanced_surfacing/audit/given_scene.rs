@@ -152,9 +152,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
     a surface duplicated once with Geometry Type Instance and Translation X 10|\
-    a surface fillet preview with Construction Type Arc \\(Chord\\)|\
     a surface fillet preview with Section Type G0 Chamfer|\
-    a surface fillet preview with Variable Fillets on|\
     a surface fitted to a mesh region with U Degree 3, V Degree 3, Smooth off and Smooth factor 0\\.2|\
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\

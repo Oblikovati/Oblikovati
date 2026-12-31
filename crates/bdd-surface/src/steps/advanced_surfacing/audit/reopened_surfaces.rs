@@ -7,7 +7,10 @@ use super::super::{
     ops::fillet::add_live_surface_fillet, shared::list_model_features,
 };
 use super::saved_flanges::{FLANGE, add_draft_flange};
-use crate::{steps::expect, world::BddWorld};
+use crate::{
+    steps::{expect, part::panel_scroll::reveal},
+    world::BddWorld,
+};
 use cucumber::{given, then, when};
 
 #[given("an accepted surface fillet whose set B normal arrow was flipped before Build")]
@@ -84,8 +87,10 @@ fn when_reopen_and_edit_fillet(world: &mut BddWorld) {
 
 #[then("the set B normal arrow is shown flipped and the set A arrow is not")]
 fn then_only_set_b_is_flipped(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Flip Side B"], true);
-    expect::widget_checked(world, &["Flip Side A"], false);
+    for (field, is_flipped) in [("Flip Side B", true), ("Flip Side A", false)] {
+        reveal(world, field);
+        expect::widget_checked(world, &[field], is_flipped);
+    }
 }
 
 #[given("a committed draft flange whose Draft Vector Options is Y")]
