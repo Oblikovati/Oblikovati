@@ -34,6 +34,11 @@ use oblikovati_api::wire::featureargs::{
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
 
+#[path = "wire_align_spread.rs"]
+mod spread;
+pub(crate) use spread::panel_tangent_lines;
+use spread::{parse_scale_ends, parse_spread};
+
 /// Parse `features.add` for canonical `alignSurface`.
 pub(crate) fn wire_add_align_surface(
     doc: &mut PartDocument,
@@ -131,27 +136,33 @@ fn parse_align_options(
     doc: &PartDocument,
     args: &AlignSurface,
 ) -> Result<Option<AlignSurfaceOptions>, DomainError> {
-    let scale = |raw: &str, key| eval_scalar_expr_or(doc, raw, 1.0, key);
     let options = AlignSurfaceOptions {
         modify: parse_modify_mode(&args.modify_mode)?,
-        tangent_scale: scale(&args.tangent_scale, "alignSurface.tangentScale")?,
-        curvature_scale: scale(&args.curvature_scale, "alignSurface.curvatureScale")?,
         lock_position: args.lock_position_row,
         lock_tangent: args.lock_tangent_row,
         both: parse_both(args)?,
         position_influence: parse_influence(doc, args)?,
         direction: parse_direction(args)?,
         moves_second: args.modify == "master",
-        ..parse_shape(args)?
+        ..parse_shape(doc, args)?
     };
     // The default values and no values are one recipe, so an edit finds no difference.
     Ok((options != AlignSurfaceOptions::default()).then_some(options))
 }
 
-/// The options that tell which CV rows the moved surface has.
-fn parse_shape(args: &AlignSurface) -> Result<AlignSurfaceOptions, DomainError> {
+/// The options that tell which CV rows the moved surface has, and how they change.
+fn parse_shape(
+    doc: &PartDocument,
+    args: &AlignSurface,
+) -> Result<AlignSurfaceOptions, DomainError> {
+    let scale = |raw: &str, key| eval_scalar_expr_or(doc, raw, 1.0, key);
+    let tangent_scale = scale(&args.tangent_scale, "alignSurface.tangentScale")?;
     Ok(AlignSurfaceOptions {
+        tangent_scale,
+        tangent_scale_ends: parse_scale_ends(doc, args, tangent_scale)?,
+        curvature_scale: scale(&args.curvature_scale, "alignSurface.curvatureScale")?,
         structure: parse_structure(args)?,
+        spread: parse_spread(args)?,
         ..Default::default()
     })
 }

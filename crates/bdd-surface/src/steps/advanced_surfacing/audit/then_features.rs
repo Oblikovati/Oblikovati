@@ -76,7 +76,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     Length shows 35 mm, Normal Distance shows -8 mm, Continuity shows G3 Curvature and Form Factor shows 2\\.5|\
     Lock 4th Edge Ratios is off, Start Edge Ratio shows 0\\.6, End Edge Ratio shows 0\\.8 and Continuity shows Curvature|\
-    Lock Position Row, the Blending row count, the Partial range and the tangent-length value show the values I set|\
     Map Max Axis is U 20, V 5|\
     Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
     Mapping Type is Arc Length Base|\

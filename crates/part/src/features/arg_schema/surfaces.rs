@@ -153,15 +153,10 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
     limited: &[
         ("modify", &["slave", "master", "both"]),
         ("alignmentType", &["default", "colinear", "directional"]),
-        ("blendRows", &["0"]),
-        ("partialMode", &["off"]),
-        ("partialStart", &["0"]),
-        ("partialEnd", &["1"]),
+        ("partialMode", &["off", "general"]),
         ("interiorAllowed", &["both"]),
         ("startSkew", &["0"]),
         ("endSkew", &["0"]),
-        ("tangentScaleStart", &[]),
-        ("tangentScaleEnd", &[]),
     ],
     ..NO_ARGS
 };

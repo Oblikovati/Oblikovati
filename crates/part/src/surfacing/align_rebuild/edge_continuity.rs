@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! How smooth two surfaces are along a common edge (Milestone M49 P2, #4254, #4405).
 
+use super::align_both::AlignSide;
 #[cfg(test)]
 use super::surface_align_helpers::continuity_rank;
 use super::surface_align_helpers::edge_curve_end;
@@ -71,10 +72,24 @@ pub fn measure_surface_edge_continuity(
     slave_edge: SurfaceBoundaryEdge,
     samples: usize,
 ) -> Result<SurfaceEdgeContinuityReport, String> {
+    let sides = [(master, master_edge), (slave, slave_edge)];
+    measure_part_of_edge(sides, [0.0, 1.0], samples)
+}
+
+/// As `measure_surface_edge_continuity`, for the part of the edge of the second surface between two
+/// fractions of its parameter domain.
+///
+/// # Example
+/// `let report = measure_part_of_edge([(&m, UMax), (&s, UMin)], [0.25, 0.75], 17)?;`
+pub fn measure_part_of_edge(
+    [first, second]: [AlignSide<'_>; 2],
+    [start, end]: [f64; 2],
+    samples: usize,
+) -> Result<SurfaceEdgeContinuityReport, String> {
     let n = samples.max(2);
-    let first = EdgeOfSurface::new(master, master_edge)?;
-    let second = EdgeOfSurface::new(slave, slave_edge)?;
-    let parts = (0..n).map(|i| i as f64 / (n - 1) as f64);
+    let first = EdgeOfSurface::new(first.0, first.1)?;
+    let second = EdgeOfSurface::new(second.0, second.1)?;
+    let parts = (0..n).map(|i| start + (end - start) * i as f64 / (n - 1) as f64);
     let mut report = zero_continuity_report(n);
     // A corner where the edges of a surface meet in one point has no tangent plane.
     let measured = parts.filter(|part| merge_place(&mut report, &first, (&second, *part)));

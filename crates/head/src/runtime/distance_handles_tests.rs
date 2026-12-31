@@ -144,6 +144,54 @@ fn each_side_of_an_asymmetric_extrusion_has_its_text() {
     assert!(labels(&rt).is_empty(), "the panel is closed");
 }
 
+/// Two level surfaces that meet at x = 1 cm, and the open panel of their alignment.
+fn align_two_surfaces() -> Runtime {
+    let mut rt = runtime_over_rectangle();
+    let bodies = [1.0, 0.0].map(|x| {
+        let row = |y: f64| [0.0, 1.0, 2.0, 3.0].map(|part| [x + part / 3.0, y, 0.0]);
+        let curves = [0.0, 0.3, 0.6, 0.9].map(row);
+        let args = json!({ "uCurves": curves });
+        let add = json!({ "kind": "networkSurface", "args": args });
+        let made = call_wire(&mut rt, "features.add", add);
+        format!("body:{}", made["id"])
+    });
+    rt.start_command("Surface.Align").expect("align");
+    frame(&mut rt);
+    set(&mut rt, "surfaces", PanelValue::Selection(bodies.into()));
+    set(&mut rt, "continuity", PanelValue::Choice("G1".into()));
+    rt
+}
+
+#[test]
+fn a_drag_of_a_tangent_changes_the_scale_of_its_end_only() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = align_two_surfaces();
+    assert_eq!(labels(&rt), ["Tangent 1", "Tangent 1"]);
+    let start = &rt.frame.distance_handles.shown[0];
+    let along = |scale| {
+        Vec3::add(
+            start.base,
+            Vec3::scale(start.direction, scale * start.length),
+        )
+    };
+    let ends = [1.0, 2.0].map(|scale| rt.handle_pixel(along(scale)).unwrap());
+    assert!(rt.try_route_distance_handle(&button(ends[0], true)));
+    assert!(rt.try_route_distance_handle(&motion(ends[1])));
+    assert!(rt.try_route_distance_handle(&button(ends[1], false)));
+    let PanelValue::Expression(scale) = value(&rt, "tangentScaleStart") else {
+        panic!("expected a scale")
+    };
+    let number: f64 = scale.parse().unwrap();
+    assert!((number - 2.0).abs() < 0.05, "{scale}");
+    let unchanged = PanelValue::Expression("1".into());
+    assert_eq!(value(&rt, "tangentScaleEnd"), unchanged);
+    assert_eq!(value(&rt, "differentEndScales"), PanelValue::Toggle(true));
+    assert_eq!(
+        labels(&rt),
+        [format!("Tangent {scale}"), "Tangent 1".into()]
+    );
+}
+
 #[test]
 fn an_arrow_toward_the_viewer_gives_no_length() {
     let handle = Arrow {
@@ -151,7 +199,9 @@ fn an_arrow_toward_the_viewer_gives_no_length() {
         base: [0.0; 3],
         direction: [0.0, 0.0, 1.0],
         length: 1.0,
-        ratio: 2.0,
+        ratio: 20.0,
+        suffix: " mm",
+        word: "",
     };
     let ray = |direction| ViewRay {
         origin: [0.0, -5.0, 3.0],

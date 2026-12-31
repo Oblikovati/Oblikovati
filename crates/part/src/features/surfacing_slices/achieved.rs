@@ -14,9 +14,8 @@ use crate::{
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
         align_rebuild::{
-            AlignSide,
-            edge_continuity::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
-            measure_mirror_joint, measure_mirrored_end,
+            aligned_part, edge_continuity::SurfaceEdgeContinuityReport, measure_mirror_joint,
+            measure_mirrored_end, measure_part_of_edge,
         },
         blend_curve::CurveEnd,
         primary_surfaces::NurbsSurfacePatch,
@@ -142,12 +141,7 @@ pub(super) fn joint(
     result: &NurbsSurfacePatch,
 ) -> Option<SurfaceEdgeContinuityReport> {
     let report = match operation {
-        SurfacingOperation::AlignSurface {
-            master_surface: fixed,
-            master_edge: side,
-            slave_edge,
-            ..
-        } => return pair_joint(operation, (fixed, *side), (result, *slave_edge)),
+        SurfacingOperation::AlignSurface { .. } => return pair_joint(operation, result),
         SurfacingOperation::SymmetryPlaneAlign {
             base_surface,
             align,
@@ -157,16 +151,33 @@ pub(super) fn joint(
     report.ok()
 }
 
-/// The joint of two surfaces. The alignment can change the fixed surface too.
+/// The new shape of the fixed surface, when the alignment changes it.
+fn changed_fixed(operation: &SurfacingOperation) -> Result<Option<NurbsSurfacePatch>, String> {
+    let changed = operation.for_fixed_surface().map(|it| it.build_patch());
+    changed.transpose().map_err(|cause| cause.to_string())
+}
+
+/// The joint of two surfaces, in the part of the edge that the user wants to align. The alignment
+/// can change the fixed surface too.
 fn pair_joint(
     operation: &SurfacingOperation,
-    (fixed, side): AlignSide<'_>,
-    (moved, edge): AlignSide<'_>,
+    result: &NurbsSurfacePatch,
 ) -> Option<SurfaceEdgeContinuityReport> {
-    let changed = operation.for_fixed_surface();
-    let changed = changed.map(|it| it.build_patch()).transpose().ok()?;
-    let fixed = changed.as_ref().unwrap_or(fixed);
-    measure_surface_edge_continuity(fixed, side, moved, edge, STATIONS).ok()
+    let SurfacingOperation::AlignSurface {
+        master_surface: fixed,
+        master_edge: side,
+        slave_surface: moved,
+        slave_edge: edge,
+        options,
+        ..
+    } = operation
+    else {
+        return None;
+    };
+    let part = aligned_part((moved, *edge), options.unwrap_or_default().spread).ok()?;
+    let changed = changed_fixed(operation).ok()?;
+    let fixed = (changed.as_ref().unwrap_or(fixed), *side);
+    measure_part_of_edge([fixed, (result, *edge)], part, STATIONS).ok()
 }
 
 pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static str, String); 2] {

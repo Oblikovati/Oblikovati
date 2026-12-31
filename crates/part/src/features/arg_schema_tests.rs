@@ -140,8 +140,8 @@ fn a_surfacing_feature_gets_one_number() {
 #[test]
 fn a_contract_value_without_a_function_is_refused_with_the_supported_values() {
     let cases = [
-        ("alignSurface", "blendRows", json!(2), "0"),
-        ("alignSurface", "partialEnd", json!(0.75), "1"),
+        ("alignSurface", "partialMode", json!("tJoin"), "general"),
+        ("alignSurface", "startSkew", json!("0.5"), "0"),
         (
             "alignSurface",
             "alignmentType",

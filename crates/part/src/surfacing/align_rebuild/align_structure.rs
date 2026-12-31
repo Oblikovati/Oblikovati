@@ -119,7 +119,7 @@ fn uniform_axis(start: f64, end: f64, (degree, spans): (usize, usize)) -> FitAxi
 }
 
 /// The curve with the degree and the knots of `axis` that is equal to `curve` at its places.
-fn through_places(curve: &NurbsCurve3D, axis: &FitAxis) -> Result<NurbsCurve3D, String> {
+pub(super) fn through_places(curve: &NurbsCurve3D, axis: &FitAxis) -> Result<NurbsCurve3D, String> {
     let row = axis
         .places()
         .into_iter()
