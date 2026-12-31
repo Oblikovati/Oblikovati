@@ -173,6 +173,14 @@ impl Fixture {
         )
     }
 
+    /// A vertical surface on the x = 0 side of the surface of `add_surface(0.0, 0.0)`.
+    pub(super) fn add_wall(&mut self) -> String {
+        let row = |y: f64| json!([[0.0, y, 0.0], [0.0, y, 2.0], [0.0, y, 4.0], [0.0, y, 6.0]]);
+        let rows = [row(0.0), row(2.0), row(4.0), row(6.0)];
+        let wall = self.add("networkSurface", json!({ "uCurves": rows }));
+        format!("body:{}", wall["id"])
+    }
+
     /// The key and the middle point of each edge.
     pub(super) fn edges(&mut self) -> Vec<(String, [f64; 3])> {
         let part = self.eval.evaluate(&mut self.doc).unwrap();

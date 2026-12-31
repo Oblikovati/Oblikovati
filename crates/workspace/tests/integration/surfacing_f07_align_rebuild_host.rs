@@ -104,6 +104,7 @@ fn surfacing_f07_align_rebuild_fair_roundtrip() {
             modify_mode: "project".into(),
             tangent_scale: "1.0".into(),
             curvature_scale: "1.0".into(),
+            ..Default::default()
         },
     );
     let align_id = align["id"].as_u64().unwrap();

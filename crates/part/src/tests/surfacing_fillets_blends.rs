@@ -240,6 +240,8 @@ fn mk_fillet_spec(
         mode,
         radius,
         radius_law,
+        size: Default::default(),
+        curvature_side: Default::default(),
         form_factor: 1.0,
         continuity: if mode == SurfaceFilletMode::G2Curvature {
             ContinuityOrder::G2Curvature

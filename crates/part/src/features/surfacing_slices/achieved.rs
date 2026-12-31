@@ -29,6 +29,8 @@ pub(super) const ROW: FieldBlueprint = note(FIELD, "Achieved Deviation");
 pub(super) const REACHED_ROW: FieldBlueprint = note(REACHED, "Reached Continuity");
 pub(super) const RATE_ROW: FieldBlueprint = note(RATE, "Curvature Rate");
 
+pub(crate) use super::achieved_report::surface_report;
+
 /// The number of places on the aligned edge.
 const STATIONS: usize = 17;
 const PERCENT: f64 = 100.0;
@@ -65,30 +67,38 @@ fn show_distance(doc: &PartDocument, distance: f64, shown: &mut InitialPanelValu
     }
 }
 
-/// The stored operation keeps the source as it was at the start, thus the source is read again.
 fn current_result(
     doc: &PartDocument,
     id: FeatureId,
 ) -> Option<(SurfacingOperation, NurbsSurfacePatch)> {
-    let feature = doc.features().get(id).ok()?;
-    let PartFeatureDefinition::Surfacing(surface) = feature.definition() else {
-        return None;
-    };
-    if !is_measured(surface.operation()) {
-        return None;
-    }
-    let snapshot = doc.to_eval_snapshot();
-    let current = surface.resolve_with_snapshot(&snapshot, Some(id)).ok()?;
+    let current = current_operation(doc, id, is_measured)?;
     let result = current.build_patch().ok()?;
     Some((current, result))
 }
 
-fn is_measured(operation: &SurfacingOperation) -> bool {
+/// The stored operation keeps the source as it was at the start, thus the source is read again.
+pub(super) fn current_operation(
+    doc: &PartDocument,
+    id: FeatureId,
+    is_wanted: fn(&SurfacingOperation) -> bool,
+) -> Option<SurfacingOperation> {
+    let feature = doc.features().get(id).ok()?;
+    let PartFeatureDefinition::Surfacing(surface) = feature.definition() else {
+        return None;
+    };
+    if !is_wanted(surface.operation()) {
+        return None;
+    }
+    let snapshot = doc.to_eval_snapshot();
+    surface.resolve_with_snapshot(&snapshot, Some(id)).ok()
+}
+
+pub(super) fn is_measured(operation: &SurfacingOperation) -> bool {
     source(operation).is_some() || matches!(operation, SurfacingOperation::AlignSurface { .. })
 }
 
 /// The differences between the fixed surface and the result, along the aligned edge.
-fn joint(
+pub(super) fn joint(
     operation: &SurfacingOperation,
     result: &NurbsSurfacePatch,
 ) -> Option<SurfaceEdgeContinuityReport> {
@@ -114,7 +124,7 @@ pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static st
 }
 
 /// The highest continuity that each place of the edge has.
-fn reached(report: &SurfaceEdgeContinuityReport) -> &'static str {
+pub(super) fn reached(report: &SurfaceEdgeContinuityReport) -> &'static str {
     let limits = ClassAContinuityTolerances::default();
     let levels = [
         (ContinuityOrder::G3CurvatureRate, "G3"),
@@ -128,7 +138,7 @@ fn reached(report: &SurfaceEdgeContinuityReport) -> &'static str {
     met.map_or("None", |(_, name)| name)
 }
 
-fn source(operation: &SurfacingOperation) -> Option<&NurbsSurfacePatch> {
+pub(super) fn source(operation: &SurfacingOperation) -> Option<&NurbsSurfacePatch> {
     match operation {
         SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. } => Some(base_surface),
