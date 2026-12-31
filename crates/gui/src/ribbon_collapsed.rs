@@ -285,6 +285,7 @@ const COMPACT_GROUP_ICONS: &[(RibbonPanel, crate::icons::IconGlyph)] = {
         (P::ManageStyles, G::AppearanceBrowser),
         (P::ManageInsert, G::InsertModel),
         (P::ManageContentCenter, G::InsertModel),
+        (P::ManageCleanUp, G::Measure),
         (P::ManagePointCloud, G::Point),
         (P::ManageLayout, G::NewAssembly),
         (P::ManageAuthor, G::NewPart),
