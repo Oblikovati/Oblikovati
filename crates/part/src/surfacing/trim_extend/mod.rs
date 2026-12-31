@@ -10,6 +10,7 @@ pub mod extend;
 mod extend_helpers;
 mod extend_merge;
 mod open_cut;
+mod straight_runs;
 pub mod trim;
 pub mod trim_3d;
 pub mod trim_chain;
@@ -24,6 +25,8 @@ mod cos_offset_tests;
 mod extension_tests;
 #[cfg(test)]
 mod open_cut_tests;
+#[cfg(test)]
+mod straight_runs_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

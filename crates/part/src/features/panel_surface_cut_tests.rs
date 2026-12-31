@@ -164,6 +164,16 @@ fn a_trim_with_an_unknown_plane_makes_nothing() {
     ));
 }
 
+/// The cut had 95 edges on one line, thus each later step read all of them (#4405).
+#[test]
+fn a_trimmed_square_has_four_edges() {
+    let mut part = fixture();
+    part.add_surface(0.0, 0.0);
+    let args = json!({ "origin": [2.0, 0.0, 0.0], "normal": [1.0, 0.0, 0.0] });
+    part.add("trim", args);
+    assert_eq!(part.edges().len(), 4);
+}
+
 #[test]
 fn keep_positive_keeps_the_side_that_the_normal_points_to() {
     for (keep, span) in [(true, [2.0, 6.0]), (false, [0.0, 2.0])] {
