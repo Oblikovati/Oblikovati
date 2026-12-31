@@ -201,7 +201,6 @@ fn create_two_point_rectangle_and_exit(world: &mut BddWorld) {
 
 #[given("the Parallel constraint glyph for its top and bottom edges is visible")]
 fn parallel_glyph_visible(world: &mut BddWorld) {
-    ops::ensure_rectangle_parallel_constraint(world);
     ops::tap_key(world, "F8");
     expect::constraint_glyphs(world, true);
 }
@@ -219,7 +218,7 @@ fn select_top_edge(world: &mut BddWorld) {
 
 #[when("the user clicks Construction in the Sketch ribbon's Format panel")]
 fn click_ribbon_format_construction(world: &mut BddWorld) {
-    curve_format::convert_selected(world);
+    curve_format::convert_selected(world, CONSTRUCTION);
 }
 
 #[then("the top edge displays a broken construction pattern")]

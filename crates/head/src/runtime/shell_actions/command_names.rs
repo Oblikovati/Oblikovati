@@ -144,12 +144,6 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Trim",
     ),
     (
-        "Surface.ProjectCos",
-        "Surface.EditCurve",
-        "operation",
-        "Project",
-    ),
-    (
         "Surface.NurbsToMesh",
         "Surface.EditMesh",
         "operation",

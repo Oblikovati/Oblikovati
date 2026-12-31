@@ -23,7 +23,9 @@ use super::resolve_pieces::{
 use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
+use crate::feature::{
+    FeatureId, FeatureReadFootprint, FeatureReadKey, work_axis::WorkAxisReference,
+};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
@@ -52,6 +54,7 @@ impl SurfacingFeatureDefinition {
             keys.extend(r.bound_feature_id().map(FeatureReadKey::Feature));
             keys.extend(r.bound_sketch_id().map(|s| FeatureReadKey::Sketch(s.0)));
         }
+        keys.extend(self.picked_axis().map(FeatureReadKey::Feature));
         keys.extend(
             refs.parameter_ids
                 .iter()
@@ -60,6 +63,14 @@ impl SurfacingFeatureDefinition {
                 .map(FeatureReadKey::Parameter),
         );
         FeatureReadFootprint::new(keys, false)
+    }
+
+    /// The work axis that gives the direction of a projection.
+    fn picked_axis(&self) -> Option<FeatureId> {
+        match self.curve_projection()?.picked? {
+            WorkAxisReference::Feature(axis) => Some(axis),
+            _ => None,
+        }
     }
 
     /// Return a copy of this definition with all `input_refs` bound to stable document IDs

@@ -3,7 +3,7 @@
 //! or ADR-0044 `BrepBodyModel` (#4251, #4252, #4253, #4254, #4257, #4261).
 
 use super::contour_sections::eval_sections_body;
-use super::eval_ext::eval_curve_3d_body;
+use super::eval_ext::{eval_curve_3d_body, eval_curves_body};
 use super::eval_helpers::build_subd_body_model;
 use super::eval_mesh::{
     eval_edited_mesh_body, eval_faceted_mesh_body, is_legacy_gui_nurbs_to_mesh,
@@ -261,6 +261,7 @@ impl SurfacingOperation {
                 Some(eval_curve_3d_body(curve))
             }
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
+            Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
             Self::MeshSurface {
                 kind,
                 mesh,

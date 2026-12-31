@@ -10,6 +10,11 @@ use crate::input::{x11_connect, xtest_click_button, xtest_move};
 #[cfg(target_os = "linux")]
 use std::{thread, time::Duration};
 
+/// The time between two points of a drag. It is the speed of the hand, and not a wait for the
+/// window: points without time between them come to one frame, and that frame shows a jump.
+#[cfg(target_os = "linux")]
+const DRAG_PACE: Duration = Duration::from_millis(5);
+
 /// X11 keysym constants for common control and navigation keys.
 pub const KEYSYM_RETURN: u32 = 0xFF0D;
 pub const KEYSYM_ESCAPE: u32 = 0xFF1B;
@@ -182,7 +187,6 @@ impl NativeOsInput {
         let root = conn.setup().roots[screen].root;
         xtest_move(&conn, root, position)?;
         xtest_click_button(&conn, root, 1, position)?;
-        thread::sleep(Duration::from_millis(40));
         xtest_click_button(&conn, root, 1, position)?;
         ledger.record(
             format!("x11_double_click({},{})", position[0], position[1]),
@@ -237,7 +241,7 @@ impl NativeOsInput {
         send_xtest_button(&conn, root, BUTTON_PRESS_EVENT, from, "drag press")?;
         for pt in interpolate_drag_points(from, to, steps) {
             xtest_move(&conn, root, pt)?;
-            thread::sleep(Duration::from_millis(5));
+            thread::sleep(DRAG_PACE);
         }
         send_xtest_button(&conn, root, BUTTON_RELEASE_EVENT, to, "drag release")?;
         conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
@@ -399,11 +403,7 @@ fn send_key_sequence(
     for &m in modifiers {
         send_xtest_key(conn, root, KEY_PRESS_EVENT, m, "mod press")?;
     }
-    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    std::thread::sleep(std::time::Duration::from_millis(60));
     send_xtest_key(conn, root, KEY_PRESS_EVENT, keycode, "key press")?;
-    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    std::thread::sleep(std::time::Duration::from_millis(80));
     send_xtest_key(conn, root, KEY_RELEASE_EVENT, keycode, "key release")?;
     for &m in modifiers.iter().rev() {
         send_xtest_key(conn, root, KEY_RELEASE_EVENT, m, "mod release")?;

@@ -61,6 +61,7 @@ pub use differential::{
     EDGE_EVAL_SECOND_DERIVATIVE, FACE_EVAL_SECOND_DERIVATIVES, compute_surface_curvature,
     curve_curvature_and_normal,
 };
+pub(crate) use geometry_readback::extract_edge_geometry;
 pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput};
 pub(crate) use spatial::shape_distance_cm;
 pub(crate) use strokes::{decode_hex_key, sample_edge_polyline};

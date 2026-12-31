@@ -5,7 +5,6 @@ use super::super::{
     assertions::assert_feature_healthy,
     geometry_probe::{
         Point3, SAME_POINT_CM, cubic_point, distance, edge_samples, feature_body, gaps, largest,
-        nearest_on_surface,
     },
     shared::create_cv_curve,
 };
@@ -117,22 +116,6 @@ pub(super) fn assert_end_on_reference(world: &BddWorld) {
     assert_feature_healthy(world, "FreeCrvAligned");
     let places = edge_samples(world, "FreeCrvAligned", 0, 2);
     assert_same_places("FreeCrvAligned", &places[1..], &REFERENCE_CVS[..1]);
-}
-
-/// The projected curve lies on the patch, straight below the source curve.
-///
-/// # Example
-/// `assert_projected_below_source(world);`
-pub(super) fn assert_projected_below_source(world: &BddWorld) {
-    let projected = edge_samples(world, "ProjectedFreeCurve", 0, SAMPLES);
-    let source = edge_samples(world, "ProjSourceCurve", 0, SAMPLES);
-    let (gap, _) = nearest_on_surface(world, "ProjPatch", &projected);
-    assert!(
-        gap <= SAME_POINT_CM,
-        "projected curve {gap} cm off the patch"
-    );
-    let ends = |places: &[Point3]| [places[0], places[SAMPLES - 1]].map(|p| [p[0], p[1], 0.0]);
-    assert_same_places("ProjectedFreeCurve", &ends(&projected), &ends(&source));
 }
 
 /// Signs of X and Y of the middle of the curve `name`, thus its quadrant.

@@ -4,7 +4,7 @@
 
 use super::super::{
     dimensions_group::{line_tool, round_tool},
-    pick::{self, Target},
+    pick::{self, Side, Target},
     shared::{open_folded_tool, tap_key},
     shared_asserts::active_sketch_entities,
     trace::{self, Shape},
@@ -14,8 +14,6 @@ pub(crate) use oblikovati_bdd_core::steps::sketch::format_text_group::curve_form
     PATTERN_TIME, drawn_share, is_colored, menu_row, open_menu, row_is_absent, row_is_checked,
     row_is_offered, row_is_unchecked,
 };
-
-use super::construction_a::CONSTRUCTION;
 
 type Place = [f64; 2];
 
@@ -53,16 +51,20 @@ pub(in crate::steps::sketch) fn apply_and_clear(
     clear_selection(world);
 }
 
-/// Click Construction in the ribbon for the selected curve, which stays selected. Only the format
-/// of the curve changes. The next checks compare the sketch with this state.
+/// Click `format` in the ribbon for the selected curve, which stays selected. Only the format of the
+/// curve changes: a centerline is construction geometry too. The next checks compare the sketch with
+/// this state.
 ///
 /// # Example
-/// `curve_format::convert_selected(world)`
-pub(super) fn convert_selected(world: &mut BddWorld) {
-    open_folded_tool(world, "Format", CONSTRUCTION);
+/// `curve_format::convert_selected(world, "Construction")`
+pub(super) fn convert_selected(world: &mut BddWorld, format: &str) {
+    open_folded_tool(world, "Format", format);
     let is_converted = || trace::shapes(world).iter().any(|shape| shape.construction);
     let converted = wait_for(PATTERN_TIME, || is_converted().then_some(()));
-    assert!(converted.is_some(), "format: expected a construction curve");
+    assert!(
+        converted.is_some(),
+        "{format}: expected a construction curve"
+    );
     let now = trace::shapes(world);
     let same_place = |(old, new): (&Shape, &Shape)| {
         let construction = new.construction;
@@ -78,6 +80,16 @@ pub(super) fn convert_selected(world: &mut BddWorld) {
         "geometry after the change of the format: expected {start:?}, got {now:?}"
     );
     trace::note_start(world);
+}
+
+/// Select the top edge of the rectangle with the pointer and give it `format`. It stays selected.
+///
+/// # Example
+/// `curve_format::convert_top_edge(world, "Centerline")`
+pub(super) fn convert_top_edge(world: &mut BddWorld, format: &str) {
+    pick::click(world, Target::Edge(Side::Top));
+    expect::selected(world, 1);
+    convert_selected(world, format);
 }
 
 /// The line that is at the top of the screen is drawn as a broken line. A sketch can be turned in

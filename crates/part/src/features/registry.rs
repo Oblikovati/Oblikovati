@@ -18,8 +18,8 @@ use crate::{
         surfacing_slices::{
             self, attach, contour, curve_edit, curve_fillet, curve_surface, detach,
             freeform_bridge, freeform_edits, freeform_face, freeform_mirror, freeform_round,
-            freeform_thicken, keypoint_curve, planarize, subdiv_revolve, surface_curve,
-            surface_primitive, surface_repair,
+            freeform_thicken, keypoint_curve, planarize, project_curve, subdiv_revolve,
+            surface_curve, surface_primitive, surface_repair,
         },
         sweep, thicken_offset, thread, ucs, unwrap, work_axis, work_plane, work_point,
     },
@@ -379,6 +379,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     ),
     (PartFeatureKind::Decal, &decal::SPEC),
     (PartFeatureKind::PlanarizeCurve, &planarize::PLANARIZE_SPEC),
+    (
+        PartFeatureKind::ProjectCurve,
+        &project_curve::PROJECT_CURVE_SPEC,
+    ),
     (
         PartFeatureKind::CurveFillet,
         &curve_fillet::CURVE_FILLET_SPEC,

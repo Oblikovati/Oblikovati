@@ -74,20 +74,27 @@ fn linked_shows_10(world: &mut BddWorld) {
     content::expect_linked(world, "10.000");
 }
 
-/// The annotation of the dimension on the canvas shows its value.
+/// The value of d0 in the fixtures, as [`D0`] tells it.
+fn stored_d0() -> &'static str {
+    let (_, value) = D0.split_once(" = ").expect("a name and a value");
+    value
+}
+
+/// The annotation of the dimension on the canvas shows its value, and its editor has the same one.
 #[when("the user opens the dimension identified as d0")]
 fn open_dimension(world: &mut BddWorld) {
     canvas::note_picture(world);
     let annotation = eventually("annotation of d0", || {
         let mut nodes = nodes(world).into_iter();
-        let found = nodes.find(|node| node.role == "label" && node.name.ends_with("10"));
+        let found = nodes.find(|node| node.role == "label" && node.name.ends_with(stored_d0()));
         found
             .and_then(|node| node.center())
-            .ok_or_else(|| "expected the text 10".into())
+            .ok_or_else(|| format!("expected the text {}", stored_d0()))
     });
     world
         .double_click_at(annotation)
         .expect("double-click the annotation of d0");
+    expect::field_value(world, "Value", stored_d0());
 }
 
 #[when("the user enters 1 then 2 and accept")]

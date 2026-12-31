@@ -212,6 +212,10 @@ pub enum CurveEditRecipe {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         direction: Option<[f64; 3]>,
     },
+    /// All projections of a curve on the current faces of a surface.
+    ProjectOn {
+        projection: super::CurveProjection,
+    },
     Keypoint {
         shape: KeypointShape,
     },
@@ -404,6 +408,10 @@ impl super::SurfacingOperation {
             Self::Curve3D { kind, .. } => {
                 Some((kind.default_feature_prefix(), kind.browser_kind_name()))
             }
+            Self::ProjectedCurves { on_surface, .. } => Some(match on_surface {
+                true => ("CurveOnSurface", "Curve on Surface"),
+                false => ("ProjectedCurve", "Projected Curve"),
+            }),
             Self::DeformSurface { kind, .. } => {
                 Some((kind.default_feature_prefix(), kind.browser_kind_name()))
             }

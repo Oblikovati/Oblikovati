@@ -98,7 +98,7 @@ fn parts_of(shape: &Shape, kind: ShapeEnum, avoid: ShapeEnum) -> Result<Vec<Shap
     Ok(parts.collect())
 }
 
-fn compound_of(faces: &[Shape]) -> Result<Shape, String> {
+pub(super) fn compound_of(faces: &[Shape]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);

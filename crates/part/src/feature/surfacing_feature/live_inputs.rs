@@ -159,7 +159,7 @@ impl SurfacingGeometryRef {
     }
 }
 
-pub(super) fn nurbs_from_bspline_curve(spline: &BsplineCurveModel) -> Result<NurbsCurve3D, String> {
+pub(crate) fn nurbs_from_bspline_curve(spline: &BsplineCurveModel) -> Result<NurbsCurve3D, String> {
     let degree = usize::try_from(spline.degree)
         .map_err(|_| format!("curve degree {}: expected zero or more", spline.degree))?;
     let points = spline.poles.iter().map(|p| [p.x, p.y, p.z]).collect();
