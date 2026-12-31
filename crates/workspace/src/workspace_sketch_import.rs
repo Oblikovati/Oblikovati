@@ -73,9 +73,12 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Result<(), WorkspaceError> {
         let (_, bytes) = self.read_canonical(path)?;
         let rows = read_point_rows(&bytes).map_err(|cause| refused_file(path, &cause))?;
+        let format = self.next_curve_format();
         self.import_into_sketch("Import Points", |sketch, unit, next| {
             let places: Vec<_> = rows.iter().map(|at| at.map(|value| value * unit)).collect();
-            add_positions(sketch, &places, form, next)
+            let known = sketch.entity_ids().iter().copied().collect();
+            add_positions(sketch, &places, form, next)?;
+            sketch.format_new_curves(&known, &format)
         })
     }
 
