@@ -264,9 +264,12 @@ fn a_reader_of_another_surface_does_not_follow_the_edit() {
     let args = json!({ "surfaceKeys": [before[2].key], "distance": "1 mm" });
     part.add("surfaceOffset", args);
     let offset = part.last().clone();
+    let sizes = part.doc.parameters().clone();
     let expected = before[2].range;
     let mut part = part_with_three_surfaces().0;
     part.add("cvSculpt", sculpt(&before[EDITED].key));
+    // The offset follows the parameter of its distance, thus this part needs the parameter too.
+    part.doc.replace_parameters(sizes).unwrap();
     part.doc.append_feature("Offset", offset).unwrap();
     assert_kept(&mut part, &before, &[EDITED], "offset");
     let made = newest(&part);

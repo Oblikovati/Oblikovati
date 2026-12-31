@@ -181,6 +181,10 @@ pub struct SurfacingInputRefs {
     pub parameter_expressions: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub parameter_ids: Vec<ParameterId>,
+    /// The parameter that gives each size, by the name of the argument. An identity stays correct
+    /// when the user gives the parameter a new name (#4405).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameter_links: BTreeMap<String, ParameterId>,
 }
 
 impl SurfacingInputRefs {
@@ -197,6 +201,7 @@ impl SurfacingInputRefs {
             && self.face_refs.is_empty()
             && self.parameter_expressions.is_empty()
             && self.parameter_ids.is_empty()
+            && self.parameter_links.is_empty()
     }
 
     /// Populate `feature_id`, `sketch_id`, and `parameter_ids` from `snapshot` so subsequent
