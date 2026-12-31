@@ -353,7 +353,7 @@ fn when_click_polygon_segment_and_right_click(world: &mut BddWorld) {
     if !world.is_sketch3d() {
         return cv_planar::click_leg_and_open_menu(world);
     }
-    polygon_look::click(world, ON_LEG);
+    polygon_look::click_leg(world, ON_LEG);
     right_click_viewport(world, -140, -140);
 }
 
@@ -426,7 +426,7 @@ fn when_right_click_interior_vertex_away_from_curve(world: &mut BddWorld) {
 
 #[when("the user selects that segment and chooses Polygon Visibility from its context menu")]
 fn when_select_segment_and_toggle_polygon_visibility(world: &mut BddWorld) {
-    polygon_look::click(world, ON_LEG);
+    polygon_look::click_leg(world, ON_LEG);
     right_click_viewport(world, -140, -140);
     click_control(world, "Polygon Visibility");
 }

@@ -22,16 +22,40 @@ pub(super) fn append(
         let look = (SketchLineStyle::Dash, &palette.geometry);
         batch.items.extend(ends.map(|path| item(key, path, look)));
     }
-    for polygon in visible_polygons(sketch) {
+    append_polygons(sketch, palette, batch);
+}
+
+fn append_polygons(
+    sketch: &SpatialSketch,
+    palette: &SketchOverlayPalette,
+    batch: &mut SketchRenderBatch,
+) {
+    let splines = sketch.splines().iter();
+    let shown = splines.filter(|it| !it.is_interpolation() && it.polygon_visible);
+    for spline in shown {
         let look = (SketchLineStyle::Dot, &palette.construction);
-        batch.items.push(item(None, polygon, look));
+        let key = Some(sketch.control_polygon_stroke(spline.id.0));
+        let path = sketch.spline_control_positions(spline);
+        batch.items.extend(path.map(|path| item(key, path, look)));
     }
 }
 
-fn visible_polygons(sketch: &SpatialSketch) -> impl Iterator<Item = Vec<[f64; 3]>> {
-    let splines = sketch.splines().iter();
-    let shown = splines.filter(|it| !it.is_interpolation() && it.polygon_visible);
-    shown.filter_map(|spline| sketch.spline_control_positions(spline))
+/// The stroke of a polygon is not the stroke of its spline, thus it has a number of its own.
+const POLYGON_TAG: u64 = 1 << 58;
+
+impl SpatialSketch {
+    /// The entity key of the stroke that shows the control polygon of the spline `spline`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentSketchId;
+    /// use oblikovati_sketch::Sketch3D;
+    /// let sketch = Sketch3D::new(DocumentSketchId(7), None, vec![], vec![]).unwrap();
+    /// assert_ne!(sketch.control_polygon_stroke(10), (7, 10));
+    /// ```
+    pub fn control_polygon_stroke(&self, spline: u64) -> (u64, u64) {
+        (self.id().0, spline | POLYGON_TAG)
+    }
 }
 
 /// The two ends of a handle. Its point is in the middle.
