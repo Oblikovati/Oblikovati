@@ -2,6 +2,7 @@
 //! Read the `features.add` arguments of Contour.
 use super::{super::source_args::SourceArgs, RANGE, STEP};
 use crate::{
+    eval::EvaluatedPart,
     feature::surfacing_feature::{
         SectionPlanes, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
         sectioned_surfaces,
@@ -11,7 +12,9 @@ use crate::{
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
         wire_plane_ref::resolve_origin_or_work_plane,
-        wire_surfacing_refs::{finalize_with_refs, live_sources, surface_reference},
+        wire_surfacing_refs::{
+            finalize_with_refs, live_sources, surface_reference, surface_reference_in,
+        },
         wire_surfacing_trim::plane_reference,
     },
 };
@@ -36,19 +39,33 @@ pub(crate) fn add_contour(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_CONTOUR_SECTIONS;
-    let source = SourceArgs { args, kind };
+    let source = SourceArgs {
+        args,
+        kind: KIND_CONTOUR_SECTIONS,
+    };
     let request: ContourSections =
         serde_json::from_value(args.clone()).map_err(|cause| refuse("arguments", cause))?;
     let surfaces = request.surfaces.unwrap_or_default();
     let refs = SurfacingInputRefs {
         body_refs: surface_references(doc, eval, &surfaces)?,
-        face_refs: plane_source(doc, eval, source)?.into_iter().collect(),
-        ..Default::default()
+        ..plane_input(doc, eval, source)?
     };
-    let planes = section_planes(doc, source)?;
+    let planes = planes_of_request(doc, source)?;
     let made = cut_sources(doc, eval, planes, &refs)?;
     finalize_with_refs(doc, KIND_CONTOUR_SECTIONS, made, refs)
+}
+
+fn plane_input(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<SurfacingInputRefs, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let plane = plane_source(doc, &evaluated, source)?;
+    Ok(SurfacingInputRefs {
+        face_refs: plane.into_iter().collect(),
+        ..Default::default()
+    })
 }
 
 fn cut_sources(
@@ -89,9 +106,9 @@ fn surface_references(
 }
 
 /// A work plane, or else the key of a flat face.
-fn plane_source(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
+pub(in crate::features::surfacing_slices) fn plane_source(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
     source: SourceArgs<'_>,
 ) -> Result<Option<SurfacingGeometryRef>, DomainError> {
     let Some(plane) = source.text("planeRef") else {
@@ -99,13 +116,13 @@ fn plane_source(
     };
     if is_given(source, "origin") || is_given(source, "normal") {
         let cause = "a plane, or an origin with a normal, not both";
-        return Err(refuse("planeRef", cause));
+        return Err(wire_err(source.label("planeRef"), cause));
     }
     let label = source.label("planeRef");
     if let Ok(found) = resolve_origin_or_work_plane(doc, plane, &label) {
         return plane_reference(doc, found).map(Some);
     }
-    surface_reference(doc, eval, &face_with_key(plane), &label).map(Some)
+    surface_reference_in((doc, evaluated), &face_with_key(plane), &label).map(Some)
 }
 
 fn face_with_key(key: &str) -> SurfacingEntityRef {
@@ -115,32 +132,21 @@ fn face_with_key(key: &str) -> SurfacingEntityRef {
     }
 }
 
-fn section_planes(
+pub(in crate::features::surfacing_slices) fn planes_of_request(
     doc: &PartDocument,
     source: SourceArgs<'_>,
 ) -> Result<SectionPlanes, DomainError> {
-    let step = section_step(doc, source)?;
-    let range = section_range(doc, source)?;
-    if range.is_some() && is_given(source, "planeCount") {
-        return Err(refuse("planeCount", "a count or a range, not both"));
-    }
     let [origin, normal] = ["origin", "normal"].map(|key| source.vector(key));
     let planes = SectionPlanes {
         origin: origin?.unwrap_or_default(),
         normal: normal?.unwrap_or(UP),
-        step,
+        step: source.length_or(doc, STEP, DEFAULT_STEP_CM)?,
         count: source.count("planeCount", 1)?,
-        range,
+        range: section_range(doc, source)?,
     };
-    planes.offsets().map_err(|cause| refuse("planes", cause))?;
+    let checked = planes.offsets();
+    checked.map_err(|cause| wire_err(source.label("planes"), cause))?;
     Ok(planes)
-}
-
-fn section_step(doc: &PartDocument, source: SourceArgs<'_>) -> Result<f64, DomainError> {
-    match source.text(STEP) {
-        None => Ok(DEFAULT_STEP_CM),
-        Some(_) => source.length(doc, STEP),
-    }
 }
 
 fn section_range(
@@ -149,10 +155,17 @@ fn section_range(
 ) -> Result<Option<[f64; 2]>, DomainError> {
     match RANGE.map(|end| source.text(end)) {
         [None, None] => Ok(None),
+        [Some(_), Some(_)] if is_given(source, "planeCount") => {
+            let cause = "a count or a range, not both";
+            Err(wire_err(source.label("planeCount"), cause))
+        }
         [Some(_), Some(_)] => {
             let [start, end] = RANGE.map(|end| source.length(doc, end));
             Ok(Some([start?, end?]))
         }
-        _ => Err(refuse("rangeStart", "both ends of the range, got one")),
+        _ => Err(wire_err(
+            source.label("rangeStart"),
+            "both ends of the range, got one",
+        )),
     }
 }

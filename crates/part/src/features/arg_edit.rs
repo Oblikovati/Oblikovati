@@ -8,7 +8,7 @@ use super::{
     add_registry::add_feature_definition,
     linked_args::{SizeLinks, adopt_parameters},
     own_sizes::OwnSizes,
-    panel_edit::{linked_values, part_before},
+    panel_edit::{definition, linked_values, part_before},
     panel_input::PanelInput,
     spec_for,
     wire_helpers::wire_err,
@@ -55,7 +55,7 @@ pub(crate) fn edit_with_args(
     let (sizes, mut before) = (OwnSizes::of(doc, id), part_before(doc, id)?);
     sizes.take_arguments(&mut before, &linked, &mut args)?;
     let made = add_feature_definition(&mut before, eval, &kind, &args, SizeLinks::Make)?;
-    let definition = made.1;
+    let definition = made.1.with_curve_key_type_of(definition(doc, id)?);
     adopt_parameters(doc, &before, &definition)?;
     sizes.follow(doc, &before)?;
     Ok(definition)

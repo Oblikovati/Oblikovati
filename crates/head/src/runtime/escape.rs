@@ -25,7 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.clear_navigation_mode();
-        self.frame.pick_target = super::templates::PickTarget::default();
+        self.frame.pick_tools.stop();
         self.escape_command_line_with_cues();
     }
 
@@ -105,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_label_drag()
             || self.end_measure()
             || self.end_locator_tool()
+            || self.end_dynamic_section()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()

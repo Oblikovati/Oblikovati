@@ -4,7 +4,10 @@
 
 mod face_tint;
 
-use super::DesktopRuntime;
+use super::{
+    DesktopRuntime,
+    pick_tools::{LIGHT, is_cv},
+};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_workspace::DocumentFiles;
@@ -38,11 +41,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(known) = self.frame.outlines.lines.get(item) {
             return known.clone();
         }
-        let lines = self.workspace.item_outline(item);
-        let lines = lines.map(Arc::from).map_err(|cause| cause.to_string());
+        let lines = self.read_outline(item).map(Arc::from);
         let known = &mut self.frame.outlines.lines;
         known.insert(item.to_owned(), lines.clone());
         lines
+    }
+
+    /// A control vertex is a point, and a light has no place in the view.
+    fn read_outline(&mut self, item: &str) -> Result<Vec<[[f64; 3]; 2]>, String> {
+        if is_cv(item) {
+            return Ok(vec![[self.vertex_place(item)?; 2]]);
+        }
+        if item.starts_with(LIGHT) {
+            return Ok(Vec::new());
+        }
+        let lines = self.workspace.item_outline(item);
+        lines.map_err(|cause| cause.to_string())
     }
 
     /// Read the outlines of the selected items before the window asks for their corner.

@@ -94,6 +94,8 @@ pub(crate) struct PartExtras {
     pub(crate) next_collection_id: u64,
     /// The measurements that stay with the model.
     pub(crate) locators: Vec<crate::locators::Locator>,
+    /// The settings of the sections that the view shows.
+    pub(crate) dynamic_section: Option<oblikovati_api::wire::DynamicSectionConfig>,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,

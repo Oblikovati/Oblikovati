@@ -479,7 +479,7 @@ mod replace_face_evaluation;
 mod ruled_surface_evaluation;
 mod sculpt_evaluation;
 mod shell_evaluation;
-mod simplify_evaluation;
+pub(crate) mod simplify_evaluation;
 mod sketch_driven_pattern_evaluation;
 mod slot_evaluation;
 mod split_evaluation;

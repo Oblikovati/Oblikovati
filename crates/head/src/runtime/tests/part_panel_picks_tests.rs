@@ -58,7 +58,7 @@ pub(in crate::runtime) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
     frame(rt);
 }
 
-pub(super) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
+pub(in crate::runtime) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
     let pixels = f64::from(EXTENT[1]) / rt.current_camera().scale;
     let at = [960.0 + (x - 1.0) * pixels, 400.0 - (y - 0.5) * pixels];
     at.map(|value| value.round() as i32)
