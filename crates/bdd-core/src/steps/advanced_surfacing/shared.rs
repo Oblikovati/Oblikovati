@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Deduplicated cross-suite Advanced Surfacing black-box helpers (#4304).
 
+use super::surface_ribbon::click_surface_tool;
 use crate::world::BddWorld;
 use oblikovati_api::wire::{
     ActivateDocumentArgs, CommandInfo, CommandLineResult, CreateDocumentArgs, ExecuteCommandArgs,
@@ -102,9 +103,11 @@ pub fn start_named_tool(world: &mut BddWorld, tool: &str) {
         return;
     }
     let hits = search_live_commands(world, trimmed);
-    let cmd_id = select_command_id(trimmed, &hits)
-        .unwrap_or_else(|err| panic!("start surfacing tool {trimmed:?}: {err}"));
-    exec_cmd(world, cmd_id);
+    match select_command_id(trimmed, &hits) {
+        Ok(cmd_id) => exec_cmd(world, cmd_id),
+        // The label of a ribbon button can be different from the name in the command catalog.
+        Err(_) => click_surface_tool(world, trimmed),
+    }
 }
 
 pub fn explicit_surfacing_command_id(tool: &str) -> Option<&'static str> {
