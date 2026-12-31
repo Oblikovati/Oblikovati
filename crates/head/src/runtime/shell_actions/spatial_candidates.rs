@@ -12,7 +12,7 @@ pub(super) type Row = (SpatialItem, String);
 
 const AUX_CURVE_KEYS: [&str; 3] = [
     crate::runtime::selected_strokes::HELIX_AXIS_KEY,
-    "occurrence:spline_polygon:",
+    crate::runtime::selected_strokes::SPLINE_POLYGON_KEY,
     crate::runtime::selected_strokes::SPLINE_HANDLE_KEY,
 ];
 

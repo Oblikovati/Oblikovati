@@ -9,6 +9,7 @@ mod bodies;
 mod cv_net;
 mod groups;
 mod layers;
+mod locators;
 mod loops;
 mod nets;
 mod pixel_window;
@@ -30,6 +31,8 @@ enum Takes {
     FaceLoop,
     /// All edges of a subdivision body that follow the clicked one.
     EdgeLoop,
+    /// A measurement or a check in the view.
+    Locators,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -72,7 +75,7 @@ const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTo
     }
 }
 
-const TOOLS: [PickTool; 11] = [
+const TOOLS: [PickTool; 12] = [
     tool(
         "Select.PickObject",
         "Pick Object",
@@ -120,6 +123,8 @@ const TOOLS: [PickTool; 11] = [
         "Pick Subdiv Edge Loop",
         Takes::EdgeLoop,
     ),
+    // Its panel comes before the picks.
+    tool("Select.PickLocator", "Pick Locator", Takes::Locators),
 ];
 
 const PROMPT: &str = "Use mouse to pick / unpick: [Left Toggle] [Middle Add] [Right Unpick]";

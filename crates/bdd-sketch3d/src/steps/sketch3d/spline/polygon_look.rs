@@ -25,6 +25,8 @@ const CURVE_PARTS: [f64; 9] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
 const LEG_SAMPLES: usize = 60;
 /// Half of the size of the cross on a selected vertex, in pixels.
 const CROSS: i16 = 7;
+/// The check of a place on the curve looks at the pixels around it, and a leg is some pixels wide.
+const CLEAR_OF_LEG: f64 = 8.0;
 /// The view then has all of the spline, also when a click aims at one of its ends, and the menu of
 /// the click leaves a part of the curve free.
 const EYE_CM: f64 = 8.0;
@@ -59,8 +61,25 @@ fn aim(world: &mut BddWorld, [x, y, z]: Space) {
 /// `polygon_look::curve_is_selected(world, false)`
 pub(in crate::steps::sketch3d) fn curve_is_selected(world: &mut BddWorld, chosen: bool) {
     leave_items(world);
-    let places = curve_places(world);
+    let mut places = curve_places(world);
+    if !chosen {
+        // The polygon can be selected, and it touches the curve near the ends.
+        let polygon = polygon_pixels(world);
+        places.retain(|at| distance_to_curve(&polygon, pixel_of(world, *at)) > CLEAR_OF_LEG);
+    }
     body::curve_has_selection_color(world, &places, chosen);
+}
+
+/// Click the polygon at `place`. The dots there then have the color of the selection.
+///
+/// # Example
+/// `polygon_look::click_leg(world, [0.75, 1.0, 0.0])`
+pub(super) fn click_leg(world: &mut BddWorld, place: Space) {
+    click(world, place);
+    leave_items(world);
+    let [x, y] = pixel_of(world, place);
+    let dots = [x - CROSS, y - CROSS, 2 * CROSS + 1, 2 * CROSS + 1];
+    area_has_selection_color(world, dots, true);
 }
 
 /// The curve has the color of the item below the pointer.
@@ -200,6 +219,21 @@ fn curve_at([a, b, c, d]: [Space; 4], part: f64) -> Space {
 fn curve_places(world: &BddWorld) -> Vec<Space> {
     let vertices = vertices(world);
     CURVE_PARTS.map(|part| curve_at(vertices, part)).to_vec()
+}
+
+/// All of the polygon, also the parts near its vertices.
+fn polygon_pixels(world: &BddWorld) -> Vec<Pixel> {
+    let parts = 0..=LEG_SAMPLES;
+    let parts: Vec<f64> = parts.map(|at| at as f64 / LEG_SAMPLES as f64).collect();
+    let vertices = vertices(world);
+    let legs = vertices.windows(2);
+    let along = |leg: &[Space]| {
+        parts.clone().into_iter().map({
+            let [from, to] = [leg[0], leg[1]];
+            move |part| between(from, to, part)
+        })
+    };
+    legs.flat_map(along).map(|at| pixel_of(world, at)).collect()
 }
 
 fn curve_pixels(world: &BddWorld) -> Vec<Pixel> {

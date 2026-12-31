@@ -246,6 +246,7 @@ fn right_click_diameter_annotation(world: &mut BddWorld) {
 #[then("the annotation is highlighted in the selection color")]
 fn diameter_annotation_highlighted(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::diameter_has_selection_color(world, true);
 }
 
 #[then("the context menu offers Dimension Properties")]
@@ -321,6 +322,7 @@ fn helix_loses_selection_remains_in_place(world: &mut BddWorld) {
 fn axis_and_diameter_remain_visible(world: &mut BddWorld) {
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
     look::axis_is_shown(world);
+    look::diameter_is_shown(world);
 }
 
 #[given(

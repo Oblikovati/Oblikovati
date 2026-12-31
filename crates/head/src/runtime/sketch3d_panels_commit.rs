@@ -5,10 +5,10 @@
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::{spec_choice, spec_toggle},
+    sketch3d_helix_request::build_helix_entity_args,
     sketch3d_panels_helpers::{
         Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
-        build_helix_entity_args, build_surface_curve_requests, is_non_point_entity_ref,
-        picked_entity_ids,
+        build_surface_curve_requests, is_non_point_entity_ref, picked_entity_ids,
     },
 };
 use oblikovati_api::wire::{

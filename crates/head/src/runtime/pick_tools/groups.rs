@@ -12,7 +12,7 @@ use oblikovati_api::wire::BodyInfo;
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
 
-const PICK_RADIUS_PIXELS: f64 = 8.0;
+pub(super) const PICK_RADIUS_PIXELS: f64 = 8.0;
 /// tol:contact - two ends of edges at one place (cm) are one vertex of the body.
 const SAME_VERTEX_CM: f64 = 1e-6;
 const FACE: &str = "face:";

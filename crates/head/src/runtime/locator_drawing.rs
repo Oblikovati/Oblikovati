@@ -12,6 +12,8 @@ use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget, GuiBrowserLocator, 
 use oblikovati_workspace::DocumentFiles;
 
 const VALUE: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
+/// The color of a selected item in the view.
+const PICKED: [f32; 4] = [0.18, 0.83, 0.75, 1.0];
 const PROBLEM: [f32; 4] = [0.95, 0.25, 0.2, 1.0];
 /// Half of the size of the mark of a measured place, in pixels.
 const MARK: i32 = 4;
@@ -122,7 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// A label of a locator is a text on the model, thus it does not take the click of a tool.
-    pub(super) fn locator_view_is_covered(&self, position: [i32; 2]) -> bool {
+    pub(in crate::runtime) fn locator_view_is_covered(&self, position: [i32; 2]) -> bool {
         let is_label = |widget: &GuiAccessibleWidget| {
             let mut labels = self.visible_locators().flat_map(|it| &it.labels);
             widget.role == GuiAccessibleRole::StaticText
@@ -150,19 +152,43 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn draw_locator(&self, locator: &DrawnLocator, commands: &mut GuiCommandState) {
+        let color = self.locator_color(locator);
         let lines = &mut commands.gizmo_lines;
         for path in &locator.lines {
             let pixels: Option<Vec<_>> = path.iter().map(|at| self.badge_pixel(*at)).collect();
-            lines.extend(pixels.map(|pixels| (pixels, VALUE, String::new())));
+            lines.extend(pixels.map(|pixels| (pixels, color, String::new())));
         }
         for at in locator.marks.iter().filter_map(|at| self.badge_pixel(*at)) {
             for [dx, dy] in [[MARK, MARK], [MARK, -MARK]] {
                 let ends = [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]];
-                lines.push((ends.to_vec(), VALUE, String::new()));
+                lines.push((ends.to_vec(), color, String::new()));
             }
         }
         self.draw_locator_labels(locator, &mut commands.backed_labels);
         self.draw_check(locator, commands);
+    }
+
+    fn locator_color(&self, locator: &DrawnLocator) -> [f32; 4] {
+        if self.picked_locators().contains(&locator.row.id) {
+            PICKED
+        } else {
+            VALUE
+        }
+    }
+
+    /// The parts of a locator that a click can take, without its texts.
+    pub(super) fn locator_pixel_lines(&self, locator: &DrawnLocator) -> Vec<[[i32; 2]; 2]> {
+        let paths = locator.lines.iter();
+        let mut lines: Vec<_> = paths
+            .flat_map(|path| path.array_windows())
+            .filter_map(|[from, to]| Some([self.badge_pixel(*from)?, self.badge_pixel(*to)?]))
+            .collect();
+        let stations = locator.check.0.iter().map(|(at, _)| at);
+        let marks = locator.marks.iter().chain(stations);
+        lines.extend(marks.filter_map(|at| Some([self.badge_pixel(*at)?; 2])));
+        let labels = locator.labels.iter();
+        lines.extend(labels.filter_map(|label| self.label_pixels(locator, label)));
+        lines
     }
 
     /// The marks of a check are the ones of the continuity badges.
@@ -199,6 +225,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn draw_locator_labels(&self, locator: &DrawnLocator, lines: &mut Vec<Line>) {
+        let color = self.locator_color(locator);
         for label in &locator.labels {
             let Some([at, measured]) = self.label_pixels(locator, label) else {
                 continue;
@@ -209,7 +236,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             } else {
                 vec![at, measured]
             };
-            lines.push((path, VALUE, label.1.clone()));
+            lines.push((path, color, label.1.clone()));
         }
     }
 
