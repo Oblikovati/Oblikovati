@@ -430,7 +430,7 @@ impl WorkspaceState {
         let assets = Some((&prefs.project_assets, &prefs.builtin_assets));
         let faces = helpers::collect_part_face_meshes_with_assets(part, &evaluated, assets)?;
         let file_name = display_file_name(self.require_document(id)?);
-        let shown = with_shown_sketch(part, self.hidden_open_sketch(id))?;
+        let shown = with_shown_sketch(part, self.sketch_view(id))?;
         let strokes = evaluated.sketch_overlay_sampler(&shown, &file_name);
         let sketches = pictures.with_sketch_images((&evaluated, &shown), strokes);
         let browser = collect_part_browser_items(part, &evaluated);
@@ -454,9 +454,9 @@ impl WorkspaceState {
             return Ok(None);
         }
         let name = self.require_document(id)?.display_name().to_owned();
-        let opened = self.hidden_open_sketch(id);
+        let view = self.sketch_view(id);
         self.read_sketch_owner(id, |evaluated, part| {
-            let shown = with_shown_sketch(part, opened)?;
+            let shown = with_shown_sketch(part, view)?;
             Ok(Some(evaluated.sketch_overlay_sampler(&shown, &name)))
         })
     }

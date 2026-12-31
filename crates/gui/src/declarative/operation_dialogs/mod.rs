@@ -11,6 +11,7 @@ pub mod constraint_dialog;
 pub(super) mod constraint_visibility;
 pub mod copy_window;
 pub(super) mod curvature_settings;
+pub mod curve_format;
 pub mod dimension_properties;
 pub mod drawing_prompt;
 mod export_options;
@@ -61,6 +62,7 @@ pub(crate) struct OperationDialogs {
     constraint: constraint_dialog::ConstraintDialogUi,
     visibility: constraint_visibility::ConstraintVisibilityUi,
     curvature: curvature_settings::CurvatureSettingsUi,
+    curve_format: curve_format::CurveFormatUi,
     tension: spline_tension::SplineTensionUi,
     close_loop: close_loop_notice::CloseLoopNoticeUi,
     doctor: sketch_doctor::SketchDoctorUi,
@@ -95,6 +97,7 @@ impl OperationDialogs {
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.sketch_move.register_dockable(registry)?;
         self.inference_scope.register_dockable(registry)?;
+        self.curve_format.register_dockable(registry)?;
         self.component_creation.register_dockable(registry)?;
         self.component_properties.register_dockable(registry)?;
         self.dimension_properties.register_dockable(registry)?;
@@ -114,6 +117,7 @@ impl OperationDialogs {
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.sketch_move.sync_before_docking(state);
         self.inference_scope.sync_before_docking(state);
+        self.curve_format.sync_before_docking(state);
         self.component_creation.sync_before_docking(state);
         self.component_properties.sync_before_docking(state);
         self.dimension_properties.sync_before_docking(state);
@@ -205,6 +209,7 @@ impl OperationDialogs {
         actions: &mut Vec<GuiShellAction>,
     ) {
         self.curvature.draw(ui, state, actions);
+        self.curve_format.draw(ui, state, actions);
         self.tension.draw(ui, state, actions);
         self.close_loop.draw(ui, state, actions);
         self.doctor.draw(ui, state, actions);

@@ -49,3 +49,24 @@ fn only_the_fixed_curve_has_a_fix_to_remove() {
     workspace.select_sketch_entity(circle, false);
     assert_eq!(workspace.selected_fix_relations().len(), 1);
 }
+
+#[test]
+fn a_format_goes_to_the_selected_curve_and_to_the_next_one() {
+    let (mut bench, [_, regular, circle]) = curves();
+    let workspace = &mut bench.workspace;
+    workspace.select_sketch_entity(circle, false);
+    let changed = workspace.format_curves(|format| format.line_weight = 0.61);
+    changed.expect("a weight");
+    let weights = |workspace: &Workspace<MemoryDocumentFiles>| {
+        let formats = workspace.selected_curve_formats().into_iter();
+        formats.map(|format| format.line_weight).collect::<Vec<_>>()
+    };
+    assert_eq!(weights(workspace), [0.61]);
+    let document = workspace.active_document_id().expect("the part");
+    workspace.undo(document).expect("one step");
+    workspace.select_sketch_entity(circle, false);
+    assert_eq!(weights(workspace), [0.0]);
+    workspace.select_sketch_entity(regular, false);
+    assert_eq!(weights(workspace), [0.0]);
+    assert_eq!(workspace.next_curve_format().line_weight, 0.61);
+}

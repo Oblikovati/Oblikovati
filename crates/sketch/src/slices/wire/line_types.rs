@@ -134,9 +134,23 @@ fn pattern_in(content: &str, name: &str) -> Result<Option<Vec<f64>>, Error> {
 }
 
 fn is_linetype_header(line: &str, name: &str) -> bool {
-    line.strip_prefix('*')
-        .and_then(|rest| rest.split(',').next())
-        .is_some_and(|found| found.trim().eq_ignore_ascii_case(name))
+    header_of(line).is_some_and(|(found, _)| found.eq_ignore_ascii_case(name))
+}
+
+/// The name and the description of a header line `*NAME,description`.
+fn header_of(line: &str) -> Option<(&str, &str)> {
+    let header = line.trim().strip_prefix('*')?;
+    let (name, description) = header.split_once(',').unwrap_or((header, ""));
+    Some((name.trim(), description.trim()))
+}
+
+/// The name and the description of each definition, in the sequence of the file.
+pub(super) fn headers(content: &str) -> Vec<(String, String)> {
+    let found = content.lines().filter_map(header_of);
+    let named = found.filter(|(name, _)| !name.is_empty());
+    named
+        .map(|(name, text)| (name.to_owned(), text.to_owned()))
+        .collect()
 }
 
 fn not_a_pattern(name: &str, line: &str) -> Error {

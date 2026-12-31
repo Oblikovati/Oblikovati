@@ -118,18 +118,6 @@ pub(super) fn select_first_sketch_entity(world: &mut BddWorld) {
     let _ = idx;
 }
 
-pub(super) fn open_geometry_properties(world: &mut BddWorld) {
-    if world.find_widget("Line Color").is_ok() {
-        return;
-    }
-    world
-        .right_click_widget("Sketch1")
-        .expect("right-click Sketch1 in Model Browser");
-    crate::steps::expect::text_shown(world, &["Properties"]);
-    click_ui(world, "Properties");
-    crate::steps::expect::text_shown(world, &["Line Color", "Line Type", "Line Weight"]);
-}
-
 /// Add a `parallel` constraint between the first and third non-construction lines of the active
 /// sketch (the opposite horizontal sides of a seeded rectangle) if none exists yet.
 pub(super) fn ensure_rectangle_parallel_constraint(world: &mut BddWorld) {

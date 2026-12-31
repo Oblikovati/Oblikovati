@@ -175,7 +175,7 @@ fn open_weights(world: &mut BddWorld) {
 
 #[then("the list shows Default and numeric millimeter weights with line samples")]
 fn weights(world: &mut BddWorld) {
-    for name in ["Default", "0.25 mm", "0.5 mm"] {
+    for name in ["Default", "0.25 mm", "0.51 mm"] {
         let _ = live_controls::await_menu_row(world, name);
     }
 }

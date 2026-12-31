@@ -40,7 +40,7 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// The open sketch and its selected curves; `None` without a curve.
-    fn curves_of_selection(&self) -> Option<(&Sketch2D, Vec<SketchEntityId>)> {
+    pub(crate) fn curves_of_selection(&self) -> Option<(&Sketch2D, Vec<SketchEntityId>)> {
         let sketch = self.edited_geometry()?;
         let selected = self.selected_sketch_entities().into_iter();
         let mut curves: Vec<_> = selected.map(SketchEntityId).collect();
