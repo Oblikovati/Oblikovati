@@ -225,6 +225,8 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                     mode: SurfaceFilletMode::Circular,
                     radius: 1.0,
                     radius_law: None,
+                    size: Default::default(),
+                    curvature_side: Default::default(),
                     form_factor: 1.0,
                     continuity: ContinuityOrder::G1Tangent,
                     trim_type: FilletTrimType::Automatic,

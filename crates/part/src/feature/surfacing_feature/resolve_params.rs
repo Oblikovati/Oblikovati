@@ -5,6 +5,7 @@
 use super::SurfacingOperation;
 use crate::parameter::ParameterCollection;
 use crate::quantity::{Dimension, Quantity};
+use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
 use std::collections::BTreeMap;
 
@@ -126,9 +127,44 @@ fn apply_flange_or_fillet_parameter(
         (SurfacingOperation::Flange { spec }, "angle" | "draftAngleDeg" | "draftAngle") => {
             spec.draft_angle_deg = quantity_to_deg(qty);
         }
-        (SurfacingOperation::SurfaceFillet { spec }, "radius") => spec.radius = cm,
         (SurfacingOperation::SurfaceFillet { spec }, "formFactor") => spec.form_factor = qty.value,
+        (SurfacingOperation::SurfaceFillet { spec }, _) => return apply_fillet_size(spec, key, cm),
         _ => return false,
+    }
+    true
+}
+
+/// Only the size that the fillet uses follows its parameter.
+fn apply_fillet_size(spec: &mut SurfaceFilletSpec, key: &str, cm: f64) -> bool {
+    let is_section_chord = spec.mode == SurfaceFilletMode::Chordal;
+    let is_used = match key {
+        "radius" => spec.size == FilletSize::Radius && spec.radius_law.is_none(),
+        "contactWidth" => spec.size == FilletSize::ContactWidth,
+        "chordalWidth" => {
+            let is_chord = [FilletSize::ChordalDistance, FilletSize::TangentLength];
+            is_section_chord || is_chord.contains(&spec.size)
+        }
+        _ => return apply_station_radius(spec, key, cm),
+    };
+    if is_used {
+        spec.radius = cm;
+    }
+    is_used
+}
+
+/// `key` is the place of a station in the arguments: `radiusStations/1/radius`.
+fn apply_station_radius(spec: &mut SurfaceFilletSpec, key: &str, cm: f64) -> bool {
+    let index = key
+        .strip_prefix("radiusStations/")
+        .and_then(|rest| rest.strip_suffix("/radius"))
+        .and_then(|index| index.parse().ok());
+    let law = spec.radius_law.as_mut();
+    let Some(radius) = index.and_then(|index| law?.station_radius_mut(index)) else {
+        return false;
+    };
+    *radius = cm;
+    if index == Some(0) {
+        spec.radius = cm;
     }
     true
 }

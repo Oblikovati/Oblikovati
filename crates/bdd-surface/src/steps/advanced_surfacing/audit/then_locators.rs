@@ -111,7 +111,6 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the bulge is built on side A only|\
     the cage of the first body is hidden and the cage of the second body is visible|\
     the canvas plane has Opacity 0\\.5|\
-    the chordal length value is kept and the fillet is rebuilt from the tangent length|\
     the circle has a keypoint at its centre and at its start point|\
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
     the collar still follows the same section of the border|\
@@ -184,12 +183,7 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     the feature reports the same direction vector, source curve and mesh|\
     the feature shows Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
     the feature still refers to the same surface and the same contact point on it|\
-    the fillet definition lists each station with its position along the fillet and its radius|\
     the fillet definition records Section Type Bias with side selection side 2 only|\
-    the fillet definition records Section Type G2 Curvature with side selection both sides|\
-    the fillet definition records Section Type G2 Curvature with side selection side 1 only|\
-    the fillet definition records Section Type G2 Curvature with side selection side 2 only|\
-    the fillet definition records Section Type G3 Curvature with side selection side 1 only|\
     the fillet definition records the three choices independently\
     )$")]
 fn then_audit_group_27(world: &mut BddWorld, step: &Step) {

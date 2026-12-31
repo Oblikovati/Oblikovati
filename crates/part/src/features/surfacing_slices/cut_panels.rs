@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the surface trim, extend, and stitch tools as API arguments (#4308).
 use super::panel_parts::{
-    choice, operation, quantity, shown_choice, shown_reference, shown_surfaces, surfaces, toggle,
+    choice, number, operation, quantity, shown_choice, shown_reference, shown_surfaces, surfaces,
+    toggle,
 };
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
@@ -56,7 +57,7 @@ pub(super) const TRIM_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     ],
 }];
 
-pub(super) const EXTEND_EXTENT_OPTS: &[&str] = &["Distance", "To"];
+pub(super) const EXTEND_EXTENT_OPTS: &[&str] = &["Distance", "Percentage", "To"];
 
 pub(super) const EXTEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "surface_extend",
@@ -66,6 +67,7 @@ pub(super) const EXTEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         pick("edges", "Boundary Edge", SelectorKind::Edge),
         choice("extent", "Extent", EXTEND_EXTENT_OPTS, "Distance"),
         quantity("distance", "Distance", Dimension::Length, "1.5 cm"),
+        quantity("percent", "Percentage", Dimension::Unitless, "25"),
         FieldBlueprint::Selector {
             id: "target",
             label: "Termination",
@@ -136,18 +138,29 @@ pub(super) fn extend_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
     let [edge] = edges.as_slice() else {
         return Err(input.refuse("edges", "one edge"));
     };
-    if input.choice("extent")? == "To" {
-        let _ = input.single_pick("target")?;
-        return Err(input.refuse("target", "Distance extent"));
-    }
-    input.not_applicable(&["target"]);
+    let (length, unused) = extend_length_field(input)?;
+    input.not_applicable(&["target", unused]);
     let args = json!({
         "edgeRef": edge,
-        "distance": input.expression("distance")?,
+        length: input.expression(length)?,
         "extendMode": input.choice_as("extendMode", EXTEND_MODES)?,
         "merge": input.toggle("merge")?,
     });
     Ok(PanelRequest::feature(KIND_EXTEND, args))
+}
+
+/// The field that gives the length of the extension, and the one without an effect.
+fn extend_length_field(
+    input: &mut PanelInput<'_>,
+) -> Result<(&'static str, &'static str), DomainError> {
+    match input.choice("extent")?.as_ref() {
+        "Distance" => Ok(("distance", "percent")),
+        "Percentage" => Ok(("percent", "distance")),
+        _ => {
+            let _ = input.single_pick("target")?;
+            Err(input.refuse("target", "Distance or Percentage extent"))
+        }
+    }
 }
 
 pub(super) fn stitch_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -204,6 +217,7 @@ fn extend_mode_name(mode: ExtendMode) -> &'static str {
 pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let Some(SurfacingOperation::ExtendSurface {
         distance,
+        percent,
         mode,
         merge,
         ..
@@ -211,19 +225,33 @@ pub(super) fn hydrate_extend(def: &PartFeatureDefinition, _: &PartDocument) -> I
     else {
         return InitialPanelValues::new();
     };
-    extend_panel_values(def, distance.unwrap_or(0.0), *mode, *merge)
+    let mut shown = extend_panel_values(def, *mode, *merge);
+    shown.extend(extend_length_values(*distance, *percent));
+    shown
+}
+
+fn extend_length_values(distance: Option<f64>, percent: Option<f64>) -> [(String, PanelValue); 2] {
+    let (extent, field, value) = match (distance, percent) {
+        (_, Some(percent)) => ("Percentage", "percent", number(percent)),
+        (length, None) => (
+            "Distance",
+            "distance",
+            expr_val(length.unwrap_or(0.0), "cm"),
+        ),
+    };
+    [
+        ("extent".into(), PanelValue::Choice(extent.into())),
+        (field.into(), value),
+    ]
 }
 
 fn extend_panel_values(
     def: &PartFeatureDefinition,
-    distance: f64,
     mode: ExtendMode,
     merge: bool,
 ) -> InitialPanelValues {
     panel_map([
         ("edges", shown_tool(def)),
-        ("extent", PanelValue::Choice("Distance".into())),
-        ("distance", expr_val(distance, "cm")),
         ("target", sel_val(Vec::new())),
         (
             "extendMode",

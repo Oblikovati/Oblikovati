@@ -29,22 +29,11 @@ fn operation(part: &Fixture) -> &SurfacingOperation {
     }
 }
 
-/// A vertical surface on the x = 0 side of the surface of `add_surface(0.0, 0.0)`.
-fn add_wall(part: &mut Fixture) -> String {
-    let row = |y: f64| json!([[0.0, y, 0.0], [0.0, y, 2.0], [0.0, y, 4.0], [0.0, y, 6.0]]);
-    let rows = [row(0.0), row(2.0), row(4.0), row(6.0)];
-    part.add("networkSurface", json!({ "uCurves": rows }));
-    format!(
-        "body:{}",
-        part.doc.features().features().last().unwrap().id().0
-    )
-}
-
 #[test]
 fn a_surface_fillet_uses_all_its_fields() {
     let mut part = fixture();
     let floor = part.add_surface(0.0, 0.0);
-    let wall = add_wall(&mut part);
+    let wall = part.add_wall();
     let values = [
         ("surfaces", selected([&floor, &wall])),
         ("radius", typed("8 mm")),
