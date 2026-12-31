@@ -70,6 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     || s.command_id == VISIBLE
             })
             || self.mirror_panel_is_open()
+            || self.badge_panel_is_open()
             || self.object_look_panel_is_open()
     }
 
@@ -79,6 +80,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.commit_visible_panel(keep_open).is_some()
             || self.commit_mirror_panel(keep_open)
+            || self.commit_badge_panel(keep_open)
             || self.commit_object_look_panel(keep_open)
             || self.commit_analysis_panel(keep_open)
         {

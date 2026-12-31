@@ -19,6 +19,7 @@ const INSPECT_ANALYSIS_ENTRIES: &[(&str, &str)] = &[
     ("Mean Curvature", "Inspect.MeanCurvature"),
     ("Draft Angle", "Inspect.DraftAngle"),
     ("Curvature Comb", "Inspect.CurvatureComb"),
+    ("Edge Continuity Badges", "Inspect.EdgeContinuityBadges"),
 ];
 
 pub(super) fn draw_visibility_panel(

@@ -89,7 +89,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Extrusion",
                     suppressed: false,
                     extended: Some("10 mm".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(2),
@@ -97,7 +97,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Fillet",
                     suppressed: true,
                     extended: Some("2 mm".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(3),
@@ -105,7 +105,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Hole",
                     suppressed: false,
                     extended: None,
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(4),
@@ -113,7 +113,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Revolve",
                     suppressed: false,
                     extended: Some("360 deg".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
             ],
             ..Default::default()

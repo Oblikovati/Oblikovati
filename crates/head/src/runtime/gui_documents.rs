@@ -118,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_measure(commands);
         self.apply_gizmo_lines(commands);
         self.apply_distance_handles(commands);
+        self.apply_continuity_badges(commands);
         self.apply_select_other(commands);
         self.apply_dimension_properties(commands);
     }

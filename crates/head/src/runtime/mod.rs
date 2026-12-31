@@ -29,6 +29,7 @@ mod component_pattern;
 mod component_placement;
 mod component_properties;
 mod constraint_settings;
+mod continuity_badges;
 mod curve_overlay;
 mod cut_edges;
 mod deferred_drawings;

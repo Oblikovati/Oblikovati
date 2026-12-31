@@ -25,7 +25,7 @@ fn full_part_browser() -> crate::GuiModelBrowser {
         suppressed: false,
         extended: Some("10 mm".into()),
         kind: "Extrusion",
-        perf_summary: None,
+        problem: None,
     };
     crate::GuiModelBrowser {
         name: "Bracket.opd".into(),
