@@ -161,6 +161,8 @@ fn the_source_breadcrumb_goes_to_the_sketch_and_back() {
     let request = json!({"kind": "extrude", "args": args});
     let boss = call_wire(&mut rt, METHOD_FEATURES_ADD, request)["id"].as_u64();
     let boss = DatumFeatureId(boss.unwrap());
+    // The feature rows come with the accepted scene, as in a frame of the window.
+    rt.show_accepted_scene().unwrap();
     let _ = browser(&mut rt);
     rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(boss));
     let steps = rt.shell.property_panel().source().expect("steps").clone();
