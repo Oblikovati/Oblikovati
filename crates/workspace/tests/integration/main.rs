@@ -61,6 +61,7 @@ mod drawing_views_host;
 mod drawing_wire_parity;
 mod drawing_wire_parity_ext;
 mod driven_rectangle_4436;
+mod edit_cost_4430;
 mod exact_silhouette_host;
 mod express_view_on_save_4433;
 mod host_caller;

@@ -82,6 +82,7 @@ mod workspace_corner_pick;
 mod workspace_curvature_combs;
 mod workspace_datum_preview;
 mod workspace_desktop;
+mod workspace_document_lookup;
 mod workspace_drawing_commit;
 mod workspace_drawing_tables;
 mod workspace_edits;
