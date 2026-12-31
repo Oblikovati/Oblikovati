@@ -157,7 +157,7 @@ fn the_clipping_planes_follow_the_numbers_and_the_drag() {
     assert_eq!(rt.current_camera.near, optics::LEAST_NEAR);
     assert!(rt.status_message().contains("near 0.001 mm, far 300 mm"));
     rt.escape_active_interaction();
-    assert!(!rt.frame.view_tools.is_running());
+    assert_eq!(rt.frame.view_tools.tool, None);
     assert_eq!(rt.current_camera.far, 30.0, "the planes stay");
 }
 

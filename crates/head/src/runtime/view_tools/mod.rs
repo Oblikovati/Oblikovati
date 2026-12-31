@@ -152,10 +152,6 @@ impl ViewTools {
     pub(super) fn typed(&self, line: &str) -> Option<TypedNumbers> {
         self.tool.and_then(|_| TypedNumbers::read(line))
     }
-
-    pub(super) fn is_running(&self) -> bool {
-        self.tool.is_some()
-    }
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
