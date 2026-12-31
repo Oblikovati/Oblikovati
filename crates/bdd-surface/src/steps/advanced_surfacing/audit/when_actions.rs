@@ -10,6 +10,7 @@ use super::super::{
     ops::fillet::add_live_surface_fillet,
     ops::trim_stages::when_untrim_with_stages_last,
     shared::ensure_part_doc,
+    surfaces_ext::align_both::modify_both,
 };
 use super::actions::{
     create_surface_blend_curve_deg5, delete_round_feature, edit_align_p2_to_g0,
@@ -365,8 +366,11 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_11(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if step.value == "I set its degree to 7" {
-        rebuild_blend_deg5_to_deg7_3spans(world);
+    match step.value.as_str() {
+        "I set its degree to 7" => rebuild_blend_deg5_to_deg7_3spans(world),
+        "I set Modify to Both with Intersection Fixed" => modify_both(world, "Fixed"),
+        "I set Modify to Both with Intersection Free" => modify_both(world, "Free"),
+        _ => {}
     }
 }
 

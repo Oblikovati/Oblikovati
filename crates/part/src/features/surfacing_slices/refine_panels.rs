@@ -13,15 +13,20 @@ use crate::{
     },
     surfacing::{
         ContinuityOrder,
-        align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
+        align_rebuild::{AlignIntersection, AlignModifyMode, AlignSurfaceOptions},
     },
 };
 use oblikovati_api::wire::featureargs::{
     KIND_ALIGN_SURFACE, KIND_FAIR_SURFACE, KIND_REBUILD_SURFACE,
 };
-use serde_json::json;
+use serde_json::{Value, json};
 
 const MODIFY_MODES: &[(&str, &str)] = &[("Edge", "edge"), ("Project", "project")];
+const MODIFIED: &str = "modify";
+const CHANGED: [(&str, &str); 2] = [("Moved", "slave"), ("Both", "both")];
+const INTERSECTION: &str = "intersection";
+const EDGE_PLACES: [(&str, &str); 2] = [("Fixed", "fixed"), ("Free", "free")];
+const INFLUENCE: &str = "positionInfluence";
 const SIDES: &[&str] = &["UMin", "UMax", "VMin", "VMax"];
 
 pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -34,6 +39,19 @@ pub(super) const ALIGN_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         choice("slaveEdge", "Moved Edge", SIDES, "UMin"),
         continuity("continuity", "Continuity", "G2"),
         choice("modifyMode", "Modify", &["Edge", "Project"], "Edge"),
+        choice(
+            MODIFIED,
+            "Surfaces to Modify",
+            &[CHANGED[0].0, CHANGED[1].0],
+            CHANGED[0].0,
+        ),
+        choice(
+            INTERSECTION,
+            "Intersection",
+            &[EDGE_PLACES[0].0, EDGE_PLACES[1].0],
+            EDGE_PLACES[0].0,
+        ),
+        quantity(INFLUENCE, "Position Influence", Dimension::Unitless, "0"),
         toggle("lockPosition", "Lock Position", false),
         toggle("lockTangent", "Lock Tangent", false),
         quantity("tangentScale", "Tangent Scale", Dimension::Unitless, "1.0"),
@@ -109,7 +127,7 @@ fn one_surface(input: &mut PanelInput<'_>) -> Result<String, DomainError> {
 pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     input.not_applicable(&[achieved::REACHED, achieved::RATE]);
     let [fixed, moved] = surface_pair(input)?;
-    let args = json!({
+    let mut args = json!({
         "masterFaceKey": fixed,
         "slaveFaceKey": moved,
         "masterEdgeKey": input.choice("masterEdge")?,
@@ -120,8 +138,46 @@ pub(super) fn align_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "lockTangentRow": input.toggle("lockTangent")?,
         "tangentScale": input.expression("tangentScale")?,
         "curvatureScale": input.expression("curvatureScale")?,
+        MODIFIED: input.choice_as(MODIFIED, &CHANGED)?,
     });
+    add_shared_change(input, &mut args)?;
     Ok(PanelRequest::feature(KIND_ALIGN_SURFACE, args))
+}
+
+/// Each choice has its own field for the change of the fixed surface.
+fn add_shared_change(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
+    let is_both = args[MODIFIED] == CHANGED[1].1;
+    match is_both {
+        true => args[INTERSECTION] = json!(input.choice_as(INTERSECTION, &EDGE_PLACES)?),
+        false => input.not_applicable(&[INTERSECTION]),
+    }
+    match !is_both && args["continuity"] == "g0" {
+        true => args[INFLUENCE] = json!(input.expression(INFLUENCE)?),
+        false => input.not_applicable(&[INFLUENCE]),
+    }
+    Ok(())
+}
+
+fn is_chosen(field: &str, option: &str, values: &InitialPanelValues) -> bool {
+    matches!(values.get(field), Some(PanelValue::Choice(chosen)) if chosen == option)
+}
+
+/// True when the alignment panel shows `field`.
+pub(crate) fn align_shows(field: &str, values: &InitialPanelValues) -> bool {
+    let is_both = is_chosen(MODIFIED, CHANGED[1].0, values);
+    match field {
+        INTERSECTION => is_both,
+        INFLUENCE => !is_both && is_chosen("continuity", "G0", values),
+        _ => achieved::is_shown(field, values),
+    }
+}
+
+/// Why the panel cannot align yet: a locked tangent leaves nothing for the other surface.
+pub(crate) fn align_refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
+    let is_locked = values.get("lockTangent") == Some(&PanelValue::Toggle(true));
+    let is_both = is_chosen(MODIFIED, CHANGED[1].0, values);
+    (field == "lockTangent" && is_locked && is_both)
+        .then(|| "Lock Tangent needs Moved in Surfaces to Modify".into())
 }
 
 pub(super) fn rebuild_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -165,13 +221,10 @@ pub(super) fn hydrate_align(def: &PartFeatureDefinition, _: &PartDocument) -> In
     else {
         return InitialPanelValues::new();
     };
-    align_panel_values(
-        def,
-        master_edge,
-        slave_edge,
-        *continuity,
-        options.unwrap_or_default(),
-    )
+    let options = options.unwrap_or_default();
+    let mut shown = align_panel_values(def, master_edge, slave_edge, *continuity, options);
+    shown.extend(shared_change_values(options));
+    shown
 }
 
 fn align_panel_values(
@@ -192,6 +245,22 @@ fn align_panel_values(
         ("tangentScale", number(opt.tangent_scale)),
         ("curvatureScale", number(opt.curvature_scale)),
     ])
+}
+
+fn shared_change_values(opt: AlignSurfaceOptions) -> InitialPanelValues {
+    let changed = CHANGED[usize::from(opt.both.is_some())].0;
+    panel_map([
+        (MODIFIED, choice_value(changed)),
+        (INTERSECTION, choice_value(intersection_label(opt.both))),
+        (INFLUENCE, number(opt.position_influence.unwrap_or(0.0))),
+    ])
+}
+
+const fn intersection_label(both: Option<AlignIntersection>) -> &'static str {
+    match both {
+        Some(AlignIntersection::Free) => EDGE_PLACES[1].0,
+        _ => EDGE_PLACES[0].0,
+    }
 }
 
 fn align_modify_label(mode: AlignModifyMode) -> &'static str {

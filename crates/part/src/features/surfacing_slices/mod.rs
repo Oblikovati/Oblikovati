@@ -8,6 +8,8 @@ mod achieved_report;
 mod achieved_report_tests;
 #[cfg(test)]
 mod achieved_tests;
+#[cfg(test)]
+mod align_both_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
@@ -51,7 +53,7 @@ mod primary;
 mod primary_panels;
 mod primary_values;
 pub(crate) mod project_curve;
-mod refine_panels;
+pub(crate) mod refine_panels;
 pub(crate) mod reverse_uv;
 #[cfg(test)]
 mod several_bodies_tests;

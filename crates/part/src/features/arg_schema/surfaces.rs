@@ -134,7 +134,6 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
     list: &["alignmentVector"],
     text: &[
         "modify",
-        "intersection",
         "alignmentType",
         "positionInfluence",
         "partialMode",
@@ -151,13 +150,14 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         "tangentScale",
         "curvatureScale",
     ],
-    choice: &[("modifyMode", &["edge", "project"])],
+    choice: &[
+        ("modifyMode", &["edge", "project"]),
+        ("intersection", &["fixed", "free"]),
+    ],
     limited: &[
-        ("modify", &["slave"]),
-        ("intersection", &["fixed"]),
+        ("modify", &["slave", "both"]),
         ("alignmentType", &["default"]),
         ("alignmentVector", &[]),
-        ("positionInfluence", &["0"]),
         ("blendRows", &["0"]),
         ("partialMode", &["off"]),
         ("partialStart", &["0"]),

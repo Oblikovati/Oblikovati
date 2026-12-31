@@ -9,8 +9,11 @@ use super::{
     SurfacingOperation, inputs::resolve_curve_ref_before, resolve_curve_tools::round_curves,
 };
 use crate::{
-    feature::FeatureId, history::DocumentSnapshot, identity::ReferenceEnvelope,
-    kernel::body_queries::decode_hex_key, surfacing::NurbsCurve3D,
+    feature::{FeatureId, non_parametric_base::BrepBodyModel},
+    history::DocumentSnapshot,
+    identity::ReferenceEnvelope,
+    kernel::body_queries::decode_hex_key,
+    surfacing::NurbsCurve3D,
 };
 
 /// The bytes of the document identity at the start of a semantic reference key.
@@ -25,11 +28,14 @@ pub enum OutputRole {
     TrimmedSecond,
     /// The part of a divided source after the place of the division.
     DetachedEnd,
+    /// The fixed surface of an alignment that changes the two surfaces.
+    AlignedFixed,
 }
 
 impl OutputRole {
     const TRIMMED: [Self; 2] = [Self::TrimmedFirst, Self::TrimmedSecond];
     const DETACHED: [Self; 1] = [Self::DetachedEnd];
+    const ALIGNED: [Self; 1] = [Self::AlignedFixed];
 
     /// The name of the role in reference keys. Saved files contain it, thus it must not change.
     pub(crate) const fn tag(self) -> &'static str {
@@ -37,13 +43,14 @@ impl OutputRole {
             Self::TrimmedFirst => "trimmed-first-source",
             Self::TrimmedSecond => "trimmed-second-source",
             Self::DetachedEnd => "detached-end",
+            Self::AlignedFixed => "aligned-fixed-source",
         }
     }
 
     /// The number of the body in its feature. The first body has the number 0.
     pub(crate) const fn output(self) -> u32 {
         match self {
-            Self::TrimmedFirst | Self::DetachedEnd => 1,
+            Self::TrimmedFirst | Self::DetachedEnd | Self::AlignedFixed => 1,
             Self::TrimmedSecond => 2,
         }
     }
@@ -51,7 +58,7 @@ impl OutputRole {
     /// The position of the source that this body replaces.
     const fn source(self) -> usize {
         match self {
-            Self::TrimmedFirst | Self::DetachedEnd => 0,
+            Self::TrimmedFirst | Self::DetachedEnd | Self::AlignedFixed => 0,
             Self::TrimmedSecond => 1,
         }
     }
@@ -68,8 +75,8 @@ impl OutputRole {
             let length = u16::try_from(tag.len()).unwrap_or(u16::MAX).to_le_bytes();
             names.starts_with(&length) && names[length.len()..].starts_with(tag)
         };
-        let mut all = Self::TRIMMED.into_iter().chain(Self::DETACHED);
-        all.find(is_named)
+        let all = Self::TRIMMED.into_iter().chain(Self::DETACHED);
+        all.chain(Self::ALIGNED).find(is_named)
     }
 
     /// The role of the body that a reference names.
@@ -89,6 +96,18 @@ impl OutputRole {
 pub struct SideOutput {
     pub role: OutputRole,
     pub operation: SurfacingOperation,
+    /// The parts of the trimmed surface that this body replaces.
+    pub trims: Option<BrepBodyModel>,
+}
+
+impl SideOutput {
+    const fn without_trims(role: OutputRole, operation: SurfacingOperation) -> Self {
+        Self {
+            role,
+            operation,
+            trims: None,
+        }
+    }
 }
 
 impl SurfacingFeatureDefinition {
@@ -97,6 +116,7 @@ impl SurfacingFeatureDefinition {
     pub(crate) fn side_roles(&self) -> &'static [OutputRole] {
         match self.curve_edit_recipe() {
             _ if self.detach().is_some() => &OutputRole::DETACHED,
+            _ if self.operation().moves_fixed_surface() => &OutputRole::ALIGNED,
             Some(CurveEditRecipe::Fillet { trim: true, .. }) => &OutputRole::TRIMMED,
             _ => &[],
         }
@@ -126,7 +146,11 @@ impl SurfacingFeatureDefinition {
         if self.detach().is_some() {
             return self.replaced_source();
         }
-        self.input_refs().sketch_curve_refs.get(role.source())
+        let refs = self.input_refs();
+        match role {
+            OutputRole::AlignedFixed => refs.body_refs.get(role.source()),
+            _ => refs.sketch_curve_refs.get(role.source()),
+        }
     }
 
     /// Each body that this feature replaces, with the role of the output that takes its place.
@@ -152,7 +176,7 @@ impl SurfacingFeatureDefinition {
             let pieces = self.detached_pieces(detach, snapshot, self_id)?;
             let sides = pieces.into_iter().skip(1).zip(self.side_roles());
             return Ok(sides
-                .map(|(operation, &role)| SideOutput { role, operation })
+                .map(|(operation, &role)| SideOutput::without_trims(role, operation))
                 .collect());
         }
         let make = |role: &OutputRole| self.side_output(*role, snapshot, self_id);
@@ -166,6 +190,9 @@ impl SurfacingFeatureDefinition {
         snapshot: &DocumentSnapshot,
         self_id: Option<FeatureId>,
     ) -> Result<SideOutput, String> {
+        if role == OutputRole::AlignedFixed {
+            return self.aligned_fixed(snapshot, self_id);
+        }
         if self.detach().is_some() {
             let mut made = self.side_outputs(snapshot, self_id)?.into_iter();
             let found = made.find(|side| side.role == role);
@@ -175,7 +202,7 @@ impl SurfacingFeatureDefinition {
             kind: SurfacingCurveKind::CurveFillet,
             curve: self.trimmed_source(role, snapshot, self_id)?,
         };
-        Ok(SideOutput { role, operation })
+        Ok(SideOutput::without_trims(role, operation))
     }
 
     fn trimmed_source(
@@ -192,7 +219,7 @@ impl SurfacingFeatureDefinition {
         let trimmed = match role {
             OutputRole::TrimmedFirst => made.trimmed_a,
             OutputRole::TrimmedSecond => made.trimmed_b,
-            OutputRole::DetachedEnd => None,
+            OutputRole::DetachedEnd | OutputRole::AlignedFixed => None,
         };
         trimmed.ok_or_else(|| format!("{role:?}: the fillet gave no trimmed curve, expected one"))
     }

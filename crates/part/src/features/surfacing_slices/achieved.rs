@@ -13,7 +13,7 @@ use crate::{
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
         align_rebuild::{
-            measure_mirror_joint, measure_mirrored_end,
+            AlignSide, measure_mirror_joint, measure_mirrored_end,
             surface_align::{SurfaceEdgeContinuityReport, measure_surface_edge_continuity},
         },
         blend_curve::CurveEnd,
@@ -134,7 +134,7 @@ pub(super) fn joint(
             master_edge: side,
             slave_edge,
             ..
-        } => measure_surface_edge_continuity(fixed, *side, result, *slave_edge, STATIONS),
+        } => return pair_joint(operation, (fixed, *side), (result, *slave_edge)),
         SurfacingOperation::SymmetryPlaneAlign {
             base_surface,
             align,
@@ -142,6 +142,18 @@ pub(super) fn joint(
         _ => return None,
     };
     report.ok()
+}
+
+/// The joint of two surfaces. The alignment can change the fixed surface too.
+fn pair_joint(
+    operation: &SurfacingOperation,
+    (fixed, side): AlignSide<'_>,
+    (moved, edge): AlignSide<'_>,
+) -> Option<SurfaceEdgeContinuityReport> {
+    let changed = operation.for_fixed_surface();
+    let changed = changed.map(|it| it.build_patch()).transpose().ok()?;
+    let fixed = changed.as_ref().unwrap_or(fixed);
+    measure_surface_edge_continuity(fixed, side, moved, edge, STATIONS).ok()
 }
 
 pub(super) fn joint_texts(report: &SurfaceEdgeContinuityReport) -> [(&'static str, String); 2] {

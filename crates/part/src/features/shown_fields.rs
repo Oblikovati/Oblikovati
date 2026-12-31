@@ -15,7 +15,7 @@ use super::{
     surfacing_slices::{
         achieved, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels, detach,
         fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize,
-        project_curve, shape_panels, symmetric_fillet, symmetry_align,
+        project_curve, refine_panels, shape_panels, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -118,7 +118,8 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
         symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
         symmetry_align::COMMAND => symmetry_align::is_shown(field, shown.0),
-        "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::is_shown(field, shown.0),
+        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
+        "Surface.Align" => refine_panels::align_shows(field, shown.0),
         _ => true,
     }
 }
@@ -352,6 +353,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         attach::COMMAND => attach::refusal(field, values),
         contour::COMMAND => contour::refusal(field, values),
         symmetry_align::COMMAND => symmetry_align::refusal(field, values),
+        "Surface.Align" => refine_panels::align_refusal(field, values),
         _ => None,
     }
 }

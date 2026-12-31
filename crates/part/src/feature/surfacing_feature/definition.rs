@@ -85,7 +85,7 @@ impl ResolvedSurfacingFeature {
                 boundary_options: None,
                 sides: Vec::new(),
                 role: Some(side.role),
-                trims: None,
+                trims: side.trims,
             };
             (side.role, alone)
         };

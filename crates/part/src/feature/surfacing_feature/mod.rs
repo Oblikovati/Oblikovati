@@ -2,6 +2,7 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
+mod aligned_pair;
 pub mod analytic_promote;
 mod analytic_promote_sketch;
 mod attach;
