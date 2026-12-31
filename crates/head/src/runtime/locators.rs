@@ -8,6 +8,8 @@
 mod cleanup;
 #[path = "locator_drawing.rs"]
 mod drawing;
+#[path = "locator_edit.rs"]
+mod edit;
 #[path = "locator_move.rs"]
 mod label_move;
 #[path = "locator_marker.rs"]
@@ -15,7 +17,7 @@ mod marker;
 #[path = "locator_rows.rs"]
 mod rows;
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, double_press::LastPress};
 use drawing::DrawnLocator;
 use label_move::LabelDrag;
 use marker::MarkerDrag;
@@ -36,6 +38,8 @@ struct LocatorTool {
     view: [f64; 3],
     /// It has all items, and the view shows the locator before the document has it.
     is_finished: bool,
+    /// The locator of the document whose options the tool changes; it takes no items.
+    edited: Option<u64>,
 }
 
 impl LocatorTool {
@@ -47,6 +51,7 @@ impl LocatorTool {
             options: Vec::new(),
             view: [0.0, 0.0, -1.0],
             is_finished: false,
+            edited: None,
         }
     }
 }
@@ -57,6 +62,8 @@ pub(super) struct Locators {
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
     marker: Option<MarkerDrag>,
+    /// The last press on a label, while no tool runs.
+    last_press: LastPress,
     /// The changed fields of the open Delete Locators.
     cleanup: Option<cleanup::ChangedFields>,
     key: Option<(DocumentId, u64)>,
@@ -109,6 +116,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn next_locator_prompt(&self) -> Option<&'static str> {
         let tool = self.running_locator_tool()?;
         let part = self.workspace.active_document()?.as_part()?.document();
+        if tool.edited.is_some() {
+            return None;
+        }
         part.locator_prompt(&tool.command, tool.anchors.len(), &tool.options)
     }
 
@@ -129,7 +139,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         if self.running_locator_tool().is_none() {
-            return self.press_locator_label(position);
+            return self.press_locator_label(position) || self.try_open_pressed_locator(position);
         }
         if self.press_locator_marker(position) {
             return true;
@@ -143,7 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A click after a finished locator keeps it and starts the next one, or it adds an item.
     fn use_locator_click(&mut self, position: [i32; 2]) -> Result<(), String> {
         let [takes_none, takes_more] = self.locator_item_rules();
-        if takes_none {
+        if takes_none || self.edited_locator().is_some() {
             return Ok(());
         }
         if !takes_more {
@@ -194,6 +204,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Put the locator that has all its items into the document, as one step. The tool stays. A
     /// locator without a value tells the reason, and the document does not get it.
     fn keep_finished_locator(&mut self) -> Result<(), String> {
+        if let Some(id) = self.edited_locator() {
+            return self.keep_changed_locator(id);
+        }
         let problem = self.new_locator_problem();
         let tool = self.frame.locators.tool.as_mut();
         let Some(tool) = tool.filter(|tool| tool.is_finished) else {
@@ -285,6 +298,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// An option can change the number of the items that the tool needs.
     fn follow_locator_choice(&mut self) {
+        if self.edited_locator().is_some() {
+            return;
+        }
         let [takes_none, _] = self.locator_item_rules();
         let is_finished = self.next_locator_prompt().is_none();
         if let Some(tool) = &mut self.frame.locators.tool {
@@ -302,17 +318,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let part = part.and_then(|document| document.as_part());
         let tool = self.frame.locators.tool.as_ref();
         let panel = part.zip(tool).and_then(|(part, tool)| {
-            let picked = tool.anchors.len();
-            part.document()
-                .locator_panel(&tool.command, &tool.options, picked)
+            let (part, picked) = (part.document(), tool.anchors.len());
+            match tool.edited {
+                Some(id) => part.changed_locator_panel(id, &tool.options),
+                None => part
+                    .locator_panel(&tool.command, &tool.options, picked)
+                    .flatten(),
+            }
         });
-        if let Some(panel) = panel.flatten().filter(|_| self.locator_panel_is_open()) {
+        if let Some(panel) = panel.filter(|_| self.locator_panel_is_open()) {
             self.shell.update_property_panel(panel);
         }
     }
 
     /// Forget the last item, thus the user can select a different one.
     fn unpick_locator_item(&mut self) {
+        if self.edited_locator().is_some() {
+            return;
+        }
         if let Some(tool) = &mut self.frame.locators.tool {
             tool.anchors.pop();
             tool.is_finished = false;

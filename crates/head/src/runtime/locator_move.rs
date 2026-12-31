@@ -79,6 +79,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
+    /// The locator whose label is at the pointer.
+    pub(super) fn locator_below(&self, position: [i32; 2]) -> Option<u64> {
+        self.nearest_label(position)
+            .map(|(locator, ..)| locator.row.id)
+    }
+
     fn nearest_label(&self, position: [i32; 2]) -> Option<(&DrawnLocator, &Label, [i32; 2])> {
         let labels = self
             .visible_locators()

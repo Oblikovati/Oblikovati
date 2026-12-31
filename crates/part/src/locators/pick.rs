@@ -248,16 +248,26 @@ impl EvaluatedPart {
         part: &PartDocument,
         marker: Option<(u64, f64)>,
     ) -> Vec<ShownLocator> {
+        self.shown_as(part, |locator| {
+            let held = marker.filter(|(id, _)| *id == locator.id);
+            held.map(|(_, at)| locator.with_marker(at))
+        })
+    }
+
+    /// The value of each locator, or of the one that `instead` gives for it.
+    pub(super) fn shown_as(
+        &self,
+        part: &PartDocument,
+        instead: impl Fn(&Locator) -> Option<Locator>,
+    ) -> Vec<ShownLocator> {
         let locators = part.extras.locators.iter();
         let mut cache = self.locator_cache();
         // The locator of the open tool has the next ID.
         let next = part.next_locator_id();
         cache.keep_only(|id| id == next || locators.clone().any(|locator| locator.id == id));
         let show = |locator: &Locator| {
-            let held = marker.filter(|(id, _)| *id == locator.id);
-            let moved = held.map(|(_, at)| locator.with_marker(at));
-            let locator = moved.as_ref().unwrap_or(locator);
-            self.shown_now(part, locator, &mut cache)
+            let changed = instead(locator);
+            self.shown_now(part, changed.as_ref().unwrap_or(locator), &mut cache)
         };
         locators.map(show).collect()
     }

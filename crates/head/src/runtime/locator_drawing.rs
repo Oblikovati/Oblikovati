@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the view and the browser show of the locators (#4405).
 
-use super::rows::locator_row;
+use super::{LocatorTool, rows::locator_row};
 use crate::runtime::{
     DesktopRuntime,
     continuity_badges::{MISS, PASS, has_label_space, station_label, station_shape},
@@ -27,6 +27,9 @@ type Line = (Vec<[i32; 2]>, [f32; 4], String);
 /// The name, the text, the place, and the measured place of a label.
 pub(super) type Label = (String, String, [f64; 3], [f64; 3]);
 
+/// The curves, the marks, and the marker.
+type Shapes = (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>, Option<[f64; 3]>);
+
 /// What the part measured, as `ShownLocator` of the part tells.
 pub(super) struct DrawnLocator {
     pub(super) row: GuiBrowserLocator,
@@ -51,14 +54,10 @@ impl DrawnLocator {
         before.filter(|label| label.2 == place).count() as i32
     }
 
-    fn with_marker(self, marker: Option<[f64; 3]>) -> Self {
-        Self { marker, ..self }
-    }
-
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
-        (lines, marks): (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>),
+        (lines, marks, marker): Shapes,
         check: (Vec<Station>, Vec<EdgeResult>),
     ) -> Self {
         Self {
@@ -67,7 +66,7 @@ impl DrawnLocator {
             labels,
             lines,
             marks,
-            marker: None,
+            marker,
             check,
         }
     }
@@ -101,18 +100,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let evaluated = evaluated.map_err(|it| it.to_string())?;
         let front = self.workspace.active_document().and_then(|it| it.as_part());
         let part = front.ok_or("expected an open part")?.document();
-        let mut shown = evaluated.shown_locators_with(part, self.held_marker());
-        if let Some(it) = self.running_locator_tool().filter(|it| it.is_finished) {
-            let new =
-                evaluated.preview_locator(part, &it.command, &it.anchors, &it.options, it.view);
-            shown.push(new.map_err(|cause| cause.to_string())?);
-        }
+        let tool = self.running_locator_tool().filter(|it| it.is_finished);
+        let change = tool.and_then(LocatorTool::change);
+        let new = tool.and_then(LocatorTool::draft);
+        let shown = evaluated.shown_locators_during(part, (change, self.held_marker()), new);
+        let shown = shown.map_err(|cause| cause.to_string())?;
         let drawn = shown.into_iter().map(|it| {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
-            let shapes = (it.lines, it.marks);
-            let check = (it.stations, it.edges);
-            let drawn = DrawnLocator::new(row, (it.labels, it.is_note), shapes, check);
-            drawn.with_marker(it.marker)
+            let (shapes, check) = ((it.lines, it.marks, it.marker), (it.stations, it.edges));
+            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
         });
         Ok(drawn.collect())
     }

@@ -28,6 +28,9 @@ mod deviation;
 #[cfg(test)]
 mod deviation_tests;
 mod document;
+mod edit;
+#[cfg(test)]
+mod edit_tests;
 mod gap;
 #[cfg(test)]
 mod gap_tests;

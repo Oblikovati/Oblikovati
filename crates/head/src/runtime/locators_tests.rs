@@ -183,6 +183,36 @@ fn a_curvature_check_measures_all_surfaces_or_the_selected_ones() {
     assert_eq!(kept(&rt), before + 1);
 }
 
+/// The panel shows the kept options, and OK makes one step. A look without a change makes none.
+#[test]
+fn a_double_click_on_a_label_opens_its_locator_for_one_step() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    let before = steps(&mut rt);
+    let lines = rt.build_frame_commands().backed_labels;
+    let [x, y] = lines.iter().find(|line| line.2 == "10 mm").unwrap().0[0];
+    let on_text = [x + 20, y + 15];
+    assert!(!rt.try_route_locator_click(on_text), "one click");
+    assert!(rt.try_route_locator_click(on_text));
+    assert!(rt.locator_panel_is_open());
+    rt.edit_locator_panel("prefix", &PanelValue::Toggle(true));
+    frame(&mut rt);
+    assert_eq!(labels(&rt), ["Distance: 10 mm"]);
+    assert_eq!(steps(&mut rt), before);
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    assert_eq!((kept(&rt), steps(&mut rt)), (1, before + 1));
+    let id = rt.frame.locators.drawn[0].row.id;
+    let choice = GuiBrowserChoice::EditLocator(id);
+    rt.locator_choice(&choice).unwrap().unwrap();
+    assert!(rt.commit_locator_panel(false));
+    assert_eq!(steps(&mut rt), before + 1);
+    step(&mut rt, false);
+    assert_eq!(labels(&rt), ["10 mm"]);
+}
+
 /// A drag of the marker is one step, and it does not measure a second curve.
 #[test]
 fn the_marker_of_an_arc_length_follows_the_pointer() {

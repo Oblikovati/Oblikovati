@@ -57,17 +57,35 @@ impl LocatorOptions {
         view: [f64; 3],
         units: &UnitsOfMeasure,
     ) -> Result<Self, DomainError> {
-        let mut options = Self::default();
+        Self::default().with(fields, view, units)
+    }
+
+    /// These options with the `fields` of the panel that the user changed.
+    pub(super) fn with(
+        mut self,
+        fields: &[(String, PanelValue)],
+        view: [f64; 3],
+        units: &UnitsOfMeasure,
+    ) -> Result<Self, DomainError> {
         for (field, value) in fields {
-            options.take(field, value, (view, units))?;
+            self.take(field, value, (view, units))?;
         }
-        Ok(options)
+        Ok(self)
     }
 
     /// The options of an open panel. A field that the user still types has no correct value for a
     /// moment, and it must not change the other ones.
     pub(super) fn shown(fields: &[(String, PanelValue)], units: &UnitsOfMeasure) -> Self {
-        let mut options = Self::default();
+        Self::default().with_correct(fields, units)
+    }
+
+    /// As [`Self::with`], without the fields that have no correct value.
+    pub(super) fn with_correct(
+        self,
+        fields: &[(String, PanelValue)],
+        units: &UnitsOfMeasure,
+    ) -> Self {
+        let mut options = self;
         // The view is not important here, because the panel shows only the mode.
         let view = [0.0, 0.0, 1.0];
         for (field, value) in fields {
@@ -135,7 +153,7 @@ impl LocatorOptions {
 const WHOLE: [f64; 2] = [0.0, 1.0];
 
 impl LocatorTool {
-    fn panel_spec(
+    pub(super) fn panel_spec(
         &self,
         options: &LocatorOptions,
         units: &UnitsOfMeasure,
