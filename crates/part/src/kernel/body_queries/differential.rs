@@ -274,7 +274,9 @@ pub(crate) fn project_point_on_curve(
     Ok((t, [p.x(), p.y(), p.z()]))
 }
 
-fn edge_curve_and_range(edge_shape: &Shape) -> Result<(BRepAdaptorCurve, f64, f64), String> {
+pub(super) fn edge_curve_and_range(
+    edge_shape: &Shape,
+) -> Result<(BRepAdaptorCurve, f64, f64), String> {
     let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
     if BRepTool::degenerated(&edge).unwrap_or(false) {
         return Err("cannot evaluate a degenerated edge".into());

@@ -4,6 +4,7 @@
 use crate::feature::non_parametric_base::{
     BsplineCurve2dModel, BsplineCurveModel, BsplineSurfaceModel,
 };
+use crate::kernel::checked_shape::kernel_parallel_enabled;
 use martensite_tkbrep::topods::{Edge, Shape, Wire};
 use martensite_tkernel::{
     ncollection::{Array1, Array2},
@@ -424,7 +425,7 @@ pub(crate) fn make_trimmed_nurbs_face(
 
 /// Certify a constructed B-Rep shape with `BRepCheckAnalyzer`.
 pub(crate) fn certify_shape(shape: &Shape, label: &str) -> Result<(), String> {
-    let valid = BRepCheckAnalyzer::new(shape, true, false, false)
+    let valid = BRepCheckAnalyzer::new(shape, true, kernel_parallel_enabled(), false)
         .map_err(|cause| format!("{label}: BRepCheckAnalyzer error: {cause}"))?
         .is_valid()
         .map_err(|cause| format!("{label}: BRepCheckAnalyzer is_valid error: {cause}"))?;

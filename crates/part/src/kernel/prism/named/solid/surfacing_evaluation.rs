@@ -12,7 +12,7 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
-    transient_brep::{build_model_definition_shape, certify_shape},
+    transient_brep::{build_model_definition_shape, certify_shape, try_build_facet_sheet},
 };
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -86,6 +86,9 @@ fn build_certified_surfacing_shape(
     input: &ResolvedSurfacingFeature,
 ) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
     let body_model = input.build_body()?;
+    if let Some(sheet) = try_build_facet_sheet(&body_model)? {
+        return Ok((sheet, NonParametricBaseOutputType::Surface, true));
+    }
     let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)?;
     let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;

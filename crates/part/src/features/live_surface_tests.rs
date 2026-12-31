@@ -4,6 +4,7 @@ use super::test_args_fixture::{Fixture, chosen, fixture, selected, typed};
 use crate::{
     feature::{
         FeatureEvaluationStatus, FeatureHealthRecord, FeatureId,
+        non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     },
@@ -37,10 +38,14 @@ fn face_of(part: &mut Fixture, feature: FeatureId) -> String {
 
 /// The key of the first edge of the body of `feature`.
 fn edge_of(part: &mut Fixture, feature: FeatureId) -> String {
+    edge_at(part, feature, 0)
+}
+
+fn edge_at(part: &mut Fixture, feature: FeatureId, index: usize) -> String {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     let body = evaluated.evaluation().body(feature).unwrap();
     let keys = body.edge_reference_keys(evaluated.scope(), evaluated.document_guid());
-    crate::kernel::body_queries::hex_key(&keys.unwrap()[0])
+    crate::kernel::body_queries::hex_key(&keys.unwrap()[index])
 }
 
 /// A floor at z = 0 and a wall at y = 0, with a fillet of 10 mm between them.
@@ -226,6 +231,86 @@ fn a_fillet_without_trim_keeps_its_contact_curves_in_its_body() {
     let shape = surfacing(&part).operation();
     assert!(matches!(shape, SurfacingOperation::SurfaceFillet { .. }));
     part.assert_panel_shows_all_inputs();
+}
+
+/// Add an exact face that is 4 cm along Y, and that has the heights `z` of its control points at
+/// equal steps of 1 cm from `start` along X. The rail tool only comes near such a surface.
+fn add_exact_face(part: &mut Fixture, start: f64, z: [f64; 4]) {
+    let pole = |i: usize, y: i32| json!({ "x": start + i as f64, "y": y, "z": z[i] });
+    let poles: Vec<_> = (0..4).flat_map(|i| [pole(i, 0), pole(i, 4)]).collect();
+    let bspline = json!({
+        "degreeU": 3, "degreeV": 1, "polesU": 4, "polesV": 2, "poles": poles,
+        "knotsU": [0, 0, 0, 0, 1, 1, 1, 1], "knotsV": [0, 0, 1, 1]
+    });
+    let body = json!({
+        "faces": [{ "surface": { "kind": "bspline", "bspline": bspline } }],
+        "lumps": [{ "shells": [{ "faces": [0] }] }]
+    });
+    add_exact(part, &format!("Face at {start}"), body);
+}
+
+fn add_exact(part: &mut Fixture, name: &str, body: Value) {
+    let body = serde_json::from_value(body).unwrap();
+    let base = NonParametricBaseDefinition::new(body, NonParametricBaseOutputType::Surface);
+    let base = PartFeatureDefinition::NonParametricBase(Box::new(base.unwrap()));
+    part.doc.append_feature(name, base).unwrap();
+}
+
+/// The first surface is flat. The second one starts at x = 0 with `z = height (x / 3)³`: the
+/// curvature is 0 there, and it grows by `6 height / 27` for each centimeter.
+#[test]
+fn the_continuity_shows_how_fast_the_curvature_changes() {
+    for height in [0.0, 0.9, -1.8] {
+        let mut part = fixture();
+        add_exact_face(&mut part, -3.0, [0.0; 4]);
+        add_exact_face(&mut part, 0.0, [0.0, 0.0, 0.0, height]);
+        let bent = newest(&part);
+        let seam = |at: &[f64; 3]| vec3::dist(*at, [0.0, 2.0, 0.0]) < COARSE_SOLVER_TOL;
+        let index = middles(&mut part, bent).iter().position(seam).unwrap();
+        let edge = edge_at(&mut part, bent, index);
+        let sides = json!({ "a": { "bodyIndex": 1, "edgeKey": edge }, "b": { "bodyIndex": 0 } });
+        let found = part.request(METHOD_ANALYSIS_CONTINUITY, &sides).unwrap();
+        assert_eq!(found["achieved"], "G2", "{found}");
+        let rate = found["maxG3RateDiff"].as_f64().unwrap_or(0.0);
+        assert!(
+            (rate - (6.0 * height / 27.0_f64).abs()).abs() < 1.0e-9,
+            "{found}"
+        );
+    }
+}
+
+/// Add an exact curve of degree 3 through the plane y = 0 with these control points.
+fn add_exact_curve(part: &mut Fixture, name: &str, poles: [[f64; 2]; 4]) {
+    let pole = |[x, z]: [f64; 2]| json!({ "x": x, "y": 0, "z": z });
+    let bspline = json!({
+        "degree": 3, "poles": poles.map(pole), "knots": [0, 0, 0, 0, 1, 1, 1, 1]
+    });
+    let end = |[x, z]: [f64; 2]| json!({ "position": [x, 0, z] });
+    let curve = json!({ "kind": "bspline", "bspline": bspline });
+    let body = json!({
+        "vertices": [end(poles[0]), end(poles[3])],
+        "edges": [{ "startVertex": 0, "endVertex": 1, "curve": curve }],
+        "lumps": [{ "wires": [{ "edges": [0] }] }]
+    });
+    add_exact(part, name, body);
+}
+
+/// The same shapes as curves. The direction in which a curve was drawn makes no difference.
+#[test]
+fn two_curves_show_how_fast_the_curvature_changes() {
+    let mut bent = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [3.0, 0.9]];
+    for _ in 0..2 {
+        let mut part = fixture();
+        let flat = [-3.0, -2.0, -1.0, 0.0].map(|x| [x, 0.0]);
+        add_exact_curve(&mut part, "Flat", flat);
+        add_exact_curve(&mut part, "Bent", bent);
+        let sides = json!({ "a": { "bodyIndex": 0 }, "b": { "bodyIndex": 1 } });
+        let found = part.request(METHOD_ANALYSIS_CONTINUITY, &sides).unwrap();
+        assert_eq!(found["mode"], "curveEndpoint", "{found}");
+        let rate = found["maxG3RateDiff"].as_f64().unwrap();
+        assert!((rate - 0.2).abs() < 1.0e-9, "{found}");
+        bent.reverse();
+    }
 }
 
 #[test]
