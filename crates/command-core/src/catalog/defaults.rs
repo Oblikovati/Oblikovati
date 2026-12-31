@@ -201,6 +201,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("View.ClippingPlanes", "Adjust Clipping Plane"),
     ("View.HideUnselected", "Hide Unselected"),
     ("View.ToggleVisibility", "Toggle Visibility"),
+    ("Edit.DeleteModel", "Delete Model"),
+    ("Edit.DeleteNullNodes", "Delete Null Nodes"),
     ("Surface.PlanarizeCurve", "Curve Planarize"),
     ("Surface.BlendCurveAddPoints", "Blend Curve Add Points"),
     ("Surface.BlendCurveEdit", "Blend Curve Edit"),
