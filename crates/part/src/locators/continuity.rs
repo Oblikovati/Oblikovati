@@ -22,17 +22,18 @@ pub(super) const PERSISTENCE: &str = "Locator Persistence";
 pub(super) const MAX_LABELS: &str = "Show Max Labels";
 pub(super) const EDGE_LABELS: &str = "Show Edge Labels";
 /// The user must select two surfaces with a common border.
-const NO_EDGES: &str = "No shared edges within tolerance";
+pub(super) const NO_EDGES: &str = "No shared edges within tolerance";
 pub(super) const MM_PER_CM: f64 = 10.0;
 
 impl LocatorOptions {
-    fn is_by_length(&self) -> bool {
+    pub(super) fn is_by_length(&self) -> bool {
         SPACING.of(self) == 0
     }
 
-    fn check_spacing(&self) -> Spacing {
+    /// The spacing, with `step` as the field of the length between two places.
+    pub(super) fn check_spacing(&self, step: &NumberField) -> Spacing {
         match self.is_by_length() {
-            true => Spacing::Length(STEP.of(self)),
+            true => Spacing::Length(step.of(self)),
             false => Spacing::PerSpan(PER_SPAN.of(self) as usize),
         }
     }
@@ -54,7 +55,7 @@ pub(super) fn continuity_sections(
     let check = vec![
         FIND.control(options),
         SPACING.control(options),
-        spacing_field(options).control(options, units),
+        spacing_field(options, STEP).control(options, units),
     ];
     let shows = |item: &str| LocatorKind::SurfaceContinuity.shows(options, item);
     let shown = |item: &str| switch(item, item, shows(item));
@@ -66,9 +67,9 @@ pub(super) fn continuity_sections(
     ]
 }
 
-fn spacing_field(options: &LocatorOptions) -> NumberField {
+pub(super) fn spacing_field(options: &LocatorOptions, step: NumberField) -> NumberField {
     match options.is_by_length() {
-        true => STEP,
+        true => step,
         false => PER_SPAN,
     }
 }
@@ -77,7 +78,7 @@ fn spacing_field(options: &LocatorOptions) -> NumberField {
 pub(super) fn continuity_rows(options: &LocatorOptions, units: &UnitsOfMeasure) -> Vec<String> {
     let mut rows = vec![
         FIND.row(options),
-        spacing_field(options).row(options, units),
+        spacing_field(options, STEP).row(options, units),
     ];
     rows.extend(limit_rows(options, units));
     rows
@@ -104,7 +105,7 @@ impl EvaluatedPart {
         };
         let found = self.find_shared_edges(&EdgeSearch {
             wants: &wants,
-            spacing: locator.options.check_spacing(),
+            spacing: locator.options.check_spacing(&STEP),
         });
         match (found.edges.is_empty(), found.problems.first()) {
             (true, Some(problem)) => Err(problem.clone()),
@@ -133,7 +134,7 @@ fn is_side(anchor: &LocatorAnchor, [face, edge]: EdgeSide<'_>) -> bool {
     }
 }
 
-fn shown_if<Item>(is_on: bool, items: Vec<Item>) -> Vec<Item> {
+pub(super) fn shown_if<Item>(is_on: bool, items: Vec<Item>) -> Vec<Item> {
     if is_on { items } else { Vec::new() }
 }
 

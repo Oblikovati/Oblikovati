@@ -12,7 +12,9 @@ use crate::steps::advanced_surfacing::{
     eval_ext2::locators::{add_points, measure},
     geometry_probe::{Point3, edge_samples},
     label_drag::assert_leader,
-    locator_text::{DEGREES, MM, assert_label_at, assert_value_shown, shown_with_unit},
+    locator_text::{
+        DEGREES, MM, assert_browser_row, assert_label_at, assert_value_shown, shown_with_unit,
+    },
     shared::{add_named_feature, click_ui_widget, create_cv_curve, start_named_tool},
     tool_picks::{assert_nothing_made, keep_features},
     tool_windows::{fill_field, open_tool},
@@ -67,8 +69,9 @@ fn then_locator_reports_degrees(world: &mut BddWorld, expected_deg: f64) {
 #[then(regex = r"^the samples are flagged red against the ([0-9.]+) degree threshold$")]
 fn then_samples_flagged_red(world: &mut BddWorld, threshold_deg: f64) {
     check_crease(world);
-    fill_field(world, "Threshold", &threshold_deg.to_string());
     click_ui_widget(world, "OK");
+    assert_browser_row(world, &format!("Angle Tolerance: {threshold_deg} deg"));
+    assert_browser_row(world, "Too large at 20 of 20 stations");
     look_down_at(world, ON_CREASE);
     let area = area_at(world, ON_CREASE);
     let red = red_places(world, area);

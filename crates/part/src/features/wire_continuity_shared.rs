@@ -76,6 +76,8 @@ impl EdgeStation {
 /// The places on one edge that two surfaces share.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SharedEdge {
+    /// The key of the face on the first side.
+    pub(crate) face: String,
     pub stations: Vec<EdgeStation>,
 }
 
@@ -231,10 +233,11 @@ impl EvaluatedPart {
             .and_then(|edge| station_parts(&edge, search.spacing));
         let parts = parts.map_err(|cause| wire_err("shared edge", cause))?;
         // A ratio to the larger curvature stays a ratio also where one side is flat.
+        let face = faces.0.clone();
         let seam = build_seam_ctx(a, b, self, faces, edge_b, CurvatureNormMode::Max);
         let samples = collect_seam_samples(&seam, edge_a, &parts)?;
         let stations = samples.iter().map(EdgeStation::of_sample).collect();
-        Ok(SharedEdge { stations })
+        Ok(SharedEdge { face, stations })
     }
 }
 

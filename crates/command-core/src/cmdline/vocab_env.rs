@@ -105,6 +105,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.GapCheck", "GAPCHECK", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest gap between two surfaces in the view.", "GAPCHECK"),
     CommandSpec::new("Inspect.SurfaceContinuity", "CHECKSURFACECONTINUITY", &[], CommandCategory::Manage, CommandContext::Part, "Keep the continuity of two surfaces along their shared edges in the view.", "CHECKSURFACECONTINUITY"),
     CommandSpec::new("Inspect.CurveContinuity", "CHECKCURVECONTINUITY", &[], CommandCategory::Manage, CommandContext::Part, "Keep the continuity of two curves at their joint in the view.", "CHECKCURVECONTINUITY"),
+    CommandSpec::new("Inspect.AngularDeviation", "ANGULARDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the angle between two surfaces along their shared edge in the view.", "ANGULARDEVIATION"),
     CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),
     CommandSpec::new("Inspect.MoveLocator", "MOVELOCATOR", &[], CommandCategory::Manage, CommandContext::Part, "Move the label of a measurement in the view.", "MOVELOCATOR"),
     CommandSpec::new("Inspect.CurvatureComb", "CURVATURECOMB", &["Surface.CurvatureComb"], CommandCategory::Manage, CommandContext::Part, "Toggle curvature comb display on selected sketch curves.", "CURVATURECOMB"),

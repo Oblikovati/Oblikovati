@@ -5,6 +5,10 @@
 //! user selects, and the measurement reads the exact B-rep and never the mesh of the display.
 
 mod anchor;
+mod angle_comb;
+mod angular;
+#[cfg(test)]
+mod angular_tests;
 mod cache;
 #[cfg(test)]
 mod cache_tests;
@@ -62,6 +66,8 @@ pub(crate) enum LocatorKind {
     SurfaceContinuity,
     /// How smooth two curves are at their joint.
     CurveContinuity,
+    /// The angle between two surfaces along a shared edge.
+    AngularDeviation,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.
@@ -106,6 +112,7 @@ impl Locator {
             LocatorKind::CurveContinuity => {
                 curve_continuity::curve_continuity_rows(&self.options, units)
             }
+            LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
             _ => Vec::new(),
         }
     }

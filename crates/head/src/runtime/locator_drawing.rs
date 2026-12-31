@@ -4,7 +4,7 @@
 use super::rows::locator_row;
 use crate::runtime::{
     DesktopRuntime,
-    continuity_badges::{MISS, PASS, station_label, station_shape},
+    continuity_badges::{MISS, PASS, has_label_space, station_label, station_shape},
     part_panels::bounds_contain,
 };
 use oblikovati_foundation::DocumentId;
@@ -174,7 +174,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let values = values.filter_map(|label| self.label_pixels(locator, label));
         let mut labels: Vec<_> = values.map(|[at, _]| at).collect();
         for (at, text, passes) in edges {
-            if let Some(at) = self.badge_pixel(*at) {
+            let at = self.badge_pixel(*at);
+            if let Some(at) = at.filter(|at| has_label_space(*at, &labels)) {
                 lines.push((vec![at], if *passes { PASS } else { MISS }, text.clone()));
                 labels.push(at);
             }

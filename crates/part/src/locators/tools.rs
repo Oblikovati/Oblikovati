@@ -31,7 +31,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 14] = [
+const TOOLS: [LocatorTool; 15] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -175,6 +175,16 @@ const TOOLS: [LocatorTool; 14] = [
             (LocatorSlot::Target, "Select the first surface or its edge"),
             (LocatorSlot::Target, "Select the second surface or its edge"),
         ],
+    },
+    LocatorTool {
+        kind: LocatorKind::AngularDeviation,
+        command: "Inspect.AngularDeviation",
+        name: "Angular Deviation",
+        panel: Some("Angular Deviation Control"),
+        slots: &[(
+            LocatorSlot::Curve,
+            "Select two connected edge sets for angular deviation measurement.",
+        )],
     },
     LocatorTool {
         kind: LocatorKind::CurveContinuity,

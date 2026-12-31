@@ -164,5 +164,6 @@ fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Gap Check", "Inspect.GapCheck"),
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),
         entry("Curve Continuity", "Inspect.CurveContinuity"),
+        entry("Angular Deviation", "Inspect.AngularDeviation"),
     ]
 }

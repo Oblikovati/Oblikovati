@@ -5,7 +5,7 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{change, frame, runtime_over_rectangle},
 };
 use crate::runtime::{DesktopRuntime, model_selection::tool_clicks::ToolPick};
-use oblikovati_command_core::{OriginItem, PanelValue};
+use oblikovati_command_core::{OriginItem, PanelControlSpec, PanelValue};
 use oblikovati_gui::GuiBrowserChoice;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -134,6 +134,32 @@ fn a_check_without_persistence_goes_with_its_tool() {
         assert!(rt.commit_locator_panel(false));
         assert_eq!(kept(&rt), usize::from(persists));
     }
+}
+
+#[test]
+fn unpick_forgets_the_edge_and_next_keeps_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    rt.start_command("Inspect.AngularDeviation").unwrap();
+    let before = kept(&rt);
+    let unpick_is_enabled = |rt: &Runtime| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+        controls.any(
+            |it| matches!(it, PanelControlSpec::Button { id, enabled: true, .. } if id == "unpick"),
+        )
+    };
+    let on_edge = [2.0, 0.7, 0.0];
+    click(&mut rt, on_edge);
+    assert!(unpick_is_enabled(&rt));
+    rt.edit_locator_panel("unpick", &PanelValue::Toggle(true));
+    assert!(!unpick_is_enabled(&rt));
+    rt.edit_locator_panel("next", &PanelValue::Toggle(true));
+    assert_eq!(kept(&rt), before, "nothing is selected");
+    click(&mut rt, on_edge);
+    rt.edit_locator_panel("next", &PanelValue::Toggle(true));
+    assert_eq!(kept(&rt), before + 1);
+    assert!(rt.locator_panel_is_open() && !unpick_is_enabled(&rt));
 }
 
 #[test]

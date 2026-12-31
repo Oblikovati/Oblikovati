@@ -104,6 +104,7 @@ impl EvaluatedPart {
             LocatorKind::GapCheck => self.gap_reading(locator),
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
+            LocatorKind::AngularDeviation => self.angular_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }

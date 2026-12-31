@@ -38,7 +38,7 @@ pub(super) const PER_SPAN: NumberField = NumberField {
     dimension: Dimension::Unitless,
     is_count: true,
     usual: 20.0,
-    limits: [1.0, 100.0],
+    limits: [1.0, 200.0],
 };
 pub(super) const STEP: NumberField = NumberField {
     id: "arcLength",
@@ -47,6 +47,24 @@ pub(super) const STEP: NumberField = NumberField {
     is_count: false,
     usual: 0.5,
     limits: [0.001, 100.0], // tol:input-range — 0.01 mm to 1 m
+};
+/// The largest length between two angles along an edge.
+pub(super) const ANGLE_STEP: NumberField = NumberField {
+    id: "angleArcLength",
+    label: "Spacing",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.1,
+    limits: [0.000_1, 100.0], // tol:input-range — 0.001 mm to 1 m
+};
+/// The size of a comb when the user does not want the automatic one.
+pub(super) const COMB_SCALE: NumberField = NumberField {
+    id: "combScale",
+    label: "Comb Scale",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 1.0,
+    limits: [0.001, 1000.0], // tol:input-range — a scale without a unit
 };
 /// The usual tolerances are the ones of the class-A tools: 0.01 mm, 0.1 degrees, and 10 %.
 pub(super) const GAP_LIMIT: NumberField = NumberField {
@@ -92,7 +110,7 @@ pub(super) const CURVATURE_SCALE: NumberField = NumberField {
     limits: [0.1, 100.0],
 };
 
-const FIELDS: [&NumberField; 9] = [
+const FIELDS: [&NumberField; 11] = [
     &RADIUS,
     &SAMPLES,
     &PER_SPAN,
@@ -102,6 +120,8 @@ const FIELDS: [&NumberField; 9] = [
     &RATIO_LIMIT,
     &TANGENCY_SCALE,
     &CURVATURE_SCALE,
+    &ANGLE_STEP,
+    &COMB_SCALE,
 ];
 
 /// The field with this identity in a panel; `None` for a field that has no number.

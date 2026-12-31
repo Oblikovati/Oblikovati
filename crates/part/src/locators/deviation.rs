@@ -4,6 +4,7 @@
 
 use super::{
     Locator, LocatorKind, LocatorOptions,
+    angular::CHAIN_SELECT,
     continuity::{EDGE_LABELS, MAX_LABELS},
     curve_continuity::SIMPLE,
     gap::{GUIDE, MODIFY_RANGE},
@@ -33,7 +34,10 @@ impl LocatorKind {
 
     /// The locator checks its result against tolerances.
     pub(super) fn is_continuity(self) -> bool {
-        matches!(self, Self::SurfaceContinuity | Self::CurveContinuity)
+        matches!(
+            self,
+            Self::SurfaceContinuity | Self::CurveContinuity | Self::AngularDeviation
+        )
     }
 
     /// The locator has a smallest and a largest value.
@@ -53,7 +57,8 @@ impl LocatorKind {
     pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
-            GUIDE | MODIFY_RANGE | MAX_LABELS | EDGE_LABELS | SIMPLE => false,
+            MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
+            GUIDE | MODIFY_RANGE | SIMPLE | CHAIN_SELECT => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)
