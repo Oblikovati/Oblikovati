@@ -157,8 +157,8 @@ fn a_refused_command_tells_the_wire_client_the_real_cause() {
             .to_string()
     };
     assert_eq!(
-        execute("Sketch3D.Mirror"),
-        "Sketch3D.Mirror is not available in this version"
+        execute("Manage.ContentCenter"),
+        "Manage.ContentCenter is not available in this version"
     );
     assert!(execute("View.Nothing").contains("unknown command"));
 }

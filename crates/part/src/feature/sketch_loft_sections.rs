@@ -2,12 +2,13 @@
 //! The sections of a Loft: two circles, or closed profiles of any curves (#4425).
 use super::{
     ResolvedSketchLoft, SketchLoftDefinition, SketchLoftOutput, SketchLoftRail, SketchLoftSection,
+    spatial_loop::{SpatialLoftLoop, resolve_loop},
 };
 use crate::{
     document_sketch::DocumentSketchId,
     feature::{sketch_prism::SketchDirectedCurve, work_geometry::WorkGeometryEvaluation},
     history::{DocumentSnapshot, ResolvedDocumentSketch},
-    sketch::SketchEntityId,
+    sketch::{SketchEntityId, SketchPlane},
 };
 
 /// One closed profile of a sketch, as its curves in the order of the boundary.
@@ -78,10 +79,32 @@ impl SketchLoftSections {
     }
 }
 
+/// Where the curves of one section are.
+pub enum LoftProfileSource<'a> {
+    Planar(ResolvedDocumentSketch<'a>),
+    Spatial(SpatialLoftLoop<'a>),
+}
+
 /// One profile with its current sketch.
 pub struct ResolvedLoftProfile<'a> {
-    pub sketch: ResolvedDocumentSketch<'a>,
+    pub source: LoftProfileSource<'a>,
     pub boundary: Vec<SketchDirectedCurve>,
+}
+
+impl ResolvedLoftProfile<'_> {
+    pub(crate) fn sketch(&self) -> DocumentSketchId {
+        match &self.source {
+            LoftProfileSource::Planar(source) => source.sketch.id(),
+            LoftProfileSource::Spatial(source) => source.sketch.id(),
+        }
+    }
+
+    pub(crate) fn plane(&self) -> SketchPlane {
+        match &self.source {
+            LoftProfileSource::Planar(source) => source.plane,
+            LoftProfileSource::Spatial(source) => source.plane,
+        }
+    }
 }
 
 /// One guide rail curve with its current sketch.
@@ -112,17 +135,17 @@ impl SketchLoftDefinition {
     /// let loft = SketchLoftDefinition::from_profiles(vec![base, middle, tip])?;
     /// ```
     pub fn from_profiles(profiles: Vec<SketchLoftProfile>) -> Result<Self, String> {
-        let mut sketches: Vec<_> = profiles.iter().map(|section| section.sketch).collect();
-        sketches.sort_unstable();
-        sketches.dedup();
+        // A 3D sketch can have all sections of a loft, but no section comes two times.
+        let repeated = |index: usize| profiles[..index].contains(&profiles[index]);
+        let repeated = (0..profiles.len()).any(repeated);
         let unnamed = |section: &SketchLoftProfile| {
             section.sketch.0 == 0
                 || section.boundary.is_empty()
                 || section.boundary.iter().any(|member| member.curve.0 == 0)
         };
-        if profiles.len() < 2 || sketches.len() != profiles.len() || profiles.iter().any(unnamed) {
+        if profiles.len() < 2 || repeated || profiles.iter().any(unnamed) {
             return Err(format!(
-                "Loft profiles {profiles:?}: expected two or more closed profiles, each in its own sketch"
+                "Loft profiles {profiles:?}: expected two or more different closed profiles"
             ));
         }
         Ok(Self::with_sections(SketchLoftSections::Profiles(profiles)))
@@ -181,15 +204,26 @@ fn resolve_profiles<'a>(
     profiles
         .iter()
         .map(|profile| {
-            let sketch = snapshot
-                .require_converged_sketch_with_datums(profile.sketch, datums)
-                .map_err(|cause| cause.to_string())?;
             Ok(ResolvedLoftProfile {
-                sketch,
+                source: profile_source(profile, snapshot, datums)?,
                 boundary: profile.boundary.clone(),
             })
         })
         .collect()
+}
+
+fn profile_source<'a>(
+    profile: &SketchLoftProfile,
+    snapshot: &'a DocumentSnapshot,
+    datums: &WorkGeometryEvaluation,
+) -> Result<LoftProfileSource<'a>, String> {
+    if let Some(sketch) = snapshot.sketches.spatial(profile.sketch) {
+        let found = resolve_loop(sketch, &profile.boundary)?;
+        return Ok(LoftProfileSource::Spatial(found));
+    }
+    let sketch = snapshot.require_converged_sketch_with_datums(profile.sketch, datums);
+    let sketch = sketch.map_err(|cause| cause.to_string())?;
+    Ok(LoftProfileSource::Planar(sketch))
 }
 
 fn resolve_rails<'a>(

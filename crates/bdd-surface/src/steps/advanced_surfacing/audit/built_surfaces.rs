@@ -11,13 +11,14 @@ use super::super::{
         Point3, SAME_POINT_CM, edge_key, edge_samples, edit_arguments, face_key, feature_body,
         feature_id, gaps, largest, nearest_on_surface,
     },
-    shared::{add_named_feature, create_cv_curve, list_model_features},
+    shared::{add_named_feature, click_ui_widget, create_cv_curve, list_model_features},
     tool_picks::{accept, begin, made, pick_face_near},
+    tool_windows::fill_tool,
     visible_region::drawn_triangles,
 };
 use super::{
     checks::assert_only_edge_row_moved,
-    collections::{add_flat_patch, body_box, body_keys},
+    collections::{add_flat_patch, body_box},
 };
 use crate::{steps::expect, world::BddWorld};
 use cucumber::{given, then, when};
@@ -33,7 +34,6 @@ const EXTRUSION: &str = "PathExtrusion";
 const CURVED_PATCH: &str = "CurvedPatch";
 const TRIMMED: &str = "NaturalTrim";
 const OFFSET: &str = "TrimmedOffset";
-const COPIES: [&str; 3] = ["Copy1", "Copy2", "Copy3"];
 /// Largest distance in cm between a path and the surface that follows it.
 const FOLLOW_CM: f64 = 1e-3;
 
@@ -251,14 +251,14 @@ fn then_offset_is_untrimmed(world: &mut BddWorld) {
 #[given("a surface duplicated with Number 3")]
 fn given_three_duplicates(world: &mut BddWorld) {
     add_flat_patch(world, PATCH, [0.0, 10.0], [0.0, 10.0]);
-    for name in COPIES {
-        let args = json!({ "bodyKeys": body_keys(world, &[PATCH]) });
-        add_named_feature(world, "copyObject", args, name);
-    }
+    click_ui_widget(world, PATCH);
+    let values = [("Number", "3"), ("Translation X", "10")];
+    fill_tool(world, "Duplicate Object", &values);
 }
 
 #[then("the source and the three duplicates have four different object identifiers")]
 fn then_four_identifiers(world: &mut BddWorld) {
+    expect::dialog_open(world, false);
     let mut keys: Vec<String> = live_bodies(world)
         .into_iter()
         .map(|body| body.key)

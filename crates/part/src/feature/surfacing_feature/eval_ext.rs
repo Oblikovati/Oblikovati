@@ -38,6 +38,32 @@ pub(super) fn eval_curve_3d_body(curve: &NurbsCurve3D) -> Result<BrepBodyModel, 
     Ok(curve.to_brep_body_model())
 }
 
+/// One body with a wire for each curve.
+pub(super) fn eval_curves_body(curves: &[NurbsCurve3D]) -> Result<BrepBodyModel, String> {
+    let mut wires = curves.iter().map(eval_curve_3d_body);
+    let first = wires.next();
+    let mut body = first.ok_or("projected curves: expected one curve or more, got none")??;
+    for wire in wires {
+        append_wire(&mut body, wire?);
+    }
+    Ok(body)
+}
+
+fn append_wire(body: &mut BrepBodyModel, wire: BrepBodyModel) {
+    let (vertices, edges) = (body.vertices.len() as i32, body.edges.len() as i32);
+    body.vertices.extend(wire.vertices);
+    body.edges.extend(wire.edges.into_iter().map(|mut edge| {
+        edge.start_vertex += vertices;
+        edge.end_vertex += vertices;
+        edge
+    }));
+    let added = wire.lumps.into_iter().flat_map(|lump| lump.wires);
+    body.lumps[0].wires.extend(added.map(|mut one| {
+        one.edges.iter_mut().for_each(|edge| *edge += edges);
+        one
+    }));
+}
+
 struct DeformFrame {
     lo: [f64; 3],
     hi: [f64; 3],

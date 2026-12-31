@@ -52,6 +52,15 @@ impl PartFixture {
                 let args = json!({ "curve": curve, "projection": "axis", "principalPlane": "xy" });
                 ("planarizeCurve", args)
             }
+            PartFeatureKind::ProjectCurve => {
+                let curve = self.line([1, 1, 5], [2, 1, 6]);
+                let args = json!({
+                    "curve": curve,
+                    "surface": self.top_face_hex(),
+                    "vectorOptions": "z",
+                });
+                ("projectCurve", args)
+            }
             PartFeatureKind::CurveFillet => {
                 let curve = self.line([0, 0, 0], [6, 0, 0]);
                 let second = self.line([0, 0, 0], [0, 6, 0]);
@@ -188,6 +197,7 @@ impl PartFixture {
             PartFeatureKind::RevolvedSurface => json!({ "angle": "90 deg" }),
             PartFeatureKind::EditCurve => json!({ "distance": "2 cm" }),
             PartFeatureKind::PlanarizeCurve => json!({ "principalPlane": "yz" }),
+            PartFeatureKind::ProjectCurve => json!({ "create": "curves" }),
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::SymmetricFillet => json!({ "formFactor": "0.8" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),

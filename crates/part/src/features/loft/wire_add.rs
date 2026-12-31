@@ -11,7 +11,7 @@ use crate::{
         sketch_loft::{
             LoftTakeoffCondition, SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput,
             SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRail, SketchLoftRecipe,
-            SketchLoftSection, SketchLoftSections,
+            SketchLoftSection, SketchLoftSections, loop_boundary,
         },
         sketch_prism::SketchPrismSelection,
         sketch_sweep::planar_sweep_paths,
@@ -123,6 +123,7 @@ fn sections(
         return Err(wire_err(msg, "two sections or more"));
     }
     let profiles = parse_loft_profiles(doc, items)?;
+    require_own_planes(doc, &profiles)?;
     if !has_rails && let Some(circles) = two_circle_sections(doc, &profiles) {
         return Ok(SketchLoftSections::Circles(circles));
     }
@@ -134,6 +135,23 @@ fn parse_loft_profiles(
     items: &[Value],
 ) -> Result<Vec<SketchLoftProfile>, DomainError> {
     items.iter().map(|i| profile(doc, i)).collect()
+}
+
+/// Two profiles of one 2D sketch are in one plane, and no wall can go between them.
+fn require_own_planes(
+    doc: &PartDocument,
+    profiles: &[SketchLoftProfile],
+) -> Result<(), DomainError> {
+    let planar = profiles.iter().map(|section| section.sketch);
+    let planar: Vec<_> = planar
+        .filter(|id| doc.sketches().spatial(*id).is_none())
+        .collect();
+    let repeated = (1..planar.len()).find(|index| planar[..*index].contains(&planar[*index]));
+    let Some(index) = repeated else {
+        return Ok(());
+    };
+    let subject = format!("loft with two sections in the sketch {:?}", planar[index]);
+    Err(wire_err(subject, "each 2D profile in its own sketch"))
 }
 
 fn two_circle_sections(
@@ -149,6 +167,9 @@ fn two_circle_sections(
 fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
     let other_forms = ["point", "faceRef", "featureId", "edgeRef"];
     require_unused(v, &other_forms, "loft section")?;
+    if v.get("sketch3dIndex").is_some_and(|raw| !raw.is_null()) {
+        return spatial_profile(doc, v);
+    }
     let sketch = sketch_at_index(doc, index(v, "sketchIndex")?)?;
     let profile = index(v, "profileIndex")? as usize;
     let selection = resolve_open_or_closed_profile(doc, sketch, profile, None, false)?;
@@ -160,12 +181,38 @@ fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainErr
     Ok(SketchLoftProfile { sketch, boundary })
 }
 
+/// A loop of a 3D sketch, by the index that `sketch3d.profiles` gives.
+fn spatial_profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
+    let index = index(v, "sketch3dIndex")? as usize;
+    let sketches = doc.sketches().spatial_sketches();
+    let sketch = sketches.get(index).ok_or_else(|| {
+        let subject = format!("loft section sketch3dIndex {index}");
+        wire_err(subject, format!("a 3D sketch below {}", sketches.len()))
+    })?;
+    let profile = self::index(v, "profileIndex")? as usize;
+    let loops = sketch.closed_loops();
+    let found = loops.get(profile).ok_or_else(|| {
+        let subject = format!("loft section profileIndex {profile} of the 3D sketch {index}");
+        wire_err(subject, format!("one of its {} closed loops", loops.len()))
+    })?;
+    Ok(SketchLoftProfile {
+        sketch: sketch.id(),
+        boundary: loop_boundary(&found.boundary),
+    })
+}
+
 /// The number of the profile in its sketch that has only the curves of this section.
 pub(super) fn profile_index(
     doc: &PartDocument,
     sketch: DocumentSketchId,
     curves: &[SketchEntityId],
 ) -> Option<usize> {
+    if let Some(sketch) = doc.sketches().spatial(sketch) {
+        return sketch.closed_loops().iter().position(|found| {
+            let boundary = found.boundary.iter().map(|side| side.0);
+            boundary.eq(curves.iter().copied())
+        });
+    }
     let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, false).ok();
     let is_section = |profile: SketchPrismSelection| {
         let boundary = profile.outer.iter().map(|member| member.curve);

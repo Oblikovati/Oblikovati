@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire-backed atomic commit execution for all 18 declarative [`Sketch3DPanelKind`] panels on
+//! Wire-backed atomic commit execution for the declarative [`Sketch3DPanelKind`] panels on
 //! [`DesktopRuntime`] (#4303).
 
 use super::{
@@ -40,6 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Sketch3DPanelKind::Dimension => self.commit_spatial_dimension(&spec, picks),
             Sketch3DPanelKind::Transform => self.commit_spatial_transform(),
             Sketch3DPanelKind::ProjectTo3DSketch => self.commit_planar_projection(picks),
+            Sketch3DPanelKind::Mirror => self.commit_spatial_mirror(picks),
             _ => self.commit_panel_batch(kind, &spec, picks, triad_delta),
         }
     }

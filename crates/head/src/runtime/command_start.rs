@@ -69,6 +69,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refuse_deferred_command(command_id)?;
         if self.try_dispatch_known_command(command_id)? {
             self.note_contextual_environment(raw_id);
+            self.follow_view_projection("");
             return Ok(());
         }
         if !self.workspace.repl().has_tool(command_id) {

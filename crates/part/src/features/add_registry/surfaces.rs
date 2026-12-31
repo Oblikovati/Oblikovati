@@ -6,7 +6,8 @@ use crate::features::{
     surfacing_slices::{
         attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
         freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
-        planarize, subdiv_revolve, surface_primitive, surface_repair, symmetric_fillet,
+        planarize, project_curve, subdiv_revolve, surface_primitive, surface_repair,
+        symmetric_fillet,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -230,6 +231,12 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a curve flat in the nearest plane or in a given plane.",
         &planarize::PLANARIZE_ARGS,
         planarize::add_flat_curve,
+    ),
+    kind(
+        project_curve::KIND_PROJECT_CURVE,
+        "Project a curve on a surface or on a subdivision body.",
+        &project_curve::PROJECT_CURVE_ARGS,
+        project_curve::add_projected_curves,
     ),
     kind(
         curve_fillet::KIND_CURVE_FILLET,

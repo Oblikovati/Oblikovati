@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Transform (`sketch3d.transform`) handler for 3D sketches (`move`, `copy`, `rotate`, `delete`).
+//! Transform (`sketch3d.transform`) handler for 3D sketches (`move`, `copy`, `rotate`,
+//! `mirror`, `delete`).
 
 use super::*;
 use crate::{
@@ -16,17 +17,44 @@ pub(super) fn apply(
     ids: &mut RecipeIdAllocator,
     request: Transform3DArgs,
 ) -> Result<Vec<u8>, Error> {
-    let mut recipe = spatial_at(sketches, request.sketch_index)?.recipe();
-    let selection = request.entities.as_deref().unwrap_or(&[]);
-    validate_selection(&recipe, selection)?;
-    let created = apply_transform_op(params, &mut recipe, ids, selection, &request)?;
-    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
+    let source = spatial_at(sketches, request.sketch_index)?;
+    let (updated, created) = match request.op.as_str() {
+        "mirror" => mirrored(source, ids, &request)?,
+        _ => transformed(params, source, ids, &request)?,
+    };
     let count = wire_count(entity_count(&updated))?;
     sketches.replace_spatial(updated).map_err(api_err)?;
     encode_reply(&Transform3DResult {
         created: (!created.is_empty()).then_some(created),
         entity_count: count,
     })
+}
+
+/// The copies on the other side of the plane through `center` with the normal `axis`.
+fn mirrored(
+    source: &SpatialSketch,
+    ids: &mut RecipeIdAllocator,
+    request: &Transform3DArgs,
+) -> Result<(SpatialSketch, Vec<u64>), Error> {
+    let center = require_vec3(&request.center, "center")?;
+    let axis = require_vec3(&request.axis, "axis")?;
+    let selection = request.entities.iter().flatten().copied().collect();
+    let made = source.with_mirrored_entities(&selection, [center, axis], ids);
+    made.map_err(|cause| Error(format!("sketch3d.transform: {cause}")))
+}
+
+fn transformed(
+    params: &ParameterSheet,
+    source: &SpatialSketch,
+    ids: &mut RecipeIdAllocator,
+    request: &Transform3DArgs,
+) -> Result<(SpatialSketch, Vec<u64>), Error> {
+    let mut recipe = source.recipe();
+    let selection = request.entities.as_deref().unwrap_or(&[]);
+    validate_selection(&recipe, selection)?;
+    let created = apply_transform_op(params, &mut recipe, ids, selection, request)?;
+    let updated = SpatialSketch::from_recipe(&recipe).map_err(Error)?;
+    Ok((updated, created))
 }
 
 fn apply_transform_op(
@@ -42,7 +70,7 @@ fn apply_transform_op(
         "rotate" => run_rotate_op(params, recipe, selection, request),
         "delete" => run_delete_op(recipe, selection),
         other => Err(Error(format!(
-            "sketch3d.transform: unknown op {other:?} (want move|copy|rotate|delete)"
+            "sketch3d.transform: unknown op {other:?} (want move|copy|rotate|mirror|delete)"
         ))),
     }
 }

@@ -3,3 +3,4 @@
 
 pub mod menu_studio1;
 pub mod shared;
+pub mod surface_ribbon;

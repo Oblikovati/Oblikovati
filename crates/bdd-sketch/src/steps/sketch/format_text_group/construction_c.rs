@@ -33,9 +33,7 @@ fn rectangle_remains_in_place(world: &mut BddWorld) {
 
 #[given("the user selects the top edge and applies Construction")]
 fn select_top_edge_and_apply_construction(world: &mut BddWorld) {
-    pick::click(world, Target::Edge(Side::Top));
-    expect::selected(world, 1);
-    curve_format::convert_selected(world);
+    curve_format::convert_top_edge(world, CONSTRUCTION);
 }
 
 #[when("the user right-clicks the top edge's Parallel constraint glyph")]
@@ -60,9 +58,9 @@ fn edge_marking_menu_construction_and_centerline(world: &mut BddWorld) {
 
 #[given("the user creates a Two Point Rectangle and a linear length dimension for its top edge")]
 fn create_rectangle_with_top_dimension(world: &mut BddWorld) {
-    pick::seed_rectangle(world);
-    round_tool::leave(world);
-    pick::look_at_sketch(world);
+    pick::draw_rectangle(world);
+    pick::dimension_top_side(world);
+    trace::note_start(world);
 }
 
 #[given("the user exits the command and selects the top edge")]

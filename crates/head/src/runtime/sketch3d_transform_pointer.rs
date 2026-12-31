@@ -120,13 +120,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A second click on an item removes it from the selection.
     fn pick_transform_geometry(&mut self, position: [i32; 2]) -> Result<(), String> {
-        let found = self.pick_spatial_at(SelectorKind::SketchEntity, position)?;
-        let found = match found {
-            Some(found) => Some(found),
-            None => self.pick_spatial_at(SelectorKind::Vertex, position)?,
-        };
-        let is_sketch_item = |item: &str| item.starts_with("entity:") || item.starts_with("point:");
-        let found = found.filter(|(item, _)| is_sketch_item(item));
+        let found = self.pick_spatial_geometry(position)?;
         let (item, at) = found.ok_or("3D Transform: no 3D sketch geometry at this point")?;
         self.toggle_transform_item(&item, at);
         self.settle_transform_geometry();
