@@ -5,6 +5,7 @@ use super::{
 use crate::parameter::ParameterCollection;
 use oblikovati_solve::{
     ad::DualNumber,
+    nonlinear::{SolveOptions, SolveTermination, solve_constraints},
     residual::{ResidualBlock, ResidualError, ResidualSource},
 };
 use std::collections::BTreeSet;
@@ -123,9 +124,37 @@ impl<'a> FixedColumns<'a> {
     /// An arc with three fixed points is round already when its two radii agree. The user did not
     /// add this relation, thus it must not tell that the sketch is over-constrained (#4432). Radii
     /// that do not agree stay a conflict.
-    fn satisfy(&self, residual: &GroundedResidual) -> bool {
+    ///
+    /// Fix holds the fit points of a spline and not its shape between them, thus a Smooth relation
+    /// of a join that is smooth already is not one too many (smooth-11).
+    fn satisfy(&self, residual: &GroundedResidual, origin: SketchRelationId) -> bool {
+        let is_arc = matches!(origin, SketchRelationId::ArcCircularity(_));
+        if is_arc && residual.variables.is_empty() {
+            return true;
+        }
         let mut columns = residual.variables.iter();
-        columns.all(|column| self.columns.contains(column)) && self.radii_agree(residual)
+        if !columns.all(|column| self.columns.contains(column)) {
+            return false;
+        }
+        match residual.original.equation {
+            super::residual::PlanarEquation::Smooth { .. } => self.are_at_target(residual),
+            _ => is_arc && self.radii_agree(residual),
+        }
+    }
+
+    /// The solver accepts the equations of `residual` without a step.
+    fn are_at_target(&self, residual: &GroundedResidual) -> bool {
+        let block = ResidualBlock {
+            source: residual,
+            variables: &residual.variables,
+            equations: residual.original.equations(),
+        };
+        let options = SolveOptions {
+            max_iterations: 0,
+            ..SolveOptions::default()
+        };
+        solve_constraints(self.values, &[block], options, || false)
+            .is_ok_and(|checked| checked.termination == SolveTermination::Converged)
     }
 
     fn radii_agree(&self, residual: &GroundedResidual) -> bool {
@@ -155,9 +184,7 @@ fn ground_residuals(
         .zip(sources)
         .filter_map(|(origin, source)| {
             let residual = GroundedResidual::new(source, layout);
-            let redundant = matches!(origin, SketchRelationId::ArcCircularity(_))
-                && (residual.variables.is_empty() || fixed.satisfy(&residual));
-            (!redundant).then_some((origin, residual))
+            (!fixed.satisfy(&residual, origin)).then_some((origin, residual))
         })
         .unzip()
 }
