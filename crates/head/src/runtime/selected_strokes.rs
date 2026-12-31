@@ -12,6 +12,9 @@ use std::collections::BTreeSet;
 /// The start of the name of a selected spline handle; its number follows.
 pub(super) const SPLINE_HANDLE_KEY: &str = "occurrence:spline_handle:";
 
+/// The start of the name of a selected helix axis; the number of its helix follows.
+pub(super) const HELIX_AXIS_KEY: &str = "occurrence:helix_axis:";
+
 /// The width of the outline of a selected item.
 pub(super) const SELECTED_WIDTH: f32 = 3.0;
 
@@ -20,6 +23,8 @@ pub(super) const SELECTED_WIDTH: f32 = 3.0;
 pub(super) struct SelectedStrokes {
     /// The sketch and the entity of each stroke.
     curves: BTreeSet<(u64, u64)>,
+    /// The sketch and the helix of each axis. An axis has the entity key of its helix.
+    axes: BTreeSet<(u64, u64)>,
     color: Rgba,
 }
 
@@ -27,10 +32,7 @@ impl SelectedStrokes {
     /// The line type of each stroke stays.
     pub(super) fn paint(&self, items: &mut [SketchRenderItem]) {
         for item in items {
-            let is_selected = item
-                .entity_key
-                .is_some_and(|key| self.curves.contains(&key));
-            if is_selected
+            if self.holds(item)
                 && let SketchRenderPrimitive::Paths3D { color, width, .. } = &mut item.primitive
             {
                 *color = self.color.clone();
@@ -38,6 +40,17 @@ impl SelectedStrokes {
             }
         }
     }
+
+    fn holds(&self, item: &SketchRenderItem) -> bool {
+        let is_axis = || matches!(&item.primitive, SketchRenderPrimitive::Paths3D { paths, .. } if is_segment(paths));
+        item.entity_key
+            .is_some_and(|key| self.curves.contains(&key) || self.axes.contains(&key) && is_axis())
+    }
+}
+
+/// An axis is one segment. Its helix has many more points.
+fn is_segment(paths: &[Vec<[f64; 3]>]) -> bool {
+    matches!(paths, [path] if path.len() == 2)
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -60,6 +73,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut handles = sketch.spline_handles().iter();
         let handle = handles.find(|handle| handle.id.0 == id)?;
         Some((sketch.id().0, handle.id.0))
+    }
+
+    /// The sketch and the helix of a selected helix axis in the open 3D sketch.
+    fn helix_axis_stroke(&self, item: &str) -> Option<(u64, u64)> {
+        let id = item.strip_prefix(HELIX_AXIS_KEY)?.parse::<u64>().ok()?;
+        let part = self.workspace.active_document()?.as_part()?;
+        let sketches = part.document().sketches().spatial_sketches();
+        let sketch = sketches.iter().find(|sketch| sketch.editing())?;
+        let has_helix = sketch.helices().iter().any(|helix| helix.id.0 == id);
+        has_helix.then_some((sketch.id().0, id))
     }
 
     /// The curves that the user made construction show their new look until the selection changes.
@@ -88,8 +111,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 handle.or_else(|| self.construction_stroke(&item))
             })
             .collect();
-        match self.outline_color().filter(|_| !curves.is_empty()) {
-            Some(color) => SelectedStrokes { curves, color },
+        let axes = self.items_in_selection_color().into_iter();
+        let axes: BTreeSet<_> = axes
+            .filter_map(|item| self.helix_axis_stroke(&item))
+            .collect();
+        let is_empty = curves.is_empty() && axes.is_empty();
+        match self.outline_color().filter(|_| !is_empty) {
+            Some(color) => SelectedStrokes {
+                curves,
+                axes,
+                color,
+            },
             None => SelectedStrokes::default(),
         }
     }
