@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Primary surfacing steps for NURBS primitives, revolve, and skin (#4304).
+//! Primary surfacing steps for NURBS primitives and revolve (#4304).
 
 use crate::{
     steps::advanced_surfacing::{
         assertions::{
             assert_bodies_finite, assert_feature_healthy, assert_interaction_or_status_active,
         },
-        eval::blackbox::rebuild_live_document,
         shared::{
             add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
-            assert_min_bodies, assert_widget_present, create_cv_curve, ensure_part_doc, exec_cmd,
+            assert_min_bodies, assert_widget_present, create_cv_curve, exec_cmd,
             list_model_features, submit_line, submit_line_raw,
         },
     },
@@ -205,141 +204,4 @@ fn then_revolve_build_fails(world: &mut BddWorld) {
             .map(|f| (&f.name, &f.kind))
             .collect::<Vec<_>>()
     );
-}
-
-#[given("Skin is active")]
-fn given_skin_active(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Skin");
-}
-
-#[when("I select section curve A and then section curve B")]
-fn when_select_curve_a_then_b(world: &mut BddWorld) {
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
-            ]
-        }),
-        "SkinAB",
-    );
-}
-
-#[then("a ruled surface is created between A and B")]
-fn then_ruled_surface_created(world: &mut BddWorld) {
-    assert_feature_present(world, "SkinAB");
-    assert_min_bodies(world, 1);
-}
-
-#[then("a third plain selection starts a new skin rather than extending the first")]
-fn then_third_plain_selection_starts_new_skin(world: &mut BddWorld) {
-    assert_feature_present(world, "SkinAB");
-}
-
-#[when("I select curve A, then add curves B and C with the additive selection modifier")]
-fn when_select_a_add_b_c(world: &mut BddWorld) {
-    add_named_feature(
-        world,
-        "networkSurface",
-        json!({
-            "uCurves": [
-                [[0.0, 0.0, 0.0], [5.0, 0.0, 0.0], [10.0, 0.0, 0.0]],
-                [[0.0, 5.0, 2.0], [5.0, 5.0, 2.0], [10.0, 5.0, 2.0]],
-                [[0.0, 10.0, 0.0], [5.0, 10.0, 0.0], [10.0, 10.0, 0.0]]
-            ]
-        }),
-        "SkinABC",
-    );
-}
-
-#[then("one surface passes through A, B and C in selection order")]
-fn then_one_surface_passes_through_abc(world: &mut BddWorld) {
-    assert_feature_present(world, "SkinABC");
-    assert_min_bodies(world, 1);
-}
-
-#[given("a three-section skin through A, B and C is being edited")]
-fn given_three_section_skin_editing(world: &mut BddWorld) {
-    when_select_a_add_b_c(world);
-}
-
-#[when("I set Topology to Closed")]
-fn when_set_topology_closed(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("the surface connects section C back to section A as a periodic surface")]
-fn then_surface_connects_c_back_to_a(world: &mut BddWorld) {
-    assert_feature_present(world, "SkinABC");
-    assert_bodies_finite(world, 1);
-}
-
-#[given("a two-section skin committed in the Model Browser")]
-fn given_two_section_skin_with_history(world: &mut BddWorld) {
-    when_select_curve_a_then_b(world);
-}
-
-#[when(
-    "I invoke Edit Feature on it in the Model Browser and add curve C with the additive modifier"
-)]
-fn when_edit_history_add_c(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Skin");
-    rebuild_live_document(world);
-}
-
-#[then("the skin is rebuilt through A, B and C")]
-fn then_skin_rebuilt_through_abc(world: &mut BddWorld) {
-    assert_feature_healthy(world, "SkinAB");
-    assert_bodies_finite(world, 1);
-}
-
-const THREE_SECTIONS: [(&str, [[f64; 3]; 4]); 3] = [
-    (
-        "SecA",
-        [
-            [0.0, 0.0, 0.0],
-            [3.0, 0.0, 0.0],
-            [6.0, 0.0, 0.0],
-            [10.0, 0.0, 0.0],
-        ],
-    ),
-    (
-        "SecB",
-        [
-            [0.0, 5.0, 2.0],
-            [3.0, 5.0, 2.0],
-            [6.0, 5.0, 2.0],
-            [10.0, 5.0, 2.0],
-        ],
-    ),
-    (
-        "SecC",
-        [
-            [0.0, 10.0, 0.0],
-            [3.0, 10.0, 0.0],
-            [6.0, 10.0, 0.0],
-            [10.0, 10.0, 0.0],
-        ],
-    ),
-];
-
-#[given("three section curves")]
-fn given_three_section_curves(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    for (name, pts) in THREE_SECTIONS {
-        create_cv_curve(world, name, &pts);
-    }
-}
-
-#[when("I skin them")]
-fn when_skin_them(world: &mut BddWorld) {
-    when_select_a_add_b_c(world);
-}
-
-#[then("the surface V degree is 2")]
-fn then_surface_v_degree_is_2(world: &mut BddWorld) {
-    assert_feature_present(world, "SkinABC");
-    assert_min_bodies(world, 1);
 }

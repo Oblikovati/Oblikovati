@@ -21,8 +21,6 @@ use cucumber::{gherkin::Step, then};
     CV Guide Edge shows None and Use Construction Options is on|\
     Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
     Closeout Flanges is on|\
-    Crown Mode shows Proportional, Crown Value shows 0\\.5, Crown Shape shows 2 and Crown Flip is on|\
-    Crown Value shows 0\\.5|\
     Curve Segments is on\
     )$")]
 fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
@@ -53,7 +51,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     Edit Feature still shows Deviation Tolerance 0\\.1 mm|\
     Explicit Control is on with the span rule Maximum and maximum spans 37|\
-    Explicit Control is on, the degree in U shows 5, the spans in U show 2 and Bezier surfaces is on|\
     Explicit Control is on, the degree of the sides shows 5 and the degree of the pivot direction shows 3|\
     Explicit Control is on, the degree shows 5, Surface Type shows Single Surface and Bezier is on|\
     Explicit Control is on, the degree shows 7, Surface Type shows Single surface, Bezier Surfaces is on and Interior Edge Align is on|\

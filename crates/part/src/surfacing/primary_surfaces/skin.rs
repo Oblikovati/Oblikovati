@@ -4,7 +4,9 @@
 use super::{
     NurbsSurfacePatch, PrimarySurfaceError,
     basis::{averaged_clamped_knots, collocation_matrix, greville_abscissae, solve_linear_system},
+    compat::with_bezier_spans,
     make_curves_compatible, orthogonal_unit,
+    skin_closed::closed_skin,
     skin_helpers::{
         average_chord_v_params, prepare_sections, sections_match_endpoints,
         validate_distinct_sections, validate_skin_options,
@@ -45,6 +47,9 @@ pub enum SkinFlowControl {
     ConnectEnds,
 }
 
+/// The largest crown shape: the weight of the middle row is then 2.5.
+pub(super) const MAX_CROWN_SHAPE: f64 = 2.0;
+
 fn default_crown_position() -> f64 {
     0.5
 }
@@ -66,6 +71,9 @@ pub struct SkinOptions {
     #[serde(default)]
     pub explicit_control: bool,
     pub rebuild_spans: Option<usize>,
+    /// The degree along the sections with explicit control; `None` keeps their own degree.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub degree_u: Option<usize>,
     pub min_span_length: f64,
     pub structure: SurfaceStructureMode,
     pub start_continuity: ContinuityOrder,
@@ -83,6 +91,7 @@ impl Default for SkinOptions {
             flow_control: SkinFlowControl::Default,
             explicit_control: false,
             rebuild_spans: None,
+            degree_u: None,
             min_span_length: 0.01,
             structure: SurfaceStructureMode::default(),
             start_continuity: ContinuityOrder::G0Position,
@@ -122,18 +131,33 @@ pub fn skin_surface_with_options(
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     validate_skin_options(sections.len(), options)?;
     validate_distinct_sections(sections)?;
-    let mut prepared = prepare_sections(sections, options)?;
-    if matches!(options.topology, SkinTopology::Closed) && !sections_match_endpoints(&prepared) {
-        prepared.push(prepared[0].clone());
-    }
-    let compat = make_curves_compatible(&prepared)?;
+    let compat = compatible_sections(sections, options)?;
     let v_params = average_chord_v_params(&compat);
+    if options.topology == SkinTopology::Closed {
+        return closed_skin(&compat, &v_params);
+    }
     let v_degree = (compat.len() - 1).min(3);
     let v_knots = averaged_clamped_knots(&v_params, v_degree);
     if compat.len() == 2 {
         return build_two_section_skin(&compat, v_knots, options);
     }
     solve_multi_section_skin(&compat, v_degree, &v_params, v_knots)
+}
+
+/// The sections with one knot vector; a closed skin has the first section again at the end.
+fn compatible_sections(
+    sections: &[NurbsCurve3D],
+    options: &SkinOptions,
+) -> Result<Vec<NurbsCurve3D>, PrimarySurfaceError> {
+    let mut prepared = prepare_sections(sections, options)?;
+    if matches!(options.topology, SkinTopology::Closed) && !sections_match_endpoints(&prepared) {
+        prepared.push(prepared[0].clone());
+    }
+    let compat = make_curves_compatible(&prepared)?;
+    Ok(match options.structure {
+        SurfaceStructureMode::Bezier => compat.iter().map(with_bezier_spans).collect(),
+        _ => compat,
+    })
 }
 
 fn build_two_section_skin(
@@ -228,7 +252,7 @@ struct CrownParams {
 impl CrownParams {
     fn from_options(options: &SkinOptions) -> Self {
         let pos = options.crown_position.clamp(0.05, 0.95);
-        let shape = options.crown_shape.clamp(-1.0, 1.0);
+        let shape = options.crown_shape.clamp(-1.0, MAX_CROWN_SHAPE);
         let w_mid_factor = (1.0 + 0.75 * shape).clamp(0.2, 3.0);
         let (b0, b1, b2) = (
             (1.0 - pos).powi(2),

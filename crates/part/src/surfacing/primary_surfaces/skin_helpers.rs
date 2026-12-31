@@ -3,7 +3,7 @@
 
 use super::{
     PrimarySurfaceError,
-    skin::{SkinCrownMode, SkinFlowControl, SkinOptions, SkinTopology},
+    skin::{MAX_CROWN_SHAPE, SkinCrownMode, SkinFlowControl, SkinOptions, SkinTopology},
     vec_dist,
 };
 use crate::surfacing::{align_rebuild::rebuild_curve, curves::NurbsCurve3D};
@@ -36,8 +36,8 @@ fn validate_skin_crown_and_rebuild(opt: &SkinOptions) -> Result<(), PrimarySurfa
         return Err(err("skin crown value must be finite".into()));
     }
     let (sh, pos) = (opt.crown_shape, opt.crown_position);
-    if !sh.is_finite() || !(-1.0..=1.0).contains(&sh) {
-        let msg = format!("crown_shape ({sh}) must be finite and in [-1.0, 1.0]");
+    if !sh.is_finite() || !(-1.0..=MAX_CROWN_SHAPE).contains(&sh) {
+        let msg = format!("crown_shape ({sh}) must be finite and in [-1.0, {MAX_CROWN_SHAPE}]");
         return Err(err(msg));
     }
     if !pos.is_finite() || !(0.05..=0.95).contains(&pos) {
@@ -122,7 +122,8 @@ fn rebuild_skin_sections(
     let eff = effective_rebuild_spans(requested, min_arc, opt.min_span_length);
     for c in out {
         let base_deg = if opt.explicit_control { 3 } else { 1 };
-        let deg = c.degree.max(base_deg).clamp(1, 7);
+        let own = c.degree.max(base_deg).clamp(1, 7);
+        let deg = opt.degree_u.unwrap_or(own);
         *c = rebuild_curve(c, deg, eff)
             .map_err(PrimarySurfaceError::InvalidInput)?
             .curve;

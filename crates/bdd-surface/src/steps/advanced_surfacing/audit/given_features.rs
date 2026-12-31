@@ -191,10 +191,7 @@ fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     a committed tubular offset with Surface Groove, Flip on, Radius 3 mm, Tangent Offset 1 mm and Normal Offset -0\\.5 mm|\
     a committed tubular offset with the radius stations 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end of the curve|\
-    a committed two-section skin whose Crown Mode is Proportional with Crown Value 0\\.5|\
-    a committed two-section skin whose Crown Mode is Proportional with Crown Value 0\\.5, Crown Shape 2 and Crown Flip on|\
     a committed two-section skin whose Flow Control Start is Extend and whose Flow Control End is Connect ends|\
-    a committed two-section skin with Explicit Control on, degree 5 in U, 2 spans in U and Bezier surfaces on|\
     a committed two-section skin with Modify range on|\
     a conform rig that places a flat badge on a curved panel|\
     a conform rig whose destination is a curve on the curved panel|\

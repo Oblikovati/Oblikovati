@@ -33,6 +33,9 @@ pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
 };
 
 pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
+    integer: &["degreeU", "rebuildSpans"],
+    text: &["topology", "crownMode", "crownValue", "crownShape"],
+    boolean: &["crownFlip", "explicitControl", "bezier"],
     list: &["uCurves", "vCurves", "uCurveRefs", "vCurveRefs"],
     ..NO_ARGS
 };
