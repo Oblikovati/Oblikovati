@@ -7,6 +7,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::Dimension;
 
+mod mirror_palette;
 mod surface_controls;
 pub mod transform_bar;
 
@@ -32,6 +33,7 @@ pub enum Sketch3DPanelKind {
     Transform,
     /// Starts in a 2D sketch, and makes a new 3D sketch.
     ProjectTo3DSketch,
+    Mirror,
 }
 
 const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
@@ -121,6 +123,7 @@ const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
         "Project to 3D Sketch",
         "Select faces or planes for the projection",
     ),
+    ("Sketch3D.Mirror", "Mirror", "Select geometry to mirror"),
 ];
 
 const _: () = assert!(SKETCH3D_PANEL_META.len() == Sketch3DPanelKind::ALL.len());
@@ -146,6 +149,7 @@ impl Sketch3DPanelKind {
         Self::Dimension,
         Self::Transform,
         Self::ProjectTo3DSketch,
+        Self::Mirror,
     ];
 
     /// Canonical command ID for this 3D Sketch panel.
@@ -234,7 +238,9 @@ fn attach_extra_sections(kind: Sketch3DPanelKind, spec: &mut PropertyPanelSpec) 
         "endTransitionAngle",
         "endFlatAngle",
     ];
-    if kind == Sketch3DPanelKind::SilhouetteCurve {
+    if kind == Sketch3DPanelKind::Mirror {
+        mirror_palette::finish(&mut spec.actions);
+    } else if kind == Sketch3DPanelKind::SilhouetteCurve {
         spec.sections.push(silhouette_exclusion_section());
     } else if kind == Sketch3DPanelKind::HelicalCurve {
         spec.has_pages = true;
@@ -300,6 +306,7 @@ fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
         K::Spline | K::ControlPointSpline | K::SmoothG2 => spline_controls(kind),
         K::Bend | K::HelicalCurve | K::EquationCurve => parametric_curve_controls(kind),
         K::Dimension | K::Transform => dim_transform_controls(kind),
+        K::Mirror => mirror_palette::controls(),
         _ => surface_controls::surface_and_include_controls(kind),
     }
 }

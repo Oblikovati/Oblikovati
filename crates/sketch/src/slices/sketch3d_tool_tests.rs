@@ -148,6 +148,7 @@ fn a_command_that_picks_model_geometry_sends_the_user_to_its_panel() {
         Kind::HelicalCurve,
         Kind::SilhouetteCurve,
         Kind::Transform,
+        Kind::Mirror,
     ] {
         let mut tool = tool(kind);
         assert!(tool.options().is_empty());
@@ -159,6 +160,23 @@ fn a_command_that_picks_model_geometry_sends_the_user_to_its_panel() {
         let reason = refusal(tool.on_enter());
         assert!(reason.contains("panel for interactive picks"), "{reason}");
     }
+}
+
+#[test]
+fn mirror_is_a_pattern_command_with_the_method_of_transform() {
+    use oblikovati_command_core::{CommandCatalog, CommandSlice};
+    let mut catalog = CommandCatalog::default();
+    Sketch3DCommandSlice::register_slices(&mut catalog).expect("slices");
+    let mirror = catalog.resolve_id_or_alias("MIRROR3D").expect("Mirror");
+    assert_eq!(
+        (mirror.id.as_str(), mirror.category.as_str()),
+        ("Sketch3D.Mirror", "Pattern")
+    );
+    let method = |kind| {
+        let endpoints = Sketch3DCommandSlice::of(kind).wire_handler().into_option();
+        endpoints.expect("a method")[0].method
+    };
+    assert_eq!(method(Kind::Mirror), method(Kind::Transform));
 }
 
 #[test]

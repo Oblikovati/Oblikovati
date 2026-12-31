@@ -5,12 +5,15 @@ use super::{FeatureReadFootprint, FeatureReadKey, work_geometry::WorkGeometryEva
 mod sections;
 #[path = "sketch_loft_spatial.rs"]
 mod spatial;
+#[path = "sketch_loft_loop.rs"]
+mod spatial_loop;
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot, sketch::SketchEntityId};
 pub(crate) use sections::ResolvedLoft;
 pub use sections::{
-    ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft, SketchLoftProfile,
-    SketchLoftSections,
+    LoftProfileSource, ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft,
+    SketchLoftProfile, SketchLoftSections,
 };
+pub(crate) use spatial_loop::loop_boundary;
 
 /// An exact authored circle in its source sketch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

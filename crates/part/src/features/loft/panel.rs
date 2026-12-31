@@ -165,13 +165,27 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
 fn sections(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
     let picks = input.sketch_picks("sections")?;
     let section = |pick: &SketchPick| match &pick.item {
-        None => Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": 0 })),
-        Some((kind, profile)) if kind == "profile" => {
-            Ok(json!({ "sketchIndex": pick.sketch.index, "profileIndex": profile }))
-        }
+        None => Ok(section_args(input, pick, 0)),
+        Some((kind, profile)) if kind == "profile" => Ok(section_args(input, pick, *profile)),
         Some(_) => Err(input.refuse("sections", "profiles, not other sketch items")),
     };
     picks.iter().map(section).collect()
+}
+
+/// The index of a pick counts the 3D sketches after the 2D sketches.
+fn section_args(input: &PanelInput<'_>, pick: &SketchPick, profile: u64) -> Value {
+    let sketches = input.doc.sketches();
+    let id = pick.sketch.id;
+    let spatial = sketches
+        .spatial_sketches()
+        .iter()
+        .position(|it| it.id() == id);
+    match spatial {
+        Some(index) => {
+            json!({ "sketchIndex": 0, "sketch3dIndex": index, "profileIndex": profile })
+        }
+        None => json!({ "sketchIndex": pick.sketch.index, "profileIndex": profile }),
+    }
 }
 
 fn extend_loft_modifiers(values: &mut InitialPanelValues, recipe: &SketchLoftRecipe) {

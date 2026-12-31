@@ -3,7 +3,7 @@
 //! tool panels (#4431).
 
 use super::DesktopRuntime;
-use crate::runtime::sketch3d_panels_helpers;
+use crate::runtime::{sketch3d_datum_rows::datum_prefix_for_panel, sketch3d_panels_helpers};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{EQUATION_SYSTEM, GuiBrowserChoice, Sketch3DPanelKind, equation_in_system};
@@ -116,6 +116,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if kind == Sketch3DPanelKind::Transform {
             return self.take_transform_row(&reference);
         }
+        if kind == Sketch3DPanelKind::Mirror {
+            return self.take_mirror_plane_row(&reference);
+        }
         self.handle_sketch3d_viewport_pick(&reference, [0.0; 3]);
         true
     }
@@ -145,6 +148,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Sketch3DPanelKind::IncludeGeometry => true,
             Sketch3DPanelKind::Transform => return self.take_transform_row(reference),
+            Sketch3DPanelKind::Mirror => return self.take_mirror_plane_row(reference),
             _ => false,
         };
         if !accepted {
@@ -197,6 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             K::Line if n >= 1 => NEXT_LINE_POINT_PROMPT.into(),
             K::Arc => self.arc_status_after_pick(n).into(),
             K::CurveOnFace => FACE_CURVE_PROMPT.into(),
+            K::Mirror => self.spatial_mirror_prompt().into(),
             _ => format!("{}: {n} selected", kind.title()),
         }
     }
@@ -440,7 +445,9 @@ pub(super) fn sketch3d_commit_status(
         {
             "Ready".into()
         }
-        Sketch3DPanelKind::CurveOnFace if keep_open => kind.prompt().into(),
+        Sketch3DPanelKind::CurveOnFace | Sketch3DPanelKind::Mirror if keep_open => {
+            kind.prompt().into()
+        }
         _ => msg,
     }
 }
@@ -462,26 +469,5 @@ fn helical_status_after_pick(kind: Sketch3DPanelKind, n: usize) -> String {
         1 => "Select end point of helix axis".into(),
         2 => "Select helix start point".into(),
         _ => format!("{}: {n} selected", kind.title()),
-    }
-}
-
-fn datum_prefix_for_panel(kind: Sketch3DPanelKind, row_kind: &str) -> Option<&'static str> {
-    use Sketch3DPanelKind as K;
-    match (kind, row_kind) {
-        (
-            K::IntersectionCurve
-            | K::SilhouetteCurve
-            | K::ProjectToSurface
-            | K::ProjectTo3DSketch
-            | K::IncludeGeometry
-            | K::Transform,
-            "Work Plane",
-        ) => Some("plane"),
-        (
-            K::SilhouetteCurve | K::ProjectToSurface | K::IncludeGeometry | K::Transform,
-            "Work Axis",
-        ) => Some("axis"),
-        (K::IncludeGeometry, "Work Point") => Some("point"),
-        _ => None,
     }
 }

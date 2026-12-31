@@ -3,8 +3,13 @@
 //! (`sketch3d.regionProperties`) queries for 3D sketches.
 
 use super::*;
-use crate::tolerances::{DIRECTION_TOL, SINGULARITY_TOL};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::{
+    spatial_sketch::loops::{
+        PointLinks, SpatialSketchLoop, line_adjacency, polygon_area_vector, walk_closed_cycle,
+    },
+    tolerances::{DIRECTION_TOL, SINGULARITY_TOL},
+};
+use std::collections::BTreeSet;
 
 pub(super) fn paths(sketches: &DocumentSketches, request: Sketch3DArgs) -> Result<Vec<u8>, Error> {
     let sketch = spatial_at(sketches, request.sketch_index)?;
@@ -28,7 +33,8 @@ pub(super) fn profiles(
     request: Sketch3DArgs,
 ) -> Result<Vec<u8>, Error> {
     let sketch = spatial_at(sketches, request.sketch_index)?;
-    let out = extract_planar_loops(sketch)
+    let out = sketch
+        .closed_loops()
         .into_iter()
         .enumerate()
         .map(profile_3d_info)
@@ -38,14 +44,12 @@ pub(super) fn profiles(
     })
 }
 
-fn profile_3d_info(
-    (i, (area, normal, verts)): (usize, (f64, [f64; 3], usize)),
-) -> Result<Profile3DInfo, Error> {
+fn profile_3d_info((i, found): (usize, SpatialSketchLoop)) -> Result<Profile3DInfo, Error> {
     Ok(Profile3DInfo {
         index: wire_count(i)?,
-        area,
-        normal: Some(normal.to_vec()),
-        vertices: wire_count(verts)?,
+        area: found.area,
+        normal: Some(found.normal.to_vec()),
+        vertices: wire_count(found.vertices)?,
     })
 }
 
@@ -81,20 +85,7 @@ fn parse_accuracy(raw: &str) -> Result<&'static str, Error> {
     }
 }
 
-fn line_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
-    let mut adj: BTreeMap<SketchEntityId, Vec<SketchEntityId>> = BTreeMap::new();
-    for line in sketch.lines().iter().filter(|l| !l.construction) {
-        adj.entry(line.endpoints[0])
-            .or_default()
-            .push(line.endpoints[1]);
-        adj.entry(line.endpoints[1])
-            .or_default()
-            .push(line.endpoints[0]);
-    }
-    adj
-}
-
-fn line_arc_adjacency(sketch: &SpatialSketch) -> BTreeMap<SketchEntityId, Vec<SketchEntityId>> {
+fn line_arc_adjacency(sketch: &SpatialSketch) -> PointLinks {
     let mut adj = line_adjacency(sketch);
     for arc in sketch.arcs().iter().filter(|a| !a.construction) {
         adj.entry(arc.start).or_default().push(arc.end);
@@ -118,10 +109,7 @@ fn extract_chains(sketch: &SpatialSketch) -> Vec<(bool, usize)> {
     chains
 }
 
-fn is_closed_chain(
-    comp: &[SketchEntityId],
-    adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
-) -> bool {
+fn is_closed_chain(comp: &[SketchEntityId], adj: &PointLinks) -> bool {
     comp.len() >= 3
         && comp
             .iter()
@@ -130,7 +118,7 @@ fn is_closed_chain(
 
 fn collect_component(
     start: SketchEntityId,
-    adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
+    adj: &PointLinks,
     visited: &mut BTreeSet<SketchEntityId>,
 ) -> Vec<SketchEntityId> {
     let mut stack = vec![start];
@@ -145,88 +133,6 @@ fn collect_component(
         }
     }
     comp
-}
-
-fn extract_planar_loops(sketch: &SpatialSketch) -> Vec<(f64, [f64; 3], usize)> {
-    let adj = line_adjacency(sketch);
-    let mut visited = BTreeSet::new();
-    let mut loops = Vec::new();
-    for &start in adj.keys() {
-        if visited.contains(&start) {
-            continue;
-        }
-        if let Some(loop_info) = trace_planar_loop(sketch, start, &adj, &mut visited) {
-            loops.push(loop_info);
-        }
-    }
-    for circle in sketch.circles().iter().filter(|c| !c.construction) {
-        let area = std::f64::consts::PI * circle.radius * circle.radius;
-        loops.push((area, circle.normal, 1));
-    }
-    loops
-}
-
-fn trace_planar_loop(
-    sketch: &SpatialSketch,
-    start: SketchEntityId,
-    adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
-    visited: &mut BTreeSet<SketchEntityId>,
-) -> Option<(f64, [f64; 3], usize)> {
-    let order = walk_closed_cycle(start, adj, visited)?;
-    let pts = resolve_loop_points(sketch, &order)?;
-    let area_vec = polygon_area_vector(&pts);
-    let mag = (area_vec[0].powi(2) + area_vec[1].powi(2) + area_vec[2].powi(2)).sqrt();
-    if mag <= DIRECTION_TOL {
-        return None;
-    }
-    Some((
-        mag * 0.5,
-        [area_vec[0] / mag, area_vec[1] / mag, area_vec[2] / mag],
-        pts.len(),
-    ))
-}
-
-fn resolve_loop_points(sketch: &SpatialSketch, order: &[SketchEntityId]) -> Option<Vec<[f64; 3]>> {
-    let pts: Vec<[f64; 3]> = order
-        .iter()
-        .filter_map(|id| sketch.point(*id).map(|p| p.position))
-        .collect();
-    (pts.len() == order.len()).then_some(pts)
-}
-
-fn walk_closed_cycle(
-    start: SketchEntityId,
-    adj: &BTreeMap<SketchEntityId, Vec<SketchEntityId>>,
-    visited: &mut BTreeSet<SketchEntityId>,
-) -> Option<Vec<SketchEntityId>> {
-    let (mut order, mut curr, mut prev) = (Vec::new(), start, None);
-    while visited.insert(curr) {
-        order.push(curr);
-        let nbrs = adj.get(&curr).filter(|n| n.len() == 2)?;
-        let next = nbrs[usize::from(Some(nbrs[0]) == prev)];
-        (prev, curr) = (Some(curr), next);
-        if curr == start {
-            return (order.len() >= 3).then_some(order);
-        }
-    }
-    None
-}
-
-fn polygon_area_vector(pts: &[[f64; 3]]) -> [f64; 3] {
-    let p0 = pts[0];
-    let mut acc = [0.0; 3];
-    for i in 1..pts.len().saturating_sub(1) {
-        let a = [pts[i][0] - p0[0], pts[i][1] - p0[1], pts[i][2] - p0[2]];
-        let b = [
-            pts[i + 1][0] - p0[0],
-            pts[i + 1][1] - p0[1],
-            pts[i + 1][2] - p0[2],
-        ];
-        acc[0] += a[1] * b[2] - a[2] * b[1];
-        acc[1] += a[2] * b[0] - a[0] * b[2];
-        acc[2] += a[0] * b[1] - a[1] * b[0];
-    }
-    acc
 }
 
 fn extract_planar_2d_rings(sketch: &SpatialSketch) -> Vec<Vec<[f64; 2]>> {

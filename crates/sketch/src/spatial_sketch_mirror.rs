@@ -7,7 +7,7 @@ mod copies;
 mod equation;
 
 use super::{SpatialSketch, SpatialSketchRecipe, delete_entities::curve_points};
-use crate::{DocumentSketches, SketchError, sketch::SketchEntityId, vec3, vec3::Vec3};
+use crate::{SketchError, sketch::SketchEntityId, vec3, vec3::Vec3};
 use oblikovati_foundation::RecipeIdAllocator;
 use std::collections::BTreeSet;
 
@@ -49,39 +49,23 @@ impl MirrorPlane {
     }
 }
 
-impl DocumentSketches {
-    /// Add mirrored copies of the points and curves `ids` to the edited 3D sketch. `plane` is a
-    /// position on the plane and its normal. Curves that share a point also share its copy. The
-    /// copy of a curve that follows the model does not follow it, because the model has no edge
-    /// there. The reply has the new curves and points.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::RecipeIdAllocator;
-    /// use oblikovati_sketch::DocumentSketches;
-    /// let mut sketches = DocumentSketches::default();
-    /// let mut allocator = RecipeIdAllocator::default();
-    /// let yz = [[0.0; 3], [1.0, 0.0, 0.0]];
-    /// let refused = sketches.mirror_spatial_entities(&[7].into(), yz, &mut allocator);
-    /// assert!(refused.is_err(), "no 3D sketch is open");
-    /// ```
-    pub fn mirror_spatial_entities(
-        &mut self,
+impl SpatialSketch {
+    /// This sketch with mirrored copies of the points and curves `ids`, and the identities of the
+    /// new ones. `plane` is a position on the plane and its normal. Curves that share a point also
+    /// share its copy. The copy of a curve that follows the model does not follow it, because the
+    /// model has no edge there.
+    pub(crate) fn with_mirrored_entities(
+        &self,
         ids: &BTreeSet<u64>,
         plane: [[f64; 3]; 2],
         allocator: &mut RecipeIdAllocator,
-    ) -> Result<Vec<u64>, SketchError> {
+    ) -> Result<(Self, Vec<u64>), SketchError> {
         let plane = MirrorPlane::new(plane)?;
-        let open = self.spatial_sketches().iter().find(|it| it.editing());
-        let open = open.ok_or_else(|| {
-            SketchError::Definition(format!("mirror of {ids:?}: expected an open 3D sketch"))
-        })?;
         let selected: Ids = ids.iter().copied().map(SketchEntityId).collect();
-        require_geometry(&open.recipe(), &selected)?;
-        let (recipe, created) = copies::mirrored(open, &selected, plane, allocator)?;
-        let updated = SpatialSketch::from_recipe(&recipe).map_err(SketchError::Definition)?;
-        self.replace_spatial(updated)?;
-        Ok(created)
+        require_geometry(&self.recipe(), &selected)?;
+        let (recipe, created) = copies::mirrored(self, &selected, plane, allocator)?;
+        let updated = Self::from_recipe(&recipe).map_err(SketchError::Definition)?;
+        Ok((updated, created))
     }
 }
 
@@ -91,7 +75,7 @@ fn require_geometry(recipe: &SpatialSketchRecipe, selected: &Ids) -> Result<(), 
     let unknown = selected.difference(&known).next().map(|id| id.0);
     if selected.is_empty() || unknown.is_some() {
         return Err(SketchError::Definition(format!(
-            "mirror of {selected:?}: expected points or curves of the open 3D sketch, \
+            "mirror of {selected:?}: expected points or curves of the 3D sketch, \
              got {unknown:?}"
         )));
     }

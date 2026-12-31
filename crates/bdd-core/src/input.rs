@@ -290,9 +290,7 @@ pub fn xtest_move(
         .map_err(|e| format!("XTest motion: {e}"))?
         .check()
         .map_err(|e| format!("XTest motion check: {e}"))?;
-    conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-    std::thread::sleep(std::time::Duration::from_millis(25));
-    Ok(())
+    conn.flush().map_err(|e| format!("X11 flush: {e}"))
 }
 
 #[cfg(target_os = "linux")]
@@ -302,23 +300,15 @@ pub fn xtest_click_button(
     button: u8,
     pos: [i16; 2],
 ) -> Result<(), String> {
-    use x11rb::connection::Connection;
     use x11rb::protocol::xproto::{BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT};
     use x11rb::protocol::xtest::ConnectionExt as _;
-    for (idx, ev) in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT]
-        .into_iter()
-        .enumerate()
-    {
+    for ev in [BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT] {
         conn.xtest_fake_input(ev, button, 0, root, pos[0], pos[1], 0)
             .map_err(|e| format!("XTest button {button}: {e}"))?
             .check()
             .map_err(|e| format!("XTest button check: {e}"))?;
-        conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-        if idx == 0 && matches!(button, 1..=3) {
-            std::thread::sleep(std::time::Duration::from_millis(35));
-        }
     }
-    Ok(())
+    crate::input_release::wait_for_release(conn, root, button)
 }
 
 #[cfg(target_os = "linux")]

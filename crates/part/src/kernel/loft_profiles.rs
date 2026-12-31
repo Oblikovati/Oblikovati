@@ -6,12 +6,17 @@
 use super::*;
 use crate::{
     feature::{
-        sketch_loft::{ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft},
+        sketch_loft::{
+            LoftProfileSource, ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft,
+        },
         sketch_prism::SketchDirectedCurve,
     },
     kernel::{
         sketch_prism::profile_extent::resolved_profile_extent,
-        sweep::path::{NativePath, build_path},
+        sweep::{
+            build_spatial_spine,
+            path::{NativePath, build_path},
+        },
     },
     tolerances::DIRECTION_TOL,
 };
@@ -137,7 +142,7 @@ fn build_loft_solid(
 
 /// Between parallel sections a closed loop goes back through its own material.
 fn require_ring(sections: &[ResolvedLoftProfile<'_>]) -> Result<(), EvaluationFailure> {
-    let normals: Vec<_> = sections.iter().map(|s| s.sketch.plane.normal()).collect();
+    let normals: Vec<_> = sections.iter().map(|s| s.plane().normal()).collect();
     let turn = |normal: &[f64; 3]| {
         let [a, b] = [normals[0], *normal];
         (0..3)
@@ -190,10 +195,7 @@ fn guided_solid_loft(
     let solid = build_guided_solid(sections, rails, tolerance)?;
     require_body_kind(&solid, true)?;
     crate::kernel::checked_shape::require_geometry(&solid, "guided loft result")?;
-    let planes = [
-        profiles[0].sketch.plane,
-        profiles[profiles.len() - 1].sketch.plane,
-    ];
+    let planes = [profiles[0].plane(), profiles[profiles.len() - 1].plane()];
     let (caps, wall_faces) = split_guided_faces(&solid, planes, tolerance.max(1e-3))?;
     let wall = guided_wall_lineage(&wall_faces, &caps, sections, tolerance.max(1e-2))?;
     verify_faces(&solid, &sources(&caps, &wall))?;
@@ -267,16 +269,27 @@ fn size(sections: &[ResolvedLoftProfile<'_>]) -> Result<f64, EvaluationFailure> 
     let mut size = 0.0_f64;
     let mut centers: Vec<[f64; 3]> = Vec::with_capacity(sections.len());
     for section in sections {
-        let extent = resolved_profile_extent(&section.sketch)?;
-        let center = [0, 1].map(|axis| f64::midpoint(extent.minimum[axis], extent.maximum[axis]));
-        let center = section.sketch.plane.to_model(center).map_err(|cause| {
-            Phase::Placement.refused(Kind::InvalidInput, Entity::Body, cause.to_string())
-        })?;
+        let (center, diagonal) = center_and_diagonal(section)?;
         let apart = centers.iter().map(|other| distance(*other, center));
-        size = apart.fold(size.max(extent.diagonal), f64::max);
+        size = apart.fold(size.max(diagonal), f64::max);
         centers.push(center);
     }
     Ok(size)
+}
+
+fn center_and_diagonal(
+    section: &ResolvedLoftProfile<'_>,
+) -> Result<([f64; 3], f64), EvaluationFailure> {
+    let source = match &section.source {
+        LoftProfileSource::Spatial(found) => return Ok((found.center, found.diagonal)),
+        LoftProfileSource::Planar(source) => source,
+    };
+    let extent = resolved_profile_extent(source)?;
+    let center = [0, 1].map(|axis| f64::midpoint(extent.minimum[axis], extent.maximum[axis]));
+    let center = source.plane.to_model(center).map_err(|cause| {
+        Phase::Placement.refused(Kind::InvalidInput, Entity::Body, cause.to_string())
+    })?;
+    Ok((center, extent.diagonal))
 }
 
 fn distance(left: [f64; 3], right: [f64; 3]) -> f64 {
@@ -285,13 +298,8 @@ fn distance(left: [f64; 3], right: [f64; 3]) -> f64 {
 }
 
 fn native_section(section: &ResolvedLoftProfile<'_>) -> Result<NativeSection, EvaluationFailure> {
-    let sketch = section.sketch.sketch.id();
-    let source = crate::history::ResolvedDocumentSketch {
-        sketch: section.sketch.sketch,
-        plane: section.sketch.plane,
-        verification: section.sketch.verification,
-    };
-    let path = build_path(source, &section.boundary)
+    let sketch = section.sketch();
+    let path = section_path(section)
         .map_err(|cause| cause.for_sketch(sketch, format!("loft section {sketch:?}")))?;
     let closed = BRepTool::is_closed(path.wire.as_ref())
         .map_err(|cause| native(Phase::Profile, "section closure", cause))?;
@@ -303,6 +311,21 @@ fn native_section(section: &ResolvedLoftProfile<'_>) -> Result<NativeSection, Ev
         sketch: sketch.0,
         path,
     })
+}
+
+fn section_path(section: &ResolvedLoftProfile<'_>) -> Result<NativePath, EvaluationFailure> {
+    let source = match &section.source {
+        LoftProfileSource::Spatial(found) => {
+            return build_spatial_spine(found.sketch, &section.boundary);
+        }
+        LoftProfileSource::Planar(source) => source,
+    };
+    let source = crate::history::ResolvedDocumentSketch {
+        sketch: source.sketch,
+        plane: source.plane,
+        verification: source.verification,
+    };
+    build_path(source, &section.boundary)
 }
 
 /// Each face comes from one curve or more of each section. These curves are its identity.

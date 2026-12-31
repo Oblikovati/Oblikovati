@@ -14,6 +14,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.store_spatial_pick([400, 300], items, 0);
     }
 
+    /// The cue names the curve or the point that a click gave to the panel.
+    pub(in crate::runtime) fn note_panel_geometry_pick(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        pixel: [i32; 2],
+        item: &str,
+    ) {
+        let word = if item.starts_with("point:") {
+            "Point"
+        } else {
+            "Curve"
+        };
+        let label = format!("{word} ({})", self.spatial_sketch_name());
+        self.store_spatial_pick(pixel, vec![(SpatialItem::PanelPick(kind), label)], 0);
+    }
+
     /// Show overlapping 3D/2D point candidates when a 3D Line start point lands on shared geometry.
     pub(in crate::runtime) fn note_overlapping_line_point_candidates(
         &mut self,

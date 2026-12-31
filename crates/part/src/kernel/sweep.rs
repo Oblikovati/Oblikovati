@@ -25,6 +25,7 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakePipe;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+pub(in crate::kernel) use spatial::build_spatial_spine;
 pub use surface::{SurfaceSweepCandidate, build_surface_sweep};
 
 /// Source roles from the native sweep, independent of result enumeration.

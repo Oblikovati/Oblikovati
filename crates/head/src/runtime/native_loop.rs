@@ -199,8 +199,11 @@ impl NativeLoopContext {
         clients: &mut AutomationClients,
         addins: &mut AddIns,
     ) -> Result<(), String> {
-        let has_input = self.pace.has_input() || desktop.has_waiting_events();
-        if self.order.admits(has_input) {
+        let input = request_order::FrameInput {
+            is_new: desktop.has_waiting_events(),
+            is_left: self.pace.has_input(),
+        };
+        if self.order.admits(input) {
             clients.answer(self, desktop, addins);
         }
         clients.publish(&addins.poll(desktop, self)?);
