@@ -3,6 +3,7 @@
 
 use crate::steps::camera_view::Pixel;
 use crate::steps::sketch::pick::shapes::{ScreenSketch, Segment, along, distance, part_of};
+use crate::steps::sketch::splines_ellipse_group::ellipse_pick::is_covered;
 
 /// The center of the directions of the menu is at the pointer, and its rows are below. These are the
 /// distances from the pointer to the left or the right side, and to the top of the menu.
@@ -37,10 +38,11 @@ impl ScreenSketch {
     /// parts of curves. Without a free place it is the usual empty place.
     ///
     /// # Example
-    /// `shapes.menu_place(view.window(), &labels)`
-    pub fn menu_place(&self, window: [f64; 4], taken: &[Pixel]) -> Pixel {
+    /// `shapes.menu_place(view.window(), &labels, &windows)`
+    pub fn menu_place(&self, window: [f64; 4], taken: &[Pixel], blocked: &[[i16; 4]]) -> Pixel {
         let covered = |at: &Pixel| self.hidden_by_menu((window, MenuRows::OfCurve), *at);
-        let free = |at: &Pixel| self.clearance(*at, taken) >= FREE_PIXELS;
+        let is_blocked = |at: &Pixel| is_covered(blocked, at.map(|part| part.round() as i16));
+        let free = |at: &Pixel| self.clearance(*at, taken) >= FREE_PIXELS && !is_blocked(at);
         let places = Self::net(window).chain(left_places(window)).filter(free);
         let best = places.min_by_key(covered);
         best.unwrap_or_else(|| self.empty_place(window, taken))
@@ -154,11 +156,20 @@ mod tests {
             lines: (0..4).map(side).collect(),
             ..ScreenSketch::default()
         };
-        let place = shapes.menu_place([0.0, 0.0, 1600.0, 1000.0], &[]);
+        let place = shapes.menu_place([0.0, 0.0, 1600.0, 1000.0], &[], &[]);
         assert!(shapes.clearance(place, &[]) >= 28.0, "{place:?}");
         let hidden = corners
             .iter()
             .filter(|corner| covers(place, (1000.0, OfCurve), **corner));
         assert_eq!(hidden.count(), 0, "{place:?}");
+    }
+
+    #[test]
+    fn a_right_click_is_not_on_the_window_of_a_tool() {
+        let (shapes, window) = (ScreenSketch::default(), [0.0, 0.0, 1600.0, 1000.0]);
+        let first = shapes.menu_place(window, &[], &[]);
+        let [left, top] = first.map(|part| part as i16 - 40);
+        let beside = shapes.menu_place(window, &[], &[[left, top, 80, 80]]);
+        assert!(first != beside, "{beside:?} is on the window");
     }
 }

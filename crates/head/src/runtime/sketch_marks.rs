@@ -10,7 +10,10 @@ use super::{
     part_panels::{bounds_contain, point_hits_any_widget},
 };
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{GuiSketchMark, GuiSketchSelectionPriority};
+use oblikovati_gui::{
+    GuiAccessibleRole, GuiAccessibleWidget, GuiDimensionLabel, GuiDimensionLabelRole,
+    GuiSketchMark, GuiSketchSelectionPriority,
+};
 use oblikovati_workspace::DocumentFiles;
 
 /// A shorter movement during a click is not a drag.
@@ -20,6 +23,8 @@ pub(super) const DRAG_START_PIXELS: i32 = 4;
 pub(super) struct SketchMarkState {
     /// The marks of the last frame.
     pub(super) shown: Vec<GuiSketchMark>,
+    /// The texts of the last frame that are not in the document yet.
+    previews: Vec<String>,
     drag: Option<LabelDrag>,
     /// What a click selects first where an entity is under a dimension label.
     pub(super) priority: GuiSketchSelectionPriority,
@@ -47,6 +52,21 @@ impl LabelDrag {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Keep the texts that follow the pointer or a pattern while a tool runs.
+    pub(super) fn note_preview_labels(&mut self, labels: &[GuiDimensionLabel]) {
+        let previews = labels
+            .iter()
+            .filter(|label| label.role == GuiDimensionLabelRole::Preview);
+        self.frame.marks.previews = previews.map(|label| label.text.clone()).collect();
+    }
+
+    /// The text of a preview is at the pointer, thus it must not take the click of its own tool.
+    /// The label also disappeared in each second frame, because the pointer was above it (#4430).
+    pub(super) fn is_preview_label(&self, widget: &GuiAccessibleWidget) -> bool {
+        let mut texts = self.frame.marks.previews.iter();
+        widget.role == GuiAccessibleRole::StaticText && texts.any(|text| *text == widget.label)
+    }
+
     /// The marks at `position` that no panel covers, in the order that they are drawn.
     pub(super) fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
         if self.frame.popup_open {

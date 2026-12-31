@@ -33,6 +33,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
+    /// The row that Find in Browser shows.
+    pub(super) browser_find: Option<super::find_in_browser::BrowserFind>,
     pub(super) pending_events: Vec<ViewportEvent>,
     /// The GUI got a pointer button, and it needs more frames to handle it.
     pub(super) has_open_click: bool,

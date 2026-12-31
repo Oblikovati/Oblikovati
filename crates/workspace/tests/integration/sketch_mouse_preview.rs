@@ -107,6 +107,16 @@ fn the_entity_at_the_cursor_is_marked_with_and_without_a_tool() {
     assert_bounds(hover(&bench, [2.0, 0.05])[1], line);
 }
 
+/// Scenario symmetric:164: the end of a line that a relation has.
+#[test]
+fn a_picked_line_end_stays_marked() {
+    let mut bench = SketchBench::open();
+    bench.add("line", json!({"points": [[0.0, 0.0], [4.0, 0.0]]}));
+    start(&mut bench, "Sketch.Symmetric");
+    bench.workspace.pick_with_sketch_tool([4.0, 0.0], RADIUS_CM);
+    assert_bounds(hover(&bench, [2.0, 3.0])[1], [4.0, 0.0, 4.0, 0.0]);
+}
+
 #[test]
 fn a_fillet_shows_its_arc_and_keeps_the_first_line_marked() {
     let mut bench = SketchBench::open();

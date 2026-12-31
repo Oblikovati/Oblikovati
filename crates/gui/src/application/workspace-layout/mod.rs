@@ -165,6 +165,9 @@ impl WorkspaceLayout {
         self.pending_layout |= self.view.needs_frame();
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState, home_active: bool) {
+        if crate::browser::found_row::new_row(state).is_some() {
+            self.panels.open_panel(panel_tabs::DockPanel::Model);
+        }
         self.panels.sync_dock_states(home_active);
         self.view.sync_before_docking(state);
     }

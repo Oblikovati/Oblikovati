@@ -3,7 +3,10 @@ use super::PlacedSketch;
 use crate::{
     parameter::{ParameterCollection, ParameterError},
     quantity::Dimension,
-    sketch::{SketchError, SketchPoint2D, SketchRelationId, SketchSolveOutcome, same_components},
+    sketch::{
+        SketchError, SketchPoint2D, SketchRelationId, SketchSolveOutcome, nominal_size,
+        same_components,
+    },
 };
 use oblikovati_solve::{diagnostics::ConstraintStructure, nonlinear::SolveTermination};
 
@@ -25,7 +28,7 @@ pub enum SketchEvaluation {
     Numerical(SketchSolveDiagnostics),
     Failed(SketchError),
 }
-/// Freshness against current model-value reads; stale geometry is not verified geometry.
+/// Freshness against the current nominal sizes; stale geometry is not verified geometry.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlacedSketchHealth<'a> {
     Unevaluated,
@@ -136,7 +139,7 @@ fn same_projection_inputs(
     }
 }
 fn parameter_input(parameters: &ParameterCollection<u64>, id: u64) -> SketchParameterInput {
-    match parameters.model_value(id) {
+    match nominal_size(parameters, id) {
         Ok(quantity) => SketchParameterInput::Numeric {
             dimension: quantity.dimension,
             bits: quantity.value.to_bits(),

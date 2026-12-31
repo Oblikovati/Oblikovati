@@ -3,10 +3,8 @@
 //! Dimension labels and marks of the sketches in the active part (#4308).
 
 use crate::{
-    types::WorkspaceError,
-    workspace::Workspace,
-    workspace_sketch_commit::{edited_sketch, preview_dimension},
-    workspace_sketch_selection::DIMENSION_TOOL,
+    types::WorkspaceError, workspace::Workspace, workspace_sketch_commit::edited_sketch,
+    workspace_sketch_dimension::preview_dimension, workspace_sketch_selection::DIMENSION_TOOL,
     workspace_state::WorkspaceState,
 };
 use oblikovati_command_core::{SketchAnnotation, SketchDimensionLabel};

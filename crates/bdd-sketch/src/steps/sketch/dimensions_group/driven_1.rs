@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `sketch/dimension-driven` part 1 (#4306).
 
 use super::super::{measure_tool, pick::Target};
-use super::{annotation, ops};
+use super::{annotation, ops, round_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -137,8 +137,7 @@ fn circle_enlarges_and_driven_updates_20(world: &mut BddWorld) {
 
 #[when("the user exit General Dimension, open Measure and select the circle")]
 fn exit_dimension_open_measure_select_circle(world: &mut BddWorld) {
-    annotation::escape(world, 1);
-    measure_tool::select(world, &[Target::CirclePerimeter]);
+    round_tool::measure(world, Target::CirclePerimeter);
 }
 
 #[then("Measure reports diameter 40.000 mm and radius 20.000 mm")]

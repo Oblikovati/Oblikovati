@@ -289,7 +289,9 @@ fn used_preview_entities(
     });
     let mut used = command.map_or_else(Vec::new, |(_, values)| held_by(values));
     let replaced = replaced_by_preview(tool, parameters);
-    used.retain(|id| !replaced.contains(&id.0) && sketch.read_index().entity_ids().contains(id));
+    // The end of a line is no entity of the public order, but the user can pick it (symmetric:164).
+    let index = sketch.read_index();
+    used.retain(|id| !replaced.contains(&id.0) && index.entity(*id).is_ok());
     used.sort_unstable_by_key(|id| id.0);
     used.dedup();
     (sketch.into_owned(), used)

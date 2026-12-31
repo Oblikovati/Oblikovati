@@ -22,6 +22,9 @@ use crate::application::workspace_layout::{
     browser_feature, browser_origin, browser_view::BrowserBranch,
 };
 use sketch_rows::sketch_row;
+#[path = "browser_found_row.rs"]
+pub(crate) mod found_row;
+pub use found_row::{GuiBrowserRow, GuiFoundRow};
 #[path = "browser_art.rs"]
 pub(crate) mod browser_art;
 /// Draw the browser tree, or the rows a search leaves; example: inside the Model window.
@@ -71,6 +74,7 @@ fn document_rows(
     actions: &mut Vec<GuiShellAction>,
 ) {
     crate::application::model_browser::browser_root::root_row(ui, state, browser, view, actions);
+    found_row::prepare(state, view);
     if let Some(query) = view.query().map(str::to_owned) {
         draw_search_rows(ui, state, browser, &query, view, actions);
         return;
@@ -133,7 +137,8 @@ impl BrowserTree<'_> {
     }
     fn branch(&self, label: &str, default_open: bool) -> Option<imgui::TreeNodeToken<'_>> {
         let node = self.ui.tree_node_config(label).default_open(default_open);
-        let token = match self.expansion {
+        let found = found_row::opens(self.state, label).then_some(true);
+        let token = match found.or(self.expansion) {
             Some(open) => node.opened(open, imgui::Condition::Always).push(),
             None => node.push(),
         };
