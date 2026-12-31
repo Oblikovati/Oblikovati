@@ -7,7 +7,9 @@ use crate::steps::advanced_surfacing::{
         notes::{recall, remember},
         saved_clouds::attach_cloud,
     },
-    curves_ext::derived_curves::assert_no_derived_curve,
+    curves_ext::{
+        derived_curves::assert_no_derived_curve, two_curve_tools::assert_no_combined_curve,
+    },
     domain_checks::create_keypoint_line,
     eval::blackbox::assert_accessible_text_contains,
     geometry_probe::{Point3, distance, edge_samples},
@@ -91,6 +93,7 @@ fn then_estimated_tolerances(world: &mut BddWorld, vtol: f64, gtol: f64) {
 #[then(regex = r#"^no curve is created and the prompt reads "([^"]+)"$"#)]
 fn then_no_curve_created_prompt(world: &mut BddWorld, expected: String) {
     assert_no_derived_curve(world);
+    assert_no_combined_curve(world);
     assert_accessible_text_contains(world, &expected);
 }
 

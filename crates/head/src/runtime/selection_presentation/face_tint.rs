@@ -85,14 +85,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.scene_dirty = true;
     }
 
-    /// A panel shows its own preview colors, thus the faces have no selection color then.
-    fn tint_key(&self) -> TintKey {
-        if self.part_panel.is_active() || self.panel_takes_items() {
-            return TintKey::default();
+    /// A panel of a part shows its own preview colors, thus the faces have no selection color then.
+    /// A panel of a 3D sketch has no such colors, and its picks are the selection (#4430).
+    fn tinted_items(&self) -> Vec<String> {
+        if self.sketch3d_panels.active_panel().is_some() {
+            return self.sketch3d_outlined_items();
         }
-        let items = self.selected_model_items().iter();
-        let faces = items.filter(|item| ModelItem::of(item).is_own_face());
-        let faces: Vec<_> = faces.cloned().collect();
+        if self.part_panel.is_active() || self.panel_takes_items() {
+            return Vec::new();
+        }
+        self.selected_model_items().to_vec()
+    }
+
+    fn tint_key(&self) -> TintKey {
+        let mut faces = self.tinted_items();
+        faces.retain(|item| ModelItem::of(item).is_own_face());
         if faces.is_empty() {
             return TintKey::default();
         }

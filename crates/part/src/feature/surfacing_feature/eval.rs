@@ -236,6 +236,7 @@ impl SurfacingOperation {
                 distance,
                 ..
             } => Some(offset_trimmed_sheet(sheet, *distance)),
+            Self::PlacedCopy { body, placement } => Some(placement.place(body)),
             _ => None,
         }
     }

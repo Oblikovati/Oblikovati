@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The selected construction curves and spline handles of a 3D sketch. A full outline would cover
+//! The selected construction curves, spline handles, and control polygons of a 3D sketch. A full outline would cover
 //! their dashes, thus their own strokes get the color of the selection (#4430).
 
 use super::DesktopRuntime;
@@ -14,6 +14,9 @@ pub(super) const SPLINE_HANDLE_KEY: &str = "occurrence:spline_handle:";
 
 /// The start of the name of a selected helix axis; the number of its helix follows.
 pub(super) const HELIX_AXIS_KEY: &str = "occurrence:helix_axis:";
+
+/// The start of the name of a selected control polygon; the number of its spline follows.
+pub(super) const SPLINE_POLYGON_KEY: &str = "occurrence:spline_polygon:";
 
 /// The width of the outline of a selected item.
 pub(super) const SELECTED_WIDTH: f32 = 3.0;
@@ -75,6 +78,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((sketch.id().0, handle.id.0))
     }
 
+    /// The stroke of a selected control polygon in the open 3D sketch.
+    fn polygon_stroke(&self, item: &str) -> Option<(u64, u64)> {
+        let id = item.strip_prefix(SPLINE_POLYGON_KEY)?.parse().ok()?;
+        let part = self.workspace.active_document()?.as_part()?;
+        let sketches = part.document().sketches().spatial_sketches();
+        let sketch = sketches.iter().find(|sketch| sketch.editing())?;
+        Some(sketch.control_polygon_stroke(id))
+    }
+
     /// The sketch and the helix of a selected helix axis in the open 3D sketch.
     fn helix_axis_stroke(&self, item: &str) -> Option<(u64, u64)> {
         let id = item.strip_prefix(HELIX_AXIS_KEY)?.parse::<u64>().ok()?;
@@ -104,7 +116,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn selected_strokes(&self) -> SelectedStrokes {
         let curves = self.strokes_of_selection(|item| {
             let handle = self.handle_stroke(item);
-            let own = handle.or_else(|| self.construction_stroke(item));
+            let help = handle.or_else(|| self.polygon_stroke(item));
+            let own = help.or_else(|| self.construction_stroke(item));
             own.into_iter().chain(self.projection_strokes(item))
         });
         let axes = self.strokes_of_selection(|item| self.helix_axis_stroke(item));

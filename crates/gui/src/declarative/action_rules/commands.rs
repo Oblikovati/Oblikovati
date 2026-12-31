@@ -29,6 +29,9 @@ fn command(id: &str, state: &GuiCommandState) -> bool {
     if id == "Freeform.AddDistance" && !state.freeform_display.smooth {
         return false;
     }
+    if matches!(id, "Edit.Copy" | "Edit.Cut") && !state.can_copy {
+        return false;
+    }
     let target = in_place_return::has_target(id, state).unwrap_or(true);
     let held = state.drawing_updates_deferred && drawing_command_needs_model(id);
     let blocked_in_express =

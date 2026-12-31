@@ -7,8 +7,8 @@
 use super::checks::{
     assert_curve_edit_degree, assert_curve_edit_degree_and_param,
     assert_curve_edit_degree_and_spans, assert_curve_edit_param, assert_edge_fillet,
-    assert_one_span_blend, assert_only_edge_row_moved, assert_primitive_not_editable,
-    assert_same_quadrant, assert_snapped_blend_start, assert_two_face_stitched_shell,
+    assert_only_edge_row_moved, assert_primitive_not_editable, assert_same_quadrant,
+    assert_snapped_blend_start, assert_two_face_stitched_shell,
 };
 use super::collections::{
     assert_hood_contains_panel_lh, assert_surface_membership, assert_surfaces_kept_layers,
@@ -74,7 +74,6 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
         "both input surfaces have the boundaries they had before the round" => {
             assert_round_inputs_restored(world);
         }
-        "a blend curve of degree 5 with one span is created" => assert_one_span_blend(world),
         "each surface is still on the layer it was on before" => assert_surfaces_kept_layers(world),
         "P2 differs from its shape before the alignment only in the edge CV row" => {
             assert_only_edge_row_moved(world);

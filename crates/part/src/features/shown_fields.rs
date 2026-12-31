@@ -18,8 +18,8 @@ use super::{
     surfacing_slices::{
         achieved, align_panel, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels,
         curve_surface, detach, fill_panel, fillet_panel, freeform_edits, freeform_face,
-        freeform_mirror, freeform_thicken, keypoint_curve, planarize, project_curve, shape_panels,
-        skin, symmetric_fillet, symmetry_align,
+        freeform_mirror, freeform_thicken, keypoint_curve, object_copy, planarize, project_curve,
+        shape_panels, skin, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -132,6 +132,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
 
 fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
+        "Edit.DuplicateMirror" => object_copy::is_shown(field, shown.0),
         curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         _ => true,

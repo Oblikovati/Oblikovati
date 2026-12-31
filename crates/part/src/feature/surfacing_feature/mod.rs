@@ -40,6 +40,7 @@ mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
 mod network;
+mod object_copy;
 mod parameter_links;
 mod replacement_chain;
 mod resolve;
@@ -97,6 +98,7 @@ pub use kinds::{
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub(crate) use network::join_profile;
+pub(crate) use object_copy::{copy_operation, object_body};
 pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
@@ -365,6 +367,11 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end: Option<crate::surfacing::blend_curve::CurveEnd>,
         align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// The body of another object at a place of its own.
+    PlacedCopy {
+        body: Box<BrepBodyModel>,
+        placement: crate::surfacing::object_placement::ObjectPlacement,
     },
     /// The same surface with other directions of U and V.
     ReverseUv {

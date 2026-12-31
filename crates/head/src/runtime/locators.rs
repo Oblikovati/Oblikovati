@@ -14,6 +14,8 @@ mod edit;
 mod label_move;
 #[path = "locator_marker.rs"]
 mod marker;
+#[path = "locator_picks.rs"]
+mod picks;
 #[path = "locator_rows.rs"]
 mod rows;
 
@@ -24,6 +26,7 @@ use marker::MarkerDrag;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_workspace::DocumentFiles;
+pub(super) use picks::LOCATOR;
 
 /// The buttons that change the selected items and not an option.
 const UNPICK: &str = "unpick";
@@ -64,15 +67,17 @@ pub(super) struct Locators {
     marker: Option<MarkerDrag>,
     /// The last press on a label, while no tool runs.
     last_press: LastPress,
-    /// The changed fields of the open Delete Locators.
-    cleanup: Option<cleanup::ChangedFields>,
+    /// The open panel of Delete Locators or of Pick Locator.
+    cleanup: Option<cleanup::TypesPanel>,
+    /// The fields of the last panel of Pick Locator: they tell what a click takes.
+    pickable: cleanup::ChangedFields,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
-        if self.try_move_locator_command(command)? || self.try_delete_locators_command(command)? {
+        if self.try_move_locator_command(command)? || self.try_locator_types_command(command)? {
             return Ok(true);
         }
         let front = self.workspace.active_document();

@@ -84,7 +84,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn can_pick_at(&self, at: Pixel) -> bool {
-        !self.frame.navigation.is_running && self.view_is_free() && !self.view_is_covered(at)
+        !self.frame.navigation.is_running
+            && self.view_is_free()
+            && !self.locator_view_is_covered(at)
     }
 
     /// No panel, no sketch, and no other pick waits for the pointer in the open part.
@@ -169,6 +171,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Takes::Vertices(group) => self.vertices_at(group, at),
             Takes::FaceLoop => self.face_loop_at(at),
             Takes::EdgeLoop => self.edge_loop_at(at),
+            Takes::Locators => Ok(self.locator_at(at)),
         }
     }
 
@@ -177,6 +180,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match takes {
             Takes::Bodies(kind) => self.bodies_in(kind, window),
             Takes::Vertices(group) => self.vertices_in(group, window),
+            Takes::Locators => Ok(self.locators_in(window)),
             Takes::FaceLoop | Takes::EdgeLoop => Err("Click one edge or face for a loop".into()),
         }
     }

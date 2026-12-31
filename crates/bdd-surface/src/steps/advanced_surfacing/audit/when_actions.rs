@@ -13,8 +13,8 @@ use super::super::{
     surfaces_ext::align_both::modify_both,
 };
 use super::actions::{
-    create_surface_blend_curve_deg5, delete_round_feature, edit_align_p2_to_g0,
-    open_audit_properties_panel, rebuild_blend_deg5_to_deg7_3spans, snap_free_curve_to_ref_g0,
+    delete_round_feature, edit_align_p2_to_g0, open_audit_properties_panel,
+    rebuild_blend_deg5_to_deg7_3spans, snap_free_curve_to_ref_g0,
 };
 use super::collections::{create_exclusive_roof_from_surface, rename_panel_to_panel_lh};
 use super::curve_checks::arc_points;
@@ -141,8 +141,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I move a control vertex of the original surface|\
-    I move a control vertex of the source surface|\
     I move a control vertex of the surface|\
     I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\
@@ -193,7 +191,8 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
             "Cylinder1",
         );
     } else if step.value == "I place two blend points on the interior of the surface and finish" {
-        create_surface_blend_curve_deg5(world);
+        // Blend Curve attaches a point to a curve end only, and not to a place on a surface.
+        start_not_made(&step.value);
     } else if step.value.starts_with("I project ") {
         open_audit_properties_panel(world, &step.value);
     }

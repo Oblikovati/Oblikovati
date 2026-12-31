@@ -20,6 +20,8 @@ pub const DELETE_ACTIVE_TITLE: &str = "Delete Active";
 pub const DELETE_MODEL_TITLE: &str = "Delete Model";
 /// The title of the question before the unused objects of the part go away.
 pub const CLEAN_UP_TITLE: &str = "Clean Up";
+/// The title of the question before all instances of the part become independent.
+pub const EXPAND_INSTANCES_TITLE: &str = "Expand Instances";
 
 /// The command that runs after OK in the question `title`; `None` for a message, which only closes.
 ///
@@ -33,6 +35,7 @@ pub fn notice_command(title: &str) -> Option<&'static str> {
         DELETE_ACTIVE_TITLE => Some("Edit.DeleteActive.Confirm"),
         DELETE_MODEL_TITLE => Some("Edit.DeleteModel.Confirm"),
         CLEAN_UP_TITLE => Some("Edit.CleanUp.Confirm"),
+        EXPAND_INSTANCES_TITLE => Some("Edit.ExpandInstances.Confirm"),
         _ => None,
     }
 }

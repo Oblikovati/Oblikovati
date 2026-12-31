@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The measurement locators of a part in the Model Browser (#4405).
 
+use crate::accessibility::record_last_item_checked;
 use crate::accessible_controls::AccessibleControls;
 use crate::widget_abi::double_clicked;
-use crate::{GuiBrowserChoice, GuiCommandState, GuiShellAction};
+use crate::{GuiAccessibleRole, GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
 
 pub(crate) const BRANCH: &str = "Locators";
@@ -18,6 +19,7 @@ pub struct GuiBrowserLocator {
     pub details: Vec<String>,
     /// Why it has no value now.
     pub problem: Option<String>,
+    pub selected: bool,
 }
 
 /// Example: `LocatorRows { ui, state, name }.draw(&browser.locators, actions)` below the branch.
@@ -44,9 +46,10 @@ impl LocatorRows<'_> {
         let color = self.ui.style_color(StyleColor::TextDisabled);
         let faded = (!locator.visible).then(|| self.ui.push_style_color(StyleColor::Text, color));
         let label = format!("{}###locator", locator.name);
-        let node = self.ui.tree_node_config(&label).default_open(true).push();
+        let node = self.ui.tree_node_config(&label).default_open(true);
+        let node = node.selected(locator.selected).push();
         drop(faded);
-        crate::accessibility::record_tree_item(self.ui, &locator.name, true);
+        self.report_row(locator);
         let is_opened = self.ui.is_item_hovered() && double_clicked(self.ui);
         if is_opened && !self.state.transaction_open {
             actions.push(self.action(GuiBrowserChoice::EditLocator(locator.id)));
@@ -58,6 +61,12 @@ impl LocatorRows<'_> {
                 crate::accessibility::record_tree_item(self.ui, detail, true);
             }
         }
+    }
+
+    /// Tell the name of the drawn row, and if the locator is selected.
+    fn report_row(&self, locator: &GuiBrowserLocator) {
+        let (role, picked) = (GuiAccessibleRole::TreeItem, Some(locator.selected));
+        record_last_item_checked(self.ui, role, &locator.name, true, picked);
     }
 
     fn menu(&mut self, locator: &GuiBrowserLocator, actions: &mut Vec<GuiShellAction>) {

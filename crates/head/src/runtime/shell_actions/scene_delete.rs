@@ -2,7 +2,7 @@
 //! Commands that delete the picked surfaces and curves, the whole model, or the empty layers of a
 //! part (#4405). Each one is one undo step.
 
-use super::WireRequest;
+use super::{WireRequest, browser::DELETE};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
     BodyCollectionInfo, BodyInfo, CollectionsDeleteArgs, CollectionsListResult,
@@ -28,7 +28,7 @@ struct Doomed {
 
 /// The user picked the full surface or the full curve `body`, and not only a part of it. A solid
 /// belongs to a chain of features, thus these commands do not take it.
-fn is_whole(body: &BodyInfo, items: &[String]) -> bool {
+pub(super) fn is_whole(body: &BodyInfo, items: &[String]) -> bool {
     let takes = |item: &&String| match ModelItem::of(item) {
         ModelItem::Geometry(it) => match it.kind {
             GeometryKind::Edge => body.faces == 0,
@@ -100,7 +100,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             MODEL => self.ask_delete_model()?,
             NULL_NODES => self.delete_empty_layers()?,
-            _ if Some(command) == notice_command(DELETE_ACTIVE_TITLE) => self.delete_active()?,
+            _ if Some(command) == notice_command(DELETE_ACTIVE_TITLE) => {
+                self.delete_active(DELETE)?
+            }
             _ if Some(command) == notice_command(DELETE_MODEL_TITLE) => self.delete_model()?,
             _ => return Ok(false),
         }
@@ -114,8 +116,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_delete_key(event) || is_text || self.frame.in_sketch || !self.is_active_part() {
             return false;
         }
+        let has_locators = self.delete_picked_locators().unwrap_or_else(|cause| {
+            self.status_message = cause;
+            true
+        });
         match self.doomed_picks() {
-            Ok(picks) if picks == Doomed::default() => return false,
+            Ok(picks) if picks == Doomed::default() => return has_locators,
             Ok(picks) if picks.features.is_empty() => {
                 self.status_message = report(0, picks.locked);
             }
@@ -154,9 +160,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.map(|row| row.id).collect()
     }
 
-    fn delete_active(&mut self) -> Result<(), String> {
+    /// `step` is the name of the undo step.
+    pub(super) fn delete_active(&mut self, step: &str) -> Result<(), String> {
         let picks = self.doomed_picks()?;
-        self.delete_doomed(&picks, Vec::new())
+        self.delete_doomed(step, &picks, Vec::new())
     }
 
     fn ask_delete_model(&mut self) -> Result<(), String> {
@@ -183,11 +190,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let browser = self.frame.projection.browser();
         let sketches = browser.map(|it| it.sketches.iter().map(|row| row.id).collect());
-        self.delete_doomed(&doomed, sketches.unwrap_or_default())
+        self.delete_doomed(DELETE, &doomed, sketches.unwrap_or_default())
     }
 
     fn delete_doomed(
         &mut self,
+        step: &str,
         doomed: &Doomed,
         sketches: Vec<DocumentSketchId>,
     ) -> Result<(), String> {
@@ -195,7 +203,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.clear_picked_items()?;
         if deleted > 0 {
-            self.delete_browser_items(&sketches, &doomed.features)?;
+            self.delete_browser_items(step, &sketches, &doomed.features)?;
         }
         self.status_message = report(deleted, doomed.locked);
         Ok(())
@@ -227,4 +235,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 #[cfg(test)]
 #[path = "scene_delete_tests.rs"]
-mod tests;
+pub(super) mod tests;

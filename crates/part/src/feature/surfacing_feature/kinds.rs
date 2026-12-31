@@ -194,6 +194,15 @@ pub enum CurveEditRecipe {
     Trim {
         keep_end: bool,
     },
+    /// The curve that has its two sources as views along the directions, or along their normals.
+    Combine {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        directions: Option<[[f64; 3]; 2]>,
+    },
+    /// The line that touches both sources; the shortest one is number 1.
+    TangentLine {
+        solution: usize,
+    },
     /// An arc that is tangent to two curves.
     Fillet {
         radius: f64,
@@ -432,6 +441,7 @@ impl super::SurfacingOperation {
             return pair;
         }
         match self {
+            Self::PlacedCopy { .. } => ("Copy", "Copy"),
             Self::Flange { .. } => ("Flange", "Flange"),
             Self::SurfaceFillet { .. } => ("SurfaceFillet", "Surface Fillet"),
             Self::TrimSurface { .. } => ("TrimSurface", "Trim Surface"),

@@ -106,19 +106,29 @@ fn runtime_with_handle() -> Runtime {
 
 /// The color of the only dashed stroke.
 fn color_of_dashes(rt: &mut Runtime) -> Rgba {
+    color_of(rt, SketchLineStyle::Dash)
+}
+
+/// The color of the only stroke with the line type `wanted`.
+fn color_of(rt: &mut Runtime, wanted: SketchLineStyle) -> Rgba {
+    let strokes = strokes_of(rt).into_iter();
+    let mut colors = strokes.filter(|(style, _)| *style == wanted);
+    colors.next().expect("the stroke").1
+}
+
+/// The line type and the color of each stroke. The runtime gives them only after a change.
+fn strokes_of(rt: &mut Runtime) -> Vec<(SketchLineStyle, Rgba)> {
     rt.sync_display_from_workspace().expect("strokes");
     let source = rt.take_sketch_overlay().flatten().expect("strokes");
     let batch = source.sample_display(0.01, &SketchOverlayPalette::dark_default());
     let items = batch.expect("strokes").items.into_iter();
-    let mut colors = items.filter_map(|item| match item.primitive {
+    let looks = items.filter_map(|item| match item.primitive {
         SketchRenderPrimitive::Paths3D {
-            color,
-            line_style: SketchLineStyle::Dash,
-            ..
-        } => Some(color),
+            color, line_style, ..
+        } => Some((line_style, color)),
         _ => None,
     });
-    colors.next().expect("the handle")
+    looks.collect()
 }
 
 /// A click found the handle, but the view did not show it (#4430).
@@ -173,4 +183,32 @@ fn only_the_axis_of_a_helix_gets_the_color_when_the_axis_is_selected() {
     let selected = rt.outline_color().expect("a color");
     let [_, curve] = usual;
     assert_eq!(helix_colors(&mut rt), [selected, curve]);
+}
+
+/// The stroke of the polygon had no key, thus a selected polygon had its usual color (#4430).
+#[test]
+fn a_selected_control_polygon_has_the_color_and_its_spline_does_not() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("Sketch3D.Start").expect("3D sketch");
+    let points = json!([[4.0, 0.0, 0.0], [5.0, 3.0, 0.0], [6.0, 0.0, 0.0]]);
+    let spline = json!({"sketchIndex": 0, "kind": "controlPointSpline", "points": points});
+    call_wire(&mut rt, METHOD_SKETCH3_D_ADD_ENTITY, spline);
+    frame(&mut rt);
+    let palette = SketchOverlayPalette::dark_default();
+    assert_eq!(
+        color_of(&mut rt, SketchLineStyle::Dot),
+        palette.construction
+    );
+    click(&mut rt, [4.5, 1.5, 0.0]);
+    let selected = rt.outline_color().expect("a color");
+    let strokes = strokes_of(&mut rt);
+    assert!(
+        strokes.contains(&(SketchLineStyle::Dot, selected)),
+        "{strokes:?}"
+    );
+    assert!(
+        strokes.contains(&(SketchLineStyle::Solid, palette.geometry)),
+        "{strokes:?}"
+    );
 }

@@ -1,57 +1,78 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Delete Locators: the panel with the types, and one step for all of them (#4405).
+//! Delete Locators and Pick Locator: a panel with the types of the locators, and then the work on
+//! them (#4405).
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
 
-const COMMAND: &str = "Inspect.DeleteLocators";
+const DELETE: &str = "Inspect.DeleteLocators";
+const PICK: &str = "Select.PickLocator";
 
 /// The fields of the open panel that the user changed.
 pub(super) type ChangedFields = Vec<(String, PanelValue)>;
 
+/// The command of the open panel, and its fields.
+pub(super) type TypesPanel = (&'static str, ChangedFields);
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn try_delete_locators_command(&mut self, command: &str) -> Result<bool, String> {
-        if command != COMMAND {
+    pub(super) fn try_locator_types_command(&mut self, command: &str) -> Result<bool, String> {
+        let Some(command) = [DELETE, PICK].into_iter().find(|it| *it == command) else {
             return Ok(false);
-        }
-        let panel = self.cleanup_panel(&[]);
-        let panel = panel.ok_or("Delete Locators: expected an open part")?;
+        };
+        let panel = self.cleanup_panel(command, &[]);
+        let panel = panel.ok_or_else(|| format!("{command}: expected an open part"))?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
-        self.frame.locators.cleanup = Some(Vec::new());
+        self.frame.locators.cleanup = Some((command, Vec::new()));
         self.shell.open_property_panel(panel);
-        self.status_message = "Select the types of the locators to delete".into();
+        let work = if command == PICK { "pick" } else { "delete" };
+        self.status_message = format!("Select the types of the locators to {work}");
         Ok(true)
     }
 
-    fn cleanup_panel(&self, fields: &[(String, PanelValue)]) -> Option<PropertyPanelSpec> {
+    fn cleanup_panel(
+        &self,
+        command: &str,
+        fields: &[(String, PanelValue)],
+    ) -> Option<PropertyPanelSpec> {
         let part = self.workspace.active_document()?.as_part()?.document();
-        Some(part.delete_locators_panel(COMMAND, fields))
+        Some(match command {
+            PICK => part.pick_locator_panel(command, fields),
+            _ => part.delete_locators_panel(command, fields),
+        })
     }
 
     pub(in crate::runtime) fn cleanup_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        self.frame.locators.cleanup.is_some() && spec.is_some_and(|it| it.command_id == COMMAND)
+        let open = self.frame.locators.cleanup.as_ref().zip(spec);
+        open.is_some_and(|((command, _), spec)| spec.command_id == *command)
     }
 
     pub(super) fn edit_cleanup_panel(&mut self, field: &str, value: &PanelValue) -> bool {
         if !self.cleanup_panel_is_open() {
             return false;
         }
-        let mut fields = self.frame.locators.cleanup.take().unwrap_or_default();
+        let Some((command, mut fields)) = self.frame.locators.cleanup.take() else {
+            return false;
+        };
         fields.push((field.to_owned(), value.clone()));
-        if let Some(panel) = self.cleanup_panel(&fields) {
+        if let Some(panel) = self.cleanup_panel(command, &fields) {
             self.shell.update_property_panel(panel);
         }
-        self.frame.locators.cleanup = Some(fields);
+        self.frame.locators.cleanup = Some((command, fields));
         true
     }
 
-    /// Delete the locators. The panel stays open when nothing is there to delete.
+    /// Start the picks, or delete the locators. The panel stays open when nothing is there to
+    /// delete.
     pub(in crate::runtime) fn commit_cleanup_panel(&mut self, keep_open: bool) -> bool {
         if !self.cleanup_panel_is_open() {
             return false;
+        }
+        if let Some((_, fields)) = self.frame.locators.cleanup.take_if(|it| it.0 == PICK) {
+            self.pick_chosen_locators(fields);
+            return true;
         }
         match self.delete_chosen_locators() {
             Ok(()) if !keep_open => {
@@ -64,16 +85,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// The panel covers the view, thus Apply also closes it before the first click.
+    fn pick_chosen_locators(&mut self, types: ChangedFields) {
+        self.shell.close_property_panel();
+        self.start_locator_picks();
+        self.frame.locators.pickable = types;
+    }
+
     fn delete_chosen_locators(&mut self) -> Result<(), String> {
-        let fields = self.frame.locators.cleanup.clone().unwrap_or_default();
+        let open = self.frame.locators.cleanup.clone();
+        let fields = open.map(|(_, fields)| fields).unwrap_or_default();
+        let picked = self.picked_locators();
         let document = self.workspace.active_document_id();
         let document = document.ok_or("Delete Locators: expected an open part")?;
         let deleted = self
             .workspace
             .edit_part(document, "Delete Locators", |part| {
-                part.delete_locators(&fields).map(|_| ())
+                part.delete_locators(&fields, &picked).map(|_| ())
             });
         deleted.map_err(|cause| cause.to_string())?;
+        self.forget_deleted_locators();
         self.status_message = "Locators deleted".into();
         self.refresh_locators();
         Ok(())

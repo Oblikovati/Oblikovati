@@ -25,6 +25,7 @@ fn a_locator_has_a_row_with_its_values_whose_menu_changes_it() {
         visible: true,
         details: vec!["Distance: 10 mm".into()],
         problem: None,
+        selected: false,
     }]);
     probe.find("Locators");
     probe.find("Distance: 10 mm");
@@ -43,6 +44,22 @@ fn a_locator_has_a_row_with_its_values_whose_menu_changes_it() {
     let mut press = || probe.press("Distance1", GuiPointerButton::Left);
     assert!(!asks(&press(), &edit), "one click");
     assert!(asks(&press(), &edit), "a double-click");
+}
+
+#[test]
+fn the_row_of_a_picked_locator_is_marked() {
+    let _lease = crate::test_context::acquire();
+    let row = |name: &str, selected| GuiBrowserLocator {
+        id: 1,
+        name: name.into(),
+        visible: true,
+        details: Vec::new(),
+        problem: None,
+        selected,
+    };
+    let mut probe = part_with(vec![row("Distance1", true), row("Radius1", false)]);
+    assert_eq!(probe.find("Distance1").checked, Some(true));
+    assert_eq!(probe.find("Radius1").checked, Some(false));
 }
 
 #[test]

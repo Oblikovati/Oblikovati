@@ -144,6 +144,18 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Trim",
     ),
     (
+        "Surface.CombineCurves",
+        "Surface.EditCurve",
+        "operation",
+        "Combine",
+    ),
+    (
+        "Surface.LineTangent",
+        "Surface.EditCurve",
+        "operation",
+        "Line Tangent",
+    ),
+    (
         "Surface.NurbsToMesh",
         "Surface.EditMesh",
         "operation",

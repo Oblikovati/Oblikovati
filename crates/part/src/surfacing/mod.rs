@@ -24,6 +24,7 @@ pub(crate) mod iso_curve;
 pub mod keypoint_curves;
 pub mod mesh;
 pub mod network;
+pub mod object_placement;
 pub mod pivot;
 pub mod primary_surfaces;
 mod section_along_rail;

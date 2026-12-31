@@ -6,7 +6,9 @@ use super::{
     super::DesktopRuntime,
     pick_strokes::{Path, PickStrokes},
 };
-use crate::runtime::sketch3d_panels_helpers::{Sketch3DPicks, build_helix_entity_args};
+use crate::runtime::{
+    sketch3d_helix_request::build_helix_entity_args, sketch3d_panels_helpers::Sketch3DPicks,
+};
 use oblikovati_api::wire::AddSketch3DEntityArgs;
 use oblikovati_command_core::{SketchLineStyle, SketchOverlaySampler};
 use oblikovati_gui::Sketch3DPanelKind;
