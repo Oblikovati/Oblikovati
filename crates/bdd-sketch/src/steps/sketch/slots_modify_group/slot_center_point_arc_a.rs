@@ -81,7 +81,7 @@ fn ready_reports_51_dof(world: &mut BddWorld) {
 
 #[then("width 3 and radius 4 and sweep 90 annotations remain")]
 fn width_3_radius_4_sweep_90_remain(world: &mut BddWorld) {
-    annotation::shown(world, &["3"]);
+    annotation::shown(world, &["3", "4", "90.00"]);
     slot_variants::arc_slot_is_wide(world, 3.0);
 }
 
@@ -155,7 +155,7 @@ fn editor_closes_annotation_120(world: &mut BddWorld) {
 
 #[then("the curved band extends")]
 fn curved_band_extends(world: &mut BddWorld) {
-    slot_variants::arc_slot_drawn(world);
+    slot_variants::sides_turn_by(world, 120.0);
 }
 
 #[then("the status is Ready with 51 dimensions needed")]

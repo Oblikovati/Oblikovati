@@ -91,7 +91,8 @@ macro_rules! dispatch_residual {
             E::Smooth {
                 kinds,
                 include_curvature,
-            } => smooth::smooth_residual(vars, *kinds, *include_curvature),
+                gap,
+            } => smooth::smooth_residual(vars, *kinds, *include_curvature, *gap),
         }
     }};
 }

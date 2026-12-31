@@ -204,7 +204,7 @@ impl SketchMeasure {
 }
 
 /// The item of the open sketch, or of one of its placed blocks, at `point`.
-fn measured_item(
+pub(crate) fn measured_item(
     state: &WorkspaceState,
     point: [f64; 2],
     radius: f64,

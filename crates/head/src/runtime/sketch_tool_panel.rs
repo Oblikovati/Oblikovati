@@ -8,6 +8,9 @@ use oblikovati_workspace::DocumentFiles;
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Build the active REPL tool's property panel spec, refined with live sketch context.
     pub(super) fn active_tool_panel_spec(&self) -> Option<PropertyPanelSpec> {
+        if self.places_known_block() {
+            return None;
+        }
         let mut spec = self.workspace.repl().active_tool()?.panel_spec();
         self.refine_mirror_panel(&mut spec);
         self.refine_region_properties_panel(&mut spec);

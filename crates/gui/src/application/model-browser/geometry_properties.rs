@@ -8,7 +8,7 @@ mod geometry_properties_tests;
 use super::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
-use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
+use crate::{GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle};
 use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
 use imgui::Ui;
 use oblikovati_foundation::DocumentSketchId;
@@ -21,7 +21,7 @@ const SIZE: [f32; 2] = [420., 260.];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum PropertiesTarget {
     Sketch(DocumentSketchId),
-    BlockDefinition(String),
+    Block(GuiBlockTarget),
 }
 
 #[derive(Debug)]
@@ -82,10 +82,14 @@ impl GeometryProperties {
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
         self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
     }
-    /// Open on a block definition. The properties vary when only its instances have some.
-    pub(crate) fn request_block(&mut self, name: &str, style: GuiSketchLineStyle, varies: bool) {
-        let target = PropertiesTarget::BlockDefinition(name.into());
-        self.open_target(target, style, varies, varies);
+    /// Open on a block. The properties of a definition vary when only its instances have some.
+    pub(crate) fn request_block(
+        &mut self,
+        block: GuiBlockTarget,
+        style: GuiSketchLineStyle,
+        varies: bool,
+    ) {
+        self.open_target(PropertiesTarget::Block(block), style, varies, varies);
     }
     fn open_target(
         &mut self,

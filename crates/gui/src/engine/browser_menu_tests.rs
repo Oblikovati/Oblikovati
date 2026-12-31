@@ -180,9 +180,9 @@ fn find_gives_the_keys_to_the_field_each_time() {
     }
 }
 
-/// A work plane had no row to let it follow the size of the model (#4432).
+/// A work plane had no row to follow the size of the model or to stay in its place (#4432).
 #[test]
-fn a_work_plane_has_a_row_for_auto_resize() {
+fn a_work_plane_has_rows_for_auto_resize_and_grounded() {
     let id = oblikovati_foundation::DatumFeatureId(7);
     let plane = crate::GuiBrowserFeature {
         id,
@@ -196,6 +196,7 @@ fn a_work_plane_has_a_row_for_auto_resize() {
     browser.request.commands.browser = Some(crate::GuiModelBrowser {
         features: vec![plane],
         plane_auto_resize: [(id, false)].into(),
+        grounded_planes: [id].into(),
         ..Default::default()
     });
     browser.send(Vec::new());
@@ -213,11 +214,11 @@ fn a_work_plane_has_a_row_for_auto_resize() {
         browser.send(vec![GuiInputEvent::PointerButton { button, pressed }]);
     }
     let output = browser.engine.frame(&browser.request).expect("frame");
-    let mut widgets = output.accessible_widgets.iter();
-    let item = widgets
-        .find(|it| it.label == "Auto-Resize")
-        .expect("the menu row");
-    assert_ne!(item.checked, Some(true), "{item:?}");
+    for (label, marked) in [("Auto-Resize", false), ("Grounded", true)] {
+        let mut widgets = output.accessible_widgets.iter();
+        let item = widgets.find(|it| it.label == label).expect("the menu row");
+        assert_eq!(item.checked == Some(true), marked, "{item:?}");
+    }
 }
 
 /// The window kept the setting of an origin plane, thus the file did not have it (#4432).
@@ -227,7 +228,7 @@ fn the_document_decides_and_receives_auto_resize_of_an_origin_plane() {
     let mut browser = Browser::new();
     browser.request.commands.browser = Some(crate::GuiModelBrowser {
         has_origin: true,
-        fixed_origin_planes: Some([item].into()),
+        fixed_origin_items: Some([item].into()),
         ..Default::default()
     });
     browser.send(Vec::new());

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The work planes, work axes, and work points of a part as shapes that a window can draw (#4308).
 
-use super::evaluated::EvaluatedPart;
+use super::{evaluated::EvaluatedPart, origin_shapes::origin_shapes};
 use crate::{
     document::PartDocument,
     eval_source::PartEvalSnapshot,
@@ -9,7 +9,6 @@ use crate::{
         FeatureId, part::PartFeatureDefinition, ucs::ResolvedUcs,
         work_geometry::WorkPlaneDisplaySettings,
     },
-    origin_visibility::OriginItem,
     sketch::SketchPlane,
 };
 
@@ -85,57 +84,6 @@ impl EvaluatedPart {
     }
 }
 
-fn origin_shapes(
-    part: &PartDocument,
-    snapshot: &PartEvalSnapshot,
-    reach: Option<[[f64; 3]; 2]>,
-) -> Vec<DatumShape> {
-    let mut shapes = origin_plane_shapes(part, snapshot);
-    shapes.extend(origin_axis_shapes(part, reach));
-    shapes.push((
-        "origin/point/center".to_owned(),
-        part.origin_visibility().is_visible(OriginItem::CenterPoint),
-        vec![[0.0; 3]],
-    ));
-    shapes
-}
-
-fn origin_plane_shapes(part: &PartDocument, snapshot: &PartEvalSnapshot) -> Vec<DatumShape> {
-    let vis = part.origin_visibility();
-    let settings = WorkPlaneDisplaySettings::default();
-    let specs = [
-        (OriginItem::YzPlane, "yz", SketchPlane::yz()),
-        (OriginItem::XzPlane, "xz", SketchPlane::xz()),
-        (OriginItem::XyPlane, "xy", SketchPlane::xy()),
-    ];
-    specs
-        .into_iter()
-        .filter_map(|(item, name, frame)| {
-            let corners = plane_corners(snapshot, frame, &settings, None)?;
-            Some((
-                format!("origin/plane/{name}"),
-                vis.is_visible(item),
-                corners,
-            ))
-        })
-        .collect()
-}
-
-fn origin_axis_shapes(part: &PartDocument, reach: Option<[[f64; 3]; 2]>) -> Vec<DatumShape> {
-    let vis = part.origin_visibility();
-    [
-        (OriginItem::XAxis, "x", [1.0, 0.0, 0.0]),
-        (OriginItem::YAxis, "y", [0.0, 1.0, 0.0]),
-        (OriginItem::ZAxis, "z", [0.0, 0.0, 1.0]),
-    ]
-    .into_iter()
-    .map(|(item, name, dir)| {
-        let ends = axis_ends([0.0; 3], dir, reach);
-        (format!("origin/axis/{name}"), vis.is_visible(item), ends)
-    })
-    .collect()
-}
-
 fn ucs_is_visible(snapshot: &PartEvalSnapshot, id: FeatureId) -> bool {
     let feature = snapshot.work_geometry.get(id);
     feature.is_ok_and(|feature| match feature.definition() {
@@ -191,7 +139,10 @@ fn plane_corners(
     has_area.then(|| ring(frame, [[x0, y0], [x1, y1]]))?
 }
 
-fn ring(frame: SketchPlane, [[x0, y0], [x1, y1]]: [[f64; 2]; 2]) -> Option<Vec<[f64; 3]>> {
+pub(super) fn ring(
+    frame: SketchPlane,
+    [[x0, y0], [x1, y1]]: [[f64; 2]; 2],
+) -> Option<Vec<[f64; 3]>> {
     let ring = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
     ring.into_iter().map(|at| frame.to_model(at).ok()).collect()
 }

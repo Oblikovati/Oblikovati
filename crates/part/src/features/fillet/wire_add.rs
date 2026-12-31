@@ -174,24 +174,25 @@ fn radius_per_set(
     if count == 1 && is_variable(&sets[0]) {
         return variable_radius(doc, eval, &sets[0]);
     }
+    let chain = tangent_propagation(v, "fillet")?;
     let mut read = Vec::with_capacity(count);
     for index in 0..count {
-        read.push(constant_set(doc, eval, &sets[index], index)?);
+        read.push(constant_set(doc, eval, &sets[index], (index, chain))?);
     }
-    joined_sets(read)
+    joined_sets(read, chain)
 }
 
 fn constant_set(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     set: &Value,
-    index: usize,
+    (index, chain): (usize, bool),
 ) -> Result<(BodySelection, DatumLength), DomainError> {
     let subject = format!("fillet edgeSets[{index}]");
     let variable = ["startRadius", "endRadius", "radiusPoints"];
     require_unused(set, &variable, &subject)?;
     let radius = positive_length(doc, set, "radius", &subject)?;
-    let picked = set_edges(doc, eval, set, &subject, true)?;
+    let picked = set_edges(doc, eval, set, &subject, chain)?;
     Ok((picked, radius))
 }
 
@@ -212,8 +213,10 @@ fn set_edges(
     edge_selection(&eval.evaluate(doc)?, &source, subject)
 }
 
-fn joined_sets(sets: Vec<(BodySelection, DatumLength)>) -> Result<FilletShape, DomainError> {
-    let radius = sets[0].1;
+fn joined_sets(
+    sets: Vec<(BodySelection, DatumLength)>,
+    chain: bool,
+) -> Result<FilletShape, DomainError> {
     let mut picked = BodySelection {
         body: sets[0].0.body.clone(),
         keys: Vec::new(),
@@ -222,13 +225,11 @@ fn joined_sets(sets: Vec<(BodySelection, DatumLength)>) -> Result<FilletShape, D
     for (set, r) in sets {
         append_edge_set(&mut picked, &mut edge_sets, set, r)?;
     }
-    let options = FilletOptions {
-        edge_sets,
-        ..FilletOptions::default()
-    };
+    let mut options = chain_options(chain);
+    options.edge_sets = edge_sets;
     Ok(FilletShape {
         picked,
-        radius,
+        radius: options.edge_sets[0].radius,
         options,
     })
 }

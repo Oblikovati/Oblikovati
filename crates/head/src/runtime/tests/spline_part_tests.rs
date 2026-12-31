@@ -18,6 +18,9 @@ use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchMoveAction, GuiV
 use oblikovati_viewport::ViewportPhysicalKey as Key;
 use serde_json::json;
 
+#[path = "spline_handle_relation_tests.rs"]
+mod handle_relation;
+
 const END: [f64; 2] = [0.0, 0.0];
 const VERTEX: [f64; 2] = [1.0, 2.0];
 const ON_SEGMENT: [f64; 2] = [2.0, 2.0];

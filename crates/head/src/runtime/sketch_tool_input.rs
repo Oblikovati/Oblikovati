@@ -147,10 +147,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.note_cursor(position);
-        if self.click_is_for_dimension_line(position) {
-            return false;
-        }
-        self.dispatch_sketch_click(position, extend)
+        !self.click_is_for_dimension_line(position) && self.dispatch_sketch_click(position, extend)
     }
 
     fn dispatch_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
@@ -404,18 +401,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn show_sketch_tool_panel(&mut self) {
         self.follow_transform_tool();
         self.keep_polygon_settings();
-        let prompt = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|tool| tool.prompt().to_owned());
+        let tool = self.workspace.repl().active_tool();
+        let prompt = tool.map(|tool| tool.prompt().to_owned());
         if self.active_sketch_tool().as_deref() != Some(REGION_PROPERTIES) {
             self.frame.sketch_input.regions = RegionSelection::default();
         }
+        if self.places_known_block() {
+            self.status_message = prompt.unwrap_or_default();
+            return self.shell.close_property_panel();
+        }
         let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            self.status_message = self.resting_status();
-            return;
+            return self.status_message = self.resting_status();
         };
         self.status_message = prompt;
         self.describe_sizes(&mut spec);

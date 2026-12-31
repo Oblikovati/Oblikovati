@@ -95,21 +95,3 @@ pub(crate) fn assert_sketch_blocks(world: &BddWorld, min: usize) {
         "expected at least {min} sketch block definitions, got {count}"
     );
 }
-
-/// Assert the active sketch holds at least `min` sketch block instances.
-pub(crate) fn assert_sketch_block_instances(world: &BddWorld, min: usize) {
-    let sid = active_sketch_index(world);
-    let count = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .block_instances(&SketchArgs { sketch_index: sid })
-        .expect("sketch.blockInstances")
-        .instances
-        .as_deref()
-        .map_or(0, <[_]>::len);
-    assert!(
-        count >= min,
-        "2D sketch {sid}: expected at least {min} block instances, got {count}"
-    );
-}

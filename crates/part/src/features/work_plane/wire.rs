@@ -135,7 +135,9 @@ fn redefine_inputs(
     let placed = placed.map_err(|e| wire_err("redefine work plane", e))?;
     let current = placed.definition().clone();
     let settings = new_settings(placed.plane_display_settings(), req)?;
-    redefine_plane(doc, id, &current, req)?;
+    if req.scalars.is_some() || req.repick.is_some() {
+        redefine_plane(doc, id, &current, req)?;
+    }
     settings.map_or(Ok(()), |settings| doc.set_plane_display(id, settings))
 }
 

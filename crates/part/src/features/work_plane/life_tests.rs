@@ -11,7 +11,9 @@ use crate::{
     },
     kernel::ReferenceShape,
 };
-use oblikovati_api::wire::METHOD_WORK_FEATURES_DELETE;
+use oblikovati_api::wire::{
+    METHOD_WORK_FEATURES_DELETE, METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE as REDEFINE,
+};
 use oblikovati_command_core::PanelValue;
 use serde_json::json;
 
@@ -283,6 +285,31 @@ impl Made {
         }
     }
 
+    /// A grounded plane does not move with its sources and does not need them (#4432).
+    fn assert_stays_when_grounded(&mut self) {
+        let before = self.geometry();
+        self.ground(true);
+        self.assert_survives_the_file();
+        self.assert_follows(false);
+        let changed = self.part.doc.clone();
+        let solid = self.part.doc.features().features()[0].id();
+        self.part.doc.set_suppressed(solid, true).unwrap();
+        assert_eq!(self.geometry(), before, "{}", self.label);
+        self.assert_survives_the_file();
+        self.part.doc = changed;
+        assert_eq!(self.geometry(), before, "{}", self.label);
+    }
+
+    fn ground(&mut self, grounded: bool) {
+        let list = self.part.request(METHOD_WORK_PLANES_LIST, &json!({}));
+        let list = list.unwrap();
+        let own = self.reference();
+        let mut planes = list["planes"].as_array().unwrap().iter();
+        let index = &planes.find(|plane| plane["ref"] == own).unwrap()["index"];
+        let change = json!({ "index": index, "grounded": grounded });
+        self.part.request(REDEFINE, &change).unwrap();
+    }
+
     fn assert_goes_with_its_dependent(&mut self) {
         let own = self.reference();
         let (kind, values) = match own.split_once('/').unwrap().0 {
@@ -341,6 +368,18 @@ fn check(rows: fn(&Picks) -> Vec<Row>) {
 #[test]
 fn each_work_plane_lives_through_the_changes_of_its_part() {
     check(plane_rows);
+}
+
+#[test]
+fn each_grounded_work_plane_stays_and_follows_again_without_the_flag() {
+    let (_, picks) = round_box();
+    for row in plane_rows(&picks) {
+        let mut made = Made::new(round_box().0, &row);
+        made.assert_stays_when_grounded();
+        let held = made.geometry();
+        made.ground(false);
+        assert_eq!(made.geometry() != held, row.follows, "{}", made.label);
+    }
 }
 
 #[test]

@@ -16,7 +16,7 @@ fn type_90_separate_return(world: &mut BddWorld) {
 
 #[then("its pointer-derived width preview displays 8.000 mm")]
 fn width_preview_displays_8_000_mm(world: &mut BddWorld) {
-    slot_tool::asks_for_width(world);
+    expect::field_value(world, "Width", "8.000 mm");
 }
 
 #[then("no completed profile has yet been accepted")]
@@ -28,10 +28,7 @@ fn no_completed_profile_accepted(world: &mut BddWorld) {
     "the user starts Center Point Arc Slot at sketch coordinates (5.079, 9.113) mm and enters radius 4 mm, start direction 0 and end angle 90 degrees"
 )]
 fn start_at_recorded_center_enter_4_0_90(world: &mut BddWorld) {
-    slot_variants::start_center_point_arc_slot(world);
-    slot_variants::click_cpa_center(world, [0.5079, 0.9113]);
-    slot_variants::click_cpa_start(world, [0.9079, 0.9113]);
-    slot_variants::click_cpa_end(world, [0.5079, 1.3113]);
+    slot_variants::start_recorded_arc_slot(world);
 }
 
 #[given("the command has reached width selection")]
@@ -114,17 +111,20 @@ fn cap_radius_10_diameter_20_sweep_180(world: &mut BddWorld) {
 
 #[then("the center arc radius is 10 mm with 90 degree sweep")]
 fn center_arc_radius_10_sweep_90(world: &mut BddWorld) {
-    slot_variants::arc_slot_drawn(world);
+    slot_variants::measure_center_arc_and_outer(world);
+    slot_tool::both_caps_report(world, &["Angle 90.00 deg"]);
+    measure_tool::reports(world, &["Radius 10.000 mm"]);
 }
 
 #[then("the outer side radius is 20 mm with 90 degree sweep")]
 fn outer_side_radius_20_sweep_90(world: &mut BddWorld) {
-    slot_variants::arc_slot_drawn(world);
+    measure_tool::reports(world, &["Radius 20.000 mm"]);
+    slot_tool::both_caps_report(world, &["Angle 90.00 deg"]);
 }
 
 #[then("the selected center and outer arcs have Center Distance 0 mm")]
 fn selected_center_and_outer_center_dist_0(world: &mut BddWorld) {
-    slot_variants::arc_slot_drawn(world);
+    measure_tool::reports(world, &["Center Distance 0.000 mm"]);
 }
 
 #[given(

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use crate::feature::work_geometry::WorkPlaneDisplaySettings;
+
 use super::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError, WorkPlaneFeatureRecipe};
 
-pub(super) const MAX_PROGRAM_VERSION: u32 = 100;
+pub(super) const MAX_PROGRAM_VERSION: u32 = 101;
 
 pub(super) fn program_recipe_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
     let definitions = features
@@ -112,26 +114,30 @@ fn validate_ownership_version(
 fn validate_display_version(
     recipe: &PartFeatureProgramRecipe,
 ) -> Result<(), PartFeatureProgramRecipeError> {
-    if recipe.version < 9
-        && let Some(feature) = recipe
-            .features
-            .iter()
-            .find(|feature| !feature.plane_display.is_default())
-    {
-        return Err(PartFeatureProgramRecipeError::LegacyDefinition {
+    let minimum = |feature: &WorkPlaneFeatureRecipe| display_version(&feature.plane_display);
+    let mut features = recipe.features.iter();
+    let newer = features.find(|feature| recipe.version < minimum(feature));
+    newer.map_or(Ok(()), |feature| {
+        Err(PartFeatureProgramRecipeError::LegacyDefinition {
             feature: feature.id,
-            minimum: 9,
-        });
+            minimum: minimum(feature),
+        })
+    })
+}
+
+/// The first version that can have these settings; a grounded plane has a place since 101.
+fn display_version(settings: &WorkPlaneDisplaySettings) -> u32 {
+    if settings.holds_frame() {
+        return 101;
     }
-    Ok(())
+    if settings.is_default() { 1 } else { 9 }
 }
 
 fn plane_metadata_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
-    if features
-        .iter()
-        .any(|feature| !feature.plane_display.is_default())
-    {
-        return 9;
+    let display = features.iter().map(|it| display_version(&it.plane_display));
+    let display = display.max().unwrap_or(1);
+    if display > 1 {
+        return display;
     }
     if features.iter().any(|feature| feature.normal_flipped) {
         return 8;

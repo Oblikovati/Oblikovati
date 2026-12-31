@@ -27,25 +27,38 @@ pub(super) fn datum_visibility_menu_item(
     }
 }
 
-pub(super) fn plane_auto_resize_menu_item(
+/// The rows for Auto-Resize and Grounded of a work plane of a part.
+pub(super) fn plane_setting_menu_items(
     ui: &imgui::Ui,
     state: &crate::GuiCommandState,
     browser: &GuiModelBrowser,
     feature: &GuiBrowserFeature,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let Some(&automatic) = browser.plane_auto_resize.get(&feature.id) else {
-        return;
-    };
-    let row = ui.menu_row_config("Auto-Resize").selected(automatic);
-    if row.build() {
-        let choice = crate::GuiBrowserChoice::PlaneAutoResize {
-            feature: feature.id,
-            automatic: !automatic,
-        };
-        let document = state.document.unwrap_or(0);
-        actions.push(GuiShellAction::BrowserChoice { document, choice });
+    let settings = plane_settings(browser, feature.id);
+    for (label, marked, choice) in settings.into_iter().flatten() {
+        if ui.menu_row_config(label).selected(marked).build() {
+            let document = state.document.unwrap_or(0);
+            actions.push(GuiShellAction::BrowserChoice { document, choice });
+        }
     }
+}
+
+/// The name of each setting, its present value, and the choice that changes it.
+fn plane_settings(
+    browser: &GuiModelBrowser,
+    feature: oblikovati_foundation::DatumFeatureId,
+) -> Option<[(&'static str, bool, crate::GuiBrowserChoice); 2]> {
+    use crate::GuiBrowserChoice as Choice;
+    let follows = *browser.plane_auto_resize.get(&feature)?;
+    let stays = browser.grounded_planes.contains(&feature);
+    let (automatic, grounded) = (!follows, !stays);
+    let resize = Choice::PlaneAutoResize { feature, automatic };
+    let ground = Choice::PlaneGrounded { feature, grounded };
+    Some([
+        ("Auto-Resize", follows, resize),
+        ("Grounded", stays, ground),
+    ])
 }
 
 pub(super) fn is_feature_selected(

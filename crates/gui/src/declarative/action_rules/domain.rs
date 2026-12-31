@@ -249,7 +249,7 @@ fn is_sketch_constraint_action(action: &Action) -> bool {
             | Action::AnswerCloseLoop(_)
             | Action::EditDimensionValue(_)
             | Action::SetSketchLineStyle { .. }
-            | Action::SetBlockDefinitionStyle { .. }
+            | Action::SetBlockStyle { .. }
             | Action::ToggleSketchFormat(_)
             | Action::ConstrainSketch(_)
             | Action::Dimension(_)

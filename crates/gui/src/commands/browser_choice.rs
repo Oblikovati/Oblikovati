@@ -51,6 +51,20 @@ pub enum GuiPartViewOption {
     AnnotationScale(GuiAnnotationScale),
 }
 
+/// The sketch block that a change of the line properties is for.
+///
+/// ```
+/// use oblikovati_gui::GuiBlockTarget;
+/// assert_ne!(GuiBlockTarget::Definition("Rib".into()), GuiBlockTarget::Definition("Lug".into()));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuiBlockTarget {
+    /// All the placed blocks with this name.
+    Definition(String),
+    /// One placed block of the open sketch.
+    Instance(oblikovati_foundation::SketchLocalEntityId),
+}
+
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
@@ -58,6 +72,12 @@ pub enum GuiBrowserChoice {
     Block(oblikovati_foundation::SketchLocalEntityId),
     /// Change the geometry of the definition of a placed block with the sketch tools.
     EditBlock(oblikovati_foundation::SketchLocalEntityId),
+    /// The same for the row of a definition. The end of this edit also closes the sketch.
+    EditBlockDefinition(String),
+    /// Put more instances of a definition in the open sketch.
+    PlaceBlock(String),
+    /// Replace a placed block of the open sketch with its curves.
+    ExplodeBlock(oblikovati_foundation::SketchLocalEntityId),
     /// Change a circular or rectangular pattern of the open sketch.
     EditSketchPattern(oblikovati_foundation::SketchLocalEntityId),
     /// Change the equations of an equation curve of the open sketch.
@@ -218,6 +238,11 @@ pub enum GuiBrowserChoice {
     PlaneAutoResize {
         feature: oblikovati_foundation::DatumFeatureId,
         automatic: bool,
+    },
+    /// Keep a work plane in its place, or let it follow its sources again (#4432).
+    PlaneGrounded {
+        feature: oblikovati_foundation::DatumFeatureId,
+        grounded: bool,
     },
     /// Let an origin plane follow the size of the model, or keep a constant size (#4432).
     OriginAutoResize {

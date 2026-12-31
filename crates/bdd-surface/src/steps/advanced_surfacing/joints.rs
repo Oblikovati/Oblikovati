@@ -179,6 +179,17 @@ pub(crate) fn assert_smooth_seams(world: &BddWorld, name: &str, curved: bool) {
     assert_joints(&seams, seams.len(), fits);
 }
 
+/// The faces of the feature `name` are tangent where they meet, but not at `sharp` edges.
+///
+/// # Example
+/// `assert_smooth_but(world, "Fillet1", 12);`
+pub(crate) fn assert_smooth_but(world: &BddWorld, name: &str, sharp: usize) {
+    let seams = joints(world, name, true);
+    let is_sharp = |joint: &[Passage; 2]| !is_tangent(joint);
+    assert_joints(&seams, sharp, is_sharp);
+    assert!(seams.len() > sharp, "{name:?}: expected smooth edges also");
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

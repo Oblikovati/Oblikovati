@@ -169,7 +169,7 @@ impl EvaluatedPart {
         }
     }
 
-    fn face_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+    pub(super) fn face_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         let pick = self.nearest_pick(sight.part, sight.line, sight.spans)?;
         Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
     }
@@ -197,19 +197,16 @@ impl EvaluatedPart {
         }
         match self.edge_hit(sight)? {
             Some((edge, _)) => Ok(Some(edge)),
-            None => self.plane_item(sight),
+            None => self.surface_item(sight),
         }
     }
 
-    /// The smallest boundary under the cursor: a point, then a plane, then a curved face.
+    /// The smallest boundary under the cursor: a point, then a work plane or a face.
     fn boundary_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         if let Some(point) = self.point_item(sight)? {
             return Ok(Some(point));
         }
-        match self.plane_item(sight)? {
-            Some(plane) => Ok(Some(plane)),
-            None => self.face_item(sight),
-        }
+        self.surface_item(sight)
     }
 
     fn body_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {

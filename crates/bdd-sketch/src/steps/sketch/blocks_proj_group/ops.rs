@@ -2,48 +2,10 @@
 //! Shared black-box wire, OS-input, and AccessKit helpers for 2D Sketch blocks & projection (#4306).
 
 use crate::world::BddWorld;
-use oblikovati_api::wire::{
-    AddSketchBlockArgs, AddSketchImageArgs, ExplodeSketchBlockArgs, ProjectGeometryArgs, SketchArgs,
-};
+use oblikovati_api::wire::{AddSketchImageArgs, ProjectGeometryArgs, SketchArgs};
 
 pub(super) use super::super::shared::*;
 pub(super) use super::super::shared_asserts::*;
-
-pub(super) fn place_block(world: &mut BddWorld, name: &str) {
-    let idx = ensure_active_sketch(world);
-    world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .add_block_instance(&AddSketchBlockArgs {
-            sketch_index: idx,
-            definition: name.into(),
-            position: Some(vec![0.0, 0.0]),
-            ..Default::default()
-        })
-        .expect("sketch.addBlockInstance");
-}
-
-pub(super) fn explode_block(world: &mut BddWorld) {
-    let idx = ensure_active_sketch(world);
-    let client = world.client().expect("wire client");
-    let listed = client
-        .sketch()
-        .block_instances(&SketchArgs { sketch_index: idx })
-        .expect("sketch.blockInstances");
-    let instance_id = listed
-        .instances
-        .as_deref()
-        .and_then(|s| s.first())
-        .map_or(1, |b| b.id);
-    client
-        .sketch()
-        .explode_block_instance(&ExplodeSketchBlockArgs {
-            sketch_index: idx,
-            instance_id,
-        })
-        .expect("sketch.explodeBlockInstance");
-}
 
 pub(super) fn project_geometry(world: &mut BddWorld, mode: &str) {
     let idx = ensure_active_sketch(world);
@@ -123,15 +85,4 @@ pub(super) fn add_image(world: &mut BddWorld, path: &str) {
             ..Default::default()
         })
         .expect("sketch.addImage");
-}
-
-pub(super) fn assert_block_definitions_present(world: &BddWorld) {
-    let listed = world
-        .client()
-        .expect("wire client")
-        .sketch()
-        .block_definitions()
-        .expect("sketch.blockDefinitions");
-    let count = listed.definitions.as_deref().map_or(0, <[_]>::len);
-    assert!(count > 0, "expected at least one sketch block definition");
 }

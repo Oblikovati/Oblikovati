@@ -153,5 +153,5 @@ fn type_start_dir_0_return(world: &mut BddWorld) {
 #[then("Select end point of center arc is active with angular input")]
 fn select_end_point_active_angular(world: &mut BddWorld) {
     expect::status(world, &["Select end point of center arc"]);
-    expect::text_shown(world, &["Angle"]);
+    expect::text_shown(world, &["Sweep"]);
 }

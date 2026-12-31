@@ -4,8 +4,9 @@
 use super::{
     SketchToolKind,
     polygon_shape::{SIDE_RANGE, SIDES},
-    tool_arc::middle_at_radius,
+    tool_arc::{distance, middle_at_radius, polar},
     tool_direction::typed_end,
+    tool_fields::CENTER_ARC_SIZE,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_steps::{side_of, width_at},
 };
@@ -28,6 +29,8 @@ struct Drawing<'a> {
     primary: Option<f64>,
     secondary: Option<f64>,
     angle: Option<f64>,
+    /// The sweep of a center-point arc or of the center arc of its slot.
+    sweep: Option<f64>,
 }
 
 /// Build the shape of a drawing tool, connected to the sketch points that the user selected.
@@ -43,11 +46,19 @@ pub(super) fn placement(
         primary: recipe.optional("primary", sheet)?,
         secondary: recipe.optional("secondary", sheet)?,
         angle: recipe.optional("angle", sheet)?,
+        sweep: recipe.optional(sweep_field(recipe.kind), sheet)?,
     };
     let mut shape = drawing.shape()?;
     connect(&mut shape, &picked);
     apply_construction(&mut shape, recipe.construction);
     Ok(shape)
+}
+
+fn sweep_field(kind: SketchToolKind) -> &'static str {
+    match kind {
+        SketchToolKind::SlotCenterPointArc => CENTER_ARC_SIZE,
+        _ => "secondary",
+    }
 }
 
 fn apply_construction(shape: &mut SketchPlacementRecipe, construction: bool) {
@@ -356,15 +367,14 @@ impl Drawing<'_> {
         let [center, start_pick, end_pick] = self.three_points()?;
         let start = self.arc_start_from_center(center, start_pick)?;
         let (radius, reach) = (distance(center, start), distance(center, end_pick));
-        if radius <= DIRECTION_TOL || reach <= DIRECTION_TOL {
+        // A typed sweep needs no direction of the end pick.
+        let has_end = self.sweep.is_some() || reach > DIRECTION_TOL;
+        if radius <= DIRECTION_TOL || !has_end {
             return Err(self
                 .recipe
                 .refused("a start and an end that are not at the arc center"));
         }
-        let sweep = self
-            .secondary
-            .filter(|_| self.recipe.kind == SketchToolKind::CenterPointArc);
-        let (end, ccw) = match sweep {
+        let (end, ccw) = match self.sweep {
             Some(s) => self.arc_end_with_sweep(center, start, end_pick, radius, s)?,
             None => arc_end_free(center, start, end_pick, radius, reach),
         };
@@ -453,17 +463,6 @@ impl Drawing<'_> {
             middle[1] + normal[1] * offset,
         ])
     }
-}
-
-fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
-    (b[0] - a[0]).hypot(b[1] - a[1])
-}
-
-fn polar(center: [f64; 2], radius: f64, angle: f64) -> [f64; 2] {
-    [
-        center[0] + radius * angle.cos(),
-        center[1] + radius * angle.sin(),
-    ]
 }
 
 fn arc_end_free(

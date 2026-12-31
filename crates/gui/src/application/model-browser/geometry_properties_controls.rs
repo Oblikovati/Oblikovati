@@ -340,9 +340,9 @@ fn emit_apply(state: &GuiCommandState, editing: &Editing, actions: &mut Vec<GuiS
             sketch: *sketch,
             style,
         },
-        PropertiesTarget::BlockDefinition(name) => GuiShellAction::SetBlockDefinitionStyle {
+        PropertiesTarget::Block(block) => GuiShellAction::SetBlockStyle {
             document,
-            name: name.clone(),
+            block: block.clone(),
             style,
         },
     });
