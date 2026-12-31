@@ -67,6 +67,11 @@ fn draw_misc_panel(panel: RibbonPanel, env: PanelEnv<'_, '_>) -> bool {
             "Attach",
             "Shell.AttachPointCloud",
         ),
+        RibbonPanel::ManageCleanUp => single_cmd(
+            (ui, origin, state, owners, actions),
+            "Delete Locators",
+            "Inspect.DeleteLocators",
+        ),
         RibbonPanel::ManageAuthor => manage_author((ui, origin, state, owners, actions)),
         _ => return unavailable(ui, panel, origin, owners.icons),
     }

@@ -8,15 +8,18 @@ mod count_field;
 pub(super) mod diagnostics;
 mod icons;
 mod inputs;
+mod kept_field;
 mod layout_norm;
 mod left_field;
 mod pages;
+mod panel_event;
 mod parameter_menu;
 mod pick_names;
 mod preset_row;
 mod recent_values;
 mod refusal;
 mod renderer;
+mod source_row;
 mod table;
 mod triggers;
 mod values;
@@ -24,64 +27,17 @@ mod values;
 pub use controls::LAST_ANSWER;
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
+pub use panel_event::PropertyPanelEvent;
 pub use parameter_menu::QuantityTool;
 pub use renderer::PropertyPanelRenderer;
 
-use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_command_core::{CustomViewId, PanelValue, PropertyPanelSpec, SelectorKind};
+use oblikovati_command_core::{CustomViewId, PanelValue, PropertyPanelSpec};
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.
 pub const GENERIC_PROPERTY_PANEL_ID: &str = "Properties###generic-property-panel";
-
-/// Typed UI event emitted by [`PropertyPanelRenderer`] / [`GenericPropertyPanel`].
-#[derive(Clone, Debug, PartialEq)]
-pub enum PropertyPanelEvent {
-    FieldChanged {
-        field_id: String,
-        value: PanelValue,
-    },
-    SelectorActivated {
-        field_id: String,
-        kind: SelectorKind,
-    },
-    Preset(PresetAction),
-    /// The user wants a choice field as a list, or as a row of icons. The panel keeps it.
-    SelectorStyle {
-        field_id: String,
-        is_list: bool,
-    },
-    /// Show the table with the parameters of the document for the quantity field `field_id`.
-    OpenParameters {
-        field_id: String,
-    },
-    /// Give the quantity field `field_id` its value, or its tolerance, with a tool.
-    QuantityTool {
-        field_id: String,
-        tool: QuantityTool,
-    },
-    Apply,
-    Ok,
-    /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
-    /// thus the host decides if it is OK.
-    Confirm,
-    Cancel,
-}
-
-impl PropertyPanelEvent {
-    fn accepts(&self) -> bool {
-        matches!(self, Self::Ok | Self::Apply | Self::Confirm)
-    }
-
-    fn changed(field: &str, value: PanelValue) -> Self {
-        Self::FieldChanged {
-            field_id: field.to_owned(),
-            value,
-        }
-    }
-}
 
 /// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
@@ -118,6 +74,8 @@ pub struct GenericPropertyPanel {
     last_field: Option<String>,
     warning: left_field::ValueWarning,
     pick_names: pick_names::PickNames,
+    kept_field: kept_field::KeptField,
+    source: Option<super::source_breadcrumb::GuiSourceBreadcrumb>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -153,7 +111,7 @@ impl GenericPropertyPanel {
         layout_norm::normalize_spec(&mut spec);
         self.active_selector = pages::first_selector_id(&spec);
         self.presets = preset_row::PresetControls::default();
-        self.preview = None;
+        (self.preview, self.source) = (None, None);
         self.table_cell_active = false;
         self.spec = Some(spec);
         self.open.set_open(true);
@@ -237,10 +195,11 @@ impl GenericPropertyPanel {
     /// assert!(!panel.is_open());
     /// ```
     pub fn close(&mut self) {
-        self.spec = None;
+        (self.spec, self.source) = (None, None);
         self.bounds = None;
         self.active_selector = None;
         self.last_field = None;
+        self.kept_field = kept_field::KeptField::default();
         self.presets = preset_row::PresetControls::default();
         self.warning = left_field::ValueWarning::default();
         self.table_cell_active = false;
@@ -444,6 +403,7 @@ impl GenericPropertyPanel {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) {
+        self.draw_source(ui, events);
         let Some(spec) = self.spec.as_mut() else {
             return;
         };
@@ -472,14 +432,16 @@ impl GenericPropertyPanel {
         let focus = self.pending_focus.take();
         let trail = left_field::FieldTrail::default();
         let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
-        let drawer = (custom_drawer, hints.with_picks(&self.pick_names));
+        let hints = hints.with_picks(&self.pick_names, &self.kept_field);
+        let drawer = (custom_drawer, hints);
         renderer::draw_with_hints(ui, spec, &mut self.active_selector, drawer, events);
-        self.table_cell_active |= table::frame_cell_active();
         self.settle_left_field(ui, trail, events);
         self.finish_events(events);
     }
 
     fn finish_events(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        self.table_cell_active |= table::frame_cell_active();
+        self.kept_field.follow(events);
         if self.disable_single_enter {
             events.retain(|event| *event != PropertyPanelEvent::Confirm);
         }

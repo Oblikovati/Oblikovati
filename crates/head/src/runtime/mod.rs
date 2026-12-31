@@ -23,6 +23,7 @@ mod blend_curve_tools;
 mod blend_drags;
 mod blend_points;
 mod builtin_commands;
+mod camera_orientation;
 mod client_graphics;
 mod close_loop_menu;
 mod command_start;
@@ -57,10 +58,12 @@ pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
 mod analysis_specs;
 mod analysis_study;
+mod body_flags;
 mod datum_preview;
 mod dimension_pick;
 mod dimension_placement;
 mod dimension_properties;
+mod display_control;
 mod distance_handles;
 mod document_windows;
 mod double_press;
@@ -89,6 +92,7 @@ mod live_clipping;
 #[cfg(target_os = "macos")]
 pub(crate) mod macos_accessibility;
 mod marking_menu;
+mod mass_report;
 mod model_selection;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod native_loop;
@@ -196,6 +200,7 @@ mod wire_dispatch;
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 pub mod wire_server;
 mod work_overlay;
+mod xray;
 
 pub use display_host::{DISPLAY_WIRE_METHODS, DisplayHost, DisplaySurface};
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]

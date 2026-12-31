@@ -41,6 +41,16 @@ fn assemble_tab_exposes_all_expected_command_groups() {
 }
 
 #[test]
+fn the_manage_tab_of_a_part_has_the_clean_up_panel() {
+    let state = GuiCommandState {
+        document_type: Some(oblikovati_api::types::DOCUMENT_PART),
+        ..Default::default()
+    };
+    let panels = panels_for(RibbonTab::Manage, &state);
+    assert_eq!(panels.last().map(|panel| panel.label()), Some("Clean Up"));
+}
+
+#[test]
 fn part_tools_tab_lists_user_commands_for_show_panels() {
     let state = GuiCommandState {
         document_type: Some(oblikovati_api::types::DOCUMENT_PART),

@@ -5,15 +5,13 @@ use super::verify::assert_audit_scene_state;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
-    the local-axis angles of the surface read \"10 20 30\"|\
-    the locator reports the same minimum and maximum deviations as before the save\
+    the local-axis angles of the surface read \"10 20 30\"\
     )$")]
 fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the locator shows the minimum and the maximum label and no comb|\
     the mesh has no link back to the repair|\
     the mesh has the same vertices, triangles and normals as after the repair|\
     the mesh has the same vertices, triangles, normals and texture coordinates|\
@@ -65,7 +63,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the range is on with start 0\\.2 and end 0\\.9|\
     the rebuilt surface faces the same side as its unified neighbours|\
-    the rebuilt surface has the reversed geometric orientation|\
     the reference is displayed moved by \"100 0 0\"|\
     the reference is listed with the same source file|\
     the reference is still listed with its source file path and its tessellation tolerances|\
@@ -145,7 +142,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the surface is closed in U and open in V|\
     the surface is not a member of \"hood\"|\
     the surface is not accepted as the primary surface|\
-    the surface normal points to the same side as before the save|\
     the surface of the first curve grows on its original side|\
     the surface of the second curve grows on the reversed side\
     )$")]
@@ -188,7 +184,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the vector reports the direction 0 0\\.6 0\\.8 and the length 5|\
     the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
-    there are two keypoint arcs of radius 10 mm with the same centre, each with a sweep of 60 degrees|\
     three blend surfaces and one base surface are listed as its inputs|\
     two influence factor fields are available|\
     two trimmed surfaces exist|\

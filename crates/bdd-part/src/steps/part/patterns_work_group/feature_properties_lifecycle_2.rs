@@ -129,7 +129,15 @@ fn click_toggle_translucent(world: &mut BddWorld) {
 
 #[then("the form display changes without opening a definition window")]
 fn form_display_changes_no_dialog(world: &mut BddWorld) {
-    assert_panel_closed(world, "Box");
+    expect::widget_checked(world, &["Toggle Translucent"], true);
+    // The edit of the form has its own window, which was open before the click.
+    expect::panel_open(world, &["Edit Freeform Box"], true);
+    let nodes = world.query_widgets().expect("query widgets");
+    let is_dialog = |role: &str| ["dialog", "window", "panel"].contains(&role);
+    let definition = nodes
+        .iter()
+        .find(|node| node.name == "Freeform Box" && is_dialog(&node.role));
+    assert!(definition.is_none(), "a new window: {definition:?}");
 }
 
 #[then("Freeform remains active")]

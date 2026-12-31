@@ -23,7 +23,6 @@ use cucumber::{gherkin::Step, given};
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
     a group whose children are \"k1\" then \"k2\"|\
     a half subdivision body on a layer with symmetry on|\
-    a keypoint arc of radius 10 mm with a sweep of 120 degrees|\
     a keypoint arc of radius 15 mm with a sweep of 200 degrees|\
     a keypoint circle of radius 10 mm|\
     a keypoint line from 0 0 0 to 20 0 0|\
@@ -31,8 +30,7 @@ use cucumber::{gherkin::Step, given};
     a lattice rig with one target surface that is engaged|\
     a mesh converted from a curved patch, with a normal and a texture coordinate per vertex|\
     a mesh cut along a closed curve with Keep intersection history on|\
-    a mesh with normals per vertex that was repaired|\
-    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off\
+    a mesh with normals per vertex that was repaired\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -82,7 +80,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
     a referenced file with one of its layers hidden and another given a local colour|\
     a retopo region of four edges, each with Divisions 4, and Snap Distance 10, with history|\
     a row of 5 cage CVs aligned to a curve with Projection Type Closest, Start 0 and End 1, with history|\
-    a saved document with a mesh-to-surface locator|\
     a saved script with a boolean input|\
     a saved script with an integer slider input from 0 to 100 in steps of 5|\
     a script that offsets a sent curve was run on one curve with Create History on|\
@@ -131,7 +128,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a surface built by a feature with construction history|\
     a surface built by a feature with construction history was flipped by Unify Type Visual And Geometric|\
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
@@ -140,7 +136,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
     a surface that has been rotated and scaled|\
-    a surface whose geometric orientation was reversed with this tool|\
     a surface whose local-axis angles are \"10 20 30\"|\
     a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
     a surface whose visual orientation was reversed with this tool|\
@@ -251,7 +246,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     its Rotate Xform is 30 degrees and its Scale Xform is 2|\
     its Sweep Mode is Parallel, its Sweep Pivot is On curve and its Fixed Curve is Gen\\.|\
     its generation curve pivot parameter is 0\\.7 and its rail pivot parameter is 0\\.5|\
-    its geometric orientation was reversed with this tool|\
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]

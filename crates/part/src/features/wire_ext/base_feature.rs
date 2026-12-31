@@ -46,7 +46,10 @@ pub(crate) fn wire_add_non_parametric(
         driving_parameters: parameter_ids(doc, input.driving_parameters.as_deref())?,
     };
     require_owned(&lineage)?;
-    Ok((feature_name(doc, input.name), build(body, output, lineage)?))
+    Ok((
+        feature_name(doc, input.name),
+        build(body, output, lineage, false)?,
+    ))
 }
 
 fn updated_base_lineage(
@@ -85,10 +88,13 @@ pub(crate) fn edit_non_parametric(
     let input = decode_args(patch)?;
     let has_params = patch.get("drivingParameters").is_some();
     let lineage = updated_base_lineage(doc, current, &input, has_params)?;
-    let body = resolve_body(&input, eval)?.unwrap_or_else(|| current.body_definition().clone());
+    let new_body = resolve_body(&input, eval)?;
+    // A new body from the client is not the remainder of the deleted inputs.
+    let is_broken = new_body.is_none() && current.is_history_broken();
+    let body = new_body.unwrap_or_else(|| current.body_definition().clone());
     let keep = (body.solid == current.body_definition().solid).then(|| current.output_type());
     let output = parse_base_output(&input.output_type, body.solid, keep)?;
-    build(body, output, lineage)
+    build(body, output, lineage, is_broken)
 }
 
 /// Set the output type from its scalar code and keep the body and the lineage.
@@ -107,6 +113,7 @@ pub(crate) fn edit_base_output(
         current.body_definition().clone(),
         output,
         current.lineage().clone(),
+        current.is_history_broken(),
     )
 }
 
@@ -122,10 +129,13 @@ fn build(
     body: BrepBodyModel,
     output: NonParametricBaseOutputType,
     lineage: BaseFeatureLineage,
+    is_broken: bool,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let definition = NonParametricBaseDefinition::new(body, output).map_err(base_err)?;
     Ok(PartFeatureDefinition::NonParametricBase(Box::new(
-        definition.with_lineage(lineage),
+        definition
+            .with_lineage(lineage)
+            .with_broken_history(is_broken),
     )))
 }
 

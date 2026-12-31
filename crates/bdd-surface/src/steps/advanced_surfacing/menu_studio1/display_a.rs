@@ -12,13 +12,14 @@ use crate::steps::advanced_surfacing::{
     },
     domain_checks::create_keypoint_line,
     drawn_marks::{assert_marks, line_width, remember_places},
+    edit_panel::set_open_choice,
     geometry_probe::{Point3, edge_samples, gaps, largest},
     nav_pick::view_pick::{assert_reported, pick_all},
     shared::{add_named_feature, click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{
         SIDE_CURVES, assert_follows_boundary, create_surface_from_boundaries, lift_first_side,
     },
-    tool_windows::{choose_in_tool, fill_tool, open_tool},
+    tool_windows::{fill_tool, open_tool, set_checked},
 };
 use crate::steps::{drawing::frame_probe::pictures_at, expect};
 use crate::world::BddWorld;
@@ -111,12 +112,24 @@ fn assert_corner_marks(world: &mut BddWorld, name: &str, is_new: bool) {
 
 #[when("I show CVs and hulls through Display Control")]
 fn when_show_cvs_and_hulls(world: &mut BddWorld) {
-    keep_corners(world, PICKED);
-    open_tool(world, "Display Control");
-    for part in ["CVs", "Hulls"] {
-        click_ui_widget(world, part);
-        expect::widget_checked(world, &[part], true);
+    show_for(world, PICKED, &[PICKED], &["CVs", "Hulls"]);
+}
+
+/// Pick `picked`, and show only the `wanted` parts of it. The outline of a picked surface hides
+/// its hull, thus no surface of `compared` is picked in the pictures before and after.
+fn show_for(world: &mut BddWorld, picked: &str, compared: &[&str], wanted: &[&str]) {
+    pick_all(world, &[]);
+    for name in compared {
+        keep_corners(world, name);
     }
+    pick_all(world, &[picked]);
+    open_tool(world, "Display Control");
+    set_open_choice(world, "Scope", "Active");
+    for part in ["CVs", "Hulls"] {
+        set_checked(world, part, wanted.contains(&part));
+    }
+    click_ui_widget(world, "OK");
+    pick_all(world, &[]);
 }
 
 #[then("the surface's CVs and hulls are drawn")]
@@ -132,12 +145,7 @@ fn given_two_surfaces_one_picked(world: &mut BddWorld) {
 
 #[when("I show Hulls with Scope Active")]
 fn when_show_hulls_scope_active(world: &mut BddWorld) {
-    for panel in &PANELS[..2] {
-        keep_corners(world, panel);
-    }
-    choose_in_tool(world, "Display Control", "Scope", "Active");
-    open_tool(world, "Display Control");
-    click_ui_widget(world, "Hulls");
+    show_for(world, PANELS[0], &PANELS[..2], &["Hulls"]);
 }
 
 #[then("only the picked surface shows its hull")]

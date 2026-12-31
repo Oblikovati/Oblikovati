@@ -29,6 +29,8 @@ mod eval_mesh_edit;
 mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
+mod eval_rail;
+pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
 mod freeform_promote;
@@ -177,6 +179,9 @@ pub enum SurfacingOperation {
     },
     Rail {
         profile: NurbsCurve3D,
+        /// The generation curves after `profile`, in their order along the rails.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_profiles: Vec<NurbsCurve3D>,
         rail_1: NurbsCurve3D,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rail_2: Option<NurbsCurve3D>,

@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 
 const MODEL: &str = "Edit.DeleteModel";
 const NULL_NODES: &str = "Edit.DeleteNullNodes";
-const NOTHING: &str = "Nothing to delete";
+pub(super) const NOTHING: &str = "Nothing to delete";
 
 /// The features to delete, the last one first, and how many objects stay because of a locked layer.
 #[derive(Debug, Default, PartialEq)]
@@ -41,9 +41,24 @@ fn is_whole(body: &BodyInfo, items: &[String]) -> bool {
     !body.solid && super::body_visibility::is_picked(body, &whole)
 }
 
-fn is_locked(body: &BodyInfo, layers: &[BodyCollectionInfo]) -> bool {
+/// Only the layer knows its bodies: the list of the bodies does not name the layer.
+fn has_body(layer: &BodyCollectionInfo, body: &BodyInfo) -> bool {
+    let mut keys = layer.body_keys.iter().flatten();
+    keys.any(|key| key.eq_ignore_ascii_case(&body.key))
+}
+
+pub(super) fn is_locked(body: &BodyInfo, layers: &[BodyCollectionInfo]) -> bool {
     let mut locked = layers.iter().filter(|layer| layer.reference_lock);
-    locked.any(|layer| layer.id == body.collection_id)
+    locked.any(|layer| has_body(layer, body))
+}
+
+/// The IDs of the layers without one of the `bodies`. A locked layer stays.
+pub(super) fn empty_layers(layers: Vec<BodyCollectionInfo>, bodies: &[BodyInfo]) -> Vec<String> {
+    let is_empty = |layer: &BodyCollectionInfo| !bodies.iter().any(|it| has_body(layer, it));
+    let layers = layers
+        .into_iter()
+        .filter(|it| !it.reference_lock && is_empty(it));
+    layers.map(|layer| layer.id).collect()
 }
 
 /// The features of `bodies` that are not on a locked layer.
@@ -110,7 +125,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn ask_deletion(&mut self, title: &'static str, text: &str) {
+    pub(super) fn ask_deletion(&mut self, title: &'static str, text: &str) {
         self.frame.sheet_notice = Some(GuiSheetNotice {
             title,
             text: text.into(),
@@ -186,22 +201,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn listed_layers(&mut self) -> Result<Vec<BodyCollectionInfo>, String> {
+    pub(super) fn listed_layers(&mut self) -> Result<Vec<BodyCollectionInfo>, String> {
         let reply: CollectionsListResult = self.listed(METHOD_COLLECTIONS_LIST)?;
         Ok(reply.collections.unwrap_or_default())
     }
 
     /// A layer without bodies is an empty node. A locked layer stays.
     fn delete_empty_layers(&mut self) -> Result<(), String> {
-        let mut layers = self.listed_layers()?;
-        layers.retain(|it| !it.reference_lock && it.body_keys.iter().flatten().next().is_none());
+        let layers = empty_layers(self.listed_layers()?, &self.listed_bodies()?);
         if layers.is_empty() {
             self.status_message = NOTHING.into();
             return Ok(());
         }
         let count = layers.len();
-        let requests = layers.into_iter().map(|layer| {
-            let args = CollectionsDeleteArgs { id: layer.id };
+        let requests = layers.into_iter().map(|id| {
+            let args = CollectionsDeleteArgs { id };
             WireRequest::new(METHOD_COLLECTIONS_DELETE, &args)
         });
         let requests = requests.collect::<Result<Vec<_>, _>>()?;

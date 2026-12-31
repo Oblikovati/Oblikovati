@@ -59,6 +59,7 @@ fn recipe_round_trips_for_all_primary_operations() {
         },
         SurfacingOperation::Rail {
             profile: NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 2.0, 0.0]),
+            more_profiles: Vec::new(),
             rail_1: NurbsCurve3D::line([0.0, 0.0, 0.0], [5.0, 0.0, 0.0]),
             rail_2: None,
             crown: 0.0,

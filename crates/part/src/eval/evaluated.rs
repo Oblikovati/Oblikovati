@@ -62,6 +62,7 @@ pub struct EvaluatedPart {
     evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     stats: EvaluationStats,
     pub(super) names: super::health_text::FeatureNames,
+    pub(super) broken: super::health_text::BrokenHistories,
     /// The service gives the same cache to each of its results.
     pub(crate) locators: Arc<Mutex<LocatorCache>>,
 }
@@ -83,6 +84,7 @@ impl EvaluatedPart {
             evaluation,
             stats,
             names: Default::default(),
+            broken: Default::default(),
             locators: Default::default(),
         }
     }
@@ -349,7 +351,7 @@ impl EvaluatedPart {
         shown.map(|(slot, _)| slot).collect()
     }
 
-    pub(super) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
+    pub(crate) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
         let key = body.body_reference_key(&self.scope, self.document);
         // A body without a key cannot be hidden, because the list of hidden bodies holds keys.
         key.map_or(true, |key| part.body_shown_in_active_view(&hex_key(key)))

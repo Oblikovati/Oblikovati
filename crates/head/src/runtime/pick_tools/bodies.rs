@@ -21,7 +21,7 @@ const SUBDIVISION: &str = "freeform";
 /// A visible part that is smaller than the distance between two lines can stay unknown.
 const SIGHT_STEPS: i32 = 12;
 
-fn body_item(body: &BodyInfo) -> String {
+pub(super) fn body_item(body: &BodyInfo) -> String {
     format!("body/{}", body.index)
 }
 
@@ -45,6 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_wanted = |body: &BodyInfo| match kind {
             BodyKind::Templates => is_template(body),
             BodyKind::Subdivision => !is_template(body) && subdivisions.contains(&body.feature_id),
+            BodyKind::Layer => !is_template(body) && body.face_keys.is_some(),
             BodyKind::Normal | BodyKind::Seen => !is_template(body),
         };
         let mut bodies = self.shown_bodies()?;

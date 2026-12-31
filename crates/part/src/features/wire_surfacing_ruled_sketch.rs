@@ -55,6 +55,7 @@ fn ruled_rail_op(
     let rail = ruled_linear_rail(profile.control_points[0], direction, spec)?;
     Ok(SurfacingOperation::Rail {
         profile,
+        more_profiles: Vec::new(),
         rail_1: rail,
         rail_2: None,
         crown: 0.0,

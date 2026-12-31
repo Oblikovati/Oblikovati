@@ -67,6 +67,9 @@ pub struct NonParametricBaseRecipe {
     /// Absent in recipes written before Oblikovati.API v0.171.0.
     #[serde(default, skip_serializing_if = "BaseFeatureLineage::is_empty")]
     pub lineage: BaseFeatureLineage,
+    /// The feature had inputs, and the user deleted one of them (#4405). Absent in older recipes.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub history_broken: bool,
 }
 
 /// The add-in component that a base feature came from, and the parameters that drive it.
@@ -115,6 +118,7 @@ impl NonParametricBaseDefinition {
             definition,
             output_type,
             lineage: BaseFeatureLineage::default(),
+            history_broken: false,
         };
         Self::from_recipe(&recipe)
     }
@@ -123,6 +127,17 @@ impl NonParametricBaseDefinition {
     pub fn with_lineage(mut self, lineage: BaseFeatureLineage) -> Self {
         self.recipe.lineage = lineage;
         self
+    }
+
+    /// Mark a feature that lost its inputs; example: `definition.with_broken_history(true)`.
+    pub fn with_broken_history(mut self, is_broken: bool) -> Self {
+        self.recipe.history_broken = is_broken;
+        self
+    }
+
+    /// Tell if the feature lost its inputs; example: `definition.is_history_broken()`.
+    pub fn is_history_broken(&self) -> bool {
+        self.recipe.history_broken
     }
 
     /// Return the add-in lineage; example: `definition.lineage().client_id`.

@@ -3,10 +3,35 @@
 use super::{EvaluatedPart, PartEvaluationService};
 use crate::{
     document::PartDocument,
-    feature::{FeatureEvaluationStatus, FeatureId, part::PartFeatureFailure},
+    feature::{
+        FeatureEvaluationStatus, FeatureId,
+        part::{PartFeatureDefinition, PartFeatureFailure},
+    },
 };
 use oblikovati_foundation::{Defect, DomainError};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
+
+/// The state of a surface that stays after the user deleted one of its inputs.
+const HISTORY_BROKEN: &str = "History broken";
+
+/// The features that lost an input before the evaluation (#4405).
+#[derive(Clone, Default)]
+pub(super) struct BrokenHistories(Arc<BTreeSet<FeatureId>>);
+
+impl BrokenHistories {
+    fn in_part(doc: &PartDocument) -> Self {
+        let is_broken = |it: &PartFeatureDefinition| match it {
+            PartFeatureDefinition::NonParametricBase(base) => base.is_history_broken(),
+            _ => false,
+        };
+        let features = doc.features().features().iter();
+        let broken = features.filter(|it| is_broken(it.definition()));
+        Self(Arc::new(broken.map(|it| it.id()).collect()))
+    }
+}
 
 /// The names that the features had at the evaluation.
 #[derive(Clone, Default)]
@@ -43,7 +68,26 @@ impl EvaluatedPart {
         let features = doc.features().features().iter();
         let names = features.map(|it| (it.id().0, it.name().to_owned()));
         self.names = FeatureNames(Arc::new(names.collect()));
+        self.broken = BrokenHistories::in_part(doc);
         self
+    }
+
+    /// The text beside `feature` in the browser and in the API: why it has no result, or else that
+    /// it has a result but lost its inputs. The text is empty for a feature without a defect.
+    ///
+    /// ```
+    /// use oblikovati_foundation::{DatumFeatureId, DocumentId};
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.feature_defect_text(DatumFeatureId(7)).is_empty());
+    /// ```
+    pub fn feature_defect_text(&self, feature: FeatureId) -> String {
+        let failure = self.feature_health_summary(feature);
+        match failure.is_empty() && self.broken.0.contains(&feature) {
+            true => HISTORY_BROKEN.into(),
+            false => failure,
+        }
     }
 
     /// Why `feature` has no result, with the names of the other features. The text is empty when

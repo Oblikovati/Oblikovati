@@ -27,6 +27,7 @@ use oblikovati_api::wire::{
 mod adjacent_boundary;
 mod bezier_pieces;
 pub(crate) mod border_edges;
+pub(crate) mod curvature_range;
 mod curvature_rate;
 pub(crate) mod curve_ends;
 pub(crate) mod curve_nearest;
@@ -52,6 +53,7 @@ mod geometry_readback;
 mod hex_key_tests;
 pub(crate) mod iso_curves;
 pub(crate) mod locator_geometry;
+pub(crate) mod mesh_deviation;
 pub(crate) mod nurbs_extract;
 mod range_box;
 pub(crate) mod sheet_sections;
@@ -486,14 +488,12 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
     Ok(())
 }
 
-/// Encode raw reference key bytes as a lowercase hexadecimal string.
+/// Encode raw reference key bytes as lowercase hexadecimal text. A large mesh has millions of keys.
 pub(crate) fn hex_key(bytes: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
-    // The reply for a large mesh has millions of keys, thus the digits go directly to their places.
     let mut digits = vec![0; bytes.len() * 2];
     for (pair, byte) in digits.chunks_exact_mut(2).zip(bytes) {
-        pair[0] = HEX[usize::from(*byte >> 4)];
-        pair[1] = HEX[usize::from(*byte & 0x0f)];
+        pair.copy_from_slice(&[byte >> 4, byte & 0x0f].map(|half| HEX[usize::from(half)]));
     }
     String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }

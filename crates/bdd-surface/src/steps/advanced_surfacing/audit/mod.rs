@@ -11,6 +11,7 @@ pub(super) mod deviation_places;
 pub(super) mod drawn_panels;
 mod given_features;
 mod given_scene;
+mod mesh_locators;
 pub(super) mod notes;
 pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;

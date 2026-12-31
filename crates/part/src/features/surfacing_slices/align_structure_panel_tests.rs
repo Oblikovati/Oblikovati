@@ -37,6 +37,31 @@ fn the_panel_keeps_the_degree_and_the_spans() {
     assert_eq!(part.shown("explicitSpans"), typed("2"));
 }
 
+/// The contract permits a degree to 9 (#4405).
+#[test]
+fn the_degrees_to_the_contract_limit_reach_the_continuity() {
+    for degree in [8, 9] {
+        let (mut part, [fixed, moved]) = part();
+        let made = part.panel(
+            Kind::AlignSurface,
+            &[
+                ("surfaces", selected([&moved, &fixed])),
+                ("continuity", chosen("G3")),
+                ("explicitControl", ON),
+                ("explicitDegree", typed(&degree.to_string())),
+                ("explicitSpans", typed("2")),
+            ],
+        );
+        assert_eq!(achieved(&made), "g3", "degree {degree}: {made}");
+    }
+    let (mut part, [fixed, moved]) = part();
+    let id = |body: &str| -> u64 { body.strip_prefix("body:").unwrap().parse().unwrap() };
+    let args = json!({ "masterFeatureId": id(&fixed), "slaveFeatureId": id(&moved),
+        "continuity": "g3", "explicitDegree": 10, "explicitSpans": 1 });
+    let refused = format!("{:?}", part.try_add(KIND_ALIGN_SURFACE, args));
+    assert!(refused.contains("expected 1 to 9"), "{refused}");
+}
+
 #[test]
 fn a_structure_with_too_few_rows_is_refused_and_an_automatic_one_is_not() {
     let (mut part, [fixed, moved]) = part();

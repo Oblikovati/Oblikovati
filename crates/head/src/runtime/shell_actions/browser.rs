@@ -226,7 +226,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// An assembly has only work features in the rows that can be deleted (#4428).
-    fn feature_deletion(&self, feature: DatumFeatureId) -> Request {
+    pub(super) fn feature_deletion(&self, feature: DatumFeatureId) -> Request {
         if self.is_active_part() {
             let args = FeatureRefArgs { id: feature.0 };
             return WireRequest::new(METHOD_FEATURES_DELETE, &args);
