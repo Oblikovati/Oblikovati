@@ -249,10 +249,9 @@ impl<F: DocumentFiles> Workspace<F> {
         let geometry = self.state.active_document_id().and_then(|document| {
             let edited = edited_sketch(&self.state, document).ok()?;
             let sketches = self.state.sketches_of(document)?;
-            sketches.measure_geometry(edited).ok()
+            sketches.geometry_with_blocks(edited, &blocks).ok()
         });
-        let shown = geometry.map(|geometry| geometry.with_blocks(&blocks));
-        shown.map_or((Cow::Borrowed(sketch), Vec::new()), |(all, copies)| {
+        geometry.map_or((Cow::Borrowed(sketch), Vec::new()), |(all, copies)| {
             (Cow::Owned(all), copies)
         })
     }
