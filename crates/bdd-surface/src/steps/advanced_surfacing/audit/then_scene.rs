@@ -202,7 +202,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
     the target has the same twisted shape as before the save|\
     the target has the shape it had before the free curve was edited|\
     the target reference is the target curve|\
-    the three edge manipulators show 3, 5 and 8 mm on the edges they were set on|\
     the three fillets and the base surface have the outlines they had before the corner blend|\
     the three fillets and the primary surface are listed as its inputs|\
     the three input surfaces are not trimmed|\

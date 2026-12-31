@@ -69,6 +69,25 @@ fn each_edge_set_of_a_fillet_has_its_radius() {
     part.assert_refused("fillet", &json!({}), "edgeSets", repeated);
 }
 
+/// The three rounds have 3 different radii, and one more face closes the corner.
+#[test]
+fn edge_sets_of_a_fillet_can_have_a_common_corner() {
+    let mut part = box_part();
+    let sets = [
+        ([1.0, 0.0, 1.0], "0.3 mm"),
+        ([1.5, 0.0, 2.0], "0.5 mm"),
+        ([1.0, 0.5, 2.0], "0.8 mm"),
+    ]
+    .map(|(at, radius)| json!({ "edgeRefs": [part.edge(at)], "radius": radius }));
+    part.add("fillet", json!({ "edgeSets": sets }));
+    let removed = 2.0 - part.volume();
+    let rounds = CORNER * (2.0 * 0.0009 + 0.0025 + 0.0064);
+    assert!(
+        (removed - rounds).abs() < 0.05 * rounds,
+        "{removed} {rounds}"
+    );
+}
+
 #[test]
 fn a_fillet_radius_can_change_along_one_edge() {
     let mut part = box_part();

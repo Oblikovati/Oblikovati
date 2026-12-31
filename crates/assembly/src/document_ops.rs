@@ -15,7 +15,7 @@ use oblikovati_api::{
 use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentId, DomainError};
 use oblikovati_sketch::{DocumentSketchId, DocumentSketches};
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Pattern record pairing wire [`PatternInfo`] with its per-element occurrence IDs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -158,6 +158,9 @@ pub(crate) struct WireAuxState {
     /// The work planes, axes, and points that belong to the assembly itself (#4428).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) work_features: Option<oblikovati_part::PartFeatureProgramRecipe>,
+    /// The origin planes and axes that keep a constant size in the view (#4432).
+    #[serde(skip_serializing_if = "BTreeSet::is_empty")]
+    pub(crate) origin_fixed_sizes: BTreeSet<oblikovati_part::OriginItem>,
     pub(crate) reps: crate::slices::wire_reps::AssemblyRepsState,
     #[serde(skip_serializing_if = "crate::bill::BillState::is_new")]
     pub(crate) bill: crate::bill::BillState,

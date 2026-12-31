@@ -7,7 +7,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::{client::Caller, wire::*};
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{OriginItem, SelectorKind};
 use oblikovati_foundation::{DocumentId, GuidSource};
 use oblikovati_storage::MemoryDocumentFiles;
 use oblikovati_workspace::{Workspace, WorkspaceHost};
@@ -99,21 +99,55 @@ fn a_relationship_without_its_plane_tells_the_reason() {
     assert!(!matches!(health, "" | "ok" | "healthy"), "{listed}");
 }
 
+/// Save the assembly, close it, and open the file. The documents have `used` identities.
+fn reopen(ws: &mut Workspace<Files>, used: u8) {
+    let path = format!("/work/top{used}.oad");
+    let id = ws.active_document_id().unwrap().raw();
+    let id = DocumentId::new(id).unwrap();
+    let mut fresh = SeqGuids::default();
+    for _ in 0..used {
+        fresh.generate().expect("an identity that a document has");
+    }
+    ws.save_document_as(id, Path::new(&path), "test", &mut fresh)
+        .expect("saved");
+    ws.close_document(id, true).expect("closed");
+    let open = json!({"fullDocumentName": path});
+    hosted(ws, |host| call(host, METHOD_DOCUMENTS_OPEN, open));
+}
+
+/// The origin items of the assembly in front that keep a constant size.
+fn fixed_items(ws: &Workspace<Files>) -> Vec<OriginItem> {
+    let own = ws.active_document().and_then(|it| it.as_assembly());
+    let own = own.expect("an assembly").document();
+    own.origin_fixed_sizes().iter().copied().collect()
+}
+
+/// Only the window had the setting of an assembly before, thus a file and Undo did not (#4432).
+#[test]
+fn a_file_and_undo_keep_the_size_of_the_origin_items() {
+    let (mut ws, _) = with_plane("45 mm");
+    reopen(&mut ws, 8);
+    assert!(fixed_items(&ws).is_empty(), "a file without the setting");
+    let items = [OriginItem::XyPlane, OriginItem::XAxis];
+    for item in items {
+        ws.set_origin_auto_resize(item, false)
+            .expect("a constant size");
+    }
+    let id = ws.active_document_id().unwrap();
+    ws.undo(id).expect("undo");
+    assert_eq!(fixed_items(&ws), items[..1]);
+    ws.redo(id).expect("redo");
+    assert_eq!(fixed_items(&ws), items);
+    reopen(&mut ws, 16);
+    assert_eq!(fixed_items(&ws), items);
+    assert_eq!(planes(&mut ws).len(), 1, "the work plane stays");
+}
+
 #[test]
 fn a_file_keeps_the_work_planes() {
     let (mut ws, plane) = with_plane("45 mm");
     hold_block(&mut ws, &plane);
-    let id = ws.active_document_id().unwrap().raw();
-    let id = DocumentId::new(id).unwrap();
-    let mut fresh = SeqGuids::default();
-    for _ in 0..8 {
-        fresh.generate().expect("an identity that a document has");
-    }
-    ws.save_document_as(id, Path::new("/work/top.oad"), "test", &mut fresh)
-        .expect("saved");
-    ws.close_document(id, true).expect("closed");
-    let open = json!({"fullDocumentName": "/work/top.oad"});
-    hosted(&mut ws, |host| call(host, METHOD_DOCUMENTS_OPEN, open));
+    reopen(&mut ws, 8);
     let rows = planes(&mut ws);
     assert_eq!(rows[0]["ref"], json!(plane));
     assert_eq!(rows[0]["origin"], json!([4.5, 0.0, 0.0]));

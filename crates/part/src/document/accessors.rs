@@ -141,7 +141,7 @@ impl PartDocument {
         &self.extras.origin_visibility
     }
 
-    /// The origin planes that keep a constant size in the view; each other one follows the model.
+    /// The origin planes and axes that keep a constant size in the view; each other one follows the model.
     ///
     /// # Example
     /// ```

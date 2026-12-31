@@ -284,7 +284,6 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the profile sweep|\
     I save the document, reopen it and choose Edit Feature on the rail surface|\
     I save the document, reopen it and choose Edit Feature on the revolve|\
-    I save the document, reopen it and choose Edit Feature on the round|\
     I save the document, reopen it and choose Edit Feature on the seam|\
     I save the document, reopen it and choose Edit Feature on the skin|\
     I save the document, reopen it and choose Edit Feature on the square surface|\
