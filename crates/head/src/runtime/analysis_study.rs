@@ -331,7 +331,7 @@ impl AnalysisStudyState {
                 suppressed: false,
                 extended: None,
                 kind: item.kind.label_prefix(),
-                perf_summary: None,
+                problem: None,
             });
         }
     }
@@ -490,6 +490,6 @@ fn synthetic_row(
         suppressed: false,
         extended,
         kind,
-        perf_summary: None,
+        problem: None,
     }
 }

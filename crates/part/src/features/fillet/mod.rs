@@ -4,6 +4,8 @@
 mod edge_sets;
 mod face_fillet;
 mod panel;
+#[cfg(test)]
+mod setback_tests;
 mod wire_add;
 use crate::features::{
     field::{EDGE_SELECT_MODES, choice, picks, toggle},
@@ -254,13 +256,21 @@ fn hydrate_setback(
     let vertex = format!("vertex:{}", hex_key(&sb.vertex));
     values.insert("setback_vertex".into(), PanelValue::Selection(vec![vertex]));
     values.insert("setback_minimal".into(), PanelValue::Toggle(sb.minimal));
+    let shown = if sb.minimal { own_length } else { length_value };
     for (index, id) in ["setback_edge_1", "setback_edge_2", "setback_edge_3"]
         .into_iter()
         .enumerate()
     {
         let dist = sb.distances.get(index).unwrap_or(fallback);
-        values.insert(id.into(), length_value(dist, doc));
+        values.insert(id.into(), shown(dist, doc));
     }
+}
+
+/// The size of a length without its parameter. Minimal keeps only the radius, and three fields
+/// that name the parameter of the radius change together (#4405).
+fn own_length(length: &DatumLength, doc: &PartDocument) -> PanelValue {
+    let value = length.resolve(doc.parameters());
+    value.map_or_else(|_| length_value(length, doc), |value| expr_val(value, "cm"))
 }
 
 /// The rows of the table with the radius positions.

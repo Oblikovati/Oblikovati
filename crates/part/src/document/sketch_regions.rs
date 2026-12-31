@@ -95,7 +95,8 @@ impl PartDocument {
         let datums = snapshot
             .effective_work_geometry()
             .evaluate_work_geometry(&snapshot.parameters)
-            .map_err(|e| validation_err("evaluate datums", e))?;
+            .map_err(|e| validation_err("evaluate datums", e))?
+            .with_sketch_frames(&snapshot.sketch_frames);
         let outcome = snapshot.solve_pending_document_sketches_with_datums(
             crate::eval_source::SketchSolveLimits::default(),
             || false,

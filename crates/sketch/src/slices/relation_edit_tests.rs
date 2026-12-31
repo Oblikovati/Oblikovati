@@ -96,6 +96,28 @@ fn ground_holds_the_ends_of_the_line() {
     assert_eq!((kind.as_str(), points), ("ground", vec![1, 2]));
 }
 
+/// Smooth-11: a point that was fixed before does not refuse the Fix of its curve.
+#[test]
+fn ground_holds_the_points_that_are_still_free() {
+    let mut sketch = sketch_of_each_shape();
+    let mut add = |kind: &str, entity: u64, id: u64| {
+        let request = request(kind, &[entity]);
+        SketchConstraintSlice::add_constraint(&mut sketch, &request, id, &no_parameters(), &[])
+            .map(drop)
+    };
+    add("fix", 1, 90).expect("the first end");
+    add("ground", FLAT_LINE, 91).expect("the other end");
+    // The document refuses this one, because it says again where the ends are.
+    add("ground", FLAT_LINE, 92).expect("both ends");
+    let held = |id: u64| {
+        let mut rows = sketch.constraints().iter();
+        let row = rows.find(|row| row.id.0 == id).expect("a relation");
+        relation_shape(&row.relation).expect("a contract kind").1
+    };
+    assert_eq!(held(91), [SketchEntityId(2)]);
+    assert_eq!(held(92), [SketchEntityId(1), SketchEntityId(2)]);
+}
+
 #[test]
 fn line_relations_change_the_directions_and_the_lengths() {
     let cross = |[ax, ay]: [f64; 2], [bx, by]: [f64; 2]| ax * by - ay * bx;

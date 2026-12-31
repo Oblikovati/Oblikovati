@@ -8,6 +8,7 @@ use oblikovati_foundation::{
     FileIdentity, ParameterId, UnitsOfMeasure,
 };
 use oblikovati_parameters::ParameterSheet;
+use oblikovati_part::PartDocument;
 use oblikovati_storage::RawDocumentPackage;
 use std::path::{Path, PathBuf};
 
@@ -142,6 +143,15 @@ struct EvaluatedContent {
     read: Option<u64>,
     /// The count of the changes at the last edit that waits for an update by the user.
     deferred: Option<u64>,
+}
+
+impl DocumentSession<PartDocument> {
+    /// Take the body places of the sketches from an evaluated copy. They are not a change of the
+    /// content, thus the evaluated result stays valid.
+    pub(crate) fn keep_sketch_frames(&mut self, evaluated: &PartDocument) {
+        let take = |part: &mut PartDocument| part.take_sketch_frames(evaluated);
+        self.history.sync_derived_in_place(take);
+    }
 }
 
 impl<D: Document> DocumentSession<D> {

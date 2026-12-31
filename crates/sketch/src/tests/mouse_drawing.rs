@@ -466,3 +466,33 @@ fn the_preview_of_scale_replaces_the_selected_circle() {
     assert_eq!(strokes_at("0"), 0);
     assert_eq!(strokes_at("-1"), 1);
 }
+
+/// Viewport-entity-interaction:32: a click selects the line, and the line stays green below the
+/// pointer until the pointer goes away.
+#[test]
+fn a_selected_line_below_the_pointer_is_green() {
+    let sketch = tilted_line();
+    let last_color = |pick: Option<&ToolPick>| {
+        let strokes = SketchKernelService::preview_click(
+            (None, pick),
+            (&[3], &[], &[]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        let mut colors = batch.items.iter().filter_map(|item| match &item.primitive {
+            SketchRenderPrimitive::Paths2D { color, .. } => Some(color.clone()),
+            _ => None,
+        });
+        colors.next_back().expect("a stroke of the line")
+    };
+    let selected = oblikovati_command_core::SketchOverlayPalette::default().selected;
+    assert_eq!(last_color(None), selected);
+    let below = ToolPick::Entity {
+        id: "3".into(),
+        role: "curve".into(),
+    };
+    let color = last_color(Some(&below));
+    assert!(color.g > 0.8 && color.r < 0.3, "{color:?}");
+}

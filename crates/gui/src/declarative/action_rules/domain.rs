@@ -61,6 +61,7 @@ fn model_domain(action: &Action) -> Option<ActionDomain> {
 fn sketch_domain(action: &Action) -> Option<ActionDomain> {
     (is_sketch_input_action(action)
         || is_sketch_constraint_action(action)
+        || is_sketch_window_action(action)
         || is_sketch_geometry_action(action))
     .then_some(ActionDomain::Sketch)
 }
@@ -244,15 +245,24 @@ fn is_sketch_constraint_action(action: &Action) -> bool {
             | Action::SetSketchConstraintMarks(_)
             | Action::SetConstraintFilters(_)
             | Action::CloseConstraintFilters
-            | Action::CurvatureSettings(_)
-            | Action::SplineTension(_)
-            | Action::AnswerCloseLoop(_)
             | Action::EditDimensionValue(_)
             | Action::SetSketchLineStyle { .. }
             | Action::SetBlockStyle { .. }
             | Action::ToggleSketchFormat(_)
             | Action::ConstrainSketch(_)
             | Action::Dimension(_)
+    )
+}
+
+/// The windows of the open sketch, and what the view shows around it.
+fn is_sketch_window_action(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::CurvatureSettings(_)
+            | Action::SplineTension(_)
+            | Action::AnswerCloseLoop(_)
+            | Action::SketchDoctor(_)
+            | Action::ShowOnlySketch(_)
     )
 }
 

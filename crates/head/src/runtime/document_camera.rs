@@ -53,7 +53,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn apply_display_snapshot(&mut self, snapshot: Option<WorkspaceDisplaySnapshot>) {
         match snapshot {
-            Some(snapshot) => self.apply_loaded_display_snapshot(&snapshot),
+            Some(mut snapshot) => {
+                self.leave_only_sketch(&mut snapshot);
+                self.apply_loaded_display_snapshot(&snapshot);
+            }
             None => self.reset_empty_display_scene(),
         }
     }

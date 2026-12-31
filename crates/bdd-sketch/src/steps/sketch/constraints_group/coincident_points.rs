@@ -13,6 +13,7 @@ use cucumber::{given, then, when};
 use std::time::Duration;
 
 const SOLVE_TIME: Duration = Duration::from_millis(3000);
+const RECTANGLE_SIDES: usize = 4;
 
 /// The two free points: the one at the upper left, and the one at the lower right. The words are for
 /// the axes of the sketch, because this application shows a YZ sketch with the model Y up.
@@ -241,6 +242,11 @@ fn right_click_second_branch(world: &mut BddWorld) {
 
 #[then("the branch line appears in the selection color")]
 fn branch_line_selected(world: &mut BddWorld) {
+    let rows = active_sketch_entities(world);
+    let branches = rows.iter().filter(|row| row.kind == "line").count() - RECTANGLE_SIDES;
+    if branches == 1 {
+        return pick::target_has_selection_color(world, Target::Line, true);
+    }
     // The menu covers the lower part of the branch.
     let place = on_second_branch(world, 0.2);
     pick::has_selection_color(world, place, true);

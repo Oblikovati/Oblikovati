@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The GUI state of a frame shows the active document.
 
-use super::{author_extruded_part, call_wire, lock_gui_runtime};
+use super::{author_extruded_part, call_wire, lock_gui_runtime, part_panel_picks_tests as picks};
 use crate::runtime::DesktopRuntime;
+use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{GuiBrowserChoice, GuiBrowserKind, GuiCommandState, GuiShellAction};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
@@ -153,4 +154,29 @@ fn a_part_shows_its_collections_and_the_window_changes_them() {
     };
     assert!(choose(lock)[0].is_locked);
     assert!(choose(GuiBrowserChoice::DeleteLayer(id)).is_empty());
+}
+
+/// The browser tells why a feature did not build, also without the extended names (#4405).
+#[test]
+fn a_failed_feature_has_its_reason_in_the_browser() {
+    let _lease = crate::test_context::acquire();
+    let _gui = lock_gui_runtime();
+    let mut rt = picks::runtime_over_box();
+    let bend = |size: &str| json!({"name": "bend", "expression": size});
+    call_wire(&mut rt, "parameters.add", bend("1 mm"));
+    call_wire(&mut rt, "commands.execute", json!({"id": "Modify.Fillet"}));
+    picks::frame(&mut rt);
+    picks::click_at(&mut rt, [1.0, 0.0]);
+    let radius = PanelValue::Expression("bend".into());
+    picks::change(&mut rt, "radius", radius);
+    rt.commit_part_panel(false).unwrap();
+    let reason = |rt: &mut Runtime| {
+        rt.sync_display_from_workspace().unwrap();
+        let browser = frame_state(rt).browser.expect("browser");
+        browser.features[1].problem.clone()
+    };
+    assert_eq!(reason(&mut rt), None);
+    call_wire(&mut rt, "parameters.set", bend("9 cm"));
+    let told = reason(&mut rt).expect("the box is smaller than the radius");
+    assert!(!told.trim().is_empty());
 }

@@ -30,16 +30,11 @@ fn the_status_line_shows_the_report_of_a_sketch_command() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();
     add_rectangle(&mut rt);
-    for (command, shown) in [
-        ("Sketch.Doctor", "no problems found"),
-        ("Sketch.RegionProperties", "area 200 mm^2"),
-    ] {
-        rt.handle_shell_action(&GuiShellAction::Command(command));
-        assert!(rt.shell().property_panel().is_open(), "{command}");
-        rt.finish_sketch_tool(false);
-        let status = rt.status_message();
-        assert!(status.contains(shown), "{command}: {status}");
-    }
+    rt.handle_shell_action(&GuiShellAction::Command("Sketch.RegionProperties"));
+    assert!(rt.shell().property_panel().is_open());
+    rt.finish_sketch_tool(false);
+    let status = rt.status_message();
+    assert!(status.contains("area 200 mm^2"), "{status}");
 }
 
 #[test]

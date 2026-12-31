@@ -63,6 +63,10 @@ pub enum GuiShellAction {
     AnswerSuppression(bool),
     /// The answer to the instructions of Close Loop: start the selection, or do nothing.
     AnswerCloseLoop(bool),
+    /// Use a control of the windows of Sketch Doctor.
+    SketchDoctor(crate::GuiDoctorStep),
+    /// Hide everything around the open sketch, or show it again.
+    ShowOnlySketch(bool),
     /// The user read the message about the sheet.
     CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.

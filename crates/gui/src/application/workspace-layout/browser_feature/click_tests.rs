@@ -36,7 +36,7 @@ impl FeatureRowFixture {
                 suppressed: false,
                 extended: None,
                 kind: "Extrusion",
-                perf_summary: None,
+                problem: None,
             },
             button: [0.; 2],
             popup_open: false,
@@ -131,4 +131,44 @@ fn a_selected_row_tells_that_it_is_selected() {
         assert_eq!(row.role, crate::GuiAccessibleRole::TreeItem);
         assert_eq!(row.checked, Some(selected.is_some()));
     }
+}
+
+/// The reason of a failure was visible only with Show Extended Names (#4405).
+#[test]
+fn a_failed_feature_gives_its_reason_as_a_tip_of_its_mark() {
+    let reason = "fillet radius 150 mm: too large";
+    let mut probe = FeatureRowFixture::new();
+    assert!(marks(&mut probe, &[]).is_empty(), "the feature is healthy");
+    probe.feature.problem = Some(reason.into());
+    let [mark] = marks(&mut probe, &[]).try_into().expect("only the mark");
+    assert_eq!(mark.label, "Problem (Extrusion1)");
+    let [left, top, right, bottom] = mark.bounds;
+    let middle = [(left + right) / 2., (top + bottom) / 2.];
+    let on_mark = GuiInputEvent::PointerMoved(middle);
+    let off_mark = GuiInputEvent::PointerMoved([middle[0] + 60., middle[1]]);
+    probe.frame(std::slice::from_ref(&on_mark));
+    assert_eq!(
+        marks(&mut probe, &[on_mark]).len(),
+        2,
+        "the mark and its tip"
+    );
+    probe.frame(std::slice::from_ref(&off_mark));
+    assert_eq!(marks(&mut probe, &[off_mark]).len(), 1);
+}
+
+/// The widgets that tell the reason of a failure.
+fn marks(
+    probe: &mut FeatureRowFixture,
+    events: &[GuiInputEvent],
+) -> Vec<crate::GuiAccessibleWidget> {
+    let guard = crate::accessibility::begin_frame_capture();
+    probe.frame(events);
+    let widgets = crate::accessibility::finish_frame_capture(guard, [1., 1.]);
+    let tells = |it: &crate::GuiAccessibleWidget| {
+        [Some(it.label.as_str()), it.value.as_deref()]
+            .into_iter()
+            .flatten()
+            .any(|text| text.contains("too large"))
+    };
+    widgets.into_iter().filter(tells).collect()
 }

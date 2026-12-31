@@ -312,7 +312,7 @@ mod tests {
             suppressed: false,
             extended: None,
             kind: "Extrusion",
-            perf_summary: None,
+            problem: None,
         })
     }
     #[test]

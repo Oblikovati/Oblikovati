@@ -40,7 +40,7 @@ const KEPT_SWITCHES: [&str; 6] = [
 ];
 const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
-const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", REGION_PROPERTIES];
+const REPORT_COMMANDS: [&str; 1] = [REGION_PROPERTIES];
 
 /// These commands end after one result, and the sketch is ready for the next command.
 const ONE_USE_COMMANDS: [&str; 1] = ["Sketch.BridgeCurve"];

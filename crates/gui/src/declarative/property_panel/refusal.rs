@@ -31,4 +31,21 @@ impl GenericPropertyPanel {
             controls::push_unique_diagnostic(spec, refusal);
         }
     }
+
+    /// Let the user change the field `id` of the open panel, or only see it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Modify.Fillet", "Fillet"));
+    /// panel.set_field_enabled("chain", false);
+    /// assert!(panel.active_spec().unwrap().disabled_fields.contains("chain"));
+    /// ```
+    pub fn set_field_enabled(&mut self, id: &str, enabled: bool) {
+        if let Some(spec) = self.spec.as_mut() {
+            spec.set_enabled(id, enabled);
+        }
+    }
 }

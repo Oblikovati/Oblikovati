@@ -178,6 +178,8 @@ pub(super) const RULES: &str = "\
 ......#.##.... CurvatureSettings
 ......#.##.... SplineTension
 ......#.##.... AnswerCloseLoop
+......#.##.... SketchDoctor
+......#.##.... ShowOnlySketch
 ############## DismissConstraintDialog
 ############## MakeRefusedDimensionDriven
 ......#.#..... Dimension

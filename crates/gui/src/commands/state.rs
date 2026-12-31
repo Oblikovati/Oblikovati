@@ -130,6 +130,10 @@ pub struct GuiCommandState {
     pub suppression_notice: bool,
     /// The instructions of Close Loop wait for an answer.
     pub close_loop_notice: bool,
+    /// The open window of Sketch Doctor.
+    pub sketch_doctor: Option<crate::GuiSketchDoctor>,
+    /// Hide Others hides everything around the open sketch.
+    pub only_sketch_shown: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
     /// The Place Component window is open.

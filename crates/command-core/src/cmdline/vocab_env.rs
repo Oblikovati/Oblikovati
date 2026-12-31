@@ -91,6 +91,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Manage.ScriptConsole", "SCRIPT", &["RUNSCRIPT"], CommandCategory::Manage, CommandContext::Global, "Open the script console / run a script.", "SCRIPT"),
     CommandSpec::new("Inspect.Measure", "MEASURE", &["DIST", "DISTANCE"], CommandCategory::Manage, CommandContext::Global, "Measure distance, angle, loop, or area in the active model.", "MEASURE"),
     CommandSpec::new("Inspect.CurvatureComb", "CURVATURECOMB", &["Surface.CurvatureComb"], CommandCategory::Manage, CommandContext::Part, "Toggle curvature comb display on selected sketch curves.", "CURVATURECOMB"),
+    CommandSpec::new("Inspect.EdgeContinuityBadges", "CONTINUITYBADGES", &[], CommandCategory::Manage, CommandContext::Part, "Show the continuity at the edges that two surfaces share.", "CONTINUITYBADGES"),
     CommandSpec::new("Inspect.Zebra", "ZEBRA", &["Surface.ZebraAnalysis", "Inspect.ZebraAnalysis"], CommandCategory::Manage, CommandContext::Part, "Toggle zebra stripes on the faces of the part.", "ZEBRA"),
     CommandSpec::new("Inspect.Isophotes", "ISOPHOTES", &[], CommandCategory::Manage, CommandContext::Part, "Toggle isophote bands on the faces of the part.", "ISOPHOTES"),
     CommandSpec::new("Inspect.GaussianCurvature", "GAUSSIANCURVATURE", &[], CommandCategory::Manage, CommandContext::Part, "Toggle Gaussian curvature colors on the faces of the part.", "GAUSSIANCURVATURE"),

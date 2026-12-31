@@ -7,7 +7,7 @@ pub(in crate::runtime) mod assembly_menu;
 pub(in crate::runtime) mod body_visibility;
 mod browser;
 mod catalog_dispatch;
-mod close_loop;
+pub(in crate::runtime) mod close_loop;
 mod closed_sketch_pick;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
@@ -20,6 +20,7 @@ pub(in crate::runtime) mod feature_dimensions;
 pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
 pub(in crate::runtime) mod model_state_table;
+mod only_sketch;
 mod panels;
 mod parameter_files;
 pub(super) mod parameters;
@@ -31,6 +32,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 pub(in crate::runtime) mod requests;
 pub(in crate::runtime) mod sheet_tools;
+pub(in crate::runtime) mod sketch_doctor;
 mod sketch_format_rows;
 mod sketch_item_menu;
 mod sketch_measure;
@@ -143,6 +145,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.curvature_settings_action(action))
             .or_else(|| self.sketch_image_action(action))
             .or_else(|| self.spline_tension_action(action))
+            .or_else(|| self.sketch_doctor_action(action))
+            .or_else(|| self.only_sketch_action(action))
             .or_else(|| self.relation_mark_action(action))
             .or_else(|| self.property_action(action))
             .or_else(|| self.pick_filter_action(action))

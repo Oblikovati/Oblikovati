@@ -10,7 +10,7 @@ fn feature(kind: &'static str) -> GuiBrowserFeature {
         suppressed: false,
         extended: None,
         kind,
-        perf_summary: None,
+        problem: None,
     }
 }
 
