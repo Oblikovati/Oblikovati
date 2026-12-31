@@ -160,7 +160,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\
     I move the control vertex of the free curve back by 5 mm|\
-    I move the cutting curve along the trimmed curve and rebuild|\
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
@@ -381,7 +380,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I switch the chordal mode from Chordal distance to Tangent length|\
     I tick Lock Tangent CV Row|\
     I trim the body along those curves with the divide choice|\
-    I trim the curve by the cutting curve and keep the part from its start to the crossing|\
     I trim the patch along that curve|\
     I turn Deviation Check on|\
     I turn Double Sided on and accept|\

@@ -226,7 +226,6 @@ fn given_audit_group_8(world: &mut BddWorld) {
     a curve above a curved patch and Create set to Curves|\
     a curve above a subdivision body|\
     a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
-    a curve crossed by a cutting curve at a quarter of its parameter range|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
     a curve near a curved patch and Vector Options set to Normal|\
@@ -269,7 +268,6 @@ fn given_audit_group_9(world: &mut BddWorld, step: &Step) {
     a curve projected onto a surface along a picked construction vector|\
     a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history|\
     a curve that spans the XZ plane with symmetric modelling enabled on it|\
-    a curve trimmed by a cutting curve, with the part from its start to the crossing kept|\
     a curve trimmed with Trim Type Range, Segment on and Display Original Template|\
     a curve whose CVs span 0 to 100 in X with both pivots at the origin|\
     a curve whose end lies near the symmetry plane|\
