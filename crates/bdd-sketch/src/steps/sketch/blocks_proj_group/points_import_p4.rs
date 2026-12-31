@@ -30,6 +30,7 @@ fn undo_and_redo_spline_import(world: &mut BddWorld) {
     "the user right-clicks the upper curved segment near the dimension annotation at the recorded point (601, 320) in a 1700 by 1012 pixel application window"
 )]
 fn right_click_upper_spline_segment(world: &mut BddWorld) {
+    points_tool::look_at_import(world);
     let at = spline_draw::curve_pick_cm(world);
     pick::right_click(world, Target::At(at));
 }

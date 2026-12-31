@@ -103,14 +103,23 @@ pub(super) fn lines_are_drawn(world: &mut BddWorld) {
     placed_block::are_drawn(world, &[middle(first, corner), middle(corner, last)]);
 }
 
+/// Make the imported geometry large in the view, thus its points and its curves are apart.
+///
+/// # Example
+/// `points_tool::look_at_import(world)`
+pub(super) fn look_at_import(world: &BddWorld) {
+    let [first, _, last] = PLACES;
+    let middle = [0, 1].map(|axis| (first[axis] + last[axis]) / 2.0);
+    pick::look_at_area(world, middle, L_VIEW);
+}
+
 /// The two lines of the L have the blue, broken look of the current format, or the default look.
 ///
 /// # Example
 /// `points_tool::lines_have_format(world, false)`
 pub(super) fn lines_have_format(world: &mut BddWorld, assigned: bool) {
     let [first, corner, last] = PLACES;
-    let middle = [0, 1].map(|axis| (first[axis] + last[axis]) / 2.0);
-    pick::look_at_area(world, middle, L_VIEW);
+    look_at_import(world);
     pick::click(world, pick::Target::Empty);
     let assigned = assigned.then_some(view_colors::BLUE);
     // The red axis of the view goes through the gaps of the first line.
