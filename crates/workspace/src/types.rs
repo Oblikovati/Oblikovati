@@ -160,13 +160,17 @@ pub struct CameraState {
     pub optics: ViewOptics,
 }
 
+/// The view angle of a document without a camera of its own, in degrees. The scenarios of the view
+/// tools show it (view-zoom-02, view-yaw-pitch-02). A file keeps the angle that it has.
+const NEW_VIEW_ANGLE: f64 = 44.0;
+
 impl Default for CameraState {
     fn default() -> Self {
         Self {
             eye: [10.0, 10.0, 10.0],
             target: [0.0, 0.0, 0.0],
             up: [0.0, 1.0, 0.0],
-            fov_degrees: 45.0,
+            fov_degrees: NEW_VIEW_ANGLE,
             orthographic: true,
             optics: ViewOptics::default(),
         }
