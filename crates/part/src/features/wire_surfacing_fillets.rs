@@ -4,7 +4,8 @@
 
 mod sizes;
 
-use self::sizes::{parse_curvature_side, parse_fillet_sizes, parse_form_factor};
+pub(super) use self::sizes::parse_curvature_side;
+use self::sizes::{parse_fillet_sizes, parse_form_factor};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -50,7 +51,7 @@ pub(crate) fn wire_add_surface_fillet(
     finalize_with_refs(doc, KIND_SURFACE_FILLET, op, refs)
 }
 
-fn resolve_set_surface(
+pub(super) fn resolve_set_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     set: Option<&[SurfacingEntityRef]>,
@@ -70,17 +71,17 @@ fn build_fillet_spec(
 ) -> Result<SurfaceFilletSpec, DomainError> {
     let mode = parse_section_mode(&args.section_mode)?;
     let continuity = parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?;
-    let side = parse_curvature_side(&args.curvature_side, has_curvature(mode, continuity))?;
-    let sizes = parse_fillet_sizes(doc, args, mode)?;
+    let side = (KIND_SURFACE_FILLET, args.curvature_side.as_str());
+    let side = parse_curvature_side(side, has_curvature(mode, continuity))?;
     Ok(SurfaceFilletSpec {
         curvature_side: side,
         form_factor: parse_form_factor(doc, args)?,
         continuity,
-        trim_type: parse_trim_type(&args.trim_type)?,
+        trim_type: parse_trim_type((KIND_SURFACE_FILLET, &args.trim_type))?,
         flip_normal_a: args.flip_normal_a,
         flip_normal_b: args.flip_normal_b,
         mode,
-        ..sizes.fillet_between(surfaces)
+        ..parse_fillet_sizes(doc, args, mode)?.fillet_between(surfaces)
     })
 }
 
@@ -111,13 +112,13 @@ fn parse_section_mode(raw: &str) -> Result<SurfaceFilletMode, DomainError> {
     }
 }
 
-fn parse_trim_type(raw: &str) -> Result<FilletTrimType, DomainError> {
+pub(super) fn parse_trim_type((kind, raw): (&str, &str)) -> Result<FilletTrimType, DomainError> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "" | "off" | "none" => Ok(FilletTrimType::None),
         "auto" | "automatic" => Ok(FilletTrimType::Automatic),
         "curvesonsurface" | "manual" => Ok(FilletTrimType::Manual),
         other => Err(wire_err(
-            "surfaceFillet.trimType",
+            format!("{kind}.trimType"),
             format!("auto|curvesOnSurface|off, got {other:?}"),
         )),
     }

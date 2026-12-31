@@ -43,7 +43,10 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn blend_fillet_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![entry("Round / Fillet", "Surface.Fillet")]
+    vec![
+        entry("Round / Fillet", "Surface.Fillet"),
+        entry("Symmetric Fillet", "Surface.SymmetricFillet"),
+    ]
 }
 
 pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {

@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Make a feature from the values of its property panel.
 use super::{
-    PartFeatureSlice, body_name, linked_args::SizeLinks, panel_input::PanelInput, sized_datum,
-    spec::InitialPanelValues, spec_for, ucs::own_items, wire, wire_helpers::wire_err,
+    PartFeatureKind, PartFeatureSlice, body_name,
+    linked_args::SizeLinks,
+    panel_input::PanelInput,
+    sized_datum,
+    spec::InitialPanelValues,
+    spec_for,
+    surfacing_slices::{achieved, symmetric_fillet},
+    ucs::own_items,
+    wire,
+    wire_helpers::wire_err,
     wire_index::WorkList,
 };
 use crate::{
     document::PartDocument,
     document_sketch::{PlacedSketch, SketchPlacement},
-    eval::PartEvaluationService,
+    eval::{EvaluatedPart, PartEvaluationService},
     feature::FeatureId,
 };
 use oblikovati_api::wire::METHOD_FEATURES_ADD;
@@ -71,6 +79,41 @@ impl PartFeatureSlice {
         let part = eval.evaluate(doc).ok()?;
         let input = PanelInput::new(doc, &part, spec, &values);
         input.request(spec.panel_request).err()
+    }
+
+    /// Why this tool can never use `item` in `field`; the pick then changes nothing.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let why = slice.pick_refusal(&mut doc, &mut eval, "contactCurves", "feature:4");
+    /// ```
+    pub fn pick_refusal(
+        &self,
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        field: &str,
+        item: &str,
+    ) -> Option<String> {
+        let is_contact = field == symmetric_fillet::CONTACT_CURVES;
+        let is_checked = self.kind() == PartFeatureKind::SymmetricFillet && is_contact;
+        is_checked.then(|| symmetric_fillet::refused_pick(doc, eval, item))?
+    }
+
+    /// What the user must know of the result of a feature, for its panel. The newest feature is that
+    /// of a new panel.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let lines = PartFeatureSlice::result_lines(&doc, &evaluated, None); // "Side 1: G2"
+    /// ```
+    pub fn result_lines(
+        doc: &PartDocument,
+        evaluated: &EvaluatedPart,
+        feature: Option<FeatureId>,
+    ) -> Vec<String> {
+        let newest = || doc.features().features().last().map(|it| it.id());
+        let feature = feature.or_else(newest);
+        feature.map_or_else(Vec::new, |id| achieved::result_lines(doc, evaluated, id))
     }
 
     /// As [`Self::create_from_panel`]; `links` tells if the sizes become parameters.

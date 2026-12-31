@@ -5,15 +5,19 @@ use super::known_patch::{cvs, middle, shaped_patch};
 use crate::{
     steps::{
         advanced_surfacing::{
+            assertions::live_bodies,
             edit_panel::set_open_choice,
-            geometry_probe::{Point3, SAME_POINT_CM, distance, edge_samples, feature_body, minus},
+            geometry_probe::{
+                Point3, SAME_POINT_CM, distance, edge_samples, feature_body, minus, nearest_on_edge,
+            },
             joints::assert_tangent_to_others,
             ops::fillet::create_perpendicular_fillet_sets,
             shared::{assert_live_ui_text, click_ui_widget, create_cv_curve},
-            tool_picks::{accept, made, pick_at, pick_edge_near, pick_face_near},
-            tool_windows::open_tool,
+            tool_picks::{accept, begin, made, pick_at, pick_edge_near, pick_from_corner},
+            tool_windows::{fill_field, open_tool},
         },
         expect,
+        part::panel_scroll::{reveal, scroll_to},
         shell::open_pinned_in_live_window,
     },
     world::BddWorld,
@@ -24,14 +28,18 @@ use oblikovati_api::wire::SymmetrySetArgs;
 const PLANE_ALIGN: &str = "Symmetry Plane Align";
 const SYMMETRIC_FILLET: &str = "Symmetric Fillet";
 const TWO_SETS: &str = "fixtures/cad/advanced-surfacing/two-sets-intersecting.opd";
+const FLOW: &str = "Flow Control Interior";
+const RANGE: [(&str, &str); 2] = [("Range Start", "0.2"), ("Range End", "0.8")];
 const FREE_CURVE: [Point3; 4] = [
     [0.0, 0.0, 3.0],
     [3.0, 0.0, 3.0],
     [6.0, 0.0, 3.0],
     [9.0, 0.0, 3.0],
 ];
-/// The first point of the curve on set A: u = 0.15 and v = 0.2 of a square of 10 cm.
-const CURVE_PLACE: Point3 = [1.5, 2.0, 0.0];
+/// A place near the middle of the curve on set A, which is the square z = 0 of 10 cm.
+const NEAR_CURVE: Point3 = [5.3, 4.8, 0.0];
+/// Set B is the plane x = 8 cm. This place is on its half above set A.
+const ON_SET_B: Point3 = [8.0, 5.0, 2.0];
 
 #[given(
     regex = r#"^a disposable copy of the native fixture "([^"]+)" is open with symmetry on the XZ plane$"#
@@ -66,7 +74,7 @@ fn given_fixture_with_cos_on_set_a(world: &mut BddWorld, rel_path: String) {
 
 #[given(regex = r#"^(Symmetry Plane Align|Symmetric Fillet) is active$"#)]
 fn given_symmetry_tool_is_active(world: &mut BddWorld, tool: String) {
-    open_tool(world, &tool);
+    begin(world, &tool);
 }
 
 /// A quarter of a hood that stops `gap_mm` before the plane y = 0 and is not square to it.
@@ -151,7 +159,7 @@ fn then_tangent_corrected_edge_remains(world: &mut BddWorld, gap_mm: f64) {
 #[given("Symmetric Fillet is waiting for set A")]
 fn given_symmetric_fillet_waits(world: &mut BddWorld) {
     create_cv_curve(world, "FreeCurve", &FREE_CURVE);
-    open_tool(world, SYMMETRIC_FILLET);
+    begin(world, SYMMETRIC_FILLET);
 }
 
 /// Two squares of 10 cm, on z = 0 and on y = 0. Both have the edge along X.
@@ -166,22 +174,26 @@ fn given_surfaces_that_meet(world: &mut BddWorld) {
 )]
 fn when_select_shared_edge(world: &mut BddWorld) {
     pick_edge_near(world, "Set A", [5.0, 0.0, 0.0]);
-    pick_face_near(world, "Set B", [5.0, 0.0, 5.0]);
+    pick_from_corner(world, "Set B", [5.0, 0.0, 5.0]);
     click_ui_widget(world, "OK");
 }
 
 #[given("a symmetric fillet preview with Section Type G2 Curvature")]
 fn given_symmetric_fillet_preview(world: &mut BddWorld) {
     open_pinned_in_live_window(world, TWO_SETS);
-    open_tool(world, SYMMETRIC_FILLET);
+    begin(world, SYMMETRIC_FILLET);
+    pick_curve_and_set_b(world);
     set_open_choice(world, "Section Type", "G2 Curvature");
 }
 
-/// Set A is the plane z = 0 with the curve, and set B is the plane x = 8 cm.
+fn pick_curve_and_set_b(world: &mut BddWorld) {
+    pick_edge_near(world, "Set A", NEAR_CURVE);
+    pick_from_corner(world, "Set B", ON_SET_B);
+}
+
 #[when("I select the curve-on-surface and then set B")]
 fn when_select_cos_and_set_b(world: &mut BddWorld) {
-    pick_at(world, "Set A", CURVE_PLACE);
-    pick_at(world, "Set B", [8.0, 5.0, 0.0]);
+    pick_curve_and_set_b(world);
     accept(world);
 }
 
@@ -195,30 +207,98 @@ fn when_pick_free_3d_curve(world: &mut BddWorld) {
     pick_at(world, "Set A", FREE_CURVE[1]);
 }
 
+/// The feature that has the curve on set A, and the number of the curve in its edges.
+fn curve_on_set_a(world: &BddWorld) -> (String, usize) {
+    let features = live_bodies(world).into_iter().flat_map(|body| {
+        let count = body.edge_keys.map_or(0, |keys| keys.len());
+        (0..count).map(move |edge| (body.feature_name.clone(), edge))
+    });
+    let gap = |(name, edge): &(String, usize)| {
+        let inner = edge_samples(world, name, *edge, 9)
+            .into_iter()
+            .skip(1)
+            .take(7);
+        let gaps = inner.map(|at| distance(at, NEAR_CURVE));
+        gaps.fold(f64::INFINITY, f64::min)
+    };
+    let edges = features.map(|edge| (gap(&edge), edge));
+    let nearest = edges.min_by(|a, b| a.0.total_cmp(&b.0));
+    nearest.expect("a curve on set A").1
+}
+
+/// One complete edge of the fillet is on the curve, and the fillet is tangent to both sets.
 #[then("a fillet starts exactly on the curve-on-surface and meets set B tangentially")]
 fn then_fillet_starts_on_curve(world: &mut BddWorld) {
     let fillet = made(world);
-    assert_tangent_to_others(world, &fillet, 1);
-    let count = feature_body(world, &fillet)
-        .edge_keys
-        .map_or(0, |keys| keys.len());
-    let on_edges = (0..count).flat_map(|edge| edge_samples(world, &fillet, edge, 101));
-    let gap = on_edges
-        .map(|at| distance(at, CURVE_PLACE))
-        .fold(f64::INFINITY, f64::min);
-    assert!(
-        gap < SAME_POINT_CM,
-        "the fillet starts {gap} cm from the end of the curve"
-    );
+    let edges = feature_body(world, &fillet).edge_keys;
+    let (curve, number) = curve_on_set_a(world);
+    let gap = |edge| {
+        let points = edge_samples(world, &fillet, edge, 101);
+        let nearest = nearest_on_edge(world, &curve, number, &points);
+        nearest.distances.into_iter().fold(0.0, f64::max)
+    };
+    let gaps: Vec<f64> = (0..edges.map_or(0, |keys| keys.len())).map(gap).collect();
+    let on_curve = gaps.iter().filter(|gap| **gap < SAME_POINT_CM).count();
+    assert_eq!(on_curve, 1, "edges on the curve; distances in cm: {gaps:?}");
+    assert_tangent_to_others(world, &fillet, 2);
 }
 
 #[then("side 1 reports curvature continuity and side 2 reports tangent continuity")]
 fn then_sides_report_continuity(world: &mut BddWorld) {
-    expect::text_shown(world, &["Side 1: G2", "Side 2: G1"]);
+    let sides = ["Side 1: G2", "Side 2: G1"];
+    // The result is below the fields, which are higher than the panel. It is a text and not a
+    // control, thus the wheel goes to the end of the panel.
+    scroll_to(world, sides[1], -2);
+    expect::text_shown(world, &sides);
 }
 
 #[then("the pick is refused")]
 fn then_pick_refused(world: &mut BddWorld) {
     expect::field_value(world, "Set A", "0 (min 1)");
     assert_live_ui_text(world, "refused");
+}
+
+#[then("the prompt line explains that the contact line must lie inside the first surface set")]
+fn then_prompt_explains_contact_line(world: &mut BddWorld) {
+    expect::status(
+        world,
+        &["contact line must lie inside the first surface set"],
+    );
+}
+
+#[given(
+    "an accepted symmetric fillet with Flip Fillet on, Flow Control Interior Edge align, Modify range 0.2 to 0.8 and Chain Select on"
+)]
+fn given_flipped_symmetric_fillet(world: &mut BddWorld) {
+    open_pinned_in_live_window(world, TWO_SETS);
+    begin(world, SYMMETRIC_FILLET);
+    pick_curve_and_set_b(world);
+    for field in ["Flip Fillet", "Modify Range", "Chain Select"] {
+        reveal(world, field);
+        click_ui_widget(world, field);
+        expect::widget_checked(world, &[field], true);
+    }
+    for (field, value) in RANGE {
+        reveal(world, field);
+        fill_field(world, field, value);
+    }
+    reveal(world, FLOW);
+    set_open_choice(world, FLOW, "Edge align");
+    accept(world);
+}
+
+#[then(
+    "Flip Fillet, Flow Control, the Modify range fractions and Chain Select show the values I set"
+)]
+fn then_symmetric_fillet_options_are_kept(world: &mut BddWorld) {
+    for field in ["Flip Fillet", "Modify Range", "Chain Select"] {
+        reveal(world, field);
+        expect::widget_checked(world, &[field], true);
+    }
+    for (field, value) in RANGE {
+        reveal(world, field);
+        expect::field_value(world, field, value);
+    }
+    reveal(world, FLOW);
+    expect::field_value(world, FLOW, "Edge align");
 }

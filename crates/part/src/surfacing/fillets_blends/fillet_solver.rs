@@ -4,7 +4,7 @@
 
 use super::super::primary_surfaces::NurbsSurfacePatch;
 pub(crate) use super::fillet_ball::surface_normal_curvature;
-use super::fillet_ball::{BallProblem, solve_ball_station};
+use super::fillet_ball::{BallDrive, BallProblem, solve_ball_station};
 use super::fillet_size::FilletSize;
 use super::radius_law::FilletRadiusLaw;
 use super::station_places::{self, StationPlace};
@@ -163,9 +163,11 @@ fn make_ball_problem<'a>(
         sb,
         sign_a,
         sign_b,
-        sweep_u_a,
-        t,
-        radius,
+        drive: BallDrive::Sweep {
+            sweep_u_a,
+            t,
+            radius,
+        },
     }
 }
 
