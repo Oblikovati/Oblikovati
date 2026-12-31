@@ -4,7 +4,7 @@
 use super::canvas;
 use crate::{
     steps::{
-        drawing::text_ui::{FORMAT_TEXT, focus_text, text_area_holds, write_text},
+        drawing::text_ui::{FORMAT_TEXT, focus_text, text_area_holds, wait_for_text, write_text},
         expect,
         shell::{
             live_controls::{click, click_menu_row, control, eventually},
@@ -120,6 +120,15 @@ pub(super) fn expect_open(world: &BddWorld, open: bool) {
 pub(super) fn expect_content(world: &BddWorld, content: &str) {
     expect_open(world, true);
     text_area_holds(world, content);
+}
+
+/// The upper edge of a row in the formatted text of the window.
+///
+/// # Example
+/// `editor::row_top(world, "ab")`
+pub(super) fn row_top(world: &BddWorld, row: &str) -> i16 {
+    let [_, top, ..] = wait_for_text(world, true, row, "regular");
+    top
 }
 
 /// Type at the cursor of the empty text area.
