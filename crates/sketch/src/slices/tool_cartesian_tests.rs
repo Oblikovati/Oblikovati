@@ -72,7 +72,7 @@ fn the_mode_changes_the_fields_of_a_length_and_an_angle_only() {
     let arc = tool(Kind::CenterPointArc, &["0,0"], ["", ""]);
     assert_eq!(fields(&arc), ["Radius", "Start Angle"]);
     let circle = tool(Kind::Circle, &["0,0"], ["", ""]);
-    assert_eq!(fields(&circle), ["Radius"]);
+    assert_eq!(fields(&circle), ["Diameter"]);
 }
 
 #[test]

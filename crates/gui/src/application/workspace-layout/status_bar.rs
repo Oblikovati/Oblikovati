@@ -126,6 +126,7 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
     let cells = build_telemetry_cells(
         commands,
         [
+            commands.sketch_sizes.as_deref(),
             coords.as_deref(),
             dof.as_deref(),
             sel.as_deref(),
@@ -137,14 +138,15 @@ fn telemetry(ui: &Ui, commands: &crate::GuiCommandState, width: f32, prompt_righ
 
 fn build_telemetry_cells<'a>(
     commands: &'a crate::GuiCommandState,
-    [coords, dof, sel, zoom]: [Option<&'a str>; 4],
-) -> [(Option<&'a str>, CellTone); 6] {
+    [sizes, coords, dof, sel, zoom]: [Option<&'a str>; 5],
+) -> [(Option<&'a str>, CellTone); 7] {
     let sel_tone = tone_if(commands.dimensions_needed == Some(0), CellTone::Success);
     let unit = commands
         .document_units
         .as_ref()
         .map(|u| u.length_unit.as_str());
     [
+        (sizes, CellTone::Normal),
         (coords, CellTone::Normal),
         (dof, CellTone::Normal),
         (sel, sel_tone),
@@ -189,7 +191,7 @@ enum CellTone {
     Highlighted,
 }
 
-fn draw_telemetry(ui: &Ui, cells: [(Option<&str>, CellTone); 6], trailing: f32, prompt_right: f32) {
+fn draw_telemetry(ui: &Ui, cells: [(Option<&str>, CellTone); 7], trailing: f32, prompt_right: f32) {
     let mut right = trailing;
     let y = ((STATUS_BAR_HEIGHT - ui.current_font_size()) * 0.5).floor();
     for (cell, tone) in cells.into_iter().rev() {

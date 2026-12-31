@@ -141,7 +141,7 @@ const RECT_FIELDS: &[ToolField] = &[
     length("primary", "Width", ""),
     length("secondary", "Height", ""),
 ];
-const CIRCLE_FIELDS: &[ToolField] = &[length("primary", "Radius", "")];
+const CIRCLE_FIELDS: &[ToolField] = &[length("primary", "Diameter", "")];
 const ELLIPSE_FIELDS: &[ToolField] = &[
     length("primary", "Major radius", ""),
     length("secondary", "Minor radius", ""),

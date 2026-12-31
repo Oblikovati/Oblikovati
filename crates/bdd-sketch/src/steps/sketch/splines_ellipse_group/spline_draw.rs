@@ -116,6 +116,20 @@ pub(super) fn right_click_middle_point(world: &mut BddWorld) {
     pick::right_click(world, Target::At(at));
 }
 
+/// A view of this width, in centimeters, has no second fit point near a click.
+const FIT_POINT_VIEW: f64 = 1.0;
+
+/// Select the handle at the end of the spline below separate points at the same place, and open the
+/// menu of that fit point.
+pub(in crate::steps::sketch) fn open_end_handle_menu(world: &mut BddWorld) {
+    let at = endpoint_cm(world);
+    pick::look_at_area(world, at, FIT_POINT_VIEW);
+    pick::click(world, Target::At(at));
+    pick::chooser_open(world);
+    pick::choose_candidate(world, "Spline", 0);
+    right_click_empty(world);
+}
+
 /// Right-click empty viewport space (preserving current selection).
 pub(super) fn right_click_empty(world: &mut BddWorld) {
     pick::right_click(world, Target::Empty);

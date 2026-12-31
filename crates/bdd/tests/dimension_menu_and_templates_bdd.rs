@@ -60,19 +60,7 @@ fn live_4439_new_window_makes_a_part_from_a_template_of_the_project() {
 fn live_4439_right_button_chooses_what_the_dimension_tool_measures() {
     let mut world = BddWorld::new();
     world.launch_app(&[]).expect("launch the live window");
-    create_part(&world, "Slope");
-    let plane = CreateSketchArgs {
-        plane: "XY".into(),
-        ..Default::default()
-    };
-    world
-        .client()
-        .unwrap()
-        .sketch()
-        .create(&plane)
-        .expect("sketch.create");
-    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[-4.0, -2.0], [4.0, 2.0]]});
-    call(&world, METHOD_SKETCH_ADD_ENTITY, &line);
+    create_sloped_line(&world);
     let on_line = place(&world, [0.56, 0.5]);
     click(&mut world, "Constrain");
     click(&mut world, "Dimension");
@@ -86,6 +74,24 @@ fn live_4439_right_button_chooses_what_the_dimension_tool_measures() {
     // The line goes from (-4, -2) to (4, 2), thus only its height is 4 cm.
     let made = first_dimension(&world);
     assert_eq!(made["value"].as_f64().map(f64::round), Some(4.0), "{made}");
+    world.shutdown_app();
+}
+
+/// The right mouse button on a 2D line opens its properties and its measured length.
+#[test]
+fn live_4430_the_menu_of_a_sketch_line_opens_properties_and_measure() {
+    let mut world = BddWorld::new();
+    world.launch_app(&[]).expect("launch the live window");
+    create_sloped_line(&world);
+    let on_line = place(&world, [0.56, 0.5]);
+    world.right_click_at(on_line).expect("menu");
+    click(&mut world, "Properties");
+    wait_for(&world, "Geometry Properties");
+    click(&mut world, "Cancel");
+    world.right_click_at(on_line).expect("menu");
+    click(&mut world, "Measure");
+    // The line goes from (-4, -2) to (4, 2) centimeters.
+    wait_for(&world, "Length 89.443 mm");
     world.shutdown_app();
 }
 
@@ -120,6 +126,19 @@ fn first_dimension(world: &BddWorld) -> Value {
         assert!(Instant::now() < deadline, "expected one dimension: {found}");
         std::thread::sleep(Duration::from_millis(50));
     }
+}
+
+/// A part with an open sketch of one line from (-4, -2) to (4, 2) centimeters.
+fn create_sloped_line(world: &BddWorld) {
+    create_part(world, "Slope");
+    let plane = CreateSketchArgs {
+        plane: "XY".into(),
+        ..Default::default()
+    };
+    let client = world.client().expect("client");
+    client.sketch().create(&plane).expect("sketch.create");
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[-4.0, -2.0], [4.0, 2.0]]});
+    call(world, METHOD_SKETCH_ADD_ENTITY, &line);
 }
 
 fn create_part(world: &BddWorld, name: &str) -> u64 {

@@ -77,7 +77,8 @@ impl ScreenSketch {
         let lines = self.lines.iter().map(on_line);
         let arcs = self.arcs.iter().map(|[_, middle]| vec![*middle]);
         let round = self.circles.iter().map(around);
-        lines.chain(round).chain(arcs).collect()
+        let bends = self.bends.iter().filter(|row| !row.is_empty()).cloned();
+        lines.chain(round).chain(arcs).chain(bends).collect()
     }
 }
 

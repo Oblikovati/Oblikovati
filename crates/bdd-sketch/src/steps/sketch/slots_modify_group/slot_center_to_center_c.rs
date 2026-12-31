@@ -229,11 +229,21 @@ fn starts_center_to_center_slot_and_clicks(world: &mut BddWorld) {
 }
 
 #[then("lower geometry appears with a changed outline of the earlier spline")]
-#[then("the lower geometry and loop-like spline outline return with readout 40")]
-#[then("the lower trial geometry disappears and the earlier arch returns with readout 39")]
-#[then("the earlier arch and readout 39 return as the final retained state")]
 fn lower_geometry_appears_with_a_changed_outline(world: &mut BddWorld) {
     trace::is_changed(world);
+}
+
+#[then("the lower geometry and loop-like spline outline return with readout 40")]
+fn lower_geometry_returns(world: &mut BddWorld) {
+    trace::is_changed(world);
+    slot_tool::needs(world, 40);
+}
+
+#[then("the lower trial geometry disappears and the earlier arch returns with readout 39")]
+#[then("the earlier arch and readout 39 return as the final retained state")]
+fn earlier_arch_returns(world: &mut BddWorld) {
+    trace::is_unchanged(world);
+    slot_tool::needs(world, 39);
 }
 
 #[then("the changed state remains and Ready reports 40 dimensions needed")]
