@@ -89,17 +89,68 @@ fn an_edit_with_points_moves_the_vertices_of_a_curve() {
     }
 }
 
-/// The panel has no field for the weights, thus an edit would remove them without a message.
+/// The panel keeps the weights in a field that it does not show (#4405).
 #[test]
 fn an_edit_with_points_does_not_remove_the_weights_of_a_curve() {
     let mut part = fixture();
     let points = json!([[0, 0, 0], [1, 1, 0], [2, 0, 0]]);
     let weighted = json!({ "points": points, "degree": 2, "weights": [1.0, 3.0, 1.0] });
     part.add("cvCurve", weighted);
-    let before = curve(&part).clone();
     let moved = json!({ "args": { "points": [[0, 0, 0], [1, 2, 0], [2, 0, 0]] } });
-    assert!(part.edit_last(moved).is_err());
-    assert_eq!(curve(&part), &before);
+    part.edit_last(moved).unwrap();
+    let made = curve(&part);
+    assert_eq!(made.weights.as_deref(), Some([1.0, 3.0, 1.0].as_slice()));
+    assert_eq!(made.control_points[1], [1.0, 2.0, 0.0]);
+}
+
+/// The knots belong to one parametrization, thus another choice makes new knots (#4405).
+#[test]
+fn another_parametrization_in_the_panel_replaces_the_own_knots() {
+    let mut part = fixture();
+    let own = json!({
+        "points": [[0, 0, 0], [1, 2, 0], [4, 0, 0]], "degree": 3,
+        "knots": [0, 0, 0, 0, 0.3, 1, 1, 1, 1]
+    });
+    part.add("editPointCurve", own);
+    assert_eq!(curve(&part).knots[4], 0.3);
+    let id = last_id(&part);
+    for (choice, knot) in [("Chord", 0.3), ("Uniform", 0.5)] {
+        let values = [("parametrization".to_owned(), chosen(choice))];
+        let values = values.into_iter().collect();
+        PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values).unwrap();
+        assert_eq!(curve(&part).knots[4], knot, "{choice}");
+    }
+}
+
+/// An edit of one argument keeps the place of the other end on its curve (#4405).
+#[test]
+fn a_blend_can_start_at_a_parameter_of_a_curve() {
+    let mut part = fixture();
+    for y in [0, 5] {
+        let line = json!({ "points": [[0, y, 0], [8, y, 0]], "degree": 1 });
+        part.add("cvCurve", line);
+    }
+    let ids: Vec<u64> = part
+        .doc
+        .features()
+        .features()
+        .iter()
+        .map(|it| it.id().0)
+        .collect();
+    let [.., first, second] = ids.as_slice() else {
+        panic!("{ids:?}");
+    };
+    let blend = json!({
+        "curveA": { "featureId": first }, "curveB": { "featureId": second },
+        "continuityA": "g1", "continuityB": "g1", "atA": "param", "tA": 0.25, "atB": "end"
+    });
+    part.add("blendCurve", blend);
+    assert_eq!(part.shown("atA"), chosen("Parameter"));
+    part.edit_last(json!({ "args": { "atB": "param", "tB": 0.75 } }))
+        .unwrap();
+    let ends = (curve(&part).eval(0.0), curve(&part).eval(1.0));
+    assert!(is_near(ends.0, [2.0, 0.0, 0.0]), "{ends:?}");
+    assert!(is_near(ends.1, [6.0, 5.0, 0.0]), "{ends:?}");
 }
 
 #[test]
