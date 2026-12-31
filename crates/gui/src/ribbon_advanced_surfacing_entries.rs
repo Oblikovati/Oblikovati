@@ -153,6 +153,7 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Measure Diameter", "Inspect.MeasureDiameter"),
         entry("Measure Angle", "Inspect.MeasureAngle"),
         entry("Measure Arc Length", "Inspect.MeasureArcLength"),
+        entry("Curve Curvature", "Inspect.CurveCurvature"),
         entry("Min/Max Curvature", "Inspect.MinMaxCurvature"),
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),

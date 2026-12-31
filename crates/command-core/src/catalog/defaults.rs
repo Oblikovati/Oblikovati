@@ -191,6 +191,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.GapCheck", "Gap Check"),
     ("Inspect.SurfaceContinuity", "Surface Continuity"),
     ("Inspect.CurveContinuity", "Curve Continuity"),
+    ("Inspect.CurveCurvature", "Curve Curvature"),
     ("Inspect.AngularDeviation", "Angular Deviation"),
     ("Inspect.MeasureArcLength", "Measure Arc Length"),
     ("Inspect.MinMaxCurvature", "Min/Max Curvature"),

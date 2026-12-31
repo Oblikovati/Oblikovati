@@ -18,12 +18,16 @@ mod cache_tests;
 mod cleanup;
 #[cfg(test)]
 mod cleanup_tests;
+mod comb_stations;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;
 mod curve_continuity;
 #[cfg(test)]
 mod curve_continuity_tests;
+mod curve_curvature;
+#[cfg(test)]
+mod curve_curvature_tests;
 mod deviation;
 #[cfg(test)]
 mod deviation_tests;
@@ -87,6 +91,8 @@ pub(crate) enum LocatorKind {
     ArcLength,
     /// The places of the smallest and the largest curvature of surfaces.
     MinMaxCurvature,
+    /// The comb with the curvature of a curve.
+    CurveCurvature,
     /// The smallest and the largest distance from the corners of a mesh to a surface.
     MeshDeviation,
 }
@@ -133,6 +139,7 @@ impl Locator {
             LocatorKind::CurveContinuity => {
                 curve_continuity::curve_continuity_rows(&self.options, units)
             }
+            LocatorKind::CurveCurvature => curve_curvature::comb_rows(&self.options, units),
             LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
             LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),
             _ => Vec::new(),

@@ -7,6 +7,7 @@ use super::{
     angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
+    curve_curvature::{comb_sections, disable_automatic_scale},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
@@ -163,6 +164,7 @@ impl LocatorTool {
         panel.sections = self.sections(options, units, picked);
         match self.kind {
             LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
+            LocatorKind::CurveCurvature => disable_automatic_scale(&mut panel, options),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
             _ => {}
         }
@@ -181,6 +183,7 @@ impl LocatorTool {
             LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
+            LocatorKind::CurveCurvature => comb_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
         }

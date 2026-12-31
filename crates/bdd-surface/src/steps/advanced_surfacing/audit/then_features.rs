@@ -9,7 +9,6 @@ use cucumber::{gherkin::Step, then};
     \"hood\" is marked Exclusive and \"roof\" is not|\
     \"k1\" comes before \"k2\" at the level where the group was|\
     72 copies are created in one group of the array|\
-    Auto Scale is off and the scale value reads 5|\
     Auto Smooth U is on and Max Smoothing Deviation shows 0\\.5 mm|\
     Auto Update is off|\
     Axis 1 shows Number 4, Spacing 30 mm and Mirror on|\

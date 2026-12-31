@@ -32,6 +32,12 @@ pub(super) const SAMPLES: NumberField = NumberField {
     usual: 10.0,
     limits: [2.0, 1000.0],
 };
+/// The number of the needles of a curvature comb.
+pub(super) const COMB_SAMPLES: NumberField = NumberField {
+    id: "combSamples",
+    usual: 20.0,
+    ..SAMPLES
+};
 pub(super) const PER_SPAN: NumberField = NumberField {
     id: "perSpan",
     label: "Number Per Span",
@@ -110,7 +116,7 @@ pub(super) const CURVATURE_SCALE: NumberField = NumberField {
     limits: [0.1, 100.0],
 };
 
-const FIELDS: [&NumberField; 11] = [
+const FIELDS: [&NumberField; 12] = [
     &RADIUS,
     &SAMPLES,
     &PER_SPAN,
@@ -122,6 +128,7 @@ const FIELDS: [&NumberField; 11] = [
     &CURVATURE_SCALE,
     &ANGLE_STEP,
     &COMB_SCALE,
+    &COMB_SAMPLES,
 ];
 
 /// The field with this identity in a panel; `None` for a field that has no number.

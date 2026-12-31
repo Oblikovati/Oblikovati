@@ -51,6 +51,20 @@ pub(super) const CURVATURE: ListField = ListField {
     usual: 3,
 };
 
+/// What the length of a needle of a curvature comb shows.
+pub(super) const PLOT: ListField = ListField {
+    id: "plotValue",
+    label: "Plot Value",
+    options: &["Curvature", "Radius", "Unit Normal"],
+    usual: 0,
+};
+pub(super) const COMB_LOOK: ListField = ListField {
+    id: "combDisplay",
+    label: "Display",
+    options: &["Comb+Outline", "Outline", "Comb"],
+    usual: 0,
+};
+
 pub(super) const PICK_ALL: &str = "All";
 /// What a click in the view takes. It is not an option of the locator.
 pub(super) const PICK: ListField = ListField {
@@ -60,7 +74,9 @@ pub(super) const PICK: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 6] = [&FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK];
+const FIELDS: [&ListField; 8] = [
+    &FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK, &PLOT, &COMB_LOOK,
+];
 
 /// Whether the panel has an option `value` for the list `id`.
 pub(super) fn is_choice(id: &str, value: &str) -> bool {

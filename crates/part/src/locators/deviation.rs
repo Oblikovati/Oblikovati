@@ -32,7 +32,10 @@ impl LocatorKind {
     pub(super) fn has_named_values(self) -> bool {
         self.has_range()
             || self.is_continuity()
-            || matches!(self, Self::ArcLength | Self::MinMaxCurvature)
+            || matches!(
+                self,
+                Self::ArcLength | Self::MinMaxCurvature | Self::CurveCurvature
+            )
     }
 
     /// The locator checks its result against tolerances.
@@ -62,7 +65,8 @@ impl LocatorKind {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
             MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
-            GUIDE | MODIFY_RANGE | SIMPLE | CHAIN_SELECT => false,
+            MODIFY_RANGE => self == Self::CurveCurvature,
+            GUIDE | SIMPLE | CHAIN_SELECT => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)

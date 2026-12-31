@@ -2,7 +2,7 @@
 //! Delete Locators: delete all locators of the chosen types in one step (#4405).
 
 use super::{
-    Locator, LocatorKind,
+    Locator, LocatorKind as Kind,
     document::refused,
     panel::{reset_button, section, switch},
 };
@@ -24,24 +24,24 @@ const TYPES: [&str; 7] = [
 ];
 
 /// The type of the filter that has the locators of a tool.
-fn type_of(kind: LocatorKind) -> &'static str {
+fn type_of(kind: Kind) -> &'static str {
     match kind {
-        LocatorKind::Distance | LocatorKind::ArcLength => "Distance",
-        LocatorKind::Angle => "Angle",
-        LocatorKind::Radius | LocatorKind::Diameter | LocatorKind::MinMaxCurvature => {
+        Kind::Distance | Kind::ArcLength => "Distance",
+        Kind::Angle => "Angle",
+        Kind::Radius | Kind::Diameter | Kind::CurveCurvature | Kind::MinMaxCurvature => {
             "Radius / Curvature"
         }
-        LocatorKind::SurfaceContinuity | LocatorKind::CurveContinuity => "Continuity",
-        LocatorKind::Annotation => "Annotation",
-        LocatorKind::ClosestPoint => "Points",
-        LocatorKind::Deviation
-        | LocatorKind::CurveDeviation
-        | LocatorKind::CurveSurfaceDeviation
-        | LocatorKind::SurfaceDeviation
-        | LocatorKind::PlaneDeviation
-        | LocatorKind::MeshDeviation
-        | LocatorKind::GapCheck
-        | LocatorKind::AngularDeviation => "Deviation",
+        Kind::SurfaceContinuity | Kind::CurveContinuity => "Continuity",
+        Kind::Annotation => "Annotation",
+        Kind::ClosestPoint => "Points",
+        Kind::Deviation
+        | Kind::CurveDeviation
+        | Kind::CurveSurfaceDeviation
+        | Kind::SurfaceDeviation
+        | Kind::PlaneDeviation
+        | Kind::MeshDeviation
+        | Kind::GapCheck
+        | Kind::AngularDeviation => "Deviation",
     }
 }
 

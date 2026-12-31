@@ -35,7 +35,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 18] = [
+const TOOLS: [LocatorTool; 19] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -213,6 +213,13 @@ const TOOLS: [LocatorTool; 18] = [
         name: "Min Max Curvature",
         panel: Some("Min/Max Curvature Options"),
         slots: &[(LocatorSlot::Surface, "Select surfaces")],
+    },
+    LocatorTool {
+        kind: LocatorKind::CurveCurvature,
+        command: "Inspect.CurveCurvature",
+        name: "Curve Curvature",
+        panel: Some("Curve Curvature"),
+        slots: &[(LocatorSlot::Curve, "Select a curve for the comb")],
     },
     LocatorTool {
         kind: LocatorKind::CurveContinuity,

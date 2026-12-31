@@ -49,14 +49,16 @@ impl EvaluatedPart {
 
 fn automatic_scale(edges: &[SharedEdge]) -> f64 {
     let stations = || edges.iter().flat_map(|edge| &edge.stations);
-    let Some(first) = stations().next() else {
-        return 0.0;
-    };
-    let size = stations()
-        .map(|it| dist(it.at, first.at))
-        .fold(0.0, f64::max);
     let largest = stations()
         .map(|it| it.angle_deg)
         .fold(LEAST_DEGREES, f64::max);
-    LONGEST_PART * size / largest
+    longest_needle(stations().map(|it| it.at)) / largest
+}
+
+/// The length of the longest needle of an automatic comb at the `places`.
+pub(super) fn longest_needle(mut places: impl Iterator<Item = [f64; 3]>) -> f64 {
+    let Some(first) = places.next() else {
+        return 0.0;
+    };
+    LONGEST_PART * places.map(|at| dist(at, first)).fold(0.0, f64::max)
 }
