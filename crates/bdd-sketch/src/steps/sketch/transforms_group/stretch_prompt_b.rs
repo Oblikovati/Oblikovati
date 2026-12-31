@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch stretch (prompt_steps part b) (#4306).
 
-use super::ops;
-use crate::steps::expect;
-use crate::steps::sketch::assertions;
+use super::stretch_tool::STRETCH;
+use super::{ops, prompts_page, question_list, shift_tool, stretch_tool};
 use crate::steps::sketch::dimensions_group::annotation;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
@@ -13,53 +12,68 @@ use cucumber::{given, then, when};
     "the user chooses to suppress the dimensional question for this session, answers No and cancels the pending operation"
 )]
 fn setup_suppress_no_cancel(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    question_list::suppress(world);
+    stretch_tool::answer_relax(world, "No");
+    ops::tap_key(world, "Escape");
+    shift_tool::ended_unchanged(world, STRETCH);
 }
 
 #[given("the dimensional question is suppressed for this session")]
 fn dim_question_suppressed_session(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    stretch_tool::open(world, false, true);
+    stretch_tool::pick_upper_line(world);
+    stretch_tool::is_at_end_point(world);
+    ops::tap_key(world, "Escape");
+    shift_tool::ended_unchanged(world, STRETCH);
 }
 
 #[when("Tools Application Options Prompts is opened")]
 fn open_app_options_prompts(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    prompts_page::open(world);
 }
 
 #[when("r then e then l are entered separately in the search")]
 fn enter_r_e_l_search(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    prompts_page::search_rel(world);
 }
 
 #[then("the relaxation row shows response No and frequency Next Session")]
 fn relaxation_row_no_next_session(world: &mut BddWorld) {
-    expect::text_shown(world, &["No", "Next Session"]);
+    prompts_page::is_suppressed(world);
 }
 
 #[when("Always Prompt is selected from its Prompt-column menu")]
+fn select_always_prompt(world: &mut BddWorld) {
+    prompts_page::open_menu(world);
+    prompts_page::choose_always(world);
+}
+
 #[when("Alt+A applies the setting")]
-fn select_always_prompt_apply(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+fn apply_prompt_with_key(world: &mut BddWorld) {
+    prompts_page::apply_with_key(world);
 }
 
 #[then("OK changes to Close and Apply is disabled")]
 fn ok_changes_close_apply_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Close"], true);
-    expect::widget_enabled(world, &["Apply"], false);
+    prompts_page::is_applied(world);
 }
 
 #[when("Alt+F4 closes Options and a fresh Stretch selects the same line and base")]
 fn close_options_and_fresh_stretch(world: &mut BddWorld) {
-    ops::run_transform(world, "stretch", [10.0, 0.0], "");
+    prompts_page::close_with_key(world);
+    stretch_tool::open(world, false, true);
+    stretch_tool::pick_upper_line(world);
 }
 
 #[then("the dimensional question returns with Always show this message")]
 fn dim_question_returns_always(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    stretch_tool::asks_to_relax(world, true);
+    question_list::shows_always(world);
 }
 
 #[when("No is clicked and Escape is pressed")]
 fn no_clicked_and_escape(world: &mut BddWorld) {
+    stretch_tool::answer_relax(world, "No");
     ops::tap_key(world, "Escape");
 }
 

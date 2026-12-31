@@ -42,7 +42,7 @@ pub(super) fn click(world: &mut BddWorld) {
 
 /// The Parameters window can cover the panel of the tool, which also has a Done button (rotate-12).
 #[when("Done is clicked without editing a parameter")]
-fn close_parameters(world: &mut BddWorld) {
+pub(in crate::steps::sketch) fn close_parameters(world: &mut BddWorld) {
     press_in_panel(world, "Done", Some("Parameters"));
 }
 

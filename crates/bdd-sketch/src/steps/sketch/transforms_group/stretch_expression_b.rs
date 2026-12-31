@@ -107,6 +107,7 @@ fn tab_y_0(world: &mut BddWorld) {
 
 #[then("a diagonal preview begins at the origin")]
 fn diag_preview_at_origin(world: &mut BddWorld) {
+    stretch_tool::look_beside_panels(world);
     stretch_tool::preview_is_drawn(world);
 }
 

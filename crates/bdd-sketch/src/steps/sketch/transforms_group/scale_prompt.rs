@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (prompt_steps) (#4306).
 
-use super::{ops, question_list, rotate_tool, scale_tool, stretch_tool};
+use super::{prompts_page, question_list, rotate_tool, scale_tool, stretch_tool};
 use crate::steps::expect;
-use crate::steps::sketch::assertions;
-use crate::steps::sketch::curve_format;
 use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -102,56 +100,57 @@ fn no_geometry_applied(world: &mut BddWorld) {
 
 #[when("the user open Tools Application Options Prompts and enter r then e then l in search")]
 fn open_app_options_prompts_search_rel(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    prompts_page::open(world);
+    prompts_page::search_rel(world);
 }
 
 #[when(
     "the user right-click the dimensional question Prompt cell, choose Always Prompt, and click Apply and Close"
 )]
-#[when("the user choose Always Prompt and click Apply and Close")]
 fn restore_always_prompt_apply_close(world: &mut BddWorld) {
-    ops::click_ui(world, "Apply");
+    prompts_page::open_menu(world);
+    choose_always_apply_close(world);
+}
+
+#[when("the user choose Always Prompt and click Apply and Close")]
+fn choose_always_apply_close(world: &mut BddWorld) {
+    prompts_page::choose_always(world);
+    prompts_page::apply_and_close(world);
 }
 
 #[given(
     "the user chooses session suppression on the dimensional question, answers No to both constraint questions and cancels Scale"
 )]
 fn setup_session_suppressed_dim_prompt(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    select_session_suppression_answer_no(world);
+    answer_no_and_cancel_scale(world);
 }
 
 #[given("the dimensional question is suppressed for the running session")]
 fn dim_question_is_suppressed(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    reopen_scale_same_line_and_base(world);
+    geom_question_directly(world);
+    answer_no_and_cancel_scale(world);
 }
 
 #[then("the matching dimensional question shows response No and prompt Next Session")]
 fn matching_dim_shows_no_next_session(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    prompts_page::is_suppressed(world);
 }
 
 #[when("the user right-click its Prompt cell")]
 fn right_click_prompt_cell(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    prompts_page::open_menu(world);
 }
 
 #[then(
     "Always Prompt and session suppression are available while once-per-operation and permanent suppression appear grayed out"
 )]
 fn prompt_cell_options_availability(world: &mut BddWorld) {
-    curve_format::row_is_offered(world, "Always Prompt");
-    curve_format::row_is_offered(world, "this session");
-    expect::widget_enabled(
-        world,
-        &[
-            "Prompt only once per operation",
-            "Do not show this message again ever",
-        ],
-        false,
-    );
+    prompts_page::menu_permits_two(world);
 }
 
 #[then("the dimensional question reappears with Always show this message")]
 fn dim_question_reappears_always(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    dim_question_open_always(world);
 }
