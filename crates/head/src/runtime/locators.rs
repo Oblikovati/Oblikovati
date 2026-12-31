@@ -82,7 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn next_locator_prompt(&self) -> Option<&'static str> {
         let tool = self.running_locator_tool()?;
         let part = self.workspace.active_document()?.as_part()?.document();
-        part.locator_prompt(&tool.command, tool.anchors.len())
+        part.locator_prompt(&tool.command, tool.anchors.len(), &tool.options)
     }
 
     pub(super) fn locator_tool_runs(&self) -> bool {

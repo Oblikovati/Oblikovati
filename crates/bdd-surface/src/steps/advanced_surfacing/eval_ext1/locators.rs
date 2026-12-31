@@ -264,7 +264,10 @@ fn then_measurement_remains_same(world: &mut BddWorld) {
 }
 
 /// The second panel starts `start` cm away from the first one, and it ends `end` cm away.
-fn add_panels_with_gap(world: &mut BddWorld, [start, end]: [f64; 2]) {
+///
+/// # Example
+/// `add_panels_with_gap(world, [0.3, 0.4]);`
+pub(crate) fn add_panels_with_gap(world: &mut BddWorld, [start, end]: [f64; 2]) {
     add_level_patch(world, GAP_EDGES[0], [[0.0, 10.0], [-5.0, 0.0]], 0.0);
     let row = |part: f64| {
         [0.0, 5.0, 10.0].map(|x| {
@@ -281,12 +284,20 @@ fn given_two_panels_varying_gap(world: &mut BddWorld, min_mm: f64, max_mm: f64) 
     add_panels_with_gap(world, [min_mm / 10.0, max_mm / 10.0]);
 }
 
-fn check_gap(world: &mut BddWorld) {
+/// Open the tool and click the two panels of `add_panels_with_gap`. The panel stays open.
+///
+/// # Example
+/// `click_gap_sides(world);`
+pub(crate) fn click_gap_sides(world: &mut BddWorld) {
     open_tool(world, "Gap Check");
     look_down_at(world, [5.0, 0.0, 0.0]);
     for y in [-3.0, 3.0] {
         click_place(world, [5.0, y, 0.0]);
     }
+}
+
+fn check_gap(world: &mut BddWorld) {
+    click_gap_sides(world);
     click_ui_widget(world, "OK");
 }
 

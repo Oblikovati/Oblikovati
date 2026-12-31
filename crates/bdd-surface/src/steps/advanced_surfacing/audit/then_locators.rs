@@ -108,8 +108,7 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
     the collar still follows the same section of the border|\
     the collar surface follows only the section of the border between the two points|\
-    the comb covers the curve from 0\\.25 to 0\\.75 only|\
-    the comb covers the same shortened range\
+    the comb covers the curve from 0\\.25 to 0\\.75 only\
     )$")]
 fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);

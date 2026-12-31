@@ -276,10 +276,10 @@ fn reset_gives_the_usual_options_until_the_next_choice() {
     let prefix = ("prefix".to_owned(), PanelValue::Toggle(true));
     let reset = ("reset".to_owned(), PanelValue::Toggle(true));
     let mut fields = vec![projected, reset];
-    let options = LocatorOptions::chosen(&fields, DOWN).unwrap();
+    let options = LocatorOptions::chosen(&fields, DOWN, &Default::default()).unwrap();
     assert_eq!(options, LocatorOptions::default());
     fields.push(prefix);
-    let options = LocatorOptions::chosen(&fields, DOWN).unwrap();
+    let options = LocatorOptions::chosen(&fields, DOWN, &Default::default()).unwrap();
     assert!(options.show_prefix && options.projected_along.is_none());
 }
 

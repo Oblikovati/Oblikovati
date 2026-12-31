@@ -264,25 +264,31 @@ impl ShownLocator {
     }
 
     fn take(&mut self, locator: &Locator, reading: LocatorReading, units: &UnitsOfMeasure) {
-        let ends = locator.anchors.iter().zip(&reading.marks);
-        let ends = ends.map(|(anchor, at)| end_text(anchor, *at, units));
-        let values = reading.values.iter();
-        let values = values.map(|value| value.row_text(units, locator));
-        let spans = reading.spans.iter();
-        let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
-        let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
-        self.details = values.chain(spans).chain(tolerance).collect();
-        if reading.spans.is_empty() && reading.tolerance.is_none() {
-            self.details.extend(ends);
-        }
-        (self.lines, self.marks) = (reading.lines, reading.marks);
+        self.details = detail_rows(locator, &reading, units);
         self.labels.extend(reading.values.iter().map(|value| {
             let offset = locator.label_offsets.get(value.name).copied();
             let at = add(value.at, offset.unwrap_or_default());
             let text = value.text(units, locator);
             (value.name.to_owned(), text, at, value.at)
         }));
+        (self.lines, self.marks) = (reading.lines, reading.marks);
     }
+}
+
+fn detail_rows(locator: &Locator, reading: &LocatorReading, units: &UnitsOfMeasure) -> Vec<String> {
+    let values = reading.values.iter();
+    let values = values.map(|value| value.row_text(units, locator));
+    let spans = reading.spans.iter();
+    let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
+    let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
+    let mut rows: Vec<_> = values.chain(spans).chain(tolerance).collect();
+    rows.extend(reading.notes.iter().cloned());
+    rows.extend(locator.option_rows(units));
+    if reading.spans.is_empty() && reading.tolerance.is_none() {
+        let ends = locator.anchors.iter().zip(&reading.marks);
+        rows.extend(ends.map(|(anchor, at)| end_text(anchor, *at, units)));
+    }
+    rows
 }
 
 fn end_text(anchor: &LocatorAnchor, at: [f64; 3], units: &UnitsOfMeasure) -> String {
@@ -297,7 +303,7 @@ fn place_text(at: &[f64; 3], units: &UnitsOfMeasure) -> String {
     at.map(|part| length_text(part, units)).join(", ")
 }
 
-fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
+pub(super) fn length_text(length: f64, units: &UnitsOfMeasure) -> String {
     let shown = units.display_rounded_expression(Quantity::new(length, Dimension::Length));
     shown.unwrap_or_else(|cause| cause.to_string())
 }

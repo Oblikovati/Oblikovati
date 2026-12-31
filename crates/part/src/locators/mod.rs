@@ -12,7 +12,11 @@ mod deviation;
 #[cfg(test)]
 mod deviation_tests;
 mod document;
+mod gap;
+#[cfg(test)]
+mod gap_tests;
 mod measurement;
+mod number_field;
 mod panel;
 mod pick;
 #[cfg(test)]
@@ -42,6 +46,8 @@ pub(crate) enum LocatorKind {
     CurveSurfaceDeviation,
     SurfaceDeviation,
     PlaneDeviation,
+    /// The distance between the borders of two sides.
+    GapCheck,
 }
 
 /// What one click gives to a locator.
@@ -72,7 +78,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 11] = [
+const TOOLS: [LocatorTool; 12] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -193,12 +199,35 @@ const TOOLS: [LocatorTool; 11] = [
             ),
         ],
     },
+    LocatorTool {
+        kind: LocatorKind::GapCheck,
+        command: "Inspect.GapCheck",
+        name: "Gap Check",
+        panel: Some("Gap Check Control"),
+        slots: &[
+            (
+                LocatorSlot::Surface,
+                "Pick Side A surface(s) or an existing Gap Check Locator",
+            ),
+            (LocatorSlot::Surface, "Pick Side B surface(s)"),
+            (LocatorSlot::Curve, "Pick the guide curve"),
+        ],
+    },
 ];
 
 impl LocatorKind {
     pub(crate) fn tool(self) -> &'static LocatorTool {
         let found = TOOLS.iter().find(|tool| tool.kind == self);
         found.expect("each kind has a row in the table of the tools")
+    }
+}
+
+impl LocatorTool {
+    /// The items that the user must select with these options. Only a guide curve is optional.
+    fn wanted_slots(&self, options: &LocatorOptions) -> &'static [(LocatorSlot, &'static str)] {
+        let has_no_guide =
+            self.kind == LocatorKind::GapCheck && !self.kind.shows(options, gap::GUIDE);
+        &self.slots[..self.slots.len() - usize::from(has_no_guide)]
     }
 }
 
@@ -224,6 +253,26 @@ pub(crate) struct LocatorOptions {
     /// The part (0 to 1) of the first curve that the locator measures.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) range: Option<[f64; 2]>,
+    /// The numbers that the user typed, by the identity of their field. A length is in cm.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) numbers: BTreeMap<String, f64>,
+}
+
+impl LocatorOptions {
+    /// The measured part (0 to 1) of the first curve.
+    fn part(&self) -> [f64; 2] {
+        self.range.unwrap_or([0.0, 1.0])
+    }
+}
+
+impl Locator {
+    /// What the browser tells about the options.
+    fn option_rows(&self, units: &oblikovati_foundation::UnitsOfMeasure) -> Vec<String> {
+        match self.kind {
+            LocatorKind::GapCheck => gap::gap_rows(&self.options, units),
+            _ => Vec::new(),
+        }
+    }
 }
 
 /// A measurement in the document.

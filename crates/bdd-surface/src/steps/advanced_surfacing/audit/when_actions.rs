@@ -159,7 +159,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I open the Sweep Mode list|\
     I open the Sweep Pivot list|\
     I open the Transform Control list|\
-    I open the document|\
     I open the document and save it again|\
     I open the options of the rig\
     )$")]

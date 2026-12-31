@@ -49,6 +49,8 @@ pub(crate) struct LocatorReading {
     pub(crate) spans: Vec<(&'static str, [Vec3; 2])>,
     /// The largest possible error in cm of the smallest and the largest value.
     pub(crate) tolerance: Option<f64>,
+    /// Other rows of the browser.
+    pub(crate) notes: Vec<String>,
 }
 
 /// The geometry of an anchor in the part as it is now.
@@ -78,8 +80,16 @@ impl EvaluatedPart {
             (LocatorKind::Annotation, [at]) => {
                 Ok(place_reading("Annotation", None, self.place_of(at)?))
             }
-            (kind, _) if kind.has_range() => self.deviation_reading(locator),
-            (kind, anchors) => Err(wrong_items(kind, anchors)),
+            _ => self.compared_reading(locator),
+        }
+    }
+
+    /// The locators that compare two objects at many places.
+    fn compared_reading(&self, locator: &Locator) -> Result<LocatorReading, String> {
+        match locator.kind {
+            LocatorKind::GapCheck => self.gap_reading(locator),
+            kind if kind.has_range() => self.deviation_reading(locator),
+            kind => Err(wrong_items(kind, &locator.anchors)),
         }
     }
 
@@ -175,8 +185,8 @@ impl EvaluatedPart {
 }
 
 pub(super) fn wrong_items(kind: LocatorKind, anchors: &[LocatorAnchor]) -> String {
-    let wanted = kind.tool().slots.len();
-    format!("{kind:?} on {anchors:?}: expected {wanted} items of the correct kind")
+    let wanted: Vec<_> = kind.tool().slots.iter().map(|(slot, _)| slot).collect();
+    format!("{kind:?} on {anchors:?}: expected {wanted:?}")
 }
 
 /// The items of the origin are not features, thus the part does not resolve them.
@@ -205,6 +215,7 @@ fn place_reading(name: &'static str, amount: Option<f64>, at: Vec3) -> LocatorRe
         marks: vec![at],
         spans: Vec::new(),
         tolerance: None,
+        notes: Vec::new(),
     }
 }
 
@@ -224,6 +235,7 @@ fn length_reading(ends: [Vec3; 2], along: Option<Vec3>, is_tie: bool) -> Locator
         marks: ends.to_vec(),
         spans: Vec::new(),
         tolerance: None,
+        notes: Vec::new(),
     }
 }
 

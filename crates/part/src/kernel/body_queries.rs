@@ -26,6 +26,7 @@ use oblikovati_api::wire::{
 
 mod adjacent_boundary;
 mod bezier_pieces;
+pub(crate) mod border_edges;
 mod curvature_rate;
 pub(crate) mod deviation_range;
 pub(crate) mod deviation_target;
@@ -34,6 +35,7 @@ pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod definition_readback;
 mod differential;
 mod differential_helpers;
+mod edge_stations;
 mod entity_order;
 mod evaluate;
 mod evaluate_helpers;
@@ -41,6 +43,7 @@ pub(crate) mod face_curves;
 mod facets;
 #[cfg(test)]
 pub(crate) use facets::tessellate_shape;
+pub(crate) mod gap_sections;
 mod geometry_readback;
 #[cfg(test)]
 mod hex_key_tests;

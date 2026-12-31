@@ -4,6 +4,7 @@
 
 use super::{
     Locator, LocatorKind, LocatorOptions,
+    gap::{GUIDE, MODIFY_RANGE},
     measurement::{LocatorReading, LocatorValue, Resolved, wrong_items},
 };
 use crate::{
@@ -32,12 +33,18 @@ impl LocatorKind {
                 | Self::CurveSurfaceDeviation
                 | Self::SurfaceDeviation
                 | Self::PlaneDeviation
+                | Self::GapCheck
         )
     }
 
-    /// Only the tool for a plane shows the mean value until the user changes it.
+    /// Only the tool for a plane shows the mean value until the user changes it. A guide curve and a
+    /// changed range are extra steps.
     pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
-        let usual = item != MEAN || self == Self::PlaneDeviation;
+        let usual = match item {
+            MEAN => self == Self::PlaneDeviation,
+            GUIDE | MODIFY_RANGE => false,
+            _ => true,
+        };
         options.switched.get(item).copied().unwrap_or(usual)
     }
 }
@@ -97,22 +104,36 @@ fn target_of(shape: &Shape, options: &LocatorOptions) -> Result<DeviationTarget,
 
 fn reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
     let is_shown = |(item, _): &(&str, &Deviation)| locator.kind.shows(&locator.options, item);
-    let middle = found.comb.get(found.comb.len() / 2).unwrap_or(&found.least);
-    let mean = Deviation {
-        distance: found.mean,
-        ..*middle
-    };
+    let mean = mean_of(found);
     let values = [(MIN, &found.least), (MEAN, &mean), (MAX, &found.most)];
     let shown: Vec<_> = values.into_iter().filter(is_shown).collect();
-    let ends = shown.iter().filter(|(name, _)| *name != MEAN);
-    let spans: Vec<_> = ends.map(|(name, it)| (*name, [it.at, it.foot])).collect();
+    let spans = spans_of(&shown);
     LocatorReading {
-        values: shown.iter().map(|(name, it)| value(name, it)).collect(),
+        values: shown
+            .iter()
+            .map(|(name, it)| deviation_value(name, it))
+            .collect(),
         lines: spans.iter().map(|(_, ends)| ends.to_vec()).collect(),
         marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
         spans,
         tolerance: Some(found.tolerance),
+        notes: Vec::new(),
     }
+}
+
+/// The mean value has its label at the needle in the middle.
+fn mean_of(found: &DeviationRange) -> Deviation {
+    let middle = found.comb.get(found.comb.len() / 2).unwrap_or(&found.least);
+    Deviation {
+        distance: found.mean,
+        ..*middle
+    }
+}
+
+/// The places of the two limits. A mean value has no place.
+pub(super) fn spans_of(shown: &[(&'static str, &Deviation)]) -> Vec<(&'static str, [[f64; 3]; 2])> {
+    let limits = shown.iter().filter(|(name, _)| *name != MEAN);
+    limits.map(|(name, it)| (*name, [it.at, it.foot])).collect()
 }
 
 /// The needles of the comb. A needle beyond the border of the surface has dashes, because it is not
@@ -141,7 +162,7 @@ fn dashes([from, to]: [[f64; 3]; 2]) -> impl Iterator<Item = Vec<[f64; 3]>> {
 const DASH_STEPS: usize = 9;
 
 /// The label is on the source; the one of the mean value is on the line to the target.
-fn value(name: &'static str, found: &Deviation) -> LocatorValue {
+pub(super) fn deviation_value(name: &'static str, found: &Deviation) -> LocatorValue {
     let at = match name {
         MEAN => scale(add(found.at, found.foot), 0.5),
         _ => found.at,

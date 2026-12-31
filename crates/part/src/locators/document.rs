@@ -60,13 +60,14 @@ impl PartDocument {
         options: &[(String, PanelValue)],
         view: [f64; 3],
     ) -> Result<Locator, DomainError> {
-        let (tool, anchors) = read_request(command, anchors)?;
+        let options = LocatorOptions::chosen(options, view, self.parameters().units())?;
+        let (tool, anchors) = read_request((command, &options), anchors)?;
         Ok(Locator {
             id: self.next_locator_id(),
             name: self.free_locator_name(tool.name),
             kind: tool.kind,
             anchors,
-            options: LocatorOptions::chosen(options, view)?,
+            options,
             hidden: false,
             label_offsets: Default::default(),
         })
@@ -182,14 +183,15 @@ impl PartDocument {
 }
 
 fn read_request(
-    command: &str,
+    (command, options): (&str, &LocatorOptions),
     anchors: &[String],
 ) -> Result<(&'static LocatorTool, Vec<LocatorAnchor>), DomainError> {
     let tool = tool_of_command(command)
         .ok_or_else(|| refused(format!("command {command:?}"), "a tool that measures"))?;
-    if anchors.len() != tool.slots.len() {
+    let wanted = tool.wanted_slots(options).len();
+    if anchors.len() != wanted {
         let subject = format!("{command} with {} selected items", anchors.len());
-        return Err(refused(subject, &tool.slots.len().to_string()));
+        return Err(refused(subject, &wanted.to_string()));
     }
     let anchors = anchors.iter().map(|anchor| anchor.parse());
     Ok((tool, anchors.collect::<Result<_, _>>()?))
