@@ -6,7 +6,7 @@ use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{angle_tool, line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
 use crate::steps::sketch::shared_asserts::distance;
-use crate::steps::sketch::{curve_format, measure_tool, trace, view_colors, widget_state};
+use crate::steps::sketch::{curve_format, measure_tool, trace, widget_state};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -45,10 +45,7 @@ fn verify_fixed_point_marks_line_interior(world: &mut BddWorld) {
 #[given("the circle has radius 2.553 mm and center X 14.568 Y -4.085 Z 0.000 mm")]
 fn verify_circle_radius_and_center(world: &mut BddWorld) {
     round_tool::has_radius(world, "circle", 2.553);
-    let Target::At(top) = split_tool::round_side(world, 0.0) else {
-        panic!("circle: expected a place for its center");
-    };
-    let center = top.map(|part| part * 10.0);
+    let center = split_tool::circle_center(world).map(|part| part * 10.0);
     let is_there = distance(center, [14.568, -4.085]) < 1.0e-3; // tol:test
     assert!(
         is_there,
@@ -58,9 +55,7 @@ fn verify_circle_radius_and_center(world: &mut BddWorld) {
 
 #[given("the horizontal line passes through its center")]
 fn verify_horizontal_line_through_center(world: &mut BddWorld) {
-    let Target::At(center) = split_tool::round_side(world, 0.0) else {
-        panic!("circle: expected a place for its center");
-    };
+    let center = split_tool::circle_center(world);
     let [from, to] = line_tool::ends(world, 0);
     let is_level = [from, to]
         .iter()
@@ -97,9 +92,8 @@ fn invoke_split_and_select_line_between_arc(world: &mut BddWorld) {
 #[when("the user invokes Split and opens the sketch context menu")]
 fn invoke_split_and_open_menu(world: &mut BddWorld) {
     split_tool::open(world);
-    let place = pick::clear_place(world, view_colors::middle(world));
-    world.right_click_at(place).expect("right-click the view");
-    expect::menu_open(world, true);
+    pick::right_click(world, Target::Empty);
+    curve_format::row_is_offered(world, "Split");
 }
 
 #[when("the user chooses Cancel [ESC] before selecting a curve")]
@@ -241,8 +235,7 @@ fn split_prompt_remains_active(world: &mut BddWorld) {
 
 #[then("Split is checked and Cancel [ESC] is available")]
 fn split_checked_and_cancel_available(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Split"], true);
-    expect::menu_open(world, true);
+    curve_format::row_is_checked(world, "Split");
     curve_format::row_is_offered(world, "Cancel");
 }
 

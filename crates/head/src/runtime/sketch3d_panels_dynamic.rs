@@ -20,6 +20,8 @@ pub(in crate::runtime) struct SpatialToolState {
     snap_object: bool,
     infer_constraints: bool,
     arc_center_mode: bool,
+    /// The open Include Geometry command has made a curve already.
+    pub(in crate::runtime) includes_by_click: bool,
     /// The point that the Point tool made last, for the cue after the tool ends.
     last_point_vertex: Option<u64>,
     pub(in crate::runtime) face_curve_press: LastPress,
@@ -32,6 +34,7 @@ impl Default for SpatialToolState {
             snap_object: true,
             infer_constraints: true,
             arc_center_mode: false,
+            includes_by_click: false,
             last_point_vertex: None,
             face_curve_press: LastPress::default(),
             transform: Default::default(),

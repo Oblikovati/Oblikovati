@@ -78,6 +78,7 @@ pub(super) fn geometric_creation(
         },
         [first, second] => two_operands(&kind, *first, *second, request),
         [first, second, axis] => symmetry(&kind, *first, *second, *axis),
+        [a, b, c, d] if kind == GEO_CONSTRAINT_OFFSET => equal_offset(sketch, [a, b, c, d])?,
         _ => None,
     };
     creation.ok_or_else(|| invalid_constraint_error(&request.kind, ids, &selected))
@@ -149,6 +150,21 @@ fn symmetry(
         elements: [first.id, second.id],
         axis: axis.id,
     })
+}
+
+/// A source line and its offset, and then the source and the offset that get the same distance.
+fn equal_offset(
+    sketch: &Sketch2D,
+    selected: [&Operand; 4],
+) -> Result<Option<Creation>, DomainError> {
+    if selected.iter().any(|it| it.shape != Shape::Line) {
+        return Ok(None);
+    }
+    let [source, offset, other, other_offset] = selected.map(|it| it.id);
+    sketch
+        .equal_offset_relation([source, offset], [other, other_offset])
+        .map(relation)
+        .map_err(|cause| cause.into_domain_error())
 }
 
 fn two_operands(

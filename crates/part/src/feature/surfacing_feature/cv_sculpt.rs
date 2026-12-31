@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Non-destructive UVN control-vertex sculpting (`SurfacingOperation::CvSculpt`, M49 #4249, #4253).
 
-use super::SurfacingOperation;
+use super::{
+    SurfacingOperation,
+    cv_sculpt_symmetry::{MovedVertex, with_mirrored_half},
+};
 use crate::surfacing::{
+    SymmetryPlane,
     cv_edit::ProportionalFalloff,
     primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
 };
@@ -21,6 +25,9 @@ pub struct CvSculptOffset {
     pub u_index: usize,
     pub v_index: usize,
     pub delta_uvn: [f64; 3],
+    /// The new rational weight of the vertex. Without it the vertex keeps its weight.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weight: Option<f64>,
 }
 
 /// The area around a moved control vertex in which the other vertices follow it.
@@ -33,22 +40,25 @@ pub struct CvSculptReach {
 }
 
 impl CvSculptReach {
-    /// The offset of each vertex of `base` that is in the area around `moved`, with `moved` too.
+    /// The offset of each vertex of `base` that is in the area around `moved`, with `moved` too. Only
+    /// `moved` gets the new weight.
     fn spread(self, base: &NurbsSurfacePatch, moved: &CvSculptOffset) -> Vec<CvSculptOffset> {
         let center = base.cv_grid[moved.u_index][moved.v_index];
         let rows = base.cv_grid.iter().enumerate();
         let vertices =
             rows.flat_map(|(u, row)| row.iter().enumerate().map(move |(v, at)| (u, v, at)));
         let offsets = vertices.map(|(u_index, v_index, at)| {
-            let weight = self.shape.weight(vec3::dist(*at, center), self.radius);
-            let delta_uvn = vec3::scale(moved.delta_uvn, weight);
+            let share = self.shape.weight(vec3::dist(*at, center), self.radius);
+            let is_moved = (u_index, v_index) == (moved.u_index, moved.v_index);
             CvSculptOffset {
                 u_index,
                 v_index,
-                delta_uvn,
+                delta_uvn: vec3::scale(moved.delta_uvn, share),
+                weight: moved.weight.filter(|_| is_moved),
             }
         });
-        offsets.filter(|it| it.delta_uvn != [0.0; 3]).collect()
+        let changes = |it: &CvSculptOffset| it.delta_uvn != [0.0; 3] || it.weight.is_some();
+        offsets.filter(changes).collect()
     }
 }
 
@@ -70,36 +80,56 @@ fn validate_cv_offset(
             "cvSculpt offsets[{idx}] deltaUvn {d:?}: expected finite displacements"
         )));
     }
-    Ok(())
+    validate_weight(idx, off.weight)
 }
 
-fn apply_cv_offset(
-    base_surface: &NurbsSurfacePatch,
-    cv_grid: &mut [Vec<[f64; 3]>],
-    idx: usize,
-    off: &CvSculptOffset,
-) -> Result<(), PrimarySurfaceError> {
-    validate_cv_offset(base_surface.poles_u(), base_surface.poles_v(), idx, off)?;
+fn validate_weight(idx: usize, weight: Option<f64>) -> Result<(), PrimarySurfaceError> {
+    match weight {
+        Some(value) if !(value.is_finite() && value > 0.0) => {
+            Err(PrimarySurfaceError::InvalidInput(format!(
+                "cvSculpt offsets[{idx}] weight {value}: expected a finite number more than zero"
+            )))
+        }
+        _ => Ok(()),
+    }
+}
+
+/// The move of `off` in the directions of the part.
+fn moved_vertex(base_surface: &NurbsSurfacePatch, off: &CvSculptOffset) -> MovedVertex {
     let (e_u, e_v, e_n) = local_cv_uvn_frame(base_surface, off.u_index, off.v_index);
     let du = vec3::scale(e_u, off.delta_uvn[0]);
     let dv = vec3::scale(e_v, off.delta_uvn[1]);
     let dn = vec3::scale(e_n, off.delta_uvn[2]);
-    let disp = vec3::add(vec3::add(du, dv), dn);
-    cv_grid[off.u_index][off.v_index] = vec3::add(cv_grid[off.u_index][off.v_index], disp);
-    Ok(())
+    MovedVertex {
+        place: (off.u_index, off.v_index),
+        by: vec3::add(vec3::add(du, dv), dn),
+        weight: off.weight,
+    }
 }
 
-fn rebuild_sculpted_patch(
-    base: &NurbsSurfacePatch,
-    cv_grid: Vec<Vec<[f64; 3]>>,
-) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+/// Move one vertex of `patch`. The first new weight makes a surface without weights rational.
+fn apply_move(patch: &mut NurbsSurfacePatch, moved: &MovedVertex) {
+    let (u, v) = moved.place;
+    patch.cv_grid[u][v] = vec3::add(patch.cv_grid[u][v], moved.by);
+    let Some(weight) = moved.weight else {
+        return;
+    };
+    let (rows, columns) = (patch.poles_u(), patch.poles_v());
+    let weights = patch
+        .weights
+        .get_or_insert_with(|| vec![vec![1.0; columns]; rows]);
+    weights[u][v] = weight;
+}
+
+/// Make the surface again from its parts, because that checks the control net and the weights.
+fn checked_patch(sculpted: NurbsSurfacePatch) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     NurbsSurfacePatch::new(
-        base.u_degree,
-        base.v_degree,
-        base.u_knots.clone(),
-        base.v_knots.clone(),
-        cv_grid,
-        base.weights.clone(),
+        sculpted.u_degree,
+        sculpted.v_degree,
+        sculpted.u_knots,
+        sculpted.v_knots,
+        sculpted.cv_grid,
+        sculpted.weights,
     )
 }
 
@@ -122,34 +152,57 @@ pub(super) fn eval_cv_sculpt(
         base_surface,
         offsets,
         falloff,
+        symmetry,
     } = op
     else {
         return Err(PrimarySurfaceError::InvalidInput(format!(
             "expected a CV sculpt, got {op:?}"
         )));
     };
-    move_cvs(base_surface, offsets, *falloff)
+    move_cvs(base_surface, offsets, *falloff, symmetry.as_ref())
+}
+
+fn net_size(surface: &NurbsSurfacePatch) -> Result<(usize, usize), PrimarySurfaceError> {
+    let (nu, nv) = (surface.poles_u(), surface.poles_v());
+    if nu < 2 || nv < 2 {
+        return Err(PrimarySurfaceError::InvalidInput(format!(
+            "cvSculpt base_surface grid ({nu}x{nv}): expected at least 2x2 CVs"
+        )));
+    }
+    Ok((nu, nv))
 }
 
 fn move_cvs(
     base_surface: &NurbsSurfacePatch,
     offsets: &[CvSculptOffset],
     falloff: Option<CvSculptReach>,
+    symmetry: Option<&SymmetryPlane>,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let (nu, nv) = (base_surface.poles_u(), base_surface.poles_v());
-    if nu < 2 || nv < 2 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cvSculpt base_surface grid ({nu}x{nv}): expected at least 2x2 CVs"
-        )));
-    }
-    let mut cv_grid = base_surface.cv_grid.clone();
+    let (nu, nv) = net_size(base_surface)?;
+    let mut sculpted = base_surface.clone();
     for (idx, off) in offsets.iter().enumerate() {
         validate_cv_offset(nu, nv, idx, off)?;
-        for one in with_followers(base_surface, off, falloff) {
-            apply_cv_offset(base_surface, &mut cv_grid, idx, &one)?;
+        for one in vertex_moves(base_surface, off, falloff, symmetry)? {
+            apply_move(&mut sculpted, &one);
         }
     }
-    rebuild_sculpted_patch(base_surface, cv_grid)
+    checked_patch(sculpted)
+}
+
+/// Each move that `off` causes: its own, the ones of its followers, and the mirrored ones.
+fn vertex_moves(
+    base: &NurbsSurfacePatch,
+    off: &CvSculptOffset,
+    falloff: Option<CvSculptReach>,
+    symmetry: Option<&SymmetryPlane>,
+) -> Result<Vec<MovedVertex>, PrimarySurfaceError> {
+    let offsets = with_followers(base, off, falloff);
+    let moves: Vec<_> = offsets.iter().map(|it| moved_vertex(base, it)).collect();
+    let anchor = (off.u_index, off.v_index);
+    match symmetry {
+        Some(plane) => with_mirrored_half(base, plane, anchor, &moves),
+        None => Ok(moves),
+    }
 }
 
 /// Compute the Greville abscissa for control vertex `index` in a degree-`degree` knot vector.

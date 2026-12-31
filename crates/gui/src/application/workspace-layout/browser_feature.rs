@@ -48,7 +48,10 @@ pub(crate) fn feature_row<'ui>(
     actions: &mut Vec<GuiShellAction>,
 ) -> Option<imgui::TreeNodeToken<'ui>> {
     let ctx = FeatureCtx { ui, state, browser };
-    ctx.draw_feature_row(feature, expansion, view, actions)
+    let token = ctx.draw_feature_row(feature, expansion, view, actions);
+    let place = crate::GuiBrowserRow::Feature(feature.id);
+    crate::browser::found_row::scroll_to(ui, state, place);
+    token
 }
 impl<'ui> FeatureCtx<'ui, '_> {
     fn draw_feature_row(

@@ -12,7 +12,7 @@ pub use self::drawing_sheets::{
 #[cfg(test)]
 use super::GuiShellAction;
 pub use super::feature_requests::GuiExtrudeProfilePick;
-pub use super::line_style::{GuiSketchLineStyle, GuiStyleVaries};
+pub use super::line_style::{GuiSketchLineStyle, GuiSpatialCurveStyle, GuiStyleVaries};
 pub use super::misc::GuiSelectionMode;
 pub use super::presentation::{
     GuiDocumentStorage, GuiPreviewImage, GuiProject, GuiProjectDraft, GuiProjectGroup,

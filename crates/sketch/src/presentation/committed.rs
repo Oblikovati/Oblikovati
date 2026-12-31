@@ -64,7 +64,7 @@ impl CommittedSketches {
         };
         let mut batch = sample_display_batch(&self.planar, deflection, palette, &selection)?;
         for sketch in &self.spatial {
-            sketch.append(deflection, palette, &mut batch);
+            sketch.append(deflection, (palette, self.formats_hidden), &mut batch);
         }
         batch.declines.extend(self.declines.iter().cloned());
         Ok(batch)
@@ -249,6 +249,7 @@ fn build_planar_display(
         curvature: Vec::new(),
         entity_states,
         wrapped_cylinder,
+        line_types: sketch.drafting().line_types().cloned().collect(),
     }
 }
 

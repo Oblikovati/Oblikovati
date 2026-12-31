@@ -149,6 +149,8 @@ pub struct GuiSketchTextControls {
     pub vertical: &'static str,
     pub line_spacing: &'static str,
     pub line_spacing_value: String,
+    /// The distance between two rows as a multiple of the distance with the spacing "Single".
+    pub row_pitch: f32,
     /// The turn of the text box in degrees.
     pub rotation: u16,
     /// The value that Insert puts into the text stays connected with this source. The window gives
@@ -174,6 +176,7 @@ impl Default for GuiSketchTextControls {
             vertical: "Baseline",
             line_spacing: "Single",
             line_spacing_value: String::new(),
+            row_pitch: 1.0,
             rotation: 0,
             inserted_source: String::new(),
         }

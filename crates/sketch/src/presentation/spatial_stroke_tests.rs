@@ -198,7 +198,7 @@ fn a_smaller_deflection_gives_more_chords_within_its_limits() {
 #[test]
 fn the_batch_has_one_item_for_each_stroke_and_each_point() {
     let mut batch = SketchRenderBatch::default();
-    SpatialStrokes::capture(&sketch()).append(0.01, &Default::default(), &mut batch);
+    SpatialStrokes::capture(&sketch()).append(0.01, (&Default::default(), false), &mut batch);
     assert_eq!(batch.declines, []);
     let dots = batch.items.iter().filter_map(|item| match &item.primitive {
         Stroke::Point3D { position, .. } => Some((item.entity_key, *position)),

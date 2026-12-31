@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Geometry Properties: line style for sketches, block instances, and block definitions.
+//! Geometry Properties: line style for sketches, block instances, block definitions, and curves of
+//! a 3D sketch.
 #[path = "geometry_properties_controls.rs"]
 mod controls;
 #[cfg(test)]
@@ -8,10 +9,13 @@ mod geometry_properties_tests;
 use super::line_style_lists::{ColorPick, ListEscape, StyleLists, type_row, weight_row};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
-use crate::{GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle, GuiStyleVaries};
+use crate::{
+    GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle, GuiSpatialCurveStyle,
+    GuiStyleVaries,
+};
 use controls::{AnswerOutcome, scale_row};
 use imgui::Ui;
-use oblikovati_foundation::DocumentSketchId;
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 
 const TITLE: &str = "Geometry Properties";
 const WARNING_TITLE: &str = "Warning";
@@ -22,6 +26,7 @@ const SIZE: [f32; 2] = [420., 260.];
 pub(super) enum PropertiesTarget {
     Sketch(DocumentSketchId),
     Block(GuiBlockTarget),
+    Curves(Vec<SketchLocalEntityId>),
 }
 
 #[derive(Debug)]
@@ -29,7 +34,7 @@ pub(super) struct Editing {
     pub(super) target: PropertiesTarget,
     pub(super) applied: GuiSketchLineStyle,
     pub(super) lists: StyleLists,
-    pub(super) applied_mixed_color: bool,
+    pub(super) applied_varies: GuiStyleVaries,
     pub(super) mixed_scale: bool,
     pub(super) scale_checked: bool,
     pub(super) scale_shown: f32,
@@ -38,19 +43,19 @@ pub(super) struct Editing {
 }
 
 impl Editing {
-    fn new(target: PropertiesTarget, style: GuiSketchLineStyle, mixed: (bool, bool)) -> Self {
-        let (mixed_color, mixed_scale) = mixed;
+    fn new(
+        target: PropertiesTarget,
+        style: GuiSketchLineStyle,
+        mixed: (GuiStyleVaries, bool),
+    ) -> Self {
+        let (varies, mixed_scale) = mixed;
         let scale_shown = style.scale.unwrap_or(1.);
-        let varies = GuiStyleVaries {
-            color: mixed_color,
-            ..Default::default()
-        };
         Self {
             target,
             applied: style.clone(),
             scale_checked: !mixed_scale && style.scale.is_some(),
             lists: StyleLists::new(style, varies),
-            applied_mixed_color: mixed_color,
+            applied_varies: varies,
             mixed_scale,
             scale_shown,
             scale_text: format!("{scale_shown:.2}"),
@@ -78,7 +83,7 @@ crate::feature_properties::part_dialog_macros::impl_part_dockable!(
 impl GeometryProperties {
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
-        self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
+        self.open_target(PropertiesTarget::Sketch(sketch), style, Default::default());
     }
     /// Open on a block. The properties of a definition vary when only its instances have some.
     pub(crate) fn request_block(
@@ -87,16 +92,24 @@ impl GeometryProperties {
         style: GuiSketchLineStyle,
         varies: bool,
     ) {
-        self.open_target(PropertiesTarget::Block(block), style, varies, varies);
+        let parts = GuiStyleVaries {
+            color: varies,
+            ..Default::default()
+        };
+        self.open_target(PropertiesTarget::Block(block), style, (parts, varies));
+    }
+    /// Open on curves of a 3D sketch.
+    pub(crate) fn request_curves(&mut self, shown: GuiSpatialCurveStyle) {
+        let target = PropertiesTarget::Curves(shown.curves);
+        self.open_target(target, shown.style, (shown.varies, false));
     }
     fn open_target(
         &mut self,
         target: PropertiesTarget,
         style: GuiSketchLineStyle,
-        mixed_color: bool,
-        mixed_scale: bool,
+        mixed: (GuiStyleVaries, bool),
     ) {
-        self.editing = Some(Editing::new(target, style, (mixed_color, mixed_scale)));
+        self.editing = Some(Editing::new(target, style, mixed));
         self.opening = true;
         self.scale_warning_opening = false;
         self.dock_state.set_open(true);

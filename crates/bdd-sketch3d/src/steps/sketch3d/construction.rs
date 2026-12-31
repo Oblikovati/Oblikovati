@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 3D Sketch -> Construction (`features/sketch3d/construction`) (#4303).
 
+use super::curve_look::{self, CYAN, PURPLE, Stroke};
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::shared_live::{
@@ -9,7 +10,7 @@ use crate::{
     },
     world::BddWorld,
 };
-use cucumber::{given, then, when};
+use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{
         GEO3_D_PARALLEL_TO_X_AXIS, SKETCH3_D_ENTITY_ARC, SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
@@ -75,20 +76,27 @@ fn wait_construction_entity(world: &BddWorld, expected: bool) {
     );
 }
 
-fn aim_and_click_primary_curve(world: &mut BddWorld) {
+/// The sketch has a line and an arc, thus the step tells which one it looks at.
+fn named_kind(step: &Step) -> &'static str {
+    if step.value.contains("segment") {
+        "line"
+    } else {
+        "arc"
+    }
+}
+
+/// The kind of the curve that the scenario changes.
+fn primary_kind(world: &BddWorld) -> &'static str {
     let sid = active_sketch3d_index(world);
     let ents = sketch3d_entities(world, sid);
-    for kind in [
-        SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE.0.as_ref(),
-        SKETCH3_D_ENTITY_ARC.0.as_ref(),
-        "line",
-    ] {
-        if ents.iter().any(|e| e.kind == kind) {
-            super::constraint_ops::aim_and_click_nth_entity(world, kind, 0);
-            return;
-        }
-    }
-    click_viewport_offset(world, 0, 0);
+    let mut kinds = ["controlPointSpline", "arc", "line"].into_iter();
+    let kind = kinds.find(|kind| ents.iter().any(|e| e.kind == *kind));
+    kind.unwrap_or_else(|| panic!("3D sketch: expected a curve, got {ents:?}"))
+}
+
+fn aim_and_click_primary_curve(world: &mut BddWorld) {
+    let kind = primary_kind(world);
+    super::constraint_ops::aim_and_click_nth_entity(world, kind, 0);
 }
 
 #[given("the 3D Sketch ribbon is active")]
@@ -99,6 +107,7 @@ fn sketch3d_ribbon_active(world: &mut BddWorld) {
 
 #[when("the user clicks Command Search and types \"Construction\"")]
 fn click_command_search_and_type_construction(world: &mut BddWorld) {
+    super::geometry_trace::note_first(world);
     super::command_search::search(world, "Construction");
 }
 
@@ -137,12 +146,14 @@ fn active_3d_sketch_unchanged(world: &mut BddWorld) {
         .get(&Sketch3DArgs { sketch_index: sid })
         .expect("sketch3d.get");
     assert!(info.visible, "expected active 3D sketch visible");
+    super::geometry_trace::is_unchanged(world);
 }
 
 #[given("the straight segment appears as a solid purple curve and is not selected")]
 fn straight_segment_solid_purple_unselected(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     add_line_3d(world, sid, [0.0, 0.0, 0.0], [5.0, 0.0, 0.0], false);
+    curve_look::has(world, "line", PURPLE, Stroke::Solid);
 }
 
 #[when("the user clicks Construction in the 3D Sketch ribbon's Format panel")]
@@ -160,26 +171,44 @@ fn click_construction_in_format_panel(world: &mut BddWorld) {
 
 #[then("the segment changes to a cyan dashed curve")]
 #[then("the arc changes to a cyan dashed curve")]
+fn curve_becomes_cyan_and_dashed(world: &mut BddWorld, step: &Step) {
+    wait_construction_entity(world, true);
+    curve_look::has(world, named_kind(step), CYAN, Stroke::Dashed);
+}
+
 #[then("the spline is displayed with a dashed construction pattern")]
 #[then("its construction format remains enabled")]
 #[then("the spline remains in construction format")]
 #[then("the line displays a dashed construction pattern")]
 #[then("the line remains in construction format")]
-#[then("the arc is highlighted blue with its dashed construction pattern")]
 #[then("the construction spline and its control polygon remain visible")]
 fn entity_is_construction(world: &mut BddWorld) {
     wait_construction_entity(world, true);
 }
 
-#[then("the segment returns to a solid curve")]
-#[then("the segment returns to its neutral purple appearance")]
-#[then("the arc returns to a solid blue selected curve")]
-#[then("the arc returns to its neutral purple appearance")]
-fn entity_is_solid(world: &mut BddWorld) {
-    wait_construction_entity(world, false);
+/// The menu is open, thus the camera stays.
+#[then("the arc is highlighted blue with its dashed construction pattern")]
+fn arc_is_blue_and_dashed(world: &mut BddWorld) {
+    wait_construction_entity(world, true);
+    curve_look::target_has_selection_color(world, Stroke::Dashed);
 }
 
+#[then("the segment returns to a solid curve")]
 #[then("the selected segment appears blue")]
+#[then("the arc returns to a solid blue selected curve")]
+fn curve_is_solid_and_selected(world: &mut BddWorld, step: &Step) {
+    wait_construction_entity(world, false);
+    expect::selected(world, 1);
+    curve_look::has_selection_color(world, named_kind(step), Stroke::Solid);
+}
+
+#[then("the segment returns to its neutral purple appearance")]
+#[then("the arc returns to its neutral purple appearance")]
+fn curve_is_solid_and_neutral(world: &mut BddWorld, step: &Step) {
+    wait_construction_entity(world, false);
+    curve_look::has(world, named_kind(step), PURPLE, Stroke::Solid);
+}
+
 #[then("the control vertex is the only selected sketch object")]
 #[then("the vertex remains selected")]
 fn entity_is_selected_in_sketch(world: &mut BddWorld) {
@@ -199,6 +228,7 @@ fn entity_is_selected_in_sketch_2(world: &mut BddWorld) {
 fn active_sketch_has_solid_purple_arc(world: &mut BddWorld) {
     let sid = ensure_active_sketch3d(world, None);
     add_arc_3d(world, sid, false);
+    curve_look::has(world, "arc", PURPLE, Stroke::Solid);
 }
 
 #[given("the user selects the three-point arc and applies Construction format")]
@@ -226,6 +256,7 @@ fn arc_visible_as_cyan_dashed(world: &mut BddWorld) {
         click_construction_in_format_panel(world);
     }
     wait_construction_entity(world, true);
+    curve_look::has(world, "arc", CYAN, Stroke::Dashed);
 }
 
 #[given("the arc is not selected")]
@@ -307,6 +338,7 @@ fn click_interior_control_vertex(world: &mut BddWorld) {
         .filter(|p| p.len() == 3)
         .map(|p| [p[0], p[1], p[2]])
         .unwrap_or([2.0, 2.0, 1.0]);
+    super::geometry_trace::note_first(world);
     super::constraint_ops::aim_and_click_3d_point(world, target);
     crate::steps::expect::selected(world, 1);
 }

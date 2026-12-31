@@ -3,46 +3,16 @@
 //! as with Move, when the policy of the user permits it.
 
 use super::sketch_drag_policy::{compute_dimension_updates, eligible_dimension_candidates};
-use crate::workspace_sketch_commit::{PanelValues, sketch_error};
-use oblikovati_api::{
-    types::{SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SketchMoveDimensionPolicy},
-    wire::AddDimensionArgs,
+use oblikovati_api::types::{
+    SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SketchMoveDimensionPolicy,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_part::PartDocument;
-use oblikovati_sketch::{
-    DocumentSketchId, Sketch2D, SketchToolKind, SketchToolSlice, SketchWireSession,
-};
+use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
 
 /// tol:metric - a dimension with this relative change still has its value, because the rotation
 /// calculates the positions with sine and cosine.
 const SAME_VALUE: f64 = 1.0e-9;
-
-/// Rotate or scale, and give the dimensions their new values before the solver sees the new geometry;
-/// otherwise it turns the geometry back.
-///
-/// # Errors
-/// Refuses a rotation when the policy keeps a dimension that it changes.
-pub(crate) fn turn(
-    part: &mut PartDocument,
-    sketch: DocumentSketchId,
-    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
-    policy: &SketchMoveDimensionPolicy,
-) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let mut turned = placed.geometry().clone();
-    let made = part.edit_sketches_and_parameters(|_, parameters, ids, _| {
-        let session = Some((session, sketch.0));
-        tool.edit_sketch(values, &mut turned, parameters, ids, session)
-    })?;
-    for (name, expression) in
-        turned_dimension_updates(part, &turned, (&made.0, tool.kind()), policy)?
-    {
-        part.set_parameter_expression(&name, &expression)?;
-    }
-    part.replace_sketch_geometry(sketch, turned)?;
-    Ok(made)
-}
 
 /// The new expressions of the driving dimensions that do not fit `turned`, by parameter name.
 ///
@@ -50,7 +20,7 @@ pub(crate) fn turn(
 ///
 /// # Errors
 /// Refuses a rotation when the policy keeps one of these dimensions.
-fn turned_dimension_updates(
+pub(crate) fn turned_dimension_updates(
     part: &PartDocument,
     turned: &Sketch2D,
     (entities, kind): (&[u64], SketchToolKind),

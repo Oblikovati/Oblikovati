@@ -88,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let legends = self.workspace.shown_viewport_legends(&self.window_colors());
         let legends = legends.into_iter();
         let legends = legends.map(|(spec, colors)| GuiViewportLegend { spec, colors });
+        let legends = legends.chain(self.shading_legend());
         self.shell.set_viewport_legends(legends.collect());
     }
 

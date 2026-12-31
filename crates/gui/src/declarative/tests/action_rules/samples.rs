@@ -332,6 +332,20 @@ fn block_style(document: u64) -> GuiShellAction {
     }
 }
 
+fn curves_7() -> crate::GuiSpatialCurveStyle {
+    crate::GuiSpatialCurveStyle {
+        curves: vec![oblikovati_foundation::SketchLocalEntityId(7)],
+        ..Default::default()
+    }
+}
+
+fn curve_style(document: u64) -> GuiShellAction {
+    GuiShellAction::SetSpatialCurveStyle {
+        document,
+        change: curves_7(),
+    }
+}
+
 fn sketch_start() -> Vec<GuiShellAction> {
     let style = |document| GuiShellAction::SetSketchLineStyle {
         document,
@@ -343,6 +357,10 @@ fn sketch_start() -> Vec<GuiShellAction> {
         style(2),
         block_style(1),
         block_style(2),
+        curve_style(1),
+        curve_style(2),
+        GuiShellAction::OpenSpatialCurveStyle(curves_7()),
+        GuiShellAction::OpenSpatialCurveStyle(Default::default()),
         GuiShellAction::ChooseSketchPlane,
         GuiShellAction::ChooseSketchPlaneForExtrude,
         GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy),

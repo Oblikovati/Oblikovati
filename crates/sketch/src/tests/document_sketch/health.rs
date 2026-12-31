@@ -155,7 +155,7 @@ fn changed_targets_are_stale_while_equal_values_unrelated_edits_and_rename_stay_
     assert_verified(first(&solved), &parameters);
 }
 #[test]
-fn selected_tolerance_values_invalidate_actual_model_reads() {
+fn the_evaluated_size_of_a_tolerance_does_not_change_the_sketch() {
     let mut parameters = parameters();
     let original = solved(&parameters);
     parameters.set_symmetric(1, 0.1).unwrap();
@@ -163,8 +163,7 @@ fn selected_tolerance_values_invalidate_actual_model_reads() {
     parameters
         .set_model_value_type(1, MODEL_VALUE_UPPER)
         .unwrap();
-    assert_stale(first(&original), &parameters);
-    assert_verified(first(&solved(&parameters)), &parameters);
+    assert_verified(first(&original), &parameters);
 }
 #[test]
 fn upstream_formula_changes_mark_the_dimension_read_stale() {

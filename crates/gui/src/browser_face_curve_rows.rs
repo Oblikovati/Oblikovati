@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the curves on faces below their 3D sketch in the model browser (#4430).
 
+use super::found_row::{self, GuiBrowserRow};
 use crate::accessible_controls::AccessibleControls;
 use crate::{GuiBrowserChoice, GuiBrowserCurveOnFace, GuiCommandState, GuiShellAction};
 use imgui::{MouseButton, StyleColor, Ui};
@@ -45,15 +46,16 @@ fn draw_row(
         actions.push(select(state, row));
     }
     crate::widget_abi::literal_text(ui, place, ui.style_color(StyleColor::Text), &label);
-    record(ui, &label, row.selected);
+    record(ui, state, (row, &label));
     if let Some(_popup) = ui.item_menu(None) {
         draw_menu(ui, row, actions);
     }
 }
 
-fn record(ui: &Ui, label: &str, selected: bool) {
+fn record(ui: &Ui, state: &GuiCommandState, (row, label): (&GuiBrowserCurveOnFace, &str)) {
     let role = crate::GuiAccessibleRole::TreeItem;
-    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(selected));
+    crate::accessibility::record_last_item_checked(ui, role, label, true, Some(row.selected));
+    found_row::scroll_to(ui, state, GuiBrowserRow::SketchItem(row.sketch, row.id));
 }
 
 fn select(state: &GuiCommandState, row: &GuiBrowserCurveOnFace) -> GuiShellAction {

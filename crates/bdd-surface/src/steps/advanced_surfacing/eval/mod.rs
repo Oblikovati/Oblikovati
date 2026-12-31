@@ -10,3 +10,4 @@ mod align;
 mod curvature_diagnostic;
 mod extend;
 mod rebuild_smooth;
+mod shading_colors;

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sketch strokes of the active document, drawn over the solids (#4308).
 
-use super::{DesktopRuntime, shell_actions::spatial_pick_cue::SpatialHover};
+use super::{
+    DesktopRuntime, selected_strokes::SelectedStrokes,
+    shell_actions::spatial_pick_cue::SpatialHover,
+};
 use oblikovati_command_core::{
     SketchOverlayPalette, SketchOverlaySampler, SketchRenderBatch, SketchRenderDecline,
     SketchRenderPrimitive,
@@ -54,6 +57,9 @@ pub(super) struct SketchOverlayState {
     /// Object Visibility hides the strokes that the window has.
     hidden: bool,
     filter: StrokeFilter,
+    pub(super) selected: SelectedStrokes,
+    /// The selected items that show their new format in place of the color of the selection.
+    pub(super) formatted: Vec<String>,
     pub(super) hover: SpatialHover,
 }
 
@@ -102,6 +108,7 @@ impl SketchOverlayState {
             sampler,
             revision: self.revision,
             filter: self.filter.clone(),
+            selected: self.selected.clone(),
             hover: self.hover.strokes().to_vec(),
         })
     }
@@ -207,6 +214,7 @@ struct RevisionedSketches {
     sampler: Arc<dyn SketchOverlaySampler>,
     revision: u64,
     filter: StrokeFilter,
+    selected: SelectedStrokes,
     /// The item below the pointer.
     hover: Vec<SketchRenderPrimitive>,
 }
@@ -227,6 +235,7 @@ impl ViewportSketchOverlaySource for RevisionedSketches {
         batch
             .items
             .retain(|item| self.filter.shows(item.entity_key));
+        self.selected.paint(&mut batch.items);
         Ok(batch)
     }
 
@@ -248,6 +257,7 @@ pub(super) fn strokes_of(
         sampler,
         revision: 1,
         filter: StrokeFilter::default(),
+        selected: SelectedStrokes::default(),
         hover: Vec::new(),
     }))
 }
@@ -260,13 +270,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn take_sketch_overlay(&mut self) -> Option<SketchOverlayUpdate> {
         // The sketch that the user edits stays in the window.
         let hidden = !self.workspace.object_visibility().sketches && !self.frame.in_sketch;
-        let hover_moved = self.refresh_spatial_hover();
+        let repainted = self.refresh_spatial_hover() | self.refresh_selected_strokes();
         let state = &mut self.frame.sketches;
-        let changed = std::mem::replace(&mut state.hidden, hidden) != hidden || hover_moved;
+        let changed = std::mem::replace(&mut state.hidden, hidden) != hidden || repainted;
         if !std::mem::take(&mut state.dirty) && !changed {
             return None;
         }
         state.revision += u64::from(changed);
+        self.frame.sketch_preview.draw_over_new_sketches();
         let sampler = state.sampler.clone().filter(|_| !hidden);
         Some(sampler.map(|sampler| state.shown_strokes(sampler)))
     }

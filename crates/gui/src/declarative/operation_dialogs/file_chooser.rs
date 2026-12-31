@@ -88,20 +88,20 @@ impl FileChooser {
         }
     }
 
-    /// Make space for more `rows` of options.
-    ///
-    /// Example: `FileChooser::new("Resolve Link", FileTypeList::sketch_images).with_rows(3)`.
-    pub(super) fn with_rows(mut self, rows: usize) -> Self {
-        self.size[1] += rows as f32 * ROW;
-        self
-    }
-
     /// Offer the file types of another command the next time that the window opens.
     ///
     /// # Example
     /// `chooser.offer(FileTypeList::drawings);`
     pub(super) fn offer(&mut self, types: fn() -> FileTypeList) {
         self.types = types;
+    }
+
+    /// Make space for more `rows` of options.
+    ///
+    /// Example: `FileChooser::new("Resolve Link", FileTypeList::sketch_images).with_rows(3)`.
+    pub(super) fn with_rows(mut self, rows: usize) -> Self {
+        self.size[1] += rows as f32 * ROW;
+        self
     }
 
     /// Open the window or forget it, as the application wants it.

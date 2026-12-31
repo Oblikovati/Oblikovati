@@ -152,6 +152,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(Vec::new()));
         }
         self.handle_sketch3d_viewport_pick(&item, at);
+        self.include_clicked_item(kind);
         self.maybe_note_line_overlap_cue(kind, position, at);
         self.start_face_curve_at(kind, &field.id, position)
     }
@@ -184,7 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn sketch3d_item(
+    pub(super) fn sketch3d_item(
         &mut self,
         kind: Sketch3DPanelKind,
         field: &SelectorSlot,

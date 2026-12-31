@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the sketch blocks in the model browser (#4430): the definitions in the branch
 //! Blocks, and each instance under its sketch.
+use super::found_row::{self, GuiBrowserRow};
 use crate::accessible_controls::AccessibleControls;
 use crate::application::workspace_layout::browser_view::BrowserView;
 use crate::{
@@ -133,9 +134,12 @@ fn instance_row(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let choose = ask(state, GuiBrowserChoice::Block(block.id));
+    let place = GuiBrowserRow::SketchItem(block.sketch, block.id);
+    let selected = selected || found_row::is_found(state, place);
     if block_row(ui, &instance_label(block), selected) && choose.dispatchable(state) {
         actions.push(choose);
     }
+    found_row::scroll_to(ui, state, place);
 }
 
 fn instance_menu(

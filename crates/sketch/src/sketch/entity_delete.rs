@@ -37,6 +37,7 @@ impl Sketch2D {
     ) -> Result<(Self, Vec<SketchConstraint>), SketchError> {
         let mut candidate = self.clone();
         candidate.retain_surviving_geometry(retired);
+        candidate.hand_over_offset_reference(retired);
         let mut constraints = candidate.remove_owned_relations(retired)?;
         constraints.extend(candidate.remove_dangling_relations()?);
         let validated = Self::from_recipe(&candidate.recipe())?;

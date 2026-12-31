@@ -143,6 +143,7 @@ fn display_batch_and_entity_roles_resolve_colors_and_styles() {
             .into_iter()
             .collect(),
         wrapped_cylinder: None,
+        line_types: Vec::new(),
     };
     let palette = sample_palette();
     let batch = sample_display_batch(

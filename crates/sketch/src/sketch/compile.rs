@@ -7,7 +7,7 @@ use super::{
     residual::{PlanarEquation, PreparedConstraint},
 };
 use crate::{
-    parameter::ParameterCollection,
+    parameter::{ParameterCollection, ParameterError},
     quantity::{Dimension, Quantity},
 };
 use corner::{corner_tangent_source, corner_trimmed_first};
@@ -240,13 +240,25 @@ pub(super) fn parameter_quantity(
     parameter: u64,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Quantity, SketchError> {
-    parameters
-        .model_value(parameter)
-        .map_err(|cause| SketchError::Parameter {
-            constraint: constraint.id,
-            parameter,
-            cause,
-        })
+    nominal_size(parameters, parameter).map_err(|cause| SketchError::Parameter {
+        constraint: constraint.id,
+        parameter,
+        cause,
+    })
+}
+
+/// The size that a dimension gives to its geometry. The evaluated size of the tolerance is for the
+/// features that read the parameter; the sketch stays at the nominal size (dimension-edit-16).
+///
+/// # Example
+/// `nominal_size(&parameters, 1)?.value` is 3.0 for "30 mm" with Upper selected.
+pub(crate) fn nominal_size(
+    parameters: &ParameterCollection<u64>,
+    parameter: u64,
+) -> Result<Quantity, ParameterError<u64>> {
+    let selected = parameters.model_value(parameter)?;
+    let nominal = parameters.get(parameter).and_then(|it| it.current_value());
+    Ok(nominal.unwrap_or(selected))
 }
 
 fn angle_target(

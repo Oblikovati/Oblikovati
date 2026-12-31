@@ -33,6 +33,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) component_problems: Vec<String>,
     pub(super) camera_dirty: bool,
     pub(super) browser_rows: Vec<BrowserFeatureRow>,
+    /// The row that Find in Browser shows.
+    pub(super) browser_find: Option<super::find_in_browser::BrowserFind>,
     pub(super) pending_events: Vec<ViewportEvent>,
     /// The GUI got a pointer button, and it needs more frames to handle it.
     pub(super) has_open_click: bool,
@@ -251,6 +253,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) toolbar_anchors: Vec<(String, [f64; 3])>,
     /// The arrows of the distances of the open panel.
     pub(super) distance_handles: super::distance_handles::DistanceHandles,
+    /// The places where Split divides or divided a curve.
+    pub(super) split_marks: super::split_marks::SplitMarks,
     /// The last pointer of the gizmo that the user drags.
     pub(super) gizmo_pointer: Option<oblikovati_api::wire::DragContext>,
     /// What the Open dialog asked about a closed file.

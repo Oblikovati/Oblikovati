@@ -42,7 +42,7 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         on: bool,
         per_triangle: bool,
-    ) -> Result<(), String> {
+    ) -> Result<bool, String> {
         let missing_faces =
             scene.is_some_and(|s| s.triangles.iter().any(|t| t.face_index.is_none()));
         if on && !per_triangle && missing_faces {
@@ -52,8 +52,7 @@ impl Viewport {
             colors: on.then_some(per_triangle),
             ..self.live()?.mesh_debug
         };
-        self.set_mesh_debug(scene, debug)?;
-        Ok(())
+        self.set_mesh_debug(scene, debug)
     }
 
     fn set_mesh_debug(

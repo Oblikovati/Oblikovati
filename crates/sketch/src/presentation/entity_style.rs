@@ -85,6 +85,21 @@ pub(super) fn entity_line_style_with_override(
     curve_role_line_style(entity.construction, entity.centerline)
 }
 
+/// The pattern of the line type when the sketch has it from a definition file.
+pub(super) fn loaded_pattern<'a>(
+    sketch: &'a ViewportSketchDisplay,
+    entity: SketchEntityId,
+    show_format: bool,
+    block_override: Option<BlockLineOverride<'a>>,
+) -> Option<&'a [f64]> {
+    let name = override_line_type(sketch, entity, block_override).filter(|_| show_format)?;
+    let loaded = sketch
+        .line_types
+        .iter()
+        .find(|loaded| loaded.name == name)?;
+    Some(&loaded.pattern)
+}
+
 fn non_empty_trimmed(s: &str) -> Option<&str> {
     let t = s.trim();
     (!t.is_empty()).then_some(t)
@@ -146,11 +161,15 @@ pub(super) fn entity_line_width_with_override(
     if !show_format {
         return 1.0;
     }
-    let weight = effective_line_weight(sketch, entity.entity, block_override);
+    weight_width(effective_line_weight(sketch, entity.entity, block_override))
+}
+
+/// The width in pixels of a line with this weight in millimeters.
+pub(super) fn weight_width(weight: Option<f64>) -> f64 {
     weight.map_or(1.0, |w| (1.0 + w * 2.0).clamp(1.0, 10.0))
 }
 
-fn positive_weight(weight: Option<f64>) -> Option<f64> {
+pub(super) fn positive_weight(weight: Option<f64>) -> Option<f64> {
     weight.filter(|&w| w > 0.0)
 }
 

@@ -119,6 +119,7 @@ pub use inspection::{SketchEntityConstraintState, SketchEntityInspection, Sketch
 pub use selection_copy::SketchCopyError;
 pub use selection_transform::SketchSelectionTransform;
 
+mod equal_offset;
 mod grounded;
 mod line_residual;
 pub(crate) mod offset_chain;
@@ -126,6 +127,7 @@ mod offset_corner;
 mod offset_dimension;
 mod offset_place;
 mod plane;
+pub(crate) use compile::nominal_size;
 pub use plane::{normalize_direction, point_difference};
 pub use recipe_compare::same_components;
 mod loose_corner;
