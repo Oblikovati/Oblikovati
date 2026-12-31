@@ -5,7 +5,7 @@ use super::{
     BodyKind,
     cv_net::{Cell, CvNet, Place},
 };
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, body_flags::BodyFlag};
 use oblikovati_api::{
     types::{BSplineCurveDef, BSplineSurfaceDef, Point},
     wire::{
@@ -41,6 +41,15 @@ fn surface_net(owner: [String; 2], surface: BSplineSurfaceDef) -> Option<CvNet> 
 fn curve_net(owner: [String; 2], curve: BSplineCurveDef) -> Option<CvNet> {
     let places = places(curve.poles);
     CvNet::new(owner, [places.len(), 1], places)
+}
+
+/// The nets of the bodies `keys`, or all nets.
+fn nets_of<'a>(
+    nets: &'a [CvNet],
+    keys: &'a Option<BTreeSet<String>>,
+) -> impl Iterator<Item = &'a CvNet> {
+    let is_wanted = |net: &&CvNet| keys.as_ref().is_none_or(|keys| keys.contains(net.body()));
+    nets.iter().filter(is_wanted)
 }
 
 /// The CVs of `net` that are in `vertices`, changed by `rule`.
@@ -138,17 +147,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// The hull lines and the CVs that a tool for CVs shows, as lines in the model.
+    /// The bodies with hulls and the bodies with CVs in the view; `None` for all bodies, because a
+    /// tool for CVs needs them.
+    fn bodies_with_nets(&mut self) -> Result<[Option<BTreeSet<String>>; 2], String> {
+        if self.shows_hulls() {
+            return Ok([None, None]);
+        }
+        let hulls = self.flagged_bodies(BodyFlag::Hulls)?;
+        let vertices = self.flagged_bodies(BodyFlag::ControlVertices)?;
+        Ok([Some(hulls), Some(vertices)])
+    }
+
+    /// The hull lines and the CVs that the view shows, as lines in the model.
     pub(in crate::runtime) fn shown_hulls(&mut self) -> Result<[Vec<[Place; 2]>; 2], String> {
-        if !self.shows_hulls() {
+        let [hulls, vertices] = self.bodies_with_nets()?;
+        let is_none =
+            |keys: &Option<BTreeSet<String>>| keys.as_ref().is_some_and(BTreeSet::is_empty);
+        if is_none(&hulls) && is_none(&vertices) {
             return Ok([Vec::new(), Vec::new()]);
         }
         let nets = self.cv_nets()?;
-        let lines = nets.iter().flat_map(|net| {
+        let lines = nets_of(&nets, &hulls).flat_map(|net| {
             let segments = net.segments().into_iter();
             segments.map(|(ends, _)| ends.map(|cell| net.place(cell)))
         });
-        let dots = nets.iter().flat_map(|net| {
+        let dots = nets_of(&nets, &vertices).flat_map(|net| {
             let cells = net.cells().into_iter();
             cells.map(|cell| [net.place(cell); 2])
         });

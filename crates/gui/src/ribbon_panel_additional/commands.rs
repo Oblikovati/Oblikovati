@@ -8,6 +8,10 @@ mod coordinate_restriction;
 mod housekeeping;
 #[path = "navigate_tools.rs"]
 mod navigate_tools;
+#[path = "object_looks.rs"]
+mod object_looks;
+#[path = "selection_groups.rs"]
+mod selection_groups;
 use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
 pub(super) fn options_flyout(
     ui: &Ui,
@@ -316,6 +320,8 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Shrink Current Selection", Glyph::Select),
             ("Transparency", Glyph::AppearanceBrowser),
             ("Draw Style", Glyph::Line),
+            ("Display Control", Glyph::Select),
+            ("Xray", Glyph::Envelope),
             ("View Flip", Glyph::Mirror),
             ("View Both", Glyph::DirectionSymmetric),
             ("Delete Model", Glyph::Delete),
@@ -405,8 +411,6 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
     ("Invisible", "View.Invisible"),
     ("Hide Unselected", "View.HideUnselected"),
     ("Toggle Visibility", "View.ToggleVisibility"),
-    ("Bounding Box", "View.BoundingBox"),
-    ("Template", "View.Template"),
     ("Pick Template", "Select.PickTemplate"),
     ("Pick Object", "Select.PickObject"),
     ("Pick Visible", "Select.PickVisible"),
@@ -421,14 +425,6 @@ const ADDITIONAL_COMMANDS: &[(&str, &str)] = &[
         "Pick Subdiv Edge Loop From Edge",
         "Select.PickSubdivEdgeLoopFromEdge",
     ),
-    ("Pick All Objects", "Select.PickAllObjects"),
-    ("Pick Nothing", "Select.PickNothing"),
-    ("Grow Current Selection", "Select.Grow"),
-    ("Shrink Current Selection", "Select.Shrink"),
-    ("Transparency", "View.Transparency"),
-    ("Draw Style", "View.DrawStyle"),
-    ("View Flip", "View.Flip"),
-    ("View Both", "View.Both"),
 ];
 fn additional_action(label: &str) -> Option<GuiShellAction> {
     match label {
@@ -440,6 +436,8 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
             .iter()
             .chain(navigate_tools::COMMANDS)
             .chain(housekeeping::COMMANDS)
+            .chain(object_looks::COMMANDS)
+            .chain(selection_groups::COMMANDS)
             .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),
     }
 }

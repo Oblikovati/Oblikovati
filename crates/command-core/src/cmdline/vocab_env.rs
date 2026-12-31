@@ -165,6 +165,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Select.Grow", "GROWSELECTION", &[], CommandCategory::View, CommandContext::Global, "Add the ring of CVs around the picked CVs.", "GROWSELECTION"),
     CommandSpec::new("Select.Shrink", "SHRINKSELECTION", &[], CommandCategory::View, CommandContext::Global, "Remove the outer ring of the picked CVs.", "SHRINKSELECTION"),
     CommandSpec::new("View.Transparency", "TRANSPARENCY", &[], CommandCategory::View, CommandContext::Global, "Set the transparency of the faces in the view, in percent.", "TRANSPARENCY"),
+    CommandSpec::new("View.DisplayControl", "DISPLAYCONTROL", &[], CommandCategory::View, CommandContext::Global, "Show the control vertices and the hulls of the picked or of all objects.", "DISPLAYCONTROL"),
+    CommandSpec::new("View.Xray", "XRAY", &[], CommandCategory::View, CommandContext::Global, "Show and pick the curves behind the faces of the part.", "XRAY"),
     CommandSpec::new("View.DrawStyle", "DRAWSTYLE", &[], CommandCategory::View, CommandContext::Global, "Set the line width of the curves in the view.", "DRAWSTYLE"),
     CommandSpec::new("View.CommandWindow", "COMMANDLINE", &["CMDBAR"], CommandCategory::View, CommandContext::Global, "Toggle the Command Window.", "COMMANDLINE"),
     CommandSpec::new("View.Orient.Front", "FRONT", &["View.Front"], CommandCategory::View, CommandContext::Global, "Orient to the front view.", "FRONT"),

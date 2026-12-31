@@ -69,7 +69,8 @@ fn given_patch_with_hulls(world: &mut BddWorld) {
 
 #[given("a picked surface")]
 fn given_picked_surface(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "Srf1");
+    // The primitive plane is a subdivision body, which has no CVs of a surface.
+    add_flat_patch(world, "Srf1", [-5.0, 5.0], [-5.0, 5.0]);
     click_panel(world, "Srf1");
     assert_reported(world, &["Srf1"]);
 }

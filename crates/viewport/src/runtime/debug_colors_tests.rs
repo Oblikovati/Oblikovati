@@ -143,6 +143,7 @@ fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
             },
             width: 1.5,
             selected: false,
+            over_faces: true,
         },
         ViewportDatumAxis {
             endpoints: [[0.0, 0.0, 0.0], [0.0, 10.0, 0.0]],
@@ -154,6 +155,7 @@ fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
             },
             width: 2.0,
             selected: true,
+            over_faces: false,
         },
     ];
     assert!(view.set_datum_axes(&axes).unwrap());

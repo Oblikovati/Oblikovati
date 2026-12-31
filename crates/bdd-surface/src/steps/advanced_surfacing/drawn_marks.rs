@@ -22,6 +22,8 @@ const EDGE_SAMPLES: u8 = 8;
 const VISIBLE: u8 = 12;
 /// Half of the length in pixels of the row of pixels that goes across a line.
 const REACH: i16 = 15;
+/// Columns in pixels beside a place, because the place can be in a gap of a dashed line.
+const DASH_STEPS: [i16; 3] = [0, 5, 10];
 /// Half of the length in pixels of the row where a body can be.
 const HALF_ROW: i16 = 300;
 /// Width in pixels of the browser at the left side of the view.
@@ -52,9 +54,13 @@ pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
     world.settle_input();
     let [x, y] = pixel_of(world, at);
     let side = 2 * REACH;
-    let picture = pictures_at(world, &[[x, y - REACH, 1, side]], side as usize).remove(0);
-    let column: Vec<_> = picture.into_iter().step_by(side as usize).collect();
-    run_of_marks(&column)
+    let columns = DASH_STEPS.map(|step| [x + step, y - REACH, 1, side]);
+    let pictures = pictures_at(world, &columns, side as usize).into_iter();
+    let widths = pictures.map(|picture| {
+        let column: Vec<_> = picture.into_iter().step_by(side as usize).collect();
+        run_of_marks(&column)
+    });
+    widths.max().unwrap_or_default()
 }
 
 /// Colours at `places`, when the camera looks down at `target`.
