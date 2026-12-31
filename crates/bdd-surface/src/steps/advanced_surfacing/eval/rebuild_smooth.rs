@@ -5,6 +5,7 @@
 use crate::{
     steps::{
         advanced_surfacing::{
+            edit_panel,
             geometry_probe::distance,
             shared::click_ui_widget,
             tool_picks::{accept, made},
@@ -26,6 +27,7 @@ use oblikovati_api::types::BSplineSurfaceDef;
 const REBUILD: &str = "Surface.Rebuild";
 const SMOOTH: &str = "Surface.Fair";
 const RATIONAL: &str = "fixtures/cad/advanced-surfacing/rational-patch.opd";
+const ACHIEVED: &str = "Achieved Deviation";
 const LIMIT: &str = "Max Deviation";
 /// Largest distance in cm between two positions of one CV that did not move.
 const SAME_CV_CM: f64 = 1e-6; // tol:display
@@ -87,12 +89,21 @@ fn then_result_is_degree_5x5_2x2_spans(world: &mut BddWorld) {
     assert_eq!(shape(&spline(world)), [5, 5, 2, 2], "degrees and spans");
 }
 
+/// The number in mm that Edit Feature shows for the accepted feature. The panel closes again.
+fn achieved_deviation(world: &mut BddWorld) -> f64 {
+    let feature = made(world);
+    edit_panel::open(world, &feature);
+    reveal(world, ACHIEVED);
+    let shown = expect::number_in_field(world, ACHIEVED);
+    edit_panel::close_with(world, "Cancel");
+    shown
+}
+
 /// The panel of the feature shows a number that is not less than the measured distance.
 #[then("its maximum deviation from the original is reported")]
 fn then_max_deviation_reported(world: &mut BddWorld) {
-    expect::text_shown(world, &["Achieved Deviation"]);
-    let shown = expect::number_in_field(world, "Achieved Deviation");
     let measured = deviation_mm(world);
+    let shown = achieved_deviation(world);
     assert!(
         shown > 0.0 && shown + 1e-3 >= measured,
         "shown {shown} mm, measured {measured} mm"
@@ -208,12 +219,27 @@ fn then_boundary_cvs_do_not_move(world: &mut BddWorld) {
 
 #[then("the displayed maximum deviation updates after each step")]
 fn then_displayed_max_deviation_updates_each_step(world: &mut BddWorld) {
-    let shown = expect::number_in_field(world, "Achieved Deviation");
+    let after_three = checked_deviation(world);
+    let feature = made(world);
+    edit_panel::open(world, &feature);
+    fill(world, "Iterations", "4");
+    edit_panel::close_with(world, "OK");
+    let after_four = checked_deviation(world);
+    assert!(
+        after_four > after_three,
+        "one more step: shown {after_three} mm, then {after_four} mm"
+    );
+}
+
+/// The shown deviation, which must be the distance that the surface has from its first shape.
+fn checked_deviation(world: &mut BddWorld) -> f64 {
     let measured = deviation_mm(world);
+    let shown = achieved_deviation(world);
     assert!(
         (shown - measured).abs() < 0.01,
         "shown {shown} mm, measured {measured} mm"
     );
+    shown
 }
 
 #[given("three smoothing steps were applied")]
