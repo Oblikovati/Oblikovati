@@ -12,7 +12,7 @@ use crate::{
     workspace_sketch_spline_part::SplinePart,
 };
 use oblikovati_api::{types::SketchEntityKind, wire::CommandLineResult};
-use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane, ToolPick};
+use oblikovati_command_core::{PanelValue, SketchOverlaySampler, SketchRenderPlane, ToolPick};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{
     PlacedSketch, Sketch2D, SketchConstraintSlice, SketchEntityId, SketchKernelService,
@@ -132,6 +132,7 @@ impl<F: DocumentFiles> Workspace<F> {
             return step;
         }
         let pick = self.sketch_pick_at(point, radius);
+        let pick = self.beside_taken_curve(pick, (point, radius));
         let pick = self.with_midpoint_role(pick, (point, radius));
         let step = self.state.repl.apply_viewport_pick(pick);
         let step = self.commit_finished_tool(step);
@@ -153,6 +154,36 @@ impl<F: DocumentFiles> Workspace<F> {
                 ..step
             },
             _ => step,
+        }
+    }
+
+    /// Collinear lines can lie on each other, and rounding then decides which one is nearest. A
+    /// relation that has one of them takes the other one (`collinear-07`).
+    fn beside_taken_curve(&self, pick: ToolPick, place: ([f64; 2], f64)) -> ToolPick {
+        let other = || {
+            let ToolPick::Entity { id, .. } = &pick else {
+                return None;
+            };
+            let id = id.split('@').next()?.parse().ok()?;
+            let taken = self.entities_of_relation_tool();
+            let sketch = self.edited_geometry().filter(|_| taken.contains(&id))?;
+            SketchKernelService::overlapping_curve(sketch, place, (id, &taken))
+        };
+        match other() {
+            Some((id, at)) => entity_at(id, at, CURVE_ROLE),
+            None => pick,
+        }
+    }
+
+    fn entities_of_relation_tool(&self) -> Vec<u64> {
+        let tool = self.state.repl.active_tool();
+        let relation = tool.filter(|tool| constraint_of(tool.command_id()).is_some());
+        let values = relation.map(|tool| tool.commit_values());
+        match values.unwrap_or_default().get("entities") {
+            Some(PanelValue::Selection(ids)) => {
+                ids.iter().filter_map(|id| id.parse().ok()).collect()
+            }
+            _ => Vec::new(),
         }
     }
 
@@ -367,10 +398,14 @@ pub(crate) fn entity_pick(
         EntityOrder::Nearest => SketchKernelService::pick_nearest(sketch, point, radius)?,
         EntityOrder::Spline => near().find(|it| sketch.spline(it.entity).is_ok())?,
     };
-    let [x, y] = found.position;
     let is_curve = found.curve.is_some();
-    Some(ToolPick::Entity {
-        id: format!("{}@{x} cm,{y} cm", found.entity.0),
-        role: if is_curve { CURVE_ROLE } else { POINT_ROLE }.into(),
-    })
+    let role = if is_curve { CURVE_ROLE } else { POINT_ROLE };
+    Some(entity_at(found.entity.0, found.position, role))
+}
+
+fn entity_at(id: u64, [x, y]: [f64; 2], role: &str) -> ToolPick {
+    ToolPick::Entity {
+        id: format!("{id}@{x} cm,{y} cm"),
+        role: role.into(),
+    }
 }

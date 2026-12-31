@@ -367,3 +367,20 @@ fn symmetric_asks_for_the_axis_of_a_symmetric_pair_of_circles() {
     let edges = [[2.8, 0.4], [1.2, 0.4]];
     assert_eq!(click(&mut s, "GCSYMMETRIC", &edges), "");
 }
+
+/// `collinear-07`: the lines lie on each other, and two clicks at one place take both of them.
+#[test]
+fn a_relation_takes_the_second_of_two_lines_at_one_place() {
+    let mut s = Shapes::new();
+    for x in [3.0, 3.1] {
+        let ends = json!({"points": [[x, 0.0], [x + 0.4, 0.2]]});
+        s.bench.add("line", ends);
+    }
+    let level = [[4.0, 0.0], [4.1, 0.0]].map(|[x, y]| {
+        let ends = json!({"points": [[x, y], [x + 0.4, y]]});
+        s.bench.add("line", ends)
+    });
+    s.constrain("collinear", &level).expect("collinear");
+    let again = click(&mut s, "GCCOLLINEAR", &[[4.25, 0.0], [4.25, 0.0]]);
+    assert!(again.contains("already exists"), "{again}");
+}

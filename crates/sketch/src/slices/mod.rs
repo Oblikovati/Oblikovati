@@ -30,6 +30,7 @@ mod move_preview;
 mod new_curve_format;
 mod offset_shape;
 mod offset_stage;
+mod overlapping_curve;
 mod pattern_circular;
 mod pattern_face;
 mod pattern_panel;
