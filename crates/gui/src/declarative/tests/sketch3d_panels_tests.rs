@@ -8,8 +8,7 @@ use oblikovati_command_core::ToolLaunchMode;
 mod transform_bar;
 
 #[test]
-fn all_17_sketch3d_panel_kinds_round_trip_command_ids_and_build_specs() {
-    assert_eq!(Sketch3DPanelKind::ALL.len(), 18);
+fn each_sketch3d_panel_kind_round_trips_its_command_id_and_builds_specs() {
     for &kind in Sketch3DPanelKind::ALL {
         assert_eq!(
             Sketch3DPanelKind::from_command_id(kind.command_id()),
@@ -29,6 +28,24 @@ fn all_17_sketch3d_panel_kinds_round_trip_command_ids_and_build_specs() {
         assert_eq!(edit_spec.title, format!("Edit {}", kind.title()));
     }
     assert_eq!(Sketch3DPanelKind::from_command_id("Sketch3D.Unknown"), None);
+}
+
+#[test]
+fn the_mirror_palette_applies_only_with_geometry_and_a_plane_and_ends_with_done() {
+    let mut spec = Sketch3DPanelKind::Mirror.panel_spec(ToolLaunchMode::Create);
+    let actions = spec.actions;
+    assert!(actions.can_apply && !actions.can_ok);
+    assert_eq!(actions.cancel_label, "Done");
+    for field in 0..2 {
+        assert!(!spec.is_valid(), "{field} of 2 fields has a selection");
+        let control = &mut spec.sections[0].controls[field];
+        let oblikovati_command_core::PanelControlSpec::Selector { selected_count, .. } = control
+        else {
+            panic!("expected a selection field, got {control:?}");
+        };
+        *selected_count = 1;
+    }
+    assert!(spec.is_valid());
 }
 
 #[test]

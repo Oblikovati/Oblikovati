@@ -299,6 +299,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.sketch3d_selector_explicit = sketch3d_open;
         self.frame.datum_field_chosen = true;
         self.hold_view_for(field_id);
+        self.tell_spatial_mirror_field();
     }
 
     pub(super) fn apply_panel_field_change(&mut self, field_id: &str, value: PanelValue) {

@@ -430,7 +430,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         mark_rows(browser, selection);
-        self.mark_face_curve_rows(browser);
+        self.mark_spatial_rows(browser);
         browser.selected_occurrence = self.selected_occurrence_path(selection);
         browser
             .focused_occurrence

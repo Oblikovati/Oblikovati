@@ -96,6 +96,8 @@ pub use spline::*;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
 
+#[path = "spatial_sketch_loops.rs"]
+pub(crate) mod loops;
 #[path = "spatial_sketch_mirror.rs"]
 mod mirror;
 

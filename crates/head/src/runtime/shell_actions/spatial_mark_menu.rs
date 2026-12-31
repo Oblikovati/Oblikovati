@@ -19,9 +19,10 @@ use oblikovati_workspace::DocumentFiles;
 const TRANSFORM: &str = "Sketch3D.Transform";
 /// The commands that change a curve. After one of them, the menu offers it again and not the tool
 /// that drew the curve.
-const REPEATED_EDITS: [(&str, &str); 2] = [
+const REPEATED_EDITS: [(&str, &str); 3] = [
     ("Repeat Construction", CONSTRUCTION),
     ("Repeat 3D Transform", TRANSFORM),
+    ("Repeat Mirror", "Sketch3D.Mirror"),
 ];
 /// The menu of a 3D sketch uses this command for the selected item of a 2D sketch.
 pub(super) const EDIT_PLANAR_OWNER: &str = "Sketch3D.EditPlanarSketch";
