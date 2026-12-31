@@ -9,8 +9,6 @@ use std::time::Duration;
 
 pub const PATIENCE: Duration = Duration::from_secs(4);
 
-pub const POLL: Duration = Duration::from_millis(60);
-
 /// Repeat `probe` until it gives a value; the last refusal becomes the failure text.
 ///
 /// # Example
@@ -92,7 +90,6 @@ pub fn click_node(world: &mut BddWorld, node: &A11yNode) {
     let node = world.scroll_into_view(node.clone());
     let place = center(&node.expect("show the control"));
     world.click_at(place).expect("click the control");
-    std::thread::sleep(POLL);
 }
 
 /// The control after a layout change: Home, for example, moves the tab strip to the left edge.
