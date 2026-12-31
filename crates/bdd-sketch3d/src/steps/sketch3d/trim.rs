@@ -2,6 +2,7 @@
 //! Black-box Cucumber steps for 3D Sketch -> Trim (`features/sketch3d/trim`) (#4303).
 
 use super::curve_look::{self, PURPLE, Stroke};
+use super::shared_tool_lifecycle::environment::CONNECTED;
 use crate::steps::camera_view::Space;
 use crate::{
     steps::sketch3d::shared_live::{
@@ -93,7 +94,18 @@ fn trim_command_ended(world: &mut BddWorld) {
     );
 }
 
+/// A scenario of the shared tools has this text too, with two connected lines (#4430).
 #[then("both straight segments remain visible")]
+fn both_segments_of_scenario_are_purple(world: &mut BddWorld) {
+    if !is_near(&line_ends(world), &CONNECTED) {
+        return both_segments_are_purple(world);
+    }
+    for [start, end] in CONNECTED {
+        let middle = std::array::from_fn(|axis| (start[axis] + end[axis]) / 2.0);
+        curve_look::at_place(world, middle, PURPLE, Stroke::Solid);
+    }
+}
+
 #[then("the visible curves remain unchanged")]
 #[then("both segments appear in their neutral purple color")]
 fn both_segments_are_purple(world: &mut BddWorld) {
