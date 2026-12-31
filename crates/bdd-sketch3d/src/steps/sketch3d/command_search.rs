@@ -6,6 +6,8 @@ use cucumber::{then, when};
 use std::time::Duration;
 
 const SEARCH_TIME: Duration = Duration::from_secs(3);
+/// The place of the work points, axes, and planes in the tab of an open 3D sketch.
+const SPATIAL_WORK: &str = "3D Sketch > Work Features";
 
 /// Open Command Search, type `query`, and keep the rows that it shows.
 ///
@@ -97,6 +99,9 @@ pub(super) fn step_names_a_row(world: &BddWorld, step: &str) {
         at.is_some(),
         "Command Search: expected {path:?}, got {paths:?}"
     );
+    if path.starts_with(SPATIAL_WORK) {
+        work_features_are_in_ribbon(world);
+    }
     if step.contains("the first") || step.contains("the top") {
         assert_eq!(at, Some(0), "first row of {paths:?}: expected {path:?}");
     }
@@ -159,3 +164,16 @@ fn result_under(world: &mut BddWorld, path: String) {
 #[cfg(test)]
 #[path = "command_search_tests.rs"]
 mod tests;
+
+/// A row must not name a place that the ribbon does not have (#4430). A small panel is one button.
+fn work_features_are_in_ribbon(world: &BddWorld) {
+    let nodes = world.query_widgets().expect("accessible widgets");
+    let has = |name: &str| {
+        let mut buttons = nodes.iter().filter(|node| node.role == "button");
+        buttons.any(|node| node.name == name)
+    };
+    assert!(
+        has("Work Features panel") || has("Axis") && has("UCS"),
+        "{SPATIAL_WORK}: expected this panel in the ribbon"
+    );
+}
