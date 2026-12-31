@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch Cucumber steps for `image` (#4306).
 
+use super::image_frame;
 use super::image_tool::{self, LOWER_RIGHT};
 use super::ops;
 use crate::steps::expect;
+use crate::steps::shell::browser_tree::tree;
 use crate::steps::shell::live_controls::click;
 use crate::steps::sketch::image_view;
-use crate::steps::sketch::trace;
 use crate::steps::sketch::view_colors::{self, Color};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -78,27 +79,33 @@ fn use_mask_and_red_retained(world: &mut BddWorld) {
 
 #[given("the restored linked Image2 at its original bounds and count 263")]
 fn restored_linked_image2_263(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    image_tool::is_linked(world, "Image2");
+    expect::dimensions_needed(world, 263);
+    image_frame::note(world);
 }
 
 #[when("the user perform interior and corner drags separately")]
 fn interior_and_corner_drags(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    image_frame::drag_interior_and_corner(world);
 }
 
 #[then("its visible bounds remain unchanged in those trials")]
 fn visible_bounds_unchanged(world: &mut BddWorld) {
-    trace::is_unchanged(world);
+    image_frame::is_original(world);
+    expect::dimensions_needed(world, 263);
 }
 
 #[when("the user select Image2 in the browser and invoke Move")]
 fn select_image2_invoke_move(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    tree::choose(world, "Image2");
+    image_frame::open_tool(world, "Move");
 }
 
 #[when("select its right boundary and activate Base Point")]
 fn move_select_right_boundary_and_base_point(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    image_frame::take_more_than_one(world);
+    image_frame::click_right_side(world);
+    image_frame::request_base(world);
 }
 
 #[then("Select base point appears")]
@@ -108,29 +115,36 @@ fn select_base_point_appears(world: &mut BddWorld) {
 
 #[when("the user click its lower-left corner and an endpoint 100 pixels above it")]
 fn move_click_lower_left_and_100px_above(world: &mut BddWorld) {
-    ops::add_image(world, "sample.png");
+    image_frame::click_corner(world);
+    expect::status(world, &["Select endpoint"]);
+    image_frame::click_above_corner(world);
 }
 
 #[then("the whole checkerboard moves upward and Select geometry to move appears")]
 fn checkerboard_moves_upward_select_geometry(world: &mut BddWorld) {
-    trace::is_changed(world);
     expect::status(world, &["geometry to move"]);
+    image_frame::is_lifted(world);
 }
 
+/// Escape ends the step, and the panel can close with it. Done is there only when it stays open.
 #[when("the user press Escape and then click Done separately")]
 fn press_escape_then_done(world: &mut BddWorld) {
     ops::tap_key(world, "Escape");
+    let nodes = world.query_widgets().expect("query widgets");
+    if nodes.iter().any(|node| node.name == "Done") {
+        click(world, "button", "Done");
+    }
 }
 
 #[then("Move closes and the relocated image remains with count 263")]
 fn move_closes_relocated_263(world: &mut BddWorld) {
     expect::panel_open(world, &["Move"], false);
     expect::dimensions_needed(world, 263);
-    image_view::is_shown(world, true);
+    image_frame::is_lifted(world);
 }
 
 #[then("the original image location returns")]
 #[then("the original location is restored")]
 fn original_image_location_returns(world: &mut BddWorld) {
-    trace::is_reverted(world);
+    image_frame::is_original(world);
 }
