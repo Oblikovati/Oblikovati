@@ -14,8 +14,8 @@ use super::{
     spec::InitialPanelValues,
     surfacing_slices::{
         achieved, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels, detach,
-        fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken, planarize,
-        project_curve, shape_panels, skin, symmetric_fillet,
+        fill_panel, fillet_panel, freeform_edits, freeform_face, freeform_mirror, freeform_thicken,
+        planarize, project_curve, shape_panels, skin, symmetric_fillet,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -116,6 +116,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_kept::is_shown(field),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
+        fill_panel::COMMAND => fill_panel::is_shown(field, shown.0),
         fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
         symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
         "Surface.Rebuild" | "Surface.Fair" | "Surface.Align" => achieved::is_shown(field, shown.0),

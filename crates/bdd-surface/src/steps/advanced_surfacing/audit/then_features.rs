@@ -207,8 +207,7 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     each part has its own start, end and middle keypoints|\
     each part remembers its own region pin|\
     each passive CV moves by more than 0 mm and by less than 10 mm|\
-    each surface is still on the layer it was on before|\
-    edge 2 shows G0 Position and edges 1, 3 and 4 show G1 Tangent\
+    each surface is still on the layer it was on before\
     )$")]
 fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);

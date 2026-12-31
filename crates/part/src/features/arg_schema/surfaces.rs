@@ -43,7 +43,7 @@ pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
 pub(crate) const FILL_SURFACE: ArgTable = ArgTable {
     integer: &["sides"],
     text: &["continuity"],
-    list: &["surfaceKeys"],
+    list: &["surfaceKeys", "boundaryContinuities"],
     ..NO_ARGS
 };
 

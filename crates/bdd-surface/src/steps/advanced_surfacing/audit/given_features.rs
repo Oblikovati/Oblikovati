@@ -132,7 +132,6 @@ fn given_audit_group_4(_world: &mut BddWorld, step: &Step) {
     a committed fillet flange with Wall Type Draft, Angle 5 degrees, wall Flip on, Shift Method Flange\\+Fillet, Radius 3 mm, fillet Flip on, Sweep Angle 60 degrees and Length 12 mm|\
     a committed linear array with Plane XZ, Axis 1 Number 4, Spacing 30 mm and Mirror on, and Axis 2 Number 2, Offset 5 mm and Scale 1\\.5|\
     a committed linear array with Scale Position on|\
-    a committed multi-edge blend of four surface edges|\
     a committed multi-edge blend whose Edge Split Type is User Defined|\
     a committed multi-edge blend whose Star Point Modification is User Defined\
     )$")]

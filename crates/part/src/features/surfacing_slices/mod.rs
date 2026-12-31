@@ -35,6 +35,7 @@ mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
 mod edits_stitch;
+pub(crate) mod fill_panel;
 pub(crate) mod fillet_panel;
 pub(crate) mod freeform_bridge;
 pub(crate) mod freeform_edits;

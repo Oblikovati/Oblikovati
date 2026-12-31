@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
-    features::{panel_input::PanelInput, spec::prelude::*},
+    features::{panel_input::PanelInput, shown_fields::selected_count, spec::prelude::*},
     surfacing::{
         SurfaceStructureMode,
         primary_surfaces::{SkinCrownMode, SkinOptions, skin::SkinTopology},
@@ -77,20 +77,12 @@ pub(super) const SECTION: SectionBlueprint = SectionBlueprint {
     ],
 };
 
-/// The number of curves that the field `id` has.
-fn picked(values: &InitialPanelValues, id: &str) -> usize {
-    match values.get(id) {
-        Some(PanelValue::Selection(items)) => items.len(),
-        _ => 0,
-    }
-}
-
 /// True when the panel shows `field`. A crown goes between two sections; a loop needs three.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     if !FIELDS.contains(&field) {
         return true;
     }
-    let is_pair = picked(values, "uCurves") < 3;
+    let is_pair = selected_count("uCurves", values) < 3;
     let has_place = match field {
         "topology" => !is_pair,
         "crownMode" => is_pair,
@@ -100,7 +92,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         "explicitControl" => true,
         _ => is_pair && crown_shows(field, values.get("crownMode")),
     };
-    has_place && picked(values, "vCurves") == 0
+    has_place && selected_count("vCurves", values) == 0
 }
 
 fn crown_shows(field: &str, mode: Option<&PanelValue>) -> bool {
