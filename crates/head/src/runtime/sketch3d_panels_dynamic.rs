@@ -27,6 +27,8 @@ pub(in crate::runtime) struct SpatialToolState {
     /// The point that the Point tool made last, for the cue after the tool ends.
     last_point_vertex: Option<u64>,
     pub(in crate::runtime) face_curve_press: LastPress,
+    /// The points in the picture of the open Curve on Face, in centimeters.
+    pub(in crate::runtime) face_curve_fits: Vec<[f64; 3]>,
     transform: transform::SpatialTransformTool,
 }
 
@@ -39,6 +41,7 @@ impl Default for SpatialToolState {
             includes_by_click: false,
             last_point_vertex: None,
             face_curve_press: LastPress::default(),
+            face_curve_fits: Vec::new(),
             transform: Default::default(),
         }
     }

@@ -4,8 +4,12 @@
 use super::selection::{helix_key_points, set_helix_camera};
 use crate::{
     steps::{
-        camera_view::Space, sketch::pick::ink::area_has_selection_color,
-        sketch3d::equation_curve::body,
+        camera_view::Space,
+        sketch::pick::ink::area_has_selection_color,
+        sketch3d::{
+            curve_look::{CYAN, area_has},
+            equation_curve::body,
+        },
     },
     world::BddWorld,
 };
@@ -51,6 +55,18 @@ pub(super) fn axis_has_selection_color(world: &mut BddWorld, chosen: bool) {
         // An area is larger than a gap between two dots.
         let area = [x - DOT, y - DOT, 2 * DOT + 1, 2 * DOT + 1];
         area_has_selection_color(world, area, chosen);
+    }
+}
+
+/// Each free part of the dotted axis is there in its usual color.
+///
+/// # Example
+/// `look::axis_is_shown(world)`
+pub(super) fn axis_is_shown(world: &mut BddWorld) {
+    let [from, to, _] = beside_menu(world);
+    let places = AXIS_PARTS.map(|part| between(from, to, part));
+    for at in body::free_pixels(world, &places) {
+        area_has(world, at, DOT, CYAN);
     }
 }
 

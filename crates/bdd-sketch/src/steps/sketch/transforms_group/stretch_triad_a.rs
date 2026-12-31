@@ -158,7 +158,8 @@ fn returns_geom_no_preview(world: &mut BddWorld) {
 
 #[when("the user clicks two opposite empty-canvas corners as a selection-window alternative")]
 fn click_two_empty_corners(world: &mut BddWorld) {
-    stretch_tool::click_corners_around_end(world);
+    let [_, upper] = rotate_picks::diagonal_ends(world);
+    stretch_tool::click_free_corners(world, upper);
 }
 
 #[then("Stretch closes without a visible geometry change")]
