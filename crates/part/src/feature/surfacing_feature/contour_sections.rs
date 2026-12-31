@@ -2,15 +2,13 @@
 //! Section curves of surfaces at parallel planes, as one feature (#4405).
 use super::{
     SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
+    eval_ext::eval_curves_body,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
     live_inputs::nurbs_from_bspline_curve,
     resolve_offset::surface_and_trim,
 };
 use crate::{
-    feature::{
-        FeatureId,
-        non_parametric_base::{BrepBodyModel, BrepLumpModel, BrepWireModel},
-    },
+    feature::{FeatureId, non_parametric_base::BrepBodyModel},
     history::DocumentSnapshot,
     kernel::{
         body_queries::sheet_sections::sheet_section_curves,
@@ -219,25 +217,7 @@ pub(super) fn eval_sections_body(curves: &[SectionCurve]) -> Result<BrepBodyMode
     if curves.is_empty() {
         return Err("no plane cuts a surface: expected one section or more".into());
     }
-    Ok(wires_body(curves.iter().map(|section| &section.curve)))
-}
-
-fn wires_body<'a>(curves: impl Iterator<Item = &'a NurbsCurve3D>) -> BrepBodyModel {
-    let mut body = BrepBodyModel::default();
-    let mut lump = BrepLumpModel::default();
-    for (place, curve) in (0_i32..).zip(curves) {
-        let mut alone = curve.to_brep_body_model();
-        let first = body.vertices.len() as i32;
-        for edge in &mut alone.edges {
-            edge.start_vertex += first;
-            edge.end_vertex += first;
-        }
-        body.vertices.append(&mut alone.vertices);
-        body.edges.append(&mut alone.edges);
-        lump.wires.push(BrepWireModel { edges: vec![place] });
-    }
-    body.lumps.push(lump);
-    body
+    eval_curves_body(curves.iter().map(|section| &section.curve))
 }
 
 #[cfg(test)]
