@@ -29,6 +29,31 @@ fn row(rt: &mut Runtime) -> GuiBrowserCurveOnFace {
     browser.curves_on_face[0].clone()
 }
 
+/// The number of strokes in the new picture at the cursor; `None` when the picture did not change.
+fn new_preview(rt: &mut Runtime) -> Option<usize> {
+    rt.refresh_face_curve_preview();
+    let update = rt.take_sketch_preview()?;
+    let color = Default::default();
+    let strokes = update.map(|it| it.sample_preview(0.01, &color).expect("strokes").len());
+    Some(strokes.unwrap_or_default())
+}
+
+#[test]
+fn the_view_shows_the_clicked_points_and_the_curve_until_the_command_makes_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.CurveOnFace");
+    assert_eq!(new_preview(&mut rt), None);
+    click_at(&mut rt, [0.5, 0.25]);
+    assert_eq!(new_preview(&mut rt), Some(1), "one mark");
+    assert_eq!(new_preview(&mut rt), None, "no change");
+    rt.frame.spatial_tools.face_curve_press = Default::default();
+    click_at(&mut rt, [1.0, 0.75]);
+    assert_eq!(new_preview(&mut rt), Some(3), "two marks and the curve");
+    click_at(&mut rt, [1.0, 0.75]);
+    assert_eq!(new_preview(&mut rt), Some(0), "the sketch has the curve");
+}
+
 #[test]
 fn equal_points_in_sequence_open_a_message_and_the_command_starts_again() {
     let _lease = crate::test_context::acquire();

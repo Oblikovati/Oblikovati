@@ -189,3 +189,27 @@ fn a_curve_on_a_cylinder_follows_the_face_between_its_points() {
     assert!(path.len() > 20, "{} points", path.len());
     assert_on_cylinder(&path);
 }
+
+/// The picture of the open command and the finished curve are the same path (#4430).
+#[test]
+fn the_preview_of_a_curve_on_a_face_is_the_finished_curve() {
+    let name = std::cell::RefCell::new(String::new());
+    let mut ws = on_cylinder(|host, face| {
+        let request = json!({"kind": "onFace", "faceRefs": [face], "uv": [0, 0, 3, 1, 0, 2]});
+        surface_curve(host, request).expect("curve on face");
+        face.clone_into(&mut name.borrow_mut());
+    });
+    let face = format!("face:{}", name.borrow());
+    let uv = [[0.0, 0.0], [3.0, 1.0], [0.0, 2.0]];
+    let preview = ws.face_curve_points(&face, &uv).expect("preview");
+    assert_eq!(preview, drawn_on_face(&ws));
+    assert_eq!(
+        ws.face_curve_points(&face, &uv[..1]).expect("one point"),
+        [[0.0; 3]; 0]
+    );
+    let unknown = ws.face_curve_points("face:0a0b", &uv).expect_err("no face");
+    let cause = unknown.to_string();
+    assert!(cause.contains("expected a face"), "{cause}");
+    let wrong = ws.face_curve_points("face:xyz", &uv).expect_err("no key");
+    assert!(wrong.to_string().contains("\"xyz\""), "{wrong}");
+}

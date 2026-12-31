@@ -9,8 +9,8 @@ use super::{
 use crate::{
     steps::{
         camera_view::Space,
-        drawing::frame_probe::{RgbaImage, capture_framebuffer, rgb_at},
-        sketch::pick::ink::selection_color,
+        drawing::frame_probe::{RgbaImage, capture_framebuffer, colors_at, rgb_at},
+        sketch::pick::ink::{is_near, selection_color},
     },
     wait::wait_for,
     world::BddWorld,
@@ -97,6 +97,23 @@ pub(super) fn point_has(world: &mut BddWorld, color: Color) {
         seen.iter().any(|it| is_same(*it, color)).then_some(())
     });
     assert!(settled.is_some(), "point: expected {color:?}, got {seen:?}");
+}
+
+/// The square with its middle at `at` and with half the size `reach`, in pixels, has `color`.
+///
+/// # Example
+/// `curve_look::area_has(world, [640, 400], 3, curve_look::CYAN)`
+pub(super) fn area_has(world: &mut BddWorld, [x, y]: [i16; 2], reach: i16, color: Color) {
+    let area = [x - reach, y - reach, 2 * reach + 1, 2 * reach + 1];
+    let mut seen = Vec::new();
+    let settled = wait_for(LOOK_TIME, || {
+        seen = colors_at(world, area);
+        seen.iter().any(|it| is_near(*it, color)).then_some(())
+    });
+    assert!(
+        settled.is_some(),
+        "area {area:?}: expected the color {color:?}, got {seen:?}"
+    );
 }
 
 fn is_same(seen: [i32; 3], color: Color) -> bool {

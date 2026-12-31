@@ -310,6 +310,17 @@ impl GuiFrameEngine {
     pub fn dismiss_application_options(&mut self) -> bool {
         self.panels.preferences.dismiss()
     }
+    /// Press Apply of the Application Options from the keyboard; false when they are not open.
+    ///
+    /// # Example
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(!engine.press_apply_of_options());
+    /// ```
+    pub fn press_apply_of_options(&mut self) -> bool {
+        self.panels.preferences.press_apply()
+    }
     /// Attach owner-thread clipboard I/O; example: `GuiFrameEngine::with_clipboard(clipboard)?`.
     pub fn with_clipboard(clipboard: crate::GuiClipboard) -> Result<Self, String> {
         let mut owner = Self::new()?;

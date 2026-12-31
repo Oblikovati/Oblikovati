@@ -334,6 +334,24 @@ fn a_typed_position_moves_the_preview() {
     assert_eq!(first, show(Some(typed(5.0))));
 }
 
+/// Stretch-53: a triad at a different place ends the base point, and the triad stays there.
+#[test]
+fn a_moved_triad_makes_stretch_ask_for_its_base_point_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = at_corner(STRETCH);
+    rt.answer_transform_page(false);
+    assert!(rt.transform_has_base());
+    let step = GuiShellAction::PreciseTriad(oblikovati_gui::GuiTriadStep::Reposition);
+    rt.handle_shell_action(&step);
+    click(&mut rt, [1.0, 1.0]);
+    click(&mut rt, [3.0, 1.0]);
+    assert_eq!(rt.status_message(), "Specify the base point");
+    assert!(!rt.transform_has_base() && is_near(rt.triad_place(), [3.0, 1.0]));
+    assert!(is_near(ends(&mut rt, 0)[0], [1.0, 1.0]), "nothing moved");
+    click(&mut rt, [1.0, 1.0]);
+    assert!(rt.transform_has_base());
+}
+
 /// Stretch-44: the origin has a sketch point, and the view shows the line there too.
 #[test]
 fn a_typed_position_at_the_origin_has_a_preview() {
