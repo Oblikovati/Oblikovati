@@ -29,6 +29,8 @@ pub(crate) mod freeform_mirror;
 mod freeform_panels;
 pub(crate) mod freeform_round;
 pub(crate) mod freeform_thicken;
+#[cfg(test)]
+mod in_place_edits_tests;
 mod keep_source;
 pub(crate) mod keypoint_curve;
 mod modify;

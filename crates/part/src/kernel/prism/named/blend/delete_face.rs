@@ -3,9 +3,7 @@
 use super::*;
 use martensite_tkbo::brep_algo_api::BRepAlgoAPIDefeaturing;
 use martensite_tkbrep::{
-    brep::BRepBuilder,
-    topexp,
-    topods::{self, Shell},
+    topexp, topods,
     toptools::{IndexedMapOfShape, MapOfShape},
 };
 use martensite_tkg3d::top_abs::ShapeEnum;
@@ -97,21 +95,10 @@ fn delete_faces_to_open_shell(
     if kept.is_empty() {
         return Err("Create DelFace feature failed: cannot delete every face of the body".into());
     }
-    let shape = build_shell_from_faces(&kept)?;
+    let shape = super::face_shells::shells_of_faces(&kept)
+        .map_err(|cause| format!("Create DelFace feature failed: {cause}"))?;
     let records = deletion_history_records(sources, &collect_entity_map(&shape)?);
     Ok((shape, records))
-}
-
-fn build_shell_from_faces(faces: &[Shape]) -> Result<Shape, String> {
-    let builder = BRepBuilder::default();
-    let mut shell = Shell::default();
-    builder.make_shell(&mut shell);
-    for face in faces {
-        builder
-            .add(&mut shell, face)
-            .map_err(|c| format!("Create DelFace feature failed: shell build ({c})"))?;
-    }
-    Ok(shell.into_shape())
 }
 
 pub(super) fn deletion_history_records(

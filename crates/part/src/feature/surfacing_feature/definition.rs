@@ -59,6 +59,8 @@ pub struct ResolvedSurfacingFeature {
     pub sides: Vec<SideOutput>,
     /// What this body is, when it is an additional body of its feature.
     pub role: Option<OutputRole>,
+    /// The parts of the trimmed surface that the operation changes in place.
+    pub trims: Option<crate::feature::non_parametric_base::BrepBodyModel>,
 }
 
 impl ResolvedSurfacingFeature {
@@ -71,6 +73,7 @@ impl ResolvedSurfacingFeature {
                 boundary_options: None,
                 sides: Vec::new(),
                 role: Some(side.role),
+                trims: None,
             };
             (side.role, alone)
         };
@@ -382,6 +385,7 @@ impl SurfacingFeatureDefinition {
             boundary_options: self.recipe.boundary_options.clone(),
             sides: Vec::new(),
             role: None,
+            trims: None,
         }
     }
 }

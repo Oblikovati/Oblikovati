@@ -113,3 +113,45 @@ fn an_input_without_a_correct_offset_is_refused() {
     source.faces[0].surface.bspline = None;
     assert!(refusal(&source, 0).contains("expected \"bspline\""));
 }
+
+/// A body with a divided surface between two other surfaces.
+#[test]
+fn the_parts_of_one_surface_leave_the_other_surfaces_out() {
+    let mut body = trimmed(&LEFT_HALF, TrimKeepRegion::Divide);
+    let other = trimmed(&MIDDLE, TrimKeepRegion::KeepInside).faces.remove(0);
+    let moved = |z: f64| {
+        let mut face = other.clone();
+        let poles = &mut face.surface.bspline.as_mut().unwrap().poles;
+        poles.iter_mut().for_each(|pole| pole.z += z);
+        face
+    };
+    body.faces.insert(0, moved(1.0));
+    body.faces.push(moved(2.0));
+    let (parts, place) = surface_parts(&body, 2).expect("parts");
+    assert_eq!((parts.faces.len(), place), (2, 1));
+    assert_eq!(parts.faces[0].loops, body.faces[1].loops);
+    assert_eq!(parts.faces[1].loops, body.faces[2].loops);
+    let (alone, place) = surface_parts(&body, 3).expect("parts");
+    assert_eq!((alone.faces.len(), place), (1, 0));
+    assert_eq!(alone.faces[0].surface, body.faces[3].surface);
+    assert!(surface_parts(&body, 4).unwrap_err().contains("0..4"));
+}
+
+#[test]
+fn a_changed_surface_takes_the_trims_only_with_the_same_ranges() {
+    let parts = trimmed(&LEFT_HALF, TrimKeepRegion::Divide);
+    let kept = with_trims_of(plane().to_brep_body_model(), &parts).expect("trims");
+    assert_eq!(kept.faces.len(), 2);
+    assert_eq!(kept.faces[1].loops, parts.faces[1].loops);
+    let mut longer = plane();
+    longer.u_knots.iter_mut().for_each(|knot| *knot *= 2.0);
+    let longer = longer.to_brep_body_model();
+    let cause = with_trims_of(longer.clone(), &parts).unwrap_err();
+    assert!(
+        cause.contains("Untrim or use a natural boundary"),
+        "{cause}"
+    );
+    let full = trimmed(&AROUND, TrimKeepRegion::KeepInside);
+    assert!(is_trimmed(&parts.faces[0]).unwrap() && !is_trimmed(&full.faces[0]).unwrap());
+    assert_eq!(with_trims_of(longer.clone(), &full), Ok(longer));
+}
