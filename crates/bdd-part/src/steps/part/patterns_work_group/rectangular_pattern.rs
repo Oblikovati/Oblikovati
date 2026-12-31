@@ -60,7 +60,12 @@ fn input_selector_shows_one_feature(world: &mut BddWorld) {
 
 #[when("the user selects an origin axis for Direction A")]
 fn select_origin_axis_direction_a(world: &mut BddWorld) {
-    panel::pick_row(world, DIRECTION_A, "Y Axis");
+    // Chamfer1 goes along the full edge parallel to Y, thus a copy along Y cuts nothing (#4405).
+    set_direction_a(world, "X Axis");
+}
+
+fn set_direction_a(world: &mut BddWorld, axis: &str) {
+    panel::pick_row(world, DIRECTION_A, axis);
     panel::field_holds(world, DIRECTION_A, "1/1");
     // The default of 10 mm is outside the small block of this part.
     panel::enter(world, "Direction 1 Spacing", "5 mm");
@@ -83,7 +88,7 @@ fn ok_becomes_available(world: &mut BddWorld) {
 #[given("Rectangular Pattern is open with Emboss1 selected and two occurrences along the Y axis")]
 fn pattern_open_emboss_two_along_y(world: &mut BddWorld) {
     PANEL.open_on(world, "Emboss1");
-    select_origin_axis_direction_a(world);
+    set_direction_a(world, "Y Axis");
     panel::field_holds(world, "Direction 1 Count", "2");
 }
 

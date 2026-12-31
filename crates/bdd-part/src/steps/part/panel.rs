@@ -26,6 +26,9 @@ use std::time::Duration;
 /// The time for a slow feature, on a computer that has other work.
 const FEATURE_TIME: Duration = Duration::from_secs(15);
 
+/// The time for the panel after a double-click. A slow feature can need some seconds.
+const OPEN_TIME: Duration = Duration::from_secs(8);
+
 /// The cosine of the angle between two directions that agree.
 const PARALLEL: f64 = 1.0 - 1.0e-9; // tol:unit_normal
 /// The share of a volume that a calculated value can differ.
@@ -47,6 +50,12 @@ pub(super) fn open(world: &mut BddWorld, command: &str, title: &str) {
 pub(super) fn reopen(world: &mut BddWorld, feature: &str, title: &str) {
     let row = feature_row(world, feature);
     world.double_click_at(row).expect("double-click the row");
+    if wait_for(OPEN_TIME, || panel_bounds(world, title)).is_none() {
+        // The clicks of a busy computer can come more than 0.3 s one after the other, and then they
+        // are two single clicks. The user makes the double-click again (#4405).
+        eprintln!("{feature:?}: no panel {title:?} after a double-click, thus one more");
+        world.double_click_at(row).expect("double-click the row");
+    }
     move_aside(world, title);
 }
 
