@@ -2,7 +2,7 @@
 //! Black-box 2D Sketch `line` (line_h) Cucumber steps (#4306).
 
 use super::super::pick::{self, Target};
-use super::{common, line_arc_history, line_draw, line_fixture, rect_tool};
+use super::{common, line_arc_history, line_draw, line_fixture, line_status, rect_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::trace;
@@ -90,19 +90,18 @@ fn hud_enabled(world: &mut BddWorld) {
 
 #[when("HUD is temporarily disabled and Line acquires the original source endpoint")]
 fn hud_off(world: &mut BddWorld) {
-    line_arc_history::set_hud(world, false);
-    line_draw::start_at_line(world, 0);
+    line_status::start_without_display(world);
 }
 
 #[when("a drag from 1232,355 to 1400,500 is released")]
 fn drag_released(world: &mut BddWorld) {
-    line_draw::drag(world, [0, 0], [168, 145]);
+    line_status::drag(world);
 }
 
 #[then("a straight pending preview remains with length 10.271 mm and angle 229.88 degrees")]
 fn preview_values(world: &mut BddWorld) {
-    line_draw::pending(world);
-    expect::status(world, &["10.271", "229.88"]);
+    line_status::is_pending(world);
+    line_status::has_recorded_sizes(world);
 }
 
 #[when("Escape cancels the preview")]

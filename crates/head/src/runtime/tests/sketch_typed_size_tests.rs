@@ -88,6 +88,22 @@ fn a_size_needs_a_click_into_its_field_when_dimension_input_is_off() {
     assert!(panel(&rt).refused_fields.contains("primary"));
 }
 
+/// The display is the main switch of its parts: without it, Dimension Input has no effect.
+#[test]
+fn a_typed_size_has_no_effect_while_the_heads_up_display_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    for (is_on, is_typed) in [(false, false), (true, true)] {
+        let mut options = rt.workspace().sketch_options().clone();
+        options.heads_up_display = is_on;
+        let action = GuiShellAction::SetSketchOptions(options);
+        rt.shell_mut().request_action(action);
+        frame(&mut rt);
+        press(&mut rt, &[Key::Alpha0]);
+        assert_eq!(panel(&rt).refused_fields.contains("primary"), is_typed);
+    }
+}
+
 #[test]
 fn the_first_escape_clears_the_typed_size_and_the_second_ends_the_tool() {
     let _lease = crate::test_context::acquire();

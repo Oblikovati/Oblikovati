@@ -258,10 +258,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok()
             .and_then(|(point, radius)| self.workspace.sketch_sizes_at(point, radius).ok())
             .unwrap_or_default();
-        self.shell
-            .property_panel_mut()
-            .show_live_values(sizes.clone());
         self.frame.sketch_preview.sizes = sizes;
+        let shown = self.sizes_for_fields();
+        self.shell.property_panel_mut().show_live_values(shown);
+    }
+
+    /// The sizes at the pointer for the fields of the tool. Without size input only the
+    /// status line has them (#4430).
+    pub(super) fn sizes_for_fields(&self) -> BTreeMap<String, String> {
+        if !self.takes_size_input() {
+            return BTreeMap::new();
+        }
+        self.frame.sketch_preview.sizes.clone()
     }
 
     /// Take the strokes at the cursor that the window does not show yet.

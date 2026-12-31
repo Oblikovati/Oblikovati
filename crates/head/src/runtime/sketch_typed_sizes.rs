@@ -117,12 +117,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_typed_size();
     }
 
+    /// Dimension Input is a part of the heads-up display, thus it is off when the display is off.
+    pub(super) fn takes_size_input(&self) -> bool {
+        let options = self.workspace.sketch_options();
+        options.heads_up_display && options.dimension_input
+    }
+
     /// Without Dimension Input in the HUD Settings, a size goes only into a field that the user
     /// clicked. A text is not a size.
     fn ignores_typed_sizes(&self) -> bool {
         let is_text = |field: &SizeField| field.id == TEXT_FIELD;
-        !self.workspace.sketch_options().dimension_input
-            && !self.typed_field().is_some_and(|field| is_text(&field))
+        !self.takes_size_input() && !self.typed_field().is_some_and(|field| is_text(&field))
     }
 
     /// The zero of Rotate is selected before the user types. A minus in place of the zero has no
@@ -304,7 +309,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let refused = self.frame.sketch_input.typing.refused;
         spec.refused_fields.extend(refused.map(str::to_owned));
         spec.locked_fields = self.locked_sizes();
-        spec.live_values = self.frame.sketch_preview.sizes().clone();
+        spec.live_values = self.sizes_for_fields();
     }
 }
 

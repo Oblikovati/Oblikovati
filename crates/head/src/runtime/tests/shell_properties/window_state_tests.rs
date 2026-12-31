@@ -51,6 +51,24 @@ fn a_circle_takes_a_typed_diameter_and_the_status_line_shows_the_radius() {
     assert_eq!(rt.build_frame_commands().sketch_sizes, None);
 }
 
+/// Scenario line-30: the sizes at the pointer stay in the status line without the display.
+#[test]
+fn without_the_heads_up_display_only_the_status_line_has_the_sizes() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Line").expect("line tool");
+    click(&mut rt, [0.0, 0.0]);
+    hover(&mut rt, [1.0, 0.0]);
+    assert!(rt.sizes_for_fields().contains_key("primary"));
+    let mut options = rt.workspace.sketch_options().clone();
+    options.heads_up_display = false;
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options));
+    hover(&mut rt, [2.0, 0.0]);
+    assert!(rt.sizes_for_fields().is_empty());
+    let shown = rt.build_frame_commands().sketch_sizes.expect("the sizes");
+    assert!(shown.starts_with("Length 20."), "{shown}");
+}
+
 #[test]
 fn the_zoom_follows_the_camera() {
     let _lease = crate::test_context::acquire();
