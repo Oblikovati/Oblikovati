@@ -7,10 +7,12 @@ mod contact_line;
 pub mod edge_eval;
 mod fillet_ball;
 mod fillet_contact;
+mod fillet_crown;
 mod fillet_size;
 #[cfg(test)]
 mod fillet_size_tests;
 mod fillet_solver;
+mod fillet_spans;
 mod fillet_spine;
 pub mod fillet_trim;
 pub mod flange;
@@ -25,6 +27,8 @@ mod surface_fillet_tests;
 
 pub use contact_build::{ContactResult, contact_result};
 pub use edge_eval::{SurfaceEdgeSide, extract_edge_curve};
+pub use fillet_crown::{CrownMode, FilletCrown};
+pub use fillet_spans::FilletSpans;
 pub use flange::{FlangeDirection, FlangeSpec, build_flange};
 pub use freeform_blend::{FreeformBlendSpec, build_freeform_blend};
 pub use measured_radius::measured_radius_stations;

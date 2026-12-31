@@ -10,6 +10,7 @@ use crate::{
         advanced_surfacing::{
             domain_checks::save_close_and_reopen_active_part,
             edit_panel::set_open_choice,
+            eval::align::PICKS,
             geometry_probe::Point3,
             label_drag::{assert_label_dragged, assert_leader, drag_label},
             locator_text::{
@@ -146,8 +147,8 @@ fn assert_angles(world: &BddWorld, correct: impl Fn(f64) -> bool) {
 fn when_align_second_side(world: &mut BddWorld) {
     begin(world, "Surface.Align");
     set_open_choice(world, "Continuity", "G2");
-    for side in SIDES {
-        pick_at(world, "Fixed and Moved Surface", side);
+    for side in SIDES.into_iter().rev() {
+        pick_at(world, PICKS, side);
     }
     accept(world);
 }

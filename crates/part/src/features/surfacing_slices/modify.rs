@@ -4,6 +4,7 @@
 
 use super::{
     SurfacingSliceConfig,
+    align_panel::{self, ALIGN_SECTIONS, hydrate_align},
     cut_panels::{
         EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, STITCH_SECTIONS, TRIM_SECTIONS,
         hydrate_extend, hydrate_stitch, hydrate_trim,
@@ -14,10 +15,7 @@ use super::{
         trim_edit, trim_scalars,
     },
     fillet_panel::{FILLET_SECTIONS, SECTION_MODE_OPTS, hydrate_fillet},
-    refine_panels::{
-        ALIGN_SECTIONS, FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_align, hydrate_fair,
-        hydrate_rebuild,
-    },
+    refine_panels::{FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_fair, hydrate_rebuild},
     surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
@@ -89,7 +87,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
 });
 
 pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Align",
+    command_id: align_panel::COMMAND,
     label: "Align Surface",
     tab: "Surface",
     category: "Sculpt & Refine",
@@ -97,7 +95,7 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     primary_word: "ALIGNSURF",
     aliases: &["ALIGN"],
     syntax: "ALIGNSURF (surfaces) [G0|G1|G2|G3]",
-    prompt: "Select master and slave surface edges",
+    prompt: "Select the surface to change, then the surface that it must fit",
     options: &["G0", "G1", "G2", "G3"],
     button_style: LARGE_ICON_BUTTON,
     min_picks: 2,
@@ -107,7 +105,7 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     hydrate_edit: hydrate_align,
     scalars: align_scalars,
     apply_edit: align_edit,
-    panel_request: super::refine_panels::align_request,
+    panel_request: align_panel::align_request,
 });
 
 pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

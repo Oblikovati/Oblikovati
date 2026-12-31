@@ -129,10 +129,20 @@ fn apply_flange_or_fillet_parameter(
             spec.draft_angle_deg = quantity_to_deg(qty);
         }
         (SurfacingOperation::SurfaceFillet { spec }, "formFactor") => spec.form_factor = qty.value,
-        (SurfacingOperation::SurfaceFillet { spec }, _) => return apply_fillet_size(spec, key, cm),
+        (SurfacingOperation::SurfaceFillet { spec }, _) => {
+            return apply_crown(spec, key, qty, cm) || apply_fillet_size(spec, key, cm);
+        }
         _ => return false,
     }
     true
+}
+
+fn apply_crown(spec: &mut SurfaceFilletSpec, key: &str, qty: Quantity, cm: f64) -> bool {
+    let is_crown = key == "crownValue";
+    if is_crown {
+        spec.crown.follow(qty.value, cm);
+    }
+    is_crown
 }
 
 /// Only the size that the fillet uses follows its parameter.
