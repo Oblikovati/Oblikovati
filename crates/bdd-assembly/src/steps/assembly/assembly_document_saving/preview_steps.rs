@@ -120,7 +120,7 @@ fn preview_and_choices_displayed_again(world: &mut BddWorld) {
 
 fn select_radio_live(world: &mut BddWorld, label: &str) {
     let _ = click_widget_live(world, label);
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    world.settle_input();
     if !world.find_widget(label).is_ok_and(|n| n.checked) {
         let _ = click_widget_live(world, label);
     }

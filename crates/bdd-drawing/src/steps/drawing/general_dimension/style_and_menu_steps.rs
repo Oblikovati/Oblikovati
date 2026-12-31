@@ -446,7 +446,7 @@ fn when_click_sheet_location_for_dim(world: &mut BddWorld) {
     world
         .click_at(loc)
         .expect("click sheet location for dimension");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     refresh_drawing_state(world);
 }
 

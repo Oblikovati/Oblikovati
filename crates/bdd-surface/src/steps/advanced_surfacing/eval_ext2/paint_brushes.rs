@@ -16,7 +16,6 @@ use crate::steps::advanced_surfacing::{
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use std::time::Duration;
 
 const AIR_BRUSH: &str = "Sketch Air Brush";
 const BRUSH: &str = "Sketch Brush";
@@ -57,7 +56,7 @@ fn hold_at(world: &mut BddWorld, at: Point3, motions: usize) {
     let place = pixel_of(world, at);
     let held = world.drag_between(place, place, motions);
     held.unwrap_or_else(|e| panic!("hold the pointer at {at:?} cm: {e}"));
-    std::thread::sleep(Duration::from_millis(500));
+    world.settle_input();
 }
 
 #[given(

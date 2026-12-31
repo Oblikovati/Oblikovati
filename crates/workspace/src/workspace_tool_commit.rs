@@ -55,12 +55,33 @@ impl<F: DocumentFiles> Workspace<F> {
         field_id: &str,
         value: PanelValue,
     ) -> CommandLineResult {
+        if let Some(error) = self.trim_tool_refusal(field_id, &value) {
+            return CommandLineResult {
+                error,
+                awaiting: true,
+                ..Default::default()
+            };
+        }
         let reply = self.state.repl.apply_panel_edit(field_id, value);
         self.follow_chamfer_edge(field_id);
         self.follow_extrude_side(field_id);
         self.follow_body_name(field_id);
         self.follow_pattern_member(field_id);
         self.follow_parent_view(reply)
+    }
+
+    /// Only the document knows that a curve is visual, thus the panel of the trim cannot refuse it.
+    fn trim_tool_refusal(&mut self, field_id: &str, value: &PanelValue) -> Option<String> {
+        let command = self.state.repl.active_tool()?.command_id();
+        let PanelValue::Selection(items) = value else {
+            return None;
+        };
+        if command != "Surface.Trim" || field_id != "tool" {
+            return None;
+        }
+        let id = self.picked_part().ok()?;
+        let (evaluated, part) = self.part_with_result(id).ok()?;
+        part.trim_tool_refusal(&evaluated, items)
     }
 
     /// Submit a command line to `CommandRepl` and transactionally commit any completed tool.

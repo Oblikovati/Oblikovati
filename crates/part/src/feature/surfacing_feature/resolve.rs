@@ -6,6 +6,7 @@
 pub use super::resolve_params::apply_parameter_expressions;
 
 use super::cage_revolve::refresh_cage;
+use super::contour_sections::refresh_sections;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
 };
@@ -19,6 +20,7 @@ use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
     EditedSurface, refresh_symmetry, refresh_trim_surface, refresh_untrimmed,
 };
+use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{
@@ -190,10 +192,30 @@ impl SurfacingFeatureDefinition {
             refresh_symmetry(&mut op, &ctx)?;
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
-        apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
-        apply_parameter_links(&mut op, &refs.parameter_links, &part.parameters)?;
+        refresh_sizes(&mut op, refs, part)?;
+        refresh_curves_on_surfaces(&mut op, refs, part, self_id)?;
         Ok((op, trims))
     }
+}
+
+/// The sizes give the places of the section planes, thus this comes after `refresh_sizes`.
+fn refresh_curves_on_surfaces(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+    self_id: Option<FeatureId>,
+) -> Result<(), String> {
+    refresh_sections(op, refs, part, self_id)?;
+    refresh_surface_curve(op, refs, part, self_id)
+}
+
+fn refresh_sizes(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+) -> Result<(), String> {
+    apply_parameter_expressions(op, &refs.parameter_expressions, &part.parameters)?;
+    apply_parameter_links(op, &refs.parameter_links, &part.parameters)
 }
 
 pub(super) struct ResolveCtx<'a> {

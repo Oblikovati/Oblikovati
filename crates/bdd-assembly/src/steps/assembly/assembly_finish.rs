@@ -92,7 +92,7 @@ fn user_chooses_finish(world: &mut BddWorld) {
     let _ = open_ribbon_group_if_collapsed(world, "Finish", "Appearance");
     let btn = click_widget_live(world, "Finish");
     assert!(btn.enabled, "expected Finish ribbon command enabled");
-    std::thread::sleep(std::time::Duration::from_millis(200));
+    world.settle_input();
     if world.find_widget("OK").is_err() {
         let _ = open_ribbon_group_if_collapsed(world, "Finish", "Appearance");
         click_widget_live(world, "Finish");

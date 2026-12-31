@@ -140,7 +140,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the curve is reported as part of the trim boundary of the patch|\
     the curve is still a keypoint line with the same start, end and middle keypoints|\
     the curve is still closed with the same continuity at its seam|\
     the curve reports the scale 2 1 1 along the axes of the construction plane|\
@@ -184,7 +183,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the fillet is still in the quadrant that was picked|\
     the first curve is open and the second is periodic|\
     the first curve is reshaped so that its end lies on the second curve|\
-    the first curve is still hidden and the second is still part of the trim boundary|\
     the first curve reports Chord and the second reports Uniform knot spacing|\
     the first curve reports Relaxed and the second reports Tight|\
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\

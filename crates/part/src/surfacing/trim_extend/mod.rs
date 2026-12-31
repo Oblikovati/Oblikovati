@@ -3,6 +3,7 @@
 //! extension (Milestone M49 P2, #4253).
 
 pub mod cos;
+mod cos_compose;
 mod cos_fit;
 mod cos_intersect;
 mod cos_offset;
@@ -35,6 +36,7 @@ mod tests_uv_notch;
 mod trim_stage_tests;
 
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface};
+pub(crate) use cos_compose::{foot_on_patch, space_curve};
 pub use cos_intersect::surface_plane_section_curve;
 pub use cos_offset::offset_curve_on_surface;
 pub use extend::{ExtendMode, extend_surface_edge, extension_of_edge};

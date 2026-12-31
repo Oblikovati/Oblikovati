@@ -2,11 +2,10 @@
 //! The surface of a fillet that starts at a contact line, and what the user must know of it (#4405).
 
 use super::super::primary_surfaces::{NurbsSurfacePatch, skin_surface, skin_surface_at};
+use super::super::trim_extend::transpose_patch;
 use super::fillet_contact::{ContactTrace, FilletContact};
 use super::fillet_solver::FilletStation;
-use super::surface_fillet::{
-    FilletTrimType, SurfaceFilletSpec, build_fillet_section, transpose_patch,
-};
+use super::surface_fillet::{FilletTrimType, SurfaceFilletSpec, build_fillet_section};
 use crate::tolerances;
 
 /// The number of sections doubles until the edges are near enough to their surfaces.
@@ -101,7 +100,8 @@ fn skin_stations(
         Some(steps) => skin_surface_at(&sections, steps),
         None => skin_surface(&sections),
     };
-    transpose_patch(&skin.map_err(|cause| cause.to_string())?)
+    let skin = skin.map_err(|cause| cause.to_string())?;
+    transpose_patch(&skin).map_err(|cause| cause.to_string())
 }
 
 /// The places as parts of the distance from the first one to the last one.
