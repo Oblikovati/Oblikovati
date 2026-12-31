@@ -188,21 +188,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(tight) = self.tension_strokes(plane) {
             return Some(tight);
         }
-        let cursor = self.previewed_place(key);
+        let place = self.previewed_place(key);
         if key.places_image {
-            return self.image_outline(cursor.map(|(place, _)| place), plane);
+            return self.image_outline(place.map(|(at, _)| at), plane);
         }
-        let strokes = self
-            .workspace
-            .preview_sketch_click(cursor, plane, &key.marked)?;
-        let strokes = self
-            .workspace
-            .point_out_sketch_entities(strokes, plane, &key.pointed);
+        let workspace = &self.workspace;
+        let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
         Some(self.shade_region_loops(strokes, plane))
     }
 
-    /// The typed place or the place at the pointer, with the reach of a click. A view that cannot
-    /// take a click has no preview; the click tells the reason.
+    /// The typed place, else the one below the pointer. A view that cannot take a click has no
+    /// preview; the click tells the reason.
     fn previewed_place(&mut self, key: &PreviewKey) -> Option<([f64; 2], f64)> {
         match key.typed {
             Some(place) => Some((place, 0.0)),

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The two layers of a thick cage and its border (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 use ThickenBorder::{NoEdge, Sharp, Soft};
 
 fn sheet() -> SubdCage {

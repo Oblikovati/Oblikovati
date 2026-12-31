@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Equal intervals between the lines of a cage (#4405).
-use super::{super::EdgeInsertion, super::cage_checks::*, *};
+use super::{super::EdgeInsertion, super::cage_checks_tests::*, *};
 
 fn near(location: f64) -> EdgeInsertion {
     EdgeInsertion {

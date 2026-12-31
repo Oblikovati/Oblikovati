@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertices of a cage that become one vertex (#4405).
-use super::{super::cage_checks::*, *};
+use super::{super::cage_checks_tests::*, *};
 
 fn solid() -> SubdCage {
     SubdCage::box_cage(2.0, 2.0, 2.0).unwrap()
