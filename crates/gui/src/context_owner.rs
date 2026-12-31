@@ -45,6 +45,13 @@ pub(crate) fn frame_activity() -> Result<crate::GuiFrameActivity, String> {
         interaction: interactive_context(context),
     })
 }
+/// Whether a held pointer carries a window or a tab, or a tab leaves its dock after this frame.
+/// Example: `library_moves_panel(&self.context)` before the engine adds a release.
+pub(crate) fn library_moves_panel(_: &imgui::Context) -> bool {
+    // SAFETY: the caller has the context of this thread, and this reads two fields of it.
+    let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
+    context.is_some_and(|context| pending_docking(context) || !context.MovingWindow.is_null())
+}
 fn pending_docking(context: &imgui::sys::ImGuiContext) -> bool {
     context.DockContext.Requests.Size > 0 || context.DockContext.WantFullRebuild
 }

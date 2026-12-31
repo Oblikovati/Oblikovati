@@ -7,10 +7,23 @@
 //! moved pointer with the button down, and the drag has no effect. In the same way, a second click
 //! got its move and its press in one frame. Thus new input waits until the library has no old input,
 //! when one of them moves or presses the pointer.
+//!
+//! A panel needs more frames: it leaves its dock, it goes below the pointer, and it finds the place
+//! where it can dock. A release before that left the panel floating (#4405).
 
 use super::{GuiFrameEngine, GuiFrameRequest};
 use crate::GuiInputEvent;
 use std::collections::VecDeque;
+
+/// The frames that a moved panel needs to find its dock.
+const DOCK_FRAMES: u8 = 3;
+
+/// What the library still does with the input of the earlier frames.
+#[derive(Clone, Copy, Debug, Default)]
+struct LibraryWork {
+    has_input: bool,
+    moves_panel: bool,
+}
 
 /// The input of earlier frames, one entry for each frame.
 #[derive(Debug, Default)]
@@ -18,29 +31,47 @@ pub(crate) struct InputPace {
     waiting: VecDeque<Vec<GuiInputEvent>>,
     /// The input that the library still has can include the pointer.
     has_pointer: bool,
+    /// The frames without new input after the last input that the library received.
+    quiet_frames: u8,
 }
 
 impl InputPace {
     /// The input for this frame, or `None` when the frame can use its own `events`.
     ///
-    /// Example: `pace.next(&[release], true)` gives no event while the library holds a move.
-    fn next(
-        &mut self,
-        events: &[GuiInputEvent],
-        library_is_busy: bool,
-    ) -> Option<Vec<GuiInputEvent>> {
-        self.has_pointer &= library_is_busy;
-        // The library keeps typed keys in order without help, and a wait would only add frames.
-        let can_join = !library_is_busy || (!self.has_pointer && only_keys(events));
-        if can_join && self.waiting.is_empty() {
+    /// Example: `pace.next(&[release], work)` gives no event while the library holds a move.
+    fn next(&mut self, events: &[GuiInputEvent], work: LibraryWork) -> Option<Vec<GuiInputEvent>> {
+        self.has_pointer &= work.has_input;
+        self.count_quiet_frame(events, work.has_input);
+        if self.waiting.is_empty() && self.can_join(events, work) {
             self.has_pointer |= !only_keys(events);
             return None;
         }
-        if !events.is_empty() {
-            self.waiting.push_back(events.to_vec());
+        self.waiting.extend(split_before_release(events));
+        let first = self.waiting.front().map_or(&[][..], Vec::as_slice);
+        if work.has_input || self.must_hold(first, work) {
+            return Some(Vec::new());
         }
-        let next = (!library_is_busy).then(|| self.take_next());
-        Some(next.unwrap_or_default())
+        Some(self.take_next())
+    }
+
+    fn count_quiet_frame(&mut self, events: &[GuiInputEvent], library_is_busy: bool) {
+        let gives_none =
+            events.is_empty() || !self.waiting.is_empty() || starts_with_release(events);
+        self.quiet_frames = if gives_none && !library_is_busy {
+            self.quiet_frames.saturating_add(1)
+        } else {
+            0
+        };
+    }
+
+    fn can_join(&self, events: &[GuiInputEvent], work: LibraryWork) -> bool {
+        // The library keeps typed keys in order without help, and a wait would only add frames.
+        let in_order = !work.has_input || (!self.has_pointer && only_keys(events));
+        in_order && !self.must_hold(events, work) && split_before_release(events).len() < 2
+    }
+
+    fn must_hold(&self, events: &[GuiInputEvent], work: LibraryWork) -> bool {
+        work.moves_panel && self.quiet_frames <= DOCK_FRAMES && starts_with_release(events)
     }
 
     fn take_next(&mut self) -> Vec<GuiInputEvent> {
@@ -54,12 +85,35 @@ impl InputPace {
             next.extend(self.waiting.pop_front().unwrap_or_default());
         }
         self.has_pointer = !only_keys(&next);
+        self.quiet_frames = 0;
         next
     }
 
     pub(super) fn waits(&self) -> bool {
         !self.waiting.is_empty()
     }
+}
+
+fn is_release(event: &GuiInputEvent) -> bool {
+    matches!(event, GuiInputEvent::PointerButton { pressed: false, .. })
+}
+
+fn starts_with_release(events: &[GuiInputEvent]) -> bool {
+    events.first().is_some_and(is_release)
+}
+
+/// A release after a move gets its own frame, because it can need a wait of its own.
+fn split_before_release(events: &[GuiInputEvent]) -> Vec<Vec<GuiInputEvent>> {
+    let is_move = |event: &GuiInputEvent| matches!(event, GuiInputEvent::PointerMoved(_));
+    let mut parts: Vec<Vec<GuiInputEvent>> = Vec::new();
+    for event in events {
+        let starts_part = is_release(event) && parts.last().is_some_and(|p| p.iter().any(is_move));
+        match parts.last_mut() {
+            Some(part) if !starts_part => part.push(event.clone()),
+            _ => parts.push(vec![event.clone()]),
+        }
+    }
+    parts
 }
 
 fn can_share(first: &[GuiInputEvent], second: &[GuiInputEvent]) -> bool {
@@ -89,8 +143,11 @@ fn only_moves(events: &[GuiInputEvent]) -> bool {
 impl GuiFrameEngine {
     /// The request with the input that this frame can handle, when that is not its own input.
     pub(super) fn paced_request(&mut self, request: &GuiFrameRequest) -> Option<GuiFrameRequest> {
-        let is_busy = crate::widget_abi::library_has_input(&self.context);
-        let events = self.frame_state.input_pace.next(&request.events, is_busy)?;
+        let work = LibraryWork {
+            has_input: crate::widget_abi::library_has_input(&self.context),
+            moves_panel: crate::context_owner::library_moves_panel(&self.context),
+        };
+        let events = self.frame_state.input_pace.next(&request.events, work)?;
         Some(GuiFrameRequest {
             events,
             ..request.clone()
