@@ -196,7 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn badge_pixel(&self, at: [f64; 3]) -> Option<[i32; 2]> {
+    pub(super) fn badge_pixel(&self, at: [f64; 3]) -> Option<[i32; 2]> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let at = self.view_mirror().shown_point(at);
         self.current_camera.model_pixel(at, extent).ok().flatten()

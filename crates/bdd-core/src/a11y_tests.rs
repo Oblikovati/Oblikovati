@@ -192,6 +192,10 @@ fn macos_a11y_probes_report_checked_state_for_toggles() {
             && objc.contains("AXCheckBox")
             && objc.contains("AXRadioButton")
     );
+    let state = objc.split("static BOOL copy_ax_checked").nth(1).unwrap();
+    let state = state.split("kAXSelectedAttribute").next().unwrap();
+    assert!(state.contains("AXTabButton"), "state of a tab: {state}");
+    assert!(objc.contains("@\"focused\": @(copy_ax_focused(el))"));
     let jxa = crate::a11y::MACOS_A11Y_PROBE_SCRIPT;
     assert!(jxa.contains("checked: checked"));
 }

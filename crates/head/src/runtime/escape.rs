@@ -104,6 +104,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.close_select_other()
             || self.cancel_label_drag()
             || self.end_measure()
+            || self.end_locator_tool()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()
@@ -163,6 +164,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.cancel_mirror_panel();
         self.cancel_badge_panel();
+        self.cancel_locator_panel();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true
