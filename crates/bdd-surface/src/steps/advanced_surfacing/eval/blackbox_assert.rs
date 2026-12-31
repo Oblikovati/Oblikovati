@@ -3,7 +3,7 @@
 //! delegating shared assertions to `shared.rs`.
 
 use crate::{steps::advanced_surfacing::shared, world::BddWorld};
-use oblikovati_api::wire::{FeatureInfo, ListViewsArgs, SymmetryGetArgs};
+use oblikovati_api::wire::{FeatureInfo, ListViewsArgs};
 
 pub(crate) use crate::steps::live_checks::assert_camera_valid;
 

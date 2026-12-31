@@ -345,7 +345,7 @@ fn edited_values(
     merged.extend(values.iter().map(|(id, value)| (id.clone(), value.clone())));
     direction::store(kind, &mut merged);
     // A result is not an input: with it, a panel without a change would replace the feature.
-    merged.remove(achieved::FIELD);
+    achieved::forget(&mut merged);
     merged
 }
 

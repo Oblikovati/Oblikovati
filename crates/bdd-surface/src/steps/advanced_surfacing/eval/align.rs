@@ -6,7 +6,7 @@ use crate::{
         advanced_surfacing::{
             assertions::live_bodies,
             audit::notes::{recall, remember},
-            edit_panel::set_open_choice,
+            edit_panel::{self, set_open_choice},
             eval::blackbox::assert_accessible_text_contains,
             geometry_probe::{Point3, distance, edge_samples, minus, nearest_on_face},
             joints::assert_curvature_with_others,
@@ -206,12 +206,21 @@ fn when_set_continuity_g3(world: &mut BddWorld) {
     accept(world);
 }
 
-/// The geometry can show equal curvature. Its rate must come from the report of the application.
+/// The largest difference in percent of the curvature rates with G3.
+const SAME_RATE: f64 = 10.0;
+
+/// The geometry can show equal curvature. Its rate comes from the edit panel of the alignment.
 #[then("the continuity evaluation reports matching curvature rate across the edge")]
 fn then_continuity_reports_matching_g3(world: &mut BddWorld) {
     let aligned = made(world);
     assert_curvature_with_others(world, &aligned, 1);
-    assert_accessible_text_contains(world, "Curvature Rate");
+    edit_panel::open(world, &aligned);
+    reveal(world, "Reached Continuity");
+    expect::field_value(world, "Reached Continuity", "G3");
+    reveal(world, "Curvature Rate");
+    let rate = expect::number_in_field(world, "Curvature Rate");
+    assert!(rate <= SAME_RATE, "the curvature rates differ by {rate} %");
+    edit_panel::close_with(world, "Cancel");
 }
 
 #[given("a trimmed surface edge")]
