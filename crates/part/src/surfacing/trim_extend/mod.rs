@@ -5,6 +5,7 @@
 pub mod cos;
 mod cos_fit;
 mod cos_intersect;
+mod cos_offset;
 pub mod extend;
 mod extend_helpers;
 mod extend_merge;
@@ -18,6 +19,8 @@ mod uv_poly;
 #[cfg(test)]
 mod cos_fit_tests;
 #[cfg(test)]
+mod cos_offset_tests;
+#[cfg(test)]
 mod extension_tests;
 #[cfg(test)]
 mod open_cut_tests;
@@ -30,6 +33,7 @@ mod trim_stage_tests;
 
 pub use cos::{CurveOnSurface2D, project_curve_onto_surface};
 pub use cos_intersect::surface_plane_section_curve;
+pub use cos_offset::offset_curve_on_surface;
 pub use extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 pub(crate) use extend_helpers::{reverse_u_preserving_domain, transpose_patch};
 pub use trim::{TrimKeepRegion, UntrimStages, trim_surface_with_uv_loop, untrim_surface_stages};

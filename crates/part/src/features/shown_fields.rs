@@ -13,7 +13,7 @@ use super::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        attach, curve_fillet, detach, freeform_edits, freeform_face, freeform_mirror,
+        attach, curve_edit, curve_fillet, detach, freeform_edits, freeform_face, freeform_mirror,
         freeform_thicken, planarize, shape_panels,
     },
     sweep, thicken_offset, work_plane,
@@ -103,6 +103,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_edits::WELD_COMMAND => freeform_edits::weld_shows(field, shown.0),
         freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
+        curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
         _ => true,
     }
 }

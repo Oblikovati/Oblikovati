@@ -9,6 +9,7 @@ mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
 mod cage_thicken;
+mod curve_kind;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
@@ -57,6 +58,7 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
+pub use curve_kind::SurfacingCurveKind;
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
@@ -75,8 +77,8 @@ pub use inputs::{
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
     CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
-    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
-    SurfacingEvalOptions, SurfacingMeshKind,
+    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
+    SurfacingMeshKind,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs};
 pub(crate) use network::join_profile;

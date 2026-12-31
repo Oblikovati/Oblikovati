@@ -2,14 +2,27 @@
 //! Missing P2/P3 curve editing and keypoint toolbox parity tools
 //! (Milestone M49 Step 6B-2, #4250, #4254, #4261).
 
+mod crossing;
+mod cut_loops;
 pub mod edit;
 pub mod fillet;
 pub mod keypoint_ext;
 mod math;
+mod sample_fit;
 
+#[cfg(test)]
+mod crossing_tests;
+#[cfg(test)]
+mod cut_loops_tests;
+#[cfg(test)]
+mod sample_fit_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use sample_fit::fit_through;
+
+pub use crossing::trim_curve_at_crossing;
+pub use cut_loops::offset_without_loops;
 pub(crate) use edit::plane_with_locked_ends;
 pub(crate) use math::{
     GEOM_EPS, best_fit_plane, build_rational_arc, orthonormal_basis, plane_through, validate_point,
