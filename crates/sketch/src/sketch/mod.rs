@@ -126,6 +126,7 @@ mod offset_corner;
 mod offset_dimension;
 mod offset_place;
 mod plane;
+pub(crate) use compile::nominal_size;
 pub use plane::{normalize_direction, point_difference};
 pub use recipe_compare::same_components;
 mod loose_corner;
