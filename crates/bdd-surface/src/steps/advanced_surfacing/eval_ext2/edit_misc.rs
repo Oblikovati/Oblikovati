@@ -3,12 +3,12 @@
 
 use crate::steps::advanced_surfacing::{
     audit::{
-        collections::{add_flat_patch, body_box},
+        collections::{add_centred_patch, add_flat_patch, body_box},
         drawn_panels::{click_panel, look_down_at, pixel_of},
         notes::{recall, remember},
     },
     edit_panel::set_open_choice,
-    eval::blackbox::{ensure_surface_patch, tap_named_key, type_ui_text},
+    eval::blackbox::{tap_named_key, type_ui_text},
     geometry_probe::{Point3, distance, feature_body, surface_at},
     nav_pick::view_pick::{assert_drawn_picked, drag_places},
     shared::{add_named_feature, click_ui_widget, start_named_tool},
@@ -70,7 +70,7 @@ fn enter_patch_precision(world: &mut BddWorld, entry: &str) {
 
 #[given("a surface showing one isoparm per span")]
 fn given_surface_one_isoparm(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
     enter_patch_precision(world, "1");
     let corners = body_box(world, "BasePatch").concat();
     remember(world, "patch-box", &corners);
@@ -78,7 +78,7 @@ fn given_surface_one_isoparm(world: &mut BddWorld) {
 
 #[given(regex = r#"^a surface with patch precision (\d+)$"#)]
 fn given_surface_patch_precision(world: &mut BddWorld, n: u8) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
     enter_patch_precision(world, &n.to_string());
 }
 
@@ -117,7 +117,7 @@ fn given_skin_with_history(world: &mut BddWorld) {
 
 #[given("a surface is present")]
 fn given_surface_present(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
 }
 
 #[given("a surface with no construction history")]

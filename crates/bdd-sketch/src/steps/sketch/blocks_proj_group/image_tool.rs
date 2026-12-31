@@ -256,7 +256,11 @@ fn hover(world: &mut BddWorld, part: [f64; 2]) {
     world.hover_at(at).expect("move the pointer over the view");
 }
 
-fn pixel_of(world: &BddWorld, part: [f64; 2]) -> [i16; 2] {
+/// The pixel at these parts of the width and the height of the view.
+///
+/// # Example
+/// `image_tool::pixel_of(world, image_tool::LOWER_RIGHT)`
+pub(super) fn pixel_of(world: &BddWorld, part: [f64; 2]) -> [i16; 2] {
     let [left, top, width, height] = view_colors::middle(world);
     let along = |start: i16, size: i16, part: f64| start + (f64::from(size) * part) as i16;
     [along(left, width, part[0]), along(top, height, part[1])]

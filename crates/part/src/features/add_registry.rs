@@ -8,6 +8,7 @@ use super::{
     extrude,
     linked_args::{SizeLinks, define_with_sizes},
     source_files,
+    surfacing_slices::linked_sizes,
     wire_helpers::wire_err,
 };
 use crate::{
@@ -89,7 +90,8 @@ pub(crate) fn add_feature_definition(
         extrude::default_tapers(doc, &mut args);
     }
     define_with_sizes(doc, &args, links, |part, args| {
-        (entry.add)(part, eval, args)
+        let (name, definition) = (entry.add)(part, eval, args)?;
+        Ok((name, linked_sizes::link(part, args, definition)))
     })
 }
 

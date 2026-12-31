@@ -90,7 +90,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Select an entity of the open sketch by its number. `extend` adds it to the selection or
+    /// Select an entity or an image of the open sketch by its number. `extend` adds it to the selection or
     /// takes it away. False when the open sketch does not have it.
     ///
     /// # Example
@@ -100,8 +100,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!ws.select_sketch_entity(4, false));
     /// ```
     pub fn select_sketch_entity(&mut self, entity: u64, extend: bool) -> bool {
-        let known = self.edited_geometry();
-        if !known.is_some_and(|sketch| sketch.entity_kind(SketchEntityId(entity)).is_ok()) {
+        if !self.open_sketch_has(entity) {
             return false;
         }
         let Some((document, sketch)) = self.open_sketch() else {
@@ -164,7 +163,7 @@ impl<F: DocumentFiles> Workspace<F> {
             .collect()
     }
 
-    /// Add a placed block of the open sketch to the selection; an entity test does not know it.
+    /// Add a placed block or an image of the open sketch to the selection; an entity test does not know it.
     pub(crate) fn select_placed_block(&mut self, instance: u64) {
         if let Some((document, sketch)) = self.open_sketch() {
             let key = format!("{}{instance}", entity_prefix(sketch));

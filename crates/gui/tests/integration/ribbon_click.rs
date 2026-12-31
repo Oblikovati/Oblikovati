@@ -348,6 +348,8 @@ mod sketch_formats;
 
 mod panel_overflow;
 
+mod spatial_work_features;
+
 mod area_and_face_menu;
 
 mod icon_commands;

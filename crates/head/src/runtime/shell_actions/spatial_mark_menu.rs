@@ -225,7 +225,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let props = GuiShellAction::Dimension(GuiDimensionAction::OpenProperties);
             return Some(vec![row("Dimension Properties", props), delete_row()]);
         }
-        if self.selected_spatial_id("occurrence:helix_axis:").is_some()
+        if self
+            .selected_spatial_id(crate::runtime::selected_strokes::HELIX_AXIS_KEY)
+            .is_some()
             || self
                 .selected_spatial_id("occurrence:spline_handle:")
                 .is_some()

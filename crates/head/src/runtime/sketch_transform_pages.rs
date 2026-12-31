@@ -38,6 +38,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             return;
         }
+        spec.actions.can_apply &= !self.workspace.scales_image_to_zero();
         if let Some(field) = self.workspace.refused_sketch_tool_field() {
             spec.refused_fields.insert(field.to_owned());
             spec.actions.can_apply = false;

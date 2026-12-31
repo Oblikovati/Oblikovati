@@ -4,13 +4,14 @@
 
 use crate::steps::advanced_surfacing::{
     audit::{
-        collections::{add_flat_patch, body_box, create_set_of_panels, find_collection},
+        collections::{
+            add_centred_patch, add_flat_patch, body_box, create_set_of_panels, find_collection,
+        },
         drawn_panels::{area_at, assert_drawn, click_panel, click_place, look_down_at},
         notes::{recall, remember},
     },
     domain_checks::create_keypoint_line,
     drawn_marks::{assert_marks, line_width, remember_places},
-    eval::blackbox::ensure_surface_patch,
     geometry_probe::{Point3, edge_samples, gaps, largest},
     nav_pick::view_pick::{assert_reported, pick_all},
     shared::{add_named_feature, click_ui_widget, start_named_tool},
@@ -40,12 +41,17 @@ const CURVED: &str = "CoarseCylinder";
 const STYLED: &str = "StyledLine";
 const DRIVEN: &str = "DrivenSrf";
 
-/// Add a flat square that stands on one corner, thus its bounding box has empty corners.
-#[given("a heavy picked surface")]
-fn given_heavy_picked_surface(world: &mut BddWorld) {
+/// Add a flat square that stands on one corner, thus its bounding box has empty corners, and its
+/// sides are not parallel to the rows of pixels.
+fn add_diamond(world: &mut BddWorld) {
     let row = |x: f64, y: f64| [0.0, 2.5, 5.0].map(|step| [x + step, y + step, 0.0]);
     let args = json!({ "uCurves": [row(5.0, 0.0), row(2.5, 2.5), row(0.0, 5.0)] });
     add_named_feature(world, "networkSurface", args, DIAMOND);
+}
+
+#[given("a heavy picked surface")]
+fn given_heavy_picked_surface(world: &mut BddWorld) {
+    add_diamond(world);
     remember_places(world, DIAMOND, &[IN_DIAMOND]);
     pick_all(world, &[DIAMOND]);
 }
@@ -174,7 +180,7 @@ fn then_smoother_geometry_unchanged(world: &mut BddWorld) {
 
 #[given(regex = r"^Wireframe Chord Tolerance ([0-9.]+)$")]
 fn given_wireframe_chord_tolerance(world: &mut BddWorld, tol: f64) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
     fill_tool(world, "Draw Precision", &[(TOLERANCE, &tol.to_string())]);
 }
 
@@ -304,7 +310,7 @@ fn then_surface_updates(world: &mut BddWorld) {
 
 #[given("a shaded model with jagged edges")]
 fn given_shaded_model_jagged(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_diamond(world);
 }
 
 #[when("I toggle shaded anti-alias on")]

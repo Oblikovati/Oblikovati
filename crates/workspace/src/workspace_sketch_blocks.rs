@@ -87,8 +87,8 @@ impl<F: DocumentFiles> Workspace<F> {
         self.select_placed_block(instance);
     }
 
-    /// Select the placed block with a curve at `point`; false when no block is there. `extend`
-    /// adds it to the selection or takes it away.
+    /// Select the placed block with a curve, or the image with a side, at `point`; false when there
+    /// is none. `extend` adds it to the selection or takes it away.
     ///
     /// # Example
     /// ```
@@ -122,14 +122,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let part = self.state.require_part(document).ok();
         let placed = part.and_then(|part| part.document().sketches().get(sketch).ok());
         let blocks = placed.map_or(&[][..], |placed| placed.block_instances());
-        let prefix = entity_prefix(sketch);
-        let is_selected = |id: u64| {
-            let key = format!("{prefix}{id}");
-            let mut items = self.state.selection.items().iter();
-            items.any(|item| item.document == document && item.reference_key == key)
-        };
         let ids = blocks.iter().map(|block| block.id().0);
-        ids.filter(|id| is_selected(*id)).collect()
+        ids.filter(|id| self.is_selected_in_sketch(*id)).collect()
     }
 
     /// Give a block definition a color and line properties, as one step of Undo.

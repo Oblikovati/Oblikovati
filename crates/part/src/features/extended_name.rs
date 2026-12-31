@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the browser adds to the name of a feature while Show Extended Names is on.
-use super::{PartFeatureKind, PartFeatureSlice, extrude, spec_for};
+use super::{PartFeatureKind, PartFeatureSlice, extrude, spec_for, surfacing_slices::linked_sizes};
 use crate::{
     document::PartDocument,
     feature::{FeatureId, part::PartFeatureDefinition, sketch_prism::PrismBoolean},
@@ -51,7 +51,8 @@ fn size(doc: &PartDocument, definition: &PartFeatureDefinition) -> Option<String
         return Some(end.to_owned());
     }
     let kind = PartFeatureKind::from_definition(definition)?;
-    let sizes = (spec_for(kind).scalars)(definition, doc.parameters());
+    let current = linked_sizes::current(definition, doc.parameters());
+    let sizes = (spec_for(kind).scalars)(&current, doc.parameters());
     let units = doc.parameters().units();
     sizes.iter().find_map(|it| in_document_unit(it, units))
 }

@@ -56,19 +56,15 @@ pub(super) fn has_selection_color(world: &mut BddWorld, chosen: bool) {
 }
 
 fn colors_fit(world: &mut BddWorld, line: [Space; 2], parts: &[f64], chosen: bool) {
-    for at in free_places(world, line, parts) {
-        pixel_has_selection_color(world, at, chosen);
-    }
-}
-
-/// The places of the line that no menu and no cue covers.
-fn free_places(world: &BddWorld, line: [Space; 2], parts: &[f64]) -> Vec<[i16; 2]> {
     let places: Vec<Space> = parts.iter().map(|part| between(line, *part)).collect();
-    free_pixels(world, &places)
+    curve_has_selection_color(world, &places, chosen);
 }
 
 /// The pixels of the places that no menu, no cue, and no button of a small toolbar covers.
-fn free_pixels(world: &BddWorld, places: &[Space]) -> Vec<[i16; 2]> {
+///
+/// # Example
+/// `body::free_pixels(world, &[[1.0, 0.0, 0.0]])`
+pub(in crate::steps::sketch3d) fn free_pixels(world: &BddWorld, places: &[Space]) -> Vec<[i16; 2]> {
     let places = places.iter().map(|at| pixel_of(world, *at));
     let places: Vec<[i16; 2]> = places.collect();
     let nodes = world.query_widgets().expect("accessible widgets");
@@ -109,6 +105,21 @@ pub(in crate::steps::sketch3d) fn line_has_selection_color(
     chosen: bool,
 ) {
     colors_fit(world, line, &LINE_PARTS, chosen);
+}
+
+/// Each visible one of the `places` on a curve, in centimeters, has the color of the selection
+/// (`chosen` = true), or none has it.
+///
+/// # Example
+/// `body::curve_has_selection_color(world, &[[1.0, 0.0, 0.0]], true)`
+pub(in crate::steps::sketch3d) fn curve_has_selection_color(
+    world: &mut BddWorld,
+    places: &[Space],
+    chosen: bool,
+) {
+    for at in free_pixels(world, places) {
+        pixel_has_selection_color(world, at, chosen);
+    }
 }
 
 /// Each visible place of the line from `start` to `end`, in centimeters, is green.

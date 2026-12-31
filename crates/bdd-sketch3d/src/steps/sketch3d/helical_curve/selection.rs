@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Selection, context/marking menus, candidate disambiguation, and F8/F9 steps for Helical Curve (#4303).
 
+use super::look;
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
@@ -74,6 +75,7 @@ fn right_click_interior_helical_curve(world: &mut BddWorld) {
 #[then("the entire helical curve appears in the selection color")]
 fn entire_helical_curve_selected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::helix_has_selection_color(world, true);
 }
 
 #[then("its dotted axis remains visible in its unselected color")]
@@ -81,6 +83,7 @@ fn entire_helical_curve_selected(world: &mut BddWorld) {
 #[then("the dotted axis returns to its unselected color")]
 fn dotted_axis_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::axis_has_selection_color(world, false);
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
 }
 
@@ -104,7 +107,7 @@ fn context_menu_offers_copy_curvature_export(world: &mut BddWorld) {
     assert_a11y_contains(world, "Export Object");
 }
 
-fn helix_key_points(world: &BddWorld) -> ([f64; 3], [f64; 3], [f64; 3]) {
+pub(super) fn helix_key_points(world: &BddWorld) -> ([f64; 3], [f64; 3], [f64; 3]) {
     let sid = crate::steps::sketch3d::arc::live::sketch_index(world);
     let helix = crate::steps::sketch3d::constraint_ops::first_entity_of_kind(
         world,
@@ -154,7 +157,13 @@ fn helix_view_unit(a0: [f64; 3], a1: [f64; 3], s: [f64; 3], crossing: bool) -> [
     [dir[0] / len, dir[1] / len, dir[2] / len]
 }
 
-fn set_helix_camera(world: &mut BddWorld, eye: [f64; 3], mid: [f64; 3], up: [f64; 3], tag: &str) {
+pub(super) fn set_helix_camera(
+    world: &mut BddWorld,
+    eye: [f64; 3],
+    mid: [f64; 3],
+    up: [f64; 3],
+    tag: &str,
+) {
     let pt = |v: [f64; 3]| oblikovati_api::types::Point {
         x: v[0],
         y: v[1],
@@ -212,6 +221,8 @@ fn right_click_interior_dotted_axis(world: &mut BddWorld) {
 #[then("the dotted axis appears in the selection color and the helix remains unselected")]
 fn dotted_axis_selected_helix_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::axis_has_selection_color(world, true);
+    look::helix_has_selection_color(world, false);
 }
 
 #[then("the marking menu offers Delete and Finish 3D Sketch")]
@@ -245,6 +256,8 @@ fn context_menu_offers_dimension_properties(world: &mut BddWorld) {
 #[then("the helical curve and dotted axis remain in their unselected colors")]
 fn helix_and_axis_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::axis_has_selection_color(world, false);
+    look::helix_has_selection_color(world, false);
     assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
 }
 
@@ -275,6 +288,8 @@ fn click_endpoint_and_choose_point(world: &mut BddWorld) {
 )]
 fn endpoint_selected_helix_and_axis_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::axis_has_selection_color(world, false);
+    look::helix_has_selection_color(world, false);
 }
 
 #[given("the user creates and accepts a helical curve in the same sketch")]
@@ -339,14 +354,20 @@ fn choose_dotted_axis_candidate(world: &mut BddWorld) {
 #[then("the dotted axis remains in the selection color")]
 fn dotted_axis_in_selection_color(world: &mut BddWorld) {
     expect::selected(world, 1);
+    look::axis_has_selection_color(world, true);
 }
 
 #[then("the helical curve remains in its unselected color")]
 #[then("the helical curve returns to its unselected color")]
-#[then("the helix is highlighted in the preselection color under the pointer")]
 fn helical_curve_unselected(world: &mut BddWorld) {
     expect::selected(world, 1);
-    assert_eq!(count_kind(world, SKETCH3_D_ENTITY_HELICAL.0.as_ref()), 1);
+    look::helix_has_selection_color(world, false);
+}
+
+#[then("the helix is highlighted in the preselection color under the pointer")]
+fn helix_is_below_pointer(world: &mut BddWorld) {
+    expect::selected(world, 1);
+    look::helix_is_green(world);
 }
 
 #[given("the user selects the dotted axis using its Curve candidate at a screen-space crossing")]

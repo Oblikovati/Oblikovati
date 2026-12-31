@@ -125,6 +125,8 @@ mod workspace_sketch_dimension;
 mod workspace_sketch_drag;
 mod workspace_sketch_fillet;
 mod workspace_sketch_format;
+mod workspace_sketch_image_change;
+mod workspace_sketch_image_pick;
 mod workspace_sketch_images;
 mod workspace_sketch_import;
 mod workspace_sketch_items;

@@ -17,17 +17,6 @@ use serde_json::json;
 
 pub(crate) use crate::steps::advanced_surfacing::shared::ensure_part_doc;
 
-/// Ensure a live NURBS freeform plane surface patch named `name` exists (idempotent when `name`
-/// already exists in `model.tree`).
-pub(crate) fn ensure_surface_patch(world: &mut BddWorld, name: &str) {
-    ensure_named_feature(
-        world,
-        featureargs::KIND_FREEFORM_PLANE,
-        json!({ "sizeX": "12 cm", "sizeY": "12 cm" }),
-        name,
-    );
-}
-
 /// Ensure a live SubD/freeform box body named `name` exists (idempotent when `name` already exists
 /// in `model.tree`).
 pub(crate) fn ensure_subd_body(world: &mut BddWorld, name: &str) {
@@ -361,41 +350,6 @@ pub(crate) fn create_studio_appearance(world: &mut BddWorld, name: &str) {
         })
         .expect("appearances.create");
     assert_eq!(info.display_name, name);
-}
-
-/// Ensure the active Part document has at least one undoable transaction on its undo stack.
-pub(crate) fn ensure_undoable_surface_edit(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let state = world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .state()
-        .expect("transactions.state");
-    if state.can_undo {
-        return;
-    }
-    let _ = shared::add_feature(
-        world,
-        featureargs::KIND_FREEFORM_PLANE,
-        json!({ "sizeX": "12 cm", "sizeY": "12 cm" }),
-    );
-}
-
-/// Ensure the active Part document has at least one undone transaction on its redo stack.
-pub(crate) fn ensure_redoable_surface_edit(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let state = world
-        .client()
-        .expect("wire client")
-        .transactions()
-        .state()
-        .expect("transactions.state");
-    if state.can_redo {
-        return;
-    }
-    ensure_undoable_surface_edit(world);
-    undo_live_transaction(world);
 }
 
 /// Undo the last live transaction via `transactions.undo`.
