@@ -34,24 +34,6 @@ pub(super) fn dispatch(
     }
 }
 
-/// Allocate one point per `[x, y]` in `pts`, in order; shared by every handler that builds a
-/// curve from explicit points (lines, arcs, DXF import). The curve owns its points, thus the user
-/// sees no separate points and a deleted curve takes them with it.
-pub(super) fn add_curve_points(
-    ctx: &mut SketchWireContext<'_>,
-    geom: &mut Sketch2D,
-    pts: &[[f64; 2]],
-) -> Result<Vec<SketchEntityId>, Error> {
-    let mut ids = Vec::with_capacity(pts.len());
-    for &pos in pts {
-        let id = alloc_entity(ctx.allocator)?;
-        geom.add_defining_point(id, pos)
-            .map_err(|e| Error(format!("point {pos:?}: {e}")))?;
-        ids.push(id);
-    }
-    Ok(ids)
-}
-
 fn project_geometry(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ProjectGeometryArgs = decode_args(METHOD_SKETCH_PROJECT, request)?;
     let sk_id = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
