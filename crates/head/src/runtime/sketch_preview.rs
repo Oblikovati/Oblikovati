@@ -38,6 +38,8 @@ struct PreviewKey {
     marked: Vec<u64>,
     /// The entities of the mark below the pointer.
     pointed: Vec<u64>,
+    /// The entities of the problem that Sketch Doctor shows.
+    problem: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
     /// The tension in the open Spline Tension window.
@@ -131,6 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.end_region_selection_with_tool();
         self.end_tension_without_spline();
         self.end_notice_without_sketch();
+        self.end_doctor_without_sketch();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
@@ -152,6 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
+            problem: self.entities_of_problem(),
             regions: self.frame.sketch_input.regions.count(),
             tension: self.frame.spline_tension,
         })
@@ -188,7 +192,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let place = self.previewed_place(key);
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
-        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
+        let pointed = [key.pointed.as_slice(), &key.problem].concat();
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &pointed);
         Some(self.shade_region_loops(strokes, plane))
     }
 

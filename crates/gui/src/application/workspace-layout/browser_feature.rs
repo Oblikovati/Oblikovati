@@ -140,7 +140,8 @@ impl<'ui> FeatureCtx<'ui, '_> {
         view: &BrowserView,
     ) -> Option<imgui::TreeNodeToken<'ui>> {
         let sel = self.state.selected_body_keys.contains(&body.key);
-        let muted = (!body.visible).then(|| push_disabled_text(self.ui));
+        let is_dim = !body.visible || self.state.only_sketch_shown;
+        let muted = is_dim.then(|| push_disabled_text(self.ui));
         let token = build_body_node(self.ui, &body.name, sel, expansion);
         drop(muted);
         let label = crate::browser::browser_art::tree_label_anchor(self.ui);
@@ -263,7 +264,7 @@ fn push_expanded_node<'ui, T: AsRef<str>, L: AsRef<str>>(
         None => node.push(),
     }
 }
-fn push_disabled_text(ui: &Ui) -> imgui::ColorStackToken<'_> {
+pub(crate) fn push_disabled_text(ui: &Ui) -> imgui::ColorStackToken<'_> {
     ui.push_style_color(
         imgui::StyleColor::Text,
         ui.style_color(imgui::StyleColor::TextDisabled),

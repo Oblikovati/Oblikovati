@@ -286,7 +286,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let clip_revision = self.workspace.live_clipping().1;
         let document = self.workspace.active_document()?;
         let shown = (document.id(), document.generation(), clip_revision);
-        Some((shown, self.frame.edited_sketch))
+        Some((shown, self.frame.edited_sketch, self.shows_only_sketch()))
     }
 
     /// Execute one complete desktop frame step (input routing -> workspace sync -> `GuiFrameEngine` -> events).

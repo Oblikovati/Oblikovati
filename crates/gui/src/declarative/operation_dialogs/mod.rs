@@ -31,6 +31,7 @@ mod rows;
 pub mod section_view;
 pub mod sheet_notice;
 pub mod simplify_window;
+pub mod sketch_doctor;
 pub mod sketch_move;
 pub(super) mod spline_tension;
 pub mod style_editor;
@@ -61,6 +62,7 @@ pub(crate) struct OperationDialogs {
     curvature: curvature_settings::CurvatureSettingsUi,
     tension: spline_tension::SplineTensionUi,
     close_loop: close_loop_notice::CloseLoopNoticeUi,
+    doctor: sketch_doctor::SketchDoctorUi,
     drawing_prompt: drawing_prompt::DrawingPromptUi,
     format_text: format_text::FormatTextUi,
     sketch_move: sketch_move::SketchMoveUi,
@@ -203,6 +205,7 @@ impl OperationDialogs {
         self.curvature.draw(ui, state, actions);
         self.tension.draw(ui, state, actions);
         self.close_loop.draw(ui, state, actions);
+        self.doctor.draw(ui, state, actions);
     }
 
     fn apply_precise_toggle(&self, toggled: Option<bool>) {

@@ -87,3 +87,6 @@ fn the_instructions_end_with_their_document() {
     assert_eq!(state(&rt), (false, None));
     assert!(rt.start_command(COMMAND).is_err());
 }
+
+#[path = "sketch_doctor_tests.rs"]
+mod sketch_doctor_tests;

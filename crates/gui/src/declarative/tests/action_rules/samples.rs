@@ -395,6 +395,8 @@ fn sketch_marks() -> Vec<GuiShellAction> {
         GuiShellAction::CurvatureSettings(GuiCurvatureChange::Open),
         GuiShellAction::SplineTension(crate::GuiTensionChange::Cancel),
         GuiShellAction::AnswerCloseLoop(true),
+        GuiShellAction::SketchDoctor(GuiDoctorStep::Next),
+        GuiShellAction::ShowOnlySketch(true),
         GuiShellAction::DismissConstraintDialog,
         GuiShellAction::MakeRefusedDimensionDriven,
     ]

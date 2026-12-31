@@ -152,6 +152,9 @@ pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::OUTDATED_COMPONENT_TITLE;
 pub use operation_dialogs::simplify_window::*;
+pub use operation_dialogs::sketch_doctor::{
+    GuiDoctorPage, GuiDoctorStep, GuiDoctorTreatment, GuiSketchDoctor,
+};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
