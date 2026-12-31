@@ -3,6 +3,7 @@
 
 use super::{
     DesktopRuntime,
+    blend_points::BlendPointTool,
     curve_overlay::{Outline, ShownCurves},
     datum_preview::DatumPanelKey,
     object_looks::ShownLines,
@@ -72,6 +73,7 @@ struct OverlayKey {
     in_sketch: bool,
     visible: ObjectVisibilityView,
     guides: Option<ShownGuides>,
+    blend_tool: Option<BlendPointTool>,
     /// The height of the view, when the overlay has crosses or guides. Their size on the screen is
     /// constant.
     view_height: Option<u64>,
@@ -116,7 +118,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn overlay_key(&self) -> OverlayKey {
         let guides = self.shown_guides();
-        let has_screen_size = self.frame.work_overlay.has_crosses || guides.is_some();
         OverlayKey {
             document: self.shown_document(),
             curves: self.shown_curves(),
@@ -130,9 +131,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
             visible: self.workspace.object_visibility().clone(),
+            view_height: self.overlay_height(guides.is_some()),
             guides,
-            view_height: has_screen_size.then(|| self.current_camera.scale.to_bits()),
+            blend_tool: self.shown_blend_tool(),
         }
+    }
+
+    fn overlay_height(&self, has_guides: bool) -> Option<u64> {
+        let has_screen_size = self.frame.work_overlay.has_crosses || has_guides;
+        has_screen_size.then(|| self.current_camera.scale.to_bits())
     }
 
     fn shown_document(&self) -> Option<(DocumentId, u64)> {
@@ -192,10 +199,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             overlay.add_preview(&self.previewed_datums(panel), cross);
         }
         self.outline_picks(&mut overlay, key, (&palette.selected, cross));
-        if let Some(guides) = &key.guides {
-            guides.add_to(&mut overlay, self.current_camera.scale);
-        }
+        self.mark_blend_points(&mut overlay, key, (&palette.selected, cross))?;
+        self.add_guides(&mut overlay, key);
         Ok(key.mirror.overlay(overlay))
+    }
+
+    fn add_guides(&self, overlay: &mut WorkOverlay, key: &OverlayKey) {
+        if let Some(guides) = &key.guides {
+            guides.add_to(overlay, self.current_camera.scale);
+        }
+    }
+
+    fn mark_blend_points(
+        &mut self,
+        overlay: &mut WorkOverlay,
+        key: &OverlayKey,
+        (selected, cross): (&Rgba, f64),
+    ) -> Result<(), String> {
+        if key.blend_tool.is_none() {
+            return Ok(());
+        }
+        let marks = self.blend_point_marks()?.into_iter();
+        for (places, color) in marks.zip([&CURVE_COLOR, selected]) {
+            let dots: Vec<_> = places.into_iter().map(|at| [at, at]).collect();
+            overlay.add_outline(&dots, (color, cross));
+        }
+        Ok(())
     }
 
     /// The selection comes after the highlight, thus its color wins on a common edge.

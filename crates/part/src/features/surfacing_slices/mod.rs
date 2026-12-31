@@ -11,11 +11,13 @@ mod achieved_tests;
 pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
+mod blend_points;
 pub(crate) mod contour;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
 mod curve_input;
-mod curve_panels;
+pub(crate) mod curve_kept;
+pub(crate) mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
@@ -60,8 +62,9 @@ pub(crate) mod surface_curve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
+pub(crate) mod symmetric_fillet;
 
-use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
+use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -196,6 +199,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
         (project_curve::KIND_PROJECT_CURVE, Kind::ProjectCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
+        (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
         (detach::KIND_DETACH, Kind::Detach),
         (attach::KIND_ATTACH, Kind::Attach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),

@@ -42,7 +42,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_model_view_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_find_in_browser(command)?
             || self.try_mirror_command(command)?
+            || self.try_blend_point_command(command)?
             || self.try_badge_command(command)?
+            || self.try_locator_command(command)?
             || self.try_object_look_command(command)?
             || self.try_template_command(command)?
             || self.try_body_visibility_command(command)?)

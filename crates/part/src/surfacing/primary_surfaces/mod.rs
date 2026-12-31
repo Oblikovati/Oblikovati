@@ -33,6 +33,7 @@ pub use primitives_ext::{
 };
 pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
+pub(crate) use skin::skin_surface_at;
 pub use skin::{SkinCrownMode, SkinOptions, skin_surface, skin_surface_with_options};
 
 use std::fmt;

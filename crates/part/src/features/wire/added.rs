@@ -68,7 +68,7 @@ pub(super) fn measured_outputs(
     let keys = made.edge_keys.as_deref().unwrap_or_default();
     let report = section_report(doc, evaluated, id, keys)
         .or_else(|| curve_report(doc, evaluated, id))
-        .or_else(|| surface_report(doc, id))?;
+        .or_else(|| surface_report(doc, evaluated, id))?;
     Some(Box::new(FeatureOutputs {
         surface_report: Some(Box::new(report)),
         ..made

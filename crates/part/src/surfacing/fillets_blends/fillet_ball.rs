@@ -10,27 +10,74 @@ pub(super) struct BallProblem<'a> {
     pub sb: &'a NurbsSurfacePatch,
     pub sign_a: f64,
     pub sign_b: f64,
-    pub sweep_u_a: bool,
-    pub t: f64,
-    pub radius: f64,
+    pub drive: BallDrive,
+}
+
+/// What is given of a ball that touches two surfaces.
+#[derive(Clone, Copy)]
+pub(super) enum BallDrive {
+    /// The radius, and one parameter of the first surface. The first unknown is its other one.
+    Sweep {
+        sweep_u_a: bool,
+        t: f64,
+        radius: f64,
+    },
+    /// The contact on the first surface. The first unknown is the radius as a part of `reach`.
+    Contact { uv: (f64, f64), reach: f64 },
 }
 
 impl BallProblem<'_> {
-    fn eval_oa(&self, x0: f64) -> Option<[f64; 3]> {
-        let (ua, va) = if self.sweep_u_a {
-            (self.t, x0)
-        } else {
-            (x0, self.t)
-        };
-        eval_offset_point(self.sa, ua, va, self.sign_a, self.radius)
+    fn uv_a(&self, x0: f64) -> (f64, f64) {
+        match self.drive {
+            BallDrive::Sweep {
+                sweep_u_a: true, t, ..
+            } => (t, x0),
+            BallDrive::Sweep { t, .. } => (x0, t),
+            BallDrive::Contact { uv, .. } => uv,
+        }
     }
 
-    fn eval_ob(&self, ub: f64, vb: f64) -> Option<[f64; 3]> {
-        eval_offset_point(self.sb, ub, vb, self.sign_b, self.radius)
+    fn radius(&self, x0: f64) -> f64 {
+        match self.drive {
+            BallDrive::Sweep { radius, .. } => radius,
+            BallDrive::Contact { reach, .. } => x0 * reach,
+        }
+    }
+
+    /// A surface of a fillet with a radius has the domain 0 to 1.
+    fn bounds(&self, col: usize) -> (f64, f64) {
+        match (self.drive, col) {
+            (BallDrive::Contact { .. }, 1) => self.sb.u_domain(),
+            (BallDrive::Contact { .. }, 2) => self.sb.v_domain(),
+            _ => (0.0, 1.0),
+        }
+    }
+
+    fn eval_oa(&self, x0: f64) -> Option<[f64; 3]> {
+        let (ua, va) = self.uv_a(x0);
+        eval_offset_point(self.sa, ua, va, self.sign_a, self.radius(x0))
+    }
+
+    fn eval_ob(&self, x0: f64, ub: f64, vb: f64) -> Option<[f64; 3]> {
+        eval_offset_point(self.sb, ub, vb, self.sign_b, self.radius(x0))
     }
 
     fn eval_f(&self, x: [f64; 3]) -> Option<[f64; 3]> {
-        Some(vec3::sub(self.eval_oa(x[0])?, self.eval_ob(x[1], x[2])?))
+        Some(vec3::sub(
+            self.eval_oa(x[0])?,
+            self.eval_ob(x[0], x[1], x[2])?,
+        ))
+    }
+
+    /// The gap changes with the first unknown at both surfaces only when that is the radius.
+    fn first_pair(&self, x: [f64; 3], (lo, hi): (f64, f64)) -> Option<([f64; 3], [f64; 3])> {
+        match self.drive {
+            BallDrive::Sweep { .. } => Some((self.eval_oa(hi)?, self.eval_oa(lo)?)),
+            BallDrive::Contact { .. } => {
+                let at = |x0| self.eval_f([x0, x[1], x[2]]);
+                Some((at(hi)?, at(lo)?))
+            }
+        }
     }
 }
 
@@ -73,7 +120,8 @@ fn ball_jacobian(prob: &BallProblem<'_>, x: [f64; 3]) -> Result<[[f64; 3]; 3], S
 
 fn ball_jacobian_col(prob: &BallProblem<'_>, x: [f64; 3], col: usize) -> Result<[f64; 3], String> {
     let h = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
-    let (hi, lo) = ((x[col] + h).clamp(0.0, 1.0), (x[col] - h).clamp(0.0, 1.0));
+    let (low, high) = prob.bounds(col);
+    let (hi, lo) = ((x[col] + h).clamp(low, high), (x[col] - h).clamp(low, high));
     let step = hi - lo;
     if step.abs() < crate::tolerances::SINGULARITY_TOL {
         return Err("fillet contact hit parameter boundary".into());
@@ -89,9 +137,9 @@ fn ball_col_pair(
     (lo, hi): (f64, f64),
 ) -> Option<([f64; 3], [f64; 3])> {
     match col {
-        0 => Some((prob.eval_oa(hi)?, prob.eval_oa(lo)?)),
-        1 => Some((prob.eval_ob(lo, x[2])?, prob.eval_ob(hi, x[2])?)),
-        _ => Some((prob.eval_ob(x[1], lo)?, prob.eval_ob(x[1], hi)?)),
+        0 => prob.first_pair(x, (lo, hi)),
+        1 => Some((prob.eval_ob(x[0], lo, x[2])?, prob.eval_ob(x[0], hi, x[2])?)),
+        _ => Some((prob.eval_ob(x[0], x[1], lo)?, prob.eval_ob(x[0], x[1], hi)?)),
     }
 }
 
@@ -103,7 +151,10 @@ fn ball_line_search(
 ) -> Option<[f64; 3]> {
     let mut alpha = 1.0;
     for _ in 0..8 {
-        let cand = [0, 1, 2].map(|i| (x[i] + alpha * dx[i]).clamp(0.0, 1.0));
+        let cand = [0, 1, 2].map(|i| {
+            let (low, high) = prob.bounds(i);
+            (x[i] + alpha * dx[i]).clamp(low, high)
+        });
         if prob.eval_f(cand).is_some_and(|fc| vec3::norm(fc) < norm0) {
             return Some(cand);
         }
@@ -117,18 +168,15 @@ fn build_ball_station(
     x: [f64; 3],
 ) -> Result<([f64; 3], FilletStation), String> {
     check_ball_residual(prob, x)?;
-    let uv_a = if prob.sweep_u_a {
-        (prob.t, x[0])
-    } else {
-        (x[0], prob.t)
-    };
+    let uv_a = prob.uv_a(x[0]);
     let uv_b = (x[1], x[2]);
-    let ra = prob.sign_a * prob.radius;
-    let rb = prob.sign_b * prob.radius;
+    let radius = prob.radius(x[0]);
+    let ra = prob.sign_a * radius;
+    let rb = prob.sign_b * radius;
     let (pa, oa) = ball_contact_offset(prob.sa, uv_a, ra, "degenerate normal_a")?;
     let (pb, ob) = ball_contact_offset(prob.sb, uv_b, rb, "degenerate normal_b")?;
     let c = vec3::lerp(oa, ob, 0.5);
-    Ok((x, FilletStation::new(uv_a, uv_b, prob.radius, c, (pa, pb))))
+    Ok((x, FilletStation::new(uv_a, uv_b, radius, c, (pa, pb))))
 }
 
 fn ball_contact_offset(
@@ -156,18 +204,18 @@ fn check_ball_residual(prob: &BallProblem<'_>, x: [f64; 3]) -> Result<(), String
 /// residual follow from them, and tell the user nothing (#4405).
 fn no_contact_text(prob: &BallProblem<'_>, across: f64) -> String {
     const MM_PER_CM: f64 = 10.0;
-    let (u, v) = if prob.sweep_u_a {
-        (prob.t, across)
-    } else {
-        (across, prob.t)
+    // A contact line has its own text, which does not tell to change a radius.
+    let BallDrive::Sweep { t, radius, .. } = prob.drive else {
+        return "no ball at the contact line touches the second surface".into();
     };
+    let (u, v) = prob.uv_a(across);
     let [x, y, z] = prob.sa.eval(u, v).map(|at| at * MM_PER_CM);
     format!(
         "No fillet at {:.0} % of the edge, near ({x:.1}, {y:.1}, {z:.1}) mm: a ball of radius \
          {:.3} mm does not touch the two surfaces there. Decrease the radius, or extend the \
          surfaces.",
-        prob.t * 100.0,
-        prob.radius * MM_PER_CM
+        t * 100.0,
+        radius * MM_PER_CM
     )
 }
 

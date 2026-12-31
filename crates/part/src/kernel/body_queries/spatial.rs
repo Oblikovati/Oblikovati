@@ -3,7 +3,8 @@
 use super::spatial_helpers::{
     any_point_in_or_on_solid, build_edge_face_map, closest_point_on_shape, consider_best, dist3,
     extrema_raw_distance, is_seam_or_degenerate_edge, make_probe_shape, make_vertex_shape,
-    normalize3, parse_entity_kind, ray_point, sort_and_truncate_hits, validate_probe_args,
+    nearest_places, normalize3, parse_entity_kind, ray_point, sort_and_truncate_hits,
+    validate_probe_args,
 };
 use super::{hex_key, require_finite_point};
 use crate::kernel::NamedSolid;
@@ -13,7 +14,7 @@ use crate::{
 };
 use martensite_tkbrep::topods::Shape;
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tktopalgo::{brep_extrema::BRepExtremaDistShapeShape, brep_gprop::BRepGProp};
+use martensite_tktopalgo::brep_gprop::BRepGProp;
 use oblikovati_api::wire::{
     FindUsingRayResult, LocateUsingPointResult, LocatedEntityInfo, MinimumDistanceResult,
 };
@@ -354,15 +355,10 @@ impl NamedSolid {
 }
 
 pub(crate) fn shape_distance_cm(a: &Shape, b: &Shape) -> Result<f64, String> {
-    let extrema = BRepExtremaDistShapeShape::with_shapes(a, b, Default::default())
-        .map_err(|cause| format!("shape distance: {cause}"))?;
-    if !extrema.is_done() {
-        return Err("shape distance: extrema computation did not converge".into());
-    }
-    extrema
-        .value()
-        .map(|v| v.max(0.0))
-        .map_err(|cause| format!("shape distance value: {cause}"))
+    let nearest = nearest_places(a, b).map_err(|cause| format!("shape distance: {cause}"))?;
+    nearest
+        .map(|(distance, _)| distance.max(0.0))
+        .ok_or_else(|| "shape distance: extrema computation did not converge".into())
 }
 
 fn require_non_negative(value: f64, label: &str) -> Result<(), String> {

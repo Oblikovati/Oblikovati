@@ -19,6 +19,7 @@ mod assembly_panels_helpers;
 mod assembly_simplify;
 mod auto_dimension;
 mod bill_window;
+mod blend_points;
 mod builtin_commands;
 mod client_graphics;
 mod close_loop_menu;
@@ -46,6 +47,7 @@ mod geometry_beside_mark;
 mod gizmos;
 mod grounded_triad;
 mod layout_component;
+mod locators;
 pub use drawing_canvas::DrawingViewEditTarget;
 mod analysis_commands;
 mod analysis_specs;
@@ -345,6 +347,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_feature_preview()?;
         self.refresh_sketch_preview();
         self.refresh_face_curve_preview();
+        self.refresh_helix_preview();
         Ok(gui_events)
     }
 

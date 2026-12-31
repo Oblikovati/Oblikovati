@@ -13,6 +13,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("CV Curve", "Surface.CvCurve"),
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
         entry("Blend Curve", "Surface.BlendCurve"),
+        entry("Blend Curve Add Points", "Surface.BlendCurveAddPoints"),
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
@@ -45,7 +46,10 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn blend_fillet_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![entry("Round / Fillet", "Surface.Fillet")]
+    vec![
+        entry("Round / Fillet", "Surface.Fillet"),
+        entry("Symmetric Fillet", "Surface.SymmetricFillet"),
+    ]
 }
 
 pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
@@ -105,5 +109,15 @@ pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Align to C-Plane", "Surface.AlignCPlane"),
         entry("Suspend", "Surface.SuspendSymmetry"),
         entry("Realize Mirror", "Surface.RealizeMirror"),
+    ]
+}
+
+pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Measure Distance", "Inspect.MeasureDistance"),
+        entry("Measure Radius", "Inspect.MeasureRadius"),
+        entry("Measure Diameter", "Inspect.MeasureDiameter"),
+        entry("Measure Angle", "Inspect.MeasureAngle"),
+        entry("Closest Point", "Inspect.ClosestPoint"),
     ]
 }

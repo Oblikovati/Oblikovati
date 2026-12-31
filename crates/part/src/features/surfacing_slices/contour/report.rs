@@ -25,7 +25,7 @@ pub(crate) fn section_report(
     keys: &[String],
 ) -> Option<SurfaceReport> {
     let is_contour = |made: &_| matches!(made, SurfacingOperation::ContourSections { .. });
-    let made = current_operation(doc, id, is_contour)?;
+    let made = current_operation(doc, Some(evaluated), (id, is_contour))?;
     let SurfacingOperation::ContourSections { planes, curves } = made else {
         return None;
     };

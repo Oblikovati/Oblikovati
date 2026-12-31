@@ -220,6 +220,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
             "SurfaceFillet1",
             SurfacingOperation::SurfaceFillet {
                 spec: Box::new(SurfaceFilletSpec {
+                    contact: None,
                     surface_a: sa,
                     surface_b: sb,
                     mode: SurfaceFilletMode::Circular,

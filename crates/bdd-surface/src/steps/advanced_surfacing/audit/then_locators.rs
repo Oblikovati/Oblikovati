@@ -17,7 +17,6 @@ use cucumber::{gherkin::Step, then};
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A has no colour|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
-    moving one of the points updates the displayed angle|\
     no Z sections are drawn|\
     no corner blend surface is created at either end of the edge|\
     no curve is created on the bridge surface\
@@ -87,12 +86,8 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\
     the blend curve has degree 7 and Uniform knot spacing|\
-    the blend curve has four blend points in the same order|\
-    the blend curve has no plane lock|\
-    the blend is rebuilt and side 1 is still attached at the middle of the curve|\
     the blend point is at the same position as before the save and does not move with the surface|\
     the blend point stays on the plane where the construction plane was|\
-    the blend point stays on the same plane|\
     the blend points of that curve are hidden again\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
@@ -218,7 +213,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
-    the inserted point is at the same position on the curve|\
     the instance shows the same change|\
     the intersection curves do not change|\
     the label is at the dragged position|\

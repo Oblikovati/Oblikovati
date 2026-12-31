@@ -25,7 +25,7 @@ pub(crate) fn curve_report(
     evaluated: &EvaluatedPart,
     id: FeatureId,
 ) -> Option<SurfaceReport> {
-    let (usage, max_distance) = usage_and_distance(doc, id)?;
+    let (usage, max_distance) = usage_and_distance(doc, evaluated, id)?;
     let report = CurveOnSurfaceReport {
         surface_key: surface_key(doc, id)?,
         usage: usage.into(),
@@ -39,9 +39,13 @@ pub(crate) fn curve_report(
     })
 }
 
-fn usage_and_distance(doc: &PartDocument, id: FeatureId) -> Option<(&'static str, f64)> {
+fn usage_and_distance(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<(&'static str, f64)> {
     let is_curve = |made: &_| matches!(made, SurfacingOperation::CurveOnSurface { .. });
-    match current_operation(doc, id, is_curve)? {
+    match current_operation(doc, Some(evaluated), (id, is_curve))? {
         SurfacingOperation::CurveOnSurface {
             shape,
             max_distance,

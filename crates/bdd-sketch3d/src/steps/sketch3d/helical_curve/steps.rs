@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dialog, parameters, modes, ends, and table steps for 3D Sketch Helical Curve (#4303).
 
+use super::preview_look;
 use crate::steps::expect;
 use crate::{
     steps::sketch3d::arc::live::{
         a11y_text, assert_a11y_contains, assert_widget_absent, assert_widget_visible,
         click_control, click_viewport, count_kind, ensure_active_sketch3d, entities,
-        record_entity_baseline, tap_key_checked, verify_frame,
+        record_entity_baseline, tap_key_checked,
     },
     world::BddWorld,
 };
@@ -124,9 +125,18 @@ fn status_prompt_requests_helix_start(world: &mut BddWorld) {
 }
 
 #[then("a dashed purple helix preview appears")]
-#[then("the helix preview updates around the selected axis")]
-#[then("a dotted axis guide is visible in the viewport")]
 fn dashed_purple_helix_preview_appears(world: &mut BddWorld) {
+    preview_look::is_shown(world);
+}
+
+#[then("the helix preview updates around the selected axis")]
+fn helix_preview_updates(world: &mut BddWorld) {
+    preview_look::is_changed(world);
+}
+
+#[then("a dotted axis guide is visible in the viewport")]
+fn dotted_axis_guide_visible(world: &mut BddWorld) {
+    // The scenario gives no axis before this step, thus there is no place to look at (#4430).
     expect::panel_open(world, &["Helical Curve"], true);
     assert_widget_visible(world, "Helical Shape");
 }
@@ -139,7 +149,7 @@ fn click_helix_start_point(world: &mut BddWorld) {
 #[then("the dialog closes and the helix preview disappears")]
 fn dialog_closes_and_preview_disappears(world: &mut BddWorld) {
     assert_widget_absent(world, "Helical Shape");
-    verify_frame(world, "helix-preview-cleared");
+    preview_look::is_gone(world);
 }
 
 #[when("the user clicks the Helix Ends tab")]
@@ -236,7 +246,7 @@ fn select_helix_start_point(world: &mut BddWorld) {
 #[then("a helix preview is active on the Helical Shape tab")]
 fn helix_preview_active_on_shape_tab(world: &mut BddWorld) {
     assert_widget_visible(world, "Helical Shape");
-    verify_frame(world, "helix-preview-active");
+    preview_look::is_shown(world);
 }
 
 #[when(expr = "the user clicks {string} in Definition")]

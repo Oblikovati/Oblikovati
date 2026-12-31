@@ -56,32 +56,20 @@ pub(crate) fn add_curve_fillet(
 }
 
 fn recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
-    let plane = chosen(source, "filletPlane", &PLANES)?;
+    let plane = source.choice_or_first("filletPlane", &PLANES)?;
     let normal = PLANES.iter().position(|(_, name)| *name == plane);
     Ok(CurveEditRecipe::Fillet {
         radius: source.length(doc, "radius")?,
-        trim: chosen(source, "trim", &TRIMS)? == "both",
+        trim: source.choice_or_first("trim", &TRIMS)? == "both",
         form_factor: form_factor(source)?,
         plane_normal: normal.and_then(|at| NORMALS[at]),
     })
 }
 
-/// A value of the table, or its first value when the request does not have the argument.
-fn chosen(
-    source: SourceArgs<'_>,
-    key: &str,
-    names: &[(&str, &'static str)],
-) -> Result<&'static str, DomainError> {
-    match source.text(key) {
-        None => Ok(names[0].1),
-        Some(_) => source.choice(key, names),
-    }
-}
-
 /// The form factor of a tangent section. A circular section has none, and refuses one.
 fn form_factor(source: SourceArgs<'_>) -> Result<Option<f64>, DomainError> {
     let given = source.args.get("formFactor").and_then(Value::as_f64);
-    match (chosen(source, "section", &SECTIONS)?, given) {
+    match (source.choice_or_first("section", &SECTIONS)?, given) {
         ("tangent", given) => Ok(Some(given.unwrap_or(1.0))),
         (_, None) => Ok(None),
         (section, Some(factor)) => Err(wire_err(

@@ -30,6 +30,7 @@ use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::endpoints_prefer_reversed;
+use crate::surfacing::fillets_blends::SurfaceFilletSpec;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tolerances::{CONFUSION_TOL, SPATIAL_CLOSURE_TOL_CM};
 use crate::vec3;
@@ -443,9 +444,7 @@ fn refresh_surface_pair_op_inputs(
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
     match op {
-        SurfacingOperation::SurfaceFillet { spec } => {
-            ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
-        }
+        SurfacingOperation::SurfaceFillet { spec } => refresh_fillet(spec, ctx)?,
         SurfacingOperation::FreeformBlend { spec } => {
             ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }
@@ -457,6 +456,14 @@ fn refresh_surface_pair_op_inputs(
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+fn refresh_fillet(spec: &mut SurfaceFilletSpec, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
+    if let Some(contact) = &mut spec.contact {
+        contact.curves = ctx.resolve_curves()?;
+    }
+    Ok(())
 }
 
 fn refresh_single_surface(

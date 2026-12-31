@@ -235,6 +235,7 @@ fn mk_fillet_spec(
     trim_type: FilletTrimType,
 ) -> SurfaceFilletSpec {
     SurfaceFilletSpec {
+        contact: None,
         surface_a: plane_a.clone(),
         surface_b: plane_b.clone(),
         mode,

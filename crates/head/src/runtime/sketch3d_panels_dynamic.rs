@@ -29,6 +29,8 @@ pub(in crate::runtime) struct SpatialToolState {
     pub(in crate::runtime) face_curve_press: LastPress,
     /// The points in the picture of the open Curve on Face, in centimeters.
     pub(in crate::runtime) face_curve_fits: Vec<[f64; 3]>,
+    /// The helix in the picture of the open Helical Curve.
+    pub(in crate::runtime) helix_request: Option<oblikovati_api::wire::AddSketch3DEntityArgs>,
     transform: transform::SpatialTransformTool,
 }
 
@@ -42,6 +44,7 @@ impl Default for SpatialToolState {
             last_point_vertex: None,
             face_curve_press: LastPress::default(),
             face_curve_fits: Vec::new(),
+            helix_request: None,
             transform: Default::default(),
         }
     }

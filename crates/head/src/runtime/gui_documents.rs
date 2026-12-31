@@ -129,6 +129,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_distance_handles(commands);
         self.apply_split_marks(commands);
         self.apply_continuity_badges(commands);
+        self.apply_locators(commands);
         self.apply_select_other(commands);
         self.apply_dimension_properties(commands);
     }
