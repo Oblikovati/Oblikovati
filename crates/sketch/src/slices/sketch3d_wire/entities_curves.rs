@@ -133,13 +133,65 @@ fn helix_shape(
     Ok(HelixShape {
         origin,
         axis_end,
-        start_point: helix_start_point(origin, axis_end, diameter)?,
+        start_point: helix_start(request, [origin, axis_end], diameter)?,
         diameter,
         pitch,
         revolutions,
         taper_radians: eval_helix_taper(params, &request.taper, pitch)?,
         start_angle_radians: eval_angle_rad(params, "startAngle", &request.start_angle)?,
     })
+}
+
+/// The optional second point of the request: the curve starts on this side of the axis (#4430).
+fn helix_start_side(request: &AddSketch3DEntityArgs) -> Result<Option<[f64; 3]>, Error> {
+    let count = request.points.as_deref().map_or(0, <[_]>::len);
+    (count > 1)
+        .then(|| point3_at(&request.points, 1))
+        .transpose()
+}
+
+fn helix_start(
+    request: &AddSketch3DEntityArgs,
+    [origin, axis_end]: [[f64; 3]; 2],
+    diameter: f64,
+) -> Result<[f64; 3], Error> {
+    let toward = helix_start_side(request)?;
+    let start = toward.and_then(|at| start_toward([origin, axis_end], diameter, at));
+    start.map_or_else(|| helix_start_point(origin, axis_end, diameter), Ok)
+}
+
+/// The start of the curve at half the `diameter` from the axis, in the direction of `toward`.
+/// A point on the axis has no direction.
+fn start_toward(
+    [origin, axis_end]: [[f64; 3]; 2],
+    diameter: f64,
+    toward: [f64; 3],
+) -> Option<[f64; 3]> {
+    let probe = SpatialSketchHelix {
+        start_point: toward,
+        ..helix_on_axis(origin, axis_end, diameter)
+    };
+    let side = probe.frame().ok()?.u;
+    Some(std::array::from_fn(|at| {
+        origin[at] + side[at] * diameter * 0.5
+    }))
+}
+
+fn helix_on_axis(origin: [f64; 3], axis_end: [f64; 3], diameter: f64) -> SpatialSketchHelix {
+    SpatialSketchHelix {
+        id: SketchEntityId(0),
+        axis_start: origin,
+        axis_end,
+        start_point: axis_end,
+        diameter,
+        pitch: 1.0,
+        revolutions: 1.0,
+        taper_radians: 0.0,
+        clockwise: false,
+        start_angle_radians: 0.0,
+        construction: false,
+        endpoints: None,
+    }
 }
 
 fn helix_start_point(

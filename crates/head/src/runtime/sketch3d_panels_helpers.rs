@@ -140,13 +140,13 @@ pub(super) fn build_helix_entity_args(
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
 ) -> Result<AddSketch3DEntityArgs, String> {
-    let center = helix_center_point(picks)?;
+    let (points, axis) = helix_placement(picks)?;
     let diameter = positive_value("diameter", spec_scalar_cm(spec, "diameter")?)?;
     Ok(AddSketch3DEntityArgs {
         sketch_index: sid,
         kind: SKETCH3_D_ENTITY_HELICAL.0.as_ref().into(),
-        points: Some(vec![Some(center.to_vec())]),
-        axis: Some(vec![0.0, 0.0, 1.0]),
+        points: Some(points),
+        axis: Some(axis),
         radius: format!("{} cm", diameter * 0.5),
         pitch: spec_qty_expr(spec, "pitch", "10 mm"),
         revolutions: parse_helix_revolutions(spec)?,
@@ -155,12 +155,24 @@ pub(super) fn build_helix_entity_args(
     })
 }
 
-fn helix_center_point(picks: &Sketch3DPicks<'_>) -> Result<[f64; 3], String> {
-    picks
+type HelixPlacement = (Vec<Option<Vec<f64>>>, Vec<f64>);
+
+/// The start of the axis with the start side of the curve, and the direction of the axis. The
+/// curve went along Z from the last click, thus it was not at the clicked axis (#4430).
+fn helix_placement(picks: &Sketch3DPicks<'_>) -> Result<HelixPlacement, String> {
+    let clicked: Vec<[f64; 3]> = picks
         .for_selector("points")
-        .last()
-        .map(|(center, _)| *center)
-        .ok_or_else(|| "Helical Curve: got 0 points (expected a center point)".into())
+        .iter()
+        .map(|(at, _)| *at)
+        .collect();
+    let (origin, rest) = clicked
+        .split_first()
+        .ok_or("Helical Curve: got 0 points (expected the start of the axis)")?;
+    let axis = rest.first().map_or([0.0, 0.0, 1.0], |end| {
+        std::array::from_fn(|at| end[at] - origin[at])
+    });
+    let points = [Some(origin), rest.get(1)].into_iter().flatten();
+    Ok((points.map(|at| Some(at.to_vec())).collect(), axis.to_vec()))
 }
 
 fn parse_helix_revolutions(spec: &PropertyPanelSpec) -> Result<f64, String> {
