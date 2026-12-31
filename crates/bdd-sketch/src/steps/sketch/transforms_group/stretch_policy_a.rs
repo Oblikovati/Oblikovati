@@ -2,13 +2,10 @@
 //! Black-box Cucumber steps for 2D Sketch stretch (policy_steps part a) (#4306).
 
 use super::{
-    ops, rotate_state, rotate_tool, shift_tool,
+    ops, question_list, rotate_state, rotate_tool, shift_tool,
     stretch_tool::{self, STRETCH},
 };
-use crate::steps::{
-    expect,
-    sketch::{relation_checks, trace},
-};
+use crate::steps::{expect, sketch::trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -169,9 +166,8 @@ fn geom_question_appears(world: &mut BddWorld) {
 
 #[when("its preference list is opened and Always show this message retained")]
 fn retain_always_show(world: &mut BddWorld) {
-    ops::click_ui(world, "Always show this message");
-    relation_checks::offers_four_choices(world);
-    ops::click_ui(world, "Always show this message");
+    question_list::open(world);
+    question_list::keep_always(world);
 }
 
 #[when("No is selected and a point 5 mm above the base is clicked")]

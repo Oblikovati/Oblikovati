@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (prompt_steps) (#4306).
 
-use super::ops;
+use super::{ops, question_list, rotate_tool, scale_tool, stretch_tool};
 use crate::steps::expect;
 use crate::steps::sketch::assertions;
 use crate::steps::sketch::curve_format;
@@ -13,70 +13,86 @@ use cucumber::{given, then, when};
     "the user opens Scale, sets both constraint policies to Prompt, and selects the dimension-governed line and its left endpoint as base"
 )]
 fn open_scale_prompt_select_oblique_base(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Scale");
+    scale_tool::open(world, false, true);
+    rotate_tool::set_policies(world, "Prompt");
+    scale_tool::pick_line_about_left_end(world, 0);
 }
 
 #[given("the dimensional-relaxation question is open with Always show this message selected")]
 #[given("the dimensional-relaxation question is open")]
 fn dim_question_open_always(world: &mut BddWorld) {
-    ops::invoke_command(world, "Sketch.Scale");
+    stretch_tool::asks_to_relax(world, true);
+    question_list::shows_always(world);
 }
 
 #[when("the user open the dropdown and click Prompt only once per operation")]
 fn click_once_per_operation(world: &mut BddWorld) {
-    ops::plan_and_commit_move(world, [10.0, 0.0], true);
+    question_list::click_gray(world);
 }
 
 #[then("the menu remains open with Always still displayed")]
-#[then("the menu closes retaining Always show this message")]
-fn retains_always_displayed(world: &mut BddWorld) {
-    expect::menu_open(world, false);
+fn list_stays_open(world: &mut BddWorld) {
+    question_list::offers_all(world);
 }
 
-#[when("the user press Down")]
-#[when("the user press Up")]
-fn noop_keyboard_nav(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+#[then("the menu closes retaining Always show this message")]
+fn list_closes_with_always(world: &mut BddWorld) {
+    question_list::shows_always(world);
+}
+
+#[when(regex = r"^the user press (Down|Up)$")]
+fn press_arrow(world: &mut BddWorld, key: String) {
+    question_list::press(world, &key);
 }
 
 #[then("keyboard focus is on the session-suppression row")]
+fn focus_is_on_session(world: &mut BddWorld) {
+    question_list::has_focus(world, true);
+}
+
 #[then("focus moves to Always, skipping once per operation")]
-fn keyboard_skips_once_per_op(world: &mut BddWorld) {
-    assertions::assert_sketch_tool_active(world);
+fn focus_is_on_always(world: &mut BddWorld) {
+    question_list::has_focus(world, false);
 }
 
 #[when("the user answer No to both constraint questions and press Escape before Apply")]
 #[when("the user answer No to both questions and cancel before Apply")]
 fn answer_no_both_and_cancel(world: &mut BddWorld) {
-    ops::tap_key(world, "Escape");
+    scale_tool::answer_both(world, ["No", "No"]);
+    rotate_tool::escape(world);
 }
 
 #[when("the user select Do not show this message again this session and answer No")]
 fn select_session_suppression_answer_no(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    question_list::suppress(world);
+    stretch_tool::answer_relax(world, "No");
 }
 
 #[then("the geometric question still appears with Always selected")]
 fn geom_question_appears_always(world: &mut BddWorld) {
-    expect::dialog_open(world, true);
-    expect::text_shown(world, &["Remove constraints", "Always show this message"]);
+    rotate_tool::asks_to_remove_relations(world, true);
+    question_list::shows_always(world);
 }
 
 #[when("the user answer No and cancel Scale before Apply")]
 #[when("the user answer No and cancel the preview")]
 fn answer_no_and_cancel_scale(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    rotate_tool::answer(world, "No");
+    rotate_tool::escape(world);
+    expect::panel_open(world, &[scale_tool::SCALE], false);
 }
 
 #[when("the user reopen Scale and select the same line and base")]
 #[when("the user return to Sketch and open Scale and select the same line and base")]
 fn reopen_scale_same_line_and_base(world: &mut BddWorld) {
-    ops::run_transform(world, "scale", [1.5, 1.5], "");
+    scale_tool::open(world, false, true);
+    scale_tool::pick_line_about_left_end(world, 0);
 }
 
 #[then("the geometric question appears directly without the dimensional question")]
 fn geom_question_directly(world: &mut BddWorld) {
-    assertions::assert_sketch_dimensions(world, 1);
+    stretch_tool::asks_to_relax(world, false);
+    rotate_tool::asks_to_remove_relations(world, true);
 }
 
 #[then("no geometry is applied")]

@@ -60,6 +60,9 @@ macro_rules! dispatch_primitive {
                 *width,
                 *transient,
             ),
+            P::Image2D { extent, .. } => Err(format!(
+                "image {extent:?}: expected it in a committed sketch, got it at the pointer"
+            )),
             P::Paths3D {
                 paths,
                 color,
@@ -85,7 +88,7 @@ pub(super) fn build_primitive(
     dispatch_primitive!(viewer, primitive)
 }
 
-fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
+pub(super) fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
     ViewportPlaneFrame::new(plane.origin, plane.x_axis, plane.y_axis)
 }
 

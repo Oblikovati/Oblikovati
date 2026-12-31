@@ -207,6 +207,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn read_part_rows(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
         browser.sketches = self.read_sketch_rows(&browser.features, issues);
         self.read_block_rows(browser);
+        self.read_image_rows(browser);
         self.read_pattern_rows(browser);
         self.read_equation_rows(browser);
         let spatial: Option<ListSketches3DResult> = self.query(METHOD_SKETCH3_D_LIST, issues);

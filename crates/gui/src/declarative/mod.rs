@@ -152,6 +152,9 @@ pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::OUTDATED_COMPONENT_TITLE;
 pub use operation_dialogs::simplify_window::*;
+pub use operation_dialogs::sketch_image::{
+    GuiImageProperties, GuiImageTurn, GuiSketchImageAction, GuiSketchImageWindow,
+};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
@@ -164,6 +167,7 @@ pub use operation_dialogs::table_editor::{
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
+pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
     GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };

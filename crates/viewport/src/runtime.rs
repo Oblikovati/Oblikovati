@@ -445,6 +445,8 @@ mod render_capture_timing_tests;
 #[cfg(test)]
 mod sketch_grid_tests;
 #[cfg(test)]
+mod sketch_image_tests;
+#[cfg(test)]
 mod tests;
 
 mod title;

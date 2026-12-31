@@ -34,7 +34,7 @@ impl RenderView {
         palette: &SketchOverlayPalette,
     ) -> Result<RestyledOverlays, String> {
         let (overlay, hover_primitives) = self.sample_palette_overlay(deflection, palette)?;
-        let sketches = self.build_palette_sketches(overlay, deflection, palette);
+        let sketches = self.build_palette_sketches(overlay, deflection, palette)?;
         let preview = self.build_palette_preview(deflection, palette)?;
         let hover = SketchHoverOverlay::build(&self.viewer, &hover_primitives)?;
         let spatial = self.build_palette_spatial(palette)?;
@@ -70,15 +70,16 @@ impl RenderView {
         overlay: SketchRenderBatch,
         deflection: f64,
         palette: &SketchOverlayPalette,
-    ) -> SketchDisplayOverlay {
-        SketchDisplayOverlay::build_from_overlay(
+    ) -> Result<SketchDisplayOverlay, String> {
+        Ok(SketchDisplayOverlay::build_from_overlay(
             &self.viewer,
             overlay,
             self.sketches.last_revision,
             deflection,
             palette,
             self.sketches.replaced_text,
-        )
+            &self.picture_stage()?,
+        ))
     }
 
     fn sample_palette_overlay(

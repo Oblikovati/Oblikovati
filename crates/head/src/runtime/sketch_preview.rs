@@ -40,6 +40,8 @@ struct PreviewKey {
     pointed: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// A new image waits for its place.
+    places_image: bool,
     /// The tension in the open Spline Tension window.
     tension: Option<u8>,
 }
@@ -153,6 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             marked: self.entities_of_marks(),
             pointed: self.entities_of_hovered_mark(),
             regions: self.frame.sketch_input.regions.count(),
+            places_image: self.places_sketch_image(),
             tension: self.frame.spline_tension,
         })
     }
@@ -186,6 +189,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(tight);
         }
         let place = self.previewed_place(key);
+        if key.places_image {
+            return self.image_outline(place.map(|(at, _)| at), plane);
+        }
         let workspace = &self.workspace;
         let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
         let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);

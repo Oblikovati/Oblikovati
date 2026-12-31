@@ -55,6 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// End what waits for an answer before all other work.
     fn escape_question(&mut self) -> bool {
         self.close_sheet_notice()
+            || self.escape_sketch_image()
             || self.answer_transform_page(false)
             || self.dismiss_constraint_dialog()
             || self.escape_viewport_menu()
@@ -115,7 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.dismiss_application_options()
             || self.end_sheet_command()
             || self.dismiss_insert_cue()
-            || self.stop_triad()
+            || self.escape_triad()
             || self.clear_typed_size()
             || self.clear_selection_without_tool()
     }

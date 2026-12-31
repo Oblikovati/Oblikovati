@@ -33,6 +33,8 @@ pub(super) enum OpenMenu {
     SketchPattern,
     /// The controls of the active Offset command.
     Offset,
+    /// The controls of the active Copy, Rotate, Scale, or Stretch command.
+    Transform,
     /// The controls of the active Trim, Extend, or Split command.
     Trim,
     /// The snap controls of an active command that places geometry: a 2D spline or a block.
@@ -168,6 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             OpenMenu::Offset if self.offset_is_active() => {
                 Some(self.menu_of(self.offset_sectors(), self.offset_rows()))
             }
+            OpenMenu::Transform => self.transform_is_active().then(|| self.transform_menu()),
             _ => None,
         }
     }
@@ -182,7 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_shown.then(|| self.menu_of(self.assembly_sectors(), self.assembly_rows()))
     }
 
-    fn menu_of(
+    pub(super) fn menu_of(
         &self,
         sectors: Vec<GuiMarkingSector>,
         rows: Vec<GuiViewportMenuRow>,
