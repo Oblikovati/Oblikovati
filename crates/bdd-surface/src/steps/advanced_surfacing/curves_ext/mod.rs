@@ -19,6 +19,8 @@ mod curve_trims;
 pub(crate) mod derived_curves;
 mod detach_pieces;
 mod drawn_on_surface;
+mod keypoint_break_join;
+mod keypoint_ellipse;
 mod keypoints;
 mod keypoints_b;
 mod planarize;
