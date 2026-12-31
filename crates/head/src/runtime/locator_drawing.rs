@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! What the view and the browser show of the locators (#4405).
+
+use super::rows::locator_row;
+use crate::runtime::{DesktopRuntime, part_panels::bounds_contain};
+use oblikovati_foundation::DocumentId;
+use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget, GuiBrowserLocator, GuiCommandState};
+use oblikovati_workspace::DocumentFiles;
+
+const VALUE: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
+const PROBLEM: [f32; 4] = [0.95, 0.25, 0.2, 1.0];
+/// Half of the size of the mark of a measured place, in pixels.
+const MARK: i32 = 4;
+/// Where the list of the locators without a value starts, and the height of a line, in pixels.
+const PROBLEM_AT: [i32; 2] = [360, 120];
+const PROBLEM_LINE: i32 = 20;
+/// From the place of an annotation to its text, in pixels, until the user moves the text.
+const NOTE_OFFSET: [i32; 2] = [32, -32];
+
+/// The pixels, the color, and the text of a line in the view.
+type Line = (Vec<[i32; 2]>, [f32; 4], String);
+/// The name, the text, the place, and the measured place of a label.
+pub(super) type Label = (String, String, [f64; 3], [f64; 3]);
+
+/// What the part measured, as `ShownLocator` of the part tells.
+pub(super) struct DrawnLocator {
+    pub(super) row: GuiBrowserLocator,
+    pub(super) labels: Vec<Label>,
+    pub(super) is_note: bool,
+    lines: Vec<Vec<[f64; 3]>>,
+    marks: Vec<[f64; 3]>,
+}
+
+impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Measure again after each change of the document or of the running tool, and only then.
+    pub(in crate::runtime) fn refresh_locators(&mut self) {
+        let document = self.workspace.active_document();
+        let part = document.filter(|document| document.as_part().is_some());
+        let key = part.map(|document| (document.id(), document.generation()));
+        if self.frame.locators.key == key {
+            return;
+        }
+        self.frame.locators.key = key;
+        self.frame.locators.drawn.clear();
+        let kept = part.and_then(|document| document.as_part());
+        let has_kept = kept.is_some_and(|part| !part.document().locator_names().is_empty());
+        let has_new = self.running_locator_tool().is_some_and(|it| it.is_finished);
+        let Some((document, _)) = key.filter(|_| has_kept || has_new) else {
+            return;
+        };
+        match self.measured_locators(document) {
+            Ok(drawn) => self.frame.locators.drawn = drawn,
+            Err(cause) => self.status_message = format!("Locators: {cause}"),
+        }
+    }
+
+    fn measured_locators(&mut self, part: DocumentId) -> Result<Vec<DrawnLocator>, String> {
+        let evaluated = self.workspace.evaluate_part(part);
+        let evaluated = evaluated.map_err(|cause| cause.to_string())?;
+        let front = self.workspace.active_document().and_then(|it| it.as_part());
+        let part = front.ok_or("expected an open part")?.document();
+        let mut shown = evaluated.shown_locators(part);
+        if let Some(it) = self.running_locator_tool().filter(|it| it.is_finished) {
+            let new =
+                evaluated.preview_locator(part, &it.command, &it.anchors, &it.options, it.view);
+            shown.push(new.map_err(|cause| cause.to_string())?);
+        }
+        let drawn = shown.into_iter().map(|it| DrawnLocator {
+            row: locator_row((it.id, it.name), !it.hidden, it.details, it.problem),
+            labels: it.labels,
+            is_note: it.is_note,
+            lines: it.lines,
+            marks: it.marks,
+        });
+        Ok(drawn.collect())
+    }
+
+    pub(in crate::runtime) fn apply_locators(&self, commands: &mut GuiCommandState) {
+        let front = self.workspace.active_document_id();
+        if self.frame.locators.key.map(|(document, _)| document) != front {
+            return;
+        }
+        if let Some(browser) = &mut commands.browser {
+            browser.locators = self.locator_rows();
+        }
+        for locator in self.visible_locators() {
+            self.draw_locator(locator, commands);
+        }
+        self.draw_problems(&mut commands.gizmo_lines);
+    }
+
+    /// A label of a locator is a text on the model, thus it does not take the click of a tool.
+    pub(super) fn locator_view_is_covered(&self, position: [i32; 2]) -> bool {
+        let is_label = |widget: &GuiAccessibleWidget| {
+            let mut labels = self.visible_locators().flat_map(|it| &it.labels);
+            widget.role == GuiAccessibleRole::StaticText
+                && labels.any(|label| label.1 == widget.label)
+        };
+        let widgets = self.frame.accessible_widgets.iter();
+        let mut covers = widgets.filter(|widget| bounds_contain(widget.bounds, position));
+        self.frame.popup_open || covers.any(|widget| !is_label(widget))
+    }
+
+    pub(super) fn visible_locators(&self) -> impl Iterator<Item = &DrawnLocator> {
+        let drawn = self.frame.locators.drawn.iter();
+        drawn.filter(|locator| locator.row.visible)
+    }
+
+    /// The place is not known without the geometry, thus these texts are in a list.
+    fn draw_problems(&self, lines: &mut Vec<Line>) {
+        let rows = self.visible_locators().map(|locator| &locator.row);
+        let texts = rows.filter_map(|row| Some(format!("{}: {}", row.name, row.problem.as_ref()?)));
+        let mut at = PROBLEM_AT;
+        for text in texts {
+            lines.push((vec![at], PROBLEM, text));
+            at[1] += PROBLEM_LINE;
+        }
+    }
+
+    fn draw_locator(&self, locator: &DrawnLocator, commands: &mut GuiCommandState) {
+        let lines = &mut commands.gizmo_lines;
+        for path in &locator.lines {
+            let pixels: Option<Vec<_>> = path.iter().map(|at| self.badge_pixel(*at)).collect();
+            lines.extend(pixels.map(|pixels| (pixels, VALUE, String::new())));
+        }
+        for at in locator.marks.iter().filter_map(|at| self.badge_pixel(*at)) {
+            for [dx, dy] in [[MARK, MARK], [MARK, -MARK]] {
+                let ends = [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]];
+                lines.push((ends.to_vec(), VALUE, String::new()));
+            }
+        }
+        self.draw_locator_labels(locator, lines);
+    }
+
+    fn draw_locator_labels(&self, locator: &DrawnLocator, lines: &mut Vec<Line>) {
+        for label in &locator.labels {
+            let Some([at, measured]) = self.label_pixels(locator, label) else {
+                continue;
+            };
+            // A leader goes from a moved label to the place of its value.
+            let path = if at == measured {
+                vec![at]
+            } else {
+                vec![at, measured]
+            };
+            lines.push((path, VALUE, label.1.clone()));
+        }
+    }
+
+    /// The pixel of a label, also while the user moves it, and the pixel of its measured place.
+    pub(super) fn label_pixels(
+        &self,
+        locator: &DrawnLocator,
+        (value, _, at, measured): &Label,
+    ) -> Option<[[i32; 2]; 2]> {
+        let place = self.held_label_place(locator.row.id, value).unwrap_or(*at);
+        let [mut pixel, end] = [place, *measured].map(|at| self.badge_pixel(at));
+        if locator.is_note && place == *measured {
+            // The text and its leader have one size on the screen at each zoom.
+            pixel = pixel.map(|pixel| [0, 1].map(|axis| pixel[axis] + NOTE_OFFSET[axis]));
+        }
+        Some([pixel?, end?])
+    }
+}

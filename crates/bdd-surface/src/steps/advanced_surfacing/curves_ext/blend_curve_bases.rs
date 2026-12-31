@@ -3,13 +3,18 @@
 
 use super::blend_curve_points::blend_points;
 use crate::{
-    steps::advanced_surfacing::{
-        audit::{blend_points::BLEND, saved_planes::create_named_plane},
-        domain_checks::save_close_and_reopen_active_part,
-        geometry_probe::{
-            Point3, SAME_POINT_CM, distance, edge_samples, edit_arguments, feature_id,
+    steps::{
+        advanced_surfacing::{
+            audit::{blend_points::BLEND, saved_planes::create_named_plane},
+            domain_checks::save_close_and_reopen_active_part,
+            edit_panel,
+            eval::blackbox::undo_live_transaction,
+            geometry_probe::{
+                Point3, SAME_POINT_CM, distance, edge_samples, edit_arguments, feature_id,
+            },
+            shared::{add_named_feature, click_ui_widget, create_cv_curve, send_key},
         },
-        shared::{add_named_feature, create_cv_curve},
+        expect,
     },
     world::BddWorld,
 };
@@ -18,6 +23,7 @@ use serde_json::json;
 
 const FREE: &str = "FreeBlend";
 const FLAT: &str = "FlatBlend";
+const PLANE: &str = "BlendPlane";
 /// Height of the construction plane (cm). No blend point is in it at the start.
 const PLANE_Z: f64 = 2.0;
 const THROUGH: [Point3; 3] = [[0.0, 0.0, 0.0], [4.0, 2.0, 1.0], [8.0, 0.0, 3.0]];
@@ -44,11 +50,11 @@ const OTHER_CVS: [Point3; 4] = [
 fn given_flat_blend(world: &mut BddWorld) {
     let curve = json!({ "points": THROUGH, "degree": 3 });
     add_named_feature(world, "editPointCurve", curve, FREE);
-    create_named_plane(world, "BlendPlane", PLANE_Z);
+    create_named_plane(world, PLANE, PLANE_Z);
     let flat = json!({
         "curve": { "featureId": feature_id(world, FREE) },
         "projection": "plane",
-        "plane": "BlendPlane"
+        "plane": PLANE
     });
     add_named_feature(world, "planarizeCurve", flat, FLAT);
     assert_in_plane(world, THROUGH);
@@ -72,6 +78,35 @@ fn when_reopen_and_move_point(world: &mut BddWorld) {
     save_close_and_reopen_active_part(world);
     let through = [THROUGH[0], MOVED, THROUGH[2]];
     edit_arguments(world, FREE, &json!({ "points": through }));
+}
+
+/// The user deletes the row of the plane, and one undo step brings it back.
+#[when("I delete the construction plane and move one of the blend points")]
+fn when_delete_plane_and_move_point(world: &mut BddWorld) {
+    delete_plane(world);
+    undo_live_transaction(world);
+    expect::browser_rows(world, &[PLANE], true);
+    delete_plane(world);
+    let through = [THROUGH[0], MOVED, THROUGH[2]];
+    edit_arguments(world, FREE, &json!({ "points": through }));
+}
+
+fn delete_plane(world: &mut BddWorld) {
+    click_ui_widget(world, PLANE);
+    send_key(world, "Delete");
+    expect::browser_rows(world, &[PLANE], false);
+    assert_in_plane(world, THROUGH);
+}
+
+/// The panel also has the plane, thus an edit of the feature keeps its place.
+#[then("the blend point stays on the plane where the construction plane was")]
+fn then_point_stays_where_plane_was(world: &mut BddWorld) {
+    let through = [THROUGH[0], MOVED, THROUGH[2]];
+    assert_in_plane(world, through);
+    edit_panel::open(world, FLAT);
+    expect::field_value(world, "Plane", "1/1");
+    edit_panel::close_with(world, "OK");
+    assert_in_plane(world, through);
 }
 
 #[then("the blend point stays on the same plane")]

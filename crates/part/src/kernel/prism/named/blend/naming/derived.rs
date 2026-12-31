@@ -299,12 +299,40 @@ impl BlendNamedTopology {
         Self::from_tagged_shell_with_bodies(spec)
     }
 
+    /// Name a surface body whose edges keep the numbers of its source. `numbers` has the number of
+    /// each edge of `shape`; a later edge keeps its own place.
+    pub(crate) fn from_renumbered_surface(
+        history: &DocumentEditHistory,
+        (document, feature): (DocumentGuid, FeatureId),
+        (shape, numbers): (Shape, &[usize]),
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let names = (document, feature, "base-surface", 1);
+        let spec = new_derived_spec(history, names, shape, resolution)?;
+        let faces = tag_derived_entities(&spec, spec.tag, ShapeEnum::Face)?;
+        let mut edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
+        renumber(&mut edges, numbers);
+        Self::finalize_derived_with_edges(spec, faces, edges)
+    }
+
     pub(super) fn from_tagged_shell_with_bodies(
         spec: DerivedNamingSpec<'_>,
     ) -> Result<Self, String> {
         let faces = tag_derived_entities(&spec, spec.tag, ShapeEnum::Face)?;
         let edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
         Self::finalize_derived_with_edges(spec, faces, edges)
+    }
+}
+
+/// Give shape `i` the name of place `numbers[i]`. The sides of a closed surface share an edge, thus it
+/// has fewer edges than numbers, and it keeps the sequence of the kernel.
+fn renumber(edges: &mut [(Vec<u8>, Shape)], numbers: &[usize]) {
+    if numbers.len() > edges.len() {
+        return;
+    }
+    let shapes: Vec<_> = edges.iter().map(|(_, shape)| shape.clone()).collect();
+    for (shape, number) in shapes.into_iter().zip(numbers) {
+        edges[*number].1 = shape;
     }
 }
 

@@ -7,7 +7,7 @@ use super::super::{
     edit_panel,
     geometry_probe::{
         Point3, SAME_POINT_CM, distance, edge_degree, edge_poles, edge_samples, edge_spans,
-        eval_edge, feature_body, surface_at,
+        eval_edge, feature_body, minus, points, surface_at,
     },
     ops::fillet_checks::{MADE_SETS, assert_circular_sections},
 };
@@ -143,8 +143,26 @@ pub(super) fn assert_one_span_blend(world: &BddWorld) {
     assert_eq!(shape, (5, 1), "{name}: expected degree 5 and one span");
 }
 
-/// The blend curve starts at the end of the straight reference curve, in its direction and
-/// without curvature, and ends at the free point that it was made with.
+/// The unit tangent and the curvature (1/cm) of the edge of `name` at its start or its end.
+fn bend_at(world: &BddWorld, name: &str, at_end: bool) -> (Point3, f64) {
+    let range = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![]).param_range;
+    let at = range[usize::from(at_end)];
+    let bend = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![at]);
+    let tangent = points(bend.tangents)[0];
+    let size = distance(tangent, [0.0; 3]);
+    let curvature = bend.curvatures.unwrap_or_default()[0];
+    (tangent.map(|part| part / size), curvature)
+}
+
+/// Two times the area of the triangle of three CVs in the XY plane. Its sign is the side to which
+/// the curve bends.
+fn turn(cvs: &[Point3]) -> f64 {
+    let [a, b] = [minus(cvs[1], cvs[0]), minus(cvs[2], cvs[1])];
+    a[0] * b[1] - a[1] * b[0]
+}
+
+/// The blend curve starts at the end of the bent reference curve, with its direction and
+/// curvature, and ends at the free point that it was made with.
 ///
 /// # Example
 /// `assert_snapped_blend_start(world);`
@@ -160,14 +178,20 @@ pub(super) fn assert_snapped_blend_start(world: &BddWorld) {
         distance(ends[1], [13.0, 2.5, 0.0]) <= SAME_POINT_CM,
         "{name}: {ends:?}"
     );
-    let start = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![]).param_range[0];
-    let bend = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![start]);
-    let (tangent, curvature) = (bend.tangents.unwrap_or_default(), bend.curvatures);
-    let slant = tangent[1].hypot(tangent[2]) / tangent[0].abs();
-    let curvature = curvature.unwrap_or_default()[0];
+    let wanted = bend_at(world, "BlendRefCurve22", true);
+    let found = bend_at(world, name, false);
     assert!(
-        slant <= 1e-3 && curvature.abs() <= 1e-3,
-        "{name}: expected G2 to a line along X, got {tangent:?} and {curvature} 1/cm"
+        distance(found.0, wanted.0) <= 1e-3 && (found.1 - wanted.1).abs() <= 1e-3,
+        "{name}: expected the tangent and the curvature {wanted:?}, got {found:?}"
+    );
+    let cvs = edge_poles(world, "BlendRefCurve22", 0);
+    let sides = [
+        turn(&cvs[cvs.len() - 3..]),
+        turn(&edge_poles(world, name, 0)),
+    ];
+    assert!(
+        sides[0] * sides[1] > 0.0,
+        "{name} bends to the other side: {sides:?}"
     );
 }
 

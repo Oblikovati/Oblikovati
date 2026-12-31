@@ -9,11 +9,28 @@ fn entry(label: &'static str, cmd: &'static str) -> SurfacingRibbonEntry {
 }
 
 pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![
+    let mut entries = vec![
         entry("CV Curve", "Surface.CvCurve"),
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
+    ];
+    entries.extend(blend_curve_entries());
+    entries.extend(derived_curve_entries());
+    entries
+}
+
+fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
+    [
         entry("Blend Curve", "Surface.BlendCurve"),
         entry("Blend Curve Add Points", "Surface.BlendCurveAddPoints"),
+        entry("Blend Curve Edit", "Surface.BlendCurveEdit"),
+        entry("Blend Curve Planarize", "Surface.BlendCurvePlanarize"),
+        entry("Blend Pt Make Master", "Surface.BlendPointMakeMaster"),
+        entry("Pick Blend Point", "Surface.PickBlendPoint"),
+    ]
+}
+
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 11] {
+    [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
@@ -62,6 +79,8 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Fair", "Surface.Fair"),
         entry("Attach", "Surface.Attach"),
         entry("Detach", "Surface.Detach"),
+        entry("Reverse Surface UV", "Surface.ReverseUv"),
+        entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
     ]
 }
 
@@ -121,5 +140,12 @@ pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+        entry("Deviation", "Inspect.Deviation"),
+        entry("Curve to Curve", "Inspect.CurveDeviation"),
+        entry("Curve to Surface", "Inspect.CurveSurfaceDeviation"),
+        entry("Surface to Surface", "Inspect.SurfaceDeviation"),
+        entry("Object to Plane", "Inspect.PlaneDeviation"),
+        entry("Annotate", "Inspect.Annotate"),
+        entry("Move Locator", "Inspect.MoveLocator"),
     ]
 }

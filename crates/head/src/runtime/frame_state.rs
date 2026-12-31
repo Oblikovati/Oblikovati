@@ -203,6 +203,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
+    pub(super) blend_drags: super::blend_drags::BlendDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,

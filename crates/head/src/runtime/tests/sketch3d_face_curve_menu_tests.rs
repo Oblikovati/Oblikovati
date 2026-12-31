@@ -54,6 +54,22 @@ fn the_view_shows_the_clicked_points_and_the_curve_until_the_command_makes_it() 
     assert_eq!(new_preview(&mut rt), Some(0), "the sketch has the curve");
 }
 
+/// The frames handled the second press late, and the curve got a second equal point (#4430).
+#[test]
+fn a_fast_double_click_ends_the_curve_in_slow_frames() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.CurveOnFace");
+    click_at(&mut rt, [0.5, 0.25]);
+    rt.frame.spatial_tools.face_curve_press = Default::default();
+    click_at(&mut rt, [1.0, 0.75]);
+    let press = &mut rt.frame.spatial_tools.face_curve_press;
+    press.age(std::time::Duration::from_secs(2));
+    press.note_clock(true);
+    click_at(&mut rt, [1.0, 0.75]);
+    assert_eq!(row(&mut rt).ordinal, 1, "{}", rt.status_message());
+}
+
 #[test]
 fn equal_points_in_sequence_open_a_message_and_the_command_starts_again() {
     let _lease = crate::test_context::acquire();

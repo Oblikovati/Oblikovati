@@ -140,7 +140,7 @@ fn open_search(world: &mut BddWorld) {
         world.query_widgets().ok()?.into_iter().find(is_input)
     });
     assert!(shown.is_some(), "Command Search: expected its input");
-    std::thread::sleep(Duration::from_millis(100));
+    world.settle_input();
 }
 
 #[when(expr = "types {string}")]

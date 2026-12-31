@@ -399,6 +399,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// True when the user opened the list at the last click and took no item from it.
+    pub(super) fn pick_list_has_no_answer(&self) -> bool {
+        self.shown_pick()
+            .is_some_and(|(pick, _)| pick.list_open || pick.list_dismissed)
+    }
+
     /// Escape closes the list before it clears the selection; false when no list is open.
     pub(super) fn close_sketch_pick_list(&mut self) -> bool {
         let open = self.shown_pick().is_some_and(|(pick, _)| pick.list_open);

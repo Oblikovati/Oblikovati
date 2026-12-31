@@ -159,13 +159,35 @@ fn the_priority_decides_what_a_click_selects_first() {
 
     rt.start_command("Sketch.SelectionPriority").expect("menu");
     frame(&mut rt);
-    let offered = [("Sketch Priority", true), ("Annotation Priority", false)];
+    let offered = [
+        ("Sketch Priority", true),
+        ("Annotation Priority", false),
+        ("Select Face and Edges", false),
+    ];
     assert_eq!(labels(&rt), offered.map(|(name, on)| (name.to_owned(), on)));
     choose(&mut rt, "Annotation Priority");
     close_menu(&mut rt);
     press_and_release(&mut rt, place);
     assert_eq!(rt.workspace().selected_sketch_dimensions().len(), 1);
     assert!(rt.workspace().selected_sketch_entities().is_empty());
+}
+
+/// Geometry-format-01: the click at the end of a line then selects the line and not its point.
+#[test]
+fn select_face_and_edges_takes_the_curve_before_its_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let place = pixel(&rt, [4.0, 1.0]);
+    press_and_release(&mut rt, place);
+    let point = rt.workspace().selected_sketch_entities();
+    rt.start_command("Sketch.SelectionPriority").expect("menu");
+    frame(&mut rt);
+    choose(&mut rt, "Select Face and Edges");
+    close_menu(&mut rt);
+    press_and_release(&mut rt, place);
+    let curve = rt.workspace().selected_sketch_entities();
+    assert_eq!((point.len(), curve.len()), (1, 1));
+    assert_ne!(point, curve);
 }
 
 #[test]

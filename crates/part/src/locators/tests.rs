@@ -10,15 +10,15 @@ use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
 const DISTANCE: &str = "Inspect.MeasureDistance";
-const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+pub(super) const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 
-struct Model {
-    doc: PartDocument,
-    eval: PartEvaluationService,
+pub(super) struct Model {
+    pub(super) doc: PartDocument,
+    pub(super) eval: PartEvaluationService,
 }
 
 impl Model {
-    fn with(kind: &str, args: &Value) -> Self {
+    pub(super) fn with(kind: &str, args: &Value) -> Self {
         let mut model = Self {
             doc: PartDocument::new(DocumentId::new(1).unwrap(), "Measured"),
             eval: PartEvaluationService::new(),
@@ -27,22 +27,26 @@ impl Model {
         model
     }
 
-    fn call(&mut self, method: &str, request: &Value) {
+    pub(super) fn call(&mut self, method: &str, request: &Value) {
         let request = request.to_string();
         PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &request).unwrap();
     }
 
-    fn add(&mut self, kind: &str, args: &Value) {
+    pub(super) fn add(&mut self, kind: &str, args: &Value) {
         self.call(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }));
     }
 
-    fn edit(&mut self, args: &Value) {
+    pub(super) fn edit(&mut self, args: &Value) {
         let id = self.doc.features().features().last().unwrap().id().0;
         self.call(METHOD_FEATURES_EDIT, &json!({ "id": id, "args": args }));
     }
 
     /// Click each place from above.
-    fn clicks(&mut self, command: &str, places: &[[f64; 2]]) -> Result<Vec<String>, String> {
+    pub(super) fn clicks(
+        &mut self,
+        command: &str,
+        places: &[[f64; 2]],
+    ) -> Result<Vec<String>, String> {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         let pick = |(index, [x, y]): (usize, &[f64; 2])| {
             let line = [[*x, *y, 10.0], DOWN];
@@ -54,7 +58,7 @@ impl Model {
         places.iter().enumerate().map(pick).collect()
     }
 
-    fn measure(
+    pub(super) fn measure(
         &mut self,
         command: &str,
         places: &[[f64; 2]],
@@ -66,25 +70,25 @@ impl Model {
             .unwrap()
     }
 
-    fn shown(&mut self) -> pick::ShownLocator {
+    pub(super) fn shown(&mut self) -> pick::ShownLocator {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         evaluated.shown_locators(&self.doc).remove(0)
     }
 
-    fn text(&mut self) -> String {
+    pub(super) fn text(&mut self) -> String {
         let shown = self.shown();
         assert_eq!(shown.problem, None);
         shown.labels[0].1.clone()
     }
 
-    fn reopen(&mut self) {
+    pub(super) fn reopen(&mut self) {
         let saved = PartCodec::save_opd(&self.doc).unwrap();
         self.doc = PartCodec::load_opd(&saved).unwrap();
         self.eval = PartEvaluationService::new();
     }
 }
 
-fn line(end: [f64; 3]) -> Value {
+pub(super) fn line(end: [f64; 3]) -> Value {
     json!({ "shape": "line", "points": [[0, 0, 0], end] })
 }
 
@@ -92,8 +96,8 @@ fn arc(radius: f64) -> Value {
     json!({ "shape": "arc", "points": [[radius, 0, 0], [0, radius, 0], [-radius, 0, 0]] })
 }
 
-fn flat_surface(x: f64) -> Value {
-    let row = |y: f64| [0.0, 5.0, 10.0].map(|along| [along + x, y, 0.0]);
+pub(super) fn flat_surface() -> Value {
+    let row = |y: f64| [0.0, 5.0, 10.0].map(|along| [along, y, 0.0]);
     json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] })
 }
 
@@ -122,7 +126,7 @@ fn a_projected_distance_keeps_its_view_and_its_prefix() {
 
 #[test]
 fn the_ends_on_a_curve_and_on_a_surface_have_their_names() {
-    let mut model = Model::with("networkSurface", &flat_surface(0.0));
+    let mut model = Model::with("networkSurface", &flat_surface());
     model.add(
         "keypointCurve",
         &json!({ "shape": "line", "points": [[0, 12, 0], [10, 12, 0]] }),
@@ -131,8 +135,12 @@ fn the_ends_on_a_curve_and_on_a_surface_have_their_names() {
     model.reopen();
     assert_eq!(model.text(), "70 mm");
     assert_eq!(
-        model.shown().ends,
-        ["Point-on-Curve Locator", "Point-on-Surface Locator"]
+        model.shown().details,
+        [
+            "Distance: 70 mm",
+            "Point-on-Curve Locator at 40 mm, 120 mm, 0 mm",
+            "Point-on-Surface Locator at 40 mm, 50 mm, 0 mm"
+        ]
     );
 }
 
@@ -184,7 +192,7 @@ fn an_angle_is_correct_at_90_and_at_180_degrees() {
 
 #[test]
 fn the_closest_point_is_on_the_surface_and_not_at_the_click() {
-    let mut model = Model::with("networkSurface", &flat_surface(0.0));
+    let mut model = Model::with("networkSurface", &flat_surface());
     model.add(
         "keypointCurve",
         &json!({ "shape": "line", "points": [[5, 5, 0.5], [5, 5, 3]] }),
@@ -281,10 +289,9 @@ fn a_hidden_locator_stays_in_the_file() {
     let id = model.measure(DISTANCE, &[[0.0, 0.0], [5.0, 0.0]], &[]);
     model.doc.show_locator(id, false).unwrap();
     model.reopen();
-    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
-    assert!(evaluated.shown_locators(&model.doc).is_empty());
+    assert!(model.shown().hidden);
     model.doc.show_locator(id, true).unwrap();
-    assert_eq!(model.text(), "50 mm");
+    assert!(!model.shown().hidden);
 }
 
 #[test]
@@ -302,4 +309,51 @@ fn an_anchor_reads_back_from_its_text() {
     for text in ["", "vertex:", "edge:0a@2", "face:0a@0.5", "sketch"] {
         assert!(text.parse::<LocatorAnchor>().is_err(), "{text}");
     }
+}
+
+#[test]
+fn an_annotation_follows_the_surface_and_a_file_keeps_its_words() {
+    let mut model = Model::with("networkSurface", &flat_surface());
+    let words = [("text".to_owned(), PanelValue::Text("datum A".into()))];
+    model.measure("Inspect.Annotate", &[[2.0, 5.0]], &words);
+    model.reopen();
+    assert_eq!(model.text(), "datum A");
+    let moved = json!({ "bodyIndex": 0, "translation": [3.0, 0.0, 0.0] });
+    model.add("moveBody", &moved);
+    let shown = model.shown();
+    let [x, y, _] = shown.labels[0].3;
+    assert!(
+        (x - 5.0).abs() < 1e-6 && (y - 5.0).abs() < 1e-6,
+        "[{x}, {y}]"
+    );
+    assert!(shown.is_note);
+}
+
+#[test]
+fn a_preview_measures_and_does_not_change_the_document() {
+    let mut model = Model::with("keypointCurve", &line([5.0, 0.0, 0.0]));
+    let anchors = model.clicks(DISTANCE, &[[0.0, 0.0], [5.0, 0.0]]).unwrap();
+    let before = PartCodec::save_opd(&model.doc).unwrap();
+    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
+    let shown = evaluated.preview_locator(&model.doc, DISTANCE, &anchors, &[], DOWN);
+    assert_eq!(shown.unwrap().labels[0].1, "50 mm");
+    assert_eq!(PartCodec::save_opd(&model.doc).unwrap(), before);
+    assert!(model.doc.locator_names().is_empty());
+}
+
+/// A part from a version that had no locators. The file has no section for them, and to open, to
+/// measure, and to delete the locator again leaves the content of the next save as it was.
+#[test]
+fn a_part_of_an_earlier_version_does_not_change() {
+    let old =
+        include_bytes!("../../../../test-utilities/fixtures/extrusion/extrusion-rect-8mm.opd");
+    let mut doc = PartCodec::load_opd(old).unwrap();
+    assert!(doc.locator_names().is_empty());
+    let before = PartCodec::save_opd(&doc).unwrap();
+    assert!(!String::from_utf8_lossy(&before).contains("locators"));
+    let at = ["origin/point/center".to_owned()];
+    let id = doc.add_locator("Inspect.Annotate", &at, &[], DOWN).unwrap();
+    assert_ne!(PartCodec::save_opd(&doc).unwrap(), before);
+    doc.delete_locator(id).unwrap();
+    assert_eq!(PartCodec::save_opd(&doc).unwrap(), before);
 }

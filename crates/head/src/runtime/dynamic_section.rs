@@ -223,6 +223,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.set_clipping(clip.map(|plane| vec![section_plane(plane)]))
     }
 
+    pub(super) fn drag_evaluation(&mut self, position: [i32; 2]) {
+        self.drag_section(position);
+        self.drag_locator_label(position);
+    }
+
+    pub(super) fn release_evaluation(&mut self, position: [i32; 2]) {
+        self.release_section(position);
+        self.release_locator_label(position);
+    }
+
     /// Give a click to the running tool that evaluates the model.
     pub(super) fn try_route_evaluation_click(&mut self, position: [i32; 2]) -> bool {
         self.try_route_locator_click(position) || self.try_route_section_click(position)

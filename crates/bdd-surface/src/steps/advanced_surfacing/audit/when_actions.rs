@@ -82,11 +82,9 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I create an exclusive selection set named \"roof\" from that surface|\
-    I delete the construction plane and move one of the blend points|\
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
-    I drag its maximum label aside|\
     I drag the largest-gap label away from its station|\
     I duplicate the set|\
     I edit an input of the feature so that the surface is rebuilt|\
@@ -105,6 +103,10 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     }
     if step.value == "I create an exclusive selection set named \"roof\" from that surface" {
         create_exclusive_roof_from_surface(world);
+        return;
+    }
+    if step.value == "I edit the alignment" {
+        edit_last_feature(world);
         return;
     }
     if step.value == "I delete the round feature" {
@@ -170,7 +172,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
 
 #[when(regex = "^(?:\
     I path-array the bead along both curves|\
-    I pick the shared blend point|\
     I pick the shared edge for Stitch and Seam and build with stitches enabled|\
     I pick the whole body and the plane surface and intersect them|\
     I pick the whole body, place a region pin and choose Divide|\
@@ -294,13 +295,11 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
     I save the document, reopen it and move a neighbouring blend point|\
-    I save the document, reopen it and move the construction plane 1 mm along its normal|\
     I save the document, reopen it and move the curve|\
     I save the document, reopen it and move the source curve|\
     I save the document, reopen it and move the surface|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
     I save the document, reopen it and rebuild the fillet with a new radius|\
-    I save the document, reopen it and switch to the front view|\
     I save the document, reopen it and turn on symmetry for layer \"trim\"|\
     I save the scene and reopen it|\
     I save the working document and reopen it\

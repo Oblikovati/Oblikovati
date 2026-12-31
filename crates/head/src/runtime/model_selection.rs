@@ -5,14 +5,15 @@
 //! keeps the items here and draws their outlines.
 
 mod api_selection;
-mod tool_clicks;
+pub(super) mod tool_clicks;
 mod wire_bodies;
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
-use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
+use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
+use tool_clicks::ToolPick;
 
 /// Selected items of one document, in the text that a panel selector takes.
 #[derive(Default)]
@@ -90,8 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         use GuiShellAction as A;
         Some(match action {
             A::SelectBrowserFeature { document, feature } => {
-                let row = format!("feature:{}", feature.0);
-                self.click_row(*document, row, ClickMode::Replace)
+                self.click_feature_row(*document, *feature)
             }
             A::SelectBrowserSketch {
                 document,
@@ -102,6 +102,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.click_row(*document, row, mode_of(*toggle))
             }
             _ => return None,
+        })
+    }
+
+    fn click_feature_row(&mut self, document: u64, feature: DatumFeatureId) -> Result<(), String> {
+        let row = GuiBrowserChoice::ToggleFeatureSelection(feature);
+        let taken = self.take_pick_for_open_tool(ToolPick::Row(&row));
+        taken.unwrap_or_else(|| {
+            let row = format!("feature:{}", feature.0);
+            self.click_row(document, row, ClickMode::Replace)
         })
     }
 
@@ -226,7 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if let Some(placed) = self.take_click_for_open_tool(pixel) {
+        if let Some(placed) = self.take_pick_for_open_tool(ToolPick::Pixel(pixel, mode)) {
             return placed;
         }
         self.close_select_other();

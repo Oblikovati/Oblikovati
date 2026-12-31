@@ -2,6 +2,7 @@
 //! Curve Planarize: make a curve flat in the nearest plane, or in a plane that the user gives
 //! (#4405). The flat curve follows its source in each recompute.
 mod panel;
+mod stored_plane;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};

@@ -5,7 +5,7 @@ use crate::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
         PartFeatureKind as Kind,
-        test_args_fixture::{Fixture, OFF, chosen, fixture, selected},
+        test_args_fixture::{Fixture, OFF, chosen, fixture, identity_in, selected},
     },
     surfacing::NurbsCurve3D,
     tolerances::STRICT_GEOMETRIC_TOL,
@@ -98,6 +98,85 @@ fn a_work_plane_gives_the_place_of_the_flat_curve() {
     );
     part.panel(Kind::PlanarizeCurve, &[source, given, plane]);
     assert!(curve(&part).control_points.iter().all(|p| p[2] == 0.0));
+}
+
+/// A flat curve on a work plane at z = 3 cm, and the reference of that plane.
+fn flat_on_work_plane() -> (Fixture, u64) {
+    let (mut part, source) = bent();
+    let level = json!({ "kind": "fixed-frame", "origin": [0.0, 0.0, 3.0],
+        "xAxis": [1.0, 0.0, 0.0], "yAxis": [0.0, 1.0, 0.0] });
+    let made = part.request("workPlanes.create", &level).unwrap();
+    let plane = ("plane", selected([made["ref"].as_str().unwrap()]));
+    let given = ("projection", chosen("User Defined Plane"));
+    part.panel(Kind::PlanarizeCurve, &[source, given, plane]);
+    (part, identity_in(&made))
+}
+
+fn is_at(part: &Fixture, height: f64) -> bool {
+    let points = curve(part).control_points;
+    points.iter().all(|p| (p[2] - height).abs() < 1e-12)
+}
+
+#[test]
+fn a_flat_curve_keeps_its_place_when_its_plane_is_deleted() {
+    let (mut part, plane) = flat_on_work_plane();
+    assert!(is_at(&part, 3.0));
+    part.request("features.delete", &json!({ "id": plane }))
+        .unwrap();
+    assert!(
+        part.doc
+            .features()
+            .get(crate::feature::FeatureId(plane))
+            .is_err()
+    );
+    assert_eq!(part.shown("projection"), chosen("User Defined Plane"));
+    assert_eq!(part.shown("plane"), selected(["storedPlane:0,0,3,0,0,1"]));
+    part.assert_panel_shows_all_inputs();
+    let ids: Vec<_> = part
+        .doc
+        .features()
+        .features()
+        .iter()
+        .map(|f| f.id().0)
+        .collect();
+    let moved = json!({ "points": [[0, 0, 7], [1, 2, 1], [3, -1, 2], [5, 0, 2]] });
+    let edit = json!({ "id": ids[ids.len() - 2], "args": moved });
+    part.request("features.edit", &edit).unwrap();
+    part.request(
+        "features.edit",
+        &json!({ "id": ids[ids.len() - 1], "args": { "keepOriginals": false } }),
+    )
+    .unwrap();
+    assert!(is_at(&part, 3.0), "{:?}", curve(&part));
+}
+
+#[test]
+fn a_plane_that_another_feature_uses_stays() {
+    let (mut part, plane) = flat_on_work_plane();
+    let offset =
+        json!({ "kind": "plane-offset", "refs": [format!("plane/{plane}")], "offset": "5 mm" });
+    part.request("workPlanes.create", &offset).unwrap();
+    let error = part.request("features.delete", &json!({ "id": plane }));
+    assert!(error.is_err());
+    let shown = part.doc.features().features().iter().rev().nth(1).unwrap();
+    let PartFeatureDefinition::Surfacing(flat) = shown.definition() else {
+        panic!("{shown:?}");
+    };
+    assert_eq!(flat.input_refs().face_refs.len(), 1);
+}
+
+#[test]
+fn a_stored_plane_that_is_not_a_plane_is_refused() {
+    let (mut part, _) = bent();
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let base = json!({ "curve": { "featureId": id }, "projection": "plane" });
+    for text in [
+        "storedPlane:0,0,3",
+        "storedPlane:0,0,3,0,0,0",
+        "storedPlane:a,0,0,0,0,1",
+    ] {
+        part.assert_refused(KIND_PLANARIZE, &base, "plane", json!(text));
+    }
 }
 
 #[test]

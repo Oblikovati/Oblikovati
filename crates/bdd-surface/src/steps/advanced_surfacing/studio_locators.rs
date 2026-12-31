@@ -68,14 +68,21 @@ fn then_displayed_distance_increases_by_5_mm(world: &mut BddWorld) {
     assert_value_shown(world, 55.0, MM);
 }
 
+/// Add two lines of 100 mm that start at one point and end 2 mm apart.
+///
+/// # Example
+/// `add_two_curves(world);`
 #[given("two curves that differ by 0 to 2 mm")]
-fn given_two_curves_differ_0_to_2_mm(world: &mut BddWorld) {
+pub(crate) fn add_two_curves(world: &mut BddWorld) {
     create_keypoint_line(world, CURVES[0], FIRST, [10.0, 0.0, 0.0]);
     create_keypoint_line(world, CURVES[1], FIRST, [10.0, 0.2, 0.0]);
 }
 
 /// Start the tool, and click the places `on` of the two curves in a near view.
-fn compare_curves(world: &mut BddWorld, on: [Point3; 2]) {
+///
+/// # Example
+/// `compare_curves(world, [[9.0, 0.0, 0.0], [9.0, 0.18, 0.0]]);`
+pub(crate) fn compare_curves(world: &mut BddWorld, on: [Point3; 2]) {
     start_named_tool(world, "Curve to Curve");
     look_down_at(world, [on[0][0], on[0][1], CLOSE_VIEW_CM]);
     for place in on {
@@ -98,6 +105,7 @@ fn assert_near(shown: &[f64], expected: f64) {
 
 #[then("the locator reports a minimum near 0 mm and a maximum near 2 mm")]
 fn then_locator_reports_min_0_max_2_mm(world: &mut BddWorld) {
+    look_down_at(world, [-3.0, 0.0, 0.0]);
     let shown = shown_with_unit(world, MM);
     assert_near(&shown, 0.0);
     assert_near(&shown, 2.0);

@@ -9,14 +9,14 @@ pub(super) fn pick_origin_for_occ(world: &mut BddWorld, selector: Option<&str>, 
     if let Some(pt) = low_target_origin_collapse_point(&nodes, occ_idx, &target) {
         super::invalidate_a11y_cache();
         world.click_at(pt).expect("collapse assembly Origin");
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        world.settle_input();
         nodes = world.query_widgets().unwrap_or_default();
     }
     if let Some(sel) = selector {
         let pt = cached_center_or_wait(world, &nodes, sel, "selector center");
         super::invalidate_a11y_cache();
         world.click_at(pt).expect("click origin selector");
-        std::thread::sleep(std::time::Duration::from_millis(50));
+        world.settle_input();
     }
     let pt = cached_center_or_wait(world, &nodes, &target, "target center");
     super::invalidate_a11y_cache();

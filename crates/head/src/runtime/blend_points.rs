@@ -2,7 +2,10 @@
 //! Blend Curve Add Points: a click in the view inserts, adds, or removes a point of a curve that
 //! goes through its points (#4405). The part does the geometry; this file finds what the click hits.
 
-use super::{DesktopRuntime, freeform_specs::choice};
+use super::{
+    DesktopRuntime, blend_curve_tools::CurveTool, freeform_specs::choice,
+    model_selection::ClickMode,
+};
 use oblikovati_api::wire::METHOD_FEATURES_EDIT;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, DocumentId, Severity, Vec3};
@@ -17,11 +20,11 @@ const INSERT: &str = "Insert blend points inside a blend curve";
 const EXTEND: &str = "Add blend points to the end of a blend curve";
 const REMOVE: &str = "Remove the picked blend point";
 /// How far from a point or a curve a click still takes it.
-const PICK_RADIUS_PIXELS: f64 = 8.0;
-const NO_PART: &str = "expected an open part";
+pub(super) const PICK_RADIUS_PIXELS: f64 = 8.0;
+pub(super) const NO_PART: &str = "expected an open part";
 
 /// A blend point and its place (cm).
-type PlacedPoint = (ActivePoint, [f64; 3]);
+pub(super) type PlacedPoint = (ActivePoint, [f64; 3]);
 
 /// A blend point that a click selected.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -29,6 +32,13 @@ pub(super) struct ActivePoint {
     document: DocumentId,
     feature: u64,
     index: usize,
+}
+
+impl ActivePoint {
+    /// The feature and the number of the point.
+    pub(super) fn place(self) -> (u64, usize) {
+        (self.feature, self.index)
+    }
 }
 
 /// The state of the tool. The overlay depends on it.
@@ -50,50 +60,80 @@ fn panel() -> PropertyPanelSpec {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_blend_point_command(&mut self, command: &str) -> Result<bool, String> {
-        if command != COMMAND {
-            return Ok(false);
-        }
+        let (panel, title) = match CurveTool::of(command) {
+            Some(tool) => (tool.panel(), tool.title()),
+            None if command == COMMAND => (panel(), TITLE),
+            None => return Ok(false),
+        };
         if !self.is_active_part() {
-            return Err(format!("{TITLE}: expected an active part"));
+            return Err(format!("{title}: expected an active part"));
         }
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.frame.blend_points = BlendPointTool::default();
-        self.shell.open_property_panel(panel());
+        self.shell.open_property_panel(panel);
         self.status_message = "Click a blend curve".into();
         Ok(true)
     }
 
     pub(super) fn blend_point_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        spec.is_some_and(|spec| spec.command_id == COMMAND)
+        spec.is_some_and(|spec| spec.command_id == COMMAND) || self.open_curve_tool().is_some()
     }
 
-    /// Each click is complete, thus OK only closes the panel. `false` when another one is open.
+    /// Each click is complete, thus OK only closes the panel; only a lock comes with OK. `false`
+    /// when another panel is open.
     pub(super) fn commit_blend_point_panel(&mut self, keep_open: bool) -> bool {
         let is_open = self.blend_point_panel_is_open();
-        if is_open && !keep_open {
+        let is_done = match self.open_curve_tool() {
+            Some(tool @ CurveTool::Planarize) => {
+                let done = self.commit_curve_lock();
+                self.report_blend_action(tool.title(), done)
+            }
+            _ => true,
+        };
+        if is_open && is_done && !keep_open {
             self.shell.close_property_panel();
         }
         is_open
     }
 
     /// Do the action of the panel at the pixel. The panel shows why an action is refused.
-    pub(super) fn click_blend_point(&mut self, pixel: [i32; 2]) -> Result<(), String> {
+    pub(super) fn click_blend_point(
+        &mut self,
+        pixel: [i32; 2],
+        mode: ClickMode,
+    ) -> Result<(), String> {
+        if let Some(tool) = self.open_curve_tool() {
+            let done = self.click_with_curve_tool(tool, pixel, mode);
+            self.report_blend_action(tool.title(), done);
+            return Ok(());
+        }
         let action = self.blend_point_action();
-        self.shell.property_panel_mut().clear_diagnostics();
         let done = match action.as_str() {
             INSERT => self.insert_blend_point(pixel),
             EXTEND => self.extend_blend_curve(pixel),
             _ => self.remove_blend_point(pixel),
         };
+        self.report_blend_action(&action, done);
+        Ok(())
+    }
+
+    /// Show the result as the status, and a refusal also in the panel. `true` without a refusal.
+    pub(super) fn report_blend_action(
+        &mut self,
+        action: &str,
+        done: Result<String, String>,
+    ) -> bool {
+        self.shell.property_panel_mut().clear_diagnostics();
+        let is_done = done.is_ok();
         self.status_message = done.unwrap_or_else(|cause| {
             let refusal = format!("{action}: refused: {cause}");
             let shown = Diagnostic::new(Severity::Error, COMMAND, &refusal);
             self.shell.property_panel_mut().push_diagnostic(shown);
             refusal
         });
-        Ok(())
+        is_done
     }
 
     fn blend_point_action(&self) -> String {
@@ -167,7 +207,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The place at the pixel in the plane through `from` that is parallel to the screen.
-    fn place_beside(&self, from: [f64; 3], pixel: [i32; 2]) -> Result<[f64; 3], String> {
+    pub(in crate::runtime) fn place_beside(
+        &self,
+        from: [f64; 3],
+        pixel: [i32; 2],
+    ) -> Result<[f64; 3], String> {
         let (ray, _) = self.view_line_at(pixel)?;
         let mirror = self.view_mirror();
         let camera = [self.current_camera.eye, self.current_camera.target];
@@ -178,7 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(Vec3::add(ray.origin, Vec3::scale(ray.direction, along)))
     }
 
-    fn pixels_to(&self, at: [f64; 3], pixel: [i32; 2]) -> f64 {
+    pub(super) fn pixels_to(&self, at: [f64; 3], pixel: [i32; 2]) -> f64 {
         let shown = self.view_pixel(self.view_mirror().shown_point(at));
         shown.map_or(f64::INFINITY, |[x, y]| {
             f64::from(x - pixel[0]).hypot(f64::from(y - pixel[1]))
@@ -186,7 +230,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The blend point that is nearest to the pixel.
-    fn blend_point_at(&self, points: &[PlacedPoint], pixel: [i32; 2]) -> Option<ActivePoint> {
+    pub(super) fn blend_point_at(
+        &self,
+        points: &[PlacedPoint],
+        pixel: [i32; 2],
+    ) -> Option<ActivePoint> {
         let gaps = points.iter();
         let gaps = gaps.map(|(point, at)| (self.pixels_to(*at, pixel), *point));
         let nearest = gaps.min_by(|a, b| a.0.total_cmp(&b.0));
@@ -195,7 +243,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The points of the visible blend curves.
-    fn blend_points(&mut self) -> Result<Vec<PlacedPoint>, String> {
+    pub(super) fn blend_points(&mut self) -> Result<Vec<PlacedPoint>, String> {
         let shown = self.visible_features()?;
         let front = self.workspace.active_document().ok_or(NO_PART)?;
         let (document, part) = (front.id(), front.as_part().ok_or(NO_PART)?);
@@ -213,7 +261,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The features with a visible body. A hidden curve does not take a click.
-    fn visible_features(&mut self) -> Result<BTreeSet<u64>, String> {
+    pub(super) fn visible_features(&mut self) -> Result<BTreeSet<u64>, String> {
         let bodies = self.listed_bodies()?.into_iter();
         let shown = bodies.filter(|body| body.visible);
         Ok(shown.map(|body| body.feature_id).collect())
@@ -232,12 +280,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_open.then(|| self.frame.blend_points.clone())
     }
 
-    /// The places of the free blend points, and the place of the active one.
+    /// The places of the free blend points, and the places of the active and the picked ones.
     pub(super) fn blend_point_marks(&mut self) -> Result<[Vec<[f64; 3]>; 2], String> {
         let active = self.active_blend_point();
+        let picked = self.picked_blend_points();
+        let is_picked = |point: &ActivePoint| {
+            let picked = picked.get(&point.feature);
+            picked.is_some_and(|points| points.contains(&point.index))
+        };
         let points = self.blend_points()?.into_iter();
         let (active, free): (Vec<_>, Vec<_>) =
-            points.partition(|(point, _)| Some(*point) == active);
+            points.partition(|(point, _)| Some(*point) == active || is_picked(point));
         Ok([free, active].map(|found| found.into_iter().map(|it| it.1).collect()))
     }
 }

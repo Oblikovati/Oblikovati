@@ -26,6 +26,7 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::SymmetrySetArgs;
 
 const PLANE_ALIGN: &str = "Symmetry Plane Align";
+const PROJECT: &str = "Project For Position";
 const SYMMETRIC_FILLET: &str = "Symmetric Fillet";
 const TWO_SETS: &str = "fixtures/cad/advanced-surfacing/two-sets-intersecting.opd";
 const FLOW: &str = "Flow Control Interior";
@@ -90,7 +91,28 @@ fn given_surface_edge_short_of_plane(world: &mut BddWorld, gap_mm: f64) {
 #[given("Project For Position is off")]
 fn given_project_for_position_off(world: &mut BddWorld) {
     open_tool(world, PLANE_ALIGN);
-    expect::widget_checked(world, &["Project For Position"], false);
+    reveal(world, PROJECT);
+    expect::widget_checked(world, &[PROJECT], true);
+    click_ui_widget(world, PROJECT);
+    expect::widget_checked(world, &[PROJECT], false);
+}
+
+/// Align the surface of the scenario, and leave its edge where it is.
+///
+/// # Example
+/// `align_without_projection(world);`
+pub(crate) fn align_without_projection(world: &mut BddWorld) {
+    given_project_for_position_off(world);
+    when_apply_symmetry_plane_align(world);
+}
+
+/// The open edit panel has the value that the user set.
+///
+/// # Example
+/// `assert_projection_off(world);`
+pub(crate) fn assert_projection_off(world: &mut BddWorld) {
+    reveal(world, PROJECT);
+    expect::widget_checked(world, &[PROJECT], false);
 }
 
 /// The scenario tells no action, thus this step does the complete alignment.
@@ -128,7 +150,10 @@ fn pairs_at_plane(world: &BddWorld) -> Vec<[Point3; 2]> {
 }
 
 /// A surface is tangent to its mirrored half when it is square to the plane.
-fn assert_square_to_plane(world: &BddWorld, gap_cm: f64) {
+///
+/// # Example
+/// `assert_square_to_plane(world, 0.1);`
+pub(crate) fn assert_square_to_plane(world: &BddWorld, gap_cm: f64) {
     for [edge, next] in pairs_at_plane(world) {
         let step = minus(next, edge);
         assert!(

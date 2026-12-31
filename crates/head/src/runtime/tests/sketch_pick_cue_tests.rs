@@ -12,7 +12,7 @@ use super::{
 use oblikovati_api::wire::{
     METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_ADD_ENTITY,
 };
-use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
+use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchMoveStage, GuiSketchPickCue};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::json;
 
@@ -337,4 +337,27 @@ fn move_offers_the_items_at_the_last_click_until_the_base_point() {
     rt.apply_sketch_move_shell_action(oblikovati_gui::GuiSketchMoveAction::ChooseBase);
     click(&mut rt, [6.0, 3.0]);
     assert_eq!(cue(&rt), None);
+}
+
+/// Spline-interpolation-38: a base point does not answer which item of the open list to move.
+#[test]
+fn move_asks_for_the_geometry_again_when_its_list_got_no_answer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    // The panel of Move covers the other end of the line.
+    let end = [0.0, 1.0];
+    rt.begin_sketch_move();
+    let choose_base = |rt: &mut Runtime| {
+        rt.apply_sketch_move_shell_action(oblikovati_gui::GuiSketchMoveAction::ChooseBase);
+        click(rt, [6.0, 3.0]);
+        rt.build_frame_commands().sketch_move.expect("Move").stage
+    };
+    click(&mut rt, end);
+    give(&mut rt, GuiPickCueChoice::ShowList(true));
+    assert_eq!(choose_base(&mut rt), GuiSketchMoveStage::Geometry);
+    assert_eq!(rt.last_move_pick(), None);
+    click(&mut rt, end);
+    give(&mut rt, GuiPickCueChoice::ShowList(true));
+    give(&mut rt, GuiPickCueChoice::Choose(0));
+    assert_eq!(choose_base(&mut rt), GuiSketchMoveStage::Target);
 }

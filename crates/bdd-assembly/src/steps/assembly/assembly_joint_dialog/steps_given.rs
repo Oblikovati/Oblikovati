@@ -284,7 +284,7 @@ fn given_place_joint_open_planar_first(world: &mut BddWorld) {
     super::steps_when::select_joint_type_gui(world, "Planar");
     super::steps_when_origin_pick::pick_origin_for_occ(world, None, 1);
     let _ = wait_for_widget(world, "Origin 2");
-    std::thread::sleep(std::time::Duration::from_millis(60));
+    world.settle_input();
 }
 
 #[given("the expanded Drive window is open for that joint")]

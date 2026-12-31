@@ -48,6 +48,7 @@ mod resolve_params;
 mod resolve_pieces;
 mod side_outputs;
 mod sketch_curves;
+mod stored_plane;
 mod surface_curve;
 #[cfg(test)]
 mod tests;
@@ -340,6 +341,16 @@ pub enum SurfacingOperation {
         gap: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<AlignSurfaceOptions>,
+    },
+    /// A surface that continues in its image at a symmetry plane.
+    SymmetryPlaneAlign {
+        base_surface: NurbsSurfacePatch,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// The same surface with other directions of U and V.
+    ReverseUv {
+        base_surface: NurbsSurfacePatch,
+        change: crate::surfacing::uv_directions::UvChange,
     },
     RebuildSurface {
         base_surface: NurbsSurfacePatch,

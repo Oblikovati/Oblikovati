@@ -4,7 +4,7 @@ use super::{KIND_PROJECT_CURVE, disabled, is_shown};
 use crate::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
-        PartFeatureKind as Kind,
+        PartFeatureKind as Kind, PartFeatureSlice,
         test_args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
     },
     surfacing::NurbsCurve3D,
@@ -109,6 +109,38 @@ fn a_picked_axis_stays_for_a_principal_direction_and_goes_for_the_view() {
     );
     assert_eq!(part.shown("vector"), selected([]));
     assert_eq!(part.shown("viewDirection"), view.1);
+}
+
+/// The lines with the vector in the panel of the newest feature.
+fn told_vector(part: &mut Fixture) -> Vec<String> {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    PartFeatureSlice::result_lines(&part.doc, &evaluated, None)
+}
+
+#[test]
+fn the_panel_tells_the_vector_object_and_the_direction() {
+    let (before, picks) = over_box();
+    let axis = ("vector", selected(["origin/axis/z"]));
+    let down = ("viewDirection", PanelValue::Text("0,0,2".into()));
+    let told = [
+        (
+            "Picked",
+            vec!["Vector: Z Axis", "Direction: 0.000, 0.000, 1.000"],
+        ),
+        ("Z", vec!["Direction: 0.000, 0.000, 1.000"]),
+        ("View", vec!["Direction: 0.000, 0.000, -1.000"]),
+        ("Normal", vec![]),
+    ];
+    for (option, lines) in told {
+        let mut part = before.clone_of();
+        let more = [
+            ("vectorOptions", chosen(option)),
+            axis.clone(),
+            down.clone(),
+        ];
+        part.panel(Kind::ProjectCurve, &with(&picks, &more));
+        assert_eq!(told_vector(&mut part), lines, "{option}");
+    }
 }
 
 #[test]

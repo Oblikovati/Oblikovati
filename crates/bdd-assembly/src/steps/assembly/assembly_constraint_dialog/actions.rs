@@ -141,7 +141,7 @@ pub(super) fn select_type_for_tab(world: &mut BddWorld, tab: &str, type_index: u
         .unwrap_or_else(|| panic!("invalid type index {type_index} for tab {tab:?}"));
     click_widget_live(world, label);
     if let Some(sol) = expected_type_solution(tab, type_index) {
-        std::thread::sleep(std::time::Duration::from_millis(80));
+        world.settle_input();
         if world.find_widget(sol).is_err() {
             click_widget_live(world, label);
         }
@@ -271,7 +271,7 @@ fn expand_occurrence_origin(world: &mut BddWorld, occ_name: &str) {
     if find_occ_origin_bounds(world, occ_name).is_none() {
         let occ = wait_for_widget(world, occ_name);
         click_tree_arrow(world, occ.bounds.expect("occurrence bounds"), occ_name);
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        world.settle_input();
     }
     let bounds = find_occ_origin_bounds(world, occ_name)
         .unwrap_or_else(|| panic!("expected Origin branch under occurrence {occ_name:?}"));

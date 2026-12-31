@@ -6,7 +6,7 @@ use super::eval_helpers::prism_failure_kind;
 use super::*;
 use crate::feature::{
     FeatureId,
-    non_parametric_base::NonParametricBaseOutputType,
+    non_parametric_base::{BrepBodyModel, NonParametricBaseOutputType},
     part::PartFeatureFailure,
     surfacing_feature::{OutputRole, ResolvedSurfacingFeature},
 };
@@ -83,13 +83,12 @@ fn classify_surfacing_output(
 }
 
 fn build_certified_surfacing_shape(
-    input: &ResolvedSurfacingFeature,
+    body_model: &BrepBodyModel,
 ) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
-    let body_model = input.build_body()?;
-    if let Some(sheet) = try_build_facet_sheet(&body_model)? {
+    if let Some(sheet) = try_build_facet_sheet(body_model)? {
         return Ok((sheet, NonParametricBaseOutputType::Surface, true));
     }
-    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)?;
+    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(body_model)?;
     let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;
     Ok((shape, output_type, has_faces))
@@ -103,10 +102,27 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let invalid = |m| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, m);
-        let built = build_certified_surfacing_shape(&input).map_err(invalid)?;
-        let topo = self.name_surfacing_shape(feature, &input, built);
-        Ok(NamedSolid::Derived(Box::new(topo.map_err(invalid)?)))
+        let named = self.named_surfacing_topology(feature, &input);
+        let topo = named.map_err(|cause| {
+            prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, cause)
+        })?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
+    }
+
+    fn named_surfacing_topology(
+        &self,
+        feature: FeatureId,
+        input: &ResolvedSurfacingFeature,
+    ) -> Result<BlendNamedTopology, String> {
+        let body = input.build_body()?;
+        let (shape, kind, has_faces) = build_certified_surfacing_shape(&body)?;
+        let res = self.source_body_resolution(&shape)?;
+        let (h, d) = (self.history, self.document);
+        if let Some(numbers) = input.source_edge_numbers(&body) {
+            let edges = (shape, &numbers[..]);
+            return BlendNamedTopology::from_renumbered_surface(h, (d, feature), edges, res);
+        }
+        self.name_surfacing_shape(feature, input, (shape, kind, has_faces), res)
     }
 
     fn name_surfacing_shape(
@@ -114,8 +130,8 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: &ResolvedSurfacingFeature,
         (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+        res: Option<PrismResolution>,
     ) -> Result<BlendNamedTopology, String> {
-        let res = self.source_body_resolution(&shape)?;
         let (h, d) = (self.history, self.document);
         let tag = input.role.map(OutputRole::tag);
         match (tag, input.operation.curve_parents()) {

@@ -27,7 +27,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     no surface is created or changed|\
-    one blend point is picked|\
     one fillet surface is created|\
     one fillet surface is created along the edge|\
     one section is drawn for each of the 10 planes at its own point and normal|\
@@ -64,9 +63,7 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
     the alignment definition records Modify Interior Allowed Only End|\
     the alignment definition records Modify Interior Allowed Only Start|\
     the alignment definition shows the requested continuity G3|\
-    the alignment refers to the same end of the curve|\
-    the annotation is still hidden and still listed among the locators|\
-    the annotation reads \"datum A\" and its leader starts at the same point\
+    the alignment refers to the same end of the curve\
     )$")]
 fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -87,7 +84,6 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the blend curve has degree 7|\
     the blend curve has degree 7 and Uniform knot spacing|\
     the blend point is at the same position as before the save and does not move with the surface|\
-    the blend point stays on the plane where the construction plane was|\
     the blend points of that curve are hidden again\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
@@ -149,8 +145,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the cut is redone on the original mesh along the new position of the curve|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
-    the document lists a point locator at the reference point|\
-    the document lists a point-on-curve locator and a point-on-surface locator at the two ends|\
     the document option for rational primitives is off|\
     the document option for rational primitives is on|\
     the duplicate is still an instance of the source|\
@@ -215,9 +209,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
     the instance shows the same change|\
     the intersection curves do not change|\
-    the label is at the dragged position|\
-    the label is at the dragged position and the measured value is unchanged|\
-    the label is at the same distance from the anchor as before|\
     the label is at the same place after save and reopen|\
     the label is drawn at the new place with a leader line to the station|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\

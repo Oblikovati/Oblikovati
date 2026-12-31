@@ -32,8 +32,7 @@ use cucumber::{gherkin::Step, given};
     a mesh converted from a curved patch, with a normal and a texture coordinate per vertex|\
     a mesh cut along a closed curve with Keep intersection history on|\
     a mesh with normals per vertex that was repaired|\
-    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off|\
-    a minimum and maximum deviation locator between two curves\
+    a mesh-to-surface locator made with Show Min on, Show Max on and Show Comb off\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     if step.value == "a group of three surfaces that I have ungrouped" {
@@ -81,9 +80,7 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a profile sweep preview with two profiles on one path|\
-    a radius locator whose label was dragged aside|\
     a reference plane rotated 30 degrees is the active construction plane|\
-    a reference point above a surface|\
     a reference with one alternative named \"Alt A\"|\
     a referenced file tessellated with a curve tolerance of 0\\.001 and a surface tolerance of 0\\.01|\
     a referenced file whose reference has been moved by \"100 0 0\"|\
@@ -168,8 +165,6 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
     a surface with one active CV and three passive CVs at different distances along the hull|\
     a surface with rotation \"0 0 0\" and local axes aligned to world|\
     a surface without construction history|\
-    a surface-to-surface locator between a patch and its rebuilt copy|\
-    a surface-to-surface locator with Show Mean on and Show Comb off|\
     a template surface near a scan mesh|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
@@ -229,10 +224,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted seam with Seam Depth 1 mm|\
     an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
-    an angle locator whose label was dragged aside|\
-    an annotation reading \"datum A\" anchored at a point on a surface|\
-    an annotation that I have hidden|\
-    an annotation whose label was dragged away from its anchor|\
     an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
     an instance of a group of two surfaces|\
@@ -260,8 +251,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    an object-to-plane locator between a curve and a construction plane|\
-    an object-to-plane locator with Show Mean off and Show Comb off|\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
     edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\
@@ -314,7 +303,6 @@ fn given_audit_group_29(_world: &mut BddWorld, step: &Step) {
     three small bead surfaces are picked|\
     two adjacent surfaces whose combined outline has four sides|\
     two blend curves sharing a point, curve A with G2 and curve B with G1 at that point|\
-    two blend curves that share one blend point|\
     two blend curves through the same points, one set to Relaxed and one set to Tight|\
     two blend curves, one set to Chord and one set to Uniform knot spacing|\
     two crossing surfaces intersected with Create Curves on Surface set to On First Surface|\
