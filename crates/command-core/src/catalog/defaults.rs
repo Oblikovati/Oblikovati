@@ -154,6 +154,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Freeform.ModifyCrease", "Modify Subdiv Crease"),
     ("View.ConstructionSurfaces", "Construction Surfaces"),
     ("Select.PickObject", "Pick Object"),
+    ("Select.PickByLayer", "Pick by Layer"),
     ("Select.PickTemplate", "Pick Template"),
     ("Select.PickVisible", "Pick Visible"),
     ("Select.PickSubdiv", "Pick Subdiv"),

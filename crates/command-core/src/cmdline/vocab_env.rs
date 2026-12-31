@@ -151,6 +151,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.Template", "TEMPLATE", &[], CommandCategory::View, CommandContext::Global, "Draw the picked objects as reference that a click does not select, or as usual again.", "TEMPLATE"),
     CommandSpec::new("Select.PickTemplate", "PICKTEMPLATE", &[], CommandCategory::View, CommandContext::Global, "Let a click select only templated objects.", "PICKTEMPLATE"),
     CommandSpec::new("Select.PickObject", "PICKOBJECT", &[], CommandCategory::View, CommandContext::Global, "Let a click select the objects that are not templates.", "PICKOBJECT"),
+    CommandSpec::new("Select.PickByLayer", "PICKBYLAYER", &[], CommandCategory::View, CommandContext::Global, "Let a click select all surfaces on the layer of the clicked one.", "PICKBYLAYER"),
     CommandSpec::new("Select.PickVisible", "PICKVISIBLE", &[], CommandCategory::View, CommandContext::Global, "Pick the surfaces that no other surface hides.", "PICKVISIBLE"),
     CommandSpec::new("Select.PickSubdiv", "PICKSUBDIV", &["PICKSUBDIVISIONBODY"], CommandCategory::View, CommandContext::Global, "Pick only subdivision bodies.", "PICKSUBDIV"),
     CommandSpec::new("Select.PickCv", "PICKCV", &[], CommandCategory::View, CommandContext::Global, "Pick control vertices of curves and surfaces.", "PICKCV"),

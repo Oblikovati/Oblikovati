@@ -306,6 +306,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Pick Template", Glyph::Select),
             ("Pick Object", Glyph::Select),
             ("Pick Visible", Glyph::Select),
+            ("Pick by Layer", Glyph::Select),
             ("Pick Subdiv", Glyph::Select),
             ("Pick CV", Glyph::Select),
             ("Pick Edge", Glyph::Select),
