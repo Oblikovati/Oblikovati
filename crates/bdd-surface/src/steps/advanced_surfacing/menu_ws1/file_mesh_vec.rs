@@ -130,7 +130,7 @@ fn then_file_contains_control_cage(world: &mut BddWorld) {
 
 #[given("a subdivision cage with a creased edge")]
 fn given_subdiv_cage_with_creased_edge(world: &mut BddWorld) {
-    create_creased_freeform_box(world, "BaseSubD", 2.0);
+    create_creased_freeform_box(world, "BaseSubD", 1.0);
 }
 
 #[when("I export as USD with Cage representation")]
