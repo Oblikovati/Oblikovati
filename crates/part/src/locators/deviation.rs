@@ -1,0 +1,156 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The locators with the smallest, the mean, and the largest deviation of a curve or a surface
+//! (#4405).
+
+use super::{
+    Locator, LocatorKind, LocatorOptions,
+    measurement::{LocatorReading, LocatorValue, Resolved, wrong_items},
+};
+use crate::{
+    eval::EvaluatedPart,
+    kernel::body_queries::{
+        deviation_range::{Deviation, DeviationRange, deviation_range},
+        deviation_target::DeviationTarget,
+        locator_geometry::is_beyond_border,
+    },
+    vec3::{add, lerp, scale},
+};
+use martensite_tkbrep::topods::Shape;
+use oblikovati_foundation::Dimension;
+
+pub(super) const MIN: &str = "Min";
+pub(super) const MEAN: &str = "Mean";
+pub(super) const MAX: &str = "Max";
+pub(super) const COMB: &str = "Comb";
+
+impl LocatorKind {
+    /// The locator has a smallest and a largest value.
+    pub(super) fn has_range(self) -> bool {
+        matches!(
+            self,
+            Self::CurveDeviation
+                | Self::CurveSurfaceDeviation
+                | Self::SurfaceDeviation
+                | Self::PlaneDeviation
+        )
+    }
+
+    /// Only the tool for a plane shows the mean value until the user changes it.
+    pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
+        let usual = item != MEAN || self == Self::PlaneDeviation;
+        options.switched.get(item).copied().unwrap_or(usual)
+    }
+}
+
+impl EvaluatedPart {
+    pub(super) fn deviation_reading(&self, locator: &Locator) -> Result<LocatorReading, String> {
+        let [from, to] = locator.anchors.as_slice() else {
+            return Err(wrong_items(locator.kind, &locator.anchors));
+        };
+        let pair = [self.resolve(from)?, self.resolve(to)?];
+        let (source, target, face) = measured_pair(pair, &locator.options)
+            .map_err(|cause| format!("{from} and {to}: {cause}"))?;
+        let range = locator.options.range.unwrap_or([0.0, 1.0]);
+        let found = deviation_range(&source, range, &target)?;
+        let mut reading = reading(locator, &found);
+        if locator.kind.shows(&locator.options, COMB) {
+            let comb = comb_lines(&found.comb, face.as_ref())?;
+            reading.lines.extend(comb);
+        }
+        Ok(reading)
+    }
+}
+
+/// The source, the target, and the face of the target if it has one. A plane is always the target.
+fn measured_pair(
+    [from, to]: [Resolved; 2],
+    options: &LocatorOptions,
+) -> Result<(Shape, DeviationTarget, Option<Shape>), String> {
+    let (source, target, face) = match (from, to) {
+        (Resolved::Plane(plane), object) | (object, Resolved::Plane(plane)) => {
+            (object, DeviationTarget::Plane(plane), None)
+        }
+        (source, Resolved::Face(face)) => (source, DeviationTarget::shape(&face)?, Some(face)),
+        (source, target) => {
+            let target = shape_of(target).ok_or(WANTED)?;
+            (source, target_of(&target, options)?, None)
+        }
+    };
+    Ok((shape_of(source).ok_or(WANTED)?, target, face))
+}
+
+const WANTED: &str = "expected a curve or a surface";
+
+fn shape_of(item: Resolved) -> Option<Shape> {
+    match item {
+        Resolved::Edge(shape) | Resolved::Face(shape) => Some(shape),
+        Resolved::Point(_) | Resolved::Plane(_) => None,
+    }
+}
+
+fn target_of(shape: &Shape, options: &LocatorOptions) -> Result<DeviationTarget, String> {
+    match options.projected_along {
+        Some(along) => DeviationTarget::seen_edge(shape, along),
+        None => DeviationTarget::shape(shape),
+    }
+}
+
+fn reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
+    let is_shown = |(item, _): &(&str, &Deviation)| locator.kind.shows(&locator.options, item);
+    let middle = found.comb.get(found.comb.len() / 2).unwrap_or(&found.least);
+    let mean = Deviation {
+        distance: found.mean,
+        ..*middle
+    };
+    let values = [(MIN, &found.least), (MEAN, &mean), (MAX, &found.most)];
+    let shown: Vec<_> = values.into_iter().filter(is_shown).collect();
+    let ends = shown.iter().filter(|(name, _)| *name != MEAN);
+    let spans: Vec<_> = ends.map(|(name, it)| (*name, [it.at, it.foot])).collect();
+    LocatorReading {
+        values: shown.iter().map(|(name, it)| value(name, it)).collect(),
+        lines: spans.iter().map(|(_, ends)| ends.to_vec()).collect(),
+        marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
+        spans,
+        tolerance: Some(found.tolerance),
+    }
+}
+
+/// The needles of the comb. A needle beyond the border of the surface has dashes, because it is not
+/// square to the surface.
+fn comb_lines(comb: &[Deviation], face: Option<&Shape>) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let mut lines = Vec::new();
+    for needle in comb {
+        let ends = [needle.at, needle.foot];
+        let is_beyond = |face: &Shape| is_beyond_border(face, needle.at, needle.foot);
+        match face.map(is_beyond).transpose()? {
+            Some(true) => lines.extend(dashes(ends)),
+            _ => lines.push(ends.to_vec()),
+        }
+    }
+    Ok(lines)
+}
+
+fn dashes([from, to]: [[f64; 3]; 2]) -> impl Iterator<Item = Vec<[f64; 3]>> {
+    let at = move |step: usize| lerp(from, to, step as f64 / DASH_STEPS as f64);
+    (0..DASH_STEPS)
+        .step_by(2)
+        .map(move |step| vec![at(step), at(step + 1)])
+}
+
+/// The dashes of a needle and the spaces between them.
+const DASH_STEPS: usize = 9;
+
+/// The label is on the source; the one of the mean value is on the line to the target.
+fn value(name: &'static str, found: &Deviation) -> LocatorValue {
+    let at = match name {
+        MEAN => scale(add(found.at, found.foot), 0.5),
+        _ => found.at,
+    };
+    LocatorValue {
+        name,
+        amount: Some(found.distance),
+        dimension: Dimension::Length,
+        at,
+        is_tie: false,
+    }
+}

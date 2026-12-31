@@ -3,16 +3,13 @@
 
 use super::{collections::add_flat_patch, drawn_panels::look_down_at};
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            domain_checks::{create_keypoint_arc, create_keypoint_circle, create_keypoint_line},
-            edit_panel::set_open_choice,
-            eval_ext2::locators::{add_points, click_places, measure},
-            geometry_probe::{Point3, edge_samples, edit_arguments},
-            locator_text::{DEGREES, MM, assert_label_at, assert_value_shown},
-            shared::{click_ui_widget, start_named_tool},
-        },
-        expect,
+    steps::advanced_surfacing::{
+        domain_checks::{create_keypoint_arc, create_keypoint_circle, create_keypoint_line},
+        edit_panel::set_open_choice,
+        eval_ext2::locators::{add_points, click_places, measure},
+        geometry_probe::{Point3, edge_samples, edit_arguments},
+        locator_text::{DEGREES, MM, assert_label_at, assert_label_count, assert_value_shown},
+        shared::{click_ui_widget, start_named_tool},
     },
     world::BddWorld,
 };
@@ -31,8 +28,8 @@ const RISING: [Point3; 2] = [[0.0; 3], [3.0, 0.0, 4.0]];
 const RISING_ANGLE: [Point3; 3] = [[4.0, 0.0, 3.0], [0.0; 3], [0.0, 4.0, 3.0]];
 const SQUARE: [Point3; 3] = [[4.0, 0.0, 0.0], [0.0; 3], [0.0, 4.0, 0.0]];
 /// The point is 5 mm above the surface, and the foot point is below it.
-const REFERENCE: Point3 = [5.0, 5.0, 0.5];
-const FOOT: Point3 = [5.0, 5.0, 0.0];
+pub(super) const REFERENCE: Point3 = [5.0, 5.0, 0.5];
+pub(super) const FOOT: Point3 = [5.0, 5.0, 0.0];
 /// Target in cm of a camera that is 5 cm above a curve, because a label is found only by its
 /// distance in pixels from the measured place.
 const CLOSE_VIEW_CM: f64 = -35.0;
@@ -61,7 +58,7 @@ fn measure_projected(world: &mut BddWorld, tool: &str, mode: &str, places: &[Poi
 }
 
 #[given("a distance locator between two construction points 50 mm apart")]
-fn given_distance_locator(world: &mut BddWorld) {
+pub(super) fn given_distance_locator(world: &mut BddWorld) {
     let ends = [[0.0; 3], [5.0, 0.0, 0.0]];
     create_keypoint_line(world, POINTS, ends[0], ends[1]);
     measure(world, "Measure Distance", &ends);
@@ -82,11 +79,11 @@ fn then_locator_displays_50(world: &mut BddWorld) {
 #[then("the locator still reports the projected length with its prefix")]
 fn then_projected_length_with_prefix(world: &mut BddWorld) {
     assert_value_shown(world, 30.0, MM);
-    expect::text_shown(world, &["Distance: 30 mm"]);
+    assert_label_count(world, "Distance: 30 mm", 1);
 }
 
 #[given("a radius locator at the middle of an arc of radius 10 mm")]
-fn given_radius_locator(world: &mut BddWorld) {
+pub(super) fn given_radius_locator(world: &mut BddWorld) {
     let places = semicircle(1.0);
     create_keypoint_arc(world, ARC, places);
     measure(world, "Measure Radius", &places[1..2]);
@@ -127,7 +124,7 @@ fn create_angle_sides(world: &mut BddWorld, [first, vertex, second]: [Point3; 3]
 }
 
 #[given("an angle locator on three construction points that displays 90 degrees")]
-fn given_angle_locator(world: &mut BddWorld) {
+pub(super) fn given_angle_locator(world: &mut BddWorld) {
     create_angle_sides(world, SQUARE);
     measure(world, "Measure Angle", &SQUARE);
     assert_value_shown(world, 90.0, DEGREES);
@@ -155,7 +152,7 @@ fn then_moved_point_changes_angle(world: &mut BddWorld) {
 #[then("the locator still reports the projected angle with its prefix")]
 fn then_projected_angle_with_prefix(world: &mut BddWorld) {
     assert_value_shown(world, 90.0, DEGREES);
-    expect::text_shown(world, &["Angle: 90"]);
+    assert_label_count(world, "Angle: 90", 1);
 }
 
 #[given("a closest-point locator between a reference point and a surface that displays 5 mm")]

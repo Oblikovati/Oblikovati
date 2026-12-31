@@ -76,6 +76,8 @@ pub struct GuiModelBrowser {
     pub component_patterns: Vec<GuiComponentPattern>,
     /// The attached point clouds.
     pub scans: Vec<crate::GuiBrowserScan>,
+    /// The measurements that the document keeps.
+    pub locators: Vec<crate::GuiBrowserLocator>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
     /// The work planes that can follow the size of the model, and whether each one does.

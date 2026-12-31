@@ -100,7 +100,8 @@ fn skin_stations(
         Some(steps) => skin_surface_at(&sections, steps),
         None => skin_surface(&sections),
     };
-    transpose_patch(&skin.map_err(|cause| cause.to_string())?).map_err(|cause| cause.to_string())
+    let skin = skin.map_err(|cause| cause.to_string())?;
+    transpose_patch(&skin).map_err(|cause| cause.to_string())
 }
 
 /// The places as parts of the distance from the first one to the last one.
