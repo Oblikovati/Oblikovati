@@ -102,6 +102,7 @@ mod part_panel_picks;
 mod part_panels;
 mod pattern_menu;
 mod pick_filter;
+mod pick_tools;
 mod placement_guides;
 mod planar_projection;
 mod point_clouds;

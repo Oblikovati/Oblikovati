@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.model_measure = None;
         self.end_locator_tools();
         self.end_dynamic_section();
+        self.frame.pick_tools.stop();
         if escape_repl {
             drop(self.workspace.escape_command_line());
         }

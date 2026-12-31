@@ -208,7 +208,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) locators: super::locators::Locators,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
-    pub(super) pick_target: super::templates::PickTarget,
+    pub(super) pick_tools: super::pick_tools::PickTools,
     pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) point_clouds: super::point_clouds::DrawnPointClouds,

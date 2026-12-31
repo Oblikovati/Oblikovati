@@ -2,11 +2,12 @@
 //! Picks of objects, layers, names, and shaders with the pointer (#4304, review of #4453).
 
 use super::view_pick::{
-    assert_picked, assert_reported, box_around, click_shown, drag_places, pick_all,
+    assert_picked, assert_reported, box_around, click_shown, drag_places, owner, pick_all,
     pick_place_with, pick_with, picked_refs,
 };
 use crate::steps::{
     advanced_surfacing::{
+        assertions::live_bodies,
         audit::{
             collections::{
                 add_flat_patch, add_level_patch, body_keys, create_collection,
@@ -30,6 +31,7 @@ use oblikovati_api::{
     wire::AssignAppearanceArgs,
 };
 use serde_json::json;
+use std::collections::BTreeSet;
 
 const CUBE_SIDES: [&str; 6] = ["Bottom", "Top", "Front", "Back", "Left", "Right"];
 /// The front surface is above the back surface, as the camera sees them.
@@ -127,7 +129,7 @@ fn given_picked_cvs_and_surface(world: &mut BddWorld) {
     add_flat_patch(world, SIDE_BY_SIDE[0], [0.0, 6.0], [0.0, 6.0]);
     add_flat_patch(world, SIDE_BY_SIDE[1], [8.0, 14.0], [0.0, 6.0]);
     pick_place_with(world, "Pick CV", [0.0; 3]);
-    click_panel(world, SIDE_BY_SIDE[1]);
+    pick_with(world, "Pick Object", SIDE_BY_SIDE[1]);
     let refs = picked_refs(world).expect("picked items");
     assert_eq!(refs.len(), 2, "a CV and a surface, got {refs:?}");
 }
@@ -261,16 +263,33 @@ fn then_both_doors_picked(world: &mut BddWorld) {
 fn then_every_object_including_light_picked(world: &mut BddWorld) {
     eventually("picked objects", || {
         let refs = picked_refs(world)?;
-        let has_light = refs.iter().any(|text| text.starts_with("light"));
-        let is_all = has_light && refs.len() == 3;
-        let message = || format!("expected a curve, a surface and a light, got {refs:?}");
+        // The scene has its own light in addition to the one of the scenario.
+        let lights = world.client()?.lighting().lights();
+        let lights = lights.map_err(|cause| format!("lighting.lights: {cause}"))?;
+        let count = lights.lights.unwrap_or_default().len();
+        let picked = refs.iter().filter(|text| text.starts_with("light:"));
+        let bodies = live_bodies(world);
+        let owners = refs.iter().filter_map(|text| owner(&bodies, text));
+        let owners: BTreeSet<_> = owners.collect();
+        let objects = BTreeSet::from([CURVE, VISIBLE].map(String::from));
+        let is_all = count > 1 && picked.count() == count && owners == objects;
+        let message = || format!("expected {objects:?} and {count} lights, got {refs:?}");
         is_all.then_some(()).ok_or_else(message)
     });
 }
 
 #[then("that surface is not picked")]
 fn then_hidden_surface_not_picked(world: &mut BddWorld) {
-    assert_picked(world, &[VISIBLE]);
+    eventually("picked objects", || {
+        let refs = picked_refs(world)?;
+        let bodies = live_bodies(world);
+        let owners: Vec<_> = refs
+            .iter()
+            .filter_map(|text| owner(&bodies, text))
+            .collect();
+        let message = || format!("expected only {VISIBLE:?} picked, got {owners:?}");
+        (owners == [VISIBLE]).then_some(()).ok_or_else(message)
+    });
 }
 
 #[then("nothing is picked and the control panel shows no selection")]

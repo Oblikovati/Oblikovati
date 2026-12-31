@@ -25,7 +25,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.clear_navigation_mode();
-        self.frame.pick_target = super::templates::PickTarget::default();
+        self.frame.pick_tools.stop();
         self.escape_command_line_with_cues();
     }
 
