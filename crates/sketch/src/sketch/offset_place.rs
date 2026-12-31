@@ -23,13 +23,7 @@ impl OffsetChain {
         new_id: NewId<'_>,
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         let shapes = self.shapes_at(offset)?;
-        let mut placement = Placement {
-            sketch: sketch.clone(),
-            corners: BTreeMap::new(),
-            associated,
-            first_lines: None,
-            new_id,
-        };
+        let mut placement = Placement::new(sketch.clone(), associated, new_id);
         let mut made = Vec::with_capacity(shapes.len());
         for ((curve, shape), corners) in self.curves.iter().zip(shapes).zip(self.corner_numbers()) {
             made.push(placement.add_beside(curve, shape, corners)?);
@@ -49,7 +43,17 @@ struct Placement<'a> {
     new_id: NewId<'a>,
 }
 
-impl Placement<'_> {
+impl<'a> Placement<'a> {
+    fn new(sketch: Sketch2D, associated: bool, new_id: NewId<'a>) -> Self {
+        Self {
+            sketch,
+            corners: BTreeMap::new(),
+            associated,
+            first_lines: None,
+            new_id,
+        }
+    }
+
     fn add_beside(
         &mut self,
         source: &ChainCurve,

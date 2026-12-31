@@ -20,6 +20,17 @@ pub(crate) fn relation_shape(relation: &PlanarConstraint) -> Option<RelationShap
         EllipseAxisAlignment {
             ellipse, vertical, ..
         } => (direction(*vertical), vec![*ellipse]),
+        _ => {
+            let pair = pair_shape(relation).map(|(kind, pair)| (kind, pair.to_vec()));
+            return pair.or_else(|| group_shape(relation));
+        }
+    };
+    Some(shape)
+}
+
+/// A relation of more than two entities.
+fn group_shape(relation: &PlanarConstraint) -> Option<RelationShape> {
+    Some(match relation {
         Symmetric { elements, axis } => (
             GEO_CONSTRAINT_SYMMETRY,
             vec![elements[0], elements[1], *axis],
@@ -27,9 +38,8 @@ pub(crate) fn relation_shape(relation: &PlanarConstraint) -> Option<RelationShap
         EqualOffset {
             reference, pair, ..
         } => (GEO_CONSTRAINT_OFFSET, [*reference, *pair].concat()),
-        _ => return pair_shape(relation).map(|(kind, pair)| (kind, pair.to_vec())),
-    };
-    Some(shape)
+        _ => return None,
+    })
 }
 
 fn pair_shape(

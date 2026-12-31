@@ -58,6 +58,9 @@ impl Sketch2D {
             C::Midpoint { point, line }
             | C::PointOnLine { point, line }
             | C::Offset { point, line, .. } => self.point_and_line_ends(*point, *line)?,
+            C::EqualOffset {
+                reference, pair, ..
+            } => self.equal_offset_points([*reference, *pair])?,
             _ => return Ok(None),
         }))
     }
@@ -172,9 +175,6 @@ impl Sketch2D {
                 lines, supplement, ..
             } => self.angle_points(*lines, *supplement).map(Into::into),
             C::Lines { lines, .. } => self.two_line_points(*lines),
-            C::EqualOffset {
-                reference, pair, ..
-            } => self.equal_offset_points([*reference, *pair]),
             C::Symmetric { elements, axis } => self.symmetric_points(*elements, *axis),
             C::Smooth { curves } => super::super::smooth::smooth_points(self, *curves),
             _ => unreachable!("all PlanarConstraint variants handled"),
