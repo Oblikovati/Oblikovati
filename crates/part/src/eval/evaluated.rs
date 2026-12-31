@@ -9,7 +9,6 @@ use crate::{
         FeatureHealthRecord, FeatureId,
         part::{PartFeatureEvaluation, PartFeatureFailure},
         simplify::SimplifyEnvelopeType,
-        ucs::ResolvedUcs,
         work_axis::WorkAxisLine,
         work_plane::WorkPlaneResolver,
     },
@@ -17,10 +16,11 @@ use crate::{
         AnalyticBodyProperties, EvaluationFailure, NamedEdgeHit, NamedFaceMesh, NamedSolid,
         PrismMeshOptions, body_queries::hex_key,
     },
+    locators::LocatorCache,
 };
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
 use oblikovati_sketch::SketchPlane;
-use std::sync::{Arc, atomic::AtomicU64};
+use std::sync::{Arc, Mutex, atomic::AtomicU64};
 
 /// Evaluation statistics proving prefix reuse and zero duplicate replays.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -62,6 +62,8 @@ pub struct EvaluatedPart {
     evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     stats: EvaluationStats,
     pub(super) names: super::health_text::FeatureNames,
+    /// The service gives the same cache to each of its results.
+    pub(crate) locators: Arc<Mutex<LocatorCache>>,
 }
 
 impl EvaluatedPart {
@@ -81,6 +83,7 @@ impl EvaluatedPart {
             evaluation,
             stats,
             names: Default::default(),
+            locators: Default::default(),
         }
     }
 
@@ -171,19 +174,6 @@ impl EvaluatedPart {
             .datum_evaluation()
             .point(feature)
             .map_err(|e| eval_err("work_point", e))
-    }
-
-    /// Read the evaluated orthonormal frame for a `Ucs` feature.
-    ///
-    /// # Example
-    /// ```no_run
-    /// fn frame(ev: &oblikovati_part::EvaluatedPart, id: oblikovati_foundation::DatumFeatureId) { let _ = ev.datum_ucs(id); }
-    /// ```
-    pub fn datum_ucs(&self, feature: FeatureId) -> Result<ResolvedUcs, DomainError> {
-        self.evaluation
-            .datum_evaluation()
-            .ucs(feature)
-            .map_err(|e| eval_err("ucs", e))
     }
 
     /// Resolve the real ADR-0021 body `ReferenceKey` for `feature`.

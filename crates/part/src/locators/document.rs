@@ -72,7 +72,7 @@ impl PartDocument {
         })
     }
 
-    fn next_locator_id(&self) -> u64 {
+    pub(super) fn next_locator_id(&self) -> u64 {
         let ids = self.extras.locators.iter().map(|locator| locator.id);
         ids.max().unwrap_or(0) + 1
     }

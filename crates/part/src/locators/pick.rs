@@ -188,7 +188,8 @@ impl EvaluatedPart {
         Ok(surface.map(LocatorAnchor::whole))
     }
 
-    /// Measure each locator of `part` on the geometry that it has now.
+    /// The value of each locator of `part` on the geometry that it has now. A measurement stays until
+    /// its own geometry changes.
     ///
     /// # Example
     /// ```
@@ -201,7 +202,11 @@ impl EvaluatedPart {
     pub fn shown_locators(&self, part: &PartDocument) -> Vec<ShownLocator> {
         let units = part.parameters().units();
         let locators = part.extras.locators.iter();
-        let show = |locator| ShownLocator::new(locator, self.read_locator(locator), units);
+        let mut cache = self.locator_cache();
+        // The locator of the open tool has the next ID.
+        let next = part.next_locator_id();
+        cache.keep_only(|id| id == next || locators.clone().any(|locator| locator.id == id));
+        let show = |locator| ShownLocator::new(locator, cache.read(self, locator), units);
         locators.map(show).collect()
     }
 
@@ -232,7 +237,7 @@ impl EvaluatedPart {
         let units = part.parameters().units();
         Ok(ShownLocator::new(
             &locator,
-            self.read_locator(&locator),
+            self.locator_cache().read(self, &locator),
             units,
         ))
     }

@@ -5,6 +5,9 @@
 //! user selects, and the measurement reads the exact B-rep and never the mesh of the display.
 
 mod anchor;
+mod cache;
+#[cfg(test)]
+mod cache_tests;
 mod deviation;
 #[cfg(test)]
 mod deviation_tests;
@@ -17,6 +20,7 @@ mod tests;
 mod value_text;
 
 pub(crate) use anchor::LocatorAnchor;
+pub(crate) use cache::LocatorCache;
 pub(crate) use measurement::angle_between;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
