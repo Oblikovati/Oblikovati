@@ -6,13 +6,18 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, ensure_subd_body, set_viewport_orientation, tap_named_key,
+    ensure_part_doc, set_viewport_orientation, tap_named_key,
 };
 use crate::steps::advanced_surfacing::{
-    audit::saved_planes::create_plane,
+    audit::{
+        drawn_panels::{look_down_at, pixel_of},
+        saved_planes::create_plane,
+    },
+    drawn_marks::{steps_across, view_area},
     geometry_probe::edge_poles,
     shared::{start_named_tool, submit_line},
     tool_picks::{keep_features, made},
+    tool_windows::fill_field,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -154,22 +159,45 @@ fn given_default_grid_displayed(world: &mut BddWorld) {
 
 #[when("I set the grid spacing preset to 10 mm")]
 fn when_set_grid_spacing_10(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    set_grid(world, &[("Grid Spacing", "10")]);
 }
 
 #[when("I set Grid Spacing 100 and Subdivisions 1 and click Go")]
 fn when_set_grid_100_subdiv_1(world: &mut BddWorld) {
-    ensure_subd_body(world, "SubDAction");
+    set_grid(world, &[("Grid Spacing", "100"), ("Subdivisions", "1")]);
+}
+
+/// The panel of this application accepts with OK, and not with Go.
+fn set_grid(world: &mut BddWorld, fields: &[(&str, &str)]) {
+    start_named_tool(world, "Grid Preset");
+    expect::panel_open(world, &["Preset Grid Options"], true);
+    for (field, value) in fields {
+        fill_field(world, field, value);
+    }
+    click_ui(world, "OK");
+}
+
+/// The middle row of a view from the top goes through one grid line for each `spacing` cm.
+fn assert_grid_lines(world: &mut BddWorld, spacing: f64) {
+    look_down_at(world, [0.0; 3]);
+    let area = view_area(world);
+    let [start, end] = [[0.0; 3], [spacing, 0.0, 0.0]].map(|at| pixel_of(world, at));
+    let expected = f64::from(area[2]) / f64::from(end[0] - start[0]);
+    let lines = steps_across(world, area) as f64 / 2.0;
+    assert!(
+        (lines - expected).abs() <= 1.0,
+        "a grid line every {spacing} cm: expected {expected} lines, got {lines}"
+    );
 }
 
 #[then("the grid lines are drawn every 10 mm")]
 fn then_grid_lines_every_10(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    assert_grid_lines(world, 1.0);
 }
 
 #[then("the grid shows only major lines 100 mm apart")]
 fn then_grid_major_lines_100(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    assert_grid_lines(world, 10.0);
 }
 
 #[given(regex = r#"^cameras "([^"]+)" and "([^"]+)" exist$"#)]
