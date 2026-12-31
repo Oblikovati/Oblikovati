@@ -120,6 +120,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             D::Finish(d) => self.evaluate_finish(b, id, d),
             D::IMate(d) => self.evaluate_imate(b, id, d),
             D::RepairBodies(d) => self.evaluate_repair_bodies(b, id, d),
+            D::ZeroTransforms(d) => self.evaluate_zero_transforms(b, d),
             _ => return None,
         })
     }

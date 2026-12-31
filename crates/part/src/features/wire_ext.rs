@@ -7,7 +7,9 @@ mod wire_analysis_surface;
 mod wire_brep_ext;
 pub(super) use crate::features::wire_body_queries;
 
-use crate::features::surfacing_slices::dynamic_section::try_dispatch_dynamic_section;
+use crate::features::surfacing_slices::{
+    dynamic_section::try_dispatch_dynamic_section, zero_transforms::try_dispatch_object_transforms,
+};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -79,6 +81,7 @@ fn try_dispatch_extended_groups(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| try_dispatch_object_transforms(doc, eval, method, json))
         .or_else(|| {
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         })

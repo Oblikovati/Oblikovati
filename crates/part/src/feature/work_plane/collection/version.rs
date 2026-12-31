@@ -3,7 +3,7 @@ use crate::feature::work_geometry::WorkPlaneDisplaySettings;
 
 use super::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError, WorkPlaneFeatureRecipe};
 
-pub(super) const MAX_PROGRAM_VERSION: u32 = 101;
+pub(super) const MAX_PROGRAM_VERSION: u32 = 102;
 
 pub(super) fn program_recipe_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
     let definitions = features

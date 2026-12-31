@@ -14,7 +14,7 @@ use crate::{
     feature::{FeatureId, surfacing_feature::SurfacingOperation},
     surfacing::{
         ContinuityOrder,
-        align_rebuild::surface_align::SurfaceEdgeContinuityReport,
+        align_rebuild::edge_continuity::SurfaceEdgeContinuityReport,
         fillets_blends::{
             ContactResult, FilletSide, FilletTrimType, SurfaceFilletSpec, contact_result,
             measured_radius_stations, measured_sides,

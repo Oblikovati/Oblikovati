@@ -104,8 +104,16 @@ pub(crate) fn pick_sides(world: &mut BddWorld) {
     expect::field_value(world, PICKS, "2/2");
 }
 
-fn preview_two_patches(world: &mut BddWorld, continuity: &str) {
+/// Open the document with P1 and P2.
+///
+/// # Example
+/// `show_two_patches(world);`
+pub(crate) fn show_two_patches(world: &mut BddWorld) {
     open_pinned_in_live_window(world, TWO_PATCHES);
+}
+
+fn preview_two_patches(world: &mut BddWorld, continuity: &str) {
+    show_two_patches(world);
     open_align(world, continuity);
     pick_sides(world);
 }

@@ -3,27 +3,28 @@
 
 use super::super::{
     align_rebuild::surface_align::extract_cross_isoparm, primary_surfaces::NurbsSurfacePatch,
-    symmetry::SurfaceBoundaryEdge, tool_contract::ClassAContinuityTolerances,
-    tool_contract::ContinuityOrder, trim_extend::cos::closest_point_on_patch,
+    surface_jet::SurfaceJet, surface_joint::JointDifference, symmetry::SurfaceBoundaryEdge,
+    tool_contract::ClassAContinuityTolerances, tool_contract::ContinuityOrder,
+    trim_extend::cos::closest_point_on_patch,
 };
-use super::fillet_solver::surface_normal_curvature;
 use super::surface_fillet::{SurfaceFilletSpec, build_fillet_patch_and_path, requested_orders};
 use crate::vec3;
 
 /// The number of places along the fillet.
 const STATIONS: usize = 17;
-/// tol:curvature - 1e-6 / cm; a smaller curvature is the noise of a flat surface.
-const FLAT: f64 = 1e-6;
+const MM_PER_CM: f64 = 10.0;
 
 /// The requested and the measured continuity of one side.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FilletSide {
     pub requested: ContinuityOrder,
-    /// G2 is the highest result, because the rate of the curvature is not measured.
+    /// `FreeBoundary` when the fillet does not touch its surface.
     pub achieved: ContinuityOrder,
     pub max_angle_deg: f64,
     /// The largest difference of the normal curvatures as a part of the larger one.
     pub max_curvature_diff: f64,
+    /// The largest difference of the curvature rates as a part of the larger one.
+    pub max_rate_diff: f64,
 }
 
 /// Measure both sides of the fillet of `spec`.
@@ -45,29 +46,31 @@ fn side(
     surface: &NurbsSurfacePatch,
     requested: ContinuityOrder,
 ) -> Result<FilletSide, String> {
-    let (mut angle, mut curvature) = (0.0_f64, 0.0_f64);
+    let (mut gap, mut worst) = (0.0_f64, JointDifference::default());
     for i in 0..STATIONS {
         let place = i as f64 / (STATIONS - 1) as f64;
-        let (turn, bend) = joint(fillet, edge, surface, place)?;
-        (angle, curvature) = (angle.max(turn), curvature.max(bend));
+        let (apart, found) = joint(fillet, edge, surface, place)?;
+        (gap, worst) = (gap.max(apart), worst.worst(found));
     }
-    Ok(FilletSide {
-        requested,
-        achieved: reached(angle, curvature),
-        max_angle_deg: angle,
-        max_curvature_diff: curvature,
-    })
+    Ok(FilletSide::new(requested, gap * MM_PER_CM, worst))
 }
 
-fn reached(angle: f64, curvature: f64) -> ContinuityOrder {
-    let limits = ClassAContinuityTolerances::default();
-    if !limits.passes_g1(angle) {
-        return ContinuityOrder::G0Position;
+impl FilletSide {
+    fn new(requested: ContinuityOrder, gap_mm: f64, worst: JointDifference) -> Self {
+        let found = [
+            gap_mm,
+            worst.angle_deg,
+            worst.curvature_ratio,
+            worst.rate_ratio,
+        ];
+        Self {
+            requested,
+            achieved: ClassAContinuityTolerances::default().reached(found),
+            max_angle_deg: worst.angle_deg,
+            max_curvature_diff: worst.curvature_ratio,
+            max_rate_diff: worst.rate_ratio,
+        }
     }
-    if curvature > limits.curvature_ratio {
-        return ContinuityOrder::G1Tangent;
-    }
-    ContinuityOrder::G2Curvature
 }
 
 /// The end of a section that is on `edge` of the fillet.
@@ -78,39 +81,22 @@ fn end_at(edge: SurfaceBoundaryEdge, (first, last): (f64, f64)) -> f64 {
     }
 }
 
-/// The angle in degrees and the relative difference of the curvatures across the edge at `place`.
+/// The gap in cm and the difference of the two surfaces across the edge at `place`.
 fn joint(
     fillet: &NurbsSurfacePatch,
     edge: SurfaceBoundaryEdge,
     surface: &NurbsSurfacePatch,
     place: f64,
-) -> Result<(f64, f64), String> {
+) -> Result<(f64, JointDifference), String> {
     let section = extract_cross_isoparm(fillet, edge, place)?;
     let end = end_at(edge, section.domain());
     let point = section.eval(end);
-    let [u, v] = closest_point_on_patch(surface, point, None);
+    let uv = closest_point_on_patch(surface, point, None);
     let missing = || format!("a normal at the edge of the fillet near {point:?} cm: it has none");
-    let normal = surface.normal(u, v).ok_or_else(missing)?;
     let across = section.unit_tangent(end).ok_or_else(missing)?;
     let (u0, u1) = fillet.u_domain();
-    let own = fillet.normal(u0 + place * (u1 - u0), end);
-    let angle = angle_between(own.ok_or_else(missing)?, normal);
-    let expected = surface_normal_curvature(surface, u, v, across, 1.0);
-    let bends = [section.curvature_vector(end), expected].map(|bend| vec3::dot(bend, normal));
-    Ok((angle, relative_difference(bends[0], bends[1])))
-}
-
-/// The angle between two lines: a normal can point to each side.
-fn angle_between(a: [f64; 3], b: [f64; 3]) -> f64 {
-    vec3::norm(vec3::cross(a, b))
-        .atan2(vec3::dot(a, b).abs())
-        .to_degrees()
-}
-
-fn relative_difference(a: f64, b: f64) -> f64 {
-    let largest = a.abs().max(b.abs());
-    match largest < FLAT {
-        true => 0.0,
-        false => (a - b).abs() / largest,
-    }
+    let own = SurfaceJet::of_patch(fillet, [u0 + place * (u1 - u0), end]);
+    let other = SurfaceJet::of_patch(surface, uv);
+    let found = JointDifference::between(&own, &other, across).ok_or_else(missing)?;
+    Ok((vec3::dist(point, surface.eval(uv[0], uv[1])), found))
 }

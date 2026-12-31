@@ -42,7 +42,7 @@ fn an_alignment_reports_what_it_reached() {
 /// The gap of the contract is in cm, and the measurement of the joint is in mm.
 #[test]
 fn the_gap_of_an_alignment_is_in_cm() {
-    let report = crate::surfacing::align_rebuild::surface_align::SurfaceEdgeContinuityReport {
+    let report = crate::surfacing::align_rebuild::edge_continuity::SurfaceEdgeContinuityReport {
         samples: 1,
         max_position_gap_mm: 5.0,
         max_tangent_angle_deg: 0.0,

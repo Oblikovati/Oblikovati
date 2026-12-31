@@ -229,6 +229,7 @@ pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
     let openers = [
         ("Surface", "tab"),
         ("Evaluate", "button"),
+        ("Modify", "button"),
         ("View", "tab"),
         ("More Visibility commands", "button"),
         ("More Navigate commands", "button"),

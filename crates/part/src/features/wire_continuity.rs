@@ -20,17 +20,20 @@ use crate::{
             EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
         },
     },
-    tolerances::PICK_HIT_TOL_CM,
+    surfacing::surface_joint::relative_difference,
     vec3::{cross, dist, dot, scale},
 };
 use oblikovati_api::wire::{
-    AnalysisContinuityArgs, AnalysisContinuityResult, ContinuityEntityRef, ContinuitySample,
-    ContinuityTolerances, FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM,
-    METHOD_ANALYSIS_CONTINUITY,
+    AnalysisContinuityArgs, ContinuityEntityRef, ContinuitySample, FACE_EVAL_CLOSEST_POINT,
+    FACE_EVAL_NORMAL_AT_PARAM, METHOD_ANALYSIS_CONTINUITY,
 };
 use oblikovati_foundation::DomainError;
 
 const DEFAULT_CONTINUITY_SAMPLES: usize = 17;
+
+/// A sample, and the difference of the curvature rates as a part of the larger one. The contract has
+/// only the difference itself, which does not tell if the surfaces are G3.
+pub(super) type RatedSample = (ContinuitySample, f64);
 
 /// Evaluate `analysis.continuity` across two surface edges or curve endpoints.
 pub(super) fn handle_continuity(
@@ -44,11 +47,12 @@ pub(super) fn handle_continuity(
     let solid_a = resolve_side_body(&evaluated, &args.a)?;
     let solid_b = resolve_side_body(&evaluated, &args.b)?;
     let (mode, samples) = evaluate_continuity_samples(solid_a, solid_b, &evaluated, &args, norm)?;
-    let rates = samples.iter().map(|sample| sample.g3_rate_diff);
-    let max_rate = rates.fold(0.0, f64::max);
-    let mut summary = summarize_continuity(mode, norm_name, samples, args.tolerances.as_deref());
-    summary.max_g3_rate_diff = max_rate;
-    encode_json(&summary)
+    let tolerances = args.tolerances.as_deref();
+    encode_json(&summarize_continuity(
+        (mode, norm_name),
+        samples,
+        tolerances,
+    ))
 }
 
 fn resolve_side_body<'a>(
@@ -65,7 +69,7 @@ fn evaluate_continuity_samples(
     evaluated: &EvaluatedPart,
     args: &AnalysisContinuityArgs,
     norm: CurvatureNormMode,
-) -> Result<(&'static str, Vec<ContinuitySample>), DomainError> {
+) -> Result<(&'static str, Vec<RatedSample>), DomainError> {
     if is_curve_endpoint_mode(solid_a, solid_b, evaluated, args) {
         let sample = sample_curve_endpoints(solid_a, solid_b, evaluated, args, norm)?;
         return Ok(("curveEndpoint", vec![sample]));
@@ -137,7 +141,7 @@ fn sample_surface_edges(
     args: &AnalysisContinuityArgs,
     count: usize,
     norm: CurvatureNormMode,
-) -> Result<Vec<ContinuitySample>, DomainError> {
+) -> Result<Vec<RatedSample>, DomainError> {
     let edge_a = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
     let faces = resolve_face_pair(solid_a, solid_b, evaluated, args, &edge_a)?;
     let ctx = build_seam_ctx(solid_a, solid_b, evaluated, faces, &args.b.edge_key, norm);
@@ -149,7 +153,7 @@ fn collect_seam_samples(
     ctx: &SeamEvalCtx<'_>,
     edge_a: &str,
     parts: &[f64],
-) -> Result<Vec<ContinuitySample>, DomainError> {
+) -> Result<Vec<RatedSample>, DomainError> {
     let (params, pts_a, tans_a) =
         evaluate_edge_tangents(ctx.solid_a, ctx.evaluated, edge_a, parts)?;
     let mut out = Vec::with_capacity(params.len());
@@ -176,7 +180,7 @@ fn eval_one_seam_sample(
     at: (f64, f64),
     pa: [f64; 3],
     tan: [f64; 3],
-) -> Result<ContinuitySample, DomainError> {
+) -> Result<RatedSample, DomainError> {
     let edge_b = ctx.edge_b.as_deref();
     let pb = project_to_partner(ctx.solid_b, ctx.evaluated, edge_b, &ctx.face_b, pa)?;
     let side_a = seam_side(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
@@ -194,19 +198,19 @@ fn assemble_seam_sample(
     (pa, pb): ([f64; 3], [f64; 3]),
     (na, ka, rate_a): SeamSide,
     (nb, kb, rate_b): SeamSide,
-) -> ContinuitySample {
+) -> RatedSample {
     let sign = partner_normal_sign(ctx.align_shell, na, nb);
-    ContinuitySample {
+    let sample = ContinuitySample {
         t,
         point_a: pa,
         point_b: pb,
         g0_gap: dist(pa, pb),
         g1_angle_deg: angle_between_deg(na, scale(nb, sign)),
         g2_curv_diff: ctx.norm.diff((ka, kb * sign), same_curvature),
-        // A normal that points to the other side also turns the direction across the seam, and
-        // the two changes of the sign cancel.
+        // An opposite normal also turns the direction across the seam: the two signs cancel.
         g3_rate_diff: (rate_a - rate_b).abs(),
-    }
+    };
+    (sample, relative_difference([rate_a, rate_b]))
 }
 
 fn resolve_face_pair(
@@ -402,87 +406,16 @@ fn fallback_face_normal(
     first_xyz(out.normals.as_deref())
 }
 
-fn summarize_continuity(
-    mode: &'static str,
-    norm_name: &'static str,
-    samples: Vec<ContinuitySample>,
-    tol: Option<&ContinuityTolerances>,
-) -> AnalysisContinuityResult {
-    let (pos_tol, tan_tol, curv_tol) = continuity_tolerances(tol);
-    let (max_g0, max_g1, max_g2) = max_continuity_deviations(&samples);
-    let pass_g0 = max_g0 <= pos_tol;
-    let pass_g1 = pass_g0 && max_g1 <= tan_tol;
-    let pass_g2 = pass_g1 && max_g2 <= curv_tol;
-    build_continuity_dto(
-        (mode, norm_name),
-        (max_g0, max_g1, max_g2),
-        (pass_g0, pass_g1, pass_g2),
-        samples,
-    )
-}
-
-fn max_continuity_deviations(samples: &[ContinuitySample]) -> (f64, f64, f64) {
-    samples.iter().fold((0.0, 0.0, 0.0), |(g0, g1, g2), s| {
-        (
-            g0.max(s.g0_gap),
-            g1.max(s.g1_angle_deg),
-            g2.max(s.g2_curv_diff),
-        )
-    })
-}
-
-fn build_continuity_dto(
-    (mode, norm_name): (&'static str, &'static str),
-    (max_g0_gap, max_g1_angle_deg, max_g2_curv_diff): (f64, f64, f64),
-    (pass_g0, pass_g1, pass_g2): (bool, bool, bool),
-    samples: Vec<ContinuitySample>,
-) -> AnalysisContinuityResult {
-    AnalysisContinuityResult {
-        mode: mode.to_owned(),
-        curvature_normalization: norm_name.to_owned(),
-        max_g0_gap,
-        max_g1_angle_deg,
-        max_g2_curv_diff,
-        pass_g0,
-        pass_g1,
-        pass_g2,
-        achieved: achieved_label(pass_g0, pass_g1, pass_g2).to_owned(),
-        samples: (!samples.is_empty()).then_some(samples),
-        ..Default::default()
-    }
-}
-
-fn achieved_label(pass_g0: bool, pass_g1: bool, pass_g2: bool) -> &'static str {
-    match (pass_g0, pass_g1, pass_g2) {
-        (_, _, true) => "G2",
-        (_, true, _) => "G1",
-        (true, _, _) => "G0",
-        _ => "none",
-    }
-}
-
-fn continuity_tolerances(t: Option<&ContinuityTolerances>) -> (f64, f64, f64) {
-    let pos = t
-        .map(|v| v.position)
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(PICK_HIT_TOL_CM);
-    let tan = t
-        .map(|v| v.tangent_deg)
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(0.5);
-    let curv = t
-        .map(|v| v.curvature_rel)
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(0.05);
-    (pos, tan, curv)
-}
-
 fn first_uv(raw: Option<&[f64]>) -> [f64; 2] {
     match raw {
         Some(s) if s.len() >= 2 => [s[0], s[1]],
         _ => [0.5, 0.5],
     }
 }
+
+#[path = "wire_continuity_summary.rs"]
+mod summary;
+use summary::summarize_continuity;
 
 #[path = "wire_continuity_shared.rs"]
 pub(crate) mod shared;

@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The options of an alignment of two surfaces (#4254, #4405).
-use super::{align_both::AlignIntersection, align_direction::AlignDirection};
+use super::{
+    align_both::AlignIntersection, align_direction::AlignDirection, align_spread::AlignSpread,
+    align_structure::AlignStructure,
+};
 use serde::{Deserialize, Serialize};
 
 fn is_default_direction(direction: &AlignDirection) -> bool {
@@ -47,6 +50,16 @@ pub struct AlignSurfaceOptions {
     /// What gives the direction of the second CV row of the moved surface.
     #[serde(default, skip_serializing_if = "is_default_direction")]
     pub direction: AlignDirection,
+    /// The degree and the spans of the moved surface across its edge.
+    #[serde(default, skip_serializing_if = "AlignStructure::is_automatic")]
+    pub structure: AlignStructure,
+    /// How far the change goes from the edge and along it.
+    #[serde(default, skip_serializing_if = "AlignSpread::is_default")]
+    pub spread: AlignSpread,
+    /// The tangent scales at the start and at the end of the aligned part of the edge. They replace
+    /// `tangent_scale`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tangent_scale_ends: Option<[f64; 2]>,
     /// The caller gave the moved surface as the second one. The alignment is the same.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub moves_second: bool,
@@ -66,17 +79,30 @@ impl Default for AlignSurfaceOptions {
             both: None,
             position_influence: None,
             direction: AlignDirection::Default,
+            structure: AlignStructure::default(),
+            spread: AlignSpread::default(),
+            tangent_scale_ends: None,
             moves_second: false,
             part: None,
         }
     }
 }
 
+impl AlignSurfaceOptions {
+    /// The tangent scales at the start and at the end of the aligned part of the edge.
+    ///
+    /// # Example
+    /// `assert_eq!(AlignSurfaceOptions::default().tangent_scales(), [1.0; 2]);`
+    pub fn tangent_scales(&self) -> [f64; 2] {
+        self.tangent_scale_ends.unwrap_or([self.tangent_scale; 2])
+    }
+}
+
 pub(super) fn validate_align_options(options: AlignSurfaceOptions) -> Result<(), String> {
-    if !options.tangent_scale.is_finite() || options.tangent_scale <= 0.0 {
+    let scales = options.tangent_scales();
+    if let Some(scale) = scales.iter().find(|it| !it.is_finite() || **it <= 0.0) {
         return Err(format!(
-            "align tangent_scale ({}) must be finite and > 0",
-            options.tangent_scale
+            "align tangent_scale ({scale}) must be finite and > 0"
         ));
     }
     if !options.curvature_scale.is_finite() || options.curvature_scale <= 0.0 {

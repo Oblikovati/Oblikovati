@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Rolling-ball Newton solver and directional normal curvature helpers for `surface_fillet`.
+//! Rolling-ball Newton solver for `surface_fillet`.
 
 use super::super::primary_surfaces::NurbsSurfacePatch;
-use super::fillet_solver::{FilletStation, eval_offset_point, eval_signed_normal};
+use super::fillet_solver::{FilletStation, eval_offset_point};
 use crate::vec3;
 
 pub(super) struct BallProblem<'a> {
@@ -217,68 +217,6 @@ fn no_contact_text(prob: &BallProblem<'_>, across: f64) -> String {
         t * 100.0,
         radius * MM_PER_CM
     )
-}
-
-pub(crate) fn surface_normal_curvature(
-    surf: &NurbsSurfacePatch,
-    u: f64,
-    v: f64,
-    unit_tan: [f64; 3],
-    sign: f64,
-) -> [f64; 3] {
-    let Some(rates) = tangent_param_rates(surf, u, v, unit_tan) else {
-        return [0.0; 3];
-    };
-    let (hi, lo) = clamped_uv_step(surf, (u, v), rates);
-    let ds = vec3::dist(surf.eval(hi.0, hi.1), surf.eval(lo.0, lo.1));
-    if ds < crate::tolerances::SINGULARITY_TOL {
-        return [0.0; 3];
-    }
-    eval_normal_curvature_diff(surf, (u, v), (hi, lo), (unit_tan, sign, ds)).unwrap_or([0.0; 3])
-}
-
-fn eval_normal_curvature_diff(
-    surf: &NurbsSurfacePatch,
-    (u, v): (f64, f64),
-    (hi, lo): ((f64, f64), (f64, f64)),
-    (unit_tan, sign, ds): ([f64; 3], f64, f64),
-) -> Option<[f64; 3]> {
-    let n0 = eval_signed_normal(surf, u, v, sign)?;
-    let np = eval_signed_normal(surf, hi.0, hi.1, sign)?;
-    let nm = eval_signed_normal(surf, lo.0, lo.1, sign)?;
-    Some(vec3::scale(
-        n0,
-        -vec3::dot(unit_tan, vec3::scale(vec3::sub(np, nm), 1.0 / ds)),
-    ))
-}
-
-fn clamped_uv_step(
-    surf: &NurbsSurfacePatch,
-    (u, v): (f64, f64),
-    (du, dv): (f64, f64),
-) -> ((f64, f64), (f64, f64)) {
-    let h = crate::tolerances::COARSE_SOLVER_TOL;
-    let ((u0, u1), (v0, v1)) = (surf.u_domain(), surf.v_domain());
-    (
-        ((u + h * du).clamp(u0, u1), (v + h * dv).clamp(v0, v1)),
-        ((u - h * du).clamp(u0, u1), (v - h * dv).clamp(v0, v1)),
-    )
-}
-
-fn tangent_param_rates(
-    surf: &NurbsSurfacePatch,
-    u: f64,
-    v: f64,
-    unit_tan: [f64; 3],
-) -> Option<(f64, f64)> {
-    let (su, sv) = (surf.du(u, v), surf.dv(u, v));
-    let (g11, g12, g22) = (vec3::dot(su, su), vec3::dot(su, sv), vec3::dot(sv, sv));
-    let det = g11 * g22 - g12 * g12;
-    if det.abs() < crate::tolerances::ULTRA_FINE_TOL {
-        return None;
-    }
-    let (r1, r2) = (vec3::dot(unit_tan, su), vec3::dot(unit_tan, sv));
-    Some(((g22 * r1 - g12 * r2) / det, (g11 * r2 - g12 * r1) / det))
 }
 
 fn det3(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
