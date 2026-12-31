@@ -68,10 +68,12 @@ fn ensure_replaceable(
     name: &str,
     replace_existing: bool,
 ) -> Result<(), Error> {
-    let known = &get_sketch(ctx.sketches, sketch_index)?
+    let sketch = get_sketch(ctx.sketches, sketch_index)?;
+    let is_known = sketch
         .drafting()
-        .custom_line_type;
-    if !replace_existing && known.as_ref().is_some_and(|known| known.name == name) {
+        .line_types()
+        .any(|known| known.name == name);
+    if is_known && !replace_existing {
         return Err(Error(format!(
             "lineTypeName {name:?} is loaded already: expected another name, or replaceExisting true"
         )));

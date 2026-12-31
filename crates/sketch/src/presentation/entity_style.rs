@@ -85,6 +85,21 @@ pub(super) fn entity_line_style_with_override(
     curve_role_line_style(entity.construction, entity.centerline)
 }
 
+/// The pattern of the line type when the sketch has it from a definition file.
+pub(super) fn loaded_pattern<'a>(
+    sketch: &'a ViewportSketchDisplay,
+    entity: SketchEntityId,
+    show_format: bool,
+    block_override: Option<BlockLineOverride<'a>>,
+) -> Option<&'a [f64]> {
+    let name = override_line_type(sketch, entity, block_override).filter(|_| show_format)?;
+    let loaded = sketch
+        .line_types
+        .iter()
+        .find(|loaded| loaded.name == name)?;
+    Some(&loaded.pattern)
+}
+
 fn non_empty_trimmed(s: &str) -> Option<&str> {
     let t = s.trim();
     (!t.is_empty()).then_some(t)
