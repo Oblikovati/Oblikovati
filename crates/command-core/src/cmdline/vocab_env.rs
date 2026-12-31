@@ -133,6 +133,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.NonProportional", "NONPROPORTIONAL", &[], CommandCategory::View, CommandContext::Global, "Give an orthographic view a different horizontal and vertical scale.", "NONPROPORTIONAL"),
     CommandSpec::new("View.ToggleNonProportional", "TOGGLENONPROPORTIONAL", &[], CommandCategory::View, CommandContext::Global, "Show the proportional view, or the last two scales again.", "TOGGLENONPROPORTIONAL"),
     CommandSpec::new("View.ClippingPlanes", "CLIPPINGPLANES", &[], CommandCategory::View, CommandContext::Global, "Set the near and the far distance of the picture.", "CLIPPINGPLANES"),
+    CommandSpec::new("View.CalibrateTrueScale", "CALIBRATE1:1", &["CALIBRATETRUESCALE"], CommandCategory::View, CommandContext::Global, "Measure a line on the display to show the model at its true size.", "CALIBRATE1:1"),
+    CommandSpec::new("View.ToggleTrueScale", "TOGGLE1:1", &["TRUESCALE"], CommandCategory::View, CommandContext::Global, "Show the model at its true size on the display, or the last view again.", "TOGGLE1:1"),
     CommandSpec::new("View.BoundingBox", "BOUNDINGBOX", &[], CommandCategory::View, CommandContext::Global, "Draw the picked bodies as their bounding box, or as usual again.", "BOUNDINGBOX"),
     CommandSpec::new("View.Template", "TEMPLATE", &[], CommandCategory::View, CommandContext::Global, "Draw the picked objects as reference that a click does not select, or as usual again.", "TEMPLATE"),
     CommandSpec::new("Select.PickTemplate", "PICKTEMPLATE", &[], CommandCategory::View, CommandContext::Global, "Let a click select only templated objects.", "PICKTEMPLATE"),

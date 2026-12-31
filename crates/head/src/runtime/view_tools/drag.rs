@@ -48,7 +48,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn press_view_tool(&mut self, tool: &ViewTool, position: [i32; 2]) -> bool {
-        if self.view_is_covered(position) {
+        if !tool.change.has_drag() || self.view_is_covered(position) {
             return false;
         }
         if let Some(reason) = self.refused_by_window(tool) {
@@ -65,7 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.view_tools.last_drag = Some(position);
         let moved = [0, 1].map(|axis| f64::from(position[axis] - last[axis]));
         match tool.change {
-            Change::Scales => {}
+            Change::Scales | Change::Display => {}
             Change::Track => self.pan_view(moved),
             Change::Planes => {
                 let [near, far] = self.shown_planes();

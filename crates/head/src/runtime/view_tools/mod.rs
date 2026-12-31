@@ -8,6 +8,7 @@ mod angles;
 mod drag;
 mod form;
 mod optics;
+mod true_scale;
 mod typed;
 
 use super::{DesktopRuntime, scene_upload};
@@ -33,9 +34,16 @@ enum Change {
     AzimuthElevation,
     Scales,
     Planes,
+    /// The scale of the display, and not the view.
+    Display,
 }
 
 impl Change {
+    /// Without a drag of the tool, the left button selects as usual.
+    const fn has_drag(self) -> bool {
+        !matches!(self, Self::Scales | Self::Display)
+    }
+
     /// The angles of an orthographic view are not a property of a camera.
     const fn needs_perspective(self) -> bool {
         matches!(
@@ -59,7 +67,7 @@ struct ViewTool {
     change: Change,
 }
 
-const TOOLS: [ViewTool; 8] = [
+const TOOLS: [ViewTool; 9] = [
     ViewTool {
         command: "View.Track",
         name: "Track",
@@ -108,6 +116,12 @@ const TOOLS: [ViewTool; 8] = [
         prompt: "Drag up to move the near plane away, or enter distances (near, far) (ABS):",
         change: Change::Planes,
     },
+    ViewTool {
+        command: true_scale::CALIBRATION,
+        name: "Calibrate 1:1",
+        prompt: "Measure the length of the displayed line and enter it into the Displayed Length field.",
+        change: Change::Display,
+    },
 ];
 
 impl ViewTool {
@@ -125,6 +139,7 @@ pub(super) struct ViewTools {
     start: CameraState,
     last_drag: Option<[i32; 2]>,
     optics: ViewOptics,
+    true_scale: true_scale::TrueScale,
 }
 
 impl ViewTools {
@@ -146,10 +161,15 @@ impl ViewTools {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command of this module; `false` when `command` is another command.
     pub(super) fn try_view_tool_command(&mut self, command: &str) -> Result<bool, String> {
-        if command == TOGGLE_SCALES {
-            self.toggle_scales();
-            return Ok(true);
+        match command {
+            TOGGLE_SCALES => self.toggle_scales(),
+            true_scale::TOGGLE => self.toggle_true_scale(),
+            _ => return self.try_start_view_tool(command),
         }
+        Ok(true)
+    }
+
+    fn try_start_view_tool(&mut self, command: &str) -> Result<bool, String> {
         let Some(tool) = TOOLS.iter().find(|tool| tool.command == command) else {
             return Ok(false);
         };
@@ -200,6 +220,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match tool.change {
             Change::Scales => self.type_scales(typed),
             Change::Planes => self.type_planes(typed),
+            Change::Display => typed
+                .over([0.0])
+                .and_then(|[displayed]| self.calibrate_display(displayed)),
             change => self.type_camera(change, typed),
         }
         .map_err(|reason| format!("{}: {reason}", tool.name))?;

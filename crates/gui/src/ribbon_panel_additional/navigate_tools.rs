@@ -12,6 +12,8 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Set Non Proportional View", Glyph::Stretch),
     ("Toggle Non Proportional View", Glyph::Vertical),
     ("Adjust Clipping Plane", Glyph::SectionView),
+    ("Calibrate 1:1", Glyph::Measure),
+    ("Toggle 1:1", Glyph::Scale),
 ];
 
 pub(super) const COMMANDS: &[(&str, &str)] = &[
@@ -24,6 +26,8 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Set Non Proportional View", "View.NonProportional"),
     ("Toggle Non Proportional View", "View.ToggleNonProportional"),
     ("Adjust Clipping Plane", "View.ClippingPlanes"),
+    ("Calibrate 1:1", "View.CalibrateTrueScale"),
+    ("Toggle 1:1", "View.ToggleTrueScale"),
 ];
 
 #[cfg(test)]

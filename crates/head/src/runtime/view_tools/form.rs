@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of a tool of the view, with the numbers of the camera (#4405).
 
-use super::{MM_PER_CM, ViewTool};
+use super::{Change, MM_PER_CM, ViewTool, true_scale};
 use crate::runtime::{DesktopRuntime, navigation::ViewFrame};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity};
@@ -11,7 +11,7 @@ use oblikovati_workspace::{CameraState, DocumentFiles};
 const VECTORS: [&str; 3] = ["Eye", "View", "Up"];
 const AXES: [&str; 3] = ["X", "Y", "Z"];
 const ZOOM: &str = "Zoom";
-const RESET: &str = "Reset";
+pub(super) const RESET: &str = "Reset";
 /// The angles that the camera can have, in degrees.
 const ZOOMS: [f64; 2] = [5.0, 120.0];
 
@@ -19,7 +19,7 @@ fn field_name(vector: usize, axis: usize) -> String {
     format!("{} {}", VECTORS[vector], AXES[axis])
 }
 
-fn field(label: String, value: String) -> PanelControlSpec {
+pub(super) fn field(label: String, value: String) -> PanelControlSpec {
     PanelControlSpec::TextInput {
         id: label.clone(),
         label,
@@ -39,16 +39,24 @@ fn camera_form(tool: &ViewTool, camera: &CameraState) -> PropertyPanelSpec {
     });
     let mut controls: Vec<_> = fields.collect();
     controls.push(field(ZOOM.into(), format!("{:.4}", camera.fov_degrees)));
-    controls.push(PanelControlSpec::Button {
-        id: RESET.into(),
-        label: RESET.into(),
-        enabled: true,
-    });
-    options_panel(tool, controls)
+    controls.push(button(RESET));
+    panel(tool, format!("{} Options", tool.name), controls)
 }
 
-fn options_panel(tool: &ViewTool, controls: Vec<PanelControlSpec>) -> PropertyPanelSpec {
-    let mut panel = PropertyPanelSpec::new(tool.command, format!("{} Options", tool.name));
+pub(super) fn button(label: &str) -> PanelControlSpec {
+    PanelControlSpec::Button {
+        id: label.into(),
+        label: label.into(),
+        enabled: true,
+    }
+}
+
+pub(super) fn panel(
+    tool: &ViewTool,
+    title: String,
+    controls: Vec<PanelControlSpec>,
+) -> PropertyPanelSpec {
+    let mut panel = PropertyPanelSpec::new(tool.command, title);
     panel.sections.push(PanelSection {
         id: "main".into(),
         title: "Options".into(),
@@ -58,13 +66,17 @@ fn options_panel(tool: &ViewTool, controls: Vec<PanelControlSpec>) -> PropertyPa
     panel
 }
 
-fn number_in(panel: &PropertyPanelSpec, name: &str) -> Result<f64, String> {
+pub(super) fn text_in(panel: &PropertyPanelSpec, name: &str) -> Option<String> {
     let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-    let text = controls.find_map(|control| match control {
-        PanelControlSpec::TextInput { id, value, .. } if id == name => Some(value.trim()),
+    controls.find_map(|control| match control {
+        PanelControlSpec::TextInput { id, value, .. } if id == name => Some(value.trim().into()),
         _ => None,
-    });
-    let text = text.ok_or_else(|| format!("{}: expected the field {name:?}", panel.title))?;
+    })
+}
+
+pub(super) fn number_in(panel: &PropertyPanelSpec, name: &str) -> Result<f64, String> {
+    let absent = || format!("{}: expected the field {name:?}", panel.title);
+    let text = text_in(panel, name).ok_or_else(absent)?;
     let number = text.parse().ok().filter(|value: &f64| value.is_finite());
     number.ok_or_else(|| format!("{name} {text:?}: expected a number"))
 }
@@ -107,11 +119,14 @@ fn camera_of(panel: &PropertyPanelSpec, present: &CameraState) -> Result<CameraS
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Show the numbers of the view now. A tool without a form shows nothing.
     pub(super) fn show_view_form(&mut self, tool: &ViewTool) {
-        if !tool.change.has_camera_form() {
-            return;
-        }
-        let form = camera_form(tool, self.workspace.camera());
-        if self.view_form_is_open() {
+        let is_open = self.view_form_is_open();
+        let form = match tool.change {
+            Change::Display if is_open => return,
+            Change::Display => true_scale::usual_panel(tool),
+            change if change.has_camera_form() => camera_form(tool, self.workspace.camera()),
+            _ => return,
+        };
+        if is_open {
             self.shell.update_property_panel(form);
         } else {
             self.shell.open_property_panel(form);
@@ -132,12 +147,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.edit_mirror_panel(name, value)
             || self.edit_badge_panel(name, value)
             || self.edit_locator_panel(name, value)
-            || self.edit_view_form(name)
+            || self.edit_view_form(name, value)
     }
 
     /// Reset reads the camera again, and the other fields wait for OK. `false` when another panel
     /// is open.
-    pub(super) fn edit_view_form(&mut self, name: &str) -> bool {
+    pub(super) fn edit_view_form(&mut self, name: &str, value: &PanelValue) -> bool {
         let Some(tool) = self
             .frame
             .view_tools
@@ -146,7 +161,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return false;
         };
-        if name == RESET {
+        if tool.change == Change::Display {
+            self.edit_calibration(tool, name, value);
+        } else if name == RESET {
             self.show_view_form(tool);
         }
         true
@@ -175,6 +192,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn accept_view_form(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+        if panel.command_id == true_scale::CALIBRATION {
+            return self.accept_calibration(panel);
+        }
         let next = camera_of(panel, self.workspace.camera())?;
         self.remember_view();
         self.show_view(next);
