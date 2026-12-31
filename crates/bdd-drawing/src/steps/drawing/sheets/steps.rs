@@ -218,7 +218,7 @@ fn focus_main_window(world: &mut BddWorld) {
         .and_then(|n| n.center())
         .unwrap_or([700, 450]);
     world.click_at(center).expect("focus drawing canvas");
-    std::thread::sleep(std::time::Duration::from_millis(100));
+    world.settle_input();
 }
 
 #[then("the second sheet becomes active")]

@@ -38,7 +38,7 @@ fn move_retry_without_changing(world: &mut BddWorld) {
 
 #[then("Move returns to geometry selection without changing the curve")]
 fn move_at_geometry_selection(world: &mut BddWorld) {
-    expect::status(world, &["Select geometry"]);
+    expect::status(world, &["Select sketch geometry to move"]);
     spline_history::is_at(world, 0);
 }
 

@@ -16,19 +16,16 @@ use crate::{
     },
     world::BddWorld,
 };
-use std::time::Duration;
 
 /// Smallest difference in one colour channel that a user can see.
 const VISIBLE: f64 = 12.0;
-/// The picture follows a change of the model with a delay.
-const DRAWN: Duration = Duration::from_millis(500);
 
 /// The colours near the lower left corner of the surface `name` when the camera looks down at it.
 fn colours_of(world: &mut BddWorld, name: &str) -> Vec<f64> {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
     look_down_at(world, centre);
-    std::thread::sleep(DRAWN);
+    world.settle_input();
     // The small toolbar of a picked face is beside the click in the middle.
     let beside = std::array::from_fn(|axis| low[axis] + (high[axis] - low[axis]) / 5.0);
     let area = area_at(world, beside);

@@ -271,7 +271,7 @@ fn when_press_esc(world: &mut BddWorld) {
 
 #[then("the view returns to where it was before the turntable started")]
 fn then_view_returns_to_start_position(world: &mut BddWorld) {
-    std::thread::sleep(TURN);
+    world.settle_input();
     let after = eye(world);
     let start = recall(world, "turntable-start");
     let way = distance(after, [start[0], start[1], start[2]]);

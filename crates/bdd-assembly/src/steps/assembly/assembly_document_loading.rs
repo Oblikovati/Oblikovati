@@ -31,11 +31,11 @@ fn staged_assembly_path(world: &BddWorld) -> std::path::PathBuf {
 fn select_staged_file_in_open_dialog(world: &mut BddWorld) {
     let staged = staged_assembly_path(world);
     assert!(staged.is_file(), "expected staged assembly at {staged:?}");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     world
         .type_text(&staged.to_string_lossy())
         .expect("type staged assembly path");
-    std::thread::sleep(std::time::Duration::from_millis(150));
+    world.settle_input();
 }
 
 fn close_active_doc_wire(world: &mut BddWorld) {
@@ -126,7 +126,7 @@ fn open_move_and_save_express_cache(world: &mut BddWorld) {
 fn close_and_select_in_open_dialog(world: &mut BddWorld) {
     close_active_doc_wire(world);
     click_widget_live(world, "Open");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     select_staged_file_in_open_dialog(world);
     world.assembly.active_dialog = Some("Open".into());
 }
@@ -234,7 +234,7 @@ fn close_assembly_and_open_blank_drawing(world: &mut BddWorld) {
 #[when("the user opens the assembly file selection dialog")]
 fn open_assembly_file_selection_dialog(world: &mut BddWorld) {
     click_widget_live(world, "Open");
-    std::thread::sleep(std::time::Duration::from_millis(120));
+    world.settle_input();
     world.assembly.active_dialog = Some("Open".into());
 }
 

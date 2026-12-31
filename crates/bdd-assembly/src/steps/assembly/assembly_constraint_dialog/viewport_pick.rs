@@ -108,7 +108,7 @@ pub(super) fn pick_occurrence_geometry(world: &mut BddWorld, occ_index: usize, t
     // Wait for the assembly dialog and viewport to settle after switching back from the part document.
     if let Some(dlg) = world.assembly.active_dialog.clone() {
         crate::steps::assembly::helpers::wait_for_widget(world, &dlg);
-        std::thread::sleep(std::time::Duration::from_millis(60));
+        world.settle_input();
     }
     let before = dialog_pick_signature(world);
     for (idx, local) in candidates.iter().enumerate() {
@@ -296,7 +296,7 @@ fn aim_camera_at(world: &BddWorld, camera: &CameraView, aim: CameraAim) {
         .expect("wire client")
         .view()
         .set_camera(&args);
-    std::thread::sleep(std::time::Duration::from_millis(80));
+    world.settle_input();
 }
 
 fn component_document(world: &BddWorld, occurrence: &OccurrenceInfo) -> u64 {

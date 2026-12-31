@@ -11,6 +11,7 @@ mod fillet_size;
 #[cfg(test)]
 mod fillet_size_tests;
 mod fillet_solver;
+mod fillet_spine;
 pub mod fillet_trim;
 pub mod flange;
 pub mod freeform_blend;
@@ -101,7 +102,7 @@ impl SurfaceFilletSpec {
         for &(fa, fb) in cands {
             (self.flip_normal_a, self.flip_normal_b) = (fa, fb);
             let (sa, sb) = (if fa { -1.0 } else { 1.0 }, if fb { -1.0 } else { 1.0 });
-            match fillet_solver::trace_fillet_stations_symmetric(self, sa, sb, r, n) {
+            match fillet_spine::FilletSpine::trace(self, (sa, sb), r, n) {
                 Ok(_) => return None,
                 Err(err) => {
                     first_err.get_or_insert(err);
@@ -127,8 +128,7 @@ impl SurfaceFilletSpec {
             }
             (probe.flip_normal_a, probe.flip_normal_b) = (fa, fb);
             let (sa, sb) = (if fa { -1.0 } else { 1.0 }, if fb { -1.0 } else { 1.0 });
-            fillet_solver::trace_fillet_stations_symmetric(&probe, sa, sb, initial_r, n_stations)
-                .is_ok()
+            fillet_spine::FilletSpine::trace(&probe, (sa, sb), initial_r, n_stations).is_ok()
         })
     }
 }

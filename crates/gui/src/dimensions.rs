@@ -7,6 +7,8 @@ pub enum GuiSketchSelectionPriority {
     #[default]
     Sketch,
     Annotation,
+    /// The curves, which are the edges and the borders of the faces, come before their points.
+    FaceAndEdges,
 }
 
 /// One choice about dimensions; example: `GuiDimensionAction::Start` starts the Dimension tool.
