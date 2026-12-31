@@ -82,6 +82,13 @@ impl SketchPreviewState {
         self.strokes = strokes;
         self.revision += 1;
     }
+
+    /// Give the same strokes to the window again. New strokes of the sketch cover older ones, thus
+    /// a selected curve lost its color when only its curvature comb changed (ellipse-21).
+    pub(super) fn draw_over_new_sketches(&mut self) {
+        self.dirty |= self.strokes.is_some();
+        self.revision += 1;
+    }
 }
 
 /// One cursor position in the form that the viewport reads.
