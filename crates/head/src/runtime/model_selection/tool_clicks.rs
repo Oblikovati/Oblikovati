@@ -20,6 +20,7 @@ enum ClickTool {
     Copies,
     BlendPoints,
     Locator,
+    Selection,
     Freeform,
 }
 
@@ -34,15 +35,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             (ClickTool::Component, Pixel(at, _)) => Some(self.place_component_at(at)),
             (ClickTool::Copies, Pixel(at, _)) => Some(self.place_copies_at(at)),
             (ClickTool::BlendPoints, Pixel(at, mode)) => Some(self.click_blend_point(at, mode)),
-            (ClickTool::Locator, Pixel(at, _)) => {
-                self.try_route_locator_click(at).then_some(Ok(()))
-            }
-            (ClickTool::Locator, Row(row)) => self.take_locator_row(row),
+            (ClickTool::Locator, pick) => self.take_locator_pick(pick),
+            (ClickTool::Selection, pick) => self.toggle_tool_pick(pick),
             // A Freeform panel does not take a click beside its cage.
             (ClickTool::Freeform, Pixel(at, _)) => {
                 self.offer_click_to_freeform_panel(at).then_some(Ok(()))
             }
             (_, Row(_)) => None,
+        }
+    }
+
+    fn take_locator_pick(&mut self, pick: ToolPick<'_>) -> Option<Result<(), String>> {
+        match pick {
+            ToolPick::Pixel(at, _) => self.try_route_locator_click(at).then_some(Ok(())),
+            ToolPick::Row(row) => self.take_locator_row(row),
         }
     }
 
@@ -55,6 +61,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ClickTool::BlendPoints
         } else if self.locator_tool_runs() {
             ClickTool::Locator
+        } else if self.pick_tool_runs() {
+            ClickTool::Selection
         } else {
             ClickTool::Freeform
         }

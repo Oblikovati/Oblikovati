@@ -73,7 +73,8 @@ struct OverlayKey {
     in_sketch: bool,
     visible: ObjectVisibilityView,
     guides: Option<ShownGuides>,
-    blend_tool: Option<BlendPointTool>,
+    /// The tool for blend points, and whether a selection tool shows the control vertices.
+    tools: (Option<BlendPointTool>, bool),
     /// The height of the view, when the overlay has crosses or guides. Their size on the screen is
     /// constant.
     view_height: Option<u64>,
@@ -133,7 +134,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             visible: self.workspace.object_visibility().clone(),
             view_height: self.overlay_height(guides.is_some()),
             guides,
-            blend_tool: self.shown_blend_tool(),
+            tools: (self.shown_blend_tool(), self.shows_hulls()),
         }
     }
 
@@ -216,7 +217,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         key: &OverlayKey,
         (selected, cross): (&Rgba, f64),
     ) -> Result<(), String> {
-        if key.blend_tool.is_none() {
+        if key.tools.0.is_none() {
             return Ok(());
         }
         let marks = self.blend_point_marks()?.into_iter();
@@ -259,6 +260,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.workspace.object_visibility(),
             (palette, cross),
         );
+        self.add_hulls(overlay, palette, cross)
+    }
+
+    /// The selection comes later, because a picked CV has the color of the selection.
+    fn add_hulls(
+        &mut self,
+        overlay: &mut WorkOverlay,
+        palette: &Palette,
+        cross: f64,
+    ) -> Result<(), String> {
+        let [hulls, vertices] = self.shown_hulls()?;
+        overlay.add_outline(&hulls, (&palette.border, cross));
+        overlay.add_outline(&vertices, (&CURVE_COLOR, cross));
         Ok(())
     }
 

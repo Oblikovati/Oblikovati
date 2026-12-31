@@ -17,18 +17,8 @@ use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
 
 const TEMPLATE: &str = "View.Template";
-const PICK_TEMPLATE: &str = "Select.PickTemplate";
-const PICK_OBJECT: &str = "Select.PickObject";
 const ATTRIBUTE_SET: &str = "oblikovati.display";
 const ATTRIBUTE: &str = "template";
-
-/// What a click in the view can select.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) enum PickTarget {
-    #[default]
-    Objects,
-    Templates,
-}
 
 fn set_request(document: u64, target: String) -> Result<WireRequest, String> {
     let value = Variant {
@@ -58,18 +48,10 @@ fn delete_request(document: u64, target: String) -> Result<WireRequest, String> 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command of this module; `false` when `command` is another command.
     pub(super) fn try_template_command(&mut self, command: &str) -> Result<bool, String> {
-        let (target, prompt) = match command {
-            TEMPLATE => return self.toggle_templates().map(|()| true),
-            PICK_TEMPLATE => (
-                PickTarget::Templates,
-                "Pick Template: click a templated object",
-            ),
-            PICK_OBJECT => (PickTarget::Objects, "Pick Object: click an object"),
-            _ => return Ok(false),
-        };
-        self.dismiss_all_domain_panels(true);
-        self.frame.pick_target = target;
-        self.status_message = prompt.into();
+        if command != TEMPLATE {
+            return Ok(false);
+        }
+        self.toggle_templates()?;
         Ok(true)
     }
 
@@ -145,7 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let items = [item?];
         let mut templates = self.template_bodies().into_iter();
         let is_template = templates.any(|body| is_picked(&body, &items));
-        let takes_templates = self.frame.pick_target == PickTarget::Templates;
+        let takes_templates = self.frame.pick_tools.takes_templates();
         let [item] = items;
         (is_template == takes_templates).then_some(item)
     }

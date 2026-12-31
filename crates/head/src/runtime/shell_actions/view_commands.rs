@@ -47,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_locator_command(command)?
             || self.try_object_look_command(command)?
             || self.try_template_command(command)?
+            || self.try_pick_command(command)?
             || self.try_body_visibility_command(command)?)
     }
 
