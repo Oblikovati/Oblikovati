@@ -66,6 +66,7 @@ fn only_a_label_with_an_editor_is_a_mark() {
     request.commands.constraint_glyphs.clear();
     let label = |pixel: [i32; 2], edit: Option<GuiDimensionEdit>| GuiDimensionLabel {
         pixel,
+        placed: false,
         line: None,
         bend: Vec::new(),
         witnesses: None,

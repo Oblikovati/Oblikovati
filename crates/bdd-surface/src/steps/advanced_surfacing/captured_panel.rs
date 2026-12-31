@@ -148,6 +148,9 @@ fn read_part(part: &str) -> Vec<Captured> {
     if part.is_empty() || part.ends_with(':') {
         return Vec::new();
     }
+    if part.contains(EACH_AXIS) {
+        return axis_fields(&part);
+    }
     if let Some((head, rest)) = part.split_once(": ").or_else(|| part.split_once(" = ")) {
         return named_value(head.trim(), rest.trim());
     }
@@ -161,6 +164,20 @@ fn read_part(part: &str) -> Vec<Captured> {
         return read_controls(&part);
     }
     vec![Captured::Unread(part)]
+}
+
+/// The words after the name of a vector that has one field for each axis.
+const EACH_AXIS: &str = " x/y/z";
+
+/// "Eye x/y/z and Up x/y/z (mm)" has six fields. Their values change with the camera.
+fn axis_fields(part: &str) -> Vec<Captured> {
+    let (names, _) = split_remark(part);
+    let names = names.replace(" and ", ", ");
+    let names = names
+        .split(", ")
+        .filter_map(|name| name.strip_suffix(EACH_AXIS));
+    let fields = names.flat_map(|name| ["X", "Y", "Z"].map(|axis| format!("{name} {axis}")));
+    fields.map(|name| control(&name)).collect()
 }
 
 /// "Name on", "Name 5.0 mm", or a list of these with commas.

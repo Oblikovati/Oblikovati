@@ -22,6 +22,8 @@ const EDGE_SAMPLES: u8 = 8;
 const VISIBLE: u8 = 12;
 /// Half of the length in pixels of the row of pixels that goes across a line.
 const REACH: i16 = 15;
+/// Half of the length in pixels of the row where a body can be.
+const HALF_ROW: i16 = 300;
 /// Width in pixels of the browser at the left side of the view.
 const BROWSER_PX: i16 = 365;
 /// Height in pixels of the ribbon above the view.
@@ -171,6 +173,31 @@ pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i1
     let picture = pictures_at(world, &[row], side).remove(0);
     let pairs = picture[..side].windows(2);
     pairs.filter(|pair| differs(pair[0], pair[1])).count()
+}
+
+/// The first and the last column with a body in the row through the middle of the window. The parts
+/// of the window at the sides of the view are not in this row.
+///
+/// # Example
+/// `let [first, last] = drawn_columns(world);`
+pub(crate) fn drawn_columns(world: &mut BddWorld) -> [usize; 2] {
+    world.settle_input();
+    let [left, top, width, height] = world.window_bounds().expect("bounds of the window");
+    let side = (2 * HALF_ROW) as usize;
+    let row = [
+        left + width / 2 - HALF_ROW,
+        top + height / 2,
+        2 * HALF_ROW,
+        1,
+    ];
+    let picture = pictures_at(world, &[row], side).remove(0);
+    let row = &picture[..side];
+    let is_drawn = |colour: &[u8; 3]| differs(*colour, row[0]);
+    let first = row.iter().position(is_drawn);
+    let last = row.iter().rposition(is_drawn);
+    let columns = first.zip(last);
+    let (first, last) = columns.unwrap_or_else(|| panic!("expected a body in the middle row"));
+    [first, last]
 }
 
 /// Distance in pixels from the middle of the view up to the nearest line above it.

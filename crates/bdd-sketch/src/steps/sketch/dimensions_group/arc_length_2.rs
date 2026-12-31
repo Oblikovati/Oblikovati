@@ -146,7 +146,7 @@ fn sixty_annotation_and_lines_return(world: &mut BddWorld) {
 #[when("the initial arc click resolves as Middle Point")]
 fn initial_arc_click_middle_point(world: &mut BddWorld) {
     pick::click(world, Target::Arc);
-    expect::text_shown(world, &["Point"]);
+    pick::cue_is_shown(world, "Middle Point");
 }
 
 #[when("the subsequent mixed selection context menu is opened")]

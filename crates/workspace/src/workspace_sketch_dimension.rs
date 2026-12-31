@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dimensions that the user adds to the edited 2D sketch, and the label before the click (#4430).
 
-use crate::workspace_sketch_commit::{PanelValues, decode, sketch_error};
+use crate::workspace_sketch_commit::{PanelValues, decode, sketch_error, with_midpoints};
 use oblikovati_api::{
     types::OverConstrainedDimensionBehavior,
     wire::{AddDimensionArgs, METHOD_SKETCH_ADD_DIMENSION},
@@ -41,8 +41,22 @@ pub(crate) fn preview_dimension(
     (mut values, place): (PanelValues, [f64; 2]),
 ) -> Result<SketchDimensionLabel, DomainError> {
     SketchConstraintSlice::place_dimension_text(&mut values, place);
+    if !SketchConstraintSlice::has_midpoints(&values) {
+        return label_of(part, sketch, &values);
+    }
+    // The click makes a point at each picked midpoint, thus the label needs these points too.
+    let mut trial = part.clone();
+    let values = with_midpoints(&mut trial, sketch, &values)?;
+    label_of(&trial, sketch, &values)
+}
+
+fn label_of(
+    part: &PartDocument,
+    sketch: DocumentSketchId,
+    values: &PanelValues,
+) -> Result<SketchDimensionLabel, DomainError> {
     let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let (method, body) = slice.contract_request(sketch.0 as i64, &values, placed.geometry())?;
+    let (method, body) = slice.contract_request(sketch.0 as i64, values, placed.geometry())?;
     part.sketch_dimension_preview(sketch, &decode(method, &body)?)
 }

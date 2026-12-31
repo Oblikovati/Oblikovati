@@ -42,7 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         let ctx = self.build_router_context();
-        let key_event = input_routing::key_input_event(key, modifiers, pressed);
+        let key_event = self.typed_key_event(key, modifiers, pressed);
         let chord = self.tool_chord_in_text_field(&key_event, &ctx);
         let decision = chord.unwrap_or_else(|| self.workspace.route_key(&key_event, &ctx));
         let holds = is_held_command(&decision);
@@ -51,6 +51,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.hold_view_command(key);
         }
         handled
+    }
+
+    /// The first key of a line opens the Command Window, and its field has the keys one frame later.
+    /// A fast hand types "1 5" or "1.5" before that frame, and the line must not become "15".
+    fn typed_key_event(
+        &self,
+        key: ViewportPhysicalKey,
+        modifiers: ViewportModifiers,
+        pressed: bool,
+    ) -> KeyInputEvent {
+        let mut event = input_routing::key_input_event(key, modifiers, pressed);
+        let is_plain = modifiers == ViewportModifiers::default();
+        if is_plain && self.shell.command_window().focus_requested() {
+            event.text = event.text.or(input_routing::separator_char(event.key));
+        }
+        event
     }
 
     /// The Length field of the 3D Line command has the keys after the first point. A chord of the
@@ -160,6 +176,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.shell.dismiss_application_options() {
             self.handle_close_requested();
         }
+    }
+
+    pub(super) fn handle_close_requested(&mut self) {
+        if self.has_unsaved_documents() {
+            let msg = "Save changes to open documents before closing";
+            self.status_message = msg.to_owned();
+            self.workspace.set_status_text(msg);
+            self.shell.request_application_close();
+            return;
+        }
+        self.frame.exit_requested = true;
     }
 
     /// The open dialog that has chords of its own, as Alt+A for Apply in the options.

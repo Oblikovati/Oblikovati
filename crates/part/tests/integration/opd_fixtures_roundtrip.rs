@@ -11,7 +11,9 @@ use oblikovati_api::{
 use oblikovati_foundation::{
     AttachmentContents, Document, DocumentGuid, DocumentResource, NamedViewCamera, ResourceContents,
 };
-use oblikovati_part::{IpartFactory, OriginItem, PartCodec, PartEvaluationService};
+use oblikovati_part::{
+    IpartFactory, OriginItem, PartCodec, PartEvaluationService, PartFeatureDefinition,
+};
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
 
@@ -126,6 +128,26 @@ fn parallel_circles_opd_preserves_work_plane_at_z_3_and_evaluates() {
         reloaded.sketches().sketches().len(),
         doc.sketches().sketches().len()
     );
+}
+
+/// The build before 561ad5549f wrote this file. From that commit on, a loft section can also be a
+/// loop of a 3D sketch, and the version of the recipe did not change (#4430).
+#[test]
+fn a_loft_from_before_the_3d_loops_opens_with_the_same_solid() {
+    let path = repo_root().join("test-utilities/fixtures/loft/two-squares-before-3d-loops.opd");
+    let mut doc = PartCodec::load_opd(&std::fs::read(path).unwrap()).unwrap();
+    let loft = doc.features().features().last().expect("the loft");
+    let PartFeatureDefinition::SketchLoft(recipe) = loft.definition() else {
+        panic!("expected a loft, got {:?}", loft.definition());
+    };
+    let sections: Vec<_> = recipe.source_sketches().map(|id| id.0).collect();
+    assert_eq!(sections, [3, 4]);
+    let id = loft.id();
+    let evaluated = PartEvaluationService::new().evaluate(&mut doc).unwrap();
+    let properties = evaluated.physical_properties(id).unwrap();
+    // h/3 (A1 + A2 + sqrt(A1 A2)) = 3/3 (4 + 1 + 2) cm^3.
+    assert!((properties.geometry.volume - 7.0).abs() < VOLUME_TOL);
+    assert_eq!(evaluated.face_reference_keys(id).unwrap().len(), 6);
 }
 
 #[test]

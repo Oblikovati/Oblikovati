@@ -66,6 +66,7 @@ pub mod part_panels;
 pub(crate) mod preview_picture;
 pub(crate) mod prompt_frequency;
 pub mod property_panel;
+mod reference_line;
 pub(crate) mod ribbon;
 pub(crate) mod row_room;
 pub(crate) mod select_other;
@@ -185,6 +186,7 @@ pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
 pub use property_panel::{
     GenericPropertyPanel, LAST_ANSWER, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
 };
+pub use reference_line::reference_line_view;
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
 pub(crate) use sketch_options_panel::sketch_application_switches;

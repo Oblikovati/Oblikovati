@@ -42,6 +42,7 @@ fn part_view_camera_round_trip_preserves_every_viewport_field() {
             near: 0.25,
             far: 900.,
             perspective,
+            ..ViewportCamera::default()
         };
         let saved = camera.part_view_camera();
         assert_eq!(

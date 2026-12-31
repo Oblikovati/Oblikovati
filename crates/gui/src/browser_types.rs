@@ -233,6 +233,19 @@ pub struct GuiBrowserSketch {
     /// Its dimensions show while the sketch does.
     pub dimensions_shown: bool,
 }
+impl GuiBrowserSketch {
+    /// A shared sketch has a row below its feature and one more at the top level.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn has_two_rows(row: &oblikovati_gui::GuiBrowserSketch) -> bool {
+    ///     row.is_shared() && row.consumed_by.is_some()
+    /// }
+    /// ```
+    pub fn is_shared(&self) -> bool {
+        self.inspection.as_ref().is_ok_and(|info| info.shared)
+    }
+}
 /// One solid in the part, named as the document names it; example: `Solid1` from `Extrude1`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBody {

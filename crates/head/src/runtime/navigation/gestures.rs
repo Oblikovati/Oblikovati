@@ -67,7 +67,8 @@ impl ViewGestures {
         let last = self.last?;
         self.last = Some(position);
         let [x, y] = [0, 1].map(|axis| position[axis].saturating_sub(last[axis]));
-        if !modifiers.shift {
+        // Alt and Shift together move the view while another tool runs, as in a surface program.
+        if !modifiers.shift || modifiers.alt {
             return Some(ViewportNavigation::Pan([x, y]));
         }
         Some(ViewportNavigation::Orbit {

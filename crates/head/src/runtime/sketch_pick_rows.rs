@@ -75,7 +75,7 @@ pub(super) fn pick_entity_row(
     sketch: &str,
     midpoint: Option<u64>,
 ) -> (PickedItem, String) {
-    let word = if Some(*id) == midpoint && kind.0 == "line" {
+    let word = if Some(*id) == midpoint && matches!(kind.0.as_ref(), "line" | "arc") {
         "Middle Point"
     } else {
         entity_word(kind)

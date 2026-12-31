@@ -39,6 +39,7 @@ mod preset_store_tests;
 mod prompt_prefs_tests;
 mod question_frequency_tests;
 mod relationship_window_tests;
+mod share_sketch_tests;
 mod shell_panels_tests;
 mod shell_tests;
 mod sketch3d_panels_tests;
