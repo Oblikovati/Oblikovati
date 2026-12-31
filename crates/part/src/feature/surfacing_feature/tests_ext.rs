@@ -182,6 +182,7 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
     };
 
     let make_spec = |top, side| SurfaceFilletSpec {
+        contact: None,
         surface_a: top,
         surface_b: side,
         mode: SurfaceFilletMode::Circular,

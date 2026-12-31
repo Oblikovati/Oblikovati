@@ -86,12 +86,8 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\
     the blend curve has degree 7 and Uniform knot spacing|\
-    the blend curve has four blend points in the same order|\
-    the blend curve has no plane lock|\
-    the blend is rebuilt and side 1 is still attached at the middle of the curve|\
     the blend point is at the same position as before the save and does not move with the surface|\
     the blend point stays on the plane where the construction plane was|\
-    the blend point stays on the same plane|\
     the blend points of that curve are hidden again\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
@@ -146,7 +142,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the curve is reported as part of the trim boundary of the patch|\
     the curve is still a keypoint line with the same start, end and middle keypoints|\
     the curve is still closed with the same continuity at its seam|\
     the curve reports the scale 2 1 1 along the axes of the construction plane|\
@@ -192,7 +187,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the fillet is still in the quadrant that was picked|\
     the first curve is open and the second is periodic|\
     the first curve is reshaped so that its end lies on the second curve|\
-    the first curve is still hidden and the second is still part of the trim boundary|\
     the first curve reports Chord and the second reports Uniform knot spacing|\
     the first curve reports Relaxed and the second reports Tight|\
     the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
@@ -219,7 +213,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
-    the inserted point is at the same position on the curve|\
     the instance shows the same change|\
     the intersection curves do not change|\
     the label is at the dragged position|\

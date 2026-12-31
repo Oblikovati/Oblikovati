@@ -71,6 +71,10 @@ fn prepare_ep_collocation(
 ) -> Result<(RationalLayout, Vec<f64>), String> {
     let params = edit_point_parameters(pts, req.knot_spacing)?;
     let layout = resolve_rational_layout(req, eff_deg, ranks, &params)?;
+    if req.knots.is_some() && ranks == (0, 0) && layout.has_knot_at_each_point(eff_deg, pts.len()) {
+        let own = layout.span_ends(eff_deg)?;
+        return Ok((layout, own));
+    }
     let allow_grev = req.knots.is_some() && ranks == (0, 0) && layout.n_cvs == pts.len();
     let eval_u =
         choose_collocation_params(&params, &layout.knots, eff_deg, layout.n_cvs, allow_grev)?;

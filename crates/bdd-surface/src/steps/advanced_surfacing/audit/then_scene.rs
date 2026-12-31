@@ -55,7 +55,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset surface has degree 3 in both directions and one span in both directions|\
     the outer loop and the inner loop are listed as its boundary curves in the picked order|\
     the output is the same offset curve|\
-    the panel shows the same sections|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
     the picked input is the same curve\
@@ -73,7 +72,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     the primary surface is trimmed along the boundary of the corner surface|\
     the projected curve updates to the new closest positions on the mesh|\
     the projection names that construction vector as its direction|\
-    the prompt line explains that the contact line must lie inside the first surface set|\
     the prompt states that a rational rail curve needs Rebuild|\
     the radius station of 4 mm at the middle is still present|\
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\
@@ -179,7 +177,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
     the surface reports an identity transform|\
     the surface still has no construction history|\
     the surface still shows its reversed visual orientation|\
-    the surface still shows the contour line of that plane|\
     the symmetry plane of layer \"body\" has origin 1 2 3 and normal 0 0 1|\
     the symmetry plane of the constraint passes through the origin with its normal along Y|\
     the tangent direction and the tangent length handle show the edited values|\

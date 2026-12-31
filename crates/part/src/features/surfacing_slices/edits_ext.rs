@@ -193,12 +193,16 @@ pub(super) fn blend_curve_scalars(
     vec![scalar(0, "Scale A", "ul", scale)]
 }
 
+/// The arguments of `features.add`, for example `tA`, or the number of the first scale.
 pub(super) fn blend_curve_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("blendCurve.edit", "BlendCurve definition"));

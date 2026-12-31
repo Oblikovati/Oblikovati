@@ -11,7 +11,9 @@ use super::super::{
     section_along_rail::section_along_rail,
     tool_contract::ContinuityOrder,
 };
+use super::contact_build::build_contact_fillet;
 use super::edge_eval::clamped_bezier_knots;
+pub use super::fillet_contact::FilletContact;
 pub use super::fillet_size::FilletSize;
 use super::fillet_solver::{FilletStation, surface_normal_curvature};
 use super::fillet_spine::FilletSpine;
@@ -106,6 +108,10 @@ pub struct SurfaceFilletSpec {
     /// Flip `surface_b` normal orientation when placing the rolling ball.
     #[serde(default)]
     pub flip_normal_b: bool,
+    /// The contact line on `surface_a`. It gives the size at each place, thus `radius`, `size`, and
+    /// the two flip options then have no effect (#4405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<FilletContact>,
     /// Number of cross-section stations along the fillet spine (`>= 2`, default `9`).
     #[serde(default = "default_u_samples")]
     pub u_samples: usize,
@@ -137,7 +143,18 @@ impl SurfaceFilletSpec {
             trim_type: FilletTrimType::None,
             flip_normal_a: false,
             flip_normal_b: false,
+            contact: None,
             u_samples: default_u_samples(),
+        }
+    }
+
+    /// A circular fillet that starts at `contact`, a line on the first surface.
+    ///
+    /// Example: `let spec = SurfaceFilletSpec::from_contact([floor, wall], contact);`
+    pub fn from_contact(surfaces: [NurbsSurfacePatch; 2], contact: FilletContact) -> Self {
+        Self {
+            contact: Some(contact),
+            ..Self::between(surfaces, 1.0)
         }
     }
 
@@ -191,6 +208,9 @@ pub(crate) fn build_fillet_patch_and_stations(
     spec: &SurfaceFilletSpec,
 ) -> Result<(NurbsSurfacePatch, Vec<FilletStation>), String> {
     validate_fillet_spec(spec)?;
+    if let Some(contact) = &spec.contact {
+        return build_contact_fillet(spec, contact);
+    }
     let (sa, sb) = (sign_for(spec.flip_normal_a), sign_for(spec.flip_normal_b));
     let count = spec.u_samples.max(2);
     let spine = trace_with_flip_hint(spec, (sa, sb), spec.initial_radius(), count)?;
@@ -244,7 +264,7 @@ fn trace_with_flip_hint(
     Err(err)
 }
 
-fn build_fillet_section(
+pub(super) fn build_fillet_section(
     spec: &SurfaceFilletSpec,
     st: &FilletStation,
     sign_a: f64,
@@ -261,6 +281,17 @@ fn build_fillet_section(
     let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
     let orders = spec.curvature_side.orders(order);
     build_blend_section(st, (tan_a, tan_b), (ka, kb), orders, spec.form_factor)
+}
+
+/// The continuity that the section must have at each side.
+pub(super) fn requested_orders(spec: &SurfaceFilletSpec) -> [ContinuityOrder; 2] {
+    if spec.mode == SurfaceFilletMode::G0Chamfer {
+        return [ContinuityOrder::G0Position; 2];
+    }
+    match high_order_continuity(spec) {
+        Some(order) => spec.curvature_side.orders(order),
+        None => [ContinuityOrder::G1Tangent; 2],
+    }
 }
 
 fn high_order_continuity(spec: &SurfaceFilletSpec) -> Option<ContinuityOrder> {

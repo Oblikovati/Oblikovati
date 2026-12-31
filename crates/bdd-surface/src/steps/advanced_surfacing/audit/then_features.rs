@@ -60,7 +60,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     Explicit control is on, both degrees show 3, Rebuild is on and Bezier surfaces is on|\
     Fillet Flip, Bridge Treatment, Bridge Curve and the Modify range fractions show the values I set|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
-    Flip Fillet, Flow Control, the Modify range fractions and Chain Select show the values I set|\
     Flip Seam Side, the Modify Range fractions, Stitch Length, Stitch Spacing and Add Jitter show the values I set|\
     Flow Control Start shows Extend and Flow Control End shows Connect ends|\
     Flow Control shows Extend at the start, Default in the interior and Edge align at the end|\
@@ -223,8 +222,6 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     editing either stage shows its trim curves and its region pin with the same action|\
-    editing the evaluation shows the same plane origin and plane normal|\
-    editing the sections shows direction X, step 10 mm and the range -500 to 500 mm|\
     every control vertex of the surface has the same world position as before|\
     every edge of each of the six surfaces is a free edge|\
     every other edge has crease weight 0|\
@@ -237,7 +234,6 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
     it has the same active CV, the same three passive CVs and the same weight for each passive CV|\
     it has the same keypoints as before|\
     it is a checkbox that is off|\
-    it is still listed among the curves-on-surface of the patch|\
     it is still periodic after I save the document, close it and open it again|\
     it lists a distance locator between the two points\
     )$")]

@@ -39,10 +39,12 @@ pub(super) fn eval_curve_3d_body(curve: &NurbsCurve3D) -> Result<BrepBodyModel, 
 }
 
 /// One body with a wire for each curve.
-pub(super) fn eval_curves_body(curves: &[NurbsCurve3D]) -> Result<BrepBodyModel, String> {
-    let mut wires = curves.iter().map(eval_curve_3d_body);
+pub(super) fn eval_curves_body<'a>(
+    curves: impl IntoIterator<Item = &'a NurbsCurve3D>,
+) -> Result<BrepBodyModel, String> {
+    let mut wires = curves.into_iter().map(eval_curve_3d_body);
     let first = wires.next();
-    let mut body = first.ok_or("projected curves: expected one curve or more, got none")??;
+    let mut body = first.ok_or("curves of a body: expected one curve or more, got none")??;
     for wire in wires {
         append_wire(&mut body, wire?);
     }

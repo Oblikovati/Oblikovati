@@ -3,10 +3,12 @@
 //! a smoothing moved its surface, and how smooth an alignment is.
 use crate::{
     document::PartDocument,
+    eval::EvaluatedPart,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
         field::{FieldBlueprint, note},
         spec::InitialPanelValues,
+        wire_surfacing_refs::live_snapshot,
     },
     surfacing::{
         ClassAContinuityTolerances, ContinuityOrder,
@@ -29,7 +31,7 @@ pub(super) const ROW: FieldBlueprint = note(FIELD, "Achieved Deviation");
 pub(super) const REACHED_ROW: FieldBlueprint = note(REACHED, "Reached Continuity");
 pub(super) const RATE_ROW: FieldBlueprint = note(RATE, "Curvature Rate");
 
-pub(crate) use super::achieved_report::surface_report;
+pub(crate) use super::achieved_report::{result_lines, surface_report};
 
 /// The number of places on the aligned edge.
 const STATIONS: usize = 17;
@@ -71,16 +73,17 @@ fn current_result(
     doc: &PartDocument,
     id: FeatureId,
 ) -> Option<(SurfacingOperation, NurbsSurfacePatch)> {
-    let current = current_operation(doc, id, is_measured)?;
+    let current = current_operation(doc, None, (id, is_measured))?;
     let result = current.build_patch().ok()?;
     Some((current, result))
 }
 
-/// The stored operation keeps the source as it was at the start, thus the source is read again.
+/// The stored operation keeps the source as it was at the start, thus the source is read again. An
+/// edge of a body is only in the evaluated part, for example the contact line of a fillet.
 pub(super) fn current_operation(
     doc: &PartDocument,
-    id: FeatureId,
-    is_wanted: fn(&SurfacingOperation) -> bool,
+    evaluated: Option<&EvaluatedPart>,
+    (id, is_wanted): (FeatureId, fn(&SurfacingOperation) -> bool),
 ) -> Option<SurfacingOperation> {
     let feature = doc.features().get(id).ok()?;
     let PartFeatureDefinition::Surfacing(surface) = feature.definition() else {
@@ -89,7 +92,11 @@ pub(super) fn current_operation(
     if !is_wanted(surface.operation()) {
         return None;
     }
-    let snapshot = doc.to_eval_snapshot();
+    let edges = &surface.input_refs().sketch_curve_refs;
+    let snapshot = match evaluated {
+        Some(part) => live_snapshot(doc, part, edges),
+        None => doc.to_eval_snapshot(),
+    };
     surface.resolve_with_snapshot(&snapshot, Some(id)).ok()
 }
 

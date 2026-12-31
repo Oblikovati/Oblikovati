@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Class-A G0-G3 blend curve builder and junction continuity measurement (Milestone M49, #4250).
 
+use super::align_rebuild::elevate_curve_degree;
 pub use super::blend_curve_attach::{BlendBetweenCurvesOptions, build_blend_between_curves};
 use super::curves::NurbsCurve3D;
 use super::tool_contract::ContinuityOrder;
@@ -160,12 +161,32 @@ pub fn build_blend_curve(spec: &BlendCurveSpec) -> Result<NurbsCurve3D, String> 
         continuity_rank(spec.continuity_a),
         continuity_rank(spec.continuity_b),
     );
+    if rank_a.min(rank_b) == 1 && rank_a != rank_b {
+        return build_free_curvature_blend(spec, (rank_a, rank_b), chord);
+    }
     let max_rank = rank_a.max(rank_b);
     let degree = 2 * max_rank + 1;
     let mut poles = vec![[0.0; 3]; degree + 1];
     fill_start_poles(&mut poles, spec, (rank_a, max_rank, degree), chord)?;
     fill_end_poles(&mut poles, spec, (rank_b, max_rank, degree), chord)?;
     NurbsCurve3D::from_cvs(degree, poles, None)
+}
+
+/// Build a blend between a G1 side and a G2 or G3 side. The G1 side asks for a tangent only, so
+/// its curvature must follow from the other side. A pole that the higher degree adds must not
+/// set that curvature (#4405): the curve is solved with exactly the asked conditions, and the
+/// degree elevation then gives the degree of the contract without a change of the shape.
+fn build_free_curvature_blend(
+    spec: &BlendCurveSpec,
+    (rank_a, rank_b): (usize, usize),
+    chord: f64,
+) -> Result<NurbsCurve3D, String> {
+    let degree = rank_a + rank_b + 1;
+    let mut poles = vec![[0.0; 3]; degree + 1];
+    fill_start_poles(&mut poles, spec, (rank_a, rank_a, degree), chord)?;
+    fill_end_poles(&mut poles, spec, (rank_b, rank_b, degree), chord)?;
+    let exact = NurbsCurve3D::from_cvs(degree, poles, None)?;
+    elevate_curve_degree(&exact, 2 * rank_a.max(rank_b) + 1)
 }
 
 fn validate_blend_curve_spec(spec: &BlendCurveSpec) -> Result<f64, String> {

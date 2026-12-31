@@ -14,6 +14,29 @@ pub(super) struct RationalLayout {
     pub(super) natural_cubic: bool,
 }
 
+impl RationalLayout {
+    /// True when the ends of the spans are as many as the points, thus they are their parameters.
+    pub(super) fn has_knot_at_each_point(&self, degree: usize, points: usize) -> bool {
+        self.n_cvs + 1 == points + degree
+    }
+
+    /// The parameters where the spans start and end. A point that is inserted at its place on the
+    /// curve keeps the shape only with these parameters: the chord lengths of the points are
+    /// different after the insertion (#4405).
+    pub(super) fn span_ends(&self, degree: usize) -> Result<Vec<f64>, String> {
+        let ends = &self.knots[degree..=self.n_cvs];
+        match ends
+            .windows(2)
+            .all(|it| it[1] > it[0] + CURVE_PARAM_KNOT_TOL)
+        {
+            true => Ok(ends.to_vec()),
+            false => Err(format!(
+                "edit-point knots {ends:?}: expected a larger knot at each subsequent point"
+            )),
+        }
+    }
+}
+
 pub(super) fn resolve_ep_eff_degree(
     req: &EditPointInterpRequest<'_>,
     ranks: (usize, usize),

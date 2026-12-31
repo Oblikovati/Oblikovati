@@ -53,6 +53,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
+    /// What the user must know of the feature that a preview shows, one text for each line.
+    pub result_lines: Vec<String>,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -486,5 +488,6 @@ fn build_display_snapshot(
         browser_features,
         camera,
         display_mode,
+        result_lines: Vec::new(),
     }
 }

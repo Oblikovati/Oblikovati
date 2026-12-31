@@ -166,8 +166,8 @@ fn parse_stations(
 }
 
 /// Only a section with curvature can have it on one side.
-pub(super) fn parse_curvature_side(
-    raw: &str,
+pub(in crate::features) fn parse_curvature_side(
+    (kind, raw): (&str, &str),
     has_curvature: bool,
 ) -> Result<FilletCurvatureSide, DomainError> {
     let side = match raw.trim() {
@@ -176,12 +176,12 @@ pub(super) fn parse_curvature_side(
         "side2" => FilletCurvatureSide::Second,
         other => {
             let expected = format!("both|side1|side2, got {other:?}");
-            return Err(wire_err("surfaceFillet.curvatureSide", expected));
+            return Err(wire_err(format!("{kind}.curvatureSide"), expected));
         }
     };
     if !has_curvature {
         let expected = format!("the section mode g2Curvature or g3 for the value {raw:?}");
-        return Err(wire_err("surfaceFillet.curvatureSide", expected));
+        return Err(wire_err(format!("{kind}.curvatureSide"), expected));
     }
     Ok(side)
 }
