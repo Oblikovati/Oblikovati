@@ -17,19 +17,19 @@ use oblikovati_api::wire::{SurfaceReport, SurfaceSectionReport};
 /// One entry for each plane and each surface, also when they do not meet.
 ///
 /// # Example
-/// `let sections = section_report(doc, evaluated, id, &edge_keys)?.sections;`
-pub(crate) fn section_report(
+/// `let sections = section_report(doc, evaluated, id, || &edge_keys)?.sections;`
+pub(crate) fn section_report<'a>(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     id: FeatureId,
-    keys: &[String],
+    keys: impl FnOnce() -> &'a [String],
 ) -> Option<SurfaceReport> {
     let is_contour = |made: &_| matches!(made, SurfacingOperation::ContourSections { .. });
     let made = current_operation(doc, Some(evaluated), (id, is_contour))?;
     let SurfacingOperation::ContourSections { planes, curves } = made else {
         return None;
     };
-    let shown = keyed_curves(evaluated, id, keys);
+    let shown = keyed_curves(evaluated, id, keys());
     let places = section_places(planes.offsets().ok()?, surface_count(doc, id)?);
     let entries = places.map(|place| section_entry(place, &curves, &shown));
     Some(SurfaceReport {

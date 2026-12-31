@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Dirty-feature analysis and carry-forward delta helpers for incremental replay (#4210).
 use super::{
-    PartFeatureDefinition, PartFeatureEvaluation, PartReplayCheckpoints,
+    PartFeatureDefinition, PartFeatureEvaluation, PartReplayCheckpoints, renamed::RenamedFeatures,
     replay_boundary::feature_read_keys,
 };
 use crate::{
@@ -10,6 +10,8 @@ use crate::{
 };
 use std::collections::BTreeSet;
 
+type ChangedInputs = (BTreeSet<u64>, BTreeSet<u64>);
+
 pub(super) fn compute_dirty_features(
     source: &DocumentSnapshot,
     candidate: &DocumentSnapshot,
@@ -17,18 +19,27 @@ pub(super) fn compute_dirty_features(
     curr_seq: &FeatureSequence<PartFeatureDefinition>,
     start: usize,
 ) -> Option<BTreeSet<FeatureId>> {
-    let changed_sketches = changed_sketch_ids(source, candidate)?;
-    let changed_params = changed_param_ids(source, candidate)?;
+    let changed = changed_inputs(source, candidate)?;
+    let renamed = RenamedFeatures::between(prev_seq, curr_seq);
     let mut dirty = BTreeSet::new();
     for idx in start..curr_seq.effective_end() {
         let curr = &curr_seq.features()[idx];
-        let is_dirty = !recipe_unchanged(source, candidate, prev_seq, idx, curr)
-            || reads_are_dirty(candidate, curr, &changed_sketches, &changed_params, &dirty);
-        if is_dirty {
+        if !recipe_unchanged(source, candidate, prev_seq, idx, curr)
+            || reads_are_dirty(candidate, curr, &changed, &renamed, &dirty)
+        {
             dirty.insert(curr.id());
         }
     }
     Some(dirty)
+}
+
+/// The sketches and the parameters with another value.
+fn changed_inputs(
+    source: &DocumentSnapshot,
+    candidate: &DocumentSnapshot,
+) -> Option<ChangedInputs> {
+    let sketches = changed_sketch_ids(source, candidate)?;
+    Some((sketches, changed_param_ids(source, candidate)?))
 }
 
 fn changed_sketch_ids(
@@ -76,13 +87,16 @@ fn recipe_unchanged(
 fn reads_are_dirty(
     candidate: &DocumentSnapshot,
     curr: &crate::feature::AuthoredFeature<PartFeatureDefinition>,
-    changed_sketches: &BTreeSet<u64>,
-    changed_params: &BTreeSet<u64>,
+    (changed_sketches, changed_params): &ChangedInputs,
+    renamed: &RenamedFeatures<'_>,
     dirty: &BTreeSet<FeatureId>,
 ) -> bool {
     let Some(keys) = feature_read_keys(candidate, curr) else {
         return true;
     };
+    if renamed.can_change(candidate, curr) {
+        return true;
+    }
     keys.iter().any(|key| match key {
         FeatureReadKey::Sketch(s) => changed_sketches.contains(s),
         FeatureReadKey::Parameter(p) => changed_params.contains(p),

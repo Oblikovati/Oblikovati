@@ -258,3 +258,6 @@ impl Fixture {
 
 #[path = "topology_name_tests.rs"]
 mod topology_name_tests;
+
+#[path = "rename_replay_tests.rs"]
+mod rename_replay_tests;
