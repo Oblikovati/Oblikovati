@@ -26,6 +26,7 @@ use crate::surfacing::trim_extend::{
     trim_body_with_uv_loop, trim_surface_by_3d_curve, trim_surface_by_plane,
     trim_surface_with_uv_loop, untrim_surface_stages,
 };
+use crate::surfacing::uv_directions::{UvChange, change_surface_uv};
 
 impl SurfacingOperation {
     /// Evaluate this operation into its exact NURBS surface patch (for untrimmed single-patch ops).
@@ -182,6 +183,7 @@ impl SurfacingOperation {
             | Self::AlignSurface { .. }
             | Self::RebuildSurface { .. }
             | Self::FairSurface { .. }
+            | Self::ReverseUv { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
             | Self::CvSculpt { .. } => true,
@@ -310,11 +312,24 @@ fn eval_secondary_patch_op(
     match op {
         ExtendSurface { .. } | AlignSurface { .. } => eval_extend_align(op),
         RebuildSurface { .. } | FairSurface { .. } => eval_rebuild_fair(op),
+        ReverseUv {
+            base_surface,
+            change,
+        } => reversed_patch(base_surface, *change),
         DeformSurface { .. } | MeshSurface { .. } | CvSculpt { .. } => {
             eval_deform_mesh_or_sculpt_op(op, opts.mesh_options)
         }
         _ => eval_body_only(op),
     }
+}
+
+fn reversed_patch(
+    source: &NurbsSurfacePatch,
+    change: UvChange,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let mut surface = source.to_bspline_surface_model();
+    change_surface_uv(&mut surface, change).map_err(PrimarySurfaceError::InvalidInput)?;
+    NurbsSurfacePatch::from_bspline_surface_model(&surface)
 }
 
 fn eval_trim_body(

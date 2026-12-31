@@ -407,6 +407,7 @@ fn refresh_surface_op_inputs(
         SurfacingOperation::ExtendSurface { base_surface, .. }
         | SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. }
+        | SurfacingOperation::ReverseUv { base_surface, .. }
         | SurfacingOperation::DeformSurface { base_surface, .. }
         | SurfacingOperation::CvSculpt { base_surface, .. } => {
             refresh_single_surface(base_surface, ctx)?;

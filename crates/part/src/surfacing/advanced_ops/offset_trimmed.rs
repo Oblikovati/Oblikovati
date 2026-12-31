@@ -49,9 +49,8 @@ pub fn surface_parts(
     face_index: usize,
 ) -> Result<(BrepBodyModel, usize), String> {
     let count = body.faces.len();
-    let selected = body.faces.get(face_index);
-    let selected =
-        selected.ok_or_else(|| format!("face_index {face_index} out of range 0..{count}"))?;
+    let out_of_range = || format!("face_index {face_index} out of range 0..{count}");
+    let selected = body.faces.get(face_index).ok_or_else(out_of_range)?;
     let full = surface_of(selected)?.to_brep_body_model();
     let is_part = |(index, face): &(usize, &BrepFaceModel)| {
         let is_trimmed = !selected.loops.is_empty() && !face.loops.is_empty();
@@ -59,8 +58,19 @@ pub fn surface_parts(
     };
     let parts: Vec<_> = body.faces.iter().enumerate().filter(is_part).collect();
     let place = parts.iter().position(|(index, _)| *index == face_index);
-    let sheet = sheet_of_parts(full, parts.into_iter().map(|(_, face)| face));
+    let mut sheet = sheet_of_parts(full, parts.iter().map(|(_, face)| *face));
+    let sources = parts.iter().map(|(_, face)| *face);
+    copy_curves_on_surface(sources, &mut sheet);
     Ok((sheet, place.unwrap_or(0)))
+}
+
+fn copy_curves_on_surface<'a>(
+    sources: impl Iterator<Item = &'a BrepFaceModel>,
+    sheet: &mut BrepBodyModel,
+) {
+    for (part, source) in sheet.faces.iter_mut().zip(sources) {
+        part.curves_on_surface.clone_from(&source.curves_on_surface);
+    }
 }
 
 /// Give the one surface of `full` the trims of each of `parts`, with one shell for each part.

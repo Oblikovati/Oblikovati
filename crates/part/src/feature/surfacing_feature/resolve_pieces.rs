@@ -16,6 +16,7 @@ use crate::{
     surfacing::{
         advanced_ops::{refuse_trimmed_side, surface_parts, with_trims_of},
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
+        uv_directions::{change_uv_directions, edge_numbers_before},
     },
 };
 
@@ -80,6 +81,14 @@ impl ResolvedSurfacingFeature {
 
     /// The body of this feature. An edit of a trimmed surface keeps the trims.
     pub(crate) fn build_body(&self) -> Result<BrepBodyModel, String> {
+        // The old trims do not fit a surface with other directions, thus they change with it.
+        if let (SurfacingOperation::ReverseUv { change, .. }, Some(parts)) =
+            (&self.operation, &self.trims)
+        {
+            let mut changed = parts.clone();
+            change_uv_directions(&mut changed, *change)?;
+            return Ok(changed);
+        }
         let options = self.eval_options();
         let body = self.operation.build_body_model_with_options(&options)?;
         let Some(parts) = &self.trims else {
@@ -90,6 +99,19 @@ impl ResolvedSurfacingFeature {
             refuse_trimmed_side(parts, *slave_edge)?;
         }
         with_trims_of(body, parts)
+    }
+}
+
+impl ResolvedSurfacingFeature {
+    /// The number that each edge of `body` had in the source, when this feature gives the edges
+    /// another sequence. A reference to an edge has its number (#4405).
+    pub(crate) fn source_edge_numbers(&self, body: &BrepBodyModel) -> Option<Vec<usize>> {
+        match &self.operation {
+            SurfacingOperation::ReverseUv { change, .. } => {
+                Some(edge_numbers_before(body, *change))
+            }
+            _ => None,
+        }
     }
 }
 

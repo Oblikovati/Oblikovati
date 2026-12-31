@@ -117,6 +117,7 @@ pub enum PartFeatureKind {
     WorkPlaneFromGeometry,
     WorkPointFromGeometry,
     SymmetricFillet,
+    ReverseSurfaceUv,
 }
 
 impl PartFeatureKind {
@@ -231,6 +232,7 @@ impl PartFeatureKind {
         Self::WorkPlaneFromGeometry,
         Self::WorkPointFromGeometry,
         Self::SymmetricFillet,
+        Self::ReverseSurfaceUv,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

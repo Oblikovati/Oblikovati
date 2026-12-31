@@ -49,6 +49,7 @@ mod primary_panels;
 mod primary_values;
 pub(crate) mod project_curve;
 mod refine_panels;
+pub(crate) mod reverse_uv;
 #[cfg(test)]
 mod several_bodies_tests;
 pub(crate) mod shape_panels;
@@ -287,6 +288,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::AlignSurface { .. } => PartFeatureKind::AlignSurface,
         O::RebuildSurface { .. } => PartFeatureKind::RebuildSurface,
         O::FairSurface { .. } => PartFeatureKind::FairSurface,
+        O::ReverseUv { .. } => PartFeatureKind::ReverseSurfaceUv,
         O::CvSculpt { .. } => PartFeatureKind::CvSculpt,
         O::DeformSurface { .. } => PartFeatureKind::Deform,
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,

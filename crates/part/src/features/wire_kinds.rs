@@ -263,6 +263,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::SymmetricFillet,
         featureargs::KIND_SYMMETRIC_FILLET,
     ),
+    (
+        PartFeatureKind::ReverseSurfaceUv,
+        featureargs::KIND_REVERSE_SURFACE_UV,
+    ),
 ];
 
 const _: () = {

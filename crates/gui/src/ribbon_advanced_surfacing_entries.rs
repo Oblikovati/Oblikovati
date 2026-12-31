@@ -59,6 +59,7 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Fair", "Surface.Fair"),
         entry("Attach", "Surface.Attach"),
         entry("Detach", "Surface.Detach"),
+        entry("Reverse Surface UV", "Surface.ReverseUv"),
     ]
 }
 

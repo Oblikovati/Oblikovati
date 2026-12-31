@@ -15,9 +15,12 @@ use crate::{
         },
         primary_surfaces::NurbsSurfacePatch,
     },
+    tolerances::DIRECTION_TOL,
+    vec3,
 };
 use oblikovati_api::wire::{
     FilletSideReport, RadiusStationReport, SurfaceAlignmentReport, SurfaceReport,
+    UVDirectionsReport,
 };
 
 const MM_PER_CM: f64 = 10.0;
@@ -38,6 +41,9 @@ pub(crate) fn surface_report(
         return fillet_report(spec);
     }
     let result = current.build_patch().ok()?;
+    if matches!(current, SurfacingOperation::ReverseUv { .. }) {
+        return directions_report(&result);
+    }
     let deviation = source(&current).map(|source| largest_distance(source, &result));
     Some(SurfaceReport {
         max_deviation: deviation.map(Box::new),
@@ -47,7 +53,24 @@ pub(crate) fn surface_report(
 }
 
 fn is_reported(operation: &SurfacingOperation) -> bool {
-    is_measured(operation) || matches!(operation, SurfacingOperation::SurfaceFillet { .. })
+    use SurfacingOperation::{ReverseUv, SurfaceFillet};
+    is_measured(operation) || matches!(operation, SurfaceFillet { .. } | ReverseUv { .. })
+}
+
+/// The unit tangents of the surface at the middle of its domain. A pole has none.
+fn directions_report(surface: &NurbsSurfacePatch) -> Option<SurfaceReport> {
+    let middle = |(start, end): (f64, f64)| 0.5 * (start + end);
+    let (u, v) = (middle(surface.u_domain()), middle(surface.v_domain()));
+    let (_, along, across) = surface.eval_with_partials(u, v);
+    let unit = |tangent| vec3::normalize(tangent, DIRECTION_TOL);
+    let directions = UVDirectionsReport {
+        u: unit(along)?,
+        v: unit(across)?,
+    };
+    Some(SurfaceReport {
+        uv_directions: Some(Box::new(directions)),
+        ..SurfaceReport::default()
+    })
 }
 
 /// The report uses cm, and the joint gives its gap in mm.
