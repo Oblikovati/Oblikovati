@@ -121,7 +121,11 @@ fn rotate_beside_a_length() -> Runtime {
 }
 
 fn rotate_without_picks() -> Runtime {
-    let mut rt = started("Sketch.Rotate");
+    without_picks("Sketch.Rotate")
+}
+
+fn without_picks(command: &str) -> Runtime {
+    let mut rt = started(command);
     let line = &entities(&mut rt, "line")[0]["id"];
     let length = json!({"sketchIndex": 0, "kind": "distance", "entities": [line],
         "expression": "30 mm", "textPoint": [1.5, -0.6]});
@@ -207,11 +211,40 @@ fn divide_a_dimension_by_itself(mut rt: Runtime) {
     assert_eq!(sketch_angle(&rt), Some(PanelValue::Text(wanted)));
 }
 
+/// Scenario scale-18: the values before the geometry do not keep the tool from the geometry.
+#[test]
+fn a_tool_takes_its_geometry_after_a_picked_dimension() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = without_picks("Sketch.Scale");
+    rt.show_parameters_for("primary");
+    frame(&mut rt);
+    super::ribbon_area_tests::click_on(&mut rt, "Done");
+    assert!(!rt.shell().parameters_open());
+    let text = rt.dimension_texts().remove(0);
+    super::ribbon_area_tests::click_on(&mut rt, text.text.trim());
+    super::sketch_tool_input_tests::press(&mut rt, &[ViewportPhysicalKey::Slash]);
+    super::ribbon_area_tests::click_on(&mut rt, text.text.trim());
+    frame(&mut rt);
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    assert_eq!(
+        rt.sketch_picks("entities").len(),
+        1,
+        "{}",
+        rt.status_message()
+    );
+}
+
 /// Scenario scale-17: Measure takes a line, and the open command does not get the click.
 #[test]
 fn measure_puts_the_length_of_a_line_into_the_field() {
     let _lease = crate::test_context::acquire();
-    let mut rt = rotate_beside_a_length();
+    for started in [rotate_beside_a_length, rotate_without_picks] {
+        measure_the_lower_line(started());
+    }
+}
+
+fn measure_the_lower_line(mut rt: Runtime) {
     let picks = rt.sketch_picks("entities");
     let (field_id, tool) = ("primary".into(), QuantityTool::Measure);
     rt.handle_property_panel_event(&PropertyPanelEvent::QuantityTool { field_id, tool });
