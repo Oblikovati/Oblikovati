@@ -104,9 +104,15 @@ pub(super) fn open_menu_outside(world: &mut BddWorld) {
     expect::menu_open(world, true);
 }
 
-/// The place of the sketch that is `[right, down]` pixels from the center of the ellipse.
-fn pixels_from_center(world: &BddWorld, [right, down]: [f64; 2]) -> [f64; 2] {
-    let center = ellipse_draw::center(world);
+fn pixels_from_center(world: &BddWorld, offset: [f64; 2]) -> [f64; 2] {
+    pixels_from(world, ellipse_draw::center(world), offset)
+}
+
+/// The place of the sketch that is `[right, down]` pixels from `center`.
+///
+/// # Example
+/// `ellipse_pick::pixels_from(world, [0.0; 2], [130.0, 0.0])`
+pub(super) fn pixels_from(world: &BddWorld, center: [f64; 2], [right, down]: [f64; 2]) -> [f64; 2] {
     let from = pick::pixel_at(world, center).map(f64::from);
     let along = |step: [f64; 2]| {
         let to = pick::pixel_at(world, [center[0] + step[0], center[1] + step[1]]);
