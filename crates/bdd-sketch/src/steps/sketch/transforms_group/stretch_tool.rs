@@ -145,7 +145,10 @@ pub(super) fn pick_end_of_diagonal(world: &mut BddWorld, upper: bool) {
 /// `stretch_tool::open_with_diagonal(world)`
 pub(super) fn open_with_diagonal(world: &mut BddWorld) {
     open(world, true, true);
-    rotate_picks::only_diagonal(world);
+    let diagonal = rotate_picks::diagonal_number(world);
+    // The diagonal is short in the first view, and a click near its end selects only this end
+    // (stretch-44).
+    pick_curves(world, &[diagonal]);
     shift_tool::asks_for_base(world, STRETCH);
 }
 

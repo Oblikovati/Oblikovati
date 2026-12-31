@@ -76,7 +76,7 @@ impl SketchInteractiveTool {
     /// Finish when this pick was the last one that the tool needs.
     fn after_pick(&mut self, message: &str) -> ToolStepOutcome {
         self.dim_focused = self.takes_typed_size();
-        let is_staged_wait = stage::waits_for_angle(&mut self.recipe);
+        let is_staged_wait = stage::waits_for_angle(&mut self.recipe, self.typed_fields > 0);
         if self.picks.finishes && !is_staged_wait && self.missing().is_none() {
             return self.on_enter();
         }
