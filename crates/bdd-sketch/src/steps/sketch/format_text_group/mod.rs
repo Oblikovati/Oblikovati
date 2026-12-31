@@ -29,6 +29,8 @@ mod geometry_text_c;
 mod geometry_text_d;
 mod measure_entity_picking;
 mod ops;
+mod path_text_ink;
+mod path_text_tool;
 mod precise_input_a;
 mod precise_input_b;
 pub(super) mod precise_tool;
