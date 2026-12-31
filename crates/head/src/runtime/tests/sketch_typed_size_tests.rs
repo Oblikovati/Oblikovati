@@ -65,6 +65,29 @@ fn a_zero_is_red_before_enter_and_the_next_digit_removes_the_colour() {
     assert!(panel(&rt).refused_fields.is_empty());
 }
 
+/// HUD Settings: without Dimension Input the keys of a size have no effect.
+#[test]
+fn a_size_needs_a_click_into_its_field_when_dimension_input_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    let mut options = rt.workspace().sketch_options().clone();
+    options.dimension_input = false;
+    let action = GuiShellAction::SetSketchOptions(options.clone());
+    rt.shell_mut().request_action(action);
+    frame(&mut rt);
+    press(&mut rt, &[Key::Alpha0]);
+    assert!(
+        panel(&rt).refused_fields.is_empty(),
+        "the zero is not typed"
+    );
+    options.dimension_input = true;
+    let action = GuiShellAction::SetSketchOptions(options);
+    rt.shell_mut().request_action(action);
+    frame(&mut rt);
+    press(&mut rt, &[Key::Alpha0]);
+    assert!(panel(&rt).refused_fields.contains("primary"));
+}
+
 #[test]
 fn the_first_escape_clears_the_typed_size_and_the_second_ends_the_tool() {
     let _lease = crate::test_context::acquire();

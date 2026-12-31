@@ -64,6 +64,8 @@ fn open_near_origin(world: &mut BddWorld) {
     common::ensure_active_sketch(world);
     super::super::pick::look_at_area(world, [0.0; 2], 0.6);
     equation_tool::open(world);
+    // The panel starts with the form of the last curve, also of one in an earlier document.
+    equation_tool::choose(world, &["Cartesian"]);
 }
 
 #[given("the user opens Equation Curve")]

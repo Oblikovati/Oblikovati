@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the 2D sketch menu for the selected points and curves (#4430).
 
-use super::{close_loop::CLOSE_LOOP, sketch_doctor::SKETCH_DOCTOR};
+use super::{
+    close_loop::CLOSE_LOOP, sketch_doctor::SKETCH_DOCTOR, spatial_curve_style::ITEM_PROPERTIES,
+};
 use crate::runtime::{
     DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
 };
@@ -47,11 +49,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows.extend(has_geometry.then(|| row("Copy", GuiShellAction::Command(COPY))));
         rows.extend(self.edit_equation_row());
         rows.extend(self.format_rows());
-        rows.extend(self.curvature_rows());
+        rows.extend(self.curve_rows());
+        rows.extend(self.relation_rows());
+        rows.extend(self.item_information_rows());
+        rows
+    }
+
+    /// The rows that only some types of curves have.
+    fn curve_rows(&self) -> Vec<GuiViewportMenuRow> {
+        let mut rows = self.curvature_rows();
         rows.extend(self.spline_item_rows());
         rows.extend(self.close_loop_row());
         rows.extend(self.projection_rows());
-        rows.extend(self.relation_rows());
         rows
     }
 
@@ -196,6 +205,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
             CLOSE_LOOP => self.ask_close_loop().map(|()| true),
             SKETCH_DOCTOR => self.open_sketch_doctor().map(|()| true),
+            ITEM_PROPERTIES => self.open_item_properties().map(|()| true),
             _ => Ok(false),
         }
     }
