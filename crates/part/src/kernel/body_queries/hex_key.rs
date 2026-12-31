@@ -31,7 +31,8 @@ pub(crate) fn hex_keys(keys: &[Vec<u8>]) -> Vec<String> {
 
 /// The length of the equal start, in complete blocks.
 fn shared_start(before: &[u8], key: &[u8]) -> usize {
-    let blocks = before.chunks_exact(BLOCK).zip(key.chunks_exact(BLOCK));
+    let blocks = |bytes| <[u8]>::as_chunks::<BLOCK>(bytes).0.iter();
+    let blocks = blocks(before).zip(blocks(key));
     blocks.take_while(|(old, new)| old == new).count() * BLOCK
 }
 

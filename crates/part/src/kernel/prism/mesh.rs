@@ -267,13 +267,12 @@ pub(crate) fn body_face_display_triangles(
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     validate_options(options)?;
     let owned_copy;
-    let shape =
-        if has_display_mesh(source, options) {
-            source
-        } else {
-            owned_copy = copy_and_mesh_shape(source, options, "display body")?;
-            &owned_copy
-        };
+    let shape = if has_display_mesh(source, options) {
+        source
+    } else {
+        owned_copy = copy_and_mesh_shape(source, options, "display body")?;
+        &owned_copy
+    };
     collect_body_face_triangles(shape)
 }
 
@@ -325,14 +324,13 @@ pub(super) fn named_face_display_triangles(
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     validate_options(options)?;
     let owned_copy;
-    let (shape, target_faces) =
-        if has_display_mesh(body, options) {
-            (body, faces.to_vec())
-        } else {
-            let (copy, copied) = copy_and_mesh_named_faces(body, faces, options)?;
-            owned_copy = copy;
-            (&owned_copy, copied)
-        };
+    let (shape, target_faces) = if has_display_mesh(body, options) {
+        (body, faces.to_vec())
+    } else {
+        let (copy, copied) = copy_and_mesh_named_faces(body, faces, options)?;
+        owned_copy = copy;
+        (&owned_copy, copied)
+    };
     collect_named_face_triangles(shape, &target_faces, complete)
 }
 
