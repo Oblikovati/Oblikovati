@@ -123,8 +123,8 @@ fn insert_conic(
     match (arc.is_circular(), arc.is_closed()) {
         (true, true) => insert_circle(ctx, geometry, arc.center, arc.radii[0]),
         (true, false) => {
-            let ends = [arc.point_at(arc.start), arc.point_at(arc.end())];
-            insert_arc(ctx, geometry, arc.center, ends[0], ends[1], arc.sweep > 0.0)
+            let places = [arc.center, arc.point_at(arc.start), arc.point_at(arc.end())];
+            insert_arc(ctx, geometry, places, arc.sweep > 0.0)
         }
         (false, true) => insert_ellipse(ctx, geometry, arc.center, arc.axis, arc.radii),
         // A sketch has no elliptic arc, thus a spline goes through exact points of the arc.

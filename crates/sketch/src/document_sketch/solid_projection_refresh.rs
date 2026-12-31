@@ -4,8 +4,7 @@
 
 use super::{
     DocumentSketchId, DocumentSketches, PlacedSketch, SketchGeometryProjection,
-    SketchProjectionSource,
-    projection_refresh::{ProjectionUpdate, apply_updates_to_sketch},
+    SketchProjectionSource, projection_moves::PointMoves,
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchError, SketchPlane};
 use std::collections::BTreeMap;
@@ -71,7 +70,7 @@ impl DocumentSketches {
         for sketch in &mut self.sketches {
             if let Some(plane) = planes.get(&sketch.id()) {
                 let updates = solid_updates(sketch, *plane, strokes)?;
-                moved += apply_updates_to_sketch(sketch, updates)?;
+                moved += sketch.move_projected_points(updates)?;
             }
         }
         Ok(moved)
@@ -91,7 +90,7 @@ fn solid_updates(
     sketch: &PlacedSketch,
     plane: SketchPlane,
     strokes: &ModelStrokes,
-) -> Result<Vec<ProjectionUpdate>, SketchError> {
+) -> Result<Vec<PointMoves>, SketchError> {
     let mut used: BTreeMap<String, usize> = BTreeMap::new();
     let mut updates = Vec::new();
     let links = sketch.geometry_projections.iter();
@@ -112,7 +111,7 @@ fn solid_update(
     geometry: &Sketch2D,
     link: &SketchGeometryProjection,
     places: &[[f64; 2]],
-) -> Option<ProjectionUpdate> {
+) -> Option<PointMoves> {
     let ids = defining_points(geometry, link.entity)?;
     let places = match geometry.spline(link.entity) {
         Ok(_) => fit_places(places, ids.len()),
@@ -120,7 +119,7 @@ fn solid_update(
         Err(_) => places.to_vec(),
     };
     let is_curve = ids.len() == 1 || places.first() != places.last();
-    (places.len() == ids.len() && is_curve).then(|| ProjectionUpdate::Points {
+    (places.len() == ids.len() && is_curve).then(|| PointMoves {
         points: ids.into_iter().zip(places).collect(),
         ground: link.ground_constraint,
     })
@@ -171,7 +170,7 @@ pub(crate) fn is_closed(places: &[[f64; 2]]) -> bool {
     places.len() >= 4 && distance(places[0], places[places.len() - 1]) < PROJ_COLLINEAR_TOL_CM
 }
 
-fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
+pub(crate) fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 

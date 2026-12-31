@@ -53,6 +53,8 @@ mod point_projection;
 mod text_profile;
 pub use point_projection::{SketchPointProjection, SketchProjectionInputs};
 mod geometry_projection;
+pub(crate) mod projected_shape;
+mod projection_moves;
 mod projection_refresh;
 pub(crate) mod solid_projection_refresh;
 pub use geometry_projection::{SketchGeometryProjection, SketchProjectionSource};

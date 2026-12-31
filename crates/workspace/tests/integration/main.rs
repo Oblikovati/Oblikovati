@@ -72,6 +72,7 @@ mod imported_body_names;
 mod in_place_edit_4438;
 mod interference_host;
 mod keymap_store;
+mod linked_curves_4430;
 mod linked_parameters;
 mod live_effects_4423;
 mod loops_of_arcs_4436;
