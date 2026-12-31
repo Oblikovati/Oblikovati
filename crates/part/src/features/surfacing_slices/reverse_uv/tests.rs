@@ -75,17 +75,22 @@ fn each_change_keeps_the_edges_their_names_and_the_area() {
 fn the_report_has_the_new_directions() {
     let mut part = fixture();
     let patch = part.add_surface(0.0, 0.0);
-    let directions = |made: &Value| made["surfaceReport"]["uvDirections"].clone();
-    let first = change(&mut part, &patch, "Swap UV");
-    let swapped = directions(&first);
-    let body = format!("body:{}", first["id"]);
-    let second = directions(&change(&mut part, &body, "Swap UV"));
-    assert_eq!(
-        [&swapped["u"], &swapped["v"]],
-        [&second["v"], &second["u"]],
-        "{first}"
-    );
-    assert_eq!(part.body_count(), 1);
+    // The curves of the source are along X, and that is its direction U.
+    for (operation, u, v) in [
+        ("Reverse U", [-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+        ("Reverse V", [1.0, 0.0, 0.0], [0.0, -1.0, 0.0]),
+        ("Swap UV", [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]),
+    ] {
+        let mut part = part.clone_of();
+        let made = change(&mut part, &patch, operation);
+        let found = &made["outputs"]["surfaceReport"]["uvDirections"];
+        for (key, expected) in [("u", u), ("v", v)] {
+            let at: [f64; 3] = serde_json::from_value(found[key].clone()).unwrap();
+            let gap = crate::vec3::dist(at, expected);
+            assert!(gap < 1e-12, "{operation} {key}: {at:?}"); // tol:display
+        }
+        assert_eq!(part.body_count(), 1);
+    }
 }
 
 #[test]
