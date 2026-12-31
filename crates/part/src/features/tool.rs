@@ -94,7 +94,7 @@ impl PartInteractiveTool {
     fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
         self.picks = collect_selected_tags(&self.values);
         // The measured result is the one of the accepted inputs, not of the changed ones (#4405).
-        self.values.remove(achieved::FIELD);
+        achieved::forget(&mut self.values);
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),
             Err(reason) => ToolStepOutcome::Rejected { reason },

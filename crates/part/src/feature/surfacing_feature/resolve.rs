@@ -12,6 +12,7 @@ use super::inputs::{
 use super::network::{
     refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
 };
+use super::parameter_links::apply_parameter_links;
 use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh_surface;
 use super::resolve_offset::refresh_offset_source;
@@ -44,18 +45,15 @@ impl SurfacingFeatureDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
-        let all_refs = refs
-            .sketch_curve_refs
-            .iter()
-            .chain(&refs.body_refs)
-            .chain(&refs.face_refs);
-        for r in all_refs {
+        let geometry = [&refs.sketch_curve_refs, &refs.body_refs, &refs.face_refs];
+        for r in geometry.into_iter().flatten() {
             keys.extend(r.bound_feature_id().map(FeatureReadKey::Feature));
             keys.extend(r.bound_sketch_id().map(|s| FeatureReadKey::Sketch(s.0)));
         }
         keys.extend(
             refs.parameter_ids
                 .iter()
+                .chain(refs.parameter_links.values())
                 .copied()
                 .map(FeatureReadKey::Parameter),
         );
@@ -180,9 +178,8 @@ impl SurfacingFeatureDefinition {
             refresh_symmetry(&mut op, &ctx)?;
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
-        if !refs.parameter_expressions.is_empty() {
-            apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
-        }
+        apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
+        apply_parameter_links(&mut op, &refs.parameter_links, &part.parameters)?;
         Ok((op, trims))
     }
 }

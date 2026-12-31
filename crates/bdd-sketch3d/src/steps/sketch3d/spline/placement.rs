@@ -197,6 +197,26 @@ fn then_context_offers_cv_spline_actions(world: &mut BddWorld) {
     assert_a11y_contains(world, "Convert to Interpolation");
     assert_a11y_contains(world, "Insert Vertex");
     assert_a11y_contains(world, "Polygon Visibility");
+    convert_changes_the_selected_spline(world);
+}
+
+/// The offered row works: the control vertex spline becomes a spline through its points.
+fn convert_changes_the_selected_spline(world: &mut BddWorld) {
+    let kinds = [
+        SKETCH3_D_ENTITY_CONTROL_POINT_SPLINE,
+        SKETCH3_D_ENTITY_SPLINE,
+    ];
+    let count = |world: &BddWorld| kinds.clone().map(|kind| count_kind(world, kind.0.as_ref()));
+    let [vertex, through] = count(world);
+    click_control(world, "Convert to Interpolation");
+    let wanted = [vertex - 1, through + 1];
+    let time = std::time::Duration::from_secs(3);
+    let settled = crate::wait::wait_for(time, || (count(world) == wanted).then_some(()));
+    let got = count(world);
+    assert!(
+        settled.is_some(),
+        "splines: expected {wanted:?}, got {got:?}"
+    );
 }
 
 #[given(

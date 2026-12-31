@@ -12,7 +12,7 @@ use crate::sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform, entity_i
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DomainError, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const HELD: &str = "geometry that can stretch; a relation or a dimension holds it";
 
@@ -74,6 +74,33 @@ impl SketchToolSlice {
     }
 }
 
+impl SketchToolSlice {
+    /// The base point of Scale in centimeters, and its factor. An image is no entity of the sketch,
+    /// thus the document changes it with these values.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let scale = SketchToolSlice::new(SketchToolKind::Scale);
+    /// let values = scale.scale_values(&Default::default(), &Sketch2D::default(), &sheet);
+    /// assert!(values.is_err(), "no base point");
+    /// ```
+    pub fn scale_values(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &Sketch2D,
+        parameters: &ParameterSheet,
+    ) -> Result<([f64; 2], f64), DomainError> {
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        let points = recipe.resolve_points(sketch, parameters)?;
+        let base = points
+            .first()
+            .ok_or_else(|| recipe.refused("a base point, got none"))?;
+        Ok((base.at, factor_of(&recipe, parameters)?))
+    }
+}
+
 /// Remove the relations to other geometry when the policy or the answer of the user permits it.
 fn release(
     recipe: &SketchToolRecipe,
@@ -86,6 +113,20 @@ fn release(
     }
     let freed = sketch.disconnect(picks, &mut || entity_id(ids));
     freed.map_err(|cause| cause.into_domain_error())
+}
+
+/// `moved` and the other entities that have one of its points.
+fn with_attached_curves(sketch: &Sketch2D, moved: Vec<SketchEntityId>) -> Vec<SketchEntityId> {
+    let index = sketch.read_index();
+    let points_of = |id: &SketchEntityId| index.entity(*id).map(|it| it.points());
+    let own: BTreeSet<_> = moved.iter().flat_map(points_of).flatten().collect();
+    let has_moved_point = |id: &&SketchEntityId| {
+        !moved.contains(id)
+            && points_of(id).is_ok_and(|points| points.iter().any(|at| own.contains(at)))
+    };
+    let attached = sketch.entity_ids().iter().filter(has_moved_point);
+    let attached: Vec<_> = attached.copied().collect();
+    [moved, attached].concat()
 }
 
 /// The factor of Scale. A negative factor would mirror the geometry, which is another command.
@@ -102,9 +143,12 @@ pub(super) fn factor_of(
 }
 
 impl SketchModification<'_> {
+    /// The result also has the curves that follow a moved point, because the preview draws only the
+    /// result. The preview of an end point was thus only a dot, without its line (#4430).
     pub(super) fn stretch(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         self.free_sources()?;
-        self.transform()
+        let moved = self.transform()?;
+        Ok(with_attached_curves(self.sketch, moved))
     }
 
     /// Curves of the size zero are not geometry, thus the factor zero removes the curves.

@@ -1,58 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_clipboard.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_bodies_finite, assert_no_bodies};
+use super::edit_hierarchy::press_with_control;
+use crate::steps::advanced_surfacing::assertions::assert_no_bodies;
 use crate::steps::advanced_surfacing::audit::collections::{
-    add_flat_patch, body_keys, create_collection, find_collection,
+    add_centred_patch, add_flat_patch, body_box, body_keys, create_collection, find_collection,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_live_symmetry, click_ui, ensure_cv_curve, ensure_part_doc, ensure_surface_patch,
-    set_live_symmetry,
+    click_ui, ensure_cv_curve, ensure_part_doc,
 };
-use crate::steps::advanced_surfacing::shared::list_model_features;
+use crate::steps::advanced_surfacing::{
+    geometry_probe::surface_at,
+    shared::{add_named_feature, click_ui_widget, list_model_features, start_named_tool},
+    tool_windows::{fill_tool, open_tool},
+};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    json::EmptyObject,
-    wire::{CollectionsCreateArgs, FeatureRefArgs, SelectArgs},
-};
+use oblikovati_api::wire::{CollectionsCreateArgs, FeatureInfo, SelectArgs};
+use serde_json::json;
 
-const THREE_SURFACES: [&str; 3] = ["PickedSrf1", "PickedSrf2", "PickedSrf3"];
+/// The surfaces of the step "three picked surfaces".
+pub(super) const THREE_SURFACES: [&str; 3] = ["PickedSrf1", "PickedSrf2", "PickedSrf3"];
+/// The surface that the mirror steps copy.
+const HALF: &str = "HalfHood";
+const DUPLICATE_MIRROR: &str = "Duplicate Mirror";
 /// Key of the note with the reply to the last request for a set; it is empty without a refusal.
 const SET_REFUSAL: &str = "set-refusal";
 
-fn select_first_body(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    let bodies = world
-        .client()
-        .expect("wire client")
-        .body()
-        .list(&EmptyObject::default())
-        .expect("body.list")
-        .bodies
-        .unwrap_or_default();
-    if let Some(first) = bodies.first() {
-        world
-            .client()
-            .expect("wire client")
-            .model()
-            .select(&SelectArgs {
-                refs: Some(vec![first.name.clone()]),
-                mode: "replace".into(),
-            })
-            .expect("model.select");
-    }
-}
-
 #[when("I copy it")]
 fn when_copy_it(world: &mut BddWorld) {
-    select_first_body(world);
+    press_with_control(world, b'c');
 }
 
 #[then("the surface stays in the scene and a copy is held for pasting")]
 fn then_surface_stays_and_copied(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    assert_eq!(
+        list_model_features(world).len(),
+        1,
+        "surfaces after the copy"
+    );
+    paste_expecting(world, 2);
+}
+
+/// Paste, and expect `count` features. The clipboard thus holds one object.
+fn paste_expecting(world: &mut BddWorld, count: usize) {
+    press_with_control(world, b'v');
+    let features = list_model_features(world);
+    assert_eq!(features.len(), count, "after the paste: {features:?}");
 }
 
 #[given("the clipboard holds a curve and nothing is picked")]
@@ -125,65 +120,87 @@ fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
 
 #[when("I cut it")]
 fn when_cut_it(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    for feat in list_model_features(world) {
-        world
-            .client()
-            .expect("wire client")
-            .features()
-            .delete(&FeatureRefArgs { id: feat.id })
-            .expect("features.delete(cut)");
-    }
+    press_with_control(world, b'x');
 }
 
 #[then("the surface is removed from the scene and can be pasted")]
 fn then_surface_removed_and_can_paste(world: &mut BddWorld) {
     assert_no_bodies(world);
+    paste_expecting(world, 1);
 }
 
 #[given("I cut a surface")]
 fn given_i_cut_a_surface(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
+    click_ui_widget(world, "BasePatch");
+    when_cut_it(world);
+    assert_no_bodies(world);
 }
 
 #[then("the surface is back in the scene and the clipboard still holds it")]
 fn then_surface_back_and_clipboard_holds_it(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
+    expect::browser_rows(world, &["BasePatch"], true);
+    paste_expecting(world, 2);
 }
 
 #[given("a half-hood surface on the positive Y side")]
 fn given_half_hood_pos_y(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_flat_patch(world, HALF, [-5.0, 5.0], [0.0, 8.0]);
 }
 
 #[when("I duplicate-mirror it across the XZ plane")]
 fn when_duplicate_mirror_xz(world: &mut BddWorld) {
-    set_live_symmetry(world, true);
+    start_named_tool(world, DUPLICATE_MIRROR);
 }
 
 #[then("a mirrored copy is created on the negative Y side")]
 fn then_mirrored_copy_neg_y(world: &mut BddWorld) {
-    assert_live_symmetry(world, true);
+    let [low, high] = body_box(world, HALF);
+    let copy = body_box(world, &last_feature(world));
+    let mirrored = [[low[0], -high[1], low[2]], [high[0], -low[1], high[2]]];
+    assert_eq!(copy, mirrored, "corners of the mirrored copy in cm");
+}
+
+fn last_feature(world: &BddWorld) -> String {
+    let features = list_model_features(world);
+    features
+        .last()
+        .expect("the feature of the copy")
+        .name
+        .clone()
 }
 
 #[given("a surface with normals facing +Y")]
 fn given_surface_normals_pos_y(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    let line = |z: f64| [5.0, 0.0, -5.0].map(|x| [x, 3.0, z]);
+    let args = json!({ "uCurves": [line(-4.0), line(0.0), line(4.0)] });
+    add_named_feature(world, "networkSurface", args, HALF);
+    let normal = surface_at(world, HALF, [0.5; 2]).1;
+    assert!(
+        normal[1] > 0.99,
+        "expected a normal along +Y, got {normal:?}"
+    );
 }
 
 #[when("I mirror-duplicate it across XZ with Keep Surface Normals on")]
 fn when_mirror_keep_normals(world: &mut BddWorld) {
-    set_live_symmetry(world, true);
+    open_tool(world, DUPLICATE_MIRROR);
+    click_ui_widget(world, "Keep Surface Normals");
+    click_ui_widget(world, "OK");
 }
 
 #[then("the copy's normals face -Y relative to the world, outward like the original")]
 fn then_copy_normals_face_neg_y(world: &mut BddWorld) {
-    assert_live_symmetry(world, true);
+    let normal = surface_at(world, &last_feature(world), [0.5; 2]).1;
+    assert!(
+        normal[1] < -0.99,
+        "expected a normal along -Y, got {normal:?}"
+    );
 }
 
 #[given(regex = r#"^(?:a picked bead surface|a surface at the origin)$"#)]
 fn given_surface_for_duplicate(world: &mut BddWorld) {
-    ensure_surface_patch(world, "BasePatch");
+    add_centred_patch(world, "BasePatch");
 }
 
 #[when(
@@ -191,25 +208,44 @@ fn given_surface_for_duplicate(world: &mut BddWorld) {
 )]
 fn when_duplicate_cumulative(
     world: &mut BddWorld,
-    n1: String,
-    _tx1: String,
-    _ty1: String,
-    _tz1: String,
-    n2: String,
-    _tx2: String,
+    count_of_copies: String,
+    x: String,
+    y: String,
+    z: String,
+    number: String,
+    translation_x: String,
 ) {
-    let count: usize = if !n1.is_empty() { &n1 } else { &n2 }
-        .parse()
-        .unwrap_or(3)
-        .max(1);
-    for i in 1..=count {
-        ensure_surface_patch(world, &format!("DupCopy{i}"));
-    }
+    let or = |first: String, second: &str| {
+        if first.is_empty() {
+            second.into()
+        } else {
+            first
+        }
+    };
+    let entries = [
+        ("Number", or(count_of_copies, &number)),
+        ("Translation X", or(x, &translation_x)),
+        ("Translation Y", or(y, "0")),
+        ("Translation Z", or(z, "0")),
+    ];
+    let entries = entries
+        .each_ref()
+        .map(|(field, value)| (*field, value.as_str()));
+    click_ui_widget(world, "BasePatch");
+    fill_tool(world, "Duplicate Object", &entries);
 }
 
 #[then(
     regex = r#"^(?:three copies are placed at 10, 20 and 30 mm along X|copies exist at X 10, 20 and 30)$"#
 )]
 fn then_copies_at_10_20_30(world: &mut BddWorld) {
-    assert_bodies_finite(world, 3);
+    let features = list_model_features(world);
+    let first = |feature: &FeatureInfo| body_box(world, &feature.name)[0][0];
+    let mut starts: Vec<f64> = features.iter().map(first).collect();
+    starts.sort_by(f64::total_cmp);
+    assert_eq!(
+        starts,
+        [-6.0, -5.0, -4.0, -3.0],
+        "start of each surface in cm"
+    );
 }

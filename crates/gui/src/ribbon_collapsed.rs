@@ -47,8 +47,7 @@ fn normal_widths_fit(
     natural: f32,
     room: f32,
 ) -> bool {
-    let sum: f32 =
-        widths_without_exit(panels, |p| normal_group_width(context, tab, p, natural)).sum();
+    let sum: f32 = button_widths(panels, |p| normal_group_width(context, tab, p, natural)).sum();
     sum <= room
 }
 
@@ -79,7 +78,11 @@ fn normal_group_width(
     panel: RibbonPanel,
     natural: f32,
 ) -> f32 {
-    if matches!(tab, RibbonTab::Manage | RibbonTab::Model) {
+    // One long caption must not make each button of the row wider (#4430).
+    if matches!(
+        tab,
+        RibbonTab::Manage | RibbonTab::Model | RibbonTab::Sketch3D
+    ) {
         caption_width(context, tab, panel)
     } else {
         natural
@@ -98,7 +101,7 @@ fn compact_row_minimum(
     } * factor;
     let count = panels
         .iter()
-        .filter(|&&panel| panel != RibbonPanel::Exit)
+        .filter(|panel| !panel.stays_expanded())
         .count() as f32;
     (minimum, count)
 }
@@ -114,7 +117,7 @@ fn compressed_group_widths(
         (context.ui.calc_text_size(panel.label())[0] + caption_padding(context)).max(minimum)
     };
     let floor = count * minimum;
-    let total = widths_without_exit(panels, tight).sum::<f32>();
+    let total = button_widths(panels, tight).sum::<f32>();
     let share = ((room - floor) / (total - floor).max(1.)).clamp(0., 1.);
     panels
         .iter()
@@ -130,24 +133,26 @@ fn compact_room(
     available: f32,
     factor: f32,
 ) -> f32 {
-    let exit = if panels.contains(&RibbonPanel::Exit) {
-        layout
-            .panel_width(tab, RibbonPanel::Exit)
-            .unwrap_or(132. * factor)
-    } else {
-        0.
-    };
-    available - panels.len().saturating_sub(1) as f32 * 8. - exit - 2.
+    // Each panel that keeps its commands needs its full width, not only the exit of a 2D sketch: the
+    // last buttons of a 3D sketch would go over the edge of the window (#4430).
+    let full = |panel: RibbonPanel| layout.panel_width(tab, panel).unwrap_or(132. * factor);
+    let staying = panels
+        .iter()
+        .copied()
+        .filter(|panel| panel.stays_expanded());
+    let kept: f32 = staying.map(full).sum();
+    available - panels.len().saturating_sub(1) as f32 * 8. - kept - 2.
 }
 
-fn widths_without_exit(
+/// The widths of the panels that can become buttons.
+fn button_widths(
     panels: &[RibbonPanel],
     width: impl Fn(RibbonPanel) -> f32,
 ) -> impl Iterator<Item = f32> {
     panels
         .iter()
         .copied()
-        .filter(|&panel| panel != RibbonPanel::Exit)
+        .filter(|panel| !panel.stays_expanded())
         .map(width)
 }
 
@@ -161,7 +166,7 @@ fn caption_padding(context: &PanelDrawContext<'_>) -> f32 {
 
 pub(super) fn minimum_width(tab: RibbonTab) -> f32 {
     match tab {
-        RibbonTab::Sketch => 64.,
+        RibbonTab::Sketch | RibbonTab::Sketch3D => 64.,
         RibbonTab::Model => 76.,
         _ => 108.,
     }
@@ -327,6 +332,7 @@ const COMPACT_GROUP_ICONS: &[(RibbonPanel, crate::icons::IconGlyph)] = {
         (P::PartPrimitives, G::CreateBlock),
         (P::PartModify, G::Fillet),
         (P::PartWorkFeatures, G::WorkPlane),
+        (P::Sketch3DWorkFeatures, G::WorkPlane),
         (P::PartSimplification, G::Simplify),
         (P::PartShapeGenerator, G::ShapeGenerator),
         (P::AnalysisManage, G::ShapeGenerator),

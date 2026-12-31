@@ -33,6 +33,7 @@ mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
 mod network;
+mod parameter_links;
 mod replacement_chain;
 mod resolve;
 mod resolve_boundary;

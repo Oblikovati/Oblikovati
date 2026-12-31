@@ -121,9 +121,11 @@ fn a_place_is_near_only_the_block_that_has_a_curve_there() {
         (on_turned, vec![SketchEntityId(22)]),
         ([1.0, 1.2], vec![]),
     ] {
-        let near = sketches.geometry_with(SKETCH, |instance, definition| {
-            is_near(instance, definition.geometry(), (at, 0.1))
-        });
+        let near = sketches.geometry_with(
+            SKETCH,
+            |instance, definition| is_near(instance, definition.geometry(), (at, 0.1)),
+            |_| false,
+        );
         let near = near.unwrap();
         let mut found: Vec<_> = near.members.values().map(|(block, _)| *block).collect();
         found.dedup();

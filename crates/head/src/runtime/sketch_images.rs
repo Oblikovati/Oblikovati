@@ -218,4 +218,4 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 #[cfg(test)]
 #[path = "tests/sketch_image_tests.rs"]
-mod tests;
+pub(super) mod tests;

@@ -4,11 +4,13 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_feature_healthy,
-        eval::blackbox::{ensure_cv_curve, ensure_surface_patch, rebuild_live_document},
+        audit::collections::add_centred_patch,
+        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
         geometry_probe::{distance, edge_poles},
+        nav_pick::view_pick::pick_place_with,
         shared::{
-            add_named_feature, assert_live_ui_text, assert_min_features, exec_cmd,
-            list_model_features, submit_line_raw,
+            add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd,
+            list_model_features, start_named_tool, submit_line_raw,
         },
         tool_windows::fill_tool,
     },
@@ -16,6 +18,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use serde_json::json;
+
+const PROJECT_TANGENT: &str = "Project Tangent";
 
 fn closed_curve_count(world: &BddWorld) -> usize {
     let is_closed = |name: &str| {
@@ -137,20 +141,35 @@ fn then_build_fails_cusp_marked(world: &mut BddWorld) {
 }
 
 #[given("a free curve whose end touches a surface")]
+fn given_curve_end_on_surface(world: &mut BddWorld) {
+    add_curve_above_surface(world, 0.0);
+}
+
 #[given("a curve ending 1 mm away from a surface")]
-fn given_curve_near_srf_c(world: &mut BddWorld) {
-    ensure_surface_patch(world, "ProjTanSrf");
-    ensure_cv_curve(world, "ProjTanCrv");
+fn given_curve_end_away_from_surface(world: &mut BddWorld) {
+    add_curve_above_surface(world, 0.1);
+}
+
+/// Add a flat surface, and a curve that ends `height` cm above its middle.
+fn add_curve_above_surface(world: &mut BddWorld, height: f64) {
+    add_centred_patch(world, "ProjTanSrf");
+    let cvs = [
+        [4.0, 0.0, height + 3.0],
+        [3.0, 0.0, height + 3.0],
+        [1.0, 0.0, height + 1.0],
+        [0.0, 0.0, height],
+    ];
+    create_cv_curve(world, "ProjTanCrv", &cvs);
 }
 
 #[when("I project tangent at that end with curvature continuity")]
 fn when_project_tangent_g2(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    start_named_tool(world, PROJECT_TANGENT);
 }
 
 #[when("I pick its end")]
 fn when_pick_curve_end(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "PROJECTTANGENT ProjTanCrv ProjTanSrf");
+    pick_place_with(world, PROJECT_TANGENT, [0.0, 0.0, 0.1]);
 }
 
 #[when("I rebuild it to degree 3 with 4 spans")]

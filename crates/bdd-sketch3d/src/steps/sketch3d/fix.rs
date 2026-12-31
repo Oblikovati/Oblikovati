@@ -6,6 +6,7 @@ use super::constraint_ops::{
     aim_and_click_nth_entity, assert_status_contains, assert_ui_contains, constraints3d,
     drag_viewport, entities3d, first_entity_of_kind, search_commands, start_tool,
 };
+use super::curve_look::{self, Stroke, WHITE};
 use crate::{steps::shell::capture_and_verify_vulkan_frame, world::BddWorld};
 use cucumber::{given, then, when};
 use oblikovati_api::types::{
@@ -100,7 +101,7 @@ fn point_marker_is_white_cross(world: &mut BddWorld) {
         sid,
         SKETCH3_D_ENTITY_POINT.0.as_ref()
     ));
-    capture_and_verify_vulkan_frame(world, "fix-point-white-cross");
+    curve_look::point_has(world, WHITE);
 }
 
 #[given("the active 3D sketch contains a free straight segment")]
@@ -133,6 +134,11 @@ fn lock_glyph_is_visible(world: &mut BddWorld) {
 #[then("the segment appears white")]
 #[then("the fixed segment remains white")]
 #[then("the segment returns to white")]
+fn fixed_segment_is_white(world: &mut BddWorld) {
+    segment_is_fixed_and_visible(world);
+    curve_look::has(world, "line", WHITE, Stroke::Solid);
+}
+
 #[given("the active 3D sketch contains a fixed straight segment")]
 #[given("the active 3D sketch contains a straight segment with a Fix relation")]
 fn segment_is_fixed_and_visible(world: &mut BddWorld) {
@@ -147,8 +153,7 @@ fn segment_is_fixed_and_visible(world: &mut BddWorld) {
 
 #[then("the segment remains at its original position")]
 fn segment_remains_at_original_position(world: &mut BddWorld) {
-    super::assertions::assert_sketch3d_kind(world, SKETCH3_D_ENTITY_LINE.0.as_ref(), 1);
-    capture_and_verify_vulkan_frame(world, "segment-original-position");
+    super::geometry_trace::is_unchanged(world);
 }
 
 #[then("the Fix command remains active for another selection")]
@@ -199,8 +204,17 @@ fn active_sketch_has_free_arc(world: &mut BddWorld) {
 #[then("the arc appears white")]
 #[then("the fixed arc remains white")]
 #[then("the arc returns to white")]
-#[given("the active 3D sketch contains a fixed arc")]
+fn fixed_arc_is_white(world: &mut BddWorld) {
+    arc_is_fixed_and_visible(world);
+    curve_look::has(world, "arc", WHITE, Stroke::Solid);
+}
+
 #[then("the arc remains at its original position")]
+fn arc_remains_at_original_position(world: &mut BddWorld) {
+    super::geometry_trace::is_unchanged(world);
+}
+
+#[given("the active 3D sketch contains a fixed arc")]
 fn arc_is_fixed_and_visible(world: &mut BddWorld) {
     let sid = active_sketch3d(world);
     assert!(has_fix_on_kind(world, sid, SKETCH3_D_ENTITY_ARC.0.as_ref()));

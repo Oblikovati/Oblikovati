@@ -13,6 +13,7 @@ use crate::{
             entities, record_entity_baseline, sketch_index, tap_key_checked,
         },
         constraint_ops::set_camera_view,
+        curve_look::{self, Stroke},
         equation_curve::steps::click_field_and_type,
         shared_live::hover_viewport_offset,
     },
@@ -452,8 +453,8 @@ fn equation_curve_only_selected_and_construction(world: &mut BddWorld) {
     }
     selected_curve_changes_to_construction(world);
     expect::selected(world, 1);
-    move_pointer_away(world);
-    body::has_selection_color(world, true);
+    // The place of one pixel can be in a gap between two dashes, thus the check looks along the curve.
+    curve_look::target_has_selection_color(world, Stroke::Dashed);
 }
 
 #[then("the marking menu shows Construction checked and offers Edit Equation Curve")]

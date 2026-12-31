@@ -36,6 +36,7 @@ pub(crate) mod freeform_thicken;
 mod in_place_edits_tests;
 mod keep_source;
 pub(crate) mod keypoint_curve;
+pub(crate) mod linked_sizes;
 mod modify;
 mod panel_parts;
 pub(crate) mod planarize;

@@ -4,9 +4,8 @@
 use crate::{
     steps::{
         advanced_surfacing::{
-            eval::blackbox::{
-                ensure_part_doc, ensure_surface_patch, set_live_symmetry, set_viewport_orientation,
-            },
+            audit::notes::start_not_made,
+            eval::blackbox::{ensure_part_doc, set_viewport_orientation},
             shared::{click_ui_widget, send_key, start_named_tool},
             tool_windows::{choose_in_tool, enter, open_tool, window_opens},
         },
@@ -189,6 +188,14 @@ fn given_named_theme_or_workspace_active(world: &mut BddWorld, name: String) {
         let workspace = workspace.trim_start_matches("the ");
         return choose_in_tool(world, "Workspaces", "Workspace", workspace);
     }
-    ensure_surface_patch(world, "SymPatch");
-    set_live_symmetry(world, true);
+    if let Some(theme) = name.strip_suffix(" theme") {
+        return choose_ui_theme(world, theme.trim_start_matches("the "));
+    }
+    let tool = name
+        .strip_prefix("the ")
+        .and_then(|tool| tool.strip_suffix(" tool"));
+    match tool {
+        Some(tool) => start_named_tool(world, tool),
+        None => start_not_made(&format!("{name} is active")),
+    }
 }

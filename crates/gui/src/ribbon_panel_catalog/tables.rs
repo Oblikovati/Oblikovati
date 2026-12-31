@@ -102,6 +102,7 @@ pub(super) const PANEL_LABELS: &[(RibbonPanel, &str)] = {
         (Sketch3DConstrain, "Constrain"),
         (Sketch3DInsert, "Insert"),
         (Sketch3DFormat, "Format"),
+        (Sketch3DWorkFeatures, "Work Features"),
         (Sketch3DExit, "Exit"),
     ]
 };
@@ -243,6 +244,7 @@ pub(super) const SKETCH3D_PANELS: &[RibbonPanel] = {
         Sketch3DConstrain,
         Sketch3DFormat,
         Sketch3DInsert,
+        Sketch3DWorkFeatures,
         Sketch3DExit,
     ]
 };

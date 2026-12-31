@@ -243,13 +243,13 @@ impl<F: DocumentFiles> Workspace<F> {
     ) -> Option<Arc<dyn SketchOverlaySampler>> {
         let (sketch, sketch_id, session, params) = self.preview_click_context()?;
         let (sketch, copies) = self.with_selected_blocks(sketch);
-        let sketch = sketch.as_ref();
         let tool = self.state.repl.active_tool();
         let values = tool.map(|t| t.commit_values()).unwrap_or_default();
+        let (sketch, values) = self.with_picked_images(sketch, values);
+        let sketch = sketch.as_ref();
         let cmd = tool.map(|t| (t.command_id(), &values));
         let pick = cursor.map(|(point, radius)| self.sketch_pick_at(point, radius));
-        let mut strong = self.marked_sketch_entities(sketch, marked);
-        strong.extend(copies);
+        let strong = [self.marked_sketch_entities(sketch, marked), copies].concat();
         let relations = self.selected_sketch_constraints();
         let selected: SelectedItems<'_> = (&strong, &relations, &self.selected_spline_parts());
         let meta = ((sketch, plane), params, (&session, sketch_id.0));
@@ -284,8 +284,11 @@ impl<F: DocumentFiles> Workspace<F> {
         plane: SketchRenderPlane,
         moved: (&[u64], [f64; 2]),
     ) -> Arc<dyn SketchOverlaySampler> {
-        match self.edited_geometry() {
-            Some(sketch) => SketchKernelService::preview_move(strokes, plane, sketch, moved),
+        let (entities, by) = moved;
+        match self.with_image_frames(entities) {
+            Some((sketch, shown)) => {
+                SketchKernelService::preview_move(strokes, plane, &sketch, (&shown, by))
+            }
             None => strokes,
         }
     }
@@ -329,10 +332,11 @@ impl<F: DocumentFiles> Workspace<F> {
         Some((sketch, sketch_id, session, parameters))
     }
 
-    /// The geometry with a copy of each selected block, because a block has no entity in the
-    /// sketch that can show the selection. A tool works on the sketch itself.
+    /// The geometry with a copy of each selected block and the frame of each selected image, because
+    /// they have no entity in the sketch that can show the selection. A tool works on the sketch itself.
     fn with_selected_blocks<'a>(&self, sketch: &'a Sketch2D) -> (Cow<'a, Sketch2D>, Vec<u64>) {
-        let blocks = self.selected_sketch_blocks();
+        let mut blocks = self.selected_sketch_blocks();
+        blocks.extend(self.selected_open_images());
         if blocks.is_empty() || self.state.repl.active_tool().is_some() {
             return (Cow::Borrowed(sketch), Vec::new());
         }
@@ -368,7 +372,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.edited_placed_sketch().map(PlacedSketch::geometry)
     }
 
-    fn edited_placed_sketch(&self) -> Option<&PlacedSketch> {
+    pub(crate) fn edited_placed_sketch(&self) -> Option<&PlacedSketch> {
         let document = self.state.active_document_id()?;
         let sketch = edited_sketch(&self.state, document).ok()?;
         self.state.sketches_of(document)?.get(sketch).ok()
