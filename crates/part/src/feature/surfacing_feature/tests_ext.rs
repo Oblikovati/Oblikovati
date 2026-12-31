@@ -190,6 +190,8 @@ fn car05_fillet_auto_normal_orientation_handles_pos_and_neg_y_mirrored_corners()
         radius_law: None,
         size: Default::default(),
         curvature_side: Default::default(),
+        crown: Default::default(),
+        spans: Default::default(),
         form_factor: 1.0,
         continuity: ContinuityOrder::G1Tangent,
         trim_type: FilletTrimType::None,

@@ -7,6 +7,7 @@ use crate::{
         advanced_surfacing::{
             audit::collections::add_flat_patch,
             edit_panel::set_open_choice,
+            eval::align::PICKS,
             geometry_probe::{
                 Point3, edge_degree, edge_spans, face_key, feature_id, nearest_on_surface,
                 surface_at,
@@ -157,10 +158,10 @@ pub(super) fn given_two_patches_g0_only(world: &mut BddWorld) {
     add_named_feature(world, "networkSurface", args, "PatchG0B");
 }
 
-/// Pick the flat patch, which is the fixed surface, and then the other one.
+/// Pick the inclined patch, which moves, and then the flat one, which stays.
 pub(super) fn pick_two_patches(world: &mut BddWorld) {
-    pick_at(world, "Fixed and Moved Surface", [5.0, 5.0, 0.0]);
-    pick_at(world, "Fixed and Moved Surface", [15.0, 5.0, 2.5]);
+    pick_at(world, PICKS, [15.0, 5.0, 2.5]);
+    pick_at(world, PICKS, [5.0, 5.0, 0.0]);
 }
 
 #[when("I align the second patch to the first at tangent continuity with the legacy tool")]
@@ -192,6 +193,8 @@ fn given_deg3_locked_rows(world: &mut BddWorld) {
 
 #[when("I align with Continuity Curvature")]
 fn when_align_curvature_locked(world: &mut BddWorld) {
+    // The two locks are at the end of the panel, and the picks are at its start.
+    reveal(world, PICKS);
     pick_two_patches(world);
     set_open_choice(world, "Continuity", "G2");
     click_ui_widget(world, "OK");

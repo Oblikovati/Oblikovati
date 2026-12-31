@@ -98,6 +98,8 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                     radius_law: None,
                     size: Default::default(),
                     curvature_side: Default::default(),
+                    crown: Default::default(),
+                    spans: Default::default(),
                     form_factor: 1.0,
                     continuity: ContinuityOrder::G1Tangent,
                     trim_type: FilletTrimType::Automatic,

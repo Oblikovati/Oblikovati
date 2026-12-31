@@ -21,15 +21,15 @@ fn two_sides(x0: f64, degrees: f64) -> Model {
     model
 }
 
-fn chosen(list: &str, option: &str) -> (String, PanelValue) {
+pub(super) fn chosen(list: &str, option: &str) -> (String, PanelValue) {
     (list.into(), PanelValue::Choice(option.into()))
 }
 
-fn switched(item: &str) -> (String, PanelValue) {
+pub(super) fn switched(item: &str) -> (String, PanelValue) {
     (item.into(), PanelValue::Toggle(true))
 }
 
-fn assert_row(shown: &ShownLocator, row: &str) {
+pub(super) fn assert_row(shown: &ShownLocator, row: &str) {
     assert!(
         shown.details.iter().any(|it| it == row),
         "{row:?} in {:?}",

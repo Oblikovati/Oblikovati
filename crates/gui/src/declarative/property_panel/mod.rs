@@ -12,6 +12,7 @@ mod layout_norm;
 mod left_field;
 mod pages;
 mod parameter_menu;
+mod pick_names;
 mod preset_row;
 mod recent_values;
 mod refusal;
@@ -116,6 +117,7 @@ pub struct GenericPropertyPanel {
     /// The field that had the keyboard last.
     last_field: Option<String>,
     warning: left_field::ValueWarning,
+    pick_names: pick_names::PickNames,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -463,15 +465,15 @@ impl GenericPropertyPanel {
         events: &mut Vec<PropertyPanelEvent>,
     ) {
         self.end_old_edit(ui);
+        table::reset_frame_cell_active();
         let Some(spec) = self.spec.as_mut() else {
             return;
         };
-        table::reset_frame_cell_active();
-        let sel = &mut self.active_selector;
         let focus = self.pending_focus.take();
         let trail = left_field::FieldTrail::default();
         let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
-        renderer::draw_with_hints(ui, spec, sel, (custom_drawer, hints), events);
+        let drawer = (custom_drawer, hints.with_picks(&self.pick_names));
+        renderer::draw_with_hints(ui, spec, &mut self.active_selector, drawer, events);
         self.table_cell_active |= table::frame_cell_active();
         self.settle_left_field(ui, trail, events);
         self.finish_events(events);

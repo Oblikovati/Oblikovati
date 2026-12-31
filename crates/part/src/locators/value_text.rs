@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The text of the label of a measured value (#4405).
 
-use super::{Locator, LocatorKind, measurement::LocatorValue};
-use oblikovati_foundation::{Dimension, Quantity, UnitsOfMeasure};
+use super::{
+    Locator, LocatorKind,
+    measurement::{LocatorValue, ValueUnit},
+    pick::amount_text,
+};
+use oblikovati_foundation::{Dimension, UnitsOfMeasure};
 
 /// What an annotation shows until the user types its words.
 const NEW_NOTE: &str = "Text";
@@ -41,12 +45,10 @@ impl LocatorValue {
         let Some(amount) = self.amount else {
             return "infinity".into();
         };
-        if self.dimension == Dimension::Unitless {
-            // Only a difference of curvatures has no unit, as a part of the larger one.
-            return format!("{:.1} %", 100.0 * amount);
+        match self.unit {
+            ValueUnit::Length => amount_text(amount, Dimension::Length, units),
+            ValueUnit::Angle => amount_text(amount, Dimension::Angle, units),
+            ValueUnit::Percent => format!("{:.1} %", 100.0 * amount),
         }
-        let quantity = Quantity::new(amount, self.dimension);
-        let shown = units.display_rounded_expression(quantity);
-        shown.unwrap_or_else(|cause| cause.to_string())
     }
 }

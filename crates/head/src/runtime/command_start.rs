@@ -91,6 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn note_contextual_environment(&mut self, command_id: &str) {
+        self.frame.continuous_picks.note_command(command_id);
         if command_id.starts_with("Freeform.") && command_id != "Freeform.Finish" {
             self.frame.in_freeform = true;
         } else if matches!(command_id, "Part.ShapeGenerator" | "Manage.ShapeGenerator")

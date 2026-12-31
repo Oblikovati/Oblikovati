@@ -176,11 +176,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn drag_evaluation(&mut self, position: [i32; 2]) {
         self.drag_section(position);
         self.drag_locator_label(position);
+        self.drag_locator_marker(position);
     }
 
     pub(super) fn release_evaluation(&mut self, position: [i32; 2]) {
         self.release_section(position);
         self.release_locator_label(position);
+        self.release_locator_marker();
     }
 
     /// Give a click to the running tool that evaluates the model.

@@ -161,8 +161,8 @@ pub fn build_blend_curve(spec: &BlendCurveSpec) -> Result<NurbsCurve3D, String> 
         continuity_rank(spec.continuity_a),
         continuity_rank(spec.continuity_b),
     );
-    if rank_a.min(rank_b) == 1 && rank_a != rank_b {
-        return build_free_curvature_blend(spec, (rank_a, rank_b), chord);
+    if rank_a.min(rank_b) >= 1 && rank_a != rank_b {
+        return build_mixed_blend(spec, (rank_a, rank_b), chord);
     }
     let max_rank = rank_a.max(rank_b);
     let degree = 2 * max_rank + 1;
@@ -172,11 +172,12 @@ pub fn build_blend_curve(spec: &BlendCurveSpec) -> Result<NurbsCurve3D, String> 
     NurbsCurve3D::from_cvs(degree, poles, None)
 }
 
-/// Build a blend between a G1 side and a G2 or G3 side. The G1 side asks for a tangent only, so
-/// its curvature must follow from the other side. A pole that the higher degree adds must not
-/// set that curvature (#4405): the curve is solved with exactly the asked conditions, and the
-/// degree elevation then gives the degree of the contract without a change of the shape.
-fn build_free_curvature_blend(
+/// Build a blend between a side with a tangent and a side with a higher order. The lower side does
+/// not ask for the next derivative, so its curvature or its curvature rate must follow from the
+/// other side. A pole that the higher degree adds must not set that value (#4405): the curve is
+/// solved with exactly the asked conditions, and the degree elevation then gives the degree of the
+/// contract without a change of the shape.
+fn build_mixed_blend(
     spec: &BlendCurveSpec,
     (rank_a, rank_b): (usize, usize),
     chord: f64,

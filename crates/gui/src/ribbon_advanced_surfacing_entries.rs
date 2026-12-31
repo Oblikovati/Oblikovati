@@ -133,14 +133,32 @@ pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let mut entries = measurement_entries();
+    entries.extend(comparison_entries());
+    entries.extend([
+        entry("Annotate", "Inspect.Annotate"),
+        entry("Move Locator", "Inspect.MoveLocator"),
+        entry("Delete Locators", "Inspect.DeleteLocators"),
+    ]);
+    entries
+}
+
+fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Measure Distance", "Inspect.MeasureDistance"),
         entry("Measure Radius", "Inspect.MeasureRadius"),
         entry("Measure Diameter", "Inspect.MeasureDiameter"),
         entry("Measure Angle", "Inspect.MeasureAngle"),
+        entry("Measure Arc Length", "Inspect.MeasureArcLength"),
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+    ]
+}
+
+/// The tools that compare two objects at many places.
+fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("Deviation", "Inspect.Deviation"),
         entry("Curve to Curve", "Inspect.CurveDeviation"),
         entry("Curve to Surface", "Inspect.CurveSurfaceDeviation"),
@@ -148,7 +166,7 @@ pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Object to Plane", "Inspect.PlaneDeviation"),
         entry("Gap Check", "Inspect.GapCheck"),
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),
-        entry("Annotate", "Inspect.Annotate"),
-        entry("Move Locator", "Inspect.MoveLocator"),
+        entry("Curve Continuity", "Inspect.CurveContinuity"),
+        entry("Angular Deviation", "Inspect.AngularDeviation"),
     ]
 }

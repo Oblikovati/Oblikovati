@@ -2,10 +2,7 @@
 //! Differential curve and surface evaluation: `body.edgeEvaluate` and `body.faceEvaluate`
 //! `curvature` / `secondDerivatives` modes (G2, #4249).
 
-use super::differential_helpers::{
-    clamped_surface_bounds, coarse_curve_projection, eval_edge_mode, eval_face_diff_mode,
-    golden_section_curve_projection,
-};
+use super::differential_helpers::{clamped_surface_bounds, eval_edge_mode, eval_face_diff_mode};
 use crate::kernel::NamedSolid;
 use crate::{
     history::DocumentEditHistory,
@@ -254,24 +251,6 @@ fn principal_direction_3d(
         (-r2.1, r2.0)
     };
     normalize_or([0, 1, 2].map(|i| a * du[i] + b * dv[i]), fallback)
-}
-
-pub(crate) fn project_point_on_curve(
-    curve: &BRepAdaptorCurve,
-    target: [f64; 3],
-    t0: f64,
-    t1: f64,
-) -> Result<(f64, [f64; 3]), String> {
-    const SAMPLES: usize = 64;
-    let best_t = coarse_curve_projection(curve, target, t0, t1, SAMPLES);
-    let step = (t1 - t0) / SAMPLES as f64;
-    let t = golden_section_curve_projection(
-        curve,
-        target,
-        [(best_t - step).max(t0), (best_t + step).min(t1)],
-    );
-    let p = curve.value(t).map_err(|cause| cause.to_string())?;
-    Ok((t, [p.x(), p.y(), p.z()]))
 }
 
 pub(super) fn edge_curve_and_range(

@@ -5,8 +5,8 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{assert_features_healthy_min, assert_viewport_display_mode},
-            eval::blackbox::{ensure_cv_curve, rebuild_live_document},
-            shared::{assert_live_ui_text, ensure_part_doc, exec_cmd},
+            eval::blackbox::ensure_cv_curve,
+            shared::{ensure_part_doc, exec_cmd},
         },
         camera_view::ScreenCamera,
     },
@@ -19,25 +19,6 @@ use oblikovati_api::{
     wire::{AddSketchEntityArgs, CreateSketchArgs, SetCameraArgs, SketchArgs},
 };
 use std::time::Duration;
-
-#[given("two curves meeting with a 2 degree tangent break")]
-#[given("two curves meeting at a point with end tangents 0.5 degrees apart")]
-fn given_two_curves(world: &mut BddWorld) {
-    ensure_cv_curve(world, "EvalC1");
-    ensure_cv_curve(world, "EvalC2");
-}
-
-#[when("I check curve continuity at G1")]
-#[when("I run the curve continuity check")]
-fn when_check_curve_continuity_g1(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("a locator at the joint reports a tangent deviation of about 2 degrees")]
-#[then("the tangent result reports 0.5 degrees and fails the 0.1 degree threshold")]
-fn then_locator_reports_tangent_dev(world: &mut BddWorld) {
-    assert_live_ui_text(world, "degree");
-}
 
 #[given("a degree 3 curve")]
 #[given("a curve with a G1-only knot")]

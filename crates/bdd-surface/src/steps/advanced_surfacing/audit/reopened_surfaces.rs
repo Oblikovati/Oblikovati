@@ -54,7 +54,10 @@ pub(in crate::steps::advanced_surfacing) fn edit_last_feature(world: &mut BddWor
 }
 
 /// Save and reopen the document, then open the panel of the last feature that `word` names.
-fn reopen_and_edit(world: &mut BddWorld, word: &str) {
+///
+/// # Example
+/// `reopen_and_edit(world, "Fillet");`
+pub(in crate::steps::advanced_surfacing) fn reopen_and_edit(world: &mut BddWorld, word: &str) {
     save_close_and_reopen_active_part(world);
     let features = list_model_features(world);
     let feature = features.iter().rev().find(|f| f.name.contains(word));
@@ -91,5 +94,5 @@ fn when_reopen_and_edit_draft_flange(world: &mut BddWorld) {
 #[then("Draft Vector Options shows Y")]
 fn then_draft_vector_is_y(world: &mut BddWorld) {
     expect::field_value(world, "Type", "Sweep");
-    expect::field_value(world, "Sweep Direction", "Y Axis");
+    expect::field_value(world, "Picks of Sweep Direction", "Y Axis");
 }

@@ -28,6 +28,8 @@ mod adjacent_boundary;
 mod bezier_pieces;
 pub(crate) mod border_edges;
 mod curvature_rate;
+pub(crate) mod curve_ends;
+pub(crate) mod curve_nearest;
 pub(crate) mod deviation_range;
 pub(crate) mod deviation_target;
 #[cfg(test)]
@@ -35,6 +37,7 @@ pub(crate) use adjacent_boundary::face_outer_loop_length_cm;
 mod definition_readback;
 mod differential;
 mod differential_helpers;
+pub(crate) mod edge_length;
 pub(crate) mod edge_stations;
 mod entity_order;
 mod evaluate;
@@ -57,7 +60,6 @@ mod strokes;
 #[cfg(test)]
 mod w2a_tests;
 pub use definition_readback::shape_to_brep_model;
-pub(crate) use differential::project_point_on_curve;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,
     EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE, FaceCurvatureSample, FaceDifferentialOutput,

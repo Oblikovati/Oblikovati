@@ -3,8 +3,11 @@
 
 #[path = "wire_surfacing_boundary_chain.rs"]
 mod chain;
+#[path = "wire_surfacing_loop_close.rs"]
+mod loop_close;
 
 pub(super) use chain::loop_edges_to_square;
+pub(super) use loop_close::close_loop_edges;
 
 use crate::{
     document::PartDocument,
@@ -18,7 +21,7 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_fill::{close_loop_edges, reverse_nurbs_curve},
+        wire_surfacing_fill::reverse_nurbs_curve,
         wire_surfacing_refs::{
             AdjacentSurface, collect_refs, eval_length_expr_or, finalize_with_eval_options,
             finalize_with_refs, resolve_curve_input, resolve_edge_curve_and_surface,

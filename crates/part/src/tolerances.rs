@@ -115,9 +115,6 @@ pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11; // tol:strict-geometric �
 /// Degenerate length, knot equality, and zero-denominator guard.
 pub(crate) const SINGULARITY_TOL: f64 = 1.0e-12; // tol:parametric — knot/denominator singularity guard
 
-/// Sub-parametric curve/surface knot derivative guard.
-pub(crate) const SUB_PARAMETRIC_TOL: f64 = 1.0e-13; // tol:sub-parametric — spline derivative interval guard
-
 /// Ultra-fine floating-point pivot guard.
 pub(crate) const ULTRA_FINE_TOL: f64 = 1.0e-14; // tol:ultra-fine — linear-system pivot guard
 

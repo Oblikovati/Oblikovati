@@ -8,14 +8,15 @@ use super::super::{
     curves::NurbsCurve3D,
     fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
     primary_surfaces::NurbsSurfacePatch,
-    section_along_rail::section_along_rail,
     tool_contract::ContinuityOrder,
 };
 use super::contact_build::build_contact_fillet;
 use super::edge_eval::clamped_bezier_knots;
 pub use super::fillet_contact::FilletContact;
+use super::fillet_crown::FilletCrown;
 pub use super::fillet_size::FilletSize;
 use super::fillet_solver::{FilletStation, surface_normal_curvature};
+use super::fillet_spans::FilletSpans;
 use super::fillet_spine::FilletSpine;
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
 pub use super::radius_law::FilletRadiusLaw;
@@ -95,6 +96,12 @@ pub struct SurfaceFilletSpec {
     /// The sides that get the curvature of their surface, for the G2 and the G3 section.
     #[serde(default, skip_serializing_if = "is_default")]
     pub curvature_side: FilletCurvatureSide,
+    /// How far the section of a chamfer bows out of its straight line.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub crown: FilletCrown,
+    /// The number of spans along the fillet.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub spans: FilletSpans,
     /// Fullness / tangent-magnitude scale for `G1Tangent` and `G2Curvature` sections (default `1.0`, `> 0`).
     pub form_factor: f64,
     /// Target cross-boundary continuity (`G1Tangent` for circular/g1/chordal, `G2Curvature` for G2).
@@ -138,6 +145,8 @@ impl SurfaceFilletSpec {
             radius_law: None,
             size: FilletSize::Radius,
             curvature_side: FilletCurvatureSide::Both,
+            crown: FilletCrown::default(),
+            spans: FilletSpans::Automatic,
             form_factor: 1.0,
             continuity: ContinuityOrder::G1Tangent,
             trim_type: FilletTrimType::None,
@@ -226,7 +235,7 @@ pub(crate) fn build_fillet_patch_and_path(
     let section = FitAxis::new(first.degree, &first.knots);
     let rail = FitAxis::through(spine.parameters());
     let section_at = |t: f64| Ok(section_of(&spine.station_at(t)?)?.to_homogeneous());
-    let fillet = section_along_rail(rail, &section, SURFACE_FIT_TOL_CM, &section_at)?;
+    let fillet = (spec.spans).surface(rail, &section, SURFACE_FIT_TOL_CM, &section_at)?;
     Ok((fillet.patch, spine.into_path()))
 }
 
@@ -278,7 +287,7 @@ pub(super) fn build_fillet_section(
 ) -> Result<NurbsCurve3D, String> {
     let (q1, cos_half, tan_a, tan_b) = station_section_frame(st)?;
     if spec.mode == SurfaceFilletMode::G0Chamfer {
-        return Ok(NurbsCurve3D::line(st.pa, st.pb));
+        return spec.crown.section([st.pa, st.pb], q1);
     }
     let Some(order) = high_order_continuity(spec) else {
         return build_low_order_section(spec, st, (q1, cos_half), (tan_a, tan_b));

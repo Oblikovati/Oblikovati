@@ -26,6 +26,8 @@ pub(super) struct FitAxis {
     /// The places that the user of the fit needs. The knots come from them, and a fit that is too
     /// far gets more places. Without them the places come from the knots.
     wanted: Option<Vec<f64>>,
+    /// The user of the surface permits no more spans than this number.
+    most_spans: Option<usize>,
 }
 
 impl FitAxis {
@@ -35,6 +37,26 @@ impl FitAxis {
             degree,
             knots,
             wanted: None,
+            most_spans: None,
+        }
+    }
+
+    /// An axis from 0 to 1 with `spans` equal spans.
+    ///
+    /// Example: `let rail = FitAxis::uniform(3, 4);`
+    pub(super) fn uniform(degree: usize, spans: usize) -> Self {
+        let inner = (1..spans).map(|index| index as f64 / spans as f64);
+        let mut knots = vec![0.0; degree + 1];
+        knots.extend(inner);
+        knots.extend(vec![1.0; degree + 1]);
+        Self::new(degree, &knots)
+    }
+
+    /// Refuse a refinement that has more than `most` spans.
+    pub(super) fn with_most_spans(self, most: usize) -> Self {
+        Self {
+            most_spans: Some(most),
+            ..self
         }
     }
 
@@ -47,6 +69,7 @@ impl FitAxis {
             degree,
             knots: averaged_clamped_knots(&places, degree),
             wanted: Some(places),
+            most_spans: None,
         }
     }
 
@@ -94,10 +117,20 @@ impl FitAxis {
     /// inner knot keeps its continuity.
     pub(super) fn refined(&self, far: &[bool], limit: f64) -> Result<Self, String> {
         check_span_count(far.len(), limit)?;
+        self.check_most_spans(far, limit)?;
         if let Some(places) = &self.wanted {
             return Ok(Self::through(with_middles(places, far)));
         }
         let raise = FIT_DEGREE.saturating_sub(self.degree);
+        let most_spans = self.most_spans;
+        Ok(Self {
+            most_spans,
+            ..Self::new(self.degree + raise, &self.divided_knots(far, raise))
+        })
+    }
+
+    /// The knots for a degree that is `raise` higher, with a new one in each span that is `far`.
+    fn divided_knots(&self, far: &[bool], raise: usize) -> Vec<f64> {
         let (unique, counts) = compress_knots(&self.knots);
         let mut knots = Vec::new();
         for (index, (knot, count)) in unique.iter().zip(counts).enumerate() {
@@ -107,8 +140,18 @@ impl FitAxis {
                 knots.push((knot + unique[index + 1]) / 2.0);
             }
         }
-        let degree = self.degree + raise;
-        Ok(Self::new(degree, &knots))
+        knots
+    }
+
+    fn check_most_spans(&self, far: &[bool], limit: f64) -> Result<(), String> {
+        let needed = far.len() + far.iter().filter(|is_far| **is_far).count();
+        match self.most_spans {
+            Some(most) if needed > most => Err(format!(
+                "surface with at most {most} spans is more than {limit} cm from its rule: \
+                 expected a larger number of spans"
+            )),
+            _ => Ok(()),
+        }
     }
 }
 

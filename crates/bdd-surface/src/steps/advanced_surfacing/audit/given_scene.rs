@@ -65,8 +65,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
     a patch with three curves-on-surface, one of which crosses it from edge to edge|\
     a periodic curve of degree 3 with five different CVs|\
-    a persistent curve continuity locator made with Tangency Scale 20, Curvature Scale 8 and Display Tangent|\
-    a persistent curve continuity locator made with a tangent tolerance of 0\\.1 degrees|\
     a planar curve in the XY plane mapped onto a curved target surface with Create History on|\
     a planar curve in the XZ plane mapped onto a curved target surface with Create History on|\
     a point on the target is added as a clamper\
@@ -139,7 +137,6 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface duplicated once with Geometry Type Copy|\
     a surface duplicated once with Geometry Type Instance|\
     a surface duplicated once with Geometry Type Instance and Translation X 10|\
-    a surface fillet preview with Section Type G0 Chamfer|\
     a surface fitted to a mesh region with U Degree 3, V Degree 3, Smooth off and Smooth factor 0\\.2|\
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
@@ -179,11 +176,8 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a variant that hides a surface named \"trim_a\"|\
     a vector from 0 0 0 to 0 3 4|\
     a working document with a second stage that refers to a geometry file|\
-    an Align 2008 preview between two surfaces with Alignment Type Directional|\
-    an Align 2008 preview between two surfaces with Continuity Curvature and Modify Both|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
-    an accepted Align 2008 feature with Modify Second, Continuity Curvature, Alignment Type Colinear and Lock Position CV Row ticked|\
     an accepted alignment at Continuity G1 with Lock Position Row on, Blending on with 2 rows, Partial from 0\\.25 to 0\\.75 and a tangent-length manipulator dragged to 2\\.0 at the start of the edge|\
     an accepted alignment of P2 to P1 at Continuity G2|\
     an accepted bridge fillet with Bridge Curve on|\
@@ -222,7 +216,6 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted round with Trim Type Automatic on two surfaces|\
     an accepted seam with Flip Seam Side on, Modify Range 0\\.2 to 0\\.8, Stitch Length 8 mm, Stitch Spacing 2 mm and Add Jitter on|\
     an accepted seam with Seam Depth 1 mm|\
-    an accepted surface fillet with Explicit Control on, the span rule Maximum and maximum spans 37|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
     an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
@@ -253,7 +246,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     an open curve, a curve closed with Preserve Shape off and a surface closed in U only|\
     an open scene into which I have imported a separate geometry file as a reference|\
-    edge 2 has the continuity G0 Position and the other edges have G1 Tangent|\
     four adjacent surfaces unified with Unify Type Visual|\
     four adjacent surfaces where two face inward, with known control point positions|\
     four fillets with natural side edges that meet at the apex of a pyramid|\

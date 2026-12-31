@@ -4,19 +4,28 @@
 //! The document keeps each locator. This file only takes the clicks and shows the options of the
 //! tool.
 
+#[path = "locator_cleanup.rs"]
+mod cleanup;
 #[path = "locator_drawing.rs"]
 mod drawing;
 #[path = "locator_move.rs"]
 mod label_move;
+#[path = "locator_marker.rs"]
+mod marker;
 #[path = "locator_rows.rs"]
 mod rows;
 
 use super::DesktopRuntime;
 use drawing::DrawnLocator;
 use label_move::LabelDrag;
+use marker::MarkerDrag;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_workspace::DocumentFiles;
+
+/// The buttons that change the selected items and not an option.
+const UNPICK: &str = "unpick";
+const NEXT: &str = "next";
 
 /// The running tool, with what the user selected.
 struct LocatorTool {
@@ -47,18 +56,21 @@ pub(super) struct Locators {
     tool: Option<LocatorTool>,
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
+    marker: Option<MarkerDrag>,
+    /// The changed fields of the open Delete Locators.
+    cleanup: Option<cleanup::ChangedFields>,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
-        if self.try_move_locator_command(command)? {
+        if self.try_move_locator_command(command)? || self.try_delete_locators_command(command)? {
             return Ok(true);
         }
         let front = self.workspace.active_document();
         let part = front.and_then(|document| document.as_part());
-        let panel = part.and_then(|part| part.document().locator_panel(command, &[]));
+        let panel = part.and_then(|part| part.document().locator_panel(command, &[], 0));
         let (Some(panel), Some(document)) = (panel, self.workspace.active_document_id()) else {
             return Ok(false);
         };
@@ -104,6 +116,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.running_locator_tool().is_none() {
             return self.press_locator_label(position);
         }
+        if self.press_locator_marker(position) {
+            return true;
+        }
         // A click after a finished locator keeps it and starts the next one.
         let kept = self.keep_finished_locator();
         if let Err(reason) = kept.and_then(|()| self.take_locator_click(position)) {
@@ -125,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tool.view = view;
         tool.anchors
             .extend(found.map_err(|cause| cause.to_string())?);
+        self.show_locator_options();
         self.finish_locator_items()
     }
 
@@ -196,6 +212,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Another command starts, and the finished locator stays.
     pub(super) fn end_locator_tools(&mut self) {
         self.frame.locators.mover = None;
+        self.frame.locators.cleanup = None;
         if let Err(reason) = self.keep_finished_locator() {
             self.status_message = reason;
         }
@@ -210,11 +227,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The label follows an option at once. `false` when another panel is open.
     pub(super) fn edit_locator_panel(&mut self, field: &str, value: &PanelValue) -> bool {
+        if self.edit_cleanup_panel(field, value) {
+            return true;
+        }
         if !self.locator_panel_is_open() {
             return false;
         }
-        if let Err(reason) = self.set_locator_option(field, value) {
-            self.status_message = reason;
+        match field {
+            UNPICK => self.unpick_locator_item(),
+            NEXT => return self.commit_locator_panel(true),
+            _ => {
+                if let Err(reason) = self.set_locator_option(field, value) {
+                    self.status_message = reason;
+                }
+            }
         }
         true
     }
@@ -225,16 +251,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         tool.options.retain(|(id, _)| id != field);
         tool.options.push((field.to_owned(), value.clone()));
-        let part = self.workspace.active_document();
-        let part = part.and_then(|document| document.as_part());
-        let panel =
-            part.and_then(|part| part.document().locator_panel(&tool.command, &tool.options));
-        if let Some(panel) = panel.flatten() {
-            self.shell.update_property_panel(panel);
-        }
+        self.show_locator_options();
         self.frame.locators.key = None;
         self.refresh_locators();
         Ok(())
+    }
+
+    /// The open panel follows the options and the number of the selected items.
+    fn show_locator_options(&mut self) {
+        let part = self.workspace.active_document();
+        let part = part.and_then(|document| document.as_part());
+        let tool = self.frame.locators.tool.as_ref();
+        let panel = part.zip(tool).and_then(|(part, tool)| {
+            let picked = tool.anchors.len();
+            part.document()
+                .locator_panel(&tool.command, &tool.options, picked)
+        });
+        if let Some(panel) = panel.flatten().filter(|_| self.locator_panel_is_open()) {
+            self.shell.update_property_panel(panel);
+        }
+    }
+
+    /// Forget the last item, thus the user can select a different one.
+    fn unpick_locator_item(&mut self) {
+        if let Some(tool) = &mut self.frame.locators.tool {
+            tool.anchors.pop();
+            tool.is_finished = false;
+        }
+        self.show_locator_options();
+        self.frame.locators.key = None;
+        self.refresh_locators();
+        self.show_locator_prompt();
     }
 
     /// OK keeps the locator and closes the tool; Apply starts a new one with the same options.
@@ -246,8 +293,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if keep_open {
             if let Err(reason) = self.keep_finished_locator() {
                 self.status_message = reason;
+                self.show_locator_options();
                 return true;
             }
+            self.show_locator_options();
             self.show_locator_prompt();
         } else {
             self.end_locator_tools();
@@ -259,6 +308,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Cancel forgets the locator that the open panel shows.
     pub(super) fn cancel_locator_panel(&mut self) {
+        self.frame.locators.cleanup = None;
         if self.locator_panel_is_open() {
             self.frame.locators.tool = None;
             self.frame.locators.key = None;

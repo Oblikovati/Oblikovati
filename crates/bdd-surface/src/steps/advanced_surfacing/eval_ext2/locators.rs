@@ -116,12 +116,12 @@ fn when_measure_arc_length(world: &mut BddWorld) {
     measure_curve(world, "Measure Arc Length");
 }
 
-/// The marker of a new locator is at the end of the curve.
+/// The marker of a new locator is at the place of the click.
 #[when(regex = r#"^I drag the marker to (\d+) percent$"#)]
 fn when_drag_arc_marker_percent(world: &mut BddWorld, percent: usize) {
     let samples = edge_samples(world, MEASURED, 0, 101);
     measure(world, "Measure Arc Length", &[samples[10]]);
-    drag_places(world, samples[100], samples[percent]);
+    drag_places(world, samples[10], samples[percent]);
 }
 
 #[then(regex = r#"^a locator displays (?:about )?(\d+(?:\.\d+)?) mm$"#)]

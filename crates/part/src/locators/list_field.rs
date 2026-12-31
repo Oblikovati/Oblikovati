@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The lists of options in the panel of a locator (#4405).
+
+use super::LocatorOptions;
+use oblikovati_command_core::PanelControlSpec;
+
+/// A list, and the index of its usual option.
+pub(super) struct ListField {
+    pub(super) id: &'static str,
+    label: &'static str,
+    options: &'static [&'static str],
+    usual: usize,
+}
+
+/// The continuity that a check of surfaces wants. The usual one is G2, which class-A work needs.
+pub(super) const FIND: ListField = ListField {
+    id: "find",
+    label: "Find",
+    options: &[
+        "G0 Positional Continuity",
+        "G1 Tangent Continuity",
+        "G2 Curvature Continuity",
+    ],
+    usual: 2,
+};
+pub(super) const SPACING: ListField = ListField {
+    id: "spacing",
+    label: "Check Spacing By",
+    options: &["Arc Length", "# Per Span"],
+    usual: 1,
+};
+/// The difference that a check of curves shows. Its index is the level of the continuity.
+pub(super) const DISPLAY: ListField = ListField {
+    id: "display",
+    label: "Display",
+    options: &["Position", "Tangent", "Curvature"],
+    usual: 2,
+};
+
+const FIELDS: [&ListField; 3] = [&FIND, &SPACING, &DISPLAY];
+
+/// Whether the panel has an option `value` for the list `id`.
+pub(super) fn is_choice(id: &str, value: &str) -> bool {
+    let field = FIELDS.into_iter().find(|field| field.id == id);
+    field.is_some_and(|field| field.options.contains(&value))
+}
+
+impl ListField {
+    /// The index of the chosen option.
+    pub(super) fn of(&self, options: &LocatorOptions) -> usize {
+        let chosen = options.choices.get(self.id);
+        let index = chosen.and_then(|chosen| self.options.iter().position(|it| it == chosen));
+        index.unwrap_or(self.usual)
+    }
+
+    pub(super) fn control(&self, options: &LocatorOptions) -> PanelControlSpec {
+        PanelControlSpec::EnumChoice {
+            id: self.id.into(),
+            label: self.label.into(),
+            options: self.options.iter().map(|it| (*it).to_owned()).collect(),
+            selected: self.options[self.of(options)].into(),
+            radio: false,
+        }
+    }
+
+    /// The row of the browser, such as "Display: Tangent".
+    pub(super) fn row(&self, options: &LocatorOptions) -> String {
+        format!("{}: {}", self.label, self.options[self.of(options)])
+    }
+}
