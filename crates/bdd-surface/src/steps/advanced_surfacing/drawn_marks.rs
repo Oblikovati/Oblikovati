@@ -98,6 +98,58 @@ fn is_changed(before: &[f64], after: &[f64]) -> bool {
     pairs.any(|(a, b)| (a - b).abs() >= f64::from(VISIBLE))
 }
 
+/// The shape of the mark at a station of a continuity check.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum StationMark {
+    /// The station does not have the continuity.
+    HollowTriangle,
+    /// The station has the continuity.
+    FilledCircle,
+}
+
+/// Half of the size in pixels of the area with a mark.
+const MARK_REACH: i16 = 7;
+
+/// The mark in a square picture of a station. Only its own pixels have a clear color. A triangle
+/// goes around a middle without color; a circle is small and has its color in the middle.
+fn station_mark(picture: &[[u8; 3]], side: usize) -> Option<StationMark> {
+    let is_mark = |at: &usize| {
+        let colour = picture[*at];
+        let [low, high] = [colour.iter().min(), colour.iter().max()];
+        low.zip(high).is_some_and(|(low, high)| high - low > 90)
+    };
+    let away = |at: usize| {
+        (at % side)
+            .abs_diff(side / 2)
+            .max((at / side).abs_diff(side / 2))
+    };
+    let marked: Vec<usize> = (0..picture.len()).filter(is_mark).map(away).collect();
+    let near = marked.iter().filter(|away| **away <= 1).count();
+    let far = marked.iter().filter(|away| **away >= 4).count();
+    match (near, far) {
+        (0, 4..) => Some(StationMark::HollowTriangle),
+        (4.., 0) => Some(StationMark::FilledCircle),
+        _ => None,
+    }
+}
+
+/// The view shows the `wanted` mark at the station `at`, as the camera looks now.
+///
+/// # Example
+/// `assert_station_mark(world, [5.0, 0.0, 0.0], StationMark::FilledCircle);`
+pub(crate) fn assert_station_mark(world: &mut BddWorld, at: Point3, wanted: StationMark) {
+    world.settle_input();
+    eventually("the mark of a station", || {
+        let [x, y] = pixel_of(world, at);
+        let side = 2 * MARK_REACH + 1;
+        let area = [x - MARK_REACH, y - MARK_REACH, side, side];
+        let picture = pictures_at(world, &[area], side as usize).remove(0);
+        let found = station_mark(&picture, side as usize);
+        let message = || format!("{at:?}: expected {wanted:?}, got {found:?} in {picture:?}");
+        (found == Some(wanted)).then_some(()).ok_or_else(message)
+    });
+}
+
 /// The view shows the edge through `at` in red, as the camera looks now, or in another color when not
 /// `red`.
 ///
@@ -238,6 +290,23 @@ mod tests {
         let column = [DARK, DARK, BRIGHT, BRIGHT, DARK, BRIGHT, DARK];
         assert_eq!(run_of_marks(&column), 2);
         assert_eq!(run_of_marks(&[DARK; 5]), 0);
+    }
+
+    #[test]
+    fn the_shape_of_a_mark_is_a_triangle_or_a_circle() {
+        let side = usize::from(MARK_REACH.unsigned_abs()) * 2 + 1;
+        let middle = side / 2;
+        let picture = |is_mark: &dyn Fn(usize, usize) -> bool| {
+            let at = |index: usize| is_mark(index % side, index / side);
+            let colour = |index| if at(index) { [242, 64, 51] } else { [128; 3] };
+            (0..side * side).map(colour).collect::<Vec<_>>()
+        };
+        let line = picture(&|x, y| y == middle + 5 && x.abs_diff(middle) <= 6);
+        let dot = picture(&|x, y| x.abs_diff(middle) <= 1 && y.abs_diff(middle) <= 1);
+        let empty = picture(&|_, _| false);
+        let marks = [line, dot, empty].map(|it| station_mark(&it, side));
+        let (hollow, filled) = (StationMark::HollowTriangle, StationMark::FilledCircle);
+        assert_eq!(marks, [Some(hollow), Some(filled), None]);
     }
 
     #[test]
