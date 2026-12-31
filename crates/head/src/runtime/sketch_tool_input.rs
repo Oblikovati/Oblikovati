@@ -127,7 +127,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let mut widgets = self.frame.accessible_widgets.iter();
         widgets.any(|widget| {
-            point_hits_any_widget(std::slice::from_ref(widget), position) && !is_mark(widget.bounds)
+            point_hits_any_widget(std::slice::from_ref(widget), position)
+                && !is_mark(widget.bounds)
+                && !self.is_preview_label(widget)
         })
     }
 

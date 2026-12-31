@@ -4,6 +4,7 @@
 use super::{
     call_wire,
     sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch, pixel},
+    viewport_menu_tests::right_click,
 };
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiDimensionLabelRole, GuiDimensionValue, GuiShellAction};
@@ -73,6 +74,26 @@ fn the_label_follows_the_cursor_until_the_click_places_it() {
     assert_eq!(previews(&mut rt), ["30"], "below the line: horizontal");
     click(&mut rt, [1.5, -2.0]);
     assert!(previews(&mut rt).is_empty(), "the dimension is placed");
+}
+
+/// The text of the preview took the right click, and it was not there in each second frame.
+#[test]
+fn the_label_at_the_pointer_stays_and_leaves_the_mouse_to_the_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    click(&mut rt, [1.5, 0.5]);
+    hover(&mut rt, [1.0, 2.0]);
+    for _ in 0..4 {
+        frame(&mut rt);
+        let labels = rt.build_frame_commands().dimension_labels;
+        assert_eq!(labels.len(), 1, "the preview is in each frame");
+    }
+    let place = pixel(&rt, [1.0, 2.0]);
+    right_click(&mut rt, place);
+    let menu = rt.viewport_menu().expect("the menu of the measures");
+    assert!(menu.rows.iter().any(|row| row.label == "Horizontal"));
 }
 
 #[test]

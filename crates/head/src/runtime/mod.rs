@@ -354,6 +354,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let (ribbon_key, doc_title) = self.active_ribbon_and_title();
         self.refresh_shell_views();
         let commands = self.build_frame_commands();
+        self.note_preview_labels(&commands.dimension_labels);
         let ctx = frame_context(
             &doc_title,
             &ribbon_key,
