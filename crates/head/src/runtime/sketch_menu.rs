@@ -290,7 +290,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.run_wire_change(METHOD_SKETCH_SET_CONSTRAINT_GLYPH_VISIBILITY, &request)?;
         self.frame.created_marks.hide(constraint_id);
+        let beside = self.geometry_beside_mark();
         self.workspace.clear_selection();
+        self.keep_beside_mark(beside);
         self.status_message = "The constraint mark is hidden".into();
         Ok(())
     }
