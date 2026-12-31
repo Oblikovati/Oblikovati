@@ -154,6 +154,7 @@ pub(crate) mod test_updater_fakes;
 #[cfg(test)]
 mod tests;
 mod theme_files;
+mod transform_menu;
 mod update_events;
 pub mod updater_bridge;
 mod updater_wire;

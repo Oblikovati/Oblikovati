@@ -115,7 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.shell.dismiss_application_options()
             || self.end_sheet_command()
             || self.dismiss_insert_cue()
-            || self.stop_triad()
+            || self.escape_triad()
             || self.clear_typed_size()
             || self.clear_selection_without_tool()
     }

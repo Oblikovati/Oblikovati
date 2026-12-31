@@ -68,6 +68,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .map(|values| values.into_iter().collect())
     }
 
+    pub(super) fn transform_is_active(&self) -> bool {
+        self.transform_values().is_some()
+    }
+
+    /// The next click selects geometry, because the base point or the center comes later.
+    pub(super) fn transform_takes_geometry(&self) -> bool {
+        let values = self.transform_values();
+        values.is_some_and(|values| !is_on(&values, BASE_POINT))
+            && self.sketch_picks("points").is_empty()
+    }
+
     fn precise_switch_is_on(&self) -> bool {
         let values = self.transform_values();
         values.is_some_and(|values| is_on(&values, PRECISE))
