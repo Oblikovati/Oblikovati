@@ -2942,8 +2942,8 @@ dependencies = [
 
 [[package]]
 name = "oblikovati-api"
-version = "0.172.0"
-source = "git+https://github.com/Oblikovati/Oblikovati.API.git?rev=003d130d6c2947e8a51702cdeba79548faf12524#003d130d6c2947e8a51702cdeba79548faf12524"
+version = "0.173.0"
+source = "git+https://github.com/Oblikovati/Oblikovati.API.git?rev=c012899391444fcf302e038a3919edc5f86c035c#c012899391444fcf302e038a3919edc5f86c035c"
 dependencies = [
  "base64 0.23.1",
  "serde",

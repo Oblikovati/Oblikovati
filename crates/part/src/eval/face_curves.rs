@@ -31,8 +31,7 @@ impl EvaluatedPart {
     /// assert!(evaluated.edge_path(b"no edge").is_err());
     /// ```
     pub fn edge_path(&self, key: &[u8]) -> Result<EdgeCurve, DomainError> {
-        let (scope, guid) = (self.scope(), self.document_guid());
-        let edge = self.shape_of(key, |body| body.native_edge(scope, guid, key).cloned())?;
+        let edge = self.edge_of(key)?;
         edge_path(&edge).map_err(|cause| eval_err("edge curve", cause))
     }
 
@@ -141,7 +140,12 @@ impl EvaluatedPart {
         curves.collect::<Result<_, _>>().map_err(refuse)
     }
 
-    fn face_of(&self, key: &[u8]) -> Result<Shape, DomainError> {
+    pub(crate) fn edge_of(&self, key: &[u8]) -> Result<Shape, DomainError> {
+        let (scope, guid) = (self.scope(), self.document_guid());
+        self.shape_of(key, |body| body.native_edge(scope, guid, key).cloned())
+    }
+
+    pub(crate) fn face_of(&self, key: &[u8]) -> Result<Shape, DomainError> {
         let (scope, guid) = (self.scope(), self.document_guid());
         self.shape_of(key, |body| body.native_face(scope, guid, key).cloned())
     }

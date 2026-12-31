@@ -51,7 +51,16 @@ pub(crate) fn add_points(world: &mut BddWorld, places: &[Point3]) {
 /// `measure(world, "Measure Distance", &[[0.0; 3], [5.0, 0.0, 0.0]]);`
 pub(crate) fn measure(world: &mut BddWorld, tool: &str, places: &[Point3]) {
     start_named_tool(world, tool);
-    look_down_at(world, [0.0; 3]);
+    click_places(world, places);
+}
+
+/// Click each of the `places` in a view from the top. The option panel of a tool is in the left
+/// part of the view, thus the origin is to the right of the middle.
+///
+/// # Example
+/// `click_places(world, &[[0.0; 3], [5.0, 0.0, 0.0]]);`
+pub(crate) fn click_places(world: &mut BddWorld, places: &[Point3]) {
+    look_down_at(world, [-3.0, 0.0, 0.0]);
     for place in places {
         click_place(world, *place);
     }

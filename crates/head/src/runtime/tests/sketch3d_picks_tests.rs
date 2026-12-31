@@ -21,6 +21,10 @@ use serde_json::{Value, json};
 
 #[path = "sketch3d_face_curve_menu_tests.rs"]
 mod face_curve_menu;
+#[path = "sketch3d_helix_axis_tests.rs"]
+mod helix_axis_tests;
+#[path = "sketch3d_helix_preview_tests.rs"]
+mod helix_preview_tests;
 #[path = "sketch3d_mirror_tests.rs"]
 mod mirror;
 #[path = "sketch3d_transform_tests.rs"]

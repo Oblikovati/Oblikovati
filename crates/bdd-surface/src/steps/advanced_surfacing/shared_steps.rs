@@ -12,7 +12,10 @@ use super::{
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
     surfaces_ext::shells,
 };
-use crate::{a11y::find_widget_by_name, world::BddWorld};
+use crate::{
+    steps::{expect, shell::live_controls::nodes},
+    world::BddWorld,
+};
 use cucumber::{gherkin::Step, given, then, when};
 use oblikovati_api::{
     types::{Point, SHADED_WITH_EDGES_RENDERING, Vector},
@@ -228,9 +231,22 @@ fn tumbled_camera_args(eye: Point, target: Point, up: Vector, fov: f64) -> SetCa
     }
 }
 
+/// The icon can be on the Surface tab, and a narrow window shows its group as one button.
+fn show_tool_icon(world: &mut BddWorld, tool: &str) {
+    let is_shown = |world: &BddWorld| nodes(world).iter().any(|node| node.name == tool);
+    for (opener, role) in [("Surface", "tab"), ("Evaluate", "button")] {
+        if is_shown(world) {
+            return;
+        }
+        let opened = world.click_widget_with_role(opener, role);
+        opened.unwrap_or_else(|e| panic!("open {opener:?} for the icon {tool:?}: {e}"));
+    }
+}
+
 #[when(regex = r"^I double-click the (.+) tool icon$")]
 fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
+    show_tool_icon(world, tool.trim());
     world
         .double_click_widget(tool.trim())
         .unwrap_or_else(|e| panic!("double-click tool icon {tool:?}: {e}"));
@@ -283,11 +299,8 @@ fn then_shows_controls_with_defaults(world: &mut BddWorld, step: &Step) {
 
 #[then("no option window opens and the tool starts directly")]
 fn then_no_option_window_starts_directly(world: &mut BddWorld) {
-    let nodes = world.query_widgets().expect("query AT-SPI widgets");
-    assert!(
-        find_widget_by_name(&nodes, "Options").is_none(),
-        "expected no option window open when starting tool directly"
-    );
+    // A search for the name "Options" also finds a button of the window (#4405).
+    expect::dialog_open(world, false);
 }
 
 #[then("nothing is picked")]

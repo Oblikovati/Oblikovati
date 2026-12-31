@@ -131,12 +131,12 @@ fn hover_help_requires_full_method_and_rejects_invalid_positions() {
 fn complete_embedded_catalog_round_trips_with_unique_named_fields() {
     let snapshot: MethodHelpSnapshot =
         serde_json::from_str(include_str!("../../resources/method-help.json")).unwrap();
-    assert_eq!(snapshot.api_version, "0.172.0");
+    assert_eq!(snapshot.api_version, "0.173.0");
     assert_eq!(
         snapshot.api_revision,
-        "d494a8f8438789168ddeaa8b261202f1a2e4727b"
+        "c012899391444fcf302e038a3919edc5f86c035c"
     );
-    assert_eq!(snapshot.methods.len(), 712);
+    assert_eq!(snapshot.methods.len(), 716);
     for wire in [METHOD_SKETCH_ADD_TEXT, METHOD_SKETCH_EDIT_TEXT] {
         let schema = snapshot
             .methods
