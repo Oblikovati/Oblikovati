@@ -194,9 +194,7 @@ impl GuiScalePreferences {
     ) {
         ui.same_line_with_spacing(0., 6.);
         let _disabled = ui.begin_disabled(disabled);
-        // A disabled button also ignores its key.
-        let by_key = !disabled && pressed_apply_key(ui);
-        if crate::theme::secondary_button(ui, "Apply", [68., 28.]) || by_key {
+        if crate::theme::secondary_button(ui, "Apply", [68., 28.]) {
             self.apply_drafts(state, actions);
             self.applied = true;
         }
@@ -213,13 +211,6 @@ impl GuiScalePreferences {
         }
         cancel
     }
-}
-/// Alt+A presses Apply while the options have the focus.
-fn pressed_apply_key(ui: &Ui) -> bool {
-    let focus = imgui::WindowFocusedFlags::ROOT_AND_CHILD_WINDOWS;
-    ui.is_window_focused_with_flags(focus)
-        && ui.io().key_alt
-        && ui.is_key_pressed_no_repeat(imgui::Key::A)
 }
 fn preference_geometry(ui: &Ui) {
     let [width, height] = ui.io().display_size;
