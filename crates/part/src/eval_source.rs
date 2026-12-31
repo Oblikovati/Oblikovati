@@ -3,7 +3,8 @@
 
 use crate::{
     feature::{
-        FeatureId, FeatureSequence, FeatureSequenceError, work_geometry::WorkGeometryDefinition,
+        FeatureId, FeatureSequence, FeatureSequenceError,
+        work_geometry::{EvaluatedSketchFrames, WorkGeometryDefinition},
     },
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
@@ -44,6 +45,8 @@ pub struct PartEvalSnapshot {
     pub(crate) freeform_cages: std::collections::BTreeMap<u64, crate::document::FreeformCageEdits>,
     /// The geometry that the features of this snapshot read from evaluated bodies.
     pub(crate) live_inputs: crate::feature::surfacing_feature::LiveInputs,
+    /// The body places for a reader of the document. The evaluator gets none: it finds them.
+    pub(crate) sketch_frames: EvaluatedSketchFrames,
 }
 
 impl Default for PartEvalSnapshot {
@@ -56,6 +59,7 @@ impl Default for PartEvalSnapshot {
             ipart_factory: None,
             freeform_cages: std::collections::BTreeMap::new(),
             live_inputs: Default::default(),
+            sketch_frames: Default::default(),
         }
     }
 }
@@ -84,6 +88,7 @@ pub trait PartEvalSource {
             ipart_factory: self.ipart_factory().cloned(),
             freeform_cages: std::collections::BTreeMap::new(),
             live_inputs: Default::default(),
+            sketch_frames: Default::default(),
         })
     }
 }

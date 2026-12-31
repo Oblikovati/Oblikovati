@@ -2,7 +2,10 @@
 //! Sketch reads that need the current work geometry of the part.
 
 use super::{PartDocument, validation_err};
-use crate::feature::FeatureId;
+use crate::feature::{
+    FeatureId,
+    work_geometry::{EvaluatedSketchFrames, reads_body_place},
+};
 use oblikovati_api::wire::SketchEntityInfo;
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
@@ -13,6 +16,36 @@ impl PartDocument {
         let features = self.features();
         let marker = features.end_of_part()?;
         features.features().get(marker).map(|feature| feature.id())
+    }
+
+    /// True when a sketch has its place from a body, thus a reader needs an evaluation first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(!part.has_sketch_on_body());
+    /// ```
+    pub fn has_sketch_on_body(&self) -> bool {
+        self.sketches().sketches().iter().any(reads_body_place)
+    }
+
+    /// Take the body places from an evaluated copy of this document. The content stays the same.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let mut part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = part.clone();
+    /// part.take_sketch_frames(&evaluated);
+    /// ```
+    pub fn take_sketch_frames(&mut self, evaluated: &Self) {
+        self.sketch_frames = evaluated.sketch_frames.clone();
+    }
+
+    /// Example: `document.keep_sketch_frames(evaluation.sketch_frames())`
+    pub(crate) fn keep_sketch_frames(&mut self, frames: EvaluatedSketchFrames) {
+        self.sketch_frames = frames;
     }
 
     /// List the entities of a sketch, with projected points at their current positions.

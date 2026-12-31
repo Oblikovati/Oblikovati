@@ -24,8 +24,8 @@ use super::{
 };
 use crate::parameter::ParameterCollection;
 pub use error::{WorkGeometryError, WorkGeometryKindMismatch};
-pub(crate) use evaluate::DatumFaceResolver;
 pub use evaluate::WorkGeometryEvaluation;
+pub(crate) use evaluate::{DatumFaceResolver, EvaluatedSketchFrames, reads_body_place};
 pub use length::{DatumLength, DatumLengthError};
 pub use point::{
     WorkAxisPoints, WorkPointCoordinateError, WorkPointReference, WorkPointReferenceExt,

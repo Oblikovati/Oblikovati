@@ -3,7 +3,10 @@
 //! Selection of sketch entities in the viewport, and the actions that use it (#4308).
 
 use super::requests::WireRequest;
-use crate::runtime::{DesktopRuntime, sketch_pick_cue::NearEntities, sketch_relax_drag::is_drag};
+use crate::runtime::{
+    DesktopRuntime, sketch_frame_tool::EDIT_FRAME, sketch_pick_cue::NearEntities,
+    sketch_relax_drag::is_drag,
+};
 use oblikovati_api::{
     types::SketchFormatModes,
     wire::{METHOD_SKETCH_GET_FORMAT_MODES, METHOD_SKETCH_SET_FORMAT_MODES, SketchFormatModesView},
@@ -15,7 +18,6 @@ use oblikovati_gui::{
 };
 use oblikovati_workspace::DocumentFiles;
 
-const EDIT_COORDINATE_SYSTEM: &str = "Sketch.EditCoordinateSystem";
 const SKETCH_TEXT: &str = "Sketch.Text";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -243,9 +245,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch_tool().is_none() {
             return;
         }
-        if command == EDIT_COORDINATE_SYSTEM {
+        if command == EDIT_FRAME {
             self.name_sketch_of_frame();
-            return;
+            return self.begin_sketch_frame();
         }
         if command == SKETCH_TEXT {
             self.reload_sketch_text_fields();

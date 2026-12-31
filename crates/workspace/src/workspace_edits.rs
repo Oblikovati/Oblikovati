@@ -141,6 +141,8 @@ impl WorkspaceState {
         label: impl Into<String>,
         f: impl FnOnce(&mut PartDocument) -> Result<R, DomainError>,
     ) -> Result<(R, DownstreamRefreshReport), WorkspaceError> {
+        // The edit reports a sketch without a place, thus a failed evaluation does not stop it.
+        let _ = self.locate_body_sketches(id);
         let (result, generation) = self.require_part_mut(id)?.edit_atomic(label, f)?;
         let report = self.after_document_mutated(id, DocumentKind::Part, generation)?;
         Ok((result, report))
@@ -220,6 +222,7 @@ impl WorkspaceState {
         let mut copy = self.require_part(id)?.document().clone();
         let snapshot = self.dependencies.evaluate_part(id, &mut copy)?;
         if let Some(OpenDocument::Part(session)) = self.documents.get_mut(&id) {
+            session.keep_sketch_frames(&copy);
             session.keep_evaluated_content();
         }
         Ok(snapshot)

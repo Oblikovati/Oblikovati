@@ -6,6 +6,7 @@ mod face;
 pub(crate) use face::DatumFaceResolver;
 mod freshness;
 mod queries;
+mod sketch_frames;
 use crate::{
     feature::{
         FeatureHealthRecord, FeatureId, FeatureReplayController, FeatureReplayError,
@@ -13,14 +14,15 @@ use crate::{
     },
     parameter::ParameterCollection,
 };
+pub(crate) use sketch_frames::{EvaluatedSketchFrames, reads_body_place};
 use std::collections::BTreeMap;
 
 /// Current validated construction frames plus complete replay health, without stale fallback.
 #[derive(Clone, Debug, Default)]
 pub struct WorkGeometryEvaluation {
     datums: BTreeMap<FeatureId, WorkGeometryResult>,
-    sketch_faces: BTreeMap<Vec<u8>, Result<crate::sketch::SketchPlane, WorkPlaneError>>,
-    sketch_frame_origins: BTreeMap<Vec<u8>, Result<[f64; 3], WorkPlaneError>>,
+    sketch_faces: sketch_frames::SketchFaces,
+    sketch_frame_origins: sketch_frames::SketchFrameOrigins,
     source_evidence: Option<freshness::EvaluationSource>,
     pub health: Vec<FeatureHealthRecord<WorkPlaneError>>,
 }
