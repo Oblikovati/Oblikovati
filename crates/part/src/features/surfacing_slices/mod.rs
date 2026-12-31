@@ -24,6 +24,7 @@ pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
 pub(crate) mod detach;
+pub(crate) mod dynamic_section;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;

@@ -4,7 +4,6 @@ use super::{
     CurveParents, SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation,
     eval_ext::eval_curves_body,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
-    live_inputs::nurbs_from_bspline_curve,
     resolve_offset::surface_and_trim,
 };
 use crate::{
@@ -161,8 +160,7 @@ impl SectionedSurface {
         if !self.reaches(plane) {
             return Ok(Vec::new());
         }
-        let curves = sheet_section_curves(&self.shape, plane)?;
-        curves.iter().map(nurbs_from_bspline_curve).collect()
+        sheet_section_curves(&self.shape, plane)
     }
 
     /// A surface stays in the hull of its poles. Most planes of a long range are outside it, and
@@ -211,7 +209,7 @@ pub(crate) fn sectioned_surfaces(
 }
 
 /// The origin and the normal of a work plane or of a flat face.
-fn section_plane(
+pub(crate) fn section_plane(
     snapshot: &DocumentSnapshot,
     plane: &SurfacingGeometryRef,
     before: Option<FeatureId>,

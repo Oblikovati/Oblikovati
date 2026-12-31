@@ -105,6 +105,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.cancel_label_drag()
             || self.end_measure()
             || self.end_locator_tool()
+            || self.end_dynamic_section()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()

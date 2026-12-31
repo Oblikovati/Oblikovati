@@ -7,8 +7,6 @@ use oblikovati_api::{Error, wire::*};
 const NO_FLAT_PATTERN: &str = "sheet-metal features and a flat-pattern solver";
 const NO_STYLE_LIBRARY: &str = "a reader for style library files";
 const NO_WIRE_OFFSET: &str = "an offset of the connected edges of a planar wire";
-const NO_DYNAMIC_SECTION: &str =
-    "a section plane that cuts the shown surfaces and moves with its handle";
 const NO_OBJECT_TRANSFORMS: &str = "a stored transform for each surface object";
 const NO_WEB_VIEW: &str = "a window that can show a web page; `help.registerContext` and \
                            `help.display` open a page in the web browser";
@@ -37,7 +35,6 @@ fn missing_part(method: &str) -> Option<&'static str> {
         METHOD_WIRE_OFFSET_PLANAR => Some(NO_WIRE_OFFSET),
         METHOD_SCRIPT_RUN => Some(NO_SCRIPT_ENGINE),
         METHOD_OBJECT_TRANSFORMS_GET => Some(NO_OBJECT_TRANSFORMS),
-        _ if method.starts_with("dynamicSection.") => Some(NO_DYNAMIC_SECTION),
         _ => None,
     }
 }

@@ -79,7 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.click_sketch_frame(position)
             || self.try_route_sketch_click(position, input_routing::extends_selection(event))
             || self.try_route_dimension_click(position)
-            || self.try_route_locator_click(position)
+            || self.try_route_evaluation_click(position)
             || self.try_route_panel_click(position);
         if is_taken {
             self.shell.note_view_press();
@@ -92,6 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_cursor(*position);
             self.frame.marks.entity_first = self.entity_has_priority(*position);
             self.drag_sketch_label(*position);
+            self.drag_section(*position);
         }
         if let Some(position) = input_routing::right_button_press_position(event) {
             self.frame.viewport_menu.pressed_at = Some(position);
@@ -102,6 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn handle_pointer_release(&mut self, event: &ViewportEvent) {
         match input_routing::released_button(event) {
             Some((ViewportButton::Left, position)) => {
+                self.release_section(position);
                 self.release_sketch_label(position);
                 self.release_sketch_entity(position);
                 self.release_sketch_window(position);

@@ -35,7 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn set_clipping(&mut self, planes: Option<Vec<SectionPlane>>) -> Result<(), String> {
+    pub(super) fn set_clipping(&mut self, planes: Option<Vec<SectionPlane>>) -> Result<(), String> {
         let args = SetClippingPlanesArgs {
             planes,
             cap_visible: true,

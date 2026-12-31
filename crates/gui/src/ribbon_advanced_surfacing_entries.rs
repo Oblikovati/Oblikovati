@@ -119,5 +119,7 @@ pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Measure Diameter", "Inspect.MeasureDiameter"),
         entry("Measure Angle", "Inspect.MeasureAngle"),
         entry("Closest Point", "Inspect.ClosestPoint"),
+        entry("Dynamic Section", "Inspect.DynamicSection"),
+        entry("Visual Clip", "Inspect.VisualClip"),
     ]
 }

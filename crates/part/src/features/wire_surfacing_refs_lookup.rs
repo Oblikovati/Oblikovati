@@ -31,7 +31,7 @@ pub(super) fn feature_name(
         .map_err(|_| wire_err(label, format!("existing featureId {}", fid.0)))
 }
 
-pub(super) fn locate_surface_slot(
+pub(in crate::features) fn locate_surface_slot(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     selector: &SurfacingEntityRef,

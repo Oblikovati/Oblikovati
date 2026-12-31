@@ -7,7 +7,8 @@ mod lookup;
 
 pub(in crate::features) use lookup::{
     eval_length_expr, eval_length_expr_or, eval_scalar_expr, eval_scalar_expr_or,
-    parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input, resolve_sketch_item,
+    locate_surface_slot, parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input,
+    resolve_sketch_item,
 };
 
 use crate::{
@@ -144,8 +145,17 @@ pub(super) fn surface_reference(
     label: &str,
 ) -> Result<SurfacingGeometryRef, DomainError> {
     let evaluated = eval.evaluate(doc)?;
+    surface_reference_in((doc, &evaluated), selector, label)
+}
+
+/// As [`surface_reference`], in a part that is evaluated already.
+pub(super) fn surface_reference_in(
+    (doc, evaluated): (&PartDocument, &EvaluatedPart),
+    selector: &SurfacingEntityRef,
+    label: &str,
+) -> Result<SurfacingGeometryRef, DomainError> {
     let (fid, face_index, resolved_key) =
-        lookup::locate_surface_slot(doc, &evaluated, selector, label)?;
+        lookup::locate_surface_slot(doc, evaluated, selector, label)?;
     let feat_name = lookup::feature_name(doc, fid, label)?;
     Ok(SurfacingGeometryRef::SurfaceBody {
         feature: feat_name,

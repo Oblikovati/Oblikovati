@@ -206,7 +206,8 @@ fn normal_projection(source: &Shape, target: &Shape) -> Result<Vec<CurveOnFace>,
     })
 }
 
-fn space_curve(edge: &Shape) -> Result<NurbsCurve3D, String> {
+/// The curve of an edge that the kernel approximates, with a degree that this application can use.
+pub(crate) fn space_curve(edge: &Shape) -> Result<NurbsCurve3D, String> {
     let spline = edge_spline(edge)?;
     if usize::try_from(spline.degree).is_ok_and(|degree| degree <= MAX_DEGREE) {
         return nurbs_from_bspline_curve(&spline);

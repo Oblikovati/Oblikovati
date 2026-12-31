@@ -128,10 +128,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_gizmo_lines(commands);
         self.apply_distance_handles(commands);
         self.apply_split_marks(commands);
-        self.apply_continuity_badges(commands);
-        self.apply_locators(commands);
+        self.apply_evaluations(commands);
         self.apply_select_other(commands);
         self.apply_dimension_properties(commands);
+    }
+
+    fn apply_evaluations(&self, commands: &mut GuiCommandState) {
+        self.apply_continuity_badges(commands);
+        self.apply_locators(commands);
+        self.apply_dynamic_section(commands);
     }
 
     fn apply_frame_assembly_and_tools(&self, commands: &mut GuiCommandState) {
