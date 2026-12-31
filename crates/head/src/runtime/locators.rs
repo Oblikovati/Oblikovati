@@ -80,8 +80,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(panel) = panel {
             self.shell.open_property_panel(panel);
         }
-        self.show_locator_prompt();
+        // A tool for all objects needs no click.
+        self.finish_locator_items()?;
         Ok(true)
+    }
+
+    /// Whether the running tool needs no item, and whether it takes more items than it needs.
+    fn locator_item_rules(&self) -> [bool; 2] {
+        let part = self.workspace.active_document();
+        let part = part.and_then(|document| document.as_part());
+        let tool = self.running_locator_tool();
+        part.zip(tool).map_or([false; 2], |(part, tool)| {
+            let (part, command) = (part.document(), tool.command.as_str());
+            [
+                part.locator_takes_no_item(command, &tool.options),
+                part.locator_takes_more_items(command),
+            ]
+        })
     }
 
     fn show_locator_prompt(&mut self) {
@@ -119,12 +134,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.press_locator_marker(position) {
             return true;
         }
-        // A click after a finished locator keeps it and starts the next one.
-        let kept = self.keep_finished_locator();
-        if let Err(reason) = kept.and_then(|()| self.take_locator_click(position)) {
+        if let Err(reason) = self.use_locator_click(position) {
             self.status_message = reason;
         }
         true
+    }
+
+    /// A click after a finished locator keeps it and starts the next one, or it adds an item.
+    fn use_locator_click(&mut self, position: [i32; 2]) -> Result<(), String> {
+        let [takes_none, takes_more] = self.locator_item_rules();
+        if takes_none {
+            return Ok(());
+        }
+        if !takes_more {
+            self.keep_finished_locator()?;
+        }
+        self.take_locator_click(position)
     }
 
     fn take_locator_click(&mut self, position: [i32; 2]) -> Result<(), String> {
@@ -251,10 +276,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         tool.options.retain(|(id, _)| id != field);
         tool.options.push((field.to_owned(), value.clone()));
+        self.follow_locator_choice();
         self.show_locator_options();
         self.frame.locators.key = None;
         self.refresh_locators();
         Ok(())
+    }
+
+    /// An option can change the number of the items that the tool needs.
+    fn follow_locator_choice(&mut self) {
+        let [takes_none, _] = self.locator_item_rules();
+        let is_finished = self.next_locator_prompt().is_none();
+        if let Some(tool) = &mut self.frame.locators.tool {
+            tool.is_finished = is_finished;
+            if takes_none {
+                tool.anchors.clear();
+            }
+        }
+        self.show_locator_prompt();
     }
 
     /// The open panel follows the options and the number of the selected items.

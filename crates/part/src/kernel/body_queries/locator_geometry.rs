@@ -86,7 +86,7 @@ pub(crate) fn face_uv_near(face: &Shape, at: Vec3) -> Result<[f64; 2], String> {
 }
 
 /// The nearest place of an edge or inside the borders of a face.
-pub(super) fn nearest_place(shape: &Shape, at: Vec3) -> Result<Vec3, String> {
+pub(crate) fn nearest_place(shape: &Shape, at: Vec3) -> Result<Vec3, String> {
     places_near(shape, at).map(|(nearest, _)| nearest)
 }
 
@@ -143,7 +143,7 @@ fn nearest_of(at: Vec3, places: &[Vec3]) -> Result<(Vec3, bool), String> {
     Ok((nearest, places.iter().any(|place| is_other(&place))))
 }
 
-fn surface_and_range(face: &Shape) -> Result<(BRepAdaptorSurface, [f64; 4]), String> {
+pub(super) fn surface_and_range(face: &Shape) -> Result<(BRepAdaptorSurface, [f64; 4]), String> {
     let face = topods::face(face).map_err(text)?;
     let surface = BRepAdaptorSurface::with_face(&face, true).map_err(text)?;
     let range = clamped_surface_bounds(&surface)?;

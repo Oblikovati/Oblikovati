@@ -69,7 +69,7 @@ impl PartDocument {
     /// assert!(!doc.locator_takes_row(("Inspect.CurveDeviation", 0), "origin/plane/xy"));
     /// ```
     pub fn locator_takes_row(&self, (command, index): (&str, usize), item: &str) -> bool {
-        let slot = tool_of_command(command).and_then(|tool| tool.slots.get(index));
+        let slot = tool_of_command(command).and_then(|tool| tool.slot(index));
         let takes_plane = slot.is_some_and(|(slot, _)| *slot == LocatorSlot::PlaneOrObject);
         takes_plane && (item.starts_with("plane/") || item.starts_with("origin/plane/"))
     }
@@ -224,7 +224,8 @@ fn read_request(
     let tool = tool_of_command(command)
         .ok_or_else(|| refused(format!("command {command:?}"), "a tool that measures"))?;
     let wanted = tool.wanted_slots(options).len();
-    if anchors.len() != wanted {
+    let is_enough = anchors.len() == wanted || (wanted > 0 && tool.takes_more());
+    if !is_enough || anchors.len() < wanted {
         let subject = format!("{command} with {} selected items", anchors.len());
         return Err(refused(subject, &wanted.to_string()));
     }

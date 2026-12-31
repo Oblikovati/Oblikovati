@@ -4,6 +4,9 @@
 //! A piece is in the hull of its control points. Thus the control points limit each value that a
 //! search did not sample, and a narrow peak between two samples cannot stay hidden.
 
+#[path = "bernstein_net.rs"]
+pub(super) mod bernstein_net;
+
 use super::{
     differential::edge_curve_and_range,
     nurbs_extract::{edge_to_bspline_model, face_to_bspline_model},
@@ -13,6 +16,7 @@ use crate::{
     tolerances::SINGULARITY_TOL,
     vec3::{dist, scale},
 };
+use bernstein_net::Net;
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Shape},
@@ -30,6 +34,14 @@ pub(crate) struct Piece {
 impl Piece {
     pub(crate) fn is_patch(&self) -> bool {
         self.rows.len() > 1
+    }
+
+    /// The homogeneous coordinates as polynomials.
+    pub(super) fn nets(&self) -> [Net; 4] {
+        std::array::from_fn(|axis| {
+            let row = |row: &Vec<Homogeneous>| row.iter().map(|point| point[axis]).collect();
+            Net::new(self.rows.iter().map(row).collect())
+        })
     }
 
     pub(crate) fn middle(&self) -> Vec3 {
@@ -97,6 +109,12 @@ pub(crate) fn edge_pieces(edge: &Shape, range: [f64; 2]) -> Result<Vec<Piece>, S
 
 /// The pieces of the full surface of a face, also outside its borders.
 pub(crate) fn face_pieces(face: &Shape) -> Result<Vec<Piece>, String> {
+    Ok(face_strips(face)?.concat())
+}
+
+/// The pieces of [`face_pieces`]: a strip for each span along `v`, with a piece for each span along
+/// `u`.
+pub(super) fn face_strips(face: &Shape) -> Result<Vec<Vec<Piece>>, String> {
     let face = topods::face(face).map_err(|cause| cause.to_string())?;
     let surface = BRepAdaptorSurface::with_face(&face, true).map_err(|cause| cause.to_string())?;
     let model = face_to_bspline_model(&face, &surface)?;
@@ -109,9 +127,7 @@ pub(crate) fn face_pieces(face: &Shape) -> Result<Vec<Piece>, String> {
     };
     let strips = along_v.pieces(&grid, [0.0, 1.0]);
     let strips = strips.iter().map(Piece::turned);
-    Ok(strips
-        .flat_map(|it| along_u.pieces(&it, [0.0, 1.0]))
-        .collect())
+    Ok(strips.map(|it| along_u.pieces(&it, [0.0, 1.0])).collect())
 }
 
 struct Knots<'a> {

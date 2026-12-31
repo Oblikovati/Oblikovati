@@ -193,16 +193,18 @@ impl<'a> CertifiedPrismRegions<'a> {
     }
 }
 
-/// Do the same work for each item, on all processors. The results have the order of the items.
-///
-/// The regions of a text do not depend on each other, and the kernel needs up to 0.5 s for one
-/// region with splines: 21 letters needed 6.9 s one after the other (#4432).
 fn missing_cap_err(cap: ToleranceCap) -> EvaluationFailure {
     let msg = format!("extrusion tolerance cap {cap:?}: expected an explicit refusal limit");
     Phase::Input.refused(Kind::InvalidInput, Entity::Body, msg)
 }
 
-fn in_parallel<Item: Sync, Done: Send + Sync>(
+/// Do the same work for each item, on all processors. The results have the order of the items.
+///
+/// The regions of a text do not depend on each other, and the kernel needs up to 0.5 s for one
+/// region with splines: 21 letters needed 6.9 s one after the other (#4432).
+///
+/// Example: `in_parallel(&[1, 2], |it| 2 * it)` gives `[2, 4]`.
+pub(crate) fn in_parallel<Item: Sync, Done: Send + Sync>(
     items: &[Item],
     work: impl Fn(&Item) -> Done + Sync,
 ) -> Vec<Done> {

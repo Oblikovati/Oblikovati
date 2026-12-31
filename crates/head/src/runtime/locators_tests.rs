@@ -159,6 +159,30 @@ fn all_locators_go_in_one_step_and_cancel_deletes_nothing() {
     assert_eq!(kept(&rt), 2);
 }
 
+/// The tool starts with all surfaces. In the other mode each click adds a surface to one locator.
+#[test]
+fn a_curvature_check_measures_all_surfaces_or_the_selected_ones() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_sides(2.0);
+    assert!(rt.commit_locator_panel(false));
+    let before = kept(&rt);
+    rt.start_command("Inspect.MinMaxCurvature").unwrap();
+    frame(&mut rt);
+    let is_shown = |rt: &Runtime| labels(rt).contains(&"constant: 0/mm".to_owned());
+    assert!(is_shown(&rt), "{:?}", labels(&rt));
+    click(&mut rt, [0.6, 0.7, 0.0]);
+    rt.edit_locator_panel("scope", &PanelValue::Choice("Active".into()));
+    frame(&mut rt);
+    assert_eq!(rt.status_message(), "Select surfaces");
+    assert!(!is_shown(&rt), "{:?}", labels(&rt));
+    click(&mut rt, [0.6, 0.7, 0.0]);
+    click(&mut rt, [3.4, 0.7, 0.0]);
+    assert!(is_shown(&rt), "{:?}", labels(&rt));
+    assert_eq!(kept(&rt), before);
+    assert!(rt.commit_locator_panel(false));
+    assert_eq!(kept(&rt), before + 1);
+}
+
 /// A drag of the marker is one step, and it does not measure a second curve.
 #[test]
 fn the_marker_of_an_arc_length_follows_the_pointer() {

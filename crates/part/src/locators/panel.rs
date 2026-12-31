@@ -11,6 +11,7 @@ use super::{
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
     list_field::is_choice,
+    min_max_curvature::curvature_sections,
     number_field::number_field,
     tool_of_command,
 };
@@ -159,6 +160,7 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::AngularDeviation => angular_sections(options, units, picked),
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
@@ -201,7 +203,12 @@ impl LocatorTool {
             let label = format!("Show {item}");
             switch(item, &label, self.kind.shows(options, item))
         };
-        let mut controls = [MIN, MEAN, MAX, COMB].map(shown).to_vec();
+        let items = match self.kind {
+            // The corners of a mesh have no equal parts of its area, thus their mean has no meaning.
+            LocatorKind::MeshDeviation => &[MIN, MAX, COMB][..],
+            _ => &[MIN, MEAN, MAX, COMB],
+        };
+        let mut controls: Vec<_> = items.iter().copied().map(shown).collect();
         if self.kind == LocatorKind::CurveDeviation {
             controls.insert(0, self.mode_choice(options));
             controls.extend(range_fields(options));
@@ -319,5 +326,34 @@ impl PartDocument {
         let chosen = LocatorOptions::shown(options, self.parameters().units());
         let slots = tool_of_command(command)?.wanted_slots(&chosen);
         slots.get(count).map(|(_, prompt)| *prompt)
+    }
+
+    /// Whether the tool `command` measures all objects with these `options`, thus the user selects none.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_takes_no_item("Inspect.MinMaxCurvature", &[]));
+    /// assert!(!doc.locator_takes_no_item("Inspect.MeasureDistance", &[]));
+    /// ```
+    pub fn locator_takes_no_item(&self, command: &str, options: &[(String, PanelValue)]) -> bool {
+        let chosen = LocatorOptions::shown(options, self.parameters().units());
+        tool_of_command(command).is_some_and(|tool| tool.wanted_slots(&chosen).is_empty())
+    }
+
+    /// Whether a click adds an item to a locator of the tool `command` that has all items that it needs.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature"));
+    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance"));
+    /// ```
+    pub fn locator_takes_more_items(&self, command: &str) -> bool {
+        tool_of_command(command).is_some_and(|tool| tool.takes_more())
     }
 }

@@ -21,7 +21,7 @@ use martensite_tkg3d::top_abs::ShapeEnum;
 type Vec3 = [f64; 3];
 
 /// A search stops at this error in cm, which is the last digit that a label shows.
-const ENOUGH_CM: f64 = 1.0e-4; // tol:display — 1 um, the last digit of a label in mm
+pub(super) const ENOUGH_CM: f64 = 1.0e-4; // tol:display — 1 um, the last digit of a label in mm
 /// A search stops after this number of samples also with a larger error, and it tells the error.
 const MOST_SAMPLES: usize = 3000;
 /// The first pieces of a source. Their middles are also the needles of the comb.

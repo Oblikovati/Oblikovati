@@ -33,6 +33,12 @@ mod gap;
 mod gap_tests;
 mod list_field;
 mod measurement;
+mod mesh_deviation;
+#[cfg(test)]
+mod mesh_deviation_tests;
+mod min_max_curvature;
+#[cfg(test)]
+mod min_max_curvature_tests;
 mod number_field;
 mod panel;
 mod pick;
@@ -76,6 +82,10 @@ pub(crate) enum LocatorKind {
     AngularDeviation,
     /// The length of a curve and the length to a marker on it.
     ArcLength,
+    /// The places of the smallest and the largest curvature of surfaces.
+    MinMaxCurvature,
+    /// The smallest and the largest distance from the corners of a mesh to a surface.
+    MeshDeviation,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.
@@ -121,6 +131,7 @@ impl Locator {
                 curve_continuity::curve_continuity_rows(&self.options, units)
             }
             LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
+            LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),
             _ => Vec::new(),
         }
     }

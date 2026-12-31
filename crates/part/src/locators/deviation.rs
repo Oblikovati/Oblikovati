@@ -29,7 +29,9 @@ pub(super) const COMB: &str = "Comb";
 impl LocatorKind {
     /// A label has the name of its value, because the locator can have more than one.
     pub(super) fn has_named_values(self) -> bool {
-        self.has_range() || self.is_continuity() || self == Self::ArcLength
+        self.has_range()
+            || self.is_continuity()
+            || matches!(self, Self::ArcLength | Self::MinMaxCurvature)
     }
 
     /// The locator checks its result against tolerances.
@@ -48,6 +50,7 @@ impl LocatorKind {
                 | Self::CurveSurfaceDeviation
                 | Self::SurfaceDeviation
                 | Self::PlaneDeviation
+                | Self::MeshDeviation
                 | Self::GapCheck
         )
     }
@@ -75,7 +78,7 @@ impl EvaluatedPart {
             .map_err(|cause| format!("{from} and {to}: {cause}"))?;
         let range = locator.options.range.unwrap_or([0.0, 1.0]);
         let found = deviation_range(&source, range, &target)?;
-        let mut reading = reading(locator, &found);
+        let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
             let comb = comb_lines(&found.comb, face.as_ref())?;
             reading.lines.extend(comb);
@@ -107,7 +110,7 @@ const WANTED: &str = "expected a curve or a surface";
 fn shape_of(item: Resolved) -> Option<Shape> {
     match item {
         Resolved::Edge(shape) | Resolved::Face(shape) => Some(shape),
-        Resolved::Point(_) | Resolved::Plane(_) => None,
+        Resolved::Point(_) | Resolved::Plane(_) | Resolved::Body(_) => None,
     }
 }
 
@@ -118,7 +121,7 @@ fn target_of(shape: &Shape, options: &LocatorOptions) -> Result<DeviationTarget,
     }
 }
 
-fn reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
+pub(super) fn limits_reading(locator: &Locator, found: &DeviationRange) -> LocatorReading {
     let is_shown = |(item, _): &(&str, &Deviation)| locator.kind.shows(&locator.options, item);
     let mean = mean_of(found);
     let values = [(MIN, &found.least), (MEAN, &mean), (MAX, &found.most)];

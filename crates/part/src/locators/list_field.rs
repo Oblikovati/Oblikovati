@@ -37,7 +37,21 @@ pub(super) const DISPLAY: ListField = ListField {
     usual: 2,
 };
 
-const FIELDS: [&ListField; 3] = [&FIND, &SPACING, &DISPLAY];
+/// The surfaces that a check of the curvature measures.
+pub(super) const SCOPE: ListField = ListField {
+    id: "scope",
+    label: "Mode",
+    options: &["Active", "All"],
+    usual: 1,
+};
+pub(super) const CURVATURE: ListField = ListField {
+    id: "curvature",
+    label: "Curvature Type",
+    options: &["Mean", "Gaussian", "Principal Min", "Principal Max"],
+    usual: 3,
+};
+
+const FIELDS: [&ListField; 5] = [&FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE];
 
 /// Whether the panel has an option `value` for the list `id`.
 pub(super) fn is_choice(id: &str, value: &str) -> bool {

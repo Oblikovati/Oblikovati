@@ -2,7 +2,7 @@
 //! What a click gives to a tool that measures, and what the view shows of the locators (#4405).
 
 use super::{
-    Locator, LocatorAnchor, LocatorKind, LocatorSlot, document::refused,
+    Locator, LocatorAnchor, LocatorCache, LocatorKind, LocatorSlot, document::refused,
     measurement::LocatorReading, tool_of_command,
 };
 use crate::{
@@ -65,8 +65,7 @@ impl EvaluatedPart {
         (command, index): (&str, usize),
         sight: SightArgs<'_>,
     ) -> Result<Option<String>, DomainError> {
-        let tool = tool_of_command(command);
-        let slot = tool.and_then(|tool| tool.slots.get(index));
+        let slot = tool_of_command(command).and_then(|tool| tool.slot(index));
         let (slot, _) = slot.ok_or_else(|| {
             let subject = format!("item {index} of {command:?}");
             refused(subject, "an item that the tool needs")
@@ -90,6 +89,7 @@ impl EvaluatedPart {
             LocatorSlot::Target => self.target_anchor(part, sight),
             LocatorSlot::Curve => self.curve_anchor(part, sight).map(whole),
             LocatorSlot::Surface => self.surface_anchor(part, sight.0, sight.1).map(whole),
+            LocatorSlot::Mesh => self.mesh_at(part, sight),
             LocatorSlot::PlaneOrObject => self.plane_or_object_anchor(part, sight),
         }
     }
@@ -156,6 +156,18 @@ impl EvaluatedPart {
                 "a circle",
             )),
         }
+    }
+
+    fn mesh_at(
+        &self,
+        part: &PartDocument,
+        (line, spans, _): SightArgs<'_>,
+    ) -> Result<Option<LocatorAnchor>, DomainError> {
+        let Some(pick) = self.pick_surface(part, line, spans)? else {
+            return Ok(None);
+        };
+        let mesh = self.mesh_anchor(&pick.face_key);
+        mesh.map(Some).map_err(|cause| refused(cause, "a mesh"))
     }
 
     fn surface_anchor(
@@ -236,7 +248,6 @@ impl EvaluatedPart {
         part: &PartDocument,
         marker: Option<(u64, f64)>,
     ) -> Vec<ShownLocator> {
-        let units = part.parameters().units();
         let locators = part.extras.locators.iter();
         let mut cache = self.locator_cache();
         // The locator of the open tool has the next ID.
@@ -246,7 +257,7 @@ impl EvaluatedPart {
             let held = marker.filter(|(id, _)| *id == locator.id);
             let moved = held.map(|(_, at)| locator.with_marker(at));
             let locator = moved.as_ref().unwrap_or(locator);
-            ShownLocator::new(locator, cache.read(self, locator), units)
+            self.shown_now(part, locator, &mut cache)
         };
         locators.map(show).collect()
     }
@@ -275,12 +286,18 @@ impl EvaluatedPart {
         view: [f64; 3],
     ) -> Result<ShownLocator, DomainError> {
         let locator = part.draft_locator(command, anchors, options, view)?;
-        let units = part.parameters().units();
-        Ok(ShownLocator::new(
-            &locator,
-            self.locator_cache().read(self, &locator),
-            units,
-        ))
+        Ok(self.shown_now(part, &locator, &mut self.locator_cache()))
+    }
+
+    fn shown_now(
+        &self,
+        part: &PartDocument,
+        locator: &Locator,
+        cache: &mut LocatorCache,
+    ) -> ShownLocator {
+        let measured = self.with_visible_surfaces(part, locator);
+        let reading = measured.and_then(|it| cache.read(self, &it));
+        ShownLocator::new(locator, reading, part.parameters().units())
     }
 }
 
@@ -323,15 +340,27 @@ fn detail_rows(locator: &Locator, reading: &LocatorReading, units: &UnitsOfMeasu
     let values = values.map(|value| value.row_text(units, locator));
     let spans = reading.spans.iter();
     let spans = spans.map(|(name, ends)| format!("{name} from {}", ends_text(ends, units)));
-    let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
-    let mut rows: Vec<_> = values.chain(spans).chain(tolerance).collect();
+    let mut rows: Vec<_> = values
+        .chain(spans)
+        .chain(limit_rows(reading, units))
+        .collect();
     rows.extend(reading.notes.iter().cloned());
     rows.extend(locator.option_rows(units));
-    if reading.spans.is_empty() && reading.tolerance.is_none() {
+    if reading.spans.is_empty() && reading.places.is_empty() && reading.tolerance.is_none() {
         let ends = locator.anchors.iter().zip(&reading.marks);
         rows.extend(ends.map(|(anchor, at)| end_text(anchor, *at, units)));
     }
     rows
+}
+
+/// The place of each value that is at one place only, then the largest possible error.
+fn limit_rows(reading: &LocatorReading, units: &UnitsOfMeasure) -> Vec<String> {
+    let places = reading.places.iter();
+    let places = places.map(|(name, at)| format!("{name} at {}", place_text(at, units)));
+    let tolerance = reading.tolerance.map(|it| tolerance_text(it, units));
+    let error = reading.value_error;
+    let error = error.map(|(it, unit)| format!("Tolerance: {}", unit.text(it, units)));
+    places.chain(tolerance).chain(error).collect()
 }
 
 fn end_text(anchor: &LocatorAnchor, at: [f64; 3], units: &UnitsOfMeasure) -> String {
