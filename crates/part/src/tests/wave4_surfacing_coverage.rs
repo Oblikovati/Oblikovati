@@ -75,6 +75,7 @@ fn sculpt(
     SurfacingOperation::CvSculpt {
         base_surface: base.clone(),
         offsets,
+        falloff: None,
     }
     .build_patch()
 }
@@ -124,6 +125,7 @@ fn cv_sculpt_offsets_frames_poles_and_refusals() {
     let op = SurfacingOperation::CvSculpt {
         base_surface: base.clone(),
         offsets: vec![off],
+        falloff: None,
     };
     assert!(op.is_in_place_edit());
     let sculpted = op.build_patch().unwrap();

@@ -179,15 +179,16 @@ fn s21_extend_along_edge_and_merge_toggle_and_s28_fair_uv_options() {
         edge: SurfaceBoundaryEdge::UMax,
         distance: Some(1.5),
         percent: None,
-        mode: ExtendMode::Linear,
+        mode: ExtendMode::Extrapolate,
         merge: true,
     };
     let p_merged = merged.build_patch().expect("merge toggle extend");
     assert_eq!(
         p_merged.poles_u(),
         base.poles_u(),
-        "merge preserves pole count"
+        "a merged extrapolation preserves the pole count"
     );
+    assert_linear_merge_has_a_multi_knot(&base);
 
     let mut noisy = base;
     noisy.cv_grid[1][1][2] = 0.8;
@@ -233,4 +234,21 @@ fn s24_trim_divide_produces_two_shells_and_two_faces() {
     let body = op.build_body_model().expect("divide body");
     assert_eq!(body.faces.len(), 2);
     assert_eq!(body.lumps[0].shells.len(), 2);
+}
+
+/// The merge must not replace the linear shape with an extrapolation (#4405).
+fn assert_linear_merge_has_a_multi_knot(base: &NurbsSurfacePatch) {
+    let linear = SurfacingOperation::ExtendSurface {
+        base_surface: base.clone(),
+        edge: SurfaceBoundaryEdge::UMax,
+        distance: Some(1.5),
+        percent: None,
+        mode: ExtendMode::Linear,
+        merge: true,
+    };
+    let made = linear.build_patch().expect("linear merge");
+    let old_edge = base.u_domain().1;
+    let repeats = made.u_knots.iter().filter(|knot| **knot == old_edge);
+    assert_eq!(repeats.count(), base.u_degree);
+    assert_eq!(made.poles_u(), base.poles_u() + base.u_degree);
 }

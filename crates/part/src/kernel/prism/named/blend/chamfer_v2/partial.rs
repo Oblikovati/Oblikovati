@@ -16,7 +16,7 @@ pub(super) fn build_partial_chamfer_candidate(
     input: BlendInputTopology<'_>,
     (history, document, feature): (&DocumentEditHistory, DocumentGuid, FeatureId),
     (edges, resolved, partial): (&[Vec<u8>], &ResolvedChamfer, ChamferPartialSpec),
-) -> Result<BlendCandidate, String> {
+) -> Result<BlendCandidate, BlendRefusal> {
     partial.validate()?;
     let dists = partial_chamfer_distances(resolved);
     let tools = build_partial_tools(&input, (document, feature), edges, dists, partial)?;
@@ -28,7 +28,7 @@ pub(super) fn build_partial_chamfer_candidate(
         crate::feature::sketch_prism::PrismBoolean::Cut,
         "chamfer partial",
     )
-    .map_err(|failure| failure.to_string())
+    .map_err(|failure| failure.to_string().into())
 }
 
 fn partial_chamfer_distances(resolved: &ResolvedChamfer) -> (f64, f64) {

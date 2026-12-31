@@ -14,7 +14,7 @@ impl NamedPrismSnapshot {
         feature: FeatureId,
         edges: &[Vec<u8>],
         resolved: &ResolvedChamfer,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         build_chamfer_v2_candidate(
             self.blend_input_topology(history, document)?,
             history,
@@ -34,7 +34,7 @@ impl BlendNamedTopology {
         feature: FeatureId,
         edges: &[Vec<u8>],
         resolved: &ResolvedChamfer,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, BlendRefusal> {
         self.with_active_blend_input(history, document, |input| {
             build_chamfer_v2_candidate(input, history, document, feature, edges, resolved)
         })
@@ -71,7 +71,7 @@ fn build_chamfer_v2_candidate(
     feature: FeatureId,
     edges: &[Vec<u8>],
     resolved: &ResolvedChamfer,
-) -> Result<BlendCandidate, String> {
+) -> Result<BlendCandidate, BlendRefusal> {
     validate_inputs(edges, resolved.distance)?;
     validate_selected_edges(&input.source, edges)?;
     if let Some(partial) = resolved.partial {
@@ -90,7 +90,7 @@ fn build_full_chamfer_v2_candidate(
     document: DocumentGuid,
     edges: &[Vec<u8>],
     resolved: &ResolvedChamfer,
-) -> Result<BlendCandidate, String> {
+) -> Result<BlendCandidate, BlendRefusal> {
     let (shape, copied) = input.copy_body_and_sources("chamfer v2 input")?;
     let (result_shape, records) = construct_chamfer_v2(&shape, &copied, edges, resolved)?;
     let achieved = check_chamfer_v2_tolerance(
@@ -109,7 +109,7 @@ fn check_chamfer_v2_tolerance(
     resolution: Option<PrismResolution>,
     (copied, edges): SourcesAndEdges<'_>,
     distance: f64,
-) -> Result<Option<PrismAchievedTolerance>, String> {
+) -> Result<Option<PrismAchievedTolerance>, BlendRefusal> {
     diagnostics::check_blend_tolerance_budget(
         shape,
         result_shape,
@@ -126,7 +126,7 @@ fn construct_chamfer_v2(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     resolved: &ResolvedChamfer,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     let mut maker = BRepFilletAPIMakeChamfer::new(body).map_err(|cause| cause.to_string())?;
     let explicit = resolve_explicit_reference_face(sources, resolved.reference_face.as_deref())?;
     for key in edges {
@@ -135,7 +135,8 @@ fn construct_chamfer_v2(
             (body, sources),
             key,
             (resolved, explicit.as_ref()),
-        )?;
+        )
+        .map_err(BlendRefusal::at_edge(key))?;
     }
     diagnostics::finish_chamfer_blend(&mut maker, sources, edges, resolved.distance)
 }

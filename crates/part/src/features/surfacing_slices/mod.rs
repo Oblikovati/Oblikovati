@@ -40,7 +40,7 @@ mod primary_values;
 mod refine_panels;
 #[cfg(test)]
 mod several_bodies_tests;
-mod shape_panels;
+pub(crate) mod shape_panels;
 mod sketch_loop;
 mod source_args;
 pub(crate) mod subdiv_revolve;

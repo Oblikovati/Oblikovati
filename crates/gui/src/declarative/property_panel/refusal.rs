@@ -2,10 +2,13 @@
 //! The reason why the values of a panel describe no feature (#4432).
 
 use super::{GenericPropertyPanel, controls};
-use oblikovati_foundation::{Diagnostic, Severity};
+use oblikovati_foundation::{Defect, Diagnostic, Severity};
+use std::collections::BTreeSet;
 
 /// The code of the reason that [`GenericPropertyPanel::set_refusal`] gives.
 const REFUSED_INPUT: &str = "panel.refused";
+/// The code of the note that [`GenericPropertyPanel::set_defects`] gives.
+const DEFECT_NOTE: &str = "panel.defect";
 
 impl GenericPropertyPanel {
     /// Stop OK and Apply with the reason why the values make no feature; `None` permits them again.
@@ -32,6 +35,45 @@ impl GenericPropertyPanel {
         }
     }
 
+    /// Show `fields` in red, because the selected items in `defects` stop the feature. OK stays
+    /// available, because only the kernel refused the values. An empty list removes the marks.
+    /// The caller keeps `marked`, the fields that are red only because of this function.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_foundation::Defect;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Modify.Fillet", "Fillet"));
+    /// let defect = Defect::new("blend.edge", "00ff", "150 mm", "a smaller radius");
+    /// let mut marked = Default::default();
+    /// panel.set_defects(&[defect], ["edges".to_owned()].into(), &mut marked);
+    /// assert!(panel.active_spec().unwrap().refused_fields.contains("edges"));
+    /// panel.set_defects(&[], Default::default(), &mut marked);
+    /// assert!(panel.active_spec().unwrap().refused_fields.is_empty());
+    /// ```
+    pub fn set_defects(
+        &mut self,
+        defects: &[Defect],
+        fields: BTreeSet<String>,
+        marked: &mut BTreeSet<String>,
+    ) {
+        let old = std::mem::take(marked);
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        spec.refused_fields.retain(|field| !old.contains(field));
+        spec.diagnostics.retain(|told| told.code != DEFECT_NOTE);
+        // A field that the tool itself refuses stays red after the defects go away.
+        let is_new = |field: &String| !spec.refused_fields.contains(field);
+        *marked = fields.into_iter().filter(is_new).collect();
+        spec.refused_fields.extend(marked.iter().cloned());
+        if let Some(note) = defect_note(defects) {
+            controls::push_unique_diagnostic(spec, note);
+        }
+    }
+
     /// Let the user change the field `id` of the open panel, or only see it.
     ///
     /// # Example
@@ -48,4 +90,11 @@ impl GenericPropertyPanel {
             spec.set_enabled(id, enabled);
         }
     }
+}
+
+fn defect_note(defects: &[Defect]) -> Option<Diagnostic> {
+    let first = defects.first()?.clone();
+    let count = defects.len();
+    let text = format!("{count} selected item(s), red in the view: no result");
+    Some(Diagnostic::new(Severity::Warning, DEFECT_NOTE, text).with_defect(first))
 }
