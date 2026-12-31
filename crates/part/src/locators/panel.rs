@@ -3,13 +3,16 @@
 
 use super::{
     LocatorKind, LocatorOptions, LocatorTool,
+    continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections, is_choice},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
+    gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
+    number_field::number_field,
     tool_of_command,
 };
 use crate::document::PartDocument;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
 
 const MODE: &str = "mode";
 const PREFIX: &str = "prefix";
@@ -20,17 +23,66 @@ const END: &str = "end";
 const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
+/// The switches that a locator keeps by their name.
+const SWITCHES: [&str; 10] = [
+    MIN,
+    MEAN,
+    MAX,
+    COMB,
+    CHAIN,
+    GUIDE,
+    MODIFY_RANGE,
+    PERSISTENCE,
+    MAX_LABELS,
+    EDGE_LABELS,
+];
+
+fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
+    let subject = format!("locator option {field:?} with {value:?}");
+    refused(subject, "an option of the panel")
+}
+
 impl LocatorOptions {
     /// The usual options with the `fields` of the panel that the user changed.
     pub(super) fn chosen(
         fields: &[(String, PanelValue)],
         view: [f64; 3],
+        units: &UnitsOfMeasure,
     ) -> Result<Self, DomainError> {
         let mut options = Self::default();
         for (field, value) in fields {
-            options.set(field, value, view)?;
+            options.take(field, value, (view, units))?;
         }
         Ok(options)
+    }
+
+    /// The options of an open panel. A field that the user still types has no correct value for a
+    /// moment, and it must not change the other ones.
+    pub(super) fn shown(fields: &[(String, PanelValue)], units: &UnitsOfMeasure) -> Self {
+        let mut options = Self::default();
+        // The view is not important here, because the panel shows only the mode.
+        let view = [0.0, 0.0, 1.0];
+        for (field, value) in fields {
+            let mut next = options.clone();
+            if next.take(field, value, (view, units)).is_ok() {
+                options = next;
+            }
+        }
+        options
+    }
+
+    fn take(
+        &mut self,
+        field: &str,
+        value: &PanelValue,
+        (view, units): ([f64; 3], &UnitsOfMeasure),
+    ) -> Result<(), DomainError> {
+        let Some(number) = number_field(field) else {
+            return self.set(field, value, view);
+        };
+        let value = number.read(value, units)?;
+        self.numbers.insert(field.to_owned(), value);
+        Ok(())
     }
 
     fn set(&mut self, field: &str, value: &PanelValue, view: [f64; 3]) -> Result<(), DomainError> {
@@ -38,17 +90,17 @@ impl LocatorOptions {
             (MODE, PanelValue::Choice(mode)) => {
                 self.projected_along = (mode == PROJECTED).then_some(view);
             }
+            (field, PanelValue::Choice(chosen)) if is_choice(field, chosen) => {
+                self.choices.insert(field.to_owned(), chosen.clone());
+            }
             (PREFIX, PanelValue::Toggle(shown)) => self.show_prefix = *shown,
             (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
-            (MIN | MEAN | MAX | COMB, PanelValue::Toggle(shown)) => {
+            (item, PanelValue::Toggle(shown)) if SWITCHES.contains(&item) => {
                 self.switched.insert(field.to_owned(), *shown);
             }
             (START | END, value) => self.set_range(field, value)?,
-            _ => {
-                let subject = format!("locator option {field:?} with {value:?}");
-                return Err(refused(subject, "an option of the panel"));
-            }
+            _ => return Err(not_an_option(field, value)),
         }
         Ok(())
     }
@@ -59,7 +111,7 @@ impl LocatorOptions {
             PanelValue::Quantity(typed) => Some(typed.value),
             _ => None,
         };
-        let mut range = self.range.unwrap_or(WHOLE);
+        let mut range = self.part();
         range[usize::from(field == END)] = typed.unwrap_or(f64::NAN);
         let is_part = 0.0 <= range[0] && range[0] < range[1] && range[1] <= 1.0;
         if !is_part {
@@ -75,14 +127,20 @@ impl LocatorOptions {
 const WHOLE: [f64; 2] = [0.0, 1.0];
 
 impl LocatorTool {
-    fn panel_spec(&self, options: &LocatorOptions) -> Option<PropertyPanelSpec> {
+    fn panel_spec(
+        &self,
+        options: &LocatorOptions,
+        units: &UnitsOfMeasure,
+    ) -> Option<PropertyPanelSpec> {
         let mut panel = PropertyPanelSpec::new(self.command, self.panel?);
-        panel.sections.push(PanelSection {
-            id: "options".into(),
-            title: "Options".into(),
-            collapsed: false,
-            controls: self.controls(options),
-        });
+        panel.sections = match self.kind {
+            LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::SurfaceContinuity => {
+                panel.actions.ok_label = "Go";
+                continuity_sections(options, units)
+            }
+            _ => vec![section("options", "Options", self.controls(options))],
+        };
         Some(panel)
     }
 
@@ -118,16 +176,14 @@ impl LocatorTool {
     }
 
     fn range_controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
-        let switch = |item: &str| PanelControlSpec::Toggle {
-            id: item.into(),
-            label: format!("Show {item}"),
-            checked: self.kind.shows(options, item),
+        let shown = |item: &str| {
+            let label = format!("Show {item}");
+            switch(item, &label, self.kind.shows(options, item))
         };
-        let mut controls = [MIN, MEAN, MAX, COMB].map(switch).to_vec();
+        let mut controls = [MIN, MEAN, MAX, COMB].map(shown).to_vec();
         if self.kind == LocatorKind::CurveDeviation {
             controls.insert(0, self.mode_choice(options));
-            let [start, end] = options.range.unwrap_or(WHOLE);
-            controls.extend([(START, "Start", start), (END, "End", end)].map(part_field));
+            controls.extend(range_fields(options));
         }
         controls.push(reset_button());
         controls
@@ -143,6 +199,28 @@ impl LocatorTool {
             radio: false,
         }
     }
+}
+
+pub(super) fn section(id: &str, title: &str, controls: Vec<PanelControlSpec>) -> PanelSection {
+    PanelSection {
+        id: id.into(),
+        title: title.into(),
+        collapsed: false,
+        controls,
+    }
+}
+
+pub(super) fn switch(id: &str, label: &str, checked: bool) -> PanelControlSpec {
+    PanelControlSpec::Toggle {
+        id: id.into(),
+        label: label.into(),
+        checked,
+    }
+}
+
+pub(super) fn range_fields(options: &LocatorOptions) -> [PanelControlSpec; 2] {
+    let [start, end] = options.part();
+    [(START, "Start", start), (END, "End", end)].map(part_field)
 }
 
 fn part_field((id, label, part): (&str, &str, f64)) -> PanelControlSpec {
@@ -165,7 +243,7 @@ fn text_field(words: &str) -> PanelControlSpec {
 }
 
 /// A button that gives each option its usual value.
-fn reset_button() -> PanelControlSpec {
+pub(super) fn reset_button() -> PanelControlSpec {
     PanelControlSpec::Button {
         id: RESET.into(),
         label: "Reset".into(),
@@ -191,24 +269,29 @@ impl PartDocument {
         options: &[(String, PanelValue)],
     ) -> Option<Option<PropertyPanelSpec>> {
         let tool = tool_of_command(command)?;
-        // The view is not important here, because the panel shows only the mode.
-        let chosen = LocatorOptions::chosen(options, [0.0, 0.0, 1.0]);
-        Some(tool.panel_spec(&chosen.unwrap_or_default()))
+        let units = self.parameters().units();
+        Some(tool.panel_spec(&LocatorOptions::shown(options, units), units))
     }
 
     /// What the user must select next for the tool `command` after `count` items; `None` when the
-    /// tool has all items.
+    /// tool has all items that it needs with the `options`.
     ///
     /// # Example
     /// ```
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let prompt = doc.locator_prompt("Inspect.MeasureDistance", 1);
+    /// let prompt = doc.locator_prompt("Inspect.MeasureDistance", 1, &[]);
     /// assert_eq!(prompt, Some("Select the second point"));
     /// ```
-    pub fn locator_prompt(&self, command: &str, count: usize) -> Option<&'static str> {
-        let slots = tool_of_command(command)?.slots;
+    pub fn locator_prompt(
+        &self,
+        command: &str,
+        count: usize,
+        options: &[(String, PanelValue)],
+    ) -> Option<&'static str> {
+        let chosen = LocatorOptions::shown(options, self.parameters().units());
+        let slots = tool_of_command(command)?.wanted_slots(&chosen);
         slots.get(count).map(|(_, prompt)| *prompt)
     }
 }

@@ -141,16 +141,17 @@ fn sample_surface_edges(
     let edge_a = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
     let faces = resolve_face_pair(solid_a, solid_b, evaluated, args, &edge_a)?;
     let ctx = build_seam_ctx(solid_a, solid_b, evaluated, faces, &args.b.edge_key, norm);
-    collect_seam_samples(&ctx, &edge_a, count)
+    collect_seam_samples(&ctx, &edge_a, &uniform_params([0.0, 1.0], count))
 }
 
+/// The samples at the `parts` (0 to 1) of the parameter range of the edge.
 fn collect_seam_samples(
     ctx: &SeamEvalCtx<'_>,
     edge_a: &str,
-    count: usize,
+    parts: &[f64],
 ) -> Result<Vec<ContinuitySample>, DomainError> {
     let (params, pts_a, tans_a) =
-        evaluate_edge_tangents(ctx.solid_a, ctx.evaluated, edge_a, count)?;
+        evaluate_edge_tangents(ctx.solid_a, ctx.evaluated, edge_a, parts)?;
     let mut out = Vec::with_capacity(params.len());
     let same_curvature = same_curvature_limit(&pts_a);
     for (i, &t) in params.iter().enumerate() {
@@ -266,21 +267,26 @@ fn evaluate_edge_tangents(
     solid: &NamedSolid,
     ev: &EvaluatedPart,
     key: &str,
-    count: usize,
+    parts: &[f64],
 ) -> Result<EdgeTangentSamples, DomainError> {
     let (scope, guid) = (ev.scope(), ev.document_guid());
-    let r0 = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_POINT, &[])
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-    let params = uniform_params(r0.param_range, count);
-    let out = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_TANGENT, &params)
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let evaluate = |what, params: &[f64]| {
+        let found = solid.body_edge_evaluate(scope, guid, key, what, params);
+        found.map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
+    };
+    let [start, end] = evaluate(EDGE_EVAL_POINT, &[])?.param_range;
+    let params = params_at(parts, [start, end]);
+    let out = evaluate(EDGE_EVAL_TANGENT, &params)?;
     Ok((
         params,
         out.points.unwrap_or_default(),
         out.tangents.unwrap_or_default(),
     ))
+}
+
+fn params_at(parts: &[f64], [start, end]: [f64; 2]) -> Vec<f64> {
+    let param = |part| start + (end - start) * part;
+    parts.iter().map(param).collect()
 }
 
 fn project_to_partner(
@@ -479,7 +485,7 @@ fn first_uv(raw: Option<&[f64]>) -> [f64; 2] {
 }
 
 #[path = "wire_continuity_shared.rs"]
-mod shared;
+pub(crate) mod shared;
 
 #[cfg(test)]
 #[path = "wire_continuity_tests.rs"]

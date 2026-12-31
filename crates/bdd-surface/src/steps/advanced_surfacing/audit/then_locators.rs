@@ -106,8 +106,7 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
     the collar still follows the same section of the border|\
     the collar surface follows only the section of the border between the two points|\
-    the comb covers the curve from 0\\.25 to 0\\.75 only|\
-    the comb covers the same shortened range\
+    the comb covers the curve from 0\\.25 to 0\\.75 only\
     )$")]
 fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
@@ -209,8 +208,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
     the instance shows the same change|\
     the intersection curves do not change|\
-    the label is at the same place after save and reopen|\
-    the label is drawn at the new place with a leader line to the station|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
     the lattice rig exists with the same target and the same lattice points|\

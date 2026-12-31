@@ -83,7 +83,7 @@ mod unwrap;
 mod wire;
 mod wire_body_analysis;
 mod wire_body_queries;
-mod wire_continuity;
+pub(crate) mod wire_continuity;
 mod wire_continuity_curve;
 mod wire_cut_edges;
 mod wire_documents;
