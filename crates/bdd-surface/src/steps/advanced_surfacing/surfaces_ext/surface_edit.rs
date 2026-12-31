@@ -92,17 +92,24 @@ fn cv_rows(world: &BddWorld, name: &str) -> Vec<Vec<Point3>> {
     rows_along_x(&poles, width)
 }
 
-/// The CVs in cm of the first face of `body`, and the number of CVs in one of its rows.
+/// The first face of `body` as a B-spline surface.
 ///
 /// # Example
-/// `let (cvs, width) = body_cvs(world, &live_bodies(world)[0]);`
-pub(crate) fn body_cvs(world: &BddWorld, body: &BodyInfo) -> (Vec<Point3>, usize) {
+/// `let degree = body_spline(world, &live_bodies(world)[0]).degree_u;`
+pub(crate) fn body_spline(world: &BddWorld, body: &BodyInfo) -> BSplineSurfaceDef {
     let face = body.face_keys.as_ref().and_then(|keys| keys.first());
+    let face = face.unwrap_or_else(|| panic!("expected a face on {body:?}"));
+    face_spline(world, &body.key, face)
+}
+
+/// The face `face` of the body `body` as a B-spline surface.
+///
+/// # Example
+/// `let degree = face_spline(world, &body.key, &face_key).degree_u;`
+pub(crate) fn face_spline(world: &BddWorld, body: &str, face: &str) -> BSplineSurfaceDef {
     let args = BodyFaceGeometryArgs {
-        body_key: body.key.clone(),
-        face_key: face
-            .unwrap_or_else(|| panic!("expected a face on {body:?}"))
-            .clone(),
+        body_key: body.into(),
+        face_key: face.into(),
         as_nurbs: true,
         ..Default::default()
     };
@@ -110,11 +117,27 @@ pub(crate) fn body_cvs(world: &BddWorld, body: &BodyInfo) -> (Vec<Point3>, usize
     let read = client.body().face_geometry(&args);
     let read = read.unwrap_or_else(|e| panic!("body.faceGeometry({args:?}): {e}"));
     let surface = serde_json::to_value(&read.surface).expect("serialize the surface");
-    let spline: BSplineSurfaceDef = serde_json::from_value(surface["bspline"].clone())
-        .unwrap_or_else(|e| panic!("{args:?}: expected a B-spline surface, got {surface}: {e}"));
+    serde_json::from_value(surface["bspline"].clone())
+        .unwrap_or_else(|e| panic!("{args:?}: expected a B-spline surface, got {surface}: {e}"))
+}
+
+/// The CVs in cm of the first face of `body`, and the number of CVs in one of its rows.
+///
+/// # Example
+/// `let (cvs, width) = body_cvs(world, &live_bodies(world)[0]);`
+pub(crate) fn body_cvs(world: &BddWorld, body: &BodyInfo) -> (Vec<Point3>, usize) {
+    let spline = body_spline(world, body);
+    let width = usize::try_from(spline.poles_v).expect("a CV count");
+    (cvs_of(spline), width)
+}
+
+/// The CVs of a surface in cm.
+///
+/// # Example
+/// `let cvs = cvs_of(body_spline(world, &body));`
+pub(crate) fn cvs_of(spline: BSplineSurfaceDef) -> Vec<Point3> {
     let poles = spline.poles.unwrap_or_default();
-    let poles = poles.iter().map(|p| [p.x, p.y, p.z]).collect();
-    (poles, usize::try_from(spline.poles_v).expect("a CV count"))
+    poles.iter().map(|p| [p.x, p.y, p.z]).collect()
 }
 
 /// Split `poles` in rows of `width`, and exchange rows and columns when a row goes along Y.

@@ -4,7 +4,7 @@
 mod arrays;
 mod basic_transforms;
 mod deform_rigs;
-mod known_patch;
+pub(super) mod known_patch;
 mod manipulator;
 mod pivot_place;
 mod proportional;
