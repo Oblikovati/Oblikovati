@@ -116,10 +116,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             style,
             varies,
             shows_formats: !modes.suppress_format_overrides,
-            loaded: session.loaded.iter().map(|it| it.row.clone()).collect(),
+            loaded: self.loaded_type_rows(),
             file,
             available,
         })
+    }
+
+    /// The types that the user loaded, then the types that the sketch has in its document. The
+    /// document keeps the name and the pattern of a type, and not its description.
+    fn loaded_type_rows(&self) -> Vec<GuiLineTypeRow> {
+        let loaded = self.frame.curve_format.loaded.iter();
+        let mut rows: Vec<_> = loaded.map(|it| it.row.clone()).collect();
+        for name in self.workspace.loaded_line_types() {
+            if rows.iter().all(|row| row.name != name) {
+                rows.push(GuiLineTypeRow {
+                    name: name.into(),
+                    description: String::new(),
+                });
+            }
+        }
+        rows
     }
 
     /// The formats of the selected curves; without one, the format that the next curve gets.

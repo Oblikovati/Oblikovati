@@ -5,10 +5,12 @@ use crate::runtime::{
     tests::{
         call_wire,
         part_panel_picks_tests::{frame, runtime_over_box},
+        sketch_tool_input_tests::open_sketch,
     },
 };
 use oblikovati_api::wire::{
-    METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ENTITIES, METHOD_TRANSACTION_UNDO,
+    METHOD_SKETCH_ADD_ENTITY, METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ENTITIES,
+    METHOD_TRANSACTION_UNDO,
 };
 use oblikovati_gui::{GuiSketchLineStyle, GuiStyleVaries};
 use oblikovati_workspace::MemoryDocumentFiles;
@@ -120,4 +122,59 @@ fn the_properties_row_of_a_curve_opens_the_window() {
     let properties = rows.iter().find(|row| row.label == "Properties...");
     let properties = properties.expect("a Properties row").action.clone();
     rt.run_action(&properties).expect("the window");
+}
+
+/// Spline-control-vertex-13 and 29: the curve and its vertex have the same rows.
+#[test]
+fn the_menu_of_a_flat_spline_and_its_vertex_opens_the_properties() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let refused = rt.start_command(ITEM_PROPERTIES).expect_err("no item");
+    assert!(
+        refused.contains("expected a selected point or curve"),
+        "{refused}"
+    );
+    assert!(rt.item_information_rows().is_empty());
+    let points = json!([[0.0, 0.0], [2.0, 1.0], [4.0, 0.0]]);
+    let shape = json!({"sketchIndex": 0, "kind": "spline", "points": points});
+    let spline = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, shape)["entityId"].as_u64();
+    let selects = |rt: &mut Runtime, item| rt.workspace_mut().select_sketch_entity(item, false);
+    assert!(selects(&mut rt, spline.expect("a spline")));
+    rt.start_command("Sketch.SplineConvertToCV")
+        .expect("control vertices");
+    let spline = rt.workspace().selected_sketch_entities()[0];
+    let near = rt.workspace().sketch_entities_near([4.0, 0.0], 0.1);
+    let vertex = near.iter().find(|(_, kind)| kind.0 == "point");
+    for item in [spline, vertex.expect("the last vertex").0] {
+        assert!(selects(&mut rt, item));
+        let rows = rt.sketch_item_rows();
+        let find = |label| rows.iter().find(|row| row.label == label && row.enabled);
+        assert!(find("Measure").is_some(), "{item}");
+        let open = find("Properties").expect("a Properties row").action.clone();
+        rt.run_action(&open).expect("the window");
+    }
+}
+
+#[test]
+fn a_style_of_the_window_goes_to_its_flat_curves_and_not_to_the_next_one() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[1.0, 1.0], [2.0, 1.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].as_u64();
+    let line = line.expect("a line");
+    let document = rt.workspace().active_document_id().expect("part").raw();
+    let thick = GuiSketchLineStyle {
+        weight: Some(0.61),
+        ..Default::default()
+    };
+    let change = change(&[line], thick, Default::default());
+    // The window stays open while the user selects something different.
+    rt.workspace_mut().clear_selection();
+    let action = GuiShellAction::SetSpatialCurveStyle { document, change };
+    rt.run_action(&action).expect("style");
+    let weight = |rt: &Runtime| rt.workspace().sketch_item_formats(&[line])[0].line_weight;
+    assert_eq!(weight(&rt), 0.61);
+    assert_eq!(rt.workspace().next_curve_format().line_weight, 0.0);
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, Value::Null);
+    assert_eq!(weight(&rt), 0.0);
 }

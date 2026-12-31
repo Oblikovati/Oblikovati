@@ -9,7 +9,7 @@ pub struct GuiSketchLineStyle {
     pub scale: Option<f32>,
 }
 
-/// The style of selected curves of a 3D sketch (#4430). A part that varies stays as it is in each
+/// The style of selected curves of a 3D sketch, or of points and curves of a 2D sketch (#4430). A part that varies stays as it is in each
 /// curve.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiSpatialCurveStyle {
