@@ -241,15 +241,23 @@ pub(super) fn has_corner(world: &BddWorld, corner: bool) {
 fn direction_from(row: &SketchEntityInfo, join: Place) -> f64 {
     let mut points = entity_points_cm(row);
     let is_far = |at: Place| distance(at, join) > JOIN_CM;
-    assert_ne!(
-        row.kind, "arc",
-        "curve {row:?}: expected a line or a spline"
-    );
+    if row.kind == "arc" {
+        let far_end = ends(row).into_iter().find(|end| is_far(*end));
+        return arc_direction(points[0], join, far_end.expect("an open arc"));
+    }
     if is_far(points[0]) {
         points.reverse();
     }
     let to = first_step(&points);
     (to[1] - points[0][1]).atan2(to[0] - points[0][0])
+}
+
+/// The direction in which an arc below a half turn leaves its end `join`: at a right angle to the
+/// radius, on the side of its other end.
+fn arc_direction(center: Place, join: Place, other: Place) -> f64 {
+    let along = [center[1] - join[1], join[0] - center[0]];
+    let ahead = along[0] * (other[0] - join[0]) + along[1] * (other[1] - join[1]);
+    (along[1] * ahead).atan2(along[0] * ahead)
 }
 
 /// A place in the direction of the start tangent of a line or of a spline with three fit points.
@@ -386,7 +394,15 @@ fn bounds_on_screen(world: &BddWorld) -> [i16; 4] {
 
 #[cfg(test)]
 mod tests {
-    use super::{first_step, inside};
+    use super::{arc_direction, first_step, inside};
+
+    #[test]
+    fn an_arc_leaves_its_end_at_a_right_angle_to_the_radius() {
+        let up = arc_direction([0.0, 0.0], [1.0, 0.0], [0.0, 1.0]);
+        assert_eq!(up, std::f64::consts::FRAC_PI_2);
+        let down = arc_direction([0.0, 0.0], [1.0, 0.0], [0.0, -1.0]);
+        assert_eq!(down, -std::f64::consts::FRAC_PI_2);
+    }
 
     #[test]
     fn a_place_inside_is_on_the_curve() {

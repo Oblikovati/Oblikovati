@@ -244,6 +244,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         active: Option<Sketch3DPanelKind>,
         had_geom: bool,
     ) {
+        self.shell.forget_origin_row();
         let include_had_pick = active == Some(Sketch3DPanelKind::IncludeGeometry) && had_geom;
         let was_point_or_line = matches!(
             active,

@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! 2D sketch entity and 3D B-Rep curve/face projection onto target [`SketchPlane`]s (#4306).
 
-use super::{
-    SketchWireContext, alloc_entity, current_plane, projection_axes, projection_conics as conics,
-};
+use super::{SketchWireContext, alloc_entity, current_plane, projection_axes};
 use crate::{
     document_sketch::{
         DocumentSketchId, SketchProjectionSource,
-        solid_projection_refresh::{fit_places, is_closed, places_on_plane},
+        projected_shape::{ProjectedShape, ProjectedSpline, SketchToPlane, shape_of_places},
+        solid_projection_refresh::places_on_plane,
     },
     feature::FeatureId,
     sketch::{
@@ -17,11 +16,8 @@ use crate::{
 use oblikovati_api::Error;
 
 pub(super) use crate::document_sketch::solid_projection_refresh::{
-    PROJ_COLLINEAR_TOL_CM, PROJ_MIN_LEN_CM,
+    PROJ_COLLINEAR_TOL_CM, PROJ_MIN_LEN_CM, distance as dist2,
 };
-
-/// A projected curve has at most this number of fit points.
-const FIT_POINTS: usize = 16;
 
 pub(super) fn project_single_ref(
     ctx: &mut SketchWireContext<'_>,
@@ -106,37 +102,45 @@ fn project_brep_polylines(
     let mut created = Vec::new();
     for line3d in polylines {
         let places = places_on_plane(target_plane, line3d);
-        let pts2 = places.map_err(|e| Error(e.to_string()))?;
-        created.extend(insert_projected_polyline(ctx, dst, &pts2)?);
+        let places = places.map_err(|e| Error(e.to_string()))?;
+        if let Some(shape) = shape_of_places(&places) {
+            created.extend(insert_shape(ctx, dst, shape)?);
+        }
     }
     Ok(created)
 }
 
-pub(super) fn insert_projected_polyline(
+fn insert_shape(
     ctx: &mut SketchWireContext<'_>,
     dst: &mut Sketch2D,
-    pts2: &[[f64; 2]],
+    shape: ProjectedShape,
 ) -> Result<Vec<u64>, Error> {
-    match pts2 {
-        [] => Ok(Vec::new()),
-        [only] => insert_point(ctx, dst, *only),
-        [first, .., last] if pts2.len() == 2 || is_collinear_2d(pts2) => {
-            insert_line_or_point(ctx, dst, *first, *last)
+    match shape {
+        ProjectedShape::Point(place) => insert_point(ctx, dst, place),
+        ProjectedShape::Line([start, end]) => insert_line_or_point(ctx, dst, start, end),
+        ProjectedShape::Circle { center, radius } => insert_circle(ctx, dst, center, radius),
+        ProjectedShape::Arc(places, counter_clockwise) => {
+            insert_arc(ctx, dst, places, counter_clockwise)
         }
-        _ => insert_projected_spline(ctx, dst, pts2),
+        ProjectedShape::Ellipse(center, axis, radii) => {
+            insert_ellipse(ctx, dst, center, axis, radii)
+        }
+        ProjectedShape::Spline(spline) => insert_projected_spline(ctx, dst, &spline),
     }
 }
 
 fn insert_projected_spline(
     ctx: &mut SketchWireContext<'_>,
     dst: &mut Sketch2D,
-    pts2: &[[f64; 2]],
+    spline: &ProjectedSpline,
 ) -> Result<Vec<u64>, Error> {
-    let kind = SketchSplineKind::Fit {
-        method: oblikovati_api::types::SPLINE_FIT_SMOOTH,
-    };
-    let fit = fit_places(pts2, FIT_POINTS);
-    insert_spline(ctx, dst, &fit, is_closed(pts2), kind)
+    let ids = insert_spline(ctx, dst, &spline.places, spline.closed, spline.kind)?;
+    if spline.tension > 0 {
+        let id = SketchEntityId(ids[0]);
+        dst.set_spline_tension(id, spline.tension)
+            .map_err(|e| Error(e.to_string()))?;
+    }
+    Ok(ids)
 }
 
 fn project_sketch_entity_ref(
@@ -165,10 +169,8 @@ fn project_found_entity(
     entity: SketchEntityId,
     trimmed: &str,
 ) -> Result<(Vec<u64>, SketchProjectionSource), Error> {
-    if let Some((sketch, src_plane, src_geom)) = source_sketch(ctx, entity)?
-        && let Some(ids) =
-            try_project_from_sketch(ctx, src_plane, &src_geom, target_plane, dst, entity)?
-    {
+    if let Some((sketch, shape)) = shape_in_its_sketch(ctx, target_plane, entity)? {
+        let ids = insert_shape(ctx, dst, shape)?;
         return Ok((ids, SketchProjectionSource::SketchEntity { sketch, entity }));
     }
     Err(Error(format!(
@@ -177,22 +179,19 @@ fn project_found_entity(
     )))
 }
 
-/// The sketch id, plane, and geometry of the sketch that owns the entity.
-fn source_sketch(
+/// The sketch that owns the entity, and the shape of the entity on the target plane.
+fn shape_in_its_sketch(
     ctx: &SketchWireContext<'_>,
-    eid: SketchEntityId,
-) -> Result<Option<(DocumentSketchId, SketchPlane, Sketch2D)>, Error> {
+    target: SketchPlane,
+    entity: SketchEntityId,
+) -> Result<Option<(DocumentSketchId, ProjectedShape)>, Error> {
     let mut sketches = ctx.sketches.sketches().iter();
-    let owner = sketches.find(|sketch| owns_entity(sketch.geometry(), eid));
-    owner
-        .map(|sketch| {
-            Ok((
-                sketch.id(),
-                current_plane(ctx, sketch)?,
-                sketch.geometry().clone(),
-            ))
-        })
-        .transpose()
+    let Some(owner) = sketches.find(|sketch| owns_entity(sketch.geometry(), entity)) else {
+        return Ok(None);
+    };
+    let source = SketchToPlane::new(owner.geometry(), current_plane(ctx, owner)?, target);
+    let shape = source.shape(entity).map_err(|e| Error(e.to_string()))?;
+    Ok(shape.map(|shape| (owner.id(), shape)))
 }
 
 fn owns_entity(geometry: &Sketch2D, eid: SketchEntityId) -> bool {
@@ -202,94 +201,6 @@ fn owns_entity(geometry: &Sketch2D, eid: SketchEntityId) -> bool {
         || geometry.arc(eid).is_ok()
         || geometry.ellipse(eid).is_ok()
         || geometry.spline(eid).is_ok()
-}
-
-fn try_project_from_sketch(
-    ctx: &mut SketchWireContext<'_>,
-    src_plane: SketchPlane,
-    src: &Sketch2D,
-    dst_plane: SketchPlane,
-    dst: &mut Sketch2D,
-    eid: SketchEntityId,
-) -> Result<Option<Vec<u64>>, Error> {
-    if let Ok(pt) = src.point(eid) {
-        let p2 = map_2d(src_plane, dst_plane, pt.position)?;
-        return insert_point(ctx, dst, p2).map(Some);
-    }
-    if let Ok(line) = src.line(eid) {
-        let a = map_point_id(src_plane, dst_plane, src, line.endpoints[0])?;
-        let b = map_point_id(src_plane, dst_plane, src, line.endpoints[1])?;
-        return insert_line_or_point(ctx, dst, a, b).map(Some);
-    }
-    try_project_curved_entity(ctx, src_plane, src, dst_plane, dst, eid)
-}
-
-fn try_project_curved_entity(
-    ctx: &mut SketchWireContext<'_>,
-    sp: SketchPlane,
-    src: &Sketch2D,
-    dp: SketchPlane,
-    dst: &mut Sketch2D,
-    eid: SketchEntityId,
-) -> Result<Option<Vec<u64>>, Error> {
-    if let Ok(c) = src.circle(eid) {
-        return conics::project_circle(ctx, sp, src, dp, dst, *c).map(Some);
-    }
-    if let Ok(a) = src.arc(eid) {
-        return conics::project_arc(ctx, sp, src, dp, dst, *a).map(Some);
-    }
-    try_project_ellipse_or_spline(ctx, sp, src, dp, dst, eid)
-}
-
-fn try_project_ellipse_or_spline(
-    ctx: &mut SketchWireContext<'_>,
-    sp: SketchPlane,
-    src: &Sketch2D,
-    dp: SketchPlane,
-    dst: &mut Sketch2D,
-    eid: SketchEntityId,
-) -> Result<Option<Vec<u64>>, Error> {
-    if let Ok(e) = src.ellipse(eid) {
-        return conics::project_ellipse(ctx, sp, src, dp, dst, e).map(Some);
-    }
-    if let Ok(s) = src.spline(eid) {
-        return project_spline(ctx, sp, src, dp, dst, s).map(Some);
-    }
-    Ok(None)
-}
-
-fn project_spline(
-    ctx: &mut SketchWireContext<'_>,
-    src_plane: SketchPlane,
-    src: &Sketch2D,
-    dst_plane: SketchPlane,
-    dst: &mut Sketch2D,
-    spline: &SketchSpline2D,
-) -> Result<Vec<u64>, Error> {
-    let mut pts = Vec::with_capacity(spline.points().len());
-    for &pid in spline.points() {
-        pts.push(map_point_id(src_plane, dst_plane, src, pid)?);
-    }
-    insert_spline(ctx, dst, &pts, spline.closed(), spline.kind())
-}
-
-pub(super) fn map_point_id(
-    src_plane: SketchPlane,
-    dst_plane: SketchPlane,
-    src: &Sketch2D,
-    pid: SketchEntityId,
-) -> Result<[f64; 2], Error> {
-    let pos = src.point(pid).map_err(|e| Error(e.to_string()))?.position;
-    map_2d(src_plane, dst_plane, pos)
-}
-
-pub(super) fn map_2d(
-    src_plane: SketchPlane,
-    dst_plane: SketchPlane,
-    p2: [f64; 2],
-) -> Result<[f64; 2], Error> {
-    let p3 = src_plane.to_model(p2).map_err(|e| Error(e.to_string()))?;
-    dst_plane.to_sketch(p3).map_err(|e| Error(e.to_string()))
 }
 
 pub(super) fn insert_point(
@@ -346,9 +257,7 @@ pub(super) fn insert_circle(
 pub(super) fn insert_arc(
     ctx: &mut SketchWireContext<'_>,
     dst: &mut Sketch2D,
-    center: [f64; 2],
-    start: [f64; 2],
-    end: [f64; 2],
+    [center, start, end]: [[f64; 2]; 3],
     ccw: bool,
 ) -> Result<Vec<u64>, Error> {
     let c = add_def_point(ctx, dst, center)?;
@@ -402,20 +311,4 @@ fn add_def_points(
     pts: &[[f64; 2]],
 ) -> Result<Vec<SketchEntityId>, Error> {
     pts.iter().map(|&p| add_def_point(ctx, dst, p)).collect()
-}
-
-fn is_collinear_2d(pts: &[[f64; 2]]) -> bool {
-    let (Some(&a), Some(&b)) = (pts.first(), pts.last()) else {
-        return true;
-    };
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len = dx.hypot(dy);
-    len >= PROJ_MIN_LEN_CM
-        && pts.iter().all(|&p| {
-            ((p[0] - a[0]) * dy - (p[1] - a[1]) * dx).abs() / len <= PROJ_COLLINEAR_TOL_CM
-        })
-}
-
-pub(super) fn dist2(a: [f64; 2], b: [f64; 2]) -> f64 {
-    (a[0] - b[0]).hypot(a[1] - b[1])
 }

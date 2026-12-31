@@ -33,6 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.measure_click(position) {
             return true;
         }
+        self.clear_model_items();
         match self.sketch_position(position) {
             Ok(place) => self.apply_sketch_click(position, place, extend),
             Err(reason) => self.status_message = reason,

@@ -117,6 +117,11 @@ impl WorkspaceLayout {
             self.dock.origin_selection_document = document;
         }
     }
+    /// Let go of the chosen row of the Origin branch; example: `layout.forget_origin_row()`.
+    pub(crate) fn forget_origin_row(&mut self) {
+        self.view.selected_origin_row = None;
+        self.view.focused_origin_row = None;
+    }
     /// Consume a selected origin plane; example: `layout.take_selected_origin_plane()`.
     pub(crate) fn take_selected_origin_plane(&mut self) -> Option<crate::GuiOriginPlaneKind> {
         let row = self.view.selected_origin_row?;

@@ -7,8 +7,8 @@ use super::{
     tool_arc::{distance, middle_at_radius, polar},
     tool_direction::typed_end,
     tool_fields::CENTER_ARC_SIZE,
+    tool_measures::{side_of, width_at},
     tool_recipe::{SketchToolRecipe, ToolPoint},
-    tool_steps::{side_of, width_at},
 };
 use crate::{
     kernel::planar_curve::MartensiteSketchConstruction,

@@ -38,6 +38,7 @@ fn projects_concentric_circles_and_breaks_link_preserving_curves() {
         target_face: face,
         circle_ids: vec![SketchEntityId(10), SketchEntityId(11)],
         line_ids: Vec::new(),
+        arc_ids: Vec::new(),
         point_ids: Vec::new(),
     };
     assert_eq!(link.display_name(), "Project from Sketch3");

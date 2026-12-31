@@ -8,7 +8,7 @@ use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportCamera}
 use oblikovati_workspace::DocumentFiles;
 
 /// The name of the text for the status line between the sizes of the fields.
-const STATUS_SIZES: &str = "status";
+pub(super) const STATUS_SIZES: &str = "status";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Call it after the document projection, which gives the units.

@@ -115,6 +115,7 @@ mod workspace_simplify;
 mod workspace_sketch3d_commit;
 mod workspace_sketch3d_edit;
 mod workspace_sketch3d_import;
+mod workspace_sketch3d_projection;
 mod workspace_sketch_annotations;
 mod workspace_sketch_blocks;
 mod workspace_sketch_chamfer;

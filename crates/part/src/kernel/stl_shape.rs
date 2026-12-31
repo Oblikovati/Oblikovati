@@ -23,9 +23,13 @@ use martensite_tkernel::{
     standard::{Failure, Handle},
     tcollection::AsciiString,
 };
-use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
+use martensite_tkg3d::{
+    geom::GeomPlane,
+    top_abs::{Orientation, ShapeEnum},
+};
 use martensite_tkmath::{
-    gp::Point3,
+    elslib::plane_parameters,
+    gp::{Plane3, Point2, Point3},
     poly::{Triangle, Triangulation},
 };
 use martensite_tktopalgo::brep_builder_api::{
@@ -184,7 +188,9 @@ fn size(count: usize) -> Result<i32, String> {
         .map_err(|_| format!("mesh of {count} items: expected at most {}", i32::MAX))
 }
 
-fn facet_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
+/// One plane face for each triangle, with common sides.
+/// Example: `facet_shape(&Handle::new(mesh))?`.
+pub(super) fn facet_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
     let mut maker = BRepBuilderAPIMakeShapeOnMesh::new(mesh);
     maker
         .build(&ProgressRange::default())
@@ -196,7 +202,8 @@ fn facet_shape(mesh: &Handle<Triangulation>) -> Result<Shape, String> {
 }
 
 /// A flat facet is its own exact mesh. With it, the display does not copy and mesh the body.
-fn attach_facet_meshes(shape: &Shape) -> Result<(), String> {
+/// Example: `attach_facet_meshes(&facet_shape(&mesh)?)?`.
+pub(super) fn attach_facet_meshes(shape: &Shape) -> Result<(), String> {
     let builder = BRepBuilder::default();
     let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|cause| cause.to_string())?;
@@ -215,15 +222,26 @@ fn attach_facet_meshes(shape: &Shape) -> Result<(), String> {
 
 fn facet_mesh(face: &Shape) -> Result<Triangulation, String> {
     let corners = facet_corners(face)?;
-    let mesh = Triangulation::with_sizes(3, 1, false, false).map_err(|cause| cause.to_string())?;
+    let frame = facet_plane(face)?.position();
+    let mesh = Triangulation::with_sizes(3, 1, true, false).map_err(|cause| cause.to_string())?;
     for (index, corner) in (1..).zip(corners) {
+        let (u, v) = plane_parameters(frame, corner);
         mesh.set_node(index, corner)
+            .and_then(|()| mesh.set_uv_node(index, Point2::new(u, v)))
             .map_err(|cause| cause.to_string())?;
     }
     mesh.set_triangle(1, Triangle::new(1, 2, 3))
         .map_err(|cause| cause.to_string())?;
     mesh.set_deflection(0.0);
     Ok(mesh)
+}
+
+fn facet_plane(face: &Shape) -> Result<Plane3, String> {
+    let face = topods::face(face).map_err(|cause| cause.to_string())?;
+    let surface = BRepTool::surface(&face).map_err(|cause| cause.to_string())?;
+    let plane = surface.downcast::<GeomPlane>();
+    let plane = plane.get().map(GeomPlane::pln);
+    plane.ok_or_else(|| "facet of a mesh: expected a plane surface".into())
 }
 
 /// The start of each side, in the order of the outline.

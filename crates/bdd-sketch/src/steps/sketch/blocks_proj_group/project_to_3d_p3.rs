@@ -2,6 +2,7 @@
 //! Black-box 2D Sketch Cucumber steps for `project-to-3d-sketch` (#4306).
 
 use crate::steps::expect;
+use crate::steps::sketch::panel_checks;
 use crate::world::BddWorld;
 use cucumber::then;
 
@@ -13,5 +14,7 @@ fn then_xz_plane_highlighted_and_ok_enabled(world: &mut BddWorld) {
 
 #[then("the dialog and selected-plane display disappear without adding a projection child")]
 fn then_dialog_and_plane_disappear(world: &mut BddWorld) {
-    expect::dialog_open(world, false);
+    expect::panel_open(world, &["Project to 3D Sketch"], false);
+    expect::widget_checked(world, &["XZ Plane"], false);
+    panel_checks::browser_has(world, "Project from Sketch3", false);
 }

@@ -131,6 +131,7 @@ fn exit_fix_with_locks(world: &mut BddWorld) {
 fn first_curve_resumes_without_warning_and_glyph(world: &mut BddWorld) {
     smooth_tool::asks_again(world);
     smooth_tool::is_related(world);
+    smooth_tool::has_corner(world, false);
 }
 
 #[then("Ready retains the locks while the Smooth glyph disappears and returns through history")]

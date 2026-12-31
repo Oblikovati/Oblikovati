@@ -142,7 +142,7 @@ fn refresh_sketch_entity_projections_updates_projected_line_and_circle_from_sour
         .unwrap();
 
     let updated = sketches
-        .refresh_sketch_entity_projections(&BTreeMap::new())
+        .refresh_sketch_entity_projections(&BTreeMap::new(), &mut no_new_point)
         .unwrap();
     assert_eq!(updated, 2);
     let updated_dst = sketches.get(dst_id).unwrap().geometry();
@@ -158,10 +158,15 @@ fn refresh_sketch_entity_projections_updates_projected_line_and_circle_from_sour
     // Second refresh is a no-op because coordinates already match.
     assert_eq!(
         sketches
-            .refresh_sketch_entity_projections(&BTreeMap::new())
+            .refresh_sketch_entity_projections(&BTreeMap::new(), &mut no_new_point)
             .unwrap(),
         0
     );
+}
+
+/// A line and a circle never need a new point.
+fn no_new_point() -> Result<SketchEntityId, oblikovati_foundation::RecipeIdError> {
+    Err(oblikovati_foundation::RecipeIdError::Exhausted)
 }
 
 /// A grounded line that is the projection of an origin axis.

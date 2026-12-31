@@ -61,7 +61,17 @@ impl DocumentSketches {
     }
 }
 
+/// The curves of a projection from a 2D sketch have one common link, which goes away.
 fn break_link(recipe: &mut SpatialSketchRecipe, id: SketchEntityId) -> Result<(), String> {
+    let links = recipe.projected_from_2d.len();
+    recipe.projected_from_2d.retain(|link| link.id != id);
+    if recipe.projected_from_2d.len() < links {
+        return Ok(());
+    }
+    break_curve_link(recipe, id)
+}
+
+fn break_curve_link(recipe: &mut SpatialSketchRecipe, id: SketchEntityId) -> Result<(), String> {
     let included = recipe.included_curves.iter_mut();
     let included = included.filter(|it| it.id == id);
     let on_faces = recipe.curves_on_face.iter_mut().filter(|it| it.id == id);

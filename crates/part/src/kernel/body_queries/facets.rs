@@ -5,6 +5,7 @@ use super::collect_unique_shapes;
 use crate::kernel::checked_shape;
 use martensite_tkbrep::{
     brep::BRepTool,
+    topexp::Explorer,
     topods::{self, Shape},
 };
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
@@ -18,7 +19,7 @@ use martensite_tktopalgo::{
 };
 use oblikovati_api::wire::FacetSetResult;
 
-pub(super) fn tessellate_shape(
+pub(crate) fn tessellate_shape(
     shape: &Shape,
     tolerance: f64,
     parallel: bool,
@@ -27,6 +28,9 @@ pub(super) fn tessellate_shape(
     err_prefix: &str,
 ) -> Result<FacetSetResult, String> {
     require_positive_tolerance(tolerance)?;
+    if has_exact_mesh(shape, include_uv)? {
+        return extract_facets(shape, include_uv);
+    }
     let copied = copy_for_meshing(shape, copy_label)?;
     let mesher = BRepMeshIncrementalMesh::with_shape(&copied, tolerance, false, 0.5, parallel)
         .map_err(|cause| format!("{err_prefix}: {cause}"))?;
@@ -34,6 +38,22 @@ pub(super) fn tessellate_shape(
         return Err(format!("{err_prefix}: meshing did not complete"));
     }
     extract_facets(&copied, include_uv)
+}
+
+/// Each face is a flat facet that carries its own triangle without an error: a new mesh would have
+/// the same triangles, but the copy and the mesh of 200,000 facets took 18 s (#4405).
+fn has_exact_mesh(shape: &Shape, include_uv: bool) -> Result<bool, String> {
+    let mut faces = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|cause| cause.to_string())?;
+    let is_exact = |mesh: &Triangulation| {
+        mesh.deflection() == 0.0 && mesh.nb_triangles() == 1 && mesh.has_uv_nodes() >= include_uv
+    };
+    let carries_it = |face: Shape| {
+        let mesh =
+            topods::face(&face).and_then(|face| BRepTool::triangulation(&face, mesh_purpose::NONE));
+        mesh.is_ok_and(|(mesh, _)| mesh.get().is_some_and(is_exact))
+    };
+    Ok(faces.more() && faces.all(carries_it))
 }
 
 fn require_positive_tolerance(tolerance: f64) -> Result<(), String> {

@@ -122,6 +122,26 @@ pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bo
     record_last_value(ui, GuiAccessibleRole::TextInput, label, value, enabled);
 }
 
+/// Tell a text field with a box of `width` pixels, without the label after it. A click on the label
+/// does not start the text, and with a long label the middle of both is not in the box (#4405).
+/// Example: `record_input_box(ui, "Smoothing Passes", ("3", 64.0), true)`.
+pub(crate) fn record_input_box(
+    ui: &imgui::Ui,
+    label: &str,
+    (value, width): (&str, f32),
+    enabled: bool,
+) {
+    let ([left, top], [_, bottom]) = (ui.item_rect_min(), ui.item_rect_max());
+    let shown = ShownValue {
+        role: GuiAccessibleRole::TextInput,
+        label,
+        value,
+        bounds: [left, top, left + width, bottom],
+        clip: window_draw_clip(ui),
+    };
+    record_value(ui, shown, enabled);
+}
+
 /// A control with a caption, a content, and a place on the screen.
 pub(crate) struct ShownValue<'a> {
     pub role: GuiAccessibleRole,

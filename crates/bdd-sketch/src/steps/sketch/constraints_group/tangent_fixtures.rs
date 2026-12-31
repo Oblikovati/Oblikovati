@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box 2D Sketch `tangent` (tangent_fixtures) Cucumber steps (#4306).
 
-use super::{common, relation_tool};
+use super::{common, relation_tool, tangent_contact};
 use crate::steps::expect;
 use crate::steps::sketch::dimensions_group::{line_tool, round_tool};
 use crate::steps::sketch::pick::{self, Target};
@@ -40,6 +40,7 @@ fn tangent_select_line_then_circle(world: &mut BddWorld) {
 fn line_moves_with_tangent_glyph(world: &mut BddWorld) {
     trace::has_moved(world, 1);
     relation_tool::marks_appear(world, "Tangent", 1);
+    tangent_contact::line_touches(world, "circle");
 }
 
 #[then("the command requests its first curve again")]
@@ -169,6 +170,8 @@ fn tangent_select_arc_then_line(world: &mut BddWorld) {
 fn arc_expands_with_tangent_glyph(world: &mut BddWorld) {
     trace::has_moved(world, 1);
     expect::sketch_has(world, "arc", 1);
+    tangent_contact::arc_is_larger(world);
+    tangent_contact::line_touches(world, "arc");
     relation_tool::marks_appear(world, "Tangent", 1);
 }
 

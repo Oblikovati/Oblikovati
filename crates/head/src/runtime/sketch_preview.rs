@@ -2,7 +2,7 @@
 
 //! The strokes at the cursor while a sketch is open, and the view of a sketch that opens (#4308).
 
-use super::{DesktopRuntime, scene_upload};
+use super::{DesktopRuntime, scene_upload, window_state::STATUS_SIZES};
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{
     PanelValue, SketchAnnotation, SketchOverlayPalette, SketchOverlaySampler, SketchRenderPlane,
@@ -277,7 +277,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.takes_size_input() {
             return BTreeMap::new();
         }
-        self.frame.sketch_preview.sizes.clone()
+        let mut sizes = self.frame.sketch_preview.sizes.clone();
+        // This text is for the status line only; no field has its name.
+        sizes.remove(STATUS_SIZES);
+        sizes
     }
 
     /// Take the strokes at the cursor that the window does not show yet.

@@ -10,6 +10,7 @@ mod insertion;
 mod owner;
 mod part;
 mod polygon;
+mod redefine;
 mod storage;
 mod variables;
 pub use insertion::SketchSplineInsertion;

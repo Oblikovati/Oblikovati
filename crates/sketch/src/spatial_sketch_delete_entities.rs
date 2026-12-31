@@ -143,6 +143,7 @@ fn drop_other_curves(recipe: &mut SpatialSketchRecipe, gone: &Ids) {
     for group in &mut recipe.projected_from_2d {
         group.circle_ids.retain(stays);
         group.line_ids.retain(stays);
+        group.arc_ids.retain(stays);
         group.point_ids.retain(stays);
     }
 }

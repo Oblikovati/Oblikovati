@@ -25,7 +25,7 @@ pub(crate) use chooser::{
 };
 pub(super) use framing::{
     from_view, look_above_menu, look_at_area, look_at_curves, look_at_curves_by, look_at_scale,
-    look_at_sketch, look_beside_menu, look_closer, look_far_above_menu, to_view,
+    look_at_sketch, look_beside_menu, look_far_above_menu, to_view,
 };
 pub(super) use glyph::{
     click_former_lower_glyph, click_glyph, click_other_horizontal_glyph, click_other_top_glyph,

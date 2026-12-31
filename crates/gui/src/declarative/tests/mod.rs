@@ -28,6 +28,7 @@ mod overlay_colors_tests;
 mod panel_input_tests;
 mod panel_menu_tests;
 mod panel_preset_tests;
+mod panel_quantity_tests;
 mod panel_section_tests;
 mod panel_table_tests;
 mod panel_tests;

@@ -66,16 +66,6 @@ pub(in crate::steps::sketch) fn look_beside_menu(world: &BddWorld, [from, to]: [
     look_at(world, (middle, length * SKETCH_PIXELS / BESIDE_PIXELS));
 }
 
-/// Look at the open sketch `closer` times as near as usual: more of its curves are then beside a menu.
-///
-/// # Example
-/// `pick::look_closer(world, 2.0)`
-pub(in crate::steps::sketch) fn look_closer(world: &BddWorld, closer: f64) {
-    if let Some((middle, size)) = extent(&active_sketch_entities(world)) {
-        look_at(world, (middle, size / closer));
-    }
-}
-
 /// Look at the curves of the open sketch, without the points that no curve uses. The points of a
 /// fixture can be far from the curves, and then each curve is only some pixels long.
 ///

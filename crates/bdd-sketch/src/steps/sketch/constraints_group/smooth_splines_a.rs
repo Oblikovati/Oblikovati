@@ -116,6 +116,7 @@ fn apply_smooth_in_session(world: &mut BddWorld) {
 #[given("the pair retains its accepted Smooth glyph")]
 fn pair_retains_smooth(world: &mut BddWorld) {
     smooth_tool::is_related(world);
+    smooth_tool::has_corner(world, false);
 }
 
 #[when("the user invoke Smooth and select the same first and second spline")]

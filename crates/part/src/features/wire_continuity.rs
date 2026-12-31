@@ -21,7 +21,7 @@ use crate::{
         },
     },
     tolerances::PICK_HIT_TOL_CM,
-    vec3::{cross, dist, dot},
+    vec3::{cross, dist, dot, scale},
 };
 use oblikovati_api::wire::{
     AnalysisContinuityArgs, AnalysisContinuityResult, ContinuityEntityRef, ContinuitySample,
@@ -44,7 +44,10 @@ pub(super) fn handle_continuity(
     let solid_a = resolve_side_body(&evaluated, &args.a)?;
     let solid_b = resolve_side_body(&evaluated, &args.b)?;
     let (mode, samples) = evaluate_continuity_samples(solid_a, solid_b, &evaluated, &args, norm)?;
-    let summary = summarize_continuity(mode, norm_name, samples, args.tolerances.as_deref());
+    let rates = samples.iter().map(|sample| sample.g3_rate_diff);
+    let max_rate = rates.fold(0.0, f64::max);
+    let mut summary = summarize_continuity(mode, norm_name, samples, args.tolerances.as_deref());
+    summary.max_g3_rate_diff = max_rate;
     encode_json(&summary)
 }
 
@@ -175,28 +178,33 @@ fn eval_one_seam_sample(
 ) -> Result<ContinuitySample, DomainError> {
     let edge_b = ctx.edge_b.as_deref();
     let pb = project_to_partner(ctx.solid_b, ctx.evaluated, edge_b, &ctx.face_b, pa)?;
-    let (na, ka) = face_seam_normal_and_curv(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
-    let (nb, kb) = face_seam_normal_and_curv(ctx.solid_b, ctx.evaluated, &ctx.face_b, pb, tan)?;
-    Ok(assemble_seam_sample(ctx, at, (pa, pb), (na, ka), (nb, kb)))
+    let side_a = seam_side(ctx.solid_a, ctx.evaluated, &ctx.face_a, pa, tan)?;
+    let side_b = seam_side(ctx.solid_b, ctx.evaluated, &ctx.face_b, pb, tan)?;
+    Ok(assemble_seam_sample(ctx, at, (pa, pb), side_a, side_b))
 }
+
+/// The normal of a face at the seam, its curvature across the seam (1/cm), and how fast this
+/// curvature changes (1/cm²).
+type SeamSide = ([f64; 3], f64, f64);
 
 fn assemble_seam_sample(
     ctx: &SeamEvalCtx<'_>,
     (t, same_curvature): (f64, f64),
     (pa, pb): ([f64; 3], [f64; 3]),
-    (na, ka): ([f64; 3], f64),
-    (nb, kb): ([f64; 3], f64),
+    (na, ka, rate_a): SeamSide,
+    (nb, kb, rate_b): SeamSide,
 ) -> ContinuitySample {
     let sign = partner_normal_sign(ctx.align_shell, na, nb);
-    let nb_adj = [nb[0] * sign, nb[1] * sign, nb[2] * sign];
     ContinuitySample {
         t,
         point_a: pa,
         point_b: pb,
         g0_gap: dist(pa, pb),
-        g1_angle_deg: angle_between_deg(na, nb_adj),
+        g1_angle_deg: angle_between_deg(na, scale(nb, sign)),
         g2_curv_diff: ctx.norm.diff((ka, kb * sign), same_curvature),
-        g3_rate_diff: 0.0,
+        // A normal that points to the other side also turns the direction across the seam, and
+        // the two changes of the sign cancel.
+        g3_rate_diff: (rate_a - rate_b).abs(),
     }
 }
 
@@ -295,13 +303,13 @@ fn project_to_partner(
     first_xyz(ev.points.as_deref())
 }
 
-fn face_seam_normal_and_curv(
+fn seam_side(
     solid: &NamedSolid,
     ev: &EvaluatedPart,
     face_key: &str,
     point: [f64; 3],
     edge_tan: [f64; 3],
-) -> Result<([f64; 3], f64), DomainError> {
+) -> Result<SeamSide, DomainError> {
     let (uv, diff) = eval_face_diff_at_point(solid, ev, face_key, point)?;
     let normal = first_xyz(diff.normals.as_deref())
         .or_else(|_| fallback_face_normal(solid, ev, face_key, &uv))?;
@@ -311,7 +319,28 @@ fn face_seam_normal_and_curv(
             format!("face {face_key:?} at uv {uv:?}: expected a curvature sample, got none"),
         )
     })?;
-    Ok((normal, curvature))
+    let rate = rate_across_seam(solid, ev, (face_key, uv), (normal, edge_tan))?;
+    Ok((normal, curvature, rate))
+}
+
+/// The change of the curvature across the seam. A face without a tangent plane at the seam, such
+/// as the top of a cone, gives 0, as its curvature does.
+fn rate_across_seam(
+    solid: &NamedSolid,
+    ev: &EvaluatedPart,
+    (face_key, uv): (&str, [f64; 2]),
+    (normal, edge_tan): ([f64; 3], [f64; 3]),
+) -> Result<f64, DomainError> {
+    let directions = (normal, across_seam(normal, edge_tan));
+    solid
+        .body_face_curvature_rate(ev.scope(), ev.document_guid(), face_key, uv, directions)
+        .map(Option::unwrap_or_default)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
+}
+
+/// The unit direction in the face that is square to the seam.
+fn across_seam(normal: [f64; 3], edge_tan: [f64; 3]) -> [f64; 3] {
+    unit_or_x(cross(normal, unit_or_x(edge_tan)))
 }
 
 type FaceDiffSample = (
@@ -344,7 +373,7 @@ fn normal_curvature_across_seam(
     edge_tan: [f64; 3],
 ) -> Option<f64> {
     let c = diff.curvature.as_deref()?.first()?;
-    let across = unit_or_x(cross(normal, unit_or_x(edge_tan)));
+    let across = across_seam(normal, edge_tan);
     let (c1, c2) = (dot(across, c.dir1), dot(across, c.dir2));
     Some(c.k1 * c1 * c1 + c.k2 * c2 * c2)
 }

@@ -90,10 +90,14 @@ pub(super) fn sample_curve_endpoints(
     Ok(build_curve_sample(ta, jet_a, jet_b, norm))
 }
 
+/// The end of a curve: its place, its direction, its curvature (1/cm), and the change of the
+/// curvature vector along the direction (1/cm²).
+type CurveEnd = ([f64; 3], [f64; 3], f64, [f64; 3]);
+
 fn build_curve_sample(
     t: f64,
-    (point_a, dir_a, ka): ([f64; 3], [f64; 3], f64),
-    (point_b, dir_b, kb): ([f64; 3], [f64; 3], f64),
+    (point_a, dir_a, ka, rate_a): CurveEnd,
+    (point_b, dir_b, kb, rate_b): CurveEnd,
     norm: CurvatureNormMode,
 ) -> ContinuitySample {
     ContinuitySample {
@@ -103,7 +107,7 @@ fn build_curve_sample(
         g0_gap: dist(point_a, point_b),
         g1_angle_deg: angle_between_deg(dir_a, dir_b),
         g2_curv_diff: norm.diff((ka, kb), 0.0),
-        g3_rate_diff: 0.0,
+        g3_rate_diff: dist(rate_a, rate_b),
     }
 }
 
@@ -178,18 +182,23 @@ fn eval_curve_jet(
     key: &str,
     t: f64,
     keep_sign: bool,
-) -> Result<([f64; 3], [f64; 3], f64), DomainError> {
+) -> Result<CurveEnd, DomainError> {
     let out = eval_edge(solid, ev, key, EDGE_EVAL_CURVATURE, &[t])?;
     let pt = first_xyz(out.points.as_deref())?;
     let t0 = first_xyz(out.tangents.as_deref())?;
+    let rate = solid
+        .body_edge_curvature_rate(ev.scope(), ev.document_guid(), key, t)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
     Ok((
         pt,
         oriented_tangent(t0, keep_sign),
         first_curvature(out.curvatures.as_deref()),
+        oriented_tangent(rate.unwrap_or_default(), keep_sign),
     ))
 }
 
-/// Keep the edge tangent, or reverse it when the joint runs against the edge direction.
+/// Keep the edge tangent, or reverse it when the joint runs against the edge direction. The change
+/// of the curvature also gets the other sign, because it is for each centimeter in this direction.
 pub(super) fn oriented_tangent(tangent: [f64; 3], keep_sign: bool) -> [f64; 3] {
     if keep_sign {
         tangent

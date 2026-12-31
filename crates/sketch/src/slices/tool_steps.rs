@@ -6,18 +6,19 @@ use super::{
     SketchToolKind,
     offset_shape::{check_offset, pointed_distance},
     offset_stage::{self, takes_source},
-    tool_arc::{
-        center_through, check_typed_radius, distance, invalid_tangent_arc_pick, radius_through,
-    },
+    tool_arc::{check_typed_radius, distance},
     tool_cartesian::{DISTANCES, is_cartesian, is_in_mode, sizes_in_mode},
     tool_eval::draws_shape,
     tool_fields::{CENTER_ARC_SIZE, ToolField, fields_for, picks_for, typed_shape},
+    tool_measures::{aimed_sizes, later_size, side_of, side_sizes},
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, ToolPoint},
     tool_request::uses_contract,
 };
 use crate::{
-    sketch::{Sketch2D, SketchEntityId},
+    sketch::{
+        Sketch2D, SketchEntityId, SketchPointInput, can_commit_tangent_arc, has_tangent_arc_start,
+    },
     tolerances::DIRECTION_TOL,
 };
 use oblikovati_command_core::SketchPickCheck;
@@ -114,101 +115,12 @@ pub(super) fn picked_sizes(kind: SketchToolKind, points: &[ToolPoint]) -> Vec<(&
     }
 }
 
-/// The size that the third pick or the fourth pick gives.
-fn later_size(
-    kind: SketchToolKind,
-    base: [[f64; 2]; 2],
-    later: &[ToolPoint],
-) -> (&'static str, f64) {
-    use SketchToolKind as K;
-    let third = later[0].at;
-    match kind {
-        K::ArcSlot | K::SlotCenterPointArc => match later.get(1) {
-            Some(side) => ("secondary", arc_slot_width(kind, (base, third), side.at)),
-            None => (CENTER_ARC_SIZE, center_arc_size(kind, base, third)),
-        },
-        K::ThreePointArc => ("secondary", radius_through(base, third)),
-        K::CenterPointArc => ("secondary", sweep_angle(base, third)),
-        _ => ("secondary", width_at(kind, base, third)),
-    }
-}
-
-/// The radius or the sweep of the center arc of a slot.
-fn center_arc_size(kind: SketchToolKind, base: [[f64; 2]; 2], third: [f64; 2]) -> f64 {
-    match kind {
-        SketchToolKind::SlotCenterPointArc => sweep_angle(base, third),
-        _ => radius_through(base, third),
-    }
-}
-
-/// The full width of an arc slot that has its side at `side`.
-fn arc_slot_width(
-    kind: SketchToolKind,
-    (base, third): ([[f64; 2]; 2], [f64; 2]),
-    side: [f64; 2],
-) -> f64 {
-    let (center, on_arc) = match kind {
-        SketchToolKind::SlotCenterPointArc => (base[0], base[1]),
-        _ => (center_through(base, third), base[0]),
-    };
-    2.0 * (distance(center, side) - distance(center, on_arc)).abs()
-}
-
 /// Each segment of a line chain has its own sizes, thus only its last two picks count.
 fn sized_picks(kind: SketchToolKind, points: &[ToolPoint]) -> &[ToolPoint] {
     match kind {
         SketchToolKind::Line => &points[points.len().saturating_sub(2)..],
         _ => points,
     }
-}
-
-/// The width and the height between two corners, or `share` times as much from a center.
-fn side_sizes([start, end]: [[f64; 2]; 2], share: f64) -> Vec<(&'static str, f64)> {
-    let [width, height] = [end[0] - start[0], end[1] - start[1]].map(|side| side.abs() * share);
-    vec![("primary", width), ("secondary", height)]
-}
-
-/// The shorter angular sweep (radians) from `start` to `end` around `center`.
-fn sweep_angle([center, start]: [[f64; 2]; 2], end: [f64; 2]) -> f64 {
-    let a_start = (start[1] - center[1]).atan2(start[0] - center[0]);
-    let a_end = (end[1] - center[1]).atan2(end[0] - center[0]);
-    let ccw = (a_end - a_start).rem_euclid(std::f64::consts::TAU);
-    if ccw <= std::f64::consts::PI {
-        ccw
-    } else {
-        std::f64::consts::TAU - ccw
-    }
-}
-
-/// The length and the direction between two picks, which show only `share` of the length.
-fn aimed_sizes([start, end]: [[f64; 2]; 2], share: f64) -> [(&'static str, f64); 2] {
-    let offset = [end[0] - start[0], end[1] - start[1]];
-    let reach = offset[0].hypot(offset[1]);
-    [
-        ("primary", reach / share),
-        ("angle", offset[1].atan2(offset[0])),
-    ]
-}
-
-/// The full width of a shape that has its axis on `line` and its side at `side`.
-pub(super) fn width_at(kind: SketchToolKind, line: [[f64; 2]; 2], side: [f64; 2]) -> f64 {
-    let offset = side_of(line, side).abs();
-    match kind {
-        // The two picks are on one edge of this rectangle, not on its axis.
-        SketchToolKind::ThreePointRectangle => offset,
-        _ => 2.0 * offset,
-    }
-}
-
-/// The distance of `point` from the line; positive on the left side.
-pub(super) fn side_of([a, b]: [[f64; 2]; 2], point: [f64; 2]) -> f64 {
-    let along = [b[0] - a[0], b[1] - a[1]];
-    let offset = [point[0] - a[0], point[1] - a[1]];
-    let length = along[0].hypot(along[1]);
-    if length <= DIRECTION_TOL {
-        return 0.0;
-    }
-    (along[0] * offset[1] - along[1] * offset[0]) / length
 }
 
 /// Look at the pick before the tool takes it. `before` has the typed values; `after` also has
@@ -245,6 +157,37 @@ fn is_unusable(
         || needs_line(after, sketch)
         || has_no_circle(after, sketch, sheet)
         || invalid_tangent_arc_pick(after, sketch, sheet)
+}
+
+/// True when a `TangentArc` pick is not a valid curve endpoint (step 0) or cannot form a valid
+/// tangent continuation arc (step 1).
+fn invalid_tangent_arc_pick(
+    after: &SketchToolRecipe,
+    sketch: &Sketch2D,
+    sheet: &ParameterSheet,
+) -> bool {
+    if after.kind != SketchToolKind::TangentArc {
+        return false;
+    }
+    let Ok(points) = after.resolve_points(sketch, sheet) else {
+        return true;
+    };
+    !valid_tangent_arc_points(sketch, &points)
+}
+
+fn valid_tangent_arc_points(sketch: &Sketch2D, points: &[ToolPoint]) -> bool {
+    match points {
+        [first] => first
+            .owned
+            .is_some_and(|start| has_tangent_arc_start(sketch, start)),
+        [first, second] => first.owned.is_some_and(|start| {
+            let end = second
+                .owned
+                .map_or(SketchPointInput::New(second.at), SketchPointInput::Owned);
+            can_commit_tangent_arc(sketch, start, end)
+        }),
+        _ => true,
+    }
 }
 
 /// True when the pick is a curve that the tool has already, and the tool needs different curves.

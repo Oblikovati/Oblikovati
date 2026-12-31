@@ -88,22 +88,6 @@ fn a_size_needs_a_click_into_its_field_when_dimension_input_is_off() {
     assert!(panel(&rt).refused_fields.contains("primary"));
 }
 
-/// The display is the main switch of its parts: without it, Dimension Input has no effect.
-#[test]
-fn a_typed_size_has_no_effect_while_the_heads_up_display_is_off() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = start("Sketch.Rectangle.ThreePoint");
-    for (is_on, is_typed) in [(false, false), (true, true)] {
-        let mut options = rt.workspace().sketch_options().clone();
-        options.heads_up_display = is_on;
-        let action = GuiShellAction::SetSketchOptions(options);
-        rt.shell_mut().request_action(action);
-        frame(&mut rt);
-        press(&mut rt, &[Key::Alpha0]);
-        assert_eq!(panel(&rt).refused_fields.contains("primary"), is_typed);
-    }
-}
-
 /// HUD Settings: Cartesian Coordinates replace the length and the angle in the next step and in
 /// the next use of the tool, and Polar Coordinates bring them back.
 #[test]
@@ -114,9 +98,7 @@ fn a_line_takes_two_distances_with_cartesian_dimension_input() {
     set_cartesian(&mut rt, true);
     hover(&mut rt, [1.0, -0.5]);
     let live = panel(&rt).live_values;
-    // The entry "status" is the text of the status bar, and not a field.
-    let fields = live.keys().filter(|name| *name != "status");
-    assert_eq!(fields.collect::<Vec<_>>(), ["dx", "dy"]);
+    assert_eq!(live.keys().collect::<Vec<_>>(), ["dx", "dy"]);
     press(&mut rt, &[Key::Alpha3, Key::Tab, Key::Alpha4, Key::Enter]);
     let line = &entities(&mut rt, "line")[0];
     let end = [0, 1].map(|axis| line["points"][1][axis].as_f64().expect("the end"));
@@ -145,6 +127,22 @@ fn set_cartesian(rt: &mut Runtime, on: bool) {
     let action = GuiShellAction::SetSketchOptions(options);
     rt.shell_mut().request_action(action);
     frame(rt);
+}
+
+/// The display is the main switch of its parts: without it, Dimension Input has no effect.
+#[test]
+fn a_typed_size_has_no_effect_while_the_heads_up_display_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    for (is_on, is_typed) in [(false, false), (true, true)] {
+        let mut options = rt.workspace().sketch_options().clone();
+        options.heads_up_display = is_on;
+        let action = GuiShellAction::SetSketchOptions(options);
+        rt.shell_mut().request_action(action);
+        frame(&mut rt);
+        press(&mut rt, &[Key::Alpha0]);
+        assert_eq!(panel(&rt).refused_fields.contains("primary"), is_typed);
+    }
 }
 
 #[test]

@@ -78,6 +78,7 @@ mod tool_fields;
 mod tool_fillet_mirror_tests;
 mod tool_format;
 mod tool_frame;
+mod tool_measures;
 mod tool_meta;
 mod tool_meta_ext;
 mod tool_meta_inspect;
