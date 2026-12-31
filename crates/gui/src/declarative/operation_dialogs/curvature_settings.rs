@@ -80,7 +80,7 @@ fn draw_slider(ui: &Ui, name: &str, value: &mut u8) {
     ui.set_next_item_width(TRACK_WIDTH);
     let track = ui.slider_config(format!("##{name}"), 0, MAXIMUM);
     track.display_format("").build(value);
-    ui.tell_field(name, &value.to_string());
+    ui.tell_slider(name, &value.to_string());
     ui.same_line();
     ui.plain_text("Maximum");
 }

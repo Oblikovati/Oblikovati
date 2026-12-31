@@ -36,8 +36,12 @@ struct PreviewKey {
     spline_parts: Vec<(SketchEntityId, usize)>,
     /// The entities of the marks that the user points at or selected.
     marked: Vec<u64>,
+    /// The entities of the mark below the pointer.
+    pointed: Vec<u64>,
     /// The number of loops in Region Properties; the list only becomes longer.
     regions: usize,
+    /// The tension in the open Spline Tension window.
+    tension: Option<u8>,
 }
 
 /// The strokes to show, and whether the window has them already.
@@ -125,6 +129,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_precise_window();
         self.end_triad_pick_with_tool();
         self.end_region_selection_with_tool();
+        self.end_tension_without_spline();
+        self.end_notice_without_sketch();
         self.show_block_geometry();
         self.tell_open_notes();
         self.note_circle_tool();
@@ -145,7 +151,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             blocks: self.workspace.selected_sketch_blocks(),
             spline_parts: self.workspace.selected_spline_parts(),
             marked: self.entities_of_marks(),
+            pointed: self.entities_of_hovered_mark(),
             regions: self.frame.sketch_input.regions.count(),
+            tension: self.frame.spline_tension,
         })
     }
 
@@ -173,18 +181,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(held) = self.held_geometry_strokes() {
             return Some(held);
         }
-        // A view that cannot take a click has no preview; the click tells the reason.
-        let cursor = match key.typed {
-            Some(place) => Some((place, 0.0)),
-            None => key
-                .cursor
-                .and_then(|cursor| self.sketch_position(cursor).ok()),
-        };
         let plane = render_plane(self.edited_sketch_plane().ok()?);
-        let strokes = self
-            .workspace
-            .preview_sketch_click(cursor, plane, &key.marked)?;
+        if let Some(tight) = self.tension_strokes(plane) {
+            return Some(tight);
+        }
+        let place = self.previewed_place(key);
+        let workspace = &self.workspace;
+        let strokes = workspace.preview_sketch_click(place, plane, &key.marked)?;
+        let strokes = workspace.point_out_sketch_entities(strokes, plane, &key.pointed);
         Some(self.shade_region_loops(strokes, plane))
+    }
+
+    /// The typed place, else the one below the pointer. A view that cannot take a click has no
+    /// preview; the click tells the reason.
+    fn previewed_place(&mut self, key: &PreviewKey) -> Option<([f64; 2], f64)> {
+        match key.typed {
+            Some(place) => Some((place, 0.0)),
+            None => self.sketch_position(key.cursor?).ok(),
+        }
     }
 
     /// While the pointer is over a panel, the fields keep the sizes of its last position.

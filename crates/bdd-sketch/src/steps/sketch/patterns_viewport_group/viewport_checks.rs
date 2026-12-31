@@ -81,10 +81,24 @@ pub(super) fn cue_names(world: &mut BddWorld, kind: &str) {
 
 /// The seeded ellipse has the color of the selection on its curve, or it has a different one.
 pub(super) fn ellipse_is(world: &mut BddWorld, chosen: bool) {
-    // A place away from the ends of the two axes of 20 mm and 10 mm.
-    let (sine, cosine) = 2.2_f64.sin_cos();
+    // Places away from the ends of the two axes of 20 mm and 10 mm; the first one that no menu covers.
+    let (_, view) = pick::screen_sketch(world);
+    let places = [2.2_f64, 1.4, 1.2, 0.9, 1.8, 1.5, 1.6, 3.5, 5.5].map(|turn| {
+        let (sine, cosine) = turn.sin_cos();
+        pick::rounded(
+            view.pixel([2.0 * cosine, sine])
+                .expect("ellipse in the view"),
+        )
+    });
+    let mut places = places.into_iter();
+    let top = places.clone().min_by_key(|at| at[1]);
+    let free = places.find(|at| !menu_covers(world, *at));
+    // The menu of the mark leaves only some pixels of the top free. No menu has the color of the
+    // selection, thus this place can prove a selected ellipse, but not a free one.
+    let at = free.or(top.filter(|_| chosen));
+    let at = at.expect("ellipse: expected a part that no menu covers");
     pick::hover(world, Target::Empty);
-    pick::has_selection_color(world, [2.0 * cosine, sine], chosen);
+    pick::pixel_has_selection_color(world, at, chosen);
 }
 
 /// The list has this number of curves after its other candidates.
@@ -115,6 +129,24 @@ pub(super) fn choose_at_junction(world: &mut BddWorld, kind: &str) {
     open_junction_list(world);
     pick::choose_candidate(world, kind, 0);
     expect::selected(world, 1);
+}
+
+/// Choose the candidate of the curve `target` in the open list. The rows of two curves have the same
+/// text, thus the user tries them until the curve has the color of the selection.
+pub(super) fn choose_curve(world: &mut BddWorld, target: Target) {
+    let count = pick::candidate_count(world, "Curve");
+    for nth in 0..count {
+        if nth > 0 {
+            pick::chooser_open(world);
+        }
+        pick::choose_candidate(world, "Curve", nth);
+        pick::hover(world, Target::Empty);
+        let place = pick::locate(world, target);
+        if pick::pixel_is_selected(world, place) {
+            return;
+        }
+    }
+    panic!("{target:?}: expected one of the {count} curves of the list to select it");
 }
 
 /// One of the two lines of the junction has the color of the selection, and the other one has not.
@@ -154,7 +186,10 @@ pub(super) fn parallel_marks_are(world: &mut BddWorld, count: usize) {
 /// Right-click `target` with the sketch in the upper part of the view, where the menu does not cover
 /// all of it.
 pub(super) fn right_click(world: &mut BddWorld, target: Target) {
-    pick::look_above_menu(world);
+    match target {
+        Target::Empty => pick::look_far_above_menu(world),
+        _ => pick::look_above_menu(world),
+    }
     pick::right_click(world, target);
 }
 

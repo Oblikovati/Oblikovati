@@ -114,6 +114,8 @@ fn assert_exhaustive(action: &Action) {
         | Action::SetConstraintFilters(_)
         | Action::CloseConstraintFilters
         | Action::CurvatureSettings(_)
+        | Action::SplineTension(_)
+        | Action::AnswerCloseLoop(_)
         | Action::EditDimensionValue(_)
         | Action::SetSketchLineStyle { .. }
         | Action::SetBlockDefinitionStyle { .. }

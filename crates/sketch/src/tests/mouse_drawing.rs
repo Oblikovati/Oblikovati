@@ -368,6 +368,45 @@ fn a_selected_relation_of_an_ellipse_shows_its_axis() {
     }
 }
 
+/// Constraint-glyph-hover: the geometry of the relation below the pointer is green, also when the
+/// relation is selected.
+#[test]
+fn a_pointed_out_curve_is_above_its_selection_color() {
+    let mut sketch = Sketch2D::default();
+    for (id, at) in [(1, [0., 0.]), (2, [2., 0.])] {
+        sketch.add_point(Id(id), at).unwrap();
+    }
+    sketch.add_line(Id(3), [Id(1), Id(2)]).unwrap();
+    let strokes = SketchKernelService::preview_click(
+        (None, None),
+        (&[3], &[], &[]),
+        (&sketch, SketchRenderPlane::XY),
+        &no_parameters(),
+        (&SketchWireSession::default(), 1),
+    );
+    let gone = 99;
+    let strokes =
+        SketchKernelService::point_out(strokes, SketchRenderPlane::XY, &sketch, &[3, gone]);
+    let palette = oblikovati_command_core::SketchOverlayPalette::default();
+    let batch = strokes.sample(0.01, &palette).expect("strokes");
+    let colors: Vec<_> = batch
+        .items
+        .iter()
+        .filter_map(|item| match &item.primitive {
+            SketchRenderPrimitive::Paths2D { color, .. } => Some(color.clone()),
+            _ => None,
+        })
+        .collect();
+    let [selected, pointed] = &colors[..] else {
+        panic!("expected two strokes of the line, got {colors:?}");
+    };
+    assert_eq!(*selected, palette.selected);
+    assert!(
+        pointed.g > 0.8 && pointed.r < 0.3 && pointed.b < 0.5,
+        "{pointed:?}"
+    );
+}
+
 /// A selected handle has its line and a marker at each end; a segment of a polygon has only its
 /// line, because the vertices are there already (#4430).
 #[test]

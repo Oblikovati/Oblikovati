@@ -60,10 +60,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.frame.sketch_pick = None;
                 Ok(self.try_start_repl_tool(SPLINE_INSERT))
             }
-            "Sketch.SplineCloseLoop" => {
-                self.status_message = "Select sketch geometry to close loop".into();
-                Ok(true)
-            }
             _ => self.try_sketch_spline_handle_command(command_id),
         }
     }
@@ -74,10 +70,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch.SplineHandleCurvature" => self.set_spline_handle_mode("Curvature"),
             "Sketch.SplineHandleFlat" => self.set_spline_handle_mode("Flat"),
             "Sketch.SplineResetHandle" => self.reset_selected_spline_handle().map(|()| true),
-            "Sketch.SplineTension" => {
-                self.status_message = "Spline Tension".into();
-                Ok(true)
-            }
+            "Sketch.SplineTension" => self.open_spline_tension().map(|()| true),
             _ => Ok(false),
         }
     }
@@ -174,7 +167,6 @@ fn cv_spline_curve_rows(polygon_visible: bool) -> Vec<GuiViewportMenuRow> {
             "Sketch.SplineConvertToInterpolation",
             false,
         ),
-        row("Close Loop", "Sketch.SplineCloseLoop", false),
         row(
             POLYGON_VISIBILITY,
             "Sketch.SplinePolygonVisibility",

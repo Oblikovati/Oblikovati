@@ -13,6 +13,7 @@ use oblikovati_bdd_core::steps::part::panel_scroll::reveal;
 const PANEL: &str = "Application Options";
 pub(super) const AXES: &str = "Show Axes";
 pub(super) const MARKS_OF_SELECTION: &str = "Show Constraints of Selected Objects";
+pub(super) const DECIMAL_COMMA: &str = "Decimal Comma in Dimensions";
 pub(super) const AUTO_SCALE: &str = "Auto scale sketch geometries on initial dimension";
 /// The size of the view for the check of the axis.
 const VIEW_CM: f64 = 6.0;

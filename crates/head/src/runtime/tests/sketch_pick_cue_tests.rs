@@ -6,10 +6,12 @@ use super::{
     call_wire,
     sketch_annotation_tests::dimensioned_line,
     sketch_marks_tests::{center, mark, marked_line},
-    sketch_tool_input_tests::{Runtime, click, frame, open_sketch, pixel, press},
+    sketch_tool_input_tests::{Runtime, click, entities, frame, open_sketch, pixel, press},
     viewport_menu_tests::right_click,
 };
-use oblikovati_api::wire::{METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_ENTITY};
+use oblikovati_api::wire::{
+    METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION, METHOD_SKETCH_ADD_ENTITY,
+};
 use oblikovati_gui::{GuiPickCueChoice, GuiShellAction, GuiSketchPickCue};
 use oblikovati_viewport::ViewportPhysicalKey;
 use serde_json::json;
@@ -62,6 +64,32 @@ fn a_click_on_the_line_of_a_dimension_selects_it() {
     assert_eq!(shown.candidates, ["1. Dimension"]);
 }
 
+/// Scenario "Right-click an arc radius dimension while a separate ellipse relation is selected"
+/// (#4430): the right click is on the line, not on the text.
+#[test]
+fn a_right_click_on_the_line_of_a_dimension_selects_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    click(&mut rt, [1.0, 1.0]);
+    let line = pixel(&rt, [0.4, 2.0]);
+    right_click(&mut rt, line);
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+    assert!(rt.workspace.selected_sketch_entities().is_empty());
+}
+
+/// Scenario "Pick a planar length dimension by its graphic components": the left extension line goes
+/// from the line at y = 1 to the dimension line at y = 2.
+#[test]
+fn a_click_on_an_extension_line_selects_the_dimension_and_its_start_the_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimensioned_line();
+    click(&mut rt, [0.0, 1.6]);
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+    click(&mut rt, [0.0, 1.0]);
+    assert!(rt.workspace.selected_sketch_constraints().is_empty());
+    assert_eq!(rt.workspace.selected_sketch_entities().len(), 1);
+}
+
 /// The menu of a point offers the line below it, and a free place has nothing else to offer.
 #[test]
 fn a_right_click_on_an_end_offers_the_line_in_select_other() {
@@ -84,8 +112,10 @@ fn a_right_click_on_an_end_offers_the_line_in_select_other() {
     assert_eq!(rt.select_other_group(), None);
 }
 
+/// Scenario "Dismiss the crossing curve chooser in two stages" (#4430): the item stays selected when
+/// its cue goes away.
 #[test]
-fn escape_closes_the_list_and_then_clears_the_selection() {
+fn escape_closes_the_list_then_the_cue_and_then_clears_the_selection() {
     let _lease = crate::test_context::acquire();
     let mut rt = picked_end();
     give(&mut rt, GuiPickCueChoice::ShowList(true));
@@ -93,7 +123,30 @@ fn escape_closes_the_list_and_then_clears_the_selection() {
     assert!(!cue(&rt).expect("the selection stays").list_open);
     press(&mut rt, &[ViewportPhysicalKey::Escape]);
     assert_eq!(cue(&rt), None);
+    assert_eq!(rt.workspace.selected_sketch_entities().len(), 1);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
     assert!(rt.workspace.selected_sketch_entities().is_empty());
+}
+
+/// Scenario "Choose an arc or its radius dimension at their overlap" (#4430): the leader goes from
+/// the text to the circle.
+#[test]
+fn a_click_where_a_leader_meets_its_curve_selects_the_dimension() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let circle =
+        json!({"sketchIndex": 0, "kind": "circle", "points": [[0.0, 0.0]], "radius": "10 mm"});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
+    let id = entities(&mut rt, "circle")[0]["id"].clone();
+    let size = json!({"sketchIndex": 0, "kind": "radius", "entities": [id],
+        "expression": "10 mm", "textPoint": [2.0, 0.0]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, size);
+    frame(&mut rt);
+    click(&mut rt, [1.0, 0.0]);
+    let shown = cue(&rt).expect("a cue beside the click");
+    assert_eq!(shown.candidates[shown.active], "1. Dimension");
+    click(&mut rt, [-1.0, 0.0]);
+    assert_eq!(rt.workspace.selected_sketch_entities().len(), 1);
 }
 
 #[test]
@@ -162,6 +215,33 @@ fn a_hidden_coincident_relation_is_one_candidate_at_its_point() {
         let relations = names.iter().filter(|name| name.ends_with(". Constraint"));
         assert_eq!(relations.count(), 1, "{command}: {names:?}");
     }
+}
+
+#[test]
+fn a_hidden_coincident_relation_offers_hide_and_a_gray_delete() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = joined_lines();
+    rt.start_command("Sketch.HideAllConstraints").expect("hide");
+    frame(&mut rt);
+    click(&mut rt, [2.1, 0.0]);
+    let names = cue(&rt).expect("cue").candidates;
+    let relation = names.iter().position(|name| name.ends_with(". Constraint"));
+    give(
+        &mut rt,
+        GuiPickCueChoice::Choose(relation.expect("relation")),
+    );
+    let free = pixel(&rt, [0.5, 1.5]);
+    right_click(&mut rt, free);
+    let rows = rt.viewport_menu().expect("menu").rows;
+    let enabled = |label: &str| {
+        rows.iter()
+            .find(|row| row.label == label)
+            .map(|row| row.enabled)
+    };
+    assert_eq!(
+        (enabled("Hide"), enabled("Delete")),
+        (Some(true), Some(false))
+    );
 }
 
 #[test]

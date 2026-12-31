@@ -276,6 +276,9 @@ fn candidate_list_has_constraint_then_point(world: &mut BddWorld) {
 
 #[when("the user chooses the Constraint entry")]
 fn choose_constraint_entry(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::choose_candidate(world, "Constraint", 0);
+    }
     world
         .click_widget("1. Constraint")
         .expect("choose Constraint entry");
@@ -315,6 +318,9 @@ fn press_f8_show_constraints(world: &mut BddWorld) {
 
 #[then("the point is no longer selected")]
 fn point_no_longer_selected(world: &mut BddWorld) {
+    if !world.is_sketch3d() {
+        return crate::steps::sketch::pick::planar::curve_replaced_point(world);
+    }
     let c = world.client().expect("wire client");
     let sel = c.model().selection().expect("model.selection");
     assert!(

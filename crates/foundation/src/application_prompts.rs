@@ -19,11 +19,13 @@ pub enum ApplicationPrompt {
     UpdateCenterOfGravity,
     /// A new drawing shows a component whose changed parameters wait for an update.
     OutdatedComponent,
+    /// Close Loop tells how to select the curves of the loop.
+    CloseLoop,
 }
 
 impl ApplicationPrompt {
     /// All guarded application prompts in canonical order.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::SaveChanges,
         Self::ExitEnvironment,
         Self::ExistingSectionView,
@@ -33,6 +35,7 @@ impl ApplicationPrompt {
         Self::SuppressComponent,
         Self::UpdateCenterOfGravity,
         Self::OutdatedComponent,
+        Self::CloseLoop,
     ];
 }
 
@@ -119,6 +122,7 @@ pub struct PromptPreferences {
     pub suppress_component: PromptFrequency,
     pub update_center_of_gravity: PromptFrequency,
     pub outdated_component: PromptFrequency,
+    pub close_loop: PromptFrequency,
 }
 
 impl PromptPreferences {
@@ -146,6 +150,7 @@ impl PromptPreferences {
             ApplicationPrompt::SuppressComponent => self.suppress_component,
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity,
             ApplicationPrompt::OutdatedComponent => self.outdated_component,
+            ApplicationPrompt::CloseLoop => self.close_loop,
         }
     }
 
@@ -176,6 +181,7 @@ impl PromptPreferences {
             ApplicationPrompt::SuppressComponent => self.suppress_component = frequency,
             ApplicationPrompt::UpdateCenterOfGravity => self.update_center_of_gravity = frequency,
             ApplicationPrompt::OutdatedComponent => self.outdated_component = frequency,
+            ApplicationPrompt::CloseLoop => self.close_loop = frequency,
         }
         self
     }
@@ -224,6 +230,7 @@ impl PromptPreferences {
             suppress_component: strip_session_only(self.suppress_component),
             update_center_of_gravity: strip_session_only(self.update_center_of_gravity),
             outdated_component: strip_session_only(self.outdated_component),
+            close_loop: strip_session_only(self.close_loop),
         }
     }
 }

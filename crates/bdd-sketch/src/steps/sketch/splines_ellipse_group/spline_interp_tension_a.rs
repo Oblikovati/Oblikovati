@@ -68,6 +68,7 @@ fn no_tension_dialog(world: &mut BddWorld) {
 #[given("the open dialog previews right-end tension")]
 fn dialog_previews_right_end(world: &mut BddWorld) {
     spline_tension::thumb_is_at(world, RIGHT);
+    spline_tension::preview_is_drawn(world, true);
 }
 
 #[then("a separate dialog shows a slider labeled 0 through 100")]
@@ -88,6 +89,7 @@ fn click_slider_near_left(world: &mut BddWorld) {
 #[then("the thumb advances a short distance and a green changed-curve preview appears")]
 fn thumb_advances_and_preview(world: &mut BddWorld) {
     spline_tension::thumb_is_at(world, NEAR_LEFT);
+    spline_tension::preview_is_drawn(world, true);
 }
 
 #[when("the user presses Escape and reopen Spline Tension")]
@@ -102,6 +104,7 @@ fn escape_and_reopen_tension(world: &mut BddWorld) {
 fn original_shape_left_end_thumb(world: &mut BddWorld) {
     spline_tension::thumb_is_at(world, LEFT);
     spline_history::is_at(world, 0);
+    spline_tension::preview_is_drawn(world, false);
 }
 
 #[when("the user drags the thumb approximately to midtrack")]

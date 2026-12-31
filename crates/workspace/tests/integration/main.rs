@@ -45,6 +45,7 @@ mod dense_mesh_import_host;
 mod derived_part_host;
 mod derived_tables_host;
 mod desktop_helpers;
+mod dimension_names_after_undo_4430;
 mod document_export_host;
 mod document_import_host;
 mod document_pictures;

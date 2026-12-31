@@ -12,7 +12,7 @@ use oblikovati_foundation::{DocumentSketchId, SketchConstraintId, SketchLocalEnt
 use oblikovati_gui::{
     GuiCommandState, GuiConstraintGlyph, GuiDimensionEdit, GuiDimensionLabel,
     GuiDimensionLabelRole, GuiFreedomMark,
-    declarative::view_models::sketch::GuiFreedomIndicatorKind,
+    declarative::view_models::sketch::GuiFreedomIndicatorKind, with_decimal_comma,
 };
 use oblikovati_viewport::ViewportCamera;
 use oblikovati_workspace::DocumentFiles;
@@ -90,18 +90,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             dragged: self.dragged_label(),
             spatial: &self.frame.spatial_marks,
             created: &self.frame.created_marks,
+            decimal_comma: self.workspace.sketch_options().decimal_comma,
         }
     }
 
-    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension.
+    /// The lines of the dimensions of the open sketch, in pixels, each with its dimension. The two
+    /// extension lines also belong to a dimension.
     pub(super) fn dimension_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
+        self.lines_of_labels(|_| true)
+    }
+
+    /// The lines of the dimensions without extension lines, such as a radius.
+    pub(super) fn leader_lines(&self) -> Vec<(u64, [[i32; 2]; 2])> {
+        self.lines_of_labels(|label| label.witnesses.is_none())
+    }
+
+    fn lines_of_labels(
+        &self,
+        fits: impl Fn(&GuiDimensionLabel) -> bool,
+    ) -> Vec<(u64, [[i32; 2]; 2])> {
         let marks = self.mark_projection();
         let labels = self.frame.annotations.iter();
         let labels = labels.filter_map(|row| marks.label(row));
         let mut lines = Vec::new();
-        for label in labels {
+        for label in labels.filter(fits) {
             let Some(edit) = &label.edit else { continue };
-            lines.extend(label.segments().map(|line| (edit.constraint, line)));
+            let extensions = extension_lines(&label);
+            let parts = label.segments().chain(extensions);
+            lines.extend(parts.map(|line| (edit.constraint, line)));
         }
         lines
     }
@@ -150,6 +166,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ => None,
         });
         places.collect()
+    }
+
+    /// True for a geometric relation of the open sketch, also with a hidden mark. A dimension is none.
+    pub(super) fn is_open_sketch_relation(&self, id: u64) -> bool {
+        let open = self.active_sketch().map(|sketch| sketch.0);
+        self.frame.annotations.iter().any(|row| match row {
+            SketchAnnotation::Relation {
+                sketch, constraint, ..
+            } => Some(*sketch) == open && *constraint == id,
+            _ => false,
+        })
     }
 
     /// The entities whose relations are visible because the user selected them.
@@ -211,6 +238,25 @@ fn all_marks_command(command: &str) -> Option<bool> {
 
 type PlacedLabel = ([i32; 2], Option<[[i32; 2]; 2]>);
 
+/// The first pixels of an extension line are at the end of the measured curve. A click there is for
+/// the curve and its point, not for the dimension.
+const EXTENSION_START_PIXELS: f64 = 12.0;
+
+/// The two lines from the measured points to the ends of the dimension line, as the window draws
+/// them, without their start.
+fn extension_lines(label: &GuiDimensionLabel) -> impl Iterator<Item = [[i32; 2]; 2]> + use<> {
+    let pairs = label.witnesses.zip(label.line);
+    let pairs = pairs.map(|([a, b], [from, to])| [[a, from], [b, to]]);
+    pairs.into_iter().flatten().filter_map(without_start)
+}
+
+fn without_start([from, to]: [[i32; 2]; 2]) -> Option<[[i32; 2]; 2]> {
+    let [x, y] = [0, 1].map(|axis| f64::from(to[axis] - from[axis]));
+    let part = EXTENSION_START_PIXELS / x.hypot(y);
+    let start = [(0, x), (1, y)].map(|(axis, side)| from[axis] + (side * part).round() as i32);
+    (part < 1.0).then_some([start, to])
+}
+
 /// The view that shows the marks, and the conditions for the marks of the open sketch.
 struct MarkProjection<'a> {
     camera: ViewportCamera,
@@ -224,6 +270,7 @@ struct MarkProjection<'a> {
     dragged: Option<(u64, [i32; 2])>,
     spatial: &'a SpatialMarks,
     created: &'a CreatedMarks,
+    decimal_comma: bool,
 }
 
 impl MarkProjection<'_> {
@@ -247,11 +294,18 @@ impl MarkProjection<'_> {
             bend: label.bend.iter().filter_map(|at| self.pixel(*at)).collect(),
             witnesses: self.segment(label.witnesses),
             unit: Some(label.unit.clone()).filter(|unit| !unit.is_empty()),
-            text: label.text.clone(),
+            text: self.localized(&label.text),
             basic_box: label.basic_box,
             role: dimension_label_role(label.driven),
             edit: self.editor(label),
         })
+    }
+
+    fn localized(&self, text: &str) -> String {
+        if self.decimal_comma {
+            return with_decimal_comma(text);
+        }
+        text.to_owned()
     }
 
     fn placed_label(&self, label: &SketchDimensionLabel) -> Option<PlacedLabel> {

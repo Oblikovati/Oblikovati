@@ -30,6 +30,8 @@ pub(super) struct SketchPick {
     pixel: [i32; 2],
     items: Vec<(PickedItem, String)>,
     list_open: bool,
+    /// The list closed without a choice. The next Escape takes only the cue away (#4430).
+    list_dismissed: bool,
 }
 
 /// The number and the kind of each entity at the click, the nearest one first.
@@ -55,6 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             pixel,
             items,
             list_open: false,
+            list_dismissed: false,
         });
     }
 
@@ -321,7 +324,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.set_pick_list_open(open);
                 Ok(())
             }
-            GuiPickCueChoice::Choose(index) => self.choose_candidate(index),
+            GuiPickCueChoice::Choose(index) => {
+                let chosen = self.choose_candidate(index);
+                if let Some(pick) = self.frame.sketch_pick.as_mut() {
+                    pick.list_dismissed = false;
+                }
+                chosen
+            }
         }
     }
 
@@ -380,6 +389,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn set_pick_list_open(&mut self, open: bool) {
         if let Some(pick) = self.frame.sketch_pick.as_mut() {
+            pick.list_dismissed = !open && (pick.list_open || pick.list_dismissed);
             pick.list_open = open;
         }
     }
@@ -389,6 +399,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let open = self.shown_pick().is_some_and(|(pick, _)| pick.list_open);
         self.set_pick_list_open(false);
         open
+    }
+
+    /// Escape after a list without a choice: the cue goes away and the item stays selected.
+    pub(super) fn dismiss_listed_cue(&mut self) -> bool {
+        let shown = self
+            .shown_pick()
+            .is_some_and(|(pick, _)| pick.list_dismissed);
+        if shown {
+            self.frame.sketch_pick = None;
+        }
+        shown
     }
 
     /// Escape first takes away the cue of the last insertion, and Insert Vertex goes on. Insert

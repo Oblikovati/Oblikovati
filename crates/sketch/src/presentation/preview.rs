@@ -93,6 +93,23 @@ impl SketchOverlaySampler for SketchClickStrokes {
 }
 
 impl SketchClickStrokes {
+    /// No strokes in this plane.
+    pub(super) fn empty(plane: SketchRenderPlane) -> Self {
+        Self {
+            plane,
+            result: None,
+            skipped: Vec::new(),
+            fill: Vec::new(),
+            markers: Vec::new(),
+            used: Default::default(),
+            hovered: Vec::new(),
+            hovered_axis: None,
+            selected: Vec::new(),
+            lines: Vec::new(),
+            handle_ends: Vec::new(),
+        }
+    }
+
     fn append_marks(&self, batch: &mut SketchRenderBatch, palette: &SketchOverlayPalette) {
         let markers = self.markers.iter().map(|at| self.base_marker(*at));
         batch.items.extend(markers);
@@ -207,6 +224,33 @@ pub(crate) fn with_fill(
     strokes: Arc<dyn SketchOverlaySampler>,
 ) -> Arc<dyn SketchOverlaySampler> {
     Arc::new(FilledStrokes { fill, strokes })
+}
+
+/// Strokes with other strokes above them.
+#[derive(Debug)]
+struct StackedStrokes {
+    under: Arc<dyn SketchOverlaySampler>,
+    above: SketchClickStrokes,
+}
+
+impl SketchOverlaySampler for StackedStrokes {
+    fn sample(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        let mut batch = self.under.sample(deflection, palette)?;
+        let above = self.above.sample(deflection, palette)?;
+        batch.items.extend(above.items);
+        Ok(batch)
+    }
+}
+
+pub(crate) fn with_above(
+    under: Arc<dyn SketchOverlaySampler>,
+    above: SketchClickStrokes,
+) -> Arc<dyn SketchOverlaySampler> {
+    Arc::new(StackedStrokes { under, above })
 }
 
 fn transient_item(primitive: SketchRenderPrimitive) -> SketchRenderItem {

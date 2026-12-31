@@ -3,9 +3,13 @@
 
 use crate::{types::WorkspaceError, workspace::Workspace};
 use oblikovati_api::types::SplineFitMethod;
+use oblikovati_command_core::{SketchOverlaySampler, SketchRenderPlane};
 use oblikovati_foundation::{DomainError, RecipeIdAllocator};
-use oblikovati_sketch::{DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId};
+use oblikovati_sketch::{
+    DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId, SketchKernelService,
+};
 use oblikovati_storage::DocumentFiles;
+use std::sync::Arc;
 
 impl<F: DocumentFiles> Workspace<F> {
     /// Selected 2D interpolation spline `(entity_id, closed, fit_method)`, if one is selected.
@@ -97,6 +101,67 @@ impl<F: DocumentFiles> Workspace<F> {
                 .map_err(domain_err("Fit Method"))?;
             replace_sketch(sketches, sketch, geom)
         })
+    }
+
+    /// The tension of the selected 2D interpolation spline, from 0 to 100; `None` without one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).selected_spline_tension(), None);
+    /// ```
+    pub fn selected_spline_tension(&self) -> Option<u8> {
+        let (spline, _, _) = self.selected_fit_spline_state()?;
+        let spline = self.edited_geometry()?.spline(SketchEntityId(spline));
+        Some(spline.ok()?.tension())
+    }
+
+    /// Change the tension of the selected 2D interpolation spline as one undo step. The tension
+    /// that the spline has already makes no step.
+    ///
+    /// # Errors
+    /// Refuses a tension above 100, and when no interpolation spline of an open sketch is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(Workspace::new(MemoryDocumentFiles::default()).set_selected_spline_tension(50).is_err());
+    /// ```
+    pub fn set_selected_spline_tension(&mut self, tension: u8) -> Result<(), WorkspaceError> {
+        let selected = self.selected_fit_spline_state();
+        let (spline_id, _, _) = selected.ok_or_else(|| {
+            WorkspaceError::Invalid("Spline Tension: select an interpolation spline first".into())
+        })?;
+        if self.selected_spline_tension() == Some(tension) {
+            return Ok(());
+        }
+        self.edit_open_spline("Spline Tension", |sketches, sketch, _| {
+            let mut geom = clone_sketch(sketches, sketch)?;
+            geom.set_spline_tension(SketchEntityId(spline_id), tension)
+                .map_err(domain_err("Spline Tension"))?;
+            replace_sketch(sketches, sketch, geom)
+        })
+    }
+
+    /// The strokes of the selected 2D interpolation spline and of its curve with this tension;
+    /// `None` when no such spline is selected.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SketchRenderPlane;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.preview_spline_tension(50, SketchRenderPlane::XY).is_none());
+    /// ```
+    pub fn preview_spline_tension(
+        &self,
+        tension: u8,
+        plane: SketchRenderPlane,
+    ) -> Option<Arc<dyn SketchOverlaySampler>> {
+        let (spline, _, _) = self.selected_fit_spline_state()?;
+        let sketch = (self.edited_geometry()?, plane);
+        let spline = SketchEntityId(spline);
+        SketchKernelService::preview_spline_tension(sketch, spline, tension).ok()
     }
 
     /// Convert the selected 2D interpolation spline to a CV spline as one undo step.

@@ -56,7 +56,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiDimensionAction::SetSelectionPriority(priority) => {
                 self.frame.marks.priority = *priority;
             }
-            GuiDimensionAction::CloseProperties => self.frame.dimension_properties = None,
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
             GuiDimensionAction::DismissRefusal => self.forget_dimension_refusal(),
             _ => {}
         }
@@ -84,6 +84,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         // A curved line has many parts, and two of them meet at one pixel.
         found.dedup();
         found
+    }
+
+    /// The dimension with a leader at `position`. A dimension with extension lines has no leader.
+    pub(super) fn leader_at(&self, position: [i32; 2]) -> Option<u64> {
+        let lines = self.leader_lines().into_iter();
+        let mut near = lines.filter(|(_, line)| is_near(*line, position));
+        near.next().map(|(dimension, _)| dimension)
     }
 
     pub(super) fn dimension_tool_is_active(&self) -> bool {

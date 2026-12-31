@@ -19,6 +19,8 @@ const LABEL_TIME: Duration = Duration::from_secs(5);
 const WINDOW: &str = "Dimension Properties";
 pub(super) const FIELDS: &str = "Dimension Settings";
 const DOCUMENT: &str = "Document Settings";
+/// The place in the scenario state for the precision before a change.
+const FIRST_PRECISION: &str = "properties_precision";
 /// The place in the scenario state for the name of the dimension in work.
 const NAME_IN_WORK: &str = "properties_name";
 /// The value of a dimension text ends with one of these units.
@@ -146,7 +148,16 @@ pub(super) fn accept(world: &mut BddWorld) {
 
 fn close_with(world: &mut BddWorld, button: &str) {
     ops::click_ui(world, button);
-    expect::text_absent(world, &[FIELDS, DOCUMENT]);
+    is_closed(world);
+}
+
+/// The window is not there. The ribbon and the title of a document can have the names of its pages.
+///
+/// # Example
+/// `window::is_closed(world)`
+pub(super) fn is_closed(world: &BddWorld) {
+    let closed = wait_for(LABEL_TIME, || (!is_open(world)).then_some(()));
+    assert!(closed.is_some(), "window {WINDOW:?}: expected closed");
 }
 
 /// Click Apply and see that the document took the values.
@@ -203,6 +214,18 @@ pub(super) fn shows(world: &BddWorld, fields: &[(&str, &str)]) {
     }
 }
 
+/// The fields have exactly these texts. [`shows`] accepts a point for a comma, and this does not.
+///
+/// # Example
+/// `window::reads(world, &[("Value", "12,000 mm")])`
+pub(super) fn reads(world: &BddWorld, fields: &[(&str, &str)]) {
+    for (field, text) in fields {
+        expect::field_value(world, field, text);
+        let node = world.find_widget(field).expect("a field of the window");
+        assert_eq!(node.value, *text, "field {field:?}");
+    }
+}
+
 /// Both limits have the same text, and the user cannot change them.
 ///
 /// # Example
@@ -210,6 +233,55 @@ pub(super) fn shows(world: &BddWorld, fields: &[(&str, &str)]) {
 pub(super) fn fixed_limits(world: &BddWorld, text: &str) {
     shows(world, &[("Upper", text), ("Lower", text)]);
     limits_enabled(world, [false, false]);
+}
+
+/// Upper and Lower with their sign and their exact text.
+///
+/// # Example
+/// `window::deviations(world, ["+", "1,000 mm"], ["-", "2,000 mm"])`
+pub(super) fn deviations(world: &BddWorld, upper: [&str; 2], lower: [&str; 2]) {
+    for (field, [sign, size]) in [("Upper", upper), ("Lower", lower)] {
+        expect::text_shown(world, &[&format!("{field} Sign {sign}")]);
+        reads(world, &[(field, size)]);
+    }
+}
+
+/// Choose the evaluated size, for example the largest one.
+///
+/// # Example
+/// `window::choose_size(world, "Upper")`
+pub(super) fn choose_size(world: &mut BddWorld, size: &str) {
+    let name = format!("{size} Size");
+    ops::click_ui(world, &name);
+    expect::radio_chosen(world, &name);
+}
+
+/// Only this window is open, thus no message tells about a problem.
+///
+/// # Example
+/// `window::no_diagnostic(world)`
+pub(super) fn no_diagnostic(world: &BddWorld) {
+    expect::no_dialog_except(world, &[WINDOW]);
+}
+
+/// Keep the decimals of the dimension for [`has_noted_precision`].
+///
+/// # Example
+/// `window::note_precision(world)`
+pub(super) fn note_precision(world: &mut BddWorld) {
+    let precision = world.find_widget("Precision").expect("the list Precision");
+    let shown = precision.value;
+    world.sketch.kv.insert(FIRST_PRECISION.into(), shown);
+}
+
+/// The list Precision shows the decimals of [`note_precision`].
+///
+/// # Example
+/// `window::has_noted_precision(world)`
+pub(super) fn has_noted_precision(world: &BddWorld) {
+    let first = world.sketch.kv.get(FIRST_PRECISION);
+    let first = first.expect("the first precision: expected a step that keeps it");
+    reads(world, &[("Precision", first)]);
 }
 
 /// The user can change Upper and Lower, or not.

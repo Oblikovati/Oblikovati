@@ -14,6 +14,7 @@ const SECOND: [[f64; 2]; 3] = [[60.0, 0.0], [80.0, 10.0], [100.0, 0.0]];
 #[then("a green changed preview appears beside the blue original")]
 fn green_curve_preview_appears(world: &mut BddWorld) {
     spline_tension::thumb_is_at(world, MIDDLE);
+    spline_tension::preview_is_drawn(world, true);
 }
 
 #[then("the dialog closes and the changed shape remains selected")]
@@ -26,9 +27,13 @@ fn dialog_closes_changed_selected(world: &mut BddWorld) {
 #[then("its thumb is at midtrack again")]
 #[then("the accepted curve shape and midtrack thumb return")]
 #[then("the thumb does not visibly move")]
-#[then("the thumb remains at midtrack and the preview remains visible")]
 fn thumb_at_midtrack(world: &mut BddWorld) {
     spline_tension::thumb_is_at(world, MIDDLE);
+}
+
+#[then("the thumb remains at midtrack and the preview remains visible")]
+fn midtrack_preview_remains(world: &mut BddWorld) {
+    green_curve_preview_appears(world);
 }
 
 #[when("the user clicks Default")]

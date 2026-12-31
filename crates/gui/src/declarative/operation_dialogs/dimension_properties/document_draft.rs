@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The values of the Document Settings page that the user did not apply yet.
 
+use super::types::GuiDimensionProperties;
 use oblikovati_api::wire::ParameterSettingsInfo;
 use oblikovati_foundation::{StandardToleranceRow, ToleranceFormat};
 
@@ -72,6 +73,16 @@ impl DocumentDraft {
             settings: settings.clone(),
             dirty: false,
         }
+    }
+
+    /// The settings of the document with the decimal sign of the user.
+    pub(super) fn shown_in(window: &GuiDimensionProperties) -> Self {
+        let mut draft = Self::of(&window.settings);
+        if window.decimal_comma {
+            let rows = draft.linear.rows.iter_mut().chain(&mut draft.angular.rows);
+            rows.for_each(|row| row.tolerance = crate::with_decimal_comma(&row.tolerance));
+        }
+        draft
     }
 
     pub(super) fn change(&self) -> ParameterSettingsInfo {

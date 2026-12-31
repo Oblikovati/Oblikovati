@@ -36,8 +36,9 @@ pub(super) fn start_cv(world: &mut BddWorld) {
 
 /// Start Interpolation Spline, frame, and click `pts_mm`.
 pub(super) fn start_interp_and_click(world: &mut BddWorld, pts_mm: &[Place]) {
-    frame_mm(world, pts_mm);
     common::invoke_tool(world, "Sketch.Spline");
+    // The start of the tool shows the geometry that is there, not the new points.
+    frame_mm(world, pts_mm);
     click_mm(world, pts_mm);
 }
 

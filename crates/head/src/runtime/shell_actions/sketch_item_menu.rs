@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The rows of the 2D sketch menu for the selected points and curves (#4430).
 
+use super::close_loop::CLOSE_LOOP;
 use crate::runtime::{
     DesktopRuntime, cut_edges::PROJECT_CUT_EDGES, surface_shading::CURVATURE_COMB,
 };
@@ -38,7 +39,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Vec::new();
         }
         let mut rows = vec![GuiViewportMenuRow {
-            enabled: self.selection_can_be_deleted(),
+            enabled: self.selection_can_be_deleted() && !self.only_joints_are_selected(),
             ..row("Delete", GuiShellAction::DeleteSketchSelection)
         }];
         // A relation has no geometry to copy.
@@ -118,6 +119,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         rows
     }
 
+    /// Only Coincident relations are selected. The menu of their point or curve has the row "Delete
+    /// Coincident Constraint" for them, thus Delete is gray (#4430).
+    fn only_joints_are_selected(&self) -> bool {
+        let chosen = self.workspace.selected_sketch_constraints();
+        let joints = self.coincident_relation_places();
+        let is_joint = |id: &u64| joints.iter().any(|(joint, _)| joint == id);
+        let has_geometry = !self.workspace.selected_sketch_entities().is_empty();
+        !has_geometry && !chosen.is_empty() && chosen.iter().all(is_joint)
+    }
+
     /// Coincident relations (`text == "C"`) attached to the selected points or curves.
     fn coincident_relations_of_selected_items(&self) -> Vec<u64> {
         let open = self.active_sketch().map(|sketch| sketch.0);
@@ -156,7 +167,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn close_loop_row(&self) -> Option<GuiViewportMenuRow> {
         self.workspace
             .selected_curves_can_close_loop()
-            .then(|| row("Close Loop", GuiShellAction::Command("Sketch.CloseLoop")))
+            .then(|| row("Close Loop", GuiShellAction::Command(CLOSE_LOOP)))
     }
 
     /// Projected curves offer Break Link and Replace Reference in their context menu.
@@ -183,18 +194,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             PROJECT_CUT_EDGES => self.project_cut_edges().map(|()| true),
             "Sketch.BreakLink" => self.break_selected_projection_links().map(|()| true),
             "Sketch.ReplaceReference" => self.start_replace_projection_reference().map(|()| true),
-            "Sketch.CloseLoop" => self.start_close_loop().map(|()| true),
+            CLOSE_LOOP => self.ask_close_loop().map(|()| true),
             _ => Ok(false),
         }
-    }
-
-    fn start_close_loop(&mut self) -> Result<(), String> {
-        if !self.workspace.selected_curves_can_close_loop() {
-            return Err("Close Loop: select an open sketch curve first".into());
-        }
-        let _ = self.try_start_repl_tool("Sketch.Line");
-        self.status_message = "Select curves to close the loop".into();
-        Ok(())
     }
 
     fn break_selected_projection_links(&mut self) -> Result<(), String> {

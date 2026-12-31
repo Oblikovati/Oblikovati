@@ -32,7 +32,9 @@ fn choose_close_loop_and_ok(world: &mut BddWorld) {
     choose_close_loop(world);
     close_loop_instructions(world);
     common::click_ui(world, "OK");
-    expect::dialog_open(world, false);
+    // The panel of the command has the same title as its instructions.
+    expect::no_dialog_except(world, &["Close Loop"]);
+    expect::text_absent(world, &CONNECTED[..1]);
 }
 
 #[then("instructions request connected curves until the loop is closed")]

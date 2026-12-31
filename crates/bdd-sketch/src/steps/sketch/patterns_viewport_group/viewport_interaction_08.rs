@@ -141,12 +141,12 @@ fn captured_list_three_line_junction(world: &mut BddWorld) {
 
 #[when("the user chooses the Curve candidate for the rectangle edge")]
 fn choose_junction_rect_edge(world: &mut BddWorld) {
-    pick::choose_candidate(world, "Curve", 0);
+    view::choose_curve(world, Target::Edge(Side::Top));
 }
 
 #[when("the user chooses the Curve candidate for the branch line")]
 fn choose_junction_first_branch(world: &mut BddWorld) {
-    pick::choose_candidate(world, "Curve", 1);
+    view::choose_curve(world, Target::Line);
 }
 
 #[then("the other line remains in its unselected color")]

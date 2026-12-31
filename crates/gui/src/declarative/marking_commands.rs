@@ -29,7 +29,7 @@ const PART: &[(&str, &str)] = &[
 ];
 
 const SKETCH: &[(&str, &str)] = &[
-    ("Sketch.Line", "Line"),
+    ("Sketch.Line", "Create Line"),
     ("Sketch.Rectangle", "Rectangle"),
     ("Sketch.Circle", "Circle"),
     ("Sketch.Arc", "Three Point Arc"),

@@ -33,6 +33,9 @@ pub const FAR_LEG: usize = 1;
 /// A free place below the spline: this part of its width under its lowest vertex.
 pub const BELOW_PART: f64 = 0.22;
 
+/// The part of the half width of the spline between it and the menu to its left.
+pub const LEFT_PART: f64 = 1.25;
+
 /// Draw a spline with four vertices, leave the command, and see its curve and its polygon.
 pub fn create_four(world: &mut BddWorld) {
     spline_draw::start_cv_and_click(world, &FOUR_MM);
@@ -133,9 +136,14 @@ pub fn click_leg_and_open_menu(world: &mut BddWorld) {
     open_menu_beside(world);
 }
 
-/// Open the menu on a free place below the spline; the selection stays.
+/// Open the menu on a free place beside the spline; the selection stays. The menu has its middle at
+/// the pointer and is almost as high as the view. Below a control-vertex spline it covers the
+/// curve, and to the left of an interpolation spline it covers the handle of the first point.
 pub fn open_menu_beside(world: &mut BddWorld) {
-    let at = place_below(&spline_draw::spline_points_cm(world));
+    let points = spline_draw::spline_points_cm(world);
+    let is_control = spline_draw::splines(world)[0].kind.contains("control");
+    let place = if is_control { place_left } else { place_below };
+    let at = place(&points);
     pick::right_click(world, Target::At(at));
     expect::menu_open(world, true);
 }
@@ -185,9 +193,23 @@ pub fn place_below(vertices: &[Place]) -> Place {
     [(left + right) * 0.5, low - (right - left) * BELOW_PART]
 }
 
+/// A place below and to the left, so far that a menu there does not cover the vertices.
+pub fn place_left(vertices: &[Place]) -> Place {
+    let [middle, below] = place_below(vertices);
+    let left = vertices.iter().map(|at| at[0]);
+    let left = left.fold(f64::INFINITY, f64::min);
+    [left - (middle - left) * LEFT_PART, below]
+}
+
 #[cfg(test)]
 mod tests {
-    use super::place_below;
+    use super::{place_below, place_left};
+
+    #[test]
+    fn the_place_for_the_menu_is_left_of_all_vertices() {
+        let place = place_left(&[[0.0, 1.0], [2.0, 5.0], [10.0, 0.0]]);
+        assert_eq!(place, [-6.25, -2.2]);
+    }
 
     #[test]
     fn the_free_place_is_under_the_lowest_vertex() {

@@ -14,6 +14,7 @@ use martensite_tkgeomalgo::sketch_spline::{
 };
 use martensite_tkmath::gp::Point2;
 mod flat_handle;
+mod tension;
 /// Measured checks and policy for one owned parent construction.
 /// Example: inspect `curve.spline_construction.as_ref()?.fit_residual` after resolution.
 #[derive(Clone, Debug, PartialEq)]
@@ -44,12 +45,11 @@ pub(super) fn resolve(
     limit: f64,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
     let (definition, report) = native_definition(index, spline)?;
+    let stations = report.stations.clone();
     let mut result = resolved_report(spline.id(), definition, report)?;
-    if spline.tension() > 0 {
-        let points = effective_points(spline, &native_points(index, spline)?);
-        apply_tension(&mut result.definition, &points, spline.tension());
-    }
     if let PlanarGeometry::Spline(shape) = &mut result.definition.geometry {
+        tension::tighten(shape, &stations, spline.tension())
+            .map_err(|cause| SketchCurveFailure::input(spline.id(), cause))?;
         flat_handle::flatten(shape, &flat_fit_points(index, spline)?, spline.closed());
     }
     if let Some(ends) = authored_ends(spline) {
@@ -87,41 +87,6 @@ fn effective_points(spline: &SketchSpline2D, points: &[Point2]) -> Vec<Point2> {
         }
     }
     points.to_vec()
-}
-fn apply_tension(definition: &mut PlanarCurveDefinition, points: &[Point2], tension: u8) {
-    let PlanarGeometry::Spline(ref mut spline_def) = definition.geometry else {
-        return;
-    };
-    if spline_def.poles.len() < 3 || points.len() < 2 {
-        return;
-    }
-    let alpha = (f64::from(tension.min(100)) / 100.0) * 0.65;
-    let centroid = [
-        points.iter().map(Point2::x).sum::<f64>() / points.len() as f64,
-        points.iter().map(Point2::y).sum::<f64>() / points.len() as f64,
-    ];
-    let (start, interior) = interior_pole_range(spline_def);
-    for pole in spline_def.poles.iter_mut().skip(start).take(interior) {
-        *pole = [
-            pole[0] + (centroid[0] - pole[0]) * alpha,
-            pole[1] + (centroid[1] - pole[1]) * alpha,
-        ];
-    }
-}
-fn interior_pole_range(
-    spline_def: &crate::kernel::planar_curve::PlanarSplineDefinition,
-) -> (usize, usize) {
-    let pole_count = spline_def.poles.len();
-    let degree = usize::try_from(spline_def.degree).unwrap_or(0);
-    let clamped_start = spline_def.multiplicities.first().copied().unwrap_or(0) > spline_def.degree;
-    let clamped_end = spline_def.multiplicities.last().copied().unwrap_or(0) > spline_def.degree;
-    let start = if clamped_start { 1 } else { degree };
-    let end = if clamped_end {
-        pole_count.saturating_sub(1)
-    } else {
-        pole_count.saturating_sub(degree)
-    };
-    (start, end.saturating_sub(start))
 }
 fn natural_definition(
     spline: &SketchSpline2D,

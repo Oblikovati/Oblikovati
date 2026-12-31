@@ -182,13 +182,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The entities that the sketch shows as selected: those of the open notice about a refused
-    /// relation, of the relation under the cursor, and of the selected relations.
+    /// relation, and of the selected relations.
     pub(super) fn entities_of_marks(&self) -> Vec<u64> {
         if self.frame.constraint_dialog.is_some() {
             return self.frame.sketch_input.refused.clone();
         }
-        let mut marked = self.workspace.selected_sketch_constraints();
-        marked.extend(self.hovered_mark());
+        self.entities_of_relations(&self.workspace.selected_sketch_constraints())
+    }
+
+    /// The entities of the relation below the pointer. They have their own color.
+    pub(super) fn entities_of_hovered_mark(&self) -> Vec<u64> {
+        let hovered = self.hovered_mark();
+        self.entities_of_relations(hovered.as_slice())
+    }
+
+    fn entities_of_relations(&self, marked: &[u64]) -> Vec<u64> {
         if marked.is_empty() {
             return Vec::new();
         }
@@ -196,7 +204,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame
             .annotations
             .iter()
-            .filter_map(|row| relation_entities_if_marked(row, open, &marked))
+            .filter_map(|row| relation_entities_if_marked(row, open, marked))
             .flatten()
             .copied()
             .collect()
