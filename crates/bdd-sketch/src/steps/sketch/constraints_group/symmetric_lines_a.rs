@@ -95,9 +95,7 @@ fn given_lines_retain_symmetric(world: &mut BddWorld) {
 
 #[when("the isolated glyph is right-clicked")]
 fn right_click_isolated_sym_glyph(world: &mut BddWorld) {
-    // All three lines must stay visible beside the menu.
-    pick::look_closer(world, 2.2);
-    relation_flow::right_click_mark_at_line(world, SYMMETRIC, DESCENDING);
+    relation_tool::open_mark_menu(world, SYMMETRIC);
 }
 
 #[then("all three involved lines highlight blue and three Symmetric glyphs red")]

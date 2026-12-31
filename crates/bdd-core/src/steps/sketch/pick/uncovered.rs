@@ -7,6 +7,7 @@ use crate::steps::sketch::pick::dimension::more_places;
 use crate::steps::sketch::pick::ink::pixel_has_selection_color;
 use crate::steps::sketch::pick::shapes::{ScreenSketch, Segment, along, distance, part_of};
 use crate::steps::sketch::pick::{Target, hover, locate, rounded, screen_sketch};
+use crate::steps::sketch::splines_ellipse_group::ellipse_pick::covered_areas;
 use crate::world::BddWorld;
 
 /// Parts of a line that a check can use when a menu covers its usual place. The ends come last,
@@ -27,9 +28,13 @@ pub fn target_has_selection_color(world: &mut BddWorld, target: Target, chosen: 
 /// A place of `target` that no menu and no cue covers. The picture shows only the menu at a covered
 /// place, thus a check there tells nothing about the sketch (#4430).
 fn visible_place(world: &BddWorld, target: Target) -> [i16; 2] {
-    let mut places = places_on(world, target).into_iter();
-    let seen = places.find(|at| !menu_covers(world, *at));
-    seen.unwrap_or_else(|| panic!("{target:?}: expected a part that no menu covers"))
+    let places = places_on(world, target);
+    let seen = places.iter().find(|at| !menu_covers(world, **at));
+    let hidden = || format!("{places:?} below {:?}", covered_areas(world));
+    *seen.unwrap_or_else(|| {
+        let hidden = hidden();
+        panic!("{target:?}: expected a part that no menu covers, got {hidden}")
+    })
 }
 
 /// The usual place of `target`, and then more places on the same item.
