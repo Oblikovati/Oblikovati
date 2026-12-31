@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! What Measure reads in a sketch: its own geometry and the curves of its placed blocks (#4430).
+//! What Measure reads in a sketch: its own geometry, the curves of its placed blocks, and the sides
+//! of its images (#4430).
 
-use super::{DocumentSketchId, DocumentSketches, SketchBlockDefinition, SketchBlockInstance};
+use super::{
+    DocumentSketchId, DocumentSketches, SketchBlockDefinition, SketchBlockInstance, SketchImage,
+};
 use crate::{
     kernel::SketchMeasurePick,
     sketch::{Sketch2D, SketchCopyError, SketchEntityId, SketchError, SketchSelectionTransform},
@@ -10,7 +13,8 @@ use oblikovati_foundation::UnitsOfMeasure;
 use std::{borrow::Cow, collections::BTreeMap};
 
 /// One measured item. For a curve of a placed block, `pick` names the entity of the block
-/// definition, and `instance` names the placed block. Thus the item stays correct after an edit.
+/// definition, and `instance` names the placed block. Thus the item stays correct after an edit. A
+/// side of an image is an item of the same type, and `instance` then names the image.
 ///
 /// # Example
 /// ```
@@ -29,7 +33,7 @@ pub struct SketchMeasureItem {
 }
 
 impl SketchMeasureItem {
-    /// The placed block of the item; `None` for an entity of the sketch itself.
+    /// The placed block or the image of the item; `None` for an entity of the sketch itself.
     ///
     /// # Example
     /// ```no_run
@@ -54,8 +58,11 @@ impl SketchMeasureItem {
     }
 }
 
-/// The placed block and its member that one copied entity shows.
+/// The placed block or the image, and its member that one copied entity shows.
 type BlockMember = (SketchEntityId, SketchEntityId);
+
+/// The frame of an image already has the coordinates of the sketch.
+const IN_PLACE: SketchSelectionTransform = SketchSelectionTransform::Move([0.0; 2]);
 
 /// The geometry of one sketch with a copy of each placed block in the sketch coordinates.
 pub struct SketchMeasureGeometry<'a> {
@@ -76,7 +83,7 @@ impl DocumentSketches {
         &self,
         sketch: DocumentSketchId,
     ) -> Result<SketchMeasureGeometry<'_>, SketchError> {
-        self.geometry_with(sketch, |_, _| true)
+        self.geometry_with(sketch, |_, _| true, |image| image.visible)
     }
 
     /// The item of `sketch` at `query`, at most `radius` away. A click on a free place in a sketch
@@ -95,14 +102,16 @@ impl DocumentSketches {
         query: [f64; 2],
         radius: f64,
     ) -> Result<Option<SketchMeasureItem>, SketchError> {
-        let near = self.geometry_with(sketch, |instance, definition| {
-            is_near(instance, definition.geometry(), (query, radius))
-        });
+        let near = self.geometry_with(
+            sketch,
+            |instance, definition| is_near(instance, definition.geometry(), (query, radius)),
+            |image| image.visible && image.frame_distance(query) <= radius,
+        );
         Ok(near?.item_at(query, radius))
     }
 
-    /// The geometry of `sketch` with a copy of the placed blocks `instances`, and the entities of
-    /// the copies. The view draws them as selected.
+    /// The geometry of `sketch` with a copy of the placed blocks and the frames of the images in
+    /// `instances`, and the entities of the copies. The view draws them as selected.
     ///
     /// # Example
     /// ```
@@ -115,7 +124,11 @@ impl DocumentSketches {
         sketch: DocumentSketchId,
         instances: &[u64],
     ) -> Result<(Sketch2D, Vec<u64>), SketchError> {
-        let shown = self.geometry_with(sketch, |it, _| instances.contains(&it.id().0))?;
+        let shown = self.geometry_with(
+            sketch,
+            |it, _| instances.contains(&it.id().0),
+            |image| instances.contains(&image.id.0),
+        )?;
         let copies = shown.members.keys().map(|copy| copy.0).collect();
         Ok((shown.geometry.into_owned(), copies))
     }
@@ -124,17 +137,18 @@ impl DocumentSketches {
         &self,
         sketch: DocumentSketchId,
         takes: impl Fn(&SketchBlockInstance, &SketchBlockDefinition) -> bool,
+        takes_image: impl Fn(&SketchImage) -> bool,
     ) -> Result<SketchMeasureGeometry<'_>, SketchError> {
         let placed = self.get(sketch)?;
-        let mut measured = SketchMeasureGeometry {
-            geometry: Cow::Borrowed(placed.geometry()),
-            members: BTreeMap::new(),
-        };
+        let mut measured = SketchMeasureGeometry::of(placed.geometry());
         for instance in placed.block_instances() {
             let definition = self.definition_of(instance)?;
             if takes(instance, definition) {
                 measured.add_block(instance, definition)?;
             }
+        }
+        for image in placed.images().iter().filter(|image| takes_image(image)) {
+            measured.add_image(image)?;
         }
         Ok(measured)
     }
@@ -152,6 +166,15 @@ impl DocumentSketches {
                 instance.definition()
             ))
         })
+    }
+}
+
+impl<'a> SketchMeasureGeometry<'a> {
+    fn of(geometry: &'a Sketch2D) -> Self {
+        Self {
+            geometry: Cow::Borrowed(geometry),
+            members: BTreeMap::new(),
+        }
     }
 }
 
@@ -213,34 +236,47 @@ impl SketchMeasureGeometry<'_> {
         instance: &SketchBlockInstance,
         definition: &SketchBlockDefinition,
     ) -> Result<(), SketchError> {
-        let copied = self.copy_members(definition.geometry(), instance);
-        let copied = copied.map_err(|cause| block_failure(instance, &cause))?;
-        let members = copied.into_iter();
-        self.members
-            .extend(members.map(|(member, copy)| (copy, (instance.id(), member))));
-        Ok(())
+        let owner = (instance.id(), placement(instance));
+        let copied = self.copy_members(definition.geometry(), owner);
+        copied.map_err(|cause| block_failure(instance, &cause))
     }
 
-    /// Each member with its copy, which has a number that the sketch does not use.
+    fn add_image(&mut self, image: &SketchImage) -> Result<(), SketchError> {
+        let copied = self.copy_members(&image.frame()?, (image.id, IN_PLACE));
+        copied.map_err(|cause| {
+            let expected = "a frame that can be measured";
+            SketchError::Definition(format!(
+                "image {:?}: expected {expected}: {cause}",
+                image.id
+            ))
+        })
+    }
+
+    fn last_number(&self) -> u64 {
+        let used = self.geometry.owned_entity_ids().into_iter();
+        used.map(|id| id.0).max().unwrap_or_default()
+    }
+
+    /// Add a copy of each member. Its number is one that the sketch does not use.
     fn copy_members(
         &mut self,
         source: &Sketch2D,
-        instance: &SketchBlockInstance,
-    ) -> Result<Vec<(SketchEntityId, SketchEntityId)>, SketchCopyError> {
+        (owner, place): (SketchEntityId, SketchSelectionTransform),
+    ) -> Result<(), SketchCopyError> {
         let entities = copied_entities(source);
         if entities.is_empty() {
-            return Ok(Vec::new());
+            return Ok(());
         }
-        let used = self.geometry.owned_entity_ids().into_iter();
-        let mut last = used.map(|id| id.0).max().unwrap_or_default();
+        let mut last = self.last_number();
         let mut reserve = || {
             last += 1;
             Ok(SketchEntityId(last))
         };
         let target = self.geometry.to_mut();
-        let place = placement(instance);
         let copied = target.copy_transformed_selection(source, &entities, place, &mut reserve)?;
-        Ok(copied.relations)
+        let owned = |(member, copy)| (copy, (owner, member));
+        self.members.extend(copied.relations.into_iter().map(owned));
+        Ok(())
     }
 }
 

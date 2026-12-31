@@ -51,6 +51,7 @@ impl<F: DocumentFiles> Workspace<F> {
                 self.handle_pick(sketch, point, radius)
                     .or_else(|| entity_pick(sketch, (point, radius), self.tool_entity_order()))
             })
+            .or_else(|| self.image_pick(point, radius))
             .unwrap_or_else(|| ToolPick::Point2D(self.on_sketch_grid(point)))
     }
 

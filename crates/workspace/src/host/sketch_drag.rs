@@ -8,13 +8,15 @@
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part, active_part_id, sketch_err},
-    sketch_drag_policy::{
-        DragEvalContext, MoveRelaxation, PlannedMoveRelaxation, certify_move_with_policies,
-    },
+    sketch_drag_plan::{PlannedMove, PlannedMoveRelaxation},
+    sketch_drag_policy::{DragEvalContext, MoveRelaxation, certify_move_with_policies},
     sketch_entity_input::resolve_sketch_id,
     sketch_transform::apply_exact_transform,
 };
-use crate::workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState};
+use crate::{
+    workspace_sketch_image_change::{ImageChange, change_images, split_moved_images},
+    workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState},
+};
 use oblikovati_api::{
     Error,
     types::{
@@ -25,7 +27,7 @@ use oblikovati_api::{
     },
     wire::*,
 };
-use oblikovati_foundation::{Document, DocumentId, DomainError};
+use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
@@ -138,6 +140,8 @@ fn apply_committed_move_plan(
         for (name, expression) in &plan.parameter_updates {
             part.set_parameter_expression(name, expression)?;
         }
+        let (images, by) = plan.moved_images;
+        change_images(part, plan.sketch, &images, (ImageChange::Move(by), false))?;
         part.replace_sketch_geometry(plan.sketch, plan.certified)
     })
     .map_err(|e| Error(e.to_string()))?;
@@ -150,25 +154,31 @@ fn certify_move_plan(
     rules: &MoveRelaxation,
 ) -> Result<PendingSketchMovePlan, Error> {
     let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
-    let geom = placed.geometry();
-    let relaxed = certify_move_of(doc, placed, args, rules)?;
-    let meta = PlanMeta::from_doc(doc, sketch, !relaxed.cert.0.same_recipe(geom));
-    Ok(build_pending_plan(meta, relaxed))
+    let (images, entities) = split_moved_images(placed, args.entities.as_deref());
+    let vector = args.vector.as_deref();
+    let relaxed = match entities.is_empty() && !images.is_empty() {
+        true => PlannedMoveRelaxation::of_same_geometry(placed.geometry()),
+        false => certify_move_of(doc, placed, (&entities, vector), rules)?,
+    };
+    let by = decode_vector_cm(METHOD_SKETCH_PLAN_MOVE, vector)?;
+    let moves_image = !images.is_empty() && by != [0.0; 2];
+    let changed = moves_image || !relaxed.cert.0.same_recipe(placed.geometry());
+    let planned = PlannedMove::of(doc, sketch, (images, by), changed);
+    Ok(relaxed.into_pending_plan(planned))
 }
 
 fn certify_move_of(
     doc: &PartDocument,
     placed: &PlacedSketch,
-    args: &PlanSketchMoveArgs,
+    (entities, vector): (&[u64], Option<&[f64]>),
     rules: &MoveRelaxation,
 ) -> Result<PlannedMoveRelaxation, Error> {
-    let (entities, vector) = (args.entities.as_deref(), args.vector.as_deref());
     let method = METHOD_SKETCH_PLAN_MOVE;
     let ctx = DragEvalContext {
         doc,
         geom: placed.geometry(),
         anchors: &collect_projected_anchors(placed),
-        targets: &build_drag_targets(placed.geometry(), method, entities, vector)?,
+        targets: &build_drag_targets(placed.geometry(), method, Some(entities), vector)?,
         method,
         reach: rules.reach,
     };
@@ -228,43 +238,6 @@ pub(super) fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoin
 }
 
 pub(super) type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
-
-struct PlanMeta {
-    doc_id: DocumentId,
-    doc_generation: u64,
-    sketch: DocumentSketchId,
-    changed: bool,
-}
-
-impl PlanMeta {
-    fn from_doc(doc: &PartDocument, sketch: DocumentSketchId, changed: bool) -> Self {
-        Self {
-            doc_id: doc.base().id(),
-            doc_generation: doc.generation(),
-            sketch,
-            changed,
-        }
-    }
-}
-
-fn build_pending_plan(meta: PlanMeta, r: PlannedMoveRelaxation) -> PendingSketchMovePlan {
-    PendingSketchMovePlan {
-        doc_id: meta.doc_id,
-        doc_generation: meta.doc_generation,
-        sketch: meta.sketch,
-        certified: r.cert.0,
-        changed: meta.changed,
-        scope: r.cert.1,
-        max_constraint_residual: r.cert.2,
-        kkt_residual: r.cert.3,
-        tolerance: r.cert.4,
-        parameter_updates: r.parameter_updates,
-        dimension_changes: r.dimension_changes,
-        geometric_changes: r.geometric_changes,
-        requires_dim_approval: r.requires_dim_approval,
-        requires_geom_approval: r.requires_geom_approval,
-    }
-}
 
 fn validate_move_policies(
     dim: &SketchMoveDimensionPolicy,

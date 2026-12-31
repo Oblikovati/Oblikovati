@@ -74,6 +74,33 @@ impl SketchToolSlice {
     }
 }
 
+impl SketchToolSlice {
+    /// The base point of Scale in centimeters, and its factor. An image is no entity of the sketch,
+    /// thus the document changes it with these values.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let scale = SketchToolSlice::new(SketchToolKind::Scale);
+    /// let values = scale.scale_values(&Default::default(), &Sketch2D::default(), &sheet);
+    /// assert!(values.is_err(), "no base point");
+    /// ```
+    pub fn scale_values(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        sketch: &Sketch2D,
+        parameters: &ParameterSheet,
+    ) -> Result<([f64; 2], f64), DomainError> {
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        let points = recipe.resolve_points(sketch, parameters)?;
+        let base = points
+            .first()
+            .ok_or_else(|| recipe.refused("a base point, got none"))?;
+        Ok((base.at, factor_of(&recipe, parameters)?))
+    }
+}
+
 /// Remove the relations to other geometry when the policy or the answer of the user permits it.
 fn release(
     recipe: &SketchToolRecipe,
