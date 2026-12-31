@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of a tool of the view, with the numbers of the camera (#4405).
 
-use super::{Change, MM_PER_CM, ViewTool, true_scale};
+use super::{Change, MM_PER_CM, ViewTool, grid::GridPreset, true_scale};
 use crate::runtime::{DesktopRuntime, navigation::ViewFrame};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity};
@@ -123,6 +123,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let form = match tool.change {
             Change::Display if is_open => return,
             Change::Display => true_scale::usual_panel(tool),
+            Change::Grid => self.frame.view_tools.grid.unwrap_or_default().panel(tool),
             change if change.has_camera_form() => camera_form(tool, self.workspace.camera()),
             _ => return,
         };
@@ -162,6 +163,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         if tool.change == Change::Display {
             self.edit_calibration(tool, name, value);
+        } else if name == RESET && tool.change == Change::Grid {
+            let usual = GridPreset::default().panel(tool);
+            self.shell.update_property_panel(usual);
         } else if name == RESET {
             self.show_view_form(tool);
         }
@@ -193,6 +197,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn accept_view_form(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         if panel.command_id == true_scale::CALIBRATION {
             return self.accept_calibration(panel);
+        }
+        if self
+            .frame
+            .view_tools
+            .tool
+            .is_some_and(|it| it.change == Change::Grid)
+        {
+            return self.accept_grid(panel);
         }
         let next = camera_of(panel, self.workspace.camera())?;
         self.remember_view();

@@ -31,6 +31,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
             self.frame.panel_presets = super::panel_presets::load(persist_path)?;
             self.load_display_scales(persist_path)?;
+            self.load_part_grid(persist_path)?;
             self.load_themes(persist_path)?;
             self.load_application_options(persist_path);
             self.load_saved_project_and_template(persist_path)?;

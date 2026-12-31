@@ -7,6 +7,7 @@
 mod angles;
 mod drag;
 mod form;
+pub(super) mod grid;
 pub(super) mod optics;
 mod true_scale;
 mod typed;
@@ -35,12 +36,14 @@ enum Change {
     Planes,
     /// The scale of the display, and not the view.
     Display,
+    /// The grid of the part view, and not the camera.
+    Grid,
 }
 
 impl Change {
     /// Without a drag of the tool, the left button selects as usual.
     const fn has_drag(self) -> bool {
-        !matches!(self, Self::Scales | Self::Display)
+        !matches!(self, Self::Scales | Self::Display | Self::Grid)
     }
 
     /// The angles of an orthographic view are not a property of a camera.
@@ -66,7 +69,7 @@ struct ViewTool {
     change: Change,
 }
 
-const TOOLS: [ViewTool; 9] = [
+const TOOLS: [ViewTool; 10] = [
     ViewTool {
         command: "View.Track",
         name: "Track",
@@ -121,6 +124,12 @@ const TOOLS: [ViewTool; 9] = [
         prompt: "Measure the length of the displayed line and enter it into the Displayed Length field.",
         change: Change::Display,
     },
+    ViewTool {
+        command: "View.GridPreset",
+        name: "Grid Preset",
+        prompt: "Set the lines of the grid, or enter the grid spacing (ABS):",
+        change: Change::Grid,
+    },
 ];
 
 impl ViewTool {
@@ -138,6 +147,8 @@ pub(super) struct ViewTools {
     start: CameraState,
     last_drag: Option<[i32; 2]>,
     true_scale: true_scale::TrueScale,
+    /// The grid of each part view; `None` shows no grid.
+    grid: Option<grid::GridPreset>,
 }
 
 impl ViewTools {
@@ -211,18 +222,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(reason) = self.refused_by_window(tool) {
             return Err(reason);
         }
-        match tool.change {
+        self.type_numbers(tool.change, typed)
+            .map_err(|reason| format!("{}: {reason}", tool.name))?;
+        self.show_view_form(tool);
+        self.status_message = self.camera_tool_prompt(tool);
+        Ok(())
+    }
+
+    fn type_numbers(&mut self, change: Change, typed: &TypedNumbers) -> Result<(), String> {
+        match change {
             Change::Scales => self.type_scales(typed),
             Change::Planes => self.type_planes(typed),
             Change::Display => typed
                 .over([0.0])
                 .and_then(|[displayed]| self.calibrate_display(displayed)),
+            Change::Grid => typed
+                .over([0.0])
+                .and_then(|[spacing]| self.type_grid_spacing(spacing)),
             change => self.type_camera(change, typed),
         }
-        .map_err(|reason| format!("{}: {reason}", tool.name))?;
-        self.show_view_form(tool);
-        self.status_message = self.camera_tool_prompt(tool);
-        Ok(())
     }
 
     fn type_camera(&mut self, change: Change, typed: &TypedNumbers) -> Result<(), String> {

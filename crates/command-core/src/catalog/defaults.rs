@@ -194,6 +194,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("View.Both", "View Both"),
     ("View.CalibrateTrueScale", "Calibrate 1:1"),
     ("View.ToggleTrueScale", "Toggle 1:1"),
+    ("View.GridPreset", "Grid Preset"),
     ("View.YawPitch", "Yaw/Pitch"),
     ("View.AzimuthElevation", "Azimuth/Elevation"),
     ("View.NonProportional", "Set Non Proportional View"),
