@@ -5,7 +5,7 @@ use super::{
     SketchToolKind,
     auto_dimension_tool::{auto_dimension_controls, finish_auto_dimension_panel},
     block_stage::{finish_block_panel, pick_switches},
-    chamfer_shape::{dimensions_switch, hides_value, method_choice},
+    chamfer_shape::{hides_value, method_choice, switches as chamfer_switches},
     equation_shape::equation_controls,
     fillet_memory::{OWN_RADIUS, has_own_radius},
     offset_stage::offset_switches,
@@ -129,6 +129,7 @@ fn append_tool_toggles(recipe: &SketchToolRecipe, controls: &mut Vec<PanelContro
         controls.extend(staged_controls(recipe));
     }
     controls.extend(offset_switches(recipe));
+    controls.extend(chamfer_switches(recipe));
     if let Some(specific) = kind_specific_toggle(recipe) {
         controls.push(specific);
     }
@@ -145,7 +146,6 @@ fn kind_specific_toggle(recipe: &SketchToolRecipe) -> Option<PanelControlSpec> {
         K::Move => toggle("copy", "Copy", recipe.copy),
         K::Line => toggle("arc", "Next segment is a tangent arc", recipe.arc),
         K::Fillet => toggle(OWN_RADIUS, "Equal", has_own_radius(recipe)),
-        K::Chamfer => dimensions_switch(recipe),
         K::Mirror => toggle("self_symmetric", "Self Symmetric", recipe.self_symmetric),
         _ => return None,
     })

@@ -23,15 +23,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let GuiBrowserChoice::EditSketchPattern(id) = choice {
             return self.edit_sketch_pattern(*id);
         }
-        if let GuiBrowserChoice::EditEquationCurve(id) = choice {
-            return self.edit_equation_curve(*id);
-        }
-        let delegated = self.block_choice(choice);
+        let delegated = self.curve_choice(choice);
+        let delegated = delegated.or_else(|| self.block_choice(choice));
         let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));
         if let Some(done) = delegated {
             return done;
         }
         self.run_direct_browser_choice(document, choice)
+    }
+
+    fn curve_choice(&mut self, choice: &GuiBrowserChoice) -> Option<Result<(), String>> {
+        match choice {
+            GuiBrowserChoice::EditEquationCurve(id) => Some(self.edit_equation_curve(*id)),
+            GuiBrowserChoice::SpatialCurve(id) => Some(self.select_spatial_curve(*id)),
+            _ => None,
+        }
     }
 
     fn try_delegated_browser_choice(

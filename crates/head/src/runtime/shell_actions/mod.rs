@@ -40,6 +40,7 @@ mod sketch_measure;
 mod sketch_selection;
 pub(in crate::runtime) mod sketch_spline_menu;
 pub(in crate::runtime) mod sketch_text;
+mod spatial_curve_menu;
 pub(in crate::runtime) mod spatial_delete;
 mod spatial_dimensions;
 pub(in crate::runtime) mod spatial_edit;

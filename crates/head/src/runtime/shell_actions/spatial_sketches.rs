@@ -78,7 +78,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             "Sketch3D.DynamicDimension" => self.toggle_spatial_dynamic_dimension(),
             "Sketch3D.SnapObject" => self.toggle_spatial_snap_object(),
             "Sketch3D.InferConstraints" => self.toggle_spatial_infer_constraints(),
-            _ => return Ok(self.change_placement_guides(command)),
+            _ => {
+                return Ok(self.change_placement_guides(command)
+                    || self.try_linked_curve_command(command)?);
+            }
         }
         Ok(true)
     }

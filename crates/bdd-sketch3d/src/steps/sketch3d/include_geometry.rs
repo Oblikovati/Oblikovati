@@ -65,14 +65,21 @@ fn when_hover_include_geometry_in_draw_panel(world: &mut BddWorld) {
 #[then(
     "the help says the command copies model edges, 2D sketch geometry, and imported wireframe data into a 3D sketch"
 )]
+fn then_include_help_tells_the_sources(world: &mut BddWorld) {
+    let wanted = "model edges, 2d sketch geometry, and imported wireframe data into a 3d sketch";
+    assert_tooltip_any(world, "Include Geometry", &[wanted]);
+}
+
 #[then("the help says the copies are associative and may be used as paths for a 3D sweep")]
+fn then_include_help_tells_the_use(world: &mut BddWorld) {
+    let wanted = "associative, and a 3d sweep can use them as paths";
+    assert_tooltip_any(world, "Include Geometry", &[wanted]);
+}
+
 #[then("the help compares the command with Project Geometry in a 2D sketch")]
-fn then_include_geometry_tooltip(world: &mut BddWorld) {
-    assert_tooltip_any(
-        world,
-        "Include Geometry",
-        &["edge", "geometry", "associative", "project", "include"],
-    );
+fn then_include_help_names_project_geometry(world: &mut BddWorld) {
+    let wanted = "in a 2d sketch, project geometry";
+    assert_tooltip_any(world, "Include Geometry", &[wanted]);
 }
 
 #[when("the user clicks Include Geometry in the 3D Sketch ribbon's Draw panel")]

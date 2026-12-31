@@ -19,6 +19,8 @@ use oblikovati_viewport::{
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
+#[path = "sketch3d_face_curve_menu_tests.rs"]
+mod face_curve_menu;
 #[path = "sketch3d_transform_tests.rs"]
 mod transform;
 
