@@ -94,6 +94,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Enter does not end a sketch tool or a panel that the window owns.
     pub(super) fn confirm_panel_tool(&mut self) {
+        // Enter in the name field of a selection tool picks the name, and the panel stays open.
+        if self.commit_pick_panel(true) {
+            return;
+        }
         if self.active_sketch_tool().is_none() && !self.is_head_owned_contextual_panel() {
             self.commit_panel_tool(false);
         }

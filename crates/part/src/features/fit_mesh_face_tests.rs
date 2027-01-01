@@ -78,7 +78,7 @@ fn all_facets_of_a_cone_mesh_give_the_exact_cone() {
     let cone = [
         ("shape", chosen("Cone")),
         ("radius", typed("2 cm")),
-        ("second_radius", typed("1 cm")),
+        ("secondRadius", typed("1 cm")),
         ("height", typed("3 cm")),
     ];
     let (mut part, facets) = mesh_of(&cone);

@@ -18,10 +18,10 @@ use oblikovati_viewport::{
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// A flat surface from `low` to `high` with five by five points.
-fn add_patch(rt: &mut Runtime, low: [f64; 2], high: [f64; 2], height: f64) {
+pub(super) fn add_patch(rt: &mut Runtime, low: [f64; 2], high: [f64; 2], height: f64) {
     let at = |axis: usize, step: usize| low[axis] + (high[axis] - low[axis]) * step as f64 / 4.0;
     let row = |y: usize| -> Vec<_> { (0..5).map(|x| [at(0, x), at(1, y), height]).collect() };
     let rows: Vec<_> = (0..5).map(row).collect();
@@ -31,20 +31,20 @@ fn add_patch(rt: &mut Runtime, low: [f64; 2], high: [f64; 2], height: f64) {
 }
 
 /// The surface `body/0` hides `body/1` in the view from above.
-fn runtime_with_two_levels() -> Runtime {
+pub(super) fn runtime_with_two_levels() -> Runtime {
     let mut rt = runtime_over_rectangle();
     add_patch(&mut rt, [0.2, 0.1], [1.0, 0.9], 1.0);
     add_patch(&mut rt, [0.2, 0.1], [1.0, 0.9], 0.0);
     rt
 }
 
-fn run(rt: &mut Runtime, command: &str) {
+pub(super) fn run(rt: &mut Runtime, command: &str) {
     rt.start_command(command).unwrap();
     frame(rt);
 }
 
 /// Hold `button` from one place of the XY plane to another. The same place is a click.
-fn drag(rt: &mut Runtime, button: ViewportButton, places: [[f64; 2]; 2]) {
+pub(super) fn drag(rt: &mut Runtime, button: ViewportButton, places: [[f64; 2]; 2]) {
     let modifiers = ViewportModifiers::default();
     let [from, to] = places.map(|at| pixel_at(rt, at));
     let press = |position, pressed| {
@@ -66,11 +66,11 @@ fn drag(rt: &mut Runtime, button: ViewportButton, places: [[f64; 2]; 2]) {
     }
 }
 
-fn click(rt: &mut Runtime, button: ViewportButton, at: [f64; 2]) {
+pub(super) fn click(rt: &mut Runtime, button: ViewportButton, at: [f64; 2]) {
     drag(rt, button, [at, at]);
 }
 
-fn box_around_all(rt: &mut Runtime) {
+pub(super) fn box_around_all(rt: &mut Runtime) {
     drag(rt, ViewportButton::Left, [[-1.5, 1.5], [2.2, -0.9]]);
 }
 

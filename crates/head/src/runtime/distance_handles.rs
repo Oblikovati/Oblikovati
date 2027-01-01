@@ -73,11 +73,11 @@ fn step_for(pixel: f64) -> f64 {
     fits.unwrap_or(10.0 * decade)
 }
 
-/// The number of units in a centimeter, the unit, and the word before the size.
-const fn shown_unit(is_length: bool) -> (f64, &'static str, &'static str) {
+/// The number of units in a centimeter, and the unit.
+const fn shown_unit(is_length: bool) -> (f64, &'static str) {
     match is_length {
-        true => (MM_PER_CM, " mm", ""),
-        false => (1.0, "", "Tangent "),
+        true => (MM_PER_CM, " mm"),
+        false => (1.0, ""),
     }
 }
 
@@ -100,11 +100,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_handles(&mut self) {
         self.refresh_distance_handles();
         self.refresh_blend_ends();
+        self.refresh_keypoints();
     }
 
     pub(super) fn apply_handles(&self, commands: &mut GuiCommandState) {
         self.apply_distance_handles(commands);
         self.apply_blend_drags(commands);
+        self.apply_keypoint_drags(commands);
     }
 
     /// Make the arrows for the present values of the panel.
@@ -135,7 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document()?.as_part()?.document();
         let handles = part.distance_handles(document, &key.command, &key.values);
         let arrows = handles.into_iter().map(|handle| {
-            let (factor, suffix, word) = shown_unit(handle.has_unit());
+            let (factor, suffix) = shown_unit(handle.has_unit());
             Arrow {
                 field: handle.field,
                 base: handle.base,
@@ -143,7 +145,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 length: handle.length,
                 ratio: handle.ratio * factor,
                 suffix,
-                word,
+                word: handle.word(),
             }
         });
         Some(arrows.collect())
@@ -208,13 +210,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let was_held = self.holds_handle();
         let consumed = self.try_route_distance_handle(event)
             || self.try_route_blend_drag(event)
+            || self.try_route_keypoint_drag(event)
             || self.delete_key_takes_objects(event)
             || self.consume_runtime_viewport_event(event);
         consumed && !was_held && !self.holds_handle()
     }
 
     fn holds_handle(&self) -> bool {
-        self.holds_distance_handle() || self.holds_blend_drag()
+        self.holds_distance_handle() || self.holds_blend_drag() || self.holds_keypoint()
     }
 
     fn holds_distance_handle(&self) -> bool {

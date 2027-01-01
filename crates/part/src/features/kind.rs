@@ -125,6 +125,8 @@ pub enum PartFeatureKind {
     ObjectCopy,
     ObjectMirror,
     RebuildCurve,
+    AxisScale,
+    RotationalScale,
 }
 
 impl PartFeatureKind {
@@ -247,6 +249,8 @@ impl PartFeatureKind {
         Self::ObjectCopy,
         Self::ObjectMirror,
         Self::RebuildCurve,
+        Self::AxisScale,
+        Self::RotationalScale,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

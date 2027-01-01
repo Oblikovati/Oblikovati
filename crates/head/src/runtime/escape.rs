@@ -168,6 +168,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.cancel_badge_panel();
         self.cancel_locator_panel();
         self.frame.view_tools.stop();
+        self.frame.pick_tools.stop();
         self.shell.close_property_panel();
         self.status_message = "Ready".into();
         true

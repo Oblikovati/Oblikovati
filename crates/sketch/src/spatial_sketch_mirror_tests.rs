@@ -4,6 +4,9 @@ use crate::DocumentSketches;
 use oblikovati_foundation::RecipeIdAllocator;
 use serde_json::{Value, json};
 
+#[path = "spatial_sketch_copy_tests.rs"]
+mod copies_at_a_distance;
+
 const YZ: [[f64; 3]; 2] = [[0.0; 3], [1.0, 0.0, 0.0]];
 /// No axis of the model is parallel to the normal of this plane.
 const OBLIQUE: [[f64; 3]; 2] = [[1.0, 2.0, 0.5], [2.0, -1.0, 3.0]];

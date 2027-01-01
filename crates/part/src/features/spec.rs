@@ -95,6 +95,8 @@ pub(crate) struct PartSliceSpec {
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
     pub(crate) panel_request: PanelRequestFn,
+    /// The bodies of a new feature are the selection after OK (#4405).
+    pub(crate) selects_result: bool,
 }
 
 /// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
@@ -304,6 +306,7 @@ pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
         panel_request: cfg.panel_request,
+        selects_result: false,
     }
 }
 

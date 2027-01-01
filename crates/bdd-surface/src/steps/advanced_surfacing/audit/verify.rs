@@ -7,8 +7,8 @@
 use super::checks::{
     assert_curve_edit_degree, assert_curve_edit_degree_and_param,
     assert_curve_edit_degree_and_spans, assert_curve_edit_param, assert_edge_fillet,
-    assert_only_edge_row_moved, assert_primitive_not_editable, assert_same_quadrant,
-    assert_snapped_blend_start, assert_two_face_stitched_shell,
+    assert_listed_without_history, assert_only_edge_row_moved, assert_primitive_not_editable,
+    assert_same_quadrant, assert_snapped_blend_start, assert_two_face_stitched_shell,
 };
 use super::collections::{
     assert_hood_contains_panel_lh, assert_surface_membership, assert_surfaces_kept_layers,
@@ -179,6 +179,9 @@ fn assert_body_state(world: &mut BddWorld, step: &str) {
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
     match step {
         "the second curve is unchanged" => assert_reference_unchanged(world),
+        "the sphere is listed as geometry without construction history" => {
+            assert_listed_without_history(world, "Sphere1");
+        }
         "the same edge has crease weight 10" => assert_freeform_edge_crease(world, [0, 1], 1.0),
         "the surface is a member of \"roof\"" => assert_surface_membership(world, "roof", true),
         "the surface is not a member of \"hood\"" => {

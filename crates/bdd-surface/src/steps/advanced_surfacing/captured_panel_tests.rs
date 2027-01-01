@@ -203,3 +203,29 @@ fn ok_follows_the_required_selection() {
     assert_eq!(fixed_difference(&shown, &ok), None);
     assert_eq!(control("OK (greyed)"), button("OK", false));
 }
+
+/// The state of a value was not read, thus an enabled field passed (#4405).
+#[test]
+fn a_disabled_value_has_its_value_and_its_state() {
+    let read = read_line("- Modify Range: on; Start 0.0000 and End 1.0000 (disabled until edited)");
+    let expected = [
+        switch("Modify Range", true),
+        field("Start", 0.0),
+        field("End", 1.0),
+        button("Start", false),
+        button("End", false),
+    ];
+    assert_eq!(read, expected);
+    let read = read_line(
+        "- Control Options: Chain Select off; Connect off (disabled); G0/G1/G2 choices (disabled)",
+    );
+    let expected = [
+        switch("Chain Select", false),
+        switch("Connect", false),
+        button("Connect", false),
+        button("G0", false),
+        button("G1", false),
+        button("G2", false),
+    ];
+    assert_eq!(read, expected);
+}

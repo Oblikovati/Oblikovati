@@ -29,9 +29,10 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 14] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
+        entry("Drag Keypoints", "Surface.DragKeypoints"),
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
@@ -97,6 +98,8 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Non-p Scale", "Surface.ScaleNonProportional"),
+        entry("Rotational Scale", "Surface.RotationalScale"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),
@@ -186,6 +189,7 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Measure Diameter", "Inspect.MeasureDiameter"),
         entry("Measure Angle", "Inspect.MeasureAngle"),
         entry("Measure Arc Length", "Inspect.MeasureArcLength"),
+        entry("Dynamic Measurement", "Inspect.DynamicMeasurement"),
         entry("Curve Curvature", "Inspect.CurveCurvature"),
         entry("Min/Max Curvature", "Inspect.MinMaxCurvature"),
         entry("Closest Point", "Inspect.ClosestPoint"),
@@ -208,5 +212,7 @@ fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),
         entry("Curve Continuity", "Inspect.CurveContinuity"),
         entry("Angular Deviation", "Inspect.AngularDeviation"),
+        entry("Deviation Table", "Inspect.DeviationTable"),
+        entry("Deviation Panel", "Inspect.DeviationPanel"),
     ]
 }

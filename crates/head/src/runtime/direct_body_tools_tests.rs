@@ -35,7 +35,7 @@ fn assert_x(rt: &mut Runtime, expected: f64) {
 
 fn click(rt: &mut Runtime, at: [f64; 3]) -> bool {
     let pixel = rt.badge_pixel(at).expect("a place in the view");
-    let taken = rt.try_route_evaluation_click(pixel);
+    let taken = rt.try_route_evaluation_click(pixel, false);
     frame(rt);
     taken
 }
@@ -79,4 +79,51 @@ fn a_new_command_ends_the_tool() {
     rt.start_command(COMMAND).unwrap();
     rt.start_command("Inspect.DynamicSection").unwrap();
     assert!(rt.frame.direct_body_pick.0.is_none());
+}
+
+/// A box of 2 by 1 cm, which is a surface and not a solid.
+fn surface_box() -> Runtime {
+    let mut rt = runtime_over_box();
+    let size = json!({ "shape": "cube", "width": "10 mm", "depth": "10 mm", "height": "10 mm" });
+    let made = json!({ "kind": "surfacePrimitive", "args": size });
+    call_wire(&mut rt, "features.add", made);
+    frame(&mut rt);
+    rt
+}
+
+fn sizes(rt: &mut Runtime) -> Vec<f64> {
+    let bodies = call_wire(rt, "body.list", json!({}));
+    let key = bodies["bodies"][1]["key"].clone();
+    let range = call_wire(rt, "body.rangeBox", json!({ "bodyKey": key }));
+    let at = |corner: &str, axis: usize| range[corner][axis].as_f64().expect("a number");
+    (0..3)
+        .map(|axis| at("max", axis) - at("min", axis))
+        .collect()
+}
+
+#[test]
+fn typed_factors_change_the_selected_surface_as_one_step() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = surface_box();
+    rt.start_command("Surface.ScaleNonProportional").unwrap();
+    frame(&mut rt);
+    assert!(rt.shell.property_panel().active_spec().is_none());
+    assert!(
+        rt.status_message()
+            .ends_with("Enter SCALES (x, y, z) (ABS)")
+    );
+    assert!(rt.submit_repl_line("2 1 0.5").error.contains("select"));
+    let picked = json!({ "refs": ["body/1"], "mode": "replace" });
+    call_wire(&mut rt, "model.select", picked);
+    assert!(rt.submit_repl_line("2 0 1").error.contains("not 0"));
+    assert_eq!(rt.submit_repl_line("2 1 0.5").error, "");
+    let gaps = |found: Vec<f64>, size: [f64; 3]| {
+        let gaps = found.iter().zip(size).map(|(a, b)| (a - b).abs());
+        gaps.fold(0.0, f64::max)
+    };
+    assert!(gaps(sizes(&mut rt), [2.0, 1.0, 0.5]) < 1.0e-5);
+    call_wire(&mut rt, "transaction.undo", json!({}));
+    assert!(gaps(sizes(&mut rt), [1.0; 3]) < 1.0e-5);
+    rt.escape_active_interaction();
+    assert!(!rt.frame.direct_body_pick.is_running());
 }

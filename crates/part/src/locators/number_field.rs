@@ -139,7 +139,36 @@ pub(super) const CURVATURE_SCALE: NumberField = NumberField {
     limits: [0.1, 100.0],
 };
 
-const FIELDS: [&NumberField; 15] = [
+/// How much longer than the deviations their needles are.
+pub(super) const DEVIATION_SCALE: NumberField = NumberField {
+    id: "deviationScale",
+    label: "Scale",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 1.0,
+    limits: [0.01, 100.0],
+};
+/// A needle of a comb outside these two limits is grey. Zero shows all needles from the smallest one.
+pub(super) const LEAST_SHOWN: NumberField = NumberField {
+    id: "minThreshold",
+    label: "Min Display Threshold",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.0,
+    limits: [0.0, 1.0e5], // tol:input-range — 0 to 1 km
+};
+/// Without a value there is no limit.
+pub(super) const MOST_SHOWN: NumberField = NumberField {
+    id: "maxThreshold",
+    label: "Max Display Threshold",
+    usual: f64::INFINITY,
+    ..LEAST_SHOWN
+};
+
+const FIELDS: [&NumberField; 18] = [
+    &DEVIATION_SCALE,
+    &LEAST_SHOWN,
+    &MOST_SHOWN,
     &RADIUS,
     &SAMPLES,
     &PER_SPAN,
@@ -188,6 +217,7 @@ impl NumberField {
 
     fn shown(&self, value: f64, units: &UnitsOfMeasure) -> String {
         match self.dimension {
+            _ if value.is_infinite() => "infinity".into(),
             Dimension::Unitless => value.to_string(),
             dimension => amount_text(value, dimension, units),
         }

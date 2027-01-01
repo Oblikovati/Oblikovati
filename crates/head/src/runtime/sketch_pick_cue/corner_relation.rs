@@ -4,10 +4,7 @@
 //! The curves of a drawn corner have one common point, thus no Coincident relation is there. The
 //! list must also give a relation at such a corner, because its marks can be hidden.
 
-use super::{
-    DesktopRuntime,
-    sketch_pick_cue::{MARK_RADIUS_PIXELS, NearEntities, is_point},
-};
+use super::{DesktopRuntime, MARK_RADIUS_PIXELS, NearEntities, is_point};
 use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_workspace::DocumentFiles;

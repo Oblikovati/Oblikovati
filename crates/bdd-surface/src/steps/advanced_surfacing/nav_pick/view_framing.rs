@@ -176,5 +176,6 @@ fn then_prompt_says(world: &mut BddWorld, expected_phrase: String) {
 
 #[then("Go is disabled")]
 fn then_go_is_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Go"], false);
+    // The scenario pick-component-02 captured this button with the name "OK".
+    expect::widget_enabled(world, &["OK"], false);
 }

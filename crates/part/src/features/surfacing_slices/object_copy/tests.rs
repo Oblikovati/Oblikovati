@@ -73,6 +73,26 @@ fn three_copies_are_three_features_in_a_row() {
     assert_eq!(made[made.len() - 3..], expected);
 }
 
+/// A new cube is a base feature, and its copy had only the first of the six sides.
+#[test]
+fn a_copy_of_a_base_feature_has_all_its_faces() {
+    let mut part = fixture();
+    let size = json!({ "shape": "cube", "width": "1 cm", "depth": "1 cm", "height": "1 cm" });
+    let made = part.add("surfacePrimitive", size);
+    let object = format!("body:{}", made["id"]);
+    let values = [("objects", selected([object.as_str()]))];
+    part.try_panel(Kind::ObjectCopy, &values).unwrap();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
+    let bodies = evaluated.evaluation().ordered_bodies();
+    let boxes: Vec<_> = bodies
+        .map(|body| body.bounding_box(scope, guid).unwrap())
+        .collect();
+    assert_eq!(boxes.len(), 2);
+    let gaps = boxes[0].iter().zip(boxes[1]).map(|(a, b)| (a - b).abs());
+    assert!(gaps.fold(0.0, f64::max) < NEAR, "{boxes:?}");
+}
+
 #[test]
 fn a_copy_stays_and_an_instance_follows_its_source() {
     let mut part = fixture();

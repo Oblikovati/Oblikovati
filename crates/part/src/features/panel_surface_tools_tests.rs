@@ -162,6 +162,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("position", selected(["1,2,3"])),
         ("width", typed("4 cm")),
         ("depth", typed("20 mm")),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &plane);
     for corner in [
@@ -178,6 +179,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("radius", typed("1 cm")),
         ("height", typed("5 cm")),
         ("capped", ON),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &cylinder);
     let body = surfacing(&part).operation().build_body_model().unwrap();
@@ -191,7 +193,11 @@ fn each_primitive_shape_shows_its_inputs_again() {
     let mut part = fixture();
     let half_turn = || ("sweep", typed("180 deg"));
     for shape in ["Cube", "Sphere", "Cone", "Torus"] {
-        let mut values = vec![("shape", chosen(shape)), ("position", selected(["1,1,1"]))];
+        let mut values = vec![
+            ("shape", chosen(shape)),
+            ("position", selected(["1,1,1"])),
+            ("history", ON),
+        ];
         if shape != "Cube" {
             values.push(half_turn());
         }
@@ -199,10 +205,14 @@ fn each_primitive_shape_shows_its_inputs_again() {
     }
     let thick = [
         ("shape", chosen("Torus")),
-        ("radius", typed("4 mm")),
-        ("secondRadius", typed("5 mm")),
+        ("majorRadius", typed("4 mm")),
+        ("minorRadius", typed("5 mm")),
     ];
-    part.assert_panel_refused(Kind::SurfacePrimitive, &thick, "minor_radius (0.5)");
+    part.assert_panel_refused(
+        Kind::SurfacePrimitive,
+        &thick,
+        "minor radius must be smaller",
+    );
     let base = json!({ "shape": "sphere", "radius": "4 mm" });
     part.assert_refused("surfacePrimitive", &base, "height", json!("5 mm"));
 }
@@ -418,12 +428,28 @@ fn a_surface_becomes_a_mesh_that_the_mesh_tools_change() {
     part.panel(Kind::EditMesh, &reduce);
     let reduced = faces(&part);
     assert!((4..=20).contains(&reduced), "{reduced}");
-    let again = [newest(&part), ("operation", chosen("Offset"))];
+    let offset = |part: &Fixture, output: &str| {
+        let distance = ("distance", typed("0.1 mm"));
+        let operation = ("operation", chosen("Offset"));
+        [
+            newest(part),
+            operation,
+            distance,
+            ("output", chosen(output)),
+        ]
+    };
+    let again = offset(&part, "Offset");
     part.panel(Kind::EditMesh, &again);
     assert_eq!(
         faces(&part),
         reduced,
         "the second edit uses the edited mesh"
+    );
+    let closed = offset(&part, "Solid");
+    part.panel(Kind::EditMesh, &closed);
+    assert!(
+        faces(&part) >= 2 * reduced,
+        "two sides, and a wall at a border"
     );
     let smooth: [(&str, PanelValue); 3] = [
         newest(&part),

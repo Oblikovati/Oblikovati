@@ -53,6 +53,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 fn rib_direction_label(dir: RibDirection) -> &'static str {

@@ -68,6 +68,8 @@ fn a_changed_source_changes_the_derived_body() {
         .register_derived_source(BASE, &box_part("30 mm").doc);
     part.assert_volume(3.0);
     assert_eq!(part.doc.derived_source_paths(), [BASE]);
+    let links = part.doc.derived_links();
+    assert!(links.into_values().eq([BASE]), "one linked feature");
 }
 
 #[test]

@@ -97,15 +97,18 @@ impl PartFixture {
                 let args = json!({ "target": target, "operation": "reverseU" });
                 ("reverseSurfaceUv", args)
             }
-            PartFeatureKind::ObjectCopy | PartFeatureKind::ObjectMirror => {
+            PartFeatureKind::ObjectCopy
+            | PartFeatureKind::ObjectMirror
+            | PartFeatureKind::AxisScale
+            | PartFeatureKind::RotationalScale => {
                 let [c0, d0, c1, d1] = self.frame();
                 let sides = json!({ "c0": c0, "c1": c1, "d0": d0, "d1": d1 });
                 let source = json!({ "featureId": self.add_feature("square", sides) });
-                let is_copy = kind == PartFeatureKind::ObjectCopy;
-                let name = if is_copy {
-                    "duplicateObject"
-                } else {
-                    "duplicateMirror"
+                let name = match kind {
+                    PartFeatureKind::ObjectCopy => "duplicateObject",
+                    PartFeatureKind::ObjectMirror => "duplicateMirror",
+                    PartFeatureKind::AxisScale => "scaleNonProportional",
+                    _ => "rotationalScale",
                 };
                 (name, json!({ "source": source }))
             }
@@ -152,7 +155,7 @@ impl PartFixture {
             ),
             PartFeatureKind::SurfacePrimitive => (
                 "surfacePrimitive",
-                json!({ "shape": "sphere", "radius": "2 cm" }),
+                json!({ "shape": "sphere", "radius": "2 cm", "history": true }),
             ),
             surfacing => return self.repair_surface(surfacing),
         };
@@ -191,7 +194,7 @@ impl PartFixture {
             PartFeatureKind::EditMesh => {
                 self.add_feature(
                     "surfacePrimitive",
-                    json!({ "shape": "sphere", "radius": "2 cm" }),
+                    json!({ "shape": "sphere", "radius": "2 cm", "history": true }),
                 );
                 let surface = self.last_body_key();
                 let args = json!({ "surface": surface, "operation": "convert" });
@@ -249,6 +252,8 @@ impl PartFixture {
             PartFeatureKind::ReverseSurfaceUv => json!({ "operation": "swapUv" }),
             PartFeatureKind::ObjectCopy => json!({ "translation": ["2 cm", "0 cm", "0 cm"] }),
             PartFeatureKind::ObjectMirror => json!({ "mirrorPlane": "yz" }),
+            PartFeatureKind::AxisScale => json!({ "scale": ["2", "1", "0.5"] }),
+            PartFeatureKind::RotationalScale => json!({ "factor": "1.5", "angle": "30 deg" }),
             PartFeatureKind::SymmetryPlaneAlign => json!({ "tangentScale": "0.5" }),
             PartFeatureKind::Detach => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),

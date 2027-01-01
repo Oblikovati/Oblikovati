@@ -29,13 +29,26 @@ fn one_surface(degrees: f64) -> Model {
 
 /// Two arcs along X that touch at X 50 mm, with these heights of their middle points.
 fn two_arcs(heights: [f64; 2]) -> Model {
-    let arc = |x0: f64, height: f64| {
+    arcs_with_rows(heights, [[0.0, 5.0, 10.0]; 2])
+}
+
+/// The order of the rows along Y gives the side of the normal of each surface.
+fn arcs_with_rows(heights: [f64; 2], rows: [[f64; 3]; 2]) -> Model {
+    let arc = |side: usize| {
+        let (x0, height) = ([0.0, 5.0][side], heights[side]);
         let row = |y: f64| [[x0, y, 0.0], [x0 + 2.5, y, height], [x0 + 5.0, y, 0.0]];
-        json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] })
+        json!({ "uCurves": rows[side].map(row) })
     };
-    let mut model = Model::with("networkSurface", &arc(0.0, heights[0]));
-    model.add("networkSurface", &arc(5.0, heights[1]));
+    let mut model = Model::with("networkSurface", &arc(0));
+    model.add("networkSurface", &arc(1));
     model
+}
+
+/// The curvature in 1/cm at the end of the parabola with the control points of `two_arcs`. It is
+/// positive when the center of curvature is below the surface.
+fn curvature_at_end(height: f64) -> f64 {
+    let (bend, slope) = (height / 6.25, height / 2.5);
+    bend / (1.0 + slope * slope).powf(1.5)
 }
 
 #[test]
@@ -98,6 +111,34 @@ fn the_needles_go_away_from_the_center_of_each_side() {
     let heights: Vec<f64> = heights.map(|(path, _)| path[1][2]).collect();
     assert!(heights.iter().all(|height| *height > 0.0), "{heights:?}");
     assert!(shown.comb.iter().all(|(_, passes)| !passes));
+}
+
+/// The direction comes from the center of curvature, for each side of the normals and for a joint
+/// between a hill and a valley. The length of a needle has the ratio of the curvature.
+#[test]
+fn the_needles_have_the_direction_and_the_size_of_the_exact_curvature() {
+    let (up, down) = ([0.0, 5.0, 10.0], [10.0, 5.0, 0.0]);
+    for rows in [[up, up], [down, up], [up, down], [down, down]] {
+        for heights in [[0.5, 0.25], [-0.5, -0.25], [0.5, -0.25], [-0.25, 0.5]] {
+            let mut model = arcs_with_rows(heights, rows);
+            let sides = [[2.0, 4.0], [7.0, 4.0]];
+            model.measure(CHECK, &sides, &[switched("Comb")]);
+            let comb = model.shown().comb;
+            assert_eq!(comb.len(), 2 * (100 + 99), "{heights:?} {rows:?}");
+            let needle = |at: usize| {
+                let [base, end] = [0, 1].map(|end| comb[at].0[end]);
+                let along: [f64; 3] = std::array::from_fn(|axis| end[axis] - base[axis]);
+                let size = along.iter().map(|it| it * it).sum::<f64>().sqrt();
+                size * along[2].signum()
+            };
+            let found = [needle(50), needle(199 + 50)];
+            let exact = heights.map(curvature_at_end);
+            let scale = exact[0] / found[0];
+            assert!(scale > 0.0, "{heights:?} {rows:?}: {found:?}, {exact:?}");
+            let error = (found[1] * scale - exact[1]).abs();
+            assert!(error < 1e-6, "{heights:?} {rows:?}: {found:?}, {exact:?}");
+        }
+    }
 }
 
 #[test]

@@ -37,7 +37,6 @@ mod constraint_settings;
 mod construction_plane;
 mod continuity_badges;
 mod continuous_picks;
-mod corner_relation;
 mod curve_overlay;
 mod cut_edges;
 mod deferred_drawings;
@@ -91,6 +90,7 @@ mod image_links;
 pub mod in_place_edit;
 mod input_routing;
 mod key_routing;
+mod keypoint_drags;
 mod line_menu;
 mod live_clipping;
 #[cfg(target_os = "macos")]

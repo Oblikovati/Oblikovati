@@ -3,25 +3,39 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        audit::drawn_panels::look_down_at,
         domain_checks::{
             assert_keypoint_circle_radius_cm, assert_keypoint_curve_healthy, create_keypoint_arc,
             create_keypoint_circle, create_keypoint_line,
         },
-        geometry_probe::{distance, dot, edge_poles, largest, minus},
-        shared::{click_ui_widget, exec_cmd},
-        tool_windows::{enter, open_tool},
+        geometry_probe::{Point3, distance, dot, edge_poles, largest, minus},
+        nav_pick::view_pick::drag_places,
+        shared::{exec_cmd, start_named_tool},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-/// Move the keypoint at the end of the line to the position `to`, in cm.
-fn drag_shared_keypoint(world: &mut BddWorld, to: [&str; 2]) {
-    open_tool(world, "Drag Keypoints");
-    for (field, value) in ["X", "Y"].into_iter().zip(to) {
-        enter(world, field, &format!("{value} cm"));
-    }
-    click_ui_widget(world, "OK");
+/// Where the two curves are connected, in cm.
+const SHARED: Point3 = [10.0, 0.0, 0.0];
+/// One pixel of the view is about 0.05 cm of the model.
+const PIXEL_CM: f64 = 0.06; // tol:display
+
+/// Drag the keypoint at the end of the line to the place `to`, in cm.
+fn drag_shared_keypoint(world: &mut BddWorld, to: Point3) {
+    start_named_tool(world, "Drag Keypoints");
+    look_down_at(world, SHARED);
+    drag_places(world, SHARED, to);
+}
+
+/// The line ends near `to`, and the arc starts at exactly the same place.
+fn assert_connected_at(line: &[Point3], arc: &[Point3], to: Point3) {
+    let end = line[line.len() - 1];
+    assert!(
+        distance(end, to) <= PIXEL_CM && distance(end, arc[0]) < 1e-9,
+        "expected both curves at {to:?} cm, got {end:?} and {:?}",
+        arc[0]
+    );
 }
 
 #[given("the keypoint curve tools are available")]
@@ -104,12 +118,12 @@ fn when_place_centre_type_diameter(world: &mut BddWorld, diameter: f64) {
 
 #[when("I drag a shared keypoint")]
 fn when_drag_a_shared_keypoint(world: &mut BddWorld) {
-    drag_shared_keypoint(world, ["12", "2"]);
+    drag_shared_keypoint(world, [12.0, 2.0, 0.0]);
 }
 
 #[when("I drag the shared keypoint")]
 fn when_drag_the_shared_keypoint(world: &mut BddWorld) {
-    drag_shared_keypoint(world, ["12", "0"]);
+    drag_shared_keypoint(world, [12.0, 2.0, 0.0]);
 }
 
 #[then("a circular arc passes through all three points")]
@@ -142,11 +156,14 @@ fn then_circle_from_diameter_10mm_created(world: &mut BddWorld) {
 fn then_both_connected_segments_update(world: &mut BddWorld) {
     let line = edge_poles(world, "KpDragLine1", 0);
     let arc = edge_poles(world, "KpDragArc1", 0);
-    let [end, start] = [line[line.len() - 1], arc[0]];
-    let gaps = [distance(end, [12.0, 2.0, 0.0]), distance(end, start)];
+    assert_connected_at(&line, &arc, [12.0, 2.0, 0.0]);
+    let others = [
+        distance(line[0], [0.0; 3]),
+        distance(arc[arc.len() - 1], [20.0, 0.0, 0.0]),
+    ];
     assert!(
-        largest(&gaps) < 1e-4,
-        "expected both curves at 12 2 0, got {end:?} and {start:?}"
+        largest(&others) < 1e-9,
+        "the other ends moved: {others:?} cm"
     );
 }
 
@@ -154,13 +171,8 @@ fn then_both_connected_segments_update(world: &mut BddWorld) {
 fn then_arc_remains_tangent_to_line(world: &mut BddWorld) {
     let line = edge_poles(world, "KpTanLine1", 0);
     let arc = edge_poles(world, "KpTanArc1", 0);
-    let end = line[line.len() - 1];
-    let gaps = [distance(end, [12.0, 0.0, 0.0]), distance(end, arc[0])];
-    assert!(
-        largest(&gaps) < 1e-4,
-        "expected the curves at 12 0 0, got {end:?}"
-    );
-    let [along, leaving] = [minus(end, line[0]), minus(arc[1], arc[0])];
+    assert_connected_at(&line, &arc, [12.0, 2.0, 0.0]);
+    let [along, leaving] = [minus(arc[0], line[0]), minus(arc[1], arc[0])];
     let cosine = dot(along, leaving) / (dot(along, along) * dot(leaving, leaving)).sqrt();
     assert!(
         (cosine - 1.0).abs() < 1e-8,

@@ -3,7 +3,7 @@
 
 use super::view_pick::{
     assert_drawn_picked, assert_edges_picked, assert_picked, assert_points_picked, box_around,
-    drag_places, pick_place_with, pick_with, picked_refs,
+    drag_places, pick_place_with, pick_with, picked_refs, start_pick,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -64,7 +64,7 @@ fn pick_cv_block(world: &mut BddWorld, count: usize) {
         .flat_map(|row| &row[1..=count])
         .copied()
         .collect();
-    start_named_tool(world, "Pick CV");
+    start_pick(world, "Pick CV");
     look_down_at(world, [0.0; 3]);
     let [first, last] = [block[0], block[block.len() - 1]];
     let outside = |at: Point3, by: f64| [at[0] + by, at[1] + by, at[2]];

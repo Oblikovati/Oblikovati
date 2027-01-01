@@ -216,7 +216,9 @@ fn patch_based_cv_count(operation: &SurfacingOperation) -> Option<usize> {
 }
 
 fn copied_cv_count(operation: &SurfacingOperation) -> Option<usize> {
-    let SurfacingOperation::PlacedCopy { body, .. } = operation else {
+    let (SurfacingOperation::PlacedCopy { body, .. }
+    | SurfacingOperation::ScaledObject { body, .. }) = operation
+    else {
         return None;
     };
     let surfaces = body.faces.iter();

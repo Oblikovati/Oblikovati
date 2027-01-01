@@ -123,6 +123,7 @@ pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::coord_scalars,
     apply_edit: wire::edit_coordinates,
     panel_request: panel::coordinates,
+    selects_result: false,
 };
 
 pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
@@ -150,6 +151,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_scalars,
     apply_edit: wire::edit_at_reference,
     panel_request: panel::at_reference,
+    selects_result: false,
 };
 
 fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {

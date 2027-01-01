@@ -3,7 +3,7 @@
 
 use super::{
     Locator, LocatorAnchor,
-    deviation::{COMB, limits_reading},
+    deviation::{COMB, comb_lines, limits_reading},
     measurement::{LocatorReading, Resolved, wrong_items},
 };
 use crate::{
@@ -62,9 +62,7 @@ impl EvaluatedPart {
         let found = found.ok_or("No overlap: expected a mesh near the surface")?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
-            reading
-                .lines
-                .extend(found.comb.iter().map(|it| vec![it.at, it.foot]));
+            reading.needles = comb_lines(&locator.options, &found.comb, None)?;
             reading.notes.push(format!("Needles: {}", found.comb.len()));
         }
         Ok(reading)

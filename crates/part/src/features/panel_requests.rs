@@ -81,6 +81,18 @@ impl PartFeatureSlice {
         input.request(spec.panel_request).err()
     }
 
+    /// True when the bodies of a new feature of this kind become the selection after OK.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
+    /// assert!(PartFeatureSlice::new(PartFeatureKind::SurfacePrimitive).selects_result());
+    /// assert!(!PartFeatureSlice::new(PartFeatureKind::Extrude).selects_result());
+    /// ```
+    pub fn selects_result(&self) -> bool {
+        spec_for(self.kind()).selects_result
+    }
+
     /// Why this tool can never use `item` in `field`; the pick then changes nothing.
     ///
     /// # Example

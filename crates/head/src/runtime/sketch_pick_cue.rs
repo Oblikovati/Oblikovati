@@ -3,6 +3,8 @@
 //! The items at the place of a click in the open sketch. The window names the selected one beside
 //! the click, and its list offers the others (#4430).
 
+mod corner_relation;
+
 use super::{
     DesktopRuntime,
     part_panels::bounds_contain,
@@ -17,7 +19,7 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 
 /// A relation mark stands beside its point, thus the click on the point also finds the mark.
-pub(super) const MARK_RADIUS_PIXELS: f64 = 8.0;
+const MARK_RADIUS_PIXELS: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PickedItem {
