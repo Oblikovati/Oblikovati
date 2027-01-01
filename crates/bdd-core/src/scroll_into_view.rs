@@ -6,6 +6,10 @@ use crate::{a11y::A11yNode, world::BddWorld};
 /// More rounds than the longest list needs, thus an endless search stops with a clear reason.
 const ROUNDS: usize = 80;
 const BUTTON: &str = "button";
+/// The list of a collapsed ribbon panel has only buttons, and the wheel moves it (#4405).
+const RIBBON_LIST: &str = "Temporary ribbon panel";
+/// The roles of the windows that hold controls.
+const WINDOWS: [&str; 3] = ["dialog", "tool bar", "frame"];
 /// The roles of the rows of a list.
 const ROWS: [&str; 2] = ["list item", "tree item"];
 
@@ -53,8 +57,10 @@ fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode, takes_farther: bool) -> Opt
     let position = nodes.iter().position(|node| is_same(node, wanted))?;
     // A closed list of a panel has the role of a row too, but it shows its value.
     let is_row = ROWS.contains(&&*wanted.role) && wanted.value.is_empty();
+    let is_in_ribbon = is_in_ribbon_list(&nodes[..position]);
     let is_near = |node: &A11yNode| match is_row {
         true => node.role == wanted.role,
+        false if is_in_ribbon => node.role == BUTTON,
         // OK stands below the part of a panel that scrolls, thus only a field gives the place.
         false => node.role != BUTTON,
     };
@@ -75,6 +81,13 @@ fn wheel_turn(nodes: &[A11yNode], wanted: &A11yNode, takes_farther: bool) -> Opt
     let (_, at) = if above_is_near { before? } else { after? };
     let notches = if above_is_near { -1 } else { 1 };
     Some(WheelTurn { at, notches })
+}
+
+/// The last window before a control holds it.
+fn is_in_ribbon_list(before: &[A11yNode]) -> bool {
+    let mut windows = before.iter().rev();
+    let window = windows.find(|node| WINDOWS.contains(&&*node.role));
+    window.is_some_and(|node| node.name == RIBBON_LIST)
 }
 
 fn is_same(node: &A11yNode, wanted: &A11yNode) -> bool {

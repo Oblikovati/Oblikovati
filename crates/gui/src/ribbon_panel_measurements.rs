@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Measure panel widths for the current ribbon appearance.
 use super::*;
+use crate::ribbon_list_scroll::ListPlace;
 
 impl RibbonPanelLayout {
     pub(super) fn use_appearance(
@@ -134,12 +135,13 @@ pub(super) fn temporary_geometry(
     let notes = is_floating_notes(display, shown);
     let h =
         24. + temporary_content_height(display.appearance, notes) * owners.icons.layout_factor();
-    let vp = ui.io().display_size[0];
+    let window = ui.io().display_size;
     let TemporaryPanel::Group(p) = shown else {
-        return ([8., top], [vp - 16., h]);
+        return ([8., top], [window[0] - 16., h]);
     };
-    let w = temporary_group_width((tab, p), layout, display, owners, (notes, vp));
-    (temporary_group_origin(display, top, w, vp), [w, h])
+    let w = temporary_group_width((tab, p), layout, display, owners, notes);
+    let bar = ui.clone_style().scrollbar_size;
+    temporary_group_place(display, top, [w, h]).in_window(window, bar)
 }
 
 fn is_floating_notes(display: &RibbonDisplayState, shown: TemporaryPanel) -> bool {
@@ -152,15 +154,13 @@ fn temporary_group_width(
     layout: &RibbonPanelLayout,
     display: &RibbonDisplayState,
     owners: &RibbonPanelOwners<'_>,
-    (floating_notes, viewport): (bool, f32),
+    floating_notes: bool,
 ) -> f32 {
     let factor = owners.icons.layout_factor();
     let measured = layout.panel_width(tab, panel).unwrap_or(108.);
     let compact = compact_temporary_width(panel, display, owners, floating_notes, factor);
     let options = options_temporary_width(panel, display, factor);
-    (measured.max(compact).max(options) + 32.)
-        .max(140.)
-        .min(viewport - 16.)
+    (measured.max(compact).max(options) + 32.).max(140.)
 }
 
 fn compact_temporary_width(
@@ -189,24 +189,16 @@ fn options_temporary_width(panel: RibbonPanel, display: &RibbonDisplayState, fac
     if top { 430. * factor } else { 280. * factor }
 }
 
-fn temporary_group_origin(
-    display: &RibbonDisplayState,
-    top: f32,
-    width: f32,
-    viewport: f32,
-) -> [f32; 2] {
-    if let Some(anchor) = display.side_anchor {
-        let x = if anchor.ends_at_x {
-            anchor.x - width
-        } else {
-            anchor.x
-        };
-        return [x, anchor.y];
+fn temporary_group_place(display: &RibbonDisplayState, top: f32, size: [f32; 2]) -> ListPlace {
+    let beside = display.side_anchor;
+    ListPlace {
+        at: beside.map_or([display.temporary_anchor, top], |anchor| {
+            [anchor.x, anchor.y]
+        }),
+        ends_at_x: beside.is_some_and(|anchor| anchor.ends_at_x),
+        is_beside: beside.is_some(),
+        size,
     }
-    [
-        display.temporary_anchor.min(viewport - width - 8.).max(8.),
-        top,
-    ]
 }
 
 pub(super) fn temporary_content_height(

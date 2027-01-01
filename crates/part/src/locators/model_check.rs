@@ -23,6 +23,7 @@ use crate::{
 use martensite_tkbrep::topods::Shape;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
+use std::sync::Arc;
 
 type Vec3 = [f64; 3];
 
@@ -39,6 +40,17 @@ pub struct ModelDefect {
     pub at: Vec3,
     /// The surface as the selection names it, such as `face:<key>`.
     pub surface: String,
+    /// `None` for an object without a problem, which only the report "All" has.
+    pub(super) check: Option<Check>,
+    pub(super) value: String,
+    pub(super) badness: f64,
+}
+
+impl ModelDefect {
+    /// Whether this row tells a problem; example: `defects.iter().filter(|it| it.is_problem())`.
+    pub fn is_problem(&self) -> bool {
+        self.check.is_some()
+    }
 }
 
 /// The checks that the user chose.
@@ -95,8 +107,8 @@ impl<'a> ModelCheck<'a> {
         if REPORT.of(self.options) == 1 {
             let is_bad = |it: &&CheckedObject| found.iter().any(|bad| bad.surface == it.tag);
             let good = objects.iter().filter(|it| !is_bad(it));
-            let good = good.map(|it| Ok(it.defect(("OK".into(), String::new(), it.middle()?))));
-            let good = good.collect::<Result<Vec<_>, String>>()?;
+            let good = good.map(CheckedObject::without_defect);
+            let good = good.collect::<Result<Vec<_>, _>>()?;
             found.extend(good);
         }
         Ok(found)
@@ -124,11 +136,15 @@ impl<'a> ModelCheck<'a> {
     pub(super) fn short_edges(&self, edges: impl Iterator<Item = (f64, Vec3)>) -> Vec<Found> {
         let least = SHORT_EDGE.of(self.options);
         let defect = |(size, at): (f64, Vec3)| {
-            let problem = match size == 0.0 {
-                true => "Zero Length Edge".to_owned(),
-                false => format!("Short Edge {}", self.length(size)),
-            };
-            (problem, self.length(least), at)
+            let texts = [size, least].map(|it| self.length(it));
+            let short = Found::new(Check::ShortEdges, "Short Edge", texts, at);
+            match size == 0.0 {
+                true => Found {
+                    problem: "Zero Length Edge".into(),
+                    ..short.worse_by(f64::INFINITY)
+                },
+                false => short.worse_by(least / size),
+            }
         };
         edges
             .filter(|(size, _)| *size < least)
@@ -143,10 +159,10 @@ impl<'a> ModelCheck<'a> {
         let place = |parts: [f64; 2]| region.place(region.at_parts(parts));
         let mut found = self.size_defects(&form, place([0.5; 2])?);
         for (axis, knots) in [&form.knots_u, &form.knots_v].into_iter().enumerate() {
-            for (problem, limit, part) in self.knot_defects(knots) {
-                let parts = if axis == 0 { [part, 0.5] } else { [0.5, part] };
-                found.push((problem, limit, place(parts)?));
-            }
+            found.extend(self.knot_defects(knots, |part| match axis {
+                0 => place([part, 0.5]),
+                _ => place([0.5, part]),
+            })?);
         }
         Ok(found)
     }
@@ -175,9 +191,11 @@ impl<'a> ModelCheck<'a> {
         let found = kinds
             .into_iter()
             .filter(|(check, is_bad, ..)| *is_bad && check.is_on(self.options));
-        found
-            .map(|(_, _, problem, limit)| (problem.to_owned(), limit.to_owned(), at))
-            .collect()
+        let found = found.map(|(check, _, problem, limit)| Found {
+            value: "Yes".into(),
+            ..Found::new(check, problem, [String::new(), limit.into()], at)
+        });
+        found.collect()
     }
 
     /// The problem of a number that is larger than its limit.
@@ -188,30 +206,54 @@ impl<'a> ModelCheck<'a> {
         };
         let limit = limit.of(self.options);
         let is_bad = check.is_on(self.options) && value > limit;
-        is_bad.then(|| (format!("{name} {value}"), limit.to_string(), at))
+        let found = Found::new(check, name, [value, limit].map(|it| it.to_string()), at);
+        is_bad.then(|| found.worse_by(value / limit))
     }
 
-    /// The problems of the knots along one direction, with the part of the range.
-    pub(super) fn knot_defects(&self, knots: &[f64]) -> Vec<(String, String, f64)> {
+    /// The problems of the knots along one direction. `place` gives the place of a part of the range.
+    pub(super) fn knot_defects(
+        &self,
+        knots: &[f64],
+        place: impl Fn(f64) -> Result<Vec3, String>,
+    ) -> Result<Vec<Found>, String> {
+        let multiple = self.multiple_knot(knots).into_iter();
+        let all = multiple.chain(self.indistinct_knots(knots));
+        let placed = all.map(|(found, part)| {
+            let at = place(part)?;
+            Ok(Found { at, ..found })
+        });
+        placed.collect()
+    }
+
+    /// The knot with the most copies, and its part of the range.
+    fn multiple_knot(&self, knots: &[f64]) -> Option<(Found, f64)> {
         let most = inner_knots(knots)
             .into_iter()
             .max_by_key(|(_, count)| *count);
         let most = most.filter(|(_, count)| *count > 1 && Check::MultipleKnots.is_on(self.options));
-        let multiple = most.map(|(part, count)| (format!("Multi-Knot {count}"), "1".into(), part));
+        most.map(|(part, count)| {
+            let texts = [count.to_string(), "1".into()];
+            let found = Found::new(Check::MultipleKnots, "Multi-Knot", texts, [0.0; 3]);
+            (found.worse_by(count as f64), part)
+        })
+    }
+
+    fn indistinct_knots(&self, knots: &[f64]) -> Option<(Found, f64)> {
         let limit = INDISTINCT_KNOTS.of(self.options);
         let near = nearest_knots(knots).filter(|(gap, _)| *gap < limit);
         let near = near.filter(|_| Check::IndistinctKnots.is_on(self.options));
-        let near = near.map(|(gap, part)| {
-            let problem = format!("Indistinct Knots {gap:e}");
-            (problem, format!("{limit:e}"), part)
-        });
-        multiple.into_iter().chain(near).collect()
+        near.map(|(gap, part)| {
+            let texts = [gap, limit].map(|it| format!("{it:e}"));
+            let found = Found::new(Check::IndistinctKnots, "Indistinct Knots", texts, [0.0; 3]);
+            (found.worse_by(limit / gap), part)
+        })
     }
 }
 
 impl EvaluatedPart {
     /// The problems of the surfaces and the curves of `part` with the `fields` of the panel. `picked`
-    /// has the selected items, for the option "Active".
+    /// has the selected items, for the option "Active". The results of the check stay available for
+    /// [`Self::model_check_results`].
     ///
     /// # Example
     /// ```
@@ -236,6 +278,8 @@ impl EvaluatedPart {
             return Err(refused("Nothing to check".into(), "one or more objects"));
         }
         let check = ModelCheck::new(options, units);
-        check.report(&objects).map_err(refuse)
+        let found = check.report(&objects).map_err(refuse)?;
+        self.locator_cache().last_check = Arc::new(found.clone());
+        Ok(found)
     }
 }

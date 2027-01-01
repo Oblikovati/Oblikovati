@@ -383,7 +383,7 @@ impl NumberField {
         format!("{}: {}", self.label, self.shown(self.of(options), units))
     }
 
-    fn shown(&self, value: f64, units: &UnitsOfMeasure) -> String {
+    pub(super) fn shown(&self, value: f64, units: &UnitsOfMeasure) -> String {
         match self.dimension {
             _ if value.is_infinite() => "infinity".into(),
             Dimension::Unitless => value.to_string(),

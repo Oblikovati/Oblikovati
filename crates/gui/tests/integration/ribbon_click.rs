@@ -358,3 +358,5 @@ mod icon_commands;
 mod tabs_and_tips;
 
 mod command_menu;
+
+mod list_wheel;
