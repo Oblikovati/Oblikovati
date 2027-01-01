@@ -66,6 +66,7 @@ pub(crate) mod sheet_sections;
 mod spatial;
 mod spatial_helpers;
 mod strokes;
+pub(crate) mod transfer_form;
 #[cfg(test)]
 mod w2a_tests;
 mod wire_plane;

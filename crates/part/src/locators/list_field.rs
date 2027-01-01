@@ -95,7 +95,16 @@ pub(super) const PICK: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 11] = [
+/// The objects that Check Model examines.
+pub(super) const OBJECTS: ListField = ListField {
+    id: "checkedObjects",
+    label: "Objects",
+    options: &["Visible", "Active", "All"],
+    usual: 0,
+};
+
+const FIELDS: [&ListField; 12] = [
+    &OBJECTS,
     &ISO_CURVATURE,
     &HORIZON,
     &FIND,

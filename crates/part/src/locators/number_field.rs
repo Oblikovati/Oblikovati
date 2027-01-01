@@ -268,7 +268,48 @@ pub(super) const DIRECTION: [&NumberField; 3] = [
     &direction("viewDirectionZ", "View Direction Z", -1.0),
 ];
 
-const FIELDS: [&NumberField; 33] = [
+/// The limits of Check Model.
+pub(super) const SHORT_EDGE: NumberField = NumberField {
+    id: "shortEdgeLength",
+    label: "Short Edges",
+    usual: 0.01, // tol:transfer — 0.1 mm
+    ..RADIUS_MIN
+};
+pub(super) const INDISTINCT_KNOTS: NumberField = NumberField {
+    id: "indistinctKnotDistance",
+    label: "Indistinct Knots",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 1.0e-6,          // tol:parameter — the usual distance of the class-A tools
+    limits: [1.0e-12, 1.0], // tol:input-range — a distance of parameters
+};
+pub(super) const MOST_DEGREE: NumberField = NumberField {
+    id: "mostDegree",
+    label: "Maximum Degree",
+    dimension: Dimension::Unitless,
+    is_count: true,
+    usual: 7.0,
+    limits: [1.0, 25.0],
+};
+pub(super) const MOST_SPANS: NumberField = NumberField {
+    id: "mostSpans",
+    label: "Maximum spans allowed",
+    usual: 200.0,
+    limits: [1.0, 10_000.0],
+    ..MOST_DEGREE
+};
+pub(super) const CHECK_ANGLE: NumberField = NumberField {
+    id: "checkAngle",
+    label: "Tangent Angle G1",
+    ..ANGLE_LIMIT
+};
+
+const FIELDS: [&NumberField; 38] = [
+    &SHORT_EDGE,
+    &INDISTINCT_KNOTS,
+    &MOST_DEGREE,
+    &MOST_SPANS,
+    &CHECK_ANGLE,
     &CURVATURE_VALUE,
     &SUBDIVISIONS,
     EYE[0],

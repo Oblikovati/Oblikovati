@@ -9,6 +9,7 @@ use crate::steps::{
             notes::{recall, remember},
         },
         geometry_probe::{distance, dot, edge_samples, minus},
+        locator_text::assert_label_at,
         nav_pick::view_pick::assert_picked,
         shared::{add_named_feature, click_ui_widget, start_named_tool},
         surfaces_ext::faces::add_box,
@@ -179,10 +180,12 @@ fn then_results_show_short_edge(world: &mut BddWorld, expected_mm: f64) {
 
 #[then("clicking the row selects the surface and marks the edge location")]
 fn then_clicking_row_selects_and_marks(world: &mut BddWorld) {
+    look_down_at(world, [0.0, 1.25, 0.0]);
     click_ui_widget(world, "Short Edge");
     expect::browser_rows(world, &[CHECKED], true);
     assert_picked(world, &[CHECKED]);
-    expect::text_shown(world, &["Short Edge"]);
+    // The mark is at the middle of the edge, and the list has the same words.
+    assert_label_at(world, "Short Edge 0.05 mm", [0.0025, 0.0, 0.0]);
 }
 
 #[given("an interior panel with a sharp convex edge")]

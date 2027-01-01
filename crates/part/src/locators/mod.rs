@@ -67,6 +67,10 @@ mod mesh_deviation_tests;
 mod min_max_curvature;
 #[cfg(test)]
 mod min_max_curvature_tests;
+mod model_check;
+mod model_check_panel;
+#[cfg(test)]
+mod model_check_tests;
 mod number_field;
 mod paint;
 mod panel;

@@ -17,6 +17,8 @@ mod edit;
 mod label_move;
 #[path = "locator_marker.rs"]
 mod marker;
+#[path = "locator_model_check.rs"]
+mod model_check;
 #[path = "locator_paint.rs"]
 mod paint;
 #[path = "locator_picks.rs"]
@@ -90,6 +92,8 @@ pub(super) struct Locators {
     last_press: LastPress,
     /// The open panel of Delete Locators or of Pick Locator.
     cleanup: Option<cleanup::TypesPanel>,
+    /// The open panel of Check Model.
+    model_check: Option<model_check::ModelCheck>,
     /// The fields of the last panel of Pick Locator: they tell what a click takes.
     pickable: cleanup::ChangedFields,
     key: Option<(DocumentId, u64)>,
@@ -114,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A command that does not use the panel of a new locator.
     fn try_command_without_panel(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_command_of_all_locators(command)?
+            || self.try_model_check(command)?
             || self.try_ruler_command(command)?
             || self.try_precision_command(command)?)
     }
@@ -313,6 +318,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn end_locator_tools(&mut self) {
         self.frame.locators.mover = None;
         self.frame.locators.cleanup = None;
+        self.frame.locators.model_check = None;
         self.frame.locators.ruler = None;
         self.frame.locators.precision = None;
         if let Err(reason) = self.keep_finished_locator() {
@@ -329,7 +335,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The label follows an option at once. `false` when another panel is open.
     pub(super) fn edit_locator_panel(&mut self, field: &str, value: &PanelValue) -> bool {
-        if self.edit_cleanup_panel(field, value) {
+        if self.edit_cleanup_panel(field, value) || self.edit_model_check(field, value) {
             return true;
         }
         if !self.locator_panel_is_open() {
@@ -448,6 +454,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Cancel forgets the locator that the open panel shows.
     pub(super) fn cancel_locator_panel(&mut self) {
         self.frame.locators.cleanup = None;
+        self.frame.locators.model_check = None;
         if self.locator_panel_is_open() {
             self.frame.locators.tool = None;
             self.frame.locators.key = None;

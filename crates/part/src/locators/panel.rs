@@ -17,6 +17,7 @@ use super::{
     interior::INTERIOR,
     list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
+    model_check_panel::is_check_switch,
     number_field::number_field,
     paint::painted_sections,
     surface_curve_panel::{AUTO_UPDATE, HISTORY, POINT, UPDATE, complete_curve_panel},
@@ -60,7 +61,7 @@ const SWITCHES: [&str; 20] = [
 ];
 
 fn is_switch(item: &str) -> bool {
-    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item)
+    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item) || is_check_switch(item)
 }
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {

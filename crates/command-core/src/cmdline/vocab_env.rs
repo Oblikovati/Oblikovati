@@ -118,6 +118,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.ContactAnalysis", "CONTACTANALYSIS", &[], CommandCategory::Manage, CommandContext::Part, "Show where a sphere touches surfaces and where they are too sharp.", "CONTACTANALYSIS"),
     CommandSpec::new("Inspect.CurvatureEvaluation", "CURVATUREEVALUATION", &[], CommandCategory::Manage, CommandContext::Part, "Draw the curves of one curvature on surfaces.", "CURVATUREEVALUATION"),
     CommandSpec::new("Inspect.Horizon", "HORIZON", &[], CommandCategory::Manage, CommandContext::Part, "Draw the curves where surfaces turn away from a view point.", "HORIZON"),
+    CommandSpec::new("Inspect.CheckModel", "CHECKMODEL", &[], CommandCategory::Manage, CommandContext::Part, "List the problems of the surfaces that would stop a data transfer.", "CHECKMODEL"),
     CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),
     CommandSpec::new("Inspect.MoveLocator", "MOVELOCATOR", &[], CommandCategory::Manage, CommandContext::Part, "Move the label of a measurement in the view.", "MOVELOCATOR"),
     CommandSpec::new("Inspect.DeleteLocators", "DELETELOCATORS", &[], CommandCategory::Manage, CommandContext::Part, "Delete all locators of the chosen types.", "DELETELOCATORS"),
