@@ -5,9 +5,9 @@ use super::{
     LocatorKind, LocatorOptions, LocatorTool,
     angle_comb::AUTO_SCALE,
     angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
+    comb_options::{self, INVERT, comb_sections, disable_automatic_fields},
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
-    curve_curvature::{comb_sections, disable_automatic_scale},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
@@ -45,6 +45,10 @@ const SWITCHES: [&str; 13] = [
     AUTO_SCALE,
     CHAIN_SELECT,
 ];
+
+fn is_switch(item: &str) -> bool {
+    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item)
+}
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
     let subject = format!("locator option {field:?} with {value:?}");
@@ -112,24 +116,34 @@ impl LocatorOptions {
         Ok(())
     }
 
+    fn project(&mut self, mode: &str, view: [f64; 3]) {
+        self.projected_along = (mode == PROJECTED).then_some(view);
+    }
+
     fn set(&mut self, field: &str, value: &PanelValue, view: [f64; 3]) -> Result<(), DomainError> {
         match (field, value) {
-            (MODE, PanelValue::Choice(mode)) => {
-                self.projected_along = (mode == PROJECTED).then_some(view);
-            }
+            (MODE, PanelValue::Choice(mode)) => self.project(mode, view),
             (field, PanelValue::Choice(chosen)) if is_choice(field, chosen) => {
                 self.choices.insert(field.to_owned(), chosen.clone());
             }
             (PREFIX, PanelValue::Toggle(shown)) => self.show_prefix = *shown,
             (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
-            (item, PanelValue::Toggle(shown)) if SWITCHES.contains(&item) => {
+            (INVERT, _) => self.invert_comb(),
+            (item, PanelValue::Toggle(shown)) if is_switch(item) => {
                 self.switched.insert(field.to_owned(), *shown);
             }
             (START | END, value) => self.set_range(field, value)?,
             _ => return Err(not_an_option(field, value)),
         }
         Ok(())
+    }
+
+    /// A second press removes the first one.
+    fn invert_comb(&mut self) {
+        if self.switched.remove(INVERT).is_none() {
+            self.switched.insert(INVERT.to_owned(), true);
+        }
     }
 
     fn set_range(&mut self, field: &str, value: &PanelValue) -> Result<(), DomainError> {
@@ -164,7 +178,7 @@ impl LocatorTool {
         panel.sections = self.sections(options, units, picked);
         match self.kind {
             LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
-            LocatorKind::CurveCurvature => disable_automatic_scale(&mut panel, options),
+            LocatorKind::CurveCurvature => disable_automatic_fields(&mut panel, options),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
             _ => {}
         }
