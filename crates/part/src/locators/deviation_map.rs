@@ -17,7 +17,6 @@ use super::{
 };
 use crate::{
     eval::EvaluatedPart,
-    kernel::body_queries::locator_geometry::nearest_place,
     tolerances::CONFUSION_TOL,
     vec3::{dist, dot, sub},
 };
@@ -220,7 +219,7 @@ impl MapCheck<'_> {
     fn grids(&self, colored: &SurfaceSet) -> Result<Vec<SurfaceGrid<MapPlace>>, String> {
         let is_long = |a: &MapPlace, b: &MapPlace| dist(a.at, b.at) > self.limit;
         let of_face = |face: &SurfaceFace| {
-            let on_face = |at: &[f64; 3]| self.measure(nearest_place(&face.shape, *at)?);
+            let on_face = |at: &[f64; 3]| self.measure(face.places.foot(*at)?.at);
             SurfaceGrid::new(&face.triangles, on_face, is_long)
         };
         let faces = colored.faces.iter().map(of_face);

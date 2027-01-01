@@ -17,8 +17,10 @@ use super::{
     interior::INTERIOR,
     list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
+    model_check_panel::is_check_switch,
     number_field::number_field,
     paint::painted_sections,
+    surface_curve_panel::{AUTO_UPDATE, HISTORY, POINT, UPDATE, complete_curve_panel},
     tool_of_command,
 };
 use crate::document::PartDocument;
@@ -35,7 +37,10 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 17] = [
+const SWITCHES: [&str; 20] = [
+    AUTO_UPDATE,
+    HISTORY,
+    POINT,
     ABSOLUTE,
     BANDS,
     MIN,
@@ -56,7 +61,7 @@ const SWITCHES: [&str; 17] = [
 ];
 
 fn is_switch(item: &str) -> bool {
-    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item)
+    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item) || is_check_switch(item)
 }
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -139,6 +144,8 @@ impl LocatorOptions {
             (TEXT, PanelValue::Text(words)) => self.text.clone_from(words),
             (RESET, _) => *self = Self::default(),
             (INVERT, _) => self.invert_comb(),
+            // The view measures again, and the options stay.
+            (UPDATE, _) => {}
             (item, PanelValue::Toggle(shown)) if is_switch(item) => {
                 self.switched.insert(field.to_owned(), *shown);
             }
@@ -192,6 +199,7 @@ impl LocatorTool {
             LocatorKind::ContactAnalysis => add_contact_sliders(&mut panel, units),
             LocatorKind::CurveDeviation => disable_waiting_range(&mut panel, options, picked),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
+            kind if kind.draws_curves() => complete_curve_panel(kind, &mut panel, picked),
             _ => {}
         }
         Some(panel)
@@ -210,7 +218,7 @@ impl LocatorTool {
             LocatorKind::CurveDeviation => between_curves(),
             LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
-            kind if kind.is_painted() => painted_sections(kind, options, units),
+            kind if kind.is_drawn_on_surfaces() => painted_sections(kind, options, units),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
             LocatorKind::CurveCurvature => comb_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),

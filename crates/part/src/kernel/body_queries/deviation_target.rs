@@ -2,6 +2,7 @@
 //! What a deviation goes to, and the limits of the distance on a piece of the source (#4405).
 
 use super::{
+    FaceProjector,
     bezier_pieces::{Piece, edge_pieces, face_pieces},
     deviation_range::Deviation,
     differential::edge_curve_and_range,
@@ -32,6 +33,8 @@ pub(crate) struct NearTarget {
     seen: Option<(Vec3, Shape)>,
     /// The target is in the hull of these points.
     hull: Vec<Vec3>,
+    /// The searches on a face; an edge has none.
+    places: Option<FaceProjector>,
 }
 
 impl DeviationTarget {
@@ -115,12 +118,19 @@ fn near_limits(targets: &[NearTarget], piece: &Piece, found: &Deviation, reach: 
 
 impl NearTarget {
     fn new(shape: Shape, seen: Option<(Vec3, Shape)>) -> Result<Self, String> {
-        let pieces = match topods::face(&shape) {
-            Ok(_) => face_pieces(&shape)?,
-            Err(_) => edge_pieces(&shape, [0.0, 1.0])?,
+        let places = topods::face(&shape).is_ok();
+        let places = places.then(|| FaceProjector::new(&shape)).transpose()?;
+        let pieces = match places {
+            Some(_) => face_pieces(&shape)?,
+            None => edge_pieces(&shape, [0.0, 1.0])?,
         };
         let hull = pieces.iter().flat_map(Piece::control_points).collect();
-        Ok(Self { shape, seen, hull })
+        Ok(Self {
+            shape,
+            seen,
+            hull,
+            places,
+        })
     }
 
     /// An edge as the user sees it along the direction `along`.
@@ -132,7 +142,10 @@ impl NearTarget {
 
     fn measure(&self, at: Vec3) -> Result<Deviation, String> {
         let from = self.seen(at);
-        let foot = nearest_place(&self.shape, from)?;
+        let foot = match &self.places {
+            Some(face) => face.foot(from)?.at,
+            None => nearest_place(&self.shape, from)?,
+        };
         let distance = dist(from, foot);
         Ok(Deviation { distance, at, foot })
     }

@@ -14,6 +14,7 @@ use super::{
     interior::INTERIOR,
     measurement::{LocatorReading, LocatorValue, Resolved, SizedLine, ValueUnit, wrong_items},
     number_field::DEVIATION_SCALE,
+    surface_curve_panel::POINT,
 };
 use crate::{
     eval::EvaluatedPart,
@@ -39,7 +40,10 @@ impl LocatorKind {
             || self.is_continuity()
             || matches!(
                 self,
-                Self::ArcLength | Self::MinMaxCurvature | Self::CurveCurvature
+                Self::ArcLength
+                    | Self::MinMaxCurvature
+                    | Self::CurveCurvature
+                    | Self::CurvatureCurves
             )
     }
 
@@ -72,7 +76,7 @@ impl LocatorKind {
             MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
             COMB => self != Self::SurfaceContinuity,
             MODIFY_RANGE => matches!(self, Self::CurveCurvature | Self::CurveDeviation),
-            ABSOLUTE | BANDS => false,
+            ABSOLUTE | BANDS | POINT => false,
             GUIDE | SIMPLE | CHAIN_SELECT | CONNECT | INTERIOR | comb_options::INVERT => false,
             item if comb_options::SWITCHES.contains(&item) => false,
             _ => true,

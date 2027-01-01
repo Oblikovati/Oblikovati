@@ -1,8 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The parameters of a face inside its borders, and the parts of a path that are there (#4405).
 
-use super::locator_geometry::{surface_and_range, text};
-use crate::tolerances::CONFUSION_TOL;
+use super::{
+    curvature_range::CurvatureType,
+    differential_helpers::eval_face_curvature_at,
+    locator_geometry::{surface_and_range, text},
+};
+use crate::{
+    tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
+    vec3::{cross, normalize},
+};
 use martensite_tkbrep::{
     brep_adaptor::BRepAdaptorSurface,
     topods::{self, Shape},
@@ -91,6 +98,29 @@ impl FaceRegion {
             found.push((at, is_inside));
         }
         Ok(found)
+    }
+
+    /// The unit normal of the surface on its first side, as the parameters give it. A place without a
+    /// tangent plane has none.
+    pub(crate) fn normal(&self, [u, v]: Uv) -> Result<Option<Vec3>, String> {
+        let at = self.surface.d1(u, v).map_err(text)?;
+        let [along_u, along_v] = [at.d1u, at.d1v].map(|it| [it.x(), it.y(), it.z()]);
+        Ok(normalize(cross(along_u, along_v), SINGULARITY_TOL))
+    }
+
+    /// The curvature of the `kind` toward the normal (1/cm, or 1/cm² for the Gaussian one). The normal
+    /// of a reversed face is on the other side.
+    pub(crate) fn curvature(
+        &self,
+        uv: Uv,
+        kind: CurvatureType,
+        is_reversed: bool,
+    ) -> Result<Option<f64>, String> {
+        if self.normal(uv)?.is_none() {
+            return Ok(None);
+        }
+        let (_, _, sample) = eval_face_curvature_at(&self.surface, is_reversed, uv[0], uv[1])?;
+        Ok(Some(kind.of(&sample)))
     }
 
     fn places(&self, path: &[Uv]) -> Result<Vec<Vec3>, String> {

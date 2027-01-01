@@ -129,7 +129,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the stitch is built on side A only|\
     the surface \"trim_b\" is hidden|\
     the surface from that face has the same outer boundary and the same hole|\
-    the surface has a curvature evaluation in its construction history|\
     the surface is closed in U and open in V|\
     the surface is not accepted as the primary surface|\
     the surface of the first curve grows on its original side|\

@@ -52,6 +52,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The partial length follows the pointer.
     pub(in crate::runtime) fn drag_locator_marker(&mut self, position: [i32; 2]) {
+        self.drag_view_point(position);
         let Some((part, at)) = self.marker_place_below(position) else {
             return;
         };
@@ -86,6 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The new place of the marker is one step of the history.
     pub(in crate::runtime) fn release_locator_marker(&mut self) {
+        self.release_view_point();
         let Some(drag) = self.frame.locators.marker.take() else {
             return;
         };

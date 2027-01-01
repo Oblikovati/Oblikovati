@@ -135,6 +135,8 @@ impl EvaluatedPart {
             LocatorKind::DeviationMap => self.deviation_map_reading(locator),
             LocatorKind::ContactAnalysis => self.contact_reading(locator),
             LocatorKind::PatchPrecision => self.patch_precision_reading(locator),
+            LocatorKind::CurvatureCurves => self.curvature_curves_reading(locator),
+            LocatorKind::Horizon => self.horizon_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }

@@ -5,6 +5,7 @@ use super::{
     Locator, LocatorKind, LocatorOptions,
     contact_analysis::{contact_legend, contact_sections},
     deviation_map::{map_legend, map_sections},
+    surface_curve_panel::surface_curve_sections,
     surface_grid::{GridPlace, SurfaceGrid},
 };
 use crate::vec3::{cross, dot, sub};
@@ -115,13 +116,13 @@ fn fan(polygon: &[Leveled]) -> Vec<[Vec3; 3]> {
 }
 
 impl LocatorKind {
-    /// It colors surfaces instead of measuring one value.
-    pub(super) fn is_painted(self) -> bool {
-        matches!(self, Self::DeviationMap | Self::ContactAnalysis)
+    /// It puts colors or curves on surfaces instead of measuring one value.
+    pub(super) fn is_drawn_on_surfaces(self) -> bool {
+        self.draws_curves() || matches!(self, Self::DeviationMap | Self::ContactAnalysis)
     }
 }
 
-/// The fields of a kind that `is_painted`.
+/// The fields of a kind that `is_drawn_on_surfaces`.
 pub(super) fn painted_sections(
     kind: LocatorKind,
     options: &LocatorOptions,
@@ -129,6 +130,7 @@ pub(super) fn painted_sections(
 ) -> Vec<PanelSection> {
     match kind {
         LocatorKind::DeviationMap => map_sections(options, units),
+        kind if kind.draws_curves() => surface_curve_sections(kind, options, units),
         _ => contact_sections(options, units),
     }
 }
