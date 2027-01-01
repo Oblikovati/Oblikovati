@@ -108,6 +108,47 @@ fn ok_that_the_command_does_not_permit_disables_the_button() {
     assert!(!window.is_enabled("Fill All"));
 }
 
+/// A panel with the button `id` after the other ones.
+fn with_button(id: &str, selected: usize) -> Window {
+    let mut window = Window::new(selected);
+    let mut spec = fill_panel(selected);
+    spec.sections[0].controls.push(PanelControlSpec::Button {
+        id: id.into(),
+        label: "Extra".into(),
+        enabled: true,
+    });
+    window.panel = GenericPropertyPanel::default();
+    window.panel.open(spec);
+    window
+}
+
+#[test]
+fn a_delete_button_changes_its_field_before_ok() {
+    let events = with_button(PanelControlSpec::ACCEPT_DELETE, 1).click("Extra");
+    let [PropertyPanelEvent::FieldChanged { field_id, .. }, last] = &events[..] else {
+        panic!("expected a change and OK, got {events:?}");
+    };
+    assert_eq!(field_id, PanelControlSpec::ACCEPT_DELETE);
+    assert_eq!(*last, PropertyPanelEvent::Ok);
+}
+
+#[test]
+fn a_done_button_accepts_a_complete_panel_and_closes_another_one() {
+    for (selected, expected) in [(1, PropertyPanelEvent::Ok), (0, PropertyPanelEvent::Cancel)] {
+        let events = with_button(PanelControlSpec::DONE, selected).click("Extra");
+        assert_eq!(events, [expected], "{selected} selected");
+    }
+}
+
+#[test]
+fn a_panel_with_a_preview_button_shows_the_result_only_after_the_press() {
+    let mut window = with_button(PanelControlSpec::PREVIEW, 1);
+    window.panel.offer_preview();
+    assert!(!window.panel.shows_preview());
+    assert_eq!(window.click("Extra"), [], "no field changed");
+    assert!(window.panel.shows_preview());
+}
+
 /// The host gets the event of OK, thus the panel stays open or closes as after OK.
 #[test]
 fn a_click_gives_the_event_of_ok_one_time() {

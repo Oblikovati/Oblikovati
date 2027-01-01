@@ -132,7 +132,8 @@ impl GenericPropertyPanel {
     /// assert!(panel.shows_preview());
     /// ```
     pub fn offer_preview(&mut self) {
-        self.preview.get_or_insert(true);
+        let waits = self.spec.as_ref().is_some_and(table::has_preview_button);
+        self.preview.get_or_insert(!waits);
     }
 
     /// Whether the user wants to see the result in the view before OK.
@@ -412,14 +413,17 @@ impl GenericPropertyPanel {
             return;
         };
         self.bounds = Some(crate::widget_abi::window_bounds(ui));
-        let c = (
-            &mut self.preview,
-            &mut self.presets,
-            &mut self.toolbar_options,
-            &mut self.disable_single_enter,
-        );
+        let options = (&mut self.toolbar_options, &mut self.disable_single_enter);
+        let c = (&mut self.preview, &mut self.presets, options.0, options.1);
         pages::draw_panel_chrome(ui, spec, c, events);
         self.draw_spec_body(ui, custom_drawer, events);
+        self.start_preview_after_press(events);
+    }
+
+    fn start_preview_after_press(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        if table::take_preview_press(events) {
+            self.preview = Some(true);
+        }
     }
 
     fn draw_spec_body(

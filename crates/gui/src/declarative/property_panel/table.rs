@@ -5,7 +5,7 @@ use super::{PropertyPanelEvent, inputs::FieldStates, table_titles::draw_titles};
 use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{ListClipper, TableFlags, Ui};
-use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use std::cell::Cell;
 
 thread_local! {
@@ -50,12 +50,41 @@ pub(super) fn draw_accept_button(
     let PanelControlSpec::Button { id, label, .. } = control else {
         return false;
     };
-    if id != PanelControlSpec::ACCEPT {
+    let Some((enabled, made)) = answer_of(id, can_ok) else {
         return false;
+    };
+    let _disabled = ui.begin_disabled(!enabled);
+    if ui.push_button(format!("{label}##btn-{id}")) {
+        events.extend(made);
     }
-    let name = format!("{label}##btn-{id}");
-    super::controls::draw_action_button(ui, &name, can_ok, PropertyPanelEvent::Ok, events);
     true
+}
+
+/// Whether the panel has a button that shows the result.
+pub(super) fn has_preview_button(spec: &PropertyPanelSpec) -> bool {
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    controls.any(|control| control.id() == PanelControlSpec::PREVIEW)
+}
+
+/// Take the press of the button that shows the result. It changes the panel and no field.
+pub(super) fn take_preview_press(events: &mut Vec<PropertyPanelEvent>) -> bool {
+    let count = events.len();
+    events.retain(|event| {
+        !matches!(event, PropertyPanelEvent::FieldChanged { field_id, .. } if field_id == PanelControlSpec::PREVIEW)
+    });
+    events.len() < count
+}
+
+/// Whether a button that answers the panel is available, and the events that it makes.
+fn answer_of(id: &str, can_ok: bool) -> Option<(bool, Vec<PropertyPanelEvent>)> {
+    let press = || PropertyPanelEvent::changed(id, PanelValue::Toggle(true));
+    match id {
+        PanelControlSpec::ACCEPT => Some((can_ok, vec![PropertyPanelEvent::Ok])),
+        PanelControlSpec::ACCEPT_DELETE => Some((can_ok, vec![press(), PropertyPanelEvent::Ok])),
+        PanelControlSpec::DONE if can_ok => Some((true, vec![PropertyPanelEvent::Ok])),
+        PanelControlSpec::DONE => Some((true, vec![PropertyPanelEvent::Cancel])),
+        _ => None,
+    }
 }
 
 /// A table draws its cells itself, thus it must know which of them are disabled or refused (#4405).
