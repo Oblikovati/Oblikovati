@@ -5,6 +5,7 @@ use super::{
     Locator,
     LocatorAnchor::{self, OnEdge},
     LocatorKind,
+    deviation_samples::DeviationSample,
     paint::LocatorPaint,
 };
 use crate::{
@@ -85,6 +86,8 @@ pub(crate) struct LocatorReading {
     pub(crate) comb: Vec<(Vec<Vec3>, bool)>,
     /// The colors on the surfaces.
     pub(crate) paint: LocatorPaint,
+    /// The measured places of a deviation or of a continuity, for the table.
+    pub(crate) samples: Vec<DeviationSample>,
 }
 
 /// The geometry of an anchor in the part as it is now.

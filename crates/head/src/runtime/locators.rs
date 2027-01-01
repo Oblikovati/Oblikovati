@@ -31,6 +31,8 @@ mod rows;
 mod ruler;
 #[path = "locator_sight.rs"]
 mod sight;
+#[path = "locator_table.rs"]
+mod table;
 
 use super::{DesktopRuntime, double_press::LastPress};
 use drawing::DrawnLocator;

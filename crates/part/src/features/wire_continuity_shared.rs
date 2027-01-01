@@ -31,6 +31,8 @@ const PERCENT: f64 = 100.0;
 pub struct EdgeStation {
     /// The place on the edge (cm).
     pub at: [f64; 3],
+    /// The nearest place on the edge of the other surface (cm).
+    pub(crate) other: [f64; 3],
     pub gap_mm: f64,
     pub angle_deg: f64,
     /// The difference of the curvatures as a part of the larger one.
@@ -72,6 +74,7 @@ impl EdgeStation {
             normal: rated.normal,
             curvatures: rated.joint.curvatures,
             at: sample.point_a,
+            other: sample.point_b,
             gap_mm: sample.g0_gap * MM_PER_CM,
             angle_deg: sample.g1_angle_deg,
             curvature_ratio: sample.g2_curv_diff,
