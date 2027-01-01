@@ -124,10 +124,11 @@ impl<F: DocumentFiles> Workspace<F> {
         let takes_keypoints = kind == SelectorKind::Vertex && self.repl().active_tool().is_some();
         let id = self.picked_part()?;
         let (evaluated, part) = self.state.pickable_part(id)?;
-        match evaluated.pick_item(part, kind, line, spans, aperture)? {
-            None if takes_keypoints => Ok(evaluated.pick_keypoint(part, line, spans, aperture)?),
-            item => Ok(item),
-        }
+        let item = match takes_keypoints {
+            true => evaluated.pick_point_or_keypoint(part, line, spans, aperture),
+            false => evaluated.pick_item(part, kind, line, spans, aperture),
+        };
+        Ok(item?)
     }
 
     /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the

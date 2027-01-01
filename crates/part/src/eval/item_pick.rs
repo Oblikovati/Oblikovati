@@ -286,10 +286,20 @@ impl EvaluatedPart {
 
     /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
     fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        self.point_item_or(sight, Vec::new())
+    }
+
+    /// The nearest point, where `others` have the same rank as the vertices.
+    pub(super) fn point_item_or(
+        &self,
+        sight: &Sight<'_>,
+        others: Vec<[f64; 3]>,
+    ) -> Result<Option<String>, DomainError> {
         if let Some(point) = self.work_point_item(sight) {
             return Ok(Some(point));
         }
-        let points = self.candidate_pick_points(sight)?;
+        let mut points = self.candidate_pick_points(sight)?;
+        points.extend(others);
         let nearest = self.nearest_seen_point(sight, points)?;
         let point = nearest.map(crate::features::panel_input::point_text);
         // A scan has many points beside each corner of a body, thus the corner is first.
@@ -307,7 +317,7 @@ impl EvaluatedPart {
         Ok(points)
     }
 
-    pub(super) fn nearest_seen_point(
+    fn nearest_seen_point(
         &self,
         sight: &Sight<'_>,
         points: Vec<[f64; 3]>,

@@ -6,9 +6,9 @@ use crate::PartDocument;
 use oblikovati_foundation::DomainError;
 
 impl EvaluatedPart {
-    /// The center, the middle, or a quarter of a visible keypoint curve under a view line. Only a
-    /// tool that asks for a point takes them, because a plain click there selects the curve. The
-    /// arguments are as in [`Self::pick_item`].
+    /// The nearest point under a view line, with the center, the middle, and the quarters of the
+    /// visible keypoint curves. It is for a tool that asks for a point, because a plain click there
+    /// selects the curve. The arguments are as in [`Self::pick_item`].
     ///
     /// # Example
     /// ```
@@ -17,10 +17,10 @@ impl EvaluatedPart {
     /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
     /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
-    /// let point = evaluated.pick_keypoint(&part, line, &[([0.0, 100.0], false)], [0.1, 0.0]);
+    /// let point = evaluated.pick_point_or_keypoint(&part, line, &[([0.0, 100.0], false)], [0.1, 0.0]);
     /// assert_eq!(point.unwrap(), None);
     /// ```
-    pub fn pick_keypoint(
+    pub fn pick_point_or_keypoint(
         &self,
         part: &PartDocument,
         line: [[f64; 3]; 2],
@@ -28,9 +28,7 @@ impl EvaluatedPart {
         aperture: [f64; 2],
     ) -> Result<Option<String>, DomainError> {
         let points = self.visible_keypoints(part).collect();
-        let sight = Sight::new(part, line, spans, aperture);
-        let nearest = self.nearest_seen_point(&sight, points)?;
-        Ok(nearest.map(crate::features::panel_input::point_text))
+        self.point_item_or(&Sight::new(part, line, spans, aperture), points)
     }
 
     /// The center, the middle, and the quarters of each visible keypoint curve.
