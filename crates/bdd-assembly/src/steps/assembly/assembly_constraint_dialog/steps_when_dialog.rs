@@ -16,6 +16,7 @@ use super::{
 };
 use crate::world::BddWorld;
 use cucumber::when;
+use oblikovati_bdd_core::{BddArea, KEYSYM_CONTROL_L};
 
 #[when("the user chooses Apply")]
 #[when("the user chooses Apply with the first Assembly type and first solution")]
@@ -239,7 +240,12 @@ fn when_cancel_and_undo_drive(world: &mut BddWorld) {
 
 #[when("the user redoes the change")]
 fn when_redo_drive(world: &mut BddWorld) {
-    drive_redo(world);
+    // The scenarios for Project to 3D Sketch have the same words for a part.
+    if world.area.is_none_or(|area| area == BddArea::Assembly) {
+        return drive_redo(world);
+    }
+    let pressed = world.key_combo(&[KEYSYM_CONTROL_L], u32::from(b'y'));
+    pressed.expect("press Ctrl+Y");
 }
 
 #[when("the user chooses Modify from the Angle relationship context menu")]
