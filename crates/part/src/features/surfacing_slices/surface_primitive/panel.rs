@@ -73,6 +73,18 @@ fn reads(shape: &PrimitiveShape, sphere_type: &str, field: &str) -> bool {
     shape.args.contains(&field) && !(no_sweep && field == "sweep")
 }
 
+/// True when `field` has an effect for the chosen shape and sphere type.
+pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    let choice = |id: &str, first: &'static str| match values.get(id) {
+        Some(PanelValue::Choice(choice)) => choice.clone(),
+        _ => first.to_owned(),
+    };
+    let label = choice("shape", LABELS[0]);
+    let shape = SHAPES.iter().find(|shape| shape.label == label);
+    let sphere_type = choice("sphereType", SPHERE_LABELS[0]);
+    !FIELDS.contains(&field) || shape.is_some_and(|shape| reads(shape, &sphere_type, field))
+}
+
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let label = input.choice("shape")?;
     let shape = SHAPES.iter().find(|shape| shape.label == label);

@@ -6,8 +6,8 @@ use crate::{
         surfacing_feature::SurfacingFeatureDefinition,
     },
     features::{
-        PartFeatureKind as Kind,
-        test_args_fixture::{Fixture, chosen, fixture, selected},
+        PartFeatureKind as Kind, shown_fields,
+        test_args_fixture::{Fixture, chosen, fixture, selected, typed},
     },
 };
 use oblikovati_command_core::PanelValue;
@@ -110,4 +110,72 @@ fn the_sizes_of_each_shape_follow_their_parameters() {
             assert_ne!(nets(&body(&part)), before, "{shape} {key}");
         }
     }
+}
+
+const ALWAYS: [&str; 3] = ["shape", "position", "typedPosition"];
+
+/// The panel shows only the inputs of the chosen shape, and a value in a field that it does not
+/// show does not change the surface.
+#[test]
+fn each_shape_shows_only_its_own_fields() {
+    let round = ["axis", "radius", "sweep", "height", "capped"].as_slice();
+    let shapes: [(&str, &str, &[&str]); 7] = [
+        ("Plane", "Surface", &["axis", "width", "depth"]),
+        ("Cube", "Surface", &["width", "depth", "height"]),
+        ("Cylinder", "Surface", round),
+        ("Sphere", "Surface", &["sphereType", "radius", "sweep"]),
+        ("Sphere", "Shell No-Pole", &["sphereType", "radius"]),
+        ("Cone", "Surface", &[round, &["secondRadius"]].concat()),
+        (
+            "Torus",
+            "Surface",
+            &["axis", "majorRadius", "minorRadius", "sweep"],
+        ),
+    ];
+    for (shape, sphere_type, expected) in shapes {
+        let chosen = [
+            ("shape", chosen(shape)),
+            ("sphereType", chosen(sphere_type)),
+        ];
+        let hidden = hidden_fields(&chosen, expected);
+        assert_no_effect(&chosen, &hidden);
+    }
+}
+
+fn hidden_fields(chosen: &[(&'static str, PanelValue)], expected: &[&str]) -> Vec<&'static str> {
+    let fields = super::panel::SECTIONS[0]
+        .fields
+        .iter()
+        .map(|field| field.id());
+    let values = chosen
+        .iter()
+        .map(|(id, value)| ((*id).to_owned(), value.clone()))
+        .collect();
+    let is_shown = |id: &&str| shown_fields::is_shown("Surface.Primitive", id, &values);
+    let (shown, hidden): (Vec<_>, Vec<_>) = fields.partition(is_shown);
+    let mut expected = [&ALWAYS, expected].concat();
+    let mut found = shown;
+    expected.sort_unstable();
+    found.sort_unstable();
+    assert_eq!(found, expected, "{chosen:?}");
+    hidden
+}
+
+fn assert_no_effect(chosen: &[(&'static str, PanelValue)], hidden: &[&'static str]) {
+    let other = |id: &&'static str| match *id {
+        "axis" => ("axis", selected(["origin/axis/x"])),
+        "capped" => ("capped", PanelValue::Toggle(true)),
+        "sphereType" => ("sphereType", PanelValue::Choice("Shell No-Pole".into())),
+        "sweep" => ("sweep", typed("90 deg")),
+        size => (size, typed("7 mm")),
+    };
+    let changed = hidden
+        .iter()
+        .filter(|id| chosen.iter().all(|(key, _)| key != *id));
+    let mut part = fixture();
+    part.panel(Kind::SurfacePrimitive, chosen);
+    let plain = nets(&body(&part));
+    let all = [chosen.to_vec(), changed.map(other).collect()].concat();
+    part.panel(Kind::SurfacePrimitive, &all);
+    assert_eq!(nets(&body(&part)), plain, "{hidden:?}");
 }

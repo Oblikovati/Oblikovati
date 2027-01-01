@@ -3,6 +3,7 @@
 //!
 //! The API has no kind for it; the name is that of the previous host.
 mod panel;
+pub(crate) use panel::is_shown;
 mod shown;
 mod wire_add;
 
