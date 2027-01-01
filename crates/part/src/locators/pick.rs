@@ -371,7 +371,8 @@ impl EvaluatedPart {
     ) -> ShownLocator {
         let measured = self.with_visible_surfaces(part, locator);
         let reading = measured.and_then(|it| cache.read(self, &it));
-        ShownLocator::new(locator, reading, part.parameters().units())
+        let units = locator.options.units(part.parameters().units());
+        ShownLocator::new(locator, reading, &units)
     }
 }
 

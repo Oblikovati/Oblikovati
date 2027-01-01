@@ -87,7 +87,8 @@ fn has_values(cells: &[String; 6], largest: f64) -> bool {
         shown.is_ok_and(|shown| (shown - value).abs() <= SAME_MM)
     };
     let is_measured = is(least, 0.0) && is(most, largest) && is(mean, largest / 2.0);
-    is_measured && unit == "mm" && status == "OK"
+    // Each pair ends farther from each other than the tolerance of 0.01 mm of the position.
+    is_measured && unit == "mm" && status == "G0 fail"
 }
 
 #[then("their measured deviations are listed")]
@@ -102,6 +103,52 @@ fn then_measured_deviations_listed(world: &mut BddWorld) {
                 .ok_or_else(message)
         });
     }
+    assert_title_sorts(world);
+    assert_file_has_rows(world);
+}
+
+/// The names of the rows from the top, as the pictures of the texts tell.
+fn names_from_top(world: &BddWorld) -> Vec<String> {
+    let names: Vec<_> = nodes(world).into_iter().map(|node| node.name).collect();
+    let rows = names.windows(2).filter(|row| row[1] == TOOL);
+    let is_locator = |name: &&String| name.starts_with("CurveDeviation");
+    rows.map(|row| &row[0])
+        .filter(is_locator)
+        .cloned()
+        .collect()
+}
+
+/// A click on the title "Max" sorts the rows, and the next one turns the sequence.
+fn assert_title_sorts(world: &mut BddWorld) {
+    let up: Vec<_> = (1..=LARGEST_MM.len())
+        .map(|at| format!("CurveDeviation{at}"))
+        .collect();
+    let down: Vec<_> = up.iter().rev().cloned().collect();
+    for wanted in [up, down] {
+        click_ui_widget(world, "Max");
+        eventually("the sequence of the rows", || {
+            let found = names_from_top(world);
+            let message = || format!("expected {wanted:?}, got {found:?}");
+            (found == wanted).then_some(()).ok_or_else(message)
+        });
+    }
+}
+
+/// Save the table, and read its lines again.
+fn assert_file_has_rows(world: &mut BddWorld) {
+    let folder = world.ensure_scratch_dir().expect("a folder");
+    let path = folder.join("deviations.csv");
+    fill_field(world, "CSV File", &path.to_string_lossy());
+    click_ui_widget(world, "Save");
+    eventually("the lines of the file", || {
+        let text = std::fs::read_to_string(&path).map_err(|cause| cause.to_string())?;
+        let rows = text.lines().filter(|line| line.contains(TOOL)).count();
+        let is_complete = text.starts_with("Name,Type,Min,Max,Mean,Units,Status");
+        let message = || format!("expected a title and 3 rows, got {text:?}");
+        (is_complete && rows == LARGEST_MM.len())
+            .then_some(())
+            .ok_or_else(message)
+    });
 }
 
 /// The area in pixels between the two lines and the ends of their needles, from `low` to `high`.

@@ -25,14 +25,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return Ok(false);
         };
-        let panel = self.cleanup_panel(command, &[]);
+        let fields = self.first_fields(command);
+        let panel = self.cleanup_panel(command, &fields);
         let panel = panel.ok_or_else(|| format!("{command}: expected an open part"))?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
-        self.frame.locators.cleanup = Some((command, Vec::new()));
+        self.frame.locators.cleanup = Some((command, fields));
         self.shell.open_property_panel(panel);
         self.status_message = prompt_of(command).into();
         Ok(true)
+    }
+
+    /// The table starts with the name of a file.
+    fn first_fields(&self, command: &str) -> ChangedFields {
+        match command {
+            TABLE => self.first_table_fields(),
+            _ => Vec::new(),
+        }
     }
 
     fn cleanup_panel(
@@ -41,7 +50,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         fields: &[(String, PanelValue)],
     ) -> Option<PropertyPanelSpec> {
         if command == TABLE {
-            return self.deviation_table();
+            return self.deviation_table_panel(fields);
         }
         let part = self.workspace.active_document()?.as_part()?.document();
         Some(match command {
@@ -66,7 +75,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         };
         if command == TABLE {
-            self.select_table_row(field);
+            self.edit_deviation_table(&mut fields, (field, value));
         } else {
             fields.push((field.to_owned(), value.clone()));
         }

@@ -16,7 +16,7 @@ fn switched(item: &str, on: bool) -> Field {
 }
 
 /// Two lines of 100 mm that start at one place and end 2 mm apart, with a locator.
-fn measured() -> Model {
+pub(super) fn measured() -> Model {
     let mut model = Model::with(
         "keypointCurve",
         &json!({ "shape": "line", "points": [[0, 0, 0], [10, 0, 0]] }),
@@ -27,69 +27,42 @@ fn measured() -> Model {
     model
 }
 
-fn table(model: &mut Model) -> PropertyPanelSpec {
-    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
-    evaluated.deviation_table(&model.doc, "Inspect.DeviationTable")
-}
-
-/// The texts of each row.
-fn rows(model: &mut Model) -> Vec<Vec<String>> {
-    let panel = table(model);
-    let PanelControlSpec::Table { rows, .. } = &panel.sections[0].controls[0] else {
-        panic!("expected a table, got {panel:?}");
-    };
-    let text = |cell: &PanelControlSpec| match cell {
-        PanelControlSpec::Note { text, .. } => text.clone(),
-        other => panic!("expected a text, got {other:?}"),
-    };
-    let rows = rows
-        .iter()
-        .map(|(_, cells)| cells.iter().map(text).collect());
-    rows.collect()
-}
-
 #[test]
-fn the_table_has_the_values_that_the_view_does_not_show() {
-    let mut model = measured();
-    let found = rows(&mut model);
-    assert_eq!(found.len(), 1);
-    let [name, tool, least, most, mean, unit, status] = &found[0][..] else {
-        panic!("{found:?}");
-    };
-    assert_eq!([name, tool], ["CurveDeviation1", "Curve Deviation"]);
-    assert_eq!([least, unit, status], ["0", "mm", "OK"]);
-    let [most, mean] = [most, mean].map(|text| text.parse::<f64>().unwrap());
-    assert!(
-        (most - 2.0).abs() < 1e-2 && (mean - 1.0).abs() < 1e-2,
-        "{most} {mean}"
-    );
-}
-
-#[test]
-fn the_table_follows_the_geometry_and_tells_a_missing_value() {
-    let mut model = measured();
-    let longer = json!({ "shape": "line", "points": [[0, 0, 0], [10, 0.4, 0]] });
-    model.edit(&longer);
-    let most: f64 = rows(&mut model)[0][3].parse().unwrap();
-    assert!((most - 4.0).abs() < 2e-2, "{most}");
-    let id = model.doc.features().features().last().unwrap().id();
-    model.call("features.delete", &json!({ "id": id.0 }));
-    let row = rows(&mut model).remove(0);
-    assert_eq!(row[2..6], ["\u{2014}"; 4]);
-    assert_ne!(row[6], "OK");
-}
-
-#[test]
-fn a_document_without_a_deviation_has_no_table() {
+fn a_document_without_a_deviation_has_no_display() {
     let line = json!({ "shape": "line", "points": [[0, 0, 0], [10, 0, 0]] });
     let mut model = Model::with("keypointCurve", &line);
-    model.measure("Inspect.MeasureDistance", &[[0.0, 0.0], [10.0, 0.0]], &[]);
-    let panel = table(&mut model);
-    let PanelControlSpec::Note { text, .. } = &panel.sections[0].controls[0] else {
-        panic!("{panel:?}");
-    };
-    assert_eq!(text, "No deviation locators");
     assert!(model.doc.set_deviation_display(&[], &[]).is_err());
+}
+
+#[test]
+fn the_precision_and_the_density_change_the_texts_and_the_needles() {
+    let mut model = measured();
+    let all = model.shown();
+    let text = |model: &mut Model, name: &str| {
+        let shown = model.shown();
+        let found = shown.labels.iter().find(|label| label.0 == name);
+        found.expect("a label").1.clone()
+    };
+    let fields = [limit("precision", "0"), limit("combDensity", "0.1")];
+    model.doc.set_deviation_display(&fields, &[]).unwrap();
+    model.reopen();
+    assert_eq!(text(&mut model, "Max"), "Max: 2 mm");
+    // The first two lines are the places of the limits.
+    let needles = |lines: usize| lines - 2;
+    assert_eq!(
+        needles(model.shown().lines.len()),
+        needles(all.lines.len()) / 2
+    );
+    let fields = [limit("combDensity", "0.4")];
+    model.doc.set_deviation_display(&fields, &[]).unwrap();
+    assert_eq!(
+        needles(model.shown().lines.len()),
+        needles(all.lines.len()) * 2
+    );
+    let refused = model
+        .doc
+        .set_deviation_display(&[limit("precision", "7")], &[]);
+    assert!(refused.unwrap_err().to_string().contains("0 to 6"));
 }
 
 /// The largest size of a needle in cm.

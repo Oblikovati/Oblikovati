@@ -53,6 +53,21 @@ fn a_row_selects_its_surface_and_marks_the_place() {
 }
 
 #[test]
+fn the_next_start_uses_the_options_of_the_last_check() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = checked();
+    assert!(rt.commit_cleanup_panel(false));
+    rt.start_command(COMMAND).unwrap();
+    assert_eq!(title(&rt).as_deref(), Some("Check Model Results"));
+    change(&mut rt, "options", PanelValue::Toggle(true));
+    change(&mut rt, "alwaysOpenOptions", PanelValue::Toggle(true));
+    change(&mut rt, "check", PanelValue::Toggle(true));
+    assert!(rt.commit_cleanup_panel(false));
+    rt.start_command(COMMAND).unwrap();
+    assert_eq!(title(&rt).as_deref(), Some("Check Model Options"));
+}
+
+#[test]
 fn the_options_come_back_and_ok_removes_the_mark() {
     let _lease = crate::test_context::acquire();
     let mut rt = checked();

@@ -18,6 +18,7 @@ mod cache_tests;
 mod cleanup;
 #[cfg(test)]
 mod cleanup_tests;
+mod comb_density;
 mod comb_needles;
 mod comb_options;
 #[cfg(test)]
@@ -47,6 +48,10 @@ mod deviation_display_tests;
 mod deviation_map;
 #[cfg(test)]
 mod deviation_map_tests;
+mod deviation_samples;
+mod deviation_table;
+#[cfg(test)]
+mod deviation_table_tests;
 #[cfg(test)]
 mod deviation_tests;
 mod document;
@@ -68,7 +73,16 @@ mod min_max_curvature;
 #[cfg(test)]
 mod min_max_curvature_tests;
 mod model_check;
+mod model_check_breaks;
+mod model_check_curves;
+mod model_check_fields;
+mod model_check_form;
+mod model_check_objects;
+mod model_check_pairs;
 mod model_check_panel;
+mod model_check_shape;
+#[cfg(test)]
+mod model_check_shape_tests;
 #[cfg(test)]
 mod model_check_tests;
 mod number_field;
@@ -86,6 +100,9 @@ mod surface_curves;
 mod surface_curves_tests;
 mod surface_grid;
 mod surface_set;
+mod table_fields;
+mod table_rows;
+mod table_view;
 #[cfg(test)]
 pub(crate) mod tests;
 mod tools;

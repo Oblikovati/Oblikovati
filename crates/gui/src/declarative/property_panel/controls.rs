@@ -89,7 +89,7 @@ fn draw_one_control(
     let drawn = draw_text_input(ui, control, fields, events)
         || draw_quantity_input(ui, control, fields, events)
         || draw_choice(ui, control, fields.lists, events)
-        || super::table::draw_table_control(ui, control, fields.disabled, events);
+        || super::table::draw_table_control(ui, control, fields, events);
     if !drawn && !super::table::draw_accept_button(ui, control, fields.can_ok, events) {
         draw_control((ui, control, !disabled), active, drawer, events);
         super::pick_names::draw_pick_names(ui, control, &fields.hints);

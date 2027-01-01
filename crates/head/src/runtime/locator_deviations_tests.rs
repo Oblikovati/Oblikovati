@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Deviation Table and Deviation Panel on the live runtime (#4405).
+//! Deviation Panel on the live runtime (#4405).
 use crate::runtime::{
     locators::tests::{Runtime, click, kept, step, steps},
     tests::{
@@ -7,14 +7,13 @@ use crate::runtime::{
         part_panel_picks_tests::{change, frame, runtime_over_rectangle},
     },
 };
-use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_command_core::PanelValue;
 use serde_json::json;
 
-const TABLE: &str = "Inspect.DeviationTable";
 const DISPLAY: &str = "Inspect.DeviationPanel";
 
 /// Two lines along X that are 1 cm apart at the start and 2 cm at the end, with a locator.
-fn with_deviation() -> Runtime {
+pub(in crate::runtime::locators) fn with_deviation() -> Runtime {
     let mut rt = runtime_over_rectangle();
     for end in [0.0, 2.0] {
         let start = if end > 0.0 { 1.0 } else { 0.0 };
@@ -30,47 +29,6 @@ fn with_deviation() -> Runtime {
     frame(&mut rt);
     assert_eq!(kept(&rt), 1);
     rt
-}
-
-fn controls(rt: &Runtime) -> Vec<PanelControlSpec> {
-    let spec = rt.shell.property_panel().active_spec().expect("a panel");
-    let sections = spec.sections.iter();
-    sections.flat_map(|it| it.controls.clone()).collect()
-}
-
-fn statuses(rt: &Runtime) -> Vec<String> {
-    let [PanelControlSpec::Table { rows, .. }] = &controls(rt)[..] else {
-        panic!("expected a table, got {:?}", controls(rt));
-    };
-    let last = rows.iter().filter_map(|(_, cells)| cells.last());
-    let text = last.map(|cell| match cell {
-        PanelControlSpec::Note { text, .. } => text.clone(),
-        other => panic!("{other:?}"),
-    });
-    text.collect()
-}
-
-#[test]
-fn the_open_table_follows_the_model_and_a_row_selects_its_locator() {
-    let _lease = crate::test_context::acquire();
-    let mut rt = with_deviation();
-    rt.start_command(TABLE).unwrap();
-    assert_eq!(statuses(&rt), ["OK"]);
-    let id = rt.frame.locators.drawn[0].row.id;
-    change(
-        &mut rt,
-        &id.to_string(),
-        PanelValue::Choice("Select".into()),
-    );
-    assert_eq!(rt.picked_locators(), [id]);
-    step(&mut rt, false);
-    assert!(rt.frame.locators.drawn.is_empty(), "undo of the locator");
-    assert!(matches!(
-        &controls(&rt)[..],
-        [PanelControlSpec::Note { .. }]
-    ));
-    step(&mut rt, true);
-    assert_eq!(statuses(&rt), ["OK"]);
 }
 
 #[test]
