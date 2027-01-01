@@ -43,6 +43,8 @@ struct LocatorTool {
     is_finished: bool,
     /// The locator of the document whose options the tool changes; it takes no items.
     edited: Option<u64>,
+    /// The first item of the locator that the user made or opened last. Shift adds to that locator.
+    active: Option<String>,
 }
 
 impl LocatorTool {
@@ -55,6 +57,7 @@ impl LocatorTool {
             view: [0.0, 0.0, -1.0],
             is_finished: false,
             edited: None,
+            active: None,
         }
     }
 }
@@ -226,6 +229,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         tool.is_finished = false;
         let anchors = std::mem::take(&mut tool.anchors);
+        tool.active = anchors.first().filter(|_| problem.is_none()).cloned();
         self.frame.locators.key = None;
         match problem {
             Some(problem) => Err(problem),

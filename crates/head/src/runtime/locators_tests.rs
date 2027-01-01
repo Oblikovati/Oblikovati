@@ -22,7 +22,7 @@ fn runtime_with_line() -> Runtime {
     rt
 }
 
-fn click(rt: &mut Runtime, at: [f64; 3]) {
+pub(super) fn click(rt: &mut Runtime, at: [f64; 3]) {
     let pixel = rt.badge_pixel(at).expect("a place in the view");
     assert!(rt.try_route_locator_click(pixel));
     frame(rt);
@@ -73,7 +73,7 @@ fn runtime_with_sides(far: f64) -> Runtime {
     rt
 }
 
-fn kept(rt: &Runtime) -> usize {
+pub(super) fn kept(rt: &Runtime) -> usize {
     let part = rt.workspace().active_document().unwrap().as_part().unwrap();
     part.document().locator_names().len()
 }

@@ -43,11 +43,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let command = part.document().locator_command(id);
         let command = command.ok_or_else(|| format!("locator {id}: expected a locator"))?;
         let panel = part.document().changed_locator_panel(id, &[]);
+        let active = part.document().first_locator_item(id);
         let mut tool = LocatorTool::new(command, document.id());
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         let panel = panel.ok_or("This locator has no options")?;
-        (tool.edited, tool.is_finished) = (Some(id), true);
+        (tool.edited, tool.is_finished, tool.active) = (Some(id), true, active);
         tool.view = Vec3::sub(self.current_camera.target, self.current_camera.eye);
         self.frame.locators.tool = Some(tool);
         self.shell.open_property_panel(panel);
@@ -87,6 +88,53 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.open_locator(id).map(|()| true)
     }
 
+    /// A click with Shift keeps the active locator and measures from its first curve to one more
+    /// curve. `false` when no locator of Curve to Curve is active, thus the click is a usual one.
+    pub(in crate::runtime) fn try_extend_locator(&mut self, position: [i32; 2]) -> bool {
+        let tool = self.running_locator_tool();
+        let extends = tool.is_some_and(|tool| tool.command == CURVES);
+        if !extends || self.locator_view_is_covered(position) {
+            return false;
+        }
+        let result = match self.start_from_active_locator() {
+            Ok(false) => return false,
+            Ok(true) => self.take_locator_click(position),
+            Err(reason) => Err(reason),
+        };
+        self.forget_lone_item();
+        if let Err(reason) = result {
+            self.status_message = reason;
+        }
+        true
+    }
+
+    /// Keep the locator of the tool and give its first curve to a new one. `false` when there is no
+    /// active locator, or when the user selected the first curve of a new one.
+    fn start_from_active_locator(&mut self) -> Result<bool, String> {
+        self.keep_finished_locator()?;
+        let Some(tool) = &mut self.frame.locators.tool else {
+            return Ok(false);
+        };
+        let Some(active) = tool.active.clone().filter(|_| tool.anchors.is_empty()) else {
+            return Ok(false);
+        };
+        (tool.edited, tool.is_finished) = (None, false);
+        tool.anchors.push(active);
+        Ok(true)
+    }
+
+    /// The click did not hit a curve, thus the next usual click selects the first curve.
+    fn forget_lone_item(&mut self) {
+        let Some(tool) = &mut self.frame.locators.tool else {
+            return;
+        };
+        if tool.anchors.len() == 1 {
+            tool.anchors.clear();
+            self.show_locator_options();
+            self.show_locator_prompt();
+        }
+    }
+
     /// A double-click on a label opens its locator. Each other press goes to the selection.
     pub(super) fn try_open_pressed_locator(&mut self, position: [i32; 2]) -> bool {
         let Some(id) = self.locator_below(position) else {
@@ -102,3 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 }
+
+#[cfg(test)]
+#[path = "locator_edit_tests.rs"]
+mod tests;
