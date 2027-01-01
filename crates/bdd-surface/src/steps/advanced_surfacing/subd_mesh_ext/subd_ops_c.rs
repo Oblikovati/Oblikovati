@@ -280,6 +280,20 @@ pub(crate) fn fill_cage_hole(world: &mut BddWorld) {
     accept(world);
 }
 
+/// Make a sheet of 3 x 3 faces whose middle face has five sides. An edge that ends at a hole with four
+/// sides gives the hole a fifth one, and Single Face then fills it.
+///
+/// # Example
+/// `add_sheet_with_pentagon(world);`
+pub(crate) fn add_sheet_with_pentagon(world: &mut BddWorld) {
+    given_subd_four_sided_hole(world);
+    begin(world, INSERT_EDGE);
+    pick_edge_near(world, "Edges", [0.0, 5.0, 0.0]);
+    fill_field(world, "Location", "0.5");
+    accept(world);
+    fill_single_face(world, [0.0, -5.0 / 3.0, 0.0]);
+}
+
 /// Two faces side by side have six edges around them.
 #[given("a six-sided hole")]
 fn given_six_sided_hole(world: &mut BddWorld) {
@@ -289,8 +303,13 @@ fn given_six_sided_hole(world: &mut BddWorld) {
 
 #[when("I fill with Single Face")]
 fn when_fill_single_face(world: &mut BddWorld) {
+    fill_single_face(world, [-1.25, 2.5, 0.0]);
+}
+
+/// Close the hole that has an edge at `edge` with one face.
+fn fill_single_face(world: &mut BddWorld, edge: Point3) {
     begin(world, FILL_HOLE);
-    pick_edge_near(world, "Edges", [-1.25, 2.5, 0.0]);
+    pick_edge_near(world, "Edges", edge);
     click_ui_widget(world, "Single Face");
     accept(world);
 }
