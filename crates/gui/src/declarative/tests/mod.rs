@@ -41,6 +41,7 @@ mod precise_input_window_tests;
 mod preset_store_tests;
 mod prompt_prefs_tests;
 mod question_frequency_tests;
+mod recent_menu_tests;
 mod relationship_window_tests;
 mod share_sketch_tests;
 mod shell_panels_tests;

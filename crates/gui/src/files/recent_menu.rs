@@ -31,6 +31,7 @@ impl RecentMenu {
         for row in rows.into_iter().take(RECENT_MENU_ROWS) {
             self.row(ui, row, actions, icons);
         }
+        draw_clear_history(ui, state, actions);
     }
     fn controls(&mut self, ui: &Ui) {
         let ordering = if self.by_date {
@@ -69,6 +70,17 @@ impl RecentMenu {
         if self.with_locations {
             ui.muted_text(fit_recent_cell(&row.location, width - 12., measure));
         }
+    }
+}
+
+/// A pinned file stays in the list, thus the button needs a file without a pin (#4405).
+fn draw_clear_history(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let can_clear = state.recent_documents.iter().any(|row| !row.pinned);
+    ui.separator();
+    let _gray = ui.begin_disabled(!can_clear);
+    if ui.push_button("Clear History") {
+        let clear = crate::GuiRecentAction::ClearUnpinned;
+        actions.push(GuiShellAction::Recent(clear));
     }
 }
 
