@@ -64,9 +64,9 @@ struct SharedQueue<W> {
 /// A non-Send drain capability, created and used on the model owner thread.
 /// Moving it to a worker is rejected at compile time:
 /// ```compile_fail
-/// use oblikovati_workspace::{owner_dispatch, DispatchWakeup};
+/// use oblikovati_workspace::{OwnerDispatch, DispatchWakeup};
 /// fn move_owner<W: DispatchWakeup + Send + 'static>(wakeup: W) {
-///     let (mut owner, _) = owner_dispatch(1, std::time::Duration::from_secs(1), wakeup);
+///     let (mut owner, _) = OwnerDispatch::channel(1, std::time::Duration::from_secs(1), wakeup);
 ///     std::thread::spawn(move || owner.close());
 /// }
 /// ```
@@ -75,26 +75,24 @@ pub struct OwnerDispatch<W: DispatchWakeup> {
     owner_thread: PhantomData<Rc<()>>,
 }
 
-/// Create bounded admission and a typed-client transport; zero capacity follows Go's minimum of one.
-/// Example: `let (mut owner, caller) = owner_dispatch(16, timeout, window_wakeup);`.
-pub fn owner_dispatch<W: DispatchWakeup>(
-    capacity: usize,
-    timeout: Duration,
-    wakeup: W,
-) -> (OwnerDispatch<W>, QueuedCaller<W>) {
-    let shared = Arc::new(SharedQueue {
-        status: Mutex::new(initial_status()),
-        capacity_available: Condvar::new(),
-        capacity: capacity.max(1),
-        timeout,
-        owner: thread::current().id(),
-        wakeup,
-    });
-    let owner = OwnerDispatch {
-        shared: Arc::clone(&shared),
-        owner_thread: PhantomData,
-    };
-    (owner, QueuedCaller { shared })
+impl<W: DispatchWakeup> OwnerDispatch<W> {
+    /// Create bounded admission and a typed-client transport; zero capacity follows Go's minimum of one.
+    /// Example: `let (mut owner, caller) = OwnerDispatch::channel(16, timeout, window_wakeup);`.
+    pub fn channel(capacity: usize, timeout: Duration, wakeup: W) -> (Self, QueuedCaller<W>) {
+        let shared = Arc::new(SharedQueue {
+            status: Mutex::new(initial_status()),
+            capacity_available: Condvar::new(),
+            capacity: capacity.max(1),
+            timeout,
+            owner: thread::current().id(),
+            wakeup,
+        });
+        let owner = Self {
+            shared: Arc::clone(&shared),
+            owner_thread: PhantomData,
+        };
+        (owner, QueuedCaller { shared })
+    }
 }
 
 fn initial_status() -> QueueStatus {

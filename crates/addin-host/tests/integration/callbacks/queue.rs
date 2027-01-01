@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use oblikovati_workspace::{DispatchWakeup, owner_dispatch};
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch};
 use std::{
     sync::mpsc::{self, Sender},
     thread,
@@ -20,7 +20,8 @@ fn real_go_and_rust_activation_use_one_queued_callback_identity() {
     let compiler = compiler::FixtureCompiler::new();
     let paths = activation_libraries(&compiler);
     let (signal, awake) = mpsc::channel();
-    let (mut owner, caller) = owner_dispatch(2, Duration::from_secs(2), QueueWakeSignal(signal));
+    let (mut owner, caller) =
+        OwnerDispatch::channel(2, Duration::from_secs(2), QueueWakeSignal(signal));
     let binding = HostCallbackBinding::install(Arc::new(caller)).unwrap();
     for path in paths {
         verify_activation(&path, &binding, &mut owner, &awake);
@@ -69,7 +70,7 @@ fn accepted_native_timeout_preserves_copied_request_for_later_owner_execution() 
     }
     let (signal, awake) = mpsc::channel();
     let (mut owner, caller) =
-        owner_dispatch(1, Duration::from_millis(250), QueueWakeSignal(signal));
+        OwnerDispatch::channel(1, Duration::from_millis(250), QueueWakeSignal(signal));
     let binding = HostCallbackBinding::install(Arc::new(caller)).unwrap();
     let (call, free) = binding.callbacks();
     let worker = thread::spawn(move || {
