@@ -241,6 +241,9 @@ fn then_new_mesh_100_tris(world: &mut BddWorld) {
 fn given_mesh_duplicated_seam_verts(world: &mut BddWorld) {
     let half = |low: f64| grid([low, 0.0], [low + 4.0, 4.0], 4, |_, _| 0.0, |_, _| true);
     add_mesh(world, MESH, &[half(0.0), half(4.0005)].concat());
+    // The weld takes the place of its source, thus the seam is measured here.
+    let open = borders(&triangles_of(world, MESH)).len();
+    assert_eq!(open, 2, "borders before the weld");
 }
 
 #[given("a mesh with no coincident vertices")]
@@ -260,8 +263,7 @@ fn when_weld_vertices(world: &mut BddWorld) {
 #[then("the seam vertices are merged and shading is continuous across the seam")]
 fn then_seam_vertices_merged(world: &mut BddWorld) {
     let mesh = triangles_of(world, &made(world));
-    let counts = [triangles_of(world, MESH), mesh.clone()].map(|mesh| borders(&mesh).len());
-    assert_eq!(counts, [2, 1], "borders before and after");
+    assert_eq!(borders(&mesh).len(), 1, "borders after the weld");
     assert!(
         distance_to(&mesh, [4.0002, 2.0, 0.0]) < ON_CM,
         "expected the seam closed"

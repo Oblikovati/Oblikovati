@@ -7,6 +7,7 @@ pub mod fit_nurbs;
 mod hole_patch;
 mod hole_refine;
 pub mod io;
+mod joins;
 mod offset_shell;
 pub mod ops_ext;
 pub mod repair;
@@ -20,12 +21,14 @@ mod ops_ext_tests;
 mod tests;
 
 pub use fit_nurbs::fit_nurbs_patch_to_points;
+pub(crate) use hole_patch::PatchShape;
 pub use io::TriangleMesh;
+pub(crate) use joins::{border_loops, joined_meshes, stitch_borders};
 pub use offset_shell::mesh_offset_shell;
 pub use ops_ext::mesh_offset;
+pub(crate) use repair::fill_boundary_holes;
 pub use repair::{
-    HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,
-    taubin_smooth_mesh, weld_duplicate_vertices,
+    HoleFillReport, decimate_mesh_shortest_edge, taubin_smooth_mesh, weld_duplicate_vertices,
 };
 
 use super::primary_surfaces::PrimarySurfaceError;

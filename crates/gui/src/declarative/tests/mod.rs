@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Focused unit tests for declarative `oblikovati-command-core` GUI modules.
 
+mod accept_button_tests;
 mod action_rules;
 mod alias_notice_tests;
 mod appearance_menu_tests;

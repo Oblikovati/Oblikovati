@@ -7,6 +7,7 @@ use super::{
     field::build_controls,
     panel_input::PanelRequestFn,
     shown_fields::{is_shown, without_unavailable},
+    surfacing_slices::surface_repair,
 };
 use crate::{
     document::PartDocument,
@@ -189,25 +190,30 @@ fn push_unique_alias(out: &mut Vec<String>, candidate: &str, primary: &str) {
     }
 }
 
+fn panel_title(label: &str, mode: ToolLaunchMode) -> String {
+    match mode {
+        ToolLaunchMode::Create => label.to_owned(),
+        ToolLaunchMode::Edit { .. } => format!("Edit {label}"),
+    }
+}
+
 /// Build a [`PropertyPanelSpec`] from static blueprints plus live field overrides.
 pub(crate) fn build_panel(
     spec: &PartSliceSpec,
     mode: ToolLaunchMode,
     values: &BTreeMap<String, PanelValue>,
 ) -> PropertyPanelSpec {
-    let title = match mode {
-        ToolLaunchMode::Create => spec.meta.label.to_owned(),
-        ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
-    };
-    let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
+    let title = panel_title(spec.meta.label, mode);
+    let command = spec.meta.command_id;
+    let mut panel = PropertyPanelSpec::new(command, title);
     panel.has_small_tables = true;
-    panel.sections = spec
-        .sections
-        .iter()
-        .map(|sec| build_section(spec.meta.command_id, sec, values))
-        // A title without a control tells nothing.
-        .filter(|section| !section.controls.is_empty())
-        .collect();
+    let sections = spec.sections.iter();
+    let sections = sections.map(|sec| build_section(command, sec, values));
+    // A title without a control tells nothing.
+    panel.sections = sections.filter(|it| !it.controls.is_empty()).collect();
+    if command == surface_repair::EDIT_MESH_COMMAND {
+        surface_repair::fit_panel(&mut panel, mode, values);
+    }
     panel
 }
 
