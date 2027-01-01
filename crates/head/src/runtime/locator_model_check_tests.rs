@@ -53,6 +53,39 @@ fn a_row_selects_its_surface_and_marks_the_place() {
 }
 
 #[test]
+fn the_table_selects_its_objects_and_goes_to_a_file() {
+    let _lease = crate::test_context::acquire();
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("checked.csv");
+    let mut rt = checked();
+    change(&mut rt, "selectAll", PanelValue::Toggle(true));
+    assert_eq!(
+        rt.selected_model_items().len(),
+        1,
+        "two edges of one surface"
+    );
+    let file = PanelValue::Text(path.to_string_lossy().into_owned());
+    change(&mut rt, "file", file);
+    change(&mut rt, "save", PanelValue::Toggle(true));
+    let objects = std::fs::read_to_string(&path).unwrap();
+    assert!(objects.starts_with("Name,Copies,"), "{objects}");
+    assert!(objects.contains("0.05 mm \u{d7}2"), "{objects}");
+    change(&mut rt, "details", PanelValue::Toggle(true));
+    change(&mut rt, "save", PanelValue::Toggle(true));
+    assert!(
+        rt.status_message.contains("Replace"),
+        "{}",
+        rt.status_message
+    );
+    change(&mut rt, "save", PanelValue::Toggle(true));
+    let details = std::fs::read_to_string(&path).unwrap();
+    assert!(
+        details.starts_with("Problem,Object,Limit,Location"),
+        "{details}"
+    );
+}
+
+#[test]
 fn the_next_start_uses_the_options_of_the_last_check() {
     let _lease = crate::test_context::acquire();
     let mut rt = checked();

@@ -21,6 +21,7 @@ use crate::{
 use martensite_tkbrep::topods::Shape;
 
 /// A surface or a free curve of the model.
+#[derive(Clone)]
 pub(super) struct CheckedObject {
     /// The name of its feature.
     pub(super) name: String,
@@ -33,7 +34,11 @@ pub(super) struct CheckedObject {
 }
 
 impl CheckedObject {
-    fn new(name: &str, body: usize, ((tag, shape), is_curve): ((String, Shape), bool)) -> Self {
+    pub(super) fn new(
+        name: &str,
+        body: usize,
+        ((tag, shape), is_curve): ((String, Shape), bool),
+    ) -> Self {
         Self {
             name: name.to_owned(),
             tag,
@@ -43,14 +48,31 @@ impl CheckedObject {
         }
     }
 
-    pub(super) fn defect(&self, (problem, limit, at): Found) -> ModelDefect {
+    pub(super) fn defect(&self, found: Found) -> ModelDefect {
         ModelDefect {
             object: self.name.clone(),
-            problem,
-            limit,
-            at,
+            check: Some(found.check),
+            problem: found.problem,
+            value: found.value,
+            badness: found.badness,
+            limit: found.limit,
+            at: found.at,
             surface: self.tag.clone(),
         }
+    }
+
+    /// The row of an object without a problem in the report "All".
+    pub(super) fn without_defect(&self) -> Result<ModelDefect, String> {
+        Ok(ModelDefect {
+            object: self.name.clone(),
+            check: None,
+            problem: "OK".into(),
+            value: String::new(),
+            badness: 0.0,
+            limit: String::new(),
+            at: self.middle()?,
+            surface: self.tag.clone(),
+        })
     }
 
     pub(super) fn middle(&self) -> Result<[f64; 3], String> {
@@ -80,6 +102,9 @@ impl EvaluatedPart {
             let name = name_of(part, feature);
             let object = |it| CheckedObject::new(&name, index, (it, is_curve));
             found.extend(parts.map(object));
+        }
+        if kinds != 0 {
+            found.extend(self.checked_sketch_curves(part, options, picked)?);
         }
         Ok(found)
     }

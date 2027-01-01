@@ -13,7 +13,7 @@ use std::path::Path;
 /// The fields of the window.
 const FILE: &str = "file";
 const REPLACE: &str = "replace";
-const SAVE: &str = "save";
+pub(super) const SAVE: &str = "save";
 const NEW_FILE: &str = "Deviations.csv";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -36,9 +36,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(evaluated.deviation_table(part).lines(fields))
     }
 
-    /// The name of a new file beside the document.
     pub(super) fn first_table_fields(&self) -> ChangedFields {
-        let path = Path::new(&self.folder_beside_front()).join(NEW_FILE);
+        self.file_beside_front(NEW_FILE)
+    }
+
+    /// The field of a table with the `name` of a new file beside the document.
+    pub(super) fn file_beside_front(&self, name: &str) -> ChangedFields {
+        let path = Path::new(&self.folder_beside_front()).join(name);
         let path = PanelValue::Text(path.to_string_lossy().into_owned());
         vec![(FILE.to_owned(), path)]
     }
@@ -68,32 +72,39 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.select_items(vec![format!("{LOCATOR}{locator}")]);
             self.report_model_selection();
         } else if field == SAVE {
-            self.save_deviation_table(fields);
+            self.save_table(fields, Self::deviation_table_lines);
         } else {
             fields.push((field.to_owned(), value.clone()));
         }
     }
 
-    /// An existing file needs a second click, and its button is then "Replace".
-    fn save_deviation_table(&mut self, fields: &mut ChangedFields) {
+    /// Write the `lines` of a table to the file in its `fields`. An existing file needs a second
+    /// click, and its button is then "Replace".
+    pub(super) fn save_table(
+        &mut self,
+        fields: &mut ChangedFields,
+        lines: impl FnOnce(&mut Self, &ChangedFields) -> Option<Vec<Vec<String>>>,
+    ) {
         let path = text_in(fields, FILE);
         if Path::new(&path).exists() && text_in(fields, REPLACE) != path {
             self.status_message = format!("{path} already exists. Click Replace to replace it");
             fields.push((REPLACE.to_owned(), PanelValue::Text(path)));
             return;
         }
-        let Some(lines) = self.deviation_table_lines(fields) else {
+        let Some(lines) = lines(self, fields) else {
             return;
         };
-        let lines: Vec<Vec<&str>> = lines
-            .iter()
-            .map(|line| line.iter().map(String::as_str).collect())
-            .collect();
-        let written = write_file(&path, &separated(&lines, ','));
+        let written = write_file(&path, &file_text(&lines));
         self.status_message = written.unwrap_or_else(|cause| cause);
         // The next Save must ask again.
         fields.retain(|(field, _)| field != REPLACE);
     }
+}
+
+fn file_text(lines: &[Vec<String>]) -> Vec<u8> {
+    let lines = lines.iter().map(|line| line.iter().map(String::as_str));
+    let lines: Vec<Vec<&str>> = lines.map(Iterator::collect).collect();
+    separated(&lines, ',')
 }
 
 /// The last text of a field.

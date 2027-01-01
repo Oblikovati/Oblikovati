@@ -7,11 +7,11 @@ use super::{
     number_field::number_field,
     panel::{button, section},
     table_fields::BANDS,
-    table_rows::{SampleBands, TableRow, number_of},
+    table_rows::{SampleBands, TableRow},
+    table_tools::TableTools,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Dimension, UnitsOfMeasure};
-use std::cmp::Ordering;
 
 /// The fields of the window. A click on a title of a column gives its name to the table.
 const TABLE: &str = "deviations";
@@ -19,9 +19,6 @@ const SHOW: &str = "show";
 const TYPE: &str = "type";
 const CLIP: &str = "clipToBand";
 const RESET: &str = "resetBand";
-const FILE: &str = "file";
-const REPLACE: &str = "replace";
-const SAVE: &str = "save";
 
 const LOCATORS: &str = "Locators";
 const SAMPLES: &str = "Samples";
@@ -37,11 +34,7 @@ pub(super) struct TableView {
     pub(super) bands: SampleBands,
     /// The name of the only tool whose locators are in the table.
     tool: Option<String>,
-    /// The title of the column, and whether the largest value is the first one.
-    order: Option<(String, bool)>,
-    file: String,
-    /// The file that the user permits to replace with a second click.
-    replaced: String,
+    tools: TableTools,
 }
 
 impl TableView {
@@ -55,29 +48,17 @@ impl TableView {
 
     fn take(&mut self, (field, value): (&str, &PanelValue), units: &UnitsOfMeasure) {
         match (field, value) {
-            (TABLE, PanelValue::Choice(column)) => self.turn_order(column),
             (SHOW, PanelValue::Choice(shown)) => self.shows_samples = shown == SAMPLES,
             (TYPE, PanelValue::Choice(tool)) => self.tool = (tool != ALL).then(|| tool.clone()),
             (CLIP, _) => self.bands.is_clipped = true,
             (RESET, _) => self.bands = SampleBands::default(),
-            (FILE, PanelValue::Text(path)) => self.file.clone_from(path),
-            (REPLACE, PanelValue::Text(path)) => self.replaced.clone_from(path),
             _ if number_field(field).is_some() => {
                 let typed = [(field.to_owned(), value.clone())];
                 let limits = std::mem::take(&mut self.bands.limits);
                 self.bands.limits = limits.with_correct(&typed, units);
             }
-            _ => {}
+            _ => self.tools.take(field, value, TABLE),
         }
-    }
-
-    /// A second click on a title turns the sequence.
-    fn turn_order(&mut self, column: &str) {
-        let is_turned = match &self.order {
-            Some((last, is_turned)) if last == column => !is_turned,
-            _ => false,
-        };
-        self.order = Some((column.to_owned(), is_turned));
     }
 
     pub(super) fn lists(&self, locator: &Locator) -> bool {
@@ -87,13 +68,9 @@ impl TableView {
 
     /// The rows with the value of the chosen column as their sequence. Equal rows keep their places.
     pub(super) fn sort(&self, rows: &mut [TableRow]) {
-        let Some((column, is_turned)) = &self.order else {
-            return;
-        };
-        let Some(index) = self.columns().iter().position(|it| it == column) else {
-            return;
-        };
-        rows.sort_by(|a, b| compared(&a.cells[index].0, &b.cells[index].0, *is_turned));
+        let columns = self.columns().iter().copied();
+        self.tools
+            .sort(columns, rows, |row, index| &row.cells[index].0);
     }
 
     /// The titles for a file, each with the unit of its numbers.
@@ -117,12 +94,12 @@ impl TableView {
     ) -> PropertyPanelSpec {
         let mut panel = PropertyPanelSpec::new(command, "Deviation Table");
         if table.measured.is_empty() {
-            let empty = note("empty".into(), NO_LOCATOR.into());
-            panel.sections = vec![section("values", "Values", vec![empty])];
+            panel.sections = vec![no_locators()];
             return panel;
         }
         panel.sections = self.sections(table, rows, units);
-        panel.sorted_tables.insert(TABLE.into(), self.order.clone());
+        let order = self.tools.order.clone();
+        panel.sorted_tables.insert(TABLE.into(), order);
         let red = rows.iter().flat_map(|row| self.problem_cells(row));
         panel.refused_fields = red.collect();
         panel
@@ -137,7 +114,10 @@ impl TableView {
         let values = section("values", "Values", vec![self.table(rows)]);
         let band = self.shows_samples.then(|| self.band_section(units));
         let first = [values, self.view_section(table)].into_iter();
-        first.chain(band).chain([self.file_section()]).collect()
+        first
+            .chain(band)
+            .chain([self.tools.file_section()])
+            .collect()
     }
 
     /// The identities of the red cells.
@@ -187,19 +167,11 @@ impl TableView {
         controls.push(button(RESET, "Reset Band", true));
         section("band", "Band", controls)
     }
+}
 
-    fn file_section(&self) -> PanelSection {
-        let file = PanelControlSpec::TextInput {
-            id: FILE.into(),
-            label: "CSV File".into(),
-            value: self.file.clone(),
-            required: false,
-        };
-        let is_known = !self.file.is_empty() && self.file == self.replaced;
-        let save = if is_known { "Replace" } else { "Save" };
-        let save = button(SAVE, save, !self.file.trim().is_empty());
-        section("file", "Export", vec![file, save])
-    }
+fn no_locators() -> PanelSection {
+    let empty = note("empty".into(), NO_LOCATOR.into());
+    section("values", "Values", vec![empty])
 }
 
 /// "All", and only the types that the document has.
@@ -224,18 +196,6 @@ fn list((id, label): (&str, &str), options: Vec<String>, selected: &str) -> Pane
     }
 }
 
-fn note(id: String, text: String) -> PanelControlSpec {
+pub(super) fn note(id: String, text: String) -> PanelControlSpec {
     PanelControlSpec::Note { id, text }
-}
-
-/// Numbers by their size and texts by their letters. A cell without a number is after all numbers,
-/// also when the largest one is the first.
-fn compared(a: &str, b: &str, is_turned: bool) -> Ordering {
-    let turned = |order: Ordering| if is_turned { order.reverse() } else { order };
-    match (number_of(a), number_of(b)) {
-        (Some(a), Some(b)) => turned(a.total_cmp(&b)),
-        (Some(_), None) => Ordering::Less,
-        (None, Some(_)) => Ordering::Greater,
-        (None, None) => turned(a.cmp(b)),
-    }
 }

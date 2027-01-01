@@ -9,6 +9,7 @@ mod document_attributes;
 mod document_properties;
 mod embedded_file;
 mod file_access;
+mod named_views;
 mod preview_picture;
 mod probe;
 mod raw_package;

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
-use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_part_doc};
+use crate::steps::advanced_surfacing::eval::blackbox::{
+    assert_selection_count, click_ui, ensure_part_doc, redo_live_transaction, undo_live_transaction,
+};
 use crate::steps::advanced_surfacing::{
     audit::{
         drawn_panels::{look_down_at, pixel_of},
         saved_planes::create_plane,
     },
+    domain_checks::save_close_and_reopen_active_part,
     drawn_marks::{steps_across, view_area},
     geometry_probe::edge_poles,
     shared::{click_ui_widget, list_model_features, start_named_tool, submit_line},
@@ -17,6 +20,7 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{CameraView, CaptureNamedViewArgs, ListViewsArgs};
+use oblikovati_bdd_core::steps::sketch::pick::ink::pixel_has_selection_color;
 
 /// Turn of the reference plane about the X axis.
 const TILT_DEG: f64 = 30.0;
@@ -233,6 +237,27 @@ fn then_camera_added_independent(world: &mut BddWorld) {
         is_same_view(&kept, &copy),
         "expected {copy:?}, got {kept:?}"
     );
+    assert_icon_takes_click(world, &copy);
+    assert_undo_and_file_know(world, NAME);
+}
+
+/// The lines of the icon meet at the eye of the camera, and a click there picks the camera.
+fn assert_icon_takes_click(world: &mut BddWorld, camera: &CameraView) {
+    let eye = [camera.eye.x, camera.eye.y, camera.eye.z];
+    look_down_at(world, eye);
+    let [x, y] = pixel_of(world, eye);
+    world.click_at([x, y]).expect("click the icon");
+    assert_selection_count(world, 1);
+    pixel_has_selection_color(world, [x, y], true);
+}
+
+fn assert_undo_and_file_know(world: &mut BddWorld, name: &str) {
+    undo_live_transaction(world);
+    expect::browser_rows(world, &[name], false);
+    redo_live_transaction(world);
+    expect::browser_rows(world, &[name], true);
+    save_close_and_reopen_active_part(world);
+    expect::browser_rows(world, &[name], true);
 }
 
 #[then(regex = r#"^it is named "([^"]+)"$"#)]

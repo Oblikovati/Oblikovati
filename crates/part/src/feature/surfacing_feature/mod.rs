@@ -116,7 +116,7 @@ pub(crate) use resolve_mesh_subd::CageTuple;
 pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
-pub(crate) use sketch_curves::sketch2d_curves;
+pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 
 use crate::feature::non_parametric_base::BrepBodyModel;

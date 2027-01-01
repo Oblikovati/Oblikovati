@@ -154,7 +154,7 @@ pub use operation_dialogs::format_text::{
     GuiTextRun,
     path_text::{GuiPathFollow, GuiPathTextAction, GuiPathTextChoice, GuiPathTextWindow},
 };
-pub use operation_dialogs::image_viewer::GuiImageView;
+pub use operation_dialogs::image_viewer::{GuiImageChannel, GuiImageView};
 pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;

@@ -117,3 +117,22 @@ fn clearing_body_appearance_restores_as_part_and_is_undoable() {
     assert_eq!(count(&ws), 1);
     assert!(ws.clear_body_appearance("not-hex").is_err());
 }
+
+#[test]
+fn a_merge_and_a_colored_appearance_are_one_undo_step_each() {
+    let mut ws = part();
+    let [red, green] = [("Red", [255, 0, 0]), ("Green", [0, 255, 0])]
+        .map(|(name, color)| ws.create_colored_appearance(name, color).unwrap());
+    let assets = ws.active_document().unwrap().assets().unwrap();
+    let color = assets.appearances().get(&red).unwrap().info().base.color;
+    assert_eq!([color.r, color.g, color.b], [1.0, 0.0, 0.0]);
+    assert_eq!(ws.body_appearance_ids("00"), [None, None]);
+    ws.open_appearance_edit(&green).unwrap();
+    assert!(ws.merge_appearances(&red, &["missing".into()]).is_err());
+    ws.merge_appearances(&red, &[green]).unwrap();
+    assert_eq!(names(&ws), ["Red"]);
+    assert!(ws.appearance_edit().is_none(), "its appearance is gone");
+    let id = ws.active_document_id().unwrap();
+    ws.undo(id).unwrap();
+    assert_eq!(names(&ws), ["Red", "Green"]);
+}

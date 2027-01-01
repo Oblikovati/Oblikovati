@@ -194,6 +194,7 @@ fn restore_presentation_metadata(
     let meta = doc.base_mut().metadata_mut();
     meta.properties = oblikovati_storage::read_document_properties(pkg).map_err(codec_err)?;
     meta.attributes = pkg.read_document_attributes().map_err(codec_err)?;
+    meta.named_views = pkg.read_named_views().map_err(codec_err)?;
     doc.base_mut().mark_clean();
     Ok(())
 }
@@ -299,6 +300,8 @@ fn encode_presentation_pkg(
     oblikovati_storage::write_document_properties(pkg.root_mut(), &meta.properties)
         .map_err(codec_err)?;
     pkg.write_document_attributes(&meta.attributes)
+        .map_err(codec_err)?;
+    pkg.write_named_views(&meta.named_views)
         .map_err(codec_err)?;
     Ok(pkg)
 }

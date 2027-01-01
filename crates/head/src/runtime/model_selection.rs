@@ -253,7 +253,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {
-        let item = self.filtered_item_at(pixel)?;
+        let item = match self.camera_at(pixel) {
+            Some(camera) => Some(camera),
+            None => self.filtered_item_at(pixel)?,
+        };
         // Commands that the keys opened stay open over a selected face (#4099).
         let read = item.as_deref().map(ModelItem::of);
         let is_face = read.is_some_and(|it| it.is_own_face());

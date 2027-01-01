@@ -16,4 +16,14 @@ pub(super) const NAMES: &[(&str, &str)] = &[
     ("View.NewCamera", "New Camera"),
     ("Surface.ConstructionPlane", "Construction Plane"),
     ("Surface.ConstructionPoint", "Construction Point"),
+    ("View.DiagnosticShading", "Diagnostic Shading"),
+    ("View.ApplyShaders", "Apply Shaders"),
+    ("View.ShaderLister", "Shader Lister"),
+    ("View.ShaderLibrary", "Shader Library"),
+    ("Analysis.DiagnosticColor", "Diagnostic Color"),
+    (
+        "Analysis.AssignDiagnosticColor",
+        "Assign Diagnostic Color as Hardware Shader",
+    ),
+    ("Select.PickByShader", "Pick by Shader"),
 ];

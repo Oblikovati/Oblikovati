@@ -233,7 +233,7 @@ fn verify_retired_shortcut(kind: i32, expected: ViewportEvent) {
 }
 
 fn assert_native_a_press(pressed: &[ViewportEvent]) {
-    assert!(matches!(
+    let is_a_press = matches!(
         pressed,
         [ViewportEvent::Input(ViewportInput::PhysicalKey {
             key: ViewportPhysicalKey::A,
@@ -241,7 +241,9 @@ fn assert_native_a_press(pressed: &[ViewportEvent]) {
             command: None,
             ..
         })]
-    ));
+    );
+    // This failed one time in CI on the shared display, and the message did not tell the events.
+    assert!(is_a_press, "{pressed:?}: expected only the press of A");
 }
 
 fn assert_copied_input_ready(fixture: &NativeInputFixture) {

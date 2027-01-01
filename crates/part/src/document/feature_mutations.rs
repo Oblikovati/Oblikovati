@@ -416,7 +416,8 @@ impl PartDocument {
         name: &str,
         camera: NamedViewCamera,
     ) -> Result<(), DomainError> {
-        self.extras
+        self.base
+            .metadata_mut()
             .named_views
             .capture(name, camera)
             .map_err(|e| validation_err("named view", e))?;

@@ -404,6 +404,7 @@ impl WorkOverlay {
             self.add_lines(lines, color, looks.curve_width);
         }
         self.add_lines(&looks.boxes, &CURVE_COLOR, BOX_WIDTH);
+        self.add_lines(&looks.cameras, &CURVE_COLOR, BOX_WIDTH);
     }
 
     fn add_lines(&mut self, lines: &[[[f64; 3]; 2]], color: &Rgba, width: f32) {
