@@ -122,6 +122,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_cv_panel(keep_open)
             || self.commit_section_editor(keep_open)
             || self.commit_plane_editor(keep_open)
+            || self.commit_settings_window(keep_open)
     }
 
     /// These panels have no Apply, thus OK always ends them.

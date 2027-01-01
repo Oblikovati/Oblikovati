@@ -22,7 +22,7 @@ impl WireRequest {
         Ok(Self { method, body })
     }
 
-    pub(super) fn without_arguments(method: &'static str) -> Self {
+    pub(in crate::runtime) fn without_arguments(method: &'static str) -> Self {
         let body = b"{}".to_vec();
         Self { method, body }
     }

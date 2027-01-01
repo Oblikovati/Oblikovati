@@ -93,6 +93,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
     pub(super) last_command: super::command_start::LastCommand,
+    pub(super) settings: super::shell_panel_apply::SettingsWindow,
     /// The last number in the name of a new document, for each first part of a name.
     pub(super) used_name_numbers: std::collections::BTreeMap<&'static str, u32>,
     /// The sketches that the user left with Finish Sketch, for Undo and Redo.

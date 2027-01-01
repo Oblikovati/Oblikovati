@@ -229,6 +229,9 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Visual Clip", "Inspect.VisualClip"),
         entry("Cross Section Editor", "Inspect.CrossSections"),
         entry("Mass Properties", "Inspect.MassProperties"),
+        entry("Information Window", "Inspect.InformationWindow"),
+        entry("Error Log", "Tools.ErrorLog"),
+        entry("General Preferences", "Tools.GeneralPreferences"),
     ]
 }
 

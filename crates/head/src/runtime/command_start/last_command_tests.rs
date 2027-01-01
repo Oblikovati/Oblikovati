@@ -7,7 +7,13 @@ use crate::runtime::tests::part_panel_picks_tests::{frame, runtime_over_box};
 fn a_pick_and_an_undo_keep_the_last_command() {
     let mut last = LastCommand::default();
     last.note("Surface.Round");
-    let between = ["Select.PickObject", "Tool.Cancel", "View.Pan", "edit.undo", "Edit.Redo"];
+    let between = [
+        "Select.PickObject",
+        "Tool.Cancel",
+        "View.Pan",
+        "edit.undo",
+        "Edit.Redo",
+    ];
     for passed in between.into_iter().chain([REINVOKE]) {
         last.note(passed);
         assert_eq!(last.0.as_deref(), Some("Surface.Round"), "{passed}");
