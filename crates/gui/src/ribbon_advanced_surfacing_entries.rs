@@ -116,6 +116,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),
+        entry("Query Edit", "Edit.QueryEdit"),
         entry("Group", "Edit.Group"),
         entry("Ungroup", "Edit.Ungroup"),
     ]
@@ -124,6 +125,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
 pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
+        entry("Patch Precision", "Surface.PatchPrecision"),
         entry("Move CV", "Surface.MoveCv"),
         entry("Move CV Normal", "Surface.MoveCvNormal"),
         entry("Lattice FFD", "Surface.DeformLattice"),

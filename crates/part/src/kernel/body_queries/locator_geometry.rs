@@ -147,7 +147,7 @@ fn nearest_of(at: Vec3, places: &[Vec3]) -> Result<(Vec3, bool), String> {
     Ok((nearest, places.iter().any(|place| is_other(&place))))
 }
 
-pub(super) fn surface_and_range(face: &Shape) -> Result<(BRepAdaptorSurface, [f64; 4]), String> {
+pub(crate) fn surface_and_range(face: &Shape) -> Result<(BRepAdaptorSurface, [f64; 4]), String> {
     let face = topods::face(face).map_err(text)?;
     let surface = BRepAdaptorSurface::with_face(&face, true).map_err(text)?;
     let range = clamped_surface_bounds(&surface)?;
@@ -171,6 +171,6 @@ fn coordinates(point: &Point3) -> Vec3 {
     [point.x(), point.y(), point.z()]
 }
 
-fn text(cause: impl std::fmt::Display) -> String {
+pub(super) fn text(cause: impl std::fmt::Display) -> String {
     cause.to_string()
 }
