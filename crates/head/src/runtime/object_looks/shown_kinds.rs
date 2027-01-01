@@ -6,6 +6,7 @@
 //! them.
 
 use super::{DesktopRuntime, ShownLines, is_checked, options_panel};
+use crate::runtime::object_looks::camera_icons::CAMERA;
 use oblikovati_api::wire::ObjectVisibilityView;
 use oblikovati_command_core::{ModelItem, PanelControlSpec, PropertyPanelSpec};
 use oblikovati_workspace::{CameraState, DocumentFiles};
@@ -30,10 +31,18 @@ pub(in crate::runtime) enum ShownKind {
     Grid,
     /// The work planes, axes, and points.
     Construction,
+    /// The icons of the cameras of the document.
+    Cameras,
 }
 
 impl ShownKind {
-    const ALL: [Self; 4] = [Self::Model, Self::Curves, Self::Grid, Self::Construction];
+    const ALL: [Self; 5] = [
+        Self::Model,
+        Self::Curves,
+        Self::Grid,
+        Self::Construction,
+        Self::Cameras,
+    ];
 
     const fn label(self) -> &'static str {
         match self {
@@ -41,6 +50,7 @@ impl ShownKind {
             Self::Curves => "Curves",
             Self::Grid => "Grid",
             Self::Construction => "Construction Objects",
+            Self::Cameras => "Cameras",
         }
     }
 
@@ -52,6 +62,7 @@ impl ShownKind {
             Self::Curves => &mut hidden.curves,
             Self::Grid => &mut hidden.grid,
             Self::Construction => &mut hidden.construction,
+            Self::Cameras => &mut hidden.cameras,
         }
     }
 }
@@ -209,6 +220,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if hidden.contains(&ShownKind::Model) {
             lines.boxes.clear();
         }
+        lines.cameras = self.camera_lines_in(window);
         lines.has_curves = hidden.is_disjoint(&[ShownKind::Model, ShownKind::Curves].into());
         lines
     }
@@ -230,6 +242,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The front window does not show `item`, thus a click there does not pick it.
     pub(in crate::runtime) fn is_of_hidden_kind(&mut self, item: &str) -> bool {
+        if item.starts_with(CAMERA) {
+            return self.hides(ShownKind::Cameras);
+        }
         let parsed = ModelItem::of(item);
         if parsed.datum_kind().is_some() {
             return self.hides(ShownKind::Construction);

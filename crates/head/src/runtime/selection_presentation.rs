@@ -7,6 +7,7 @@ mod face_tint;
 use super::{
     DesktopRuntime,
     locators::LOCATOR,
+    object_looks::camera_icons::CAMERA,
     pick_tools::{LIGHT, is_cv},
 };
 use oblikovati_api::types::WIREFRAME_NO_HIDDEN_EDGES;
@@ -63,6 +64,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if item.starts_with(LIGHT) || item.starts_with(LOCATOR) {
             return Ok(Vec::new());
+        }
+        if item.starts_with(CAMERA) {
+            return Ok(self.camera_outline(item));
         }
         let lines = self.workspace.item_outline(item);
         lines.map_err(|cause| cause.to_string())

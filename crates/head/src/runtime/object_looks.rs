@@ -19,6 +19,7 @@ use shown_kinds::{SHOW, ShownKind, TOGGLES};
 use std::collections::BTreeSet;
 
 mod anti_alias;
+pub(super) mod camera_icons;
 mod draw_precision;
 mod fields;
 pub(super) mod shown_kinds;
@@ -117,6 +118,8 @@ pub(super) struct ShownLines {
     pub(super) curve_width: f32,
     pub(super) picked_width: f32,
     pub(super) boxes: Segments,
+    /// The icons of the cameras of the document.
+    pub(super) cameras: Segments,
     pub(super) templates: BTreeSet<String>,
     /// The window does not hide the curves.
     pub(super) has_curves: bool,
@@ -133,6 +136,7 @@ impl ObjectLooks {
             curve_width: looks.curve_width,
             picked_width: looks.picked_width,
             boxes: boxes.collect(),
+            cameras: Segments::new(),
             templates: self.templates.clone(),
             has_curves: true,
             reference: self.reference.clone(),
@@ -177,7 +181,7 @@ fn box_edges([low, high]: [[f64; 3]; 2]) -> Segments {
 }
 
 /// Distance in pixels from `at` to the line between two pixels.
-fn distance_to_line(at: [i32; 2], ends: [[i32; 2]; 2]) -> f64 {
+pub(super) fn distance_to_line(at: [i32; 2], ends: [[i32; 2]; 2]) -> f64 {
     let [at, start, end] = [at, ends[0], ends[1]].map(|pixel| pixel.map(f64::from));
     let along = [end[0] - start[0], end[1] - start[1]];
     let to_place = [at[0] - start[0], at[1] - start[1]];
