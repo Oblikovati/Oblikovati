@@ -432,12 +432,28 @@ fn a_surface_becomes_a_mesh_that_the_mesh_tools_change() {
     part.panel(Kind::EditMesh, &reduce);
     let reduced = faces(&part);
     assert!((4..=20).contains(&reduced), "{reduced}");
-    let again = [newest(&part), ("operation", chosen("Offset"))];
+    let offset = |part: &Fixture, output: &str| {
+        let distance = ("distance", typed("0.1 mm"));
+        let operation = ("operation", chosen("Offset"));
+        [
+            newest(part),
+            operation,
+            distance,
+            ("output", chosen(output)),
+        ]
+    };
+    let again = offset(&part, "Offset");
     part.panel(Kind::EditMesh, &again);
     assert_eq!(
         faces(&part),
         reduced,
         "the second edit uses the edited mesh"
+    );
+    let closed = offset(&part, "Solid");
+    part.panel(Kind::EditMesh, &closed);
+    assert!(
+        faces(&part) >= 2 * reduced,
+        "two sides, and a wall at a border"
     );
     let smooth: [(&str, PanelValue); 3] = [
         newest(&part),

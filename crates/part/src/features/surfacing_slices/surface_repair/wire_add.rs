@@ -2,14 +2,14 @@
 //! Read the `features.add` arguments of Untrim Surface and Edit Mesh.
 use super::{
     super::source_args::{SourceArgs, finalize_from_sources},
-    KIND_EDIT_MESH, KIND_UNTRIM, MESH_TOOLS, STAGES,
+    KIND_EDIT_MESH, KIND_UNTRIM, MESH_TOOLS, OFFSET_OUTPUTS, STAGES,
 };
 use crate::{
     feature::{
         non_parametric_base::BrepBodyModel,
         surfacing_feature::{
-            MeshFeatureOptions, SurfacingEvalOptions, SurfacingGeometryRef, SurfacingMeshKind,
-            SurfacingOperation, mesh_of_body,
+            MeshFeatureOptions, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
+            SurfacingMeshKind, SurfacingOperation, mesh_of_body,
         },
     },
     features::{
@@ -35,10 +35,13 @@ pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
     integer: &["passes", "triangles"],
     number: &["strength"],
     text: &["surface", "distance"],
-    choice: &[(
-        "operation",
-        &["convert", "fillHoles", "smooth", "reduce", "offset"],
-    )],
+    choice: &[
+        (
+            "operation",
+            &["convert", "fillHoles", "smooth", "reduce", "offset"],
+        ),
+        ("output", &["solid", "offset"]),
+    ],
     ..NO_ARGS
 };
 
@@ -161,10 +164,13 @@ fn offset_settings(
     doc: &PartDocument,
     source: SourceArgs<'_>,
 ) -> Result<MeshSettings, DomainError> {
-    only_mesh_keys(source, &["distance"])?;
+    only_mesh_keys(source, &["distance", "output"])?;
+    // A recipe from before has no output, and makes the offset surface.
+    let is_solid =
+        source.text("output").is_some() && source.choice("output", OFFSET_OUTPUTS)? == "solid";
     Ok((
         SurfacingMeshKind::MeshOffset,
-        0,
+        if is_solid { OFFSET_SHELL } else { 0 },
         source.length(doc, "distance")?,
     ))
 }
