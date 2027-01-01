@@ -31,6 +31,17 @@ pub enum HandleUnit {
     Scale,
 }
 
+/// A handle whose end the user can also move around its base.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HandleTurn {
+    /// The panel field with the angle.
+    pub field: &'static str,
+    /// The axis of the turn. A positive angle is counterclockwise about it.
+    pub axis: [f64; 3],
+    /// The unit vector of the line at the angle 0.
+    pub rest: [f64; 3],
+}
+
 /// One distance of the open panel: a line from the profile to the end of its side.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DistanceHandle {
@@ -45,6 +56,7 @@ pub struct DistanceHandle {
     /// The distance in the field for each centimeter of the line.
     pub ratio: f64,
     pub unit: HandleUnit,
+    pub turn: Option<HandleTurn>,
 }
 
 impl DistanceHandle {
@@ -104,16 +116,28 @@ fn handles(mut input: PanelInput<'_>) -> Result<Vec<DistanceHandle>, DomainError
         if input.choice(extent)? != "Distance" {
             continue;
         }
-        handles.push(DistanceHandle {
-            field,
-            base,
-            direction: normal.map(|part| part * side),
-            length: input.length_cm(field)? / ratio,
-            ratio,
-            unit: HandleUnit::Length,
-        });
+        let direction = normal.map(|part| part * side);
+        let length = input.length_cm(field)? / ratio;
+        handles.push(distance_line(field, (base, direction), length, ratio));
     }
     Ok(handles)
+}
+
+fn distance_line(
+    field: &'static str,
+    (base, direction): Middle,
+    length: f64,
+    ratio: f64,
+) -> DistanceHandle {
+    DistanceHandle {
+        field,
+        base,
+        direction,
+        length,
+        ratio,
+        unit: HandleUnit::Length,
+        turn: None,
+    }
 }
 
 /// The field, its extent, its side of the sketch, and the sides that share the distance.

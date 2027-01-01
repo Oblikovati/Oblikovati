@@ -10,6 +10,7 @@ use crate::{
             add_named_feature, assert_live_ui_text, create_cv_curve, ensure_part_doc, exec_cmd,
             send_key, start_named_tool, submit_line_raw,
         },
+        tool_picks::{keep_features, made},
         tool_windows::fill_tool,
     },
     world::BddWorld,
@@ -152,8 +153,10 @@ fn then_four_cvs_picked_and_transformed(world: &mut BddWorld) {
     assert_eq!(cvs.len(), 4, "CVs on one side of the patch");
     assert_points_picked(world, &cvs, &[]);
     let before = body_box(world, CV_PATCH);
+    keep_features(world);
     fill_tool(world, "Move CV", &[("Z", "10 mm")]);
-    let after = body_box(world, CV_PATCH);
+    // The patch is now the input of the feature that moved its CVs.
+    let after = body_box(world, &made(world));
     assert_eq!(
         after[1][2] - before[1][2],
         1.0,

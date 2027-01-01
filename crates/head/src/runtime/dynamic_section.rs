@@ -337,6 +337,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_clean_up_panel(field_id, value)
             || self.edit_canvas_lister(field_id)
             || self.edit_section_panel(field_id, value)
+            || self.edit_mass_panel(field_id, value)
     }
 
     /// The sections follow a field at once. `false` when another panel is open.

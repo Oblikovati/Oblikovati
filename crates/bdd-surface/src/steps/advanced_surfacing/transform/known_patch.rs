@@ -69,8 +69,10 @@ pub(crate) fn patch_around(world: &mut BddWorld, middle: Point3) {
     flat_patch(world, 4, 2.0, [middle[0] - 3.0, middle[1] - 3.0, middle[2]]);
 }
 
+/// A curve that trims the surface is also a body, and it has no face.
 fn only_body(world: &BddWorld) -> BodyInfo {
     let mut bodies = live_bodies(world);
+    bodies.retain(|body| body.faces > 0);
     assert_eq!(bodies.len(), 1, "expected one surface, got {bodies:?}");
     bodies.remove(0)
 }
@@ -86,7 +88,7 @@ pub(crate) fn spline(world: &BddWorld) -> BSplineSurfaceDef {
 }
 
 /// The place on the surface that is nearest to each point of the list.
-fn on_surface(world: &BddWorld, near: &[Point3]) -> Vec<Point3> {
+pub(super) fn on_surface(world: &BddWorld, near: &[Point3]) -> Vec<Point3> {
     let body = only_body(world);
     let face = body.face_keys.as_ref().and_then(|keys| keys.first());
     let face = face.expect("a face");

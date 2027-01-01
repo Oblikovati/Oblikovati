@@ -89,6 +89,81 @@ fn a_surface_does_not_move_the_centroid_of_a_solid() {
     assert!((number(&both, AREA) - number(&solid, AREA) - 200.0).abs() < 1e-3);
 }
 
+fn choose(rt: &mut Runtime, field: &str, value: &str) {
+    change(rt, field, PanelValue::Choice(value.into()));
+}
+
+fn open(rt: &mut Runtime) {
+    rt.start_command(COMMAND).unwrap();
+    frame(rt);
+}
+
+/// A closed body without a cavity encloses the same volume as the body has.
+#[test]
+fn the_shell_interior_of_a_box_is_its_volume() {
+    let mut rt = runtime_over_box();
+    let solid = report(&mut rt);
+    open(&mut rt);
+    choose(&mut rt, "Type", "Shell Interior");
+    assert!(rt.commit_mass_panel());
+    let inside = shown(&rt);
+    for name in [VOLUME, "Centroid X", "Centroid Z"] {
+        let gap = (number(&inside, name) - number(&solid, name)).abs();
+        assert!(gap < 1e-3, "{name}: {gap}");
+    }
+}
+
+#[test]
+fn an_open_shell_has_no_interior() {
+    let mut rt = runtime_over_rectangle();
+    add_sheet(&mut rt);
+    open(&mut rt);
+    choose(&mut rt, "Type", "Shell Interior");
+    assert!(rt.commit_mass_panel());
+    assert!(rt.status_message.contains("expected closed shells"));
+}
+
+#[test]
+fn the_centroid_point_is_one_undo_step() {
+    let mut rt = runtime_over_box();
+    let points = |rt: &mut Runtime| {
+        let reply = call_wire(rt, "workPoints.list", json!({}));
+        reply["points"].as_array().map_or(0, Vec::len)
+    };
+    let before = points(&mut rt);
+    open(&mut rt);
+    change(&mut rt, "Create Centroid Point", PanelValue::Toggle(true));
+    assert!(rt.commit_mass_panel());
+    assert_eq!(points(&mut rt), before + 1);
+    rt.start_command("Edit.Undo").unwrap();
+    frame(&mut rt);
+    assert_eq!(points(&mut rt), before);
+}
+
+#[test]
+fn a_tolerance_outside_its_limits_is_refused_and_reset_gives_the_usual_one() {
+    let mut rt = runtime_over_box();
+    open(&mut rt);
+    let text = |value: &str| PanelValue::Expression(value.into());
+    change(&mut rt, "Tolerance", text("0.05"));
+    assert_eq!(percent(&rt), "5 %");
+    change(&mut rt, "Tolerance", text("3"));
+    assert!(rt.commit_mass_panel());
+    assert!(rt.status_message.contains("expected a number from"));
+    change(&mut rt, "Reset", PanelValue::Toggle(true));
+    assert_eq!(percent(&rt), "1 %");
+}
+
+fn percent(rt: &Runtime) -> String {
+    let panel = rt.shell.property_panel().active_spec().expect("a panel");
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    let field = controls.find(|control| control.id() == "tolerancePercent");
+    match field {
+        Some(PanelControlSpec::QuantityInput { expression, .. }) => expression.clone(),
+        other => panic!("expected the second tolerance, got {other:?}"),
+    }
+}
+
 #[test]
 fn a_part_without_a_body_gives_a_reason() {
     let mut rt = runtime_over_rectangle();

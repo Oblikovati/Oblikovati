@@ -11,6 +11,8 @@ pub(crate) use wire_add::{DETACH_ARGS, add_detach};
 
 pub(crate) const KIND_DETACH: &str = "detach";
 pub(crate) const COMMAND: &str = "Surface.Detach";
+/// A place on the curve, in cm, in place of the parameter.
+pub(crate) const AT_POINT: &str = "atPoint";
 
 /// Panel text and API name of the direction in which the parameter of a surface goes.
 const DIRECTIONS: [(&str, &str); 2] = [("U", "u"), ("V", "v")];

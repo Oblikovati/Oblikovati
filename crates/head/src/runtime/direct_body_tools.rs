@@ -2,6 +2,8 @@
 //! Tools without options: they change the selected bodies at once, or each body that the user
 //! clicks (#4405).
 
+pub(super) mod cv_moves;
+
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};
 use oblikovati_foundation::DocumentId;
@@ -15,9 +17,37 @@ enum BodyChange {
     Feature(&'static str),
     /// Turn the normal toward the camera. The side is known only at a clicked point.
     TowardCamera,
-    /// Change the size by the three factors that the user types. A click selects as usual.
-    Scales(&'static str),
+    /// Change the size by the factors that the user types. A click selects as usual.
+    Scales(ScaleEntry),
 }
+
+/// What the numbers of a typed line are for a scale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ScaleEntry {
+    /// One number for all axes.
+    Uniform,
+    /// One number for each of X, Y and Z.
+    EachAxis,
+}
+
+impl ScaleEntry {
+    const fn prompt(self) -> &'static str {
+        match self {
+            Self::Uniform => "Enter SCALE (ABS)",
+            Self::EachAxis => "Enter SCALES (x, y, z) (ABS)",
+        }
+    }
+
+    fn factors(self, typed: &TypedNumbers) -> Result<[String; 3], String> {
+        match self {
+            Self::Uniform => typed.uniform_factor(),
+            Self::EachAxis => typed.factors(),
+        }
+    }
+}
+
+/// The contract has no name for this kind.
+const KIND_SCALE: &str = "scaleNonProportional";
 
 /// One row for each tool.
 #[derive(Debug, PartialEq, Eq)]
@@ -30,14 +60,14 @@ struct DirectBodyTool {
 impl DirectBodyTool {
     fn request(&self) -> String {
         let prompt = match self.change {
-            BodyChange::Scales(_) => "Enter SCALES (x, y, z) (ABS)",
+            BodyChange::Scales(entry) => entry.prompt(),
             _ => PROMPT,
         };
         format!("{}: {prompt}", self.name)
     }
 }
 
-const TOOLS: [DirectBodyTool; 3] = [
+const TOOLS: [DirectBodyTool; 4] = [
     DirectBodyTool {
         command: "Surface.ZeroTransforms",
         name: "Zero Transforms",
@@ -51,8 +81,12 @@ const TOOLS: [DirectBodyTool; 3] = [
     DirectBodyTool {
         command: "Surface.ScaleNonProportional",
         name: "Non-p Scale",
-        // The contract has no name for this kind.
-        change: BodyChange::Scales("scaleNonProportional"),
+        change: BodyChange::Scales(ScaleEntry::EachAxis),
+    },
+    DirectBodyTool {
+        command: "Surface.Scale",
+        name: "Scale",
+        change: BodyChange::Scales(ScaleEntry::Uniform),
     },
 ];
 const PROMPT: &str = "Select a surface or a solid";
@@ -121,25 +155,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((tool, _)) = self.frame.direct_body_pick.0 else {
             return Err("expected a running tool, got none".into());
         };
-        let BodyChange::Scales(kind) = tool.change else {
+        let BodyChange::Scales(entry) = tool.change else {
             return Err(format!("{}: expected no numbers", tool.name));
         };
-        let scales = typed.factors()?;
+        let scales = entry.factors(typed)?;
         let picked = self.picked_keys()?;
         if picked.is_empty() {
             return Err(format!("{}: select surfaces or curves first", tool.name));
         }
         self.in_one_step(tool.name, |rt| {
             let mut picked = picked.iter();
-            picked.try_for_each(|key| rt.scale_body(kind, key, &scales))
+            picked.try_for_each(|key| rt.scale_body(key, &scales))
         })?;
         self.status_message = tool.request();
         Ok(())
     }
 
-    fn scale_body(&mut self, kind: &str, key: &str, scales: &[String; 3]) -> Result<(), String> {
+    fn scale_body(&mut self, key: &str, scales: &[String; 3]) -> Result<(), String> {
         let args = json!({ "source": { "referenceKey": key }, "scale": scales });
-        let request = json!({ "kind": kind, "args": args });
+        let request = json!({ "kind": KIND_SCALE, "args": args });
         self.run_request(&WireRequest::new(METHOD_FEATURES_ADD, &request)?)
     }
 

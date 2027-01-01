@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mass Properties: the panel with the wanted values, and the report of the model (#4405).
 
+#[path = "mass_options.rs"]
+mod options;
+
 use super::DesktopRuntime;
-use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
+use oblikovati_api::{
+    types::WORK_POINT_POSITION,
+    wire::{CreateWorkPointArgs, METHOD_WORK_POINTS_CREATE, MassPropertiesResult},
+};
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
+use options::{MassOptions, RESET, options_panel, with_percent};
 
 const COMMAND: &str = "Inspect.MassProperties";
 /// The panel of the report. It is no command: only OK in the first panel opens it.
@@ -12,7 +20,6 @@ const NAME: &str = "Mass Properties";
 const AREA: &str = "Surface Area";
 const VOLUME: &str = "Volume";
 const CENTROID: &str = "Centroid";
-const WANTED: [&str; 3] = [AREA, VOLUME, CENTROID];
 /// A surface has an area only as a wall. The thickness, in centimeters, does not change the area or
 /// the centroid.
 const WALL_CM: f64 = 1.0;
@@ -37,22 +44,6 @@ fn section(command: &str, title: String, controls: Vec<PanelControlSpec>) -> Pro
     panel
 }
 
-fn options_panel() -> PropertyPanelSpec {
-    let wanted = WANTED.map(|name| PanelControlSpec::Toggle {
-        id: name.into(),
-        label: name.into(),
-        checked: true,
-    });
-    section(COMMAND, format!("{NAME} Options"), wanted.into())
-}
-
-fn is_wanted(panel: &PropertyPanelSpec, name: &str) -> bool {
-    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-    controls.any(|control| {
-        matches!(control, PanelControlSpec::Toggle { id, checked: true, .. } if id == name)
-    })
-}
-
 impl MassReport {
     /// The rows that the user asked for: the name and the value with its unit.
     fn rows(&self, is_wanted: impl Fn(&str) -> bool) -> Vec<(String, String)> {
@@ -70,8 +61,8 @@ impl MassReport {
         wanted.map(|(_, name, value)| (name, value)).collect()
     }
 
-    fn panel(&self, options: &PropertyPanelSpec) -> PropertyPanelSpec {
-        let rows = self.rows(|kind| is_wanted(options, kind));
+    fn panel(&self, options: &MassOptions) -> PropertyPanelSpec {
+        let rows = self.rows(|kind| options.wants(kind));
         let names = rows.iter().map(|(name, _)| name.clone()).collect();
         let fields = rows
             .into_iter()
@@ -120,36 +111,99 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = "Ready".into();
             return true;
         }
-        match self.mass_report() {
-            Ok(report) => {
-                self.shell.open_property_panel(report.panel(&panel));
-                self.status_message = format!("{NAME} of the part");
-            }
-            Err(reason) => self.status_message = reason,
+        if let Err(reason) = self.show_mass_report(&panel) {
+            self.status_message = reason;
         }
         true
     }
 
-    fn mass_report(&mut self) -> Result<MassReport, String> {
+    fn show_mass_report(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+        let options = MassOptions::of(panel)?;
+        let report = self.mass_report(&options)?;
+        if options.makes_point {
+            self.add_centroid_point(report.centroid_mm)?;
+        }
+        self.shell.open_property_panel(report.panel(&options));
+        self.status_message = format!("{NAME} of the part");
+        Ok(())
+    }
+
+    /// The point is one step of the history, thus one undo takes it away.
+    fn add_centroid_point(&mut self, centroid_mm: [f64; 3]) -> Result<(), String> {
+        let args = CreateWorkPointArgs {
+            at: Some(centroid_mm.map(|value| value / 10.0).to_vec()),
+            kind: WORK_POINT_POSITION.0.to_string(),
+            ..Default::default()
+        };
+        self.run_wire_change(METHOD_WORK_POINTS_CREATE, &args)
+    }
+
+    /// Reset gives the usual options again. `false` when another panel is open.
+    pub(super) fn edit_mass_panel(&mut self, field: &str, _: &PanelValue) -> bool {
+        if !self.mass_panel_is_open() {
+            return false;
+        }
+        let spec = self.shell.property_panel().active_spec().cloned();
+        let next = match field {
+            RESET => Some(options_panel()),
+            _ => spec.filter(|it| it.command_id == COMMAND).map(with_percent),
+        };
+        if let Some(panel) = next {
+            self.shell.update_property_panel(panel);
+        }
+        true
+    }
+
+    /// The number of the solids, and of all bodies.
+    fn counted_bodies(&mut self) -> Result<[usize; 2], String> {
         let bodies = self.listed_bodies()?;
-        let solids = bodies.iter().filter(|body| body.solid).count();
         if bodies.is_empty() {
             return Err(format!("{NAME}: expected a part with a body, got none"));
         }
-        let is_closed = solids == bodies.len();
-        let all = self.model_mass(if is_closed { 0.0 } else { WALL_CM })?;
+        let solids = bodies.iter().filter(|body| body.solid).count();
+        Ok([solids, bodies.len()])
+    }
+
+    fn mass_report(&mut self, options: &MassOptions) -> Result<MassReport, String> {
+        let [solids, count] = self.counted_bodies()?;
+        let is_closed = solids == count;
+        let accuracy = options.accuracy();
+        let all = self.model_mass_within(if is_closed { 0.0 } else { WALL_CM }, accuracy)?;
+        if options.interior {
+            return self.interior_report(all.surface_area_mm2);
+        }
         // The wall of a surface must not move the centroid of the solids.
         let massive = match solids {
             0 => all.clone(),
-            _ => self.model_mass(0.0)?,
+            _ => self.model_mass_within(0.0, accuracy)?,
         };
-        let [x, y] = [massive.centroid_x_mm, massive.centroid_y_mm];
         Ok(MassReport {
             area_mm2: all.surface_area_mm2,
             volume_mm3: is_closed.then_some(all.volume_mm3),
-            centroid_mm: [x, y, massive.centroid_z_mm],
+            centroid_mm: centroid_of(&massive),
         })
     }
+
+    /// The volume and the centroid of the space that the shells enclose.
+    fn interior_report(&mut self, area_mm2: f64) -> Result<MassReport, String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or_else(|| format!("{NAME}: expected an open part"))?;
+        let evaluated = self.workspace.evaluate_part(document);
+        let inside = evaluated.map_err(|cause| cause.to_string())?;
+        let inside = inside.shell_interior()?;
+        let (volume, centroid) = inside.ok_or_else(|| {
+            format!("{NAME}: expected closed shells for the type Shell Interior, got an open one")
+        })?;
+        Ok(MassReport {
+            area_mm2,
+            volume_mm3: Some(volume * 1000.0),
+            centroid_mm: centroid.map(|value| value * 10.0),
+        })
+    }
+}
+
+fn centroid_of(mass: &MassPropertiesResult) -> [f64; 3] {
+    [mass.centroid_x_mm, mass.centroid_y_mm, mass.centroid_z_mm]
 }
 
 #[cfg(test)]

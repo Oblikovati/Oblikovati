@@ -68,7 +68,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The bodies that the view shows. A hidden layer hides its bodies too.
-    pub(super) fn shown_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
+    pub(in crate::runtime) fn shown_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
         let mut bodies = self.listed_bodies()?;
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let layers = part.map_or(&[][..], |part| part.document().collections());

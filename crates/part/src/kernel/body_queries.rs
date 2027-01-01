@@ -42,6 +42,7 @@ mod entity_order;
 mod evaluate;
 mod evaluate_helpers;
 pub(crate) mod face_curves;
+pub(crate) mod face_samples;
 mod facets;
 #[cfg(test)]
 pub(crate) use facets::tessellate_shape;
@@ -55,6 +56,7 @@ pub(crate) mod joined_faces;
 pub(crate) mod knot_lines;
 pub(crate) mod locator_geometry;
 pub(crate) mod mesh_deviation;
+pub(crate) mod mesh_triangles;
 pub(crate) mod nurbs_extract;
 mod range_box;
 pub(crate) mod sheet_sections;

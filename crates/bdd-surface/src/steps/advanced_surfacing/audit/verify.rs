@@ -19,7 +19,13 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::{assert_bodies_finite, assert_no_bodies},
-            curves_ext::keypoint_ellipse::assert_quarter_points,
+            curves_ext::{
+                keypoint_ellipse::assert_quarter_points,
+                keypoint_marks::{
+                    assert_line_keypoints, assert_middle_keypoint, assert_no_late_keypoint,
+                    assert_quarter_keypoints, assert_round_keypoints,
+                },
+            },
             domain_checks::{
                 assert_freeform_box_cage_intact, assert_freeform_edge_crease,
                 assert_freeform_other_edges_smooth, assert_no_surface_bodies,
@@ -68,6 +74,17 @@ pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
     match step {
         "Edit Feature is not offered for the sphere" => assert_primitive_not_editable(world),
         "it has the same keypoints as before" => assert_same_keypoints(world),
+        "it has a keypoint at a quarter turn and at a half turn from its start" => {
+            assert_quarter_keypoints(world, &[1, 2]);
+        }
+        "it has a keypoint at a quarter turn from its start" => {
+            assert_quarter_keypoints(world, &[1]);
+        }
+        "it has a keypoint at a quarter, at a half and at three quarters of a turn from the start point" =>
+        {
+            assert_quarter_keypoints(world, &[1, 2, 3]);
+        }
+        "it has no keypoint at three quarters of a turn" => assert_no_late_keypoint(world),
         "both input surfaces have the boundaries they had before the round" => {
             assert_round_inputs_restored(world);
         }
@@ -105,6 +122,14 @@ fn try_assert_curve(world: &mut BddWorld, step: &str) -> bool {
         }
         "the curve is still a keypoint line with the same start, end and middle keypoints" => {
             assert_line(world, "AuditKpLine20", [0.0; 3], [2.0, 0.0, 0.0]);
+        }
+        "the arc has keypoints at its centre, start, end and middle"
+        | "the circle has a keypoint at its centre and at its start point"
+        | "the ellipse has keypoints at its centre, start and end" => {
+            assert_round_keypoints(world, step);
+        }
+        "the line has exactly three keypoints: its start, its end and its middle" => {
+            assert_line_keypoints(world);
         }
         "the fillet is still in the quadrant that was picked" => assert_same_quadrant(world),
         "the first curve is reshaped so that its end lies on the second curve" => {
@@ -176,6 +201,7 @@ fn assert_body_state(world: &mut BddWorld, step: &str) {
 pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
     match step {
         "the second curve is unchanged" => assert_reference_unchanged(world),
+        "the middle keypoint is at 10 0 0" => assert_middle_keypoint(world, [1.0, 0.0, 0.0]),
         "the sphere is listed as geometry without construction history" => {
             assert_listed_without_history(world, "Sphere1");
         }

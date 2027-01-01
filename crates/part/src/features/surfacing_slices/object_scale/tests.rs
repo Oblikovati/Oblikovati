@@ -208,3 +208,28 @@ fn the_size_is_a_line_from_the_pivot_to_the_far_side() {
     assert!((line.length * line.ratio - 1.5).abs() < 1e-9, "{line:?}"); // tol:metric
     assert_eq!(line.word(), "Scale ");
 }
+
+/// The end of the line goes to the place to which the end of the object goes, in each plane.
+#[test]
+fn the_line_turns_as_the_object_does() {
+    for (plane, far) in [("XY", [2, 0, 0]), ("XZ", [2, 0, 0]), ("YZ", [0, 2, 0])] {
+        let mut part = fixture();
+        let made = json!({ "shape": "line", "points": [[0, 0, 0], far] });
+        let made = part.add("keypointCurve", made);
+        let object = format!("body:{}", made["id"]);
+        let values = [
+            ("objects", selected([object.as_str()])),
+            ("factor", typed("1.5")),
+            ("angle", typed("90 deg")),
+            ("plane", chosen(plane)),
+        ];
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        let shown = values.clone().map(|(id, value)| (id.to_owned(), value));
+        let shown = shown.into_iter().collect();
+        let line = evaluated.distance_handles(&part.doc, "Surface.RotationalScale", &shown);
+        let end = vec3::scale(line[0].direction, line[0].length);
+        part.panel(Kind::RotationalScale, &values);
+        let corners = [end.map(|at| at.min(0.0)), end.map(|at| at.max(0.0))];
+        assert_boxes(&mut part, &[corners]);
+    }
+}

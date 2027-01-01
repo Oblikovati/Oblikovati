@@ -13,14 +13,8 @@ use oblikovati_part::{
     EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice, PrismMeshOptions,
 };
 
-const DISPLAY_CHORD_ERROR: f64 = 0.05; // tol:tessellation display linear chord deflection
-const DISPLAY_ANGULAR_ERROR: f64 = 0.25; // tol:tessellation display angular deflection in radians
-
 pub(crate) fn display_mesh_options() -> PrismMeshOptions {
-    PrismMeshOptions {
-        chord_error: DISPLAY_CHORD_ERROR,
-        angular_error: DISPLAY_ANGULAR_ERROR,
-    }
+    PrismMeshOptions::DISPLAY
 }
 
 pub(super) fn non_part_browser_items(doc: Option<&OpenDocument>) -> Vec<WorkspaceBrowserItem> {

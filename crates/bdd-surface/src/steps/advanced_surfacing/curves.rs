@@ -182,8 +182,6 @@ fn then_no_edit_point_added(world: &mut BddWorld) {
 
 #[given("a CV row of a patch is picked")]
 #[given("three picked CVs with one active")]
-#[given("a CV of a trimmed patch is picked")]
-#[given("a picked CV")]
 fn given_picked_cv_on_patch(world: &mut BddWorld) {
     create_sculptable_patch(world, "CvEditPatch1");
     exec_cmd(world, "Surface.EditCvs");
@@ -196,8 +194,6 @@ fn when_move_row_along_normal_2mm(world: &mut BddWorld) {
 
 #[then("each CV moves 2 mm along its local normal direction")]
 #[then("all three move 5 mm along the active CV's normal")]
-#[then("the surface bulges locally and the trim boundary follows the surface")]
-#[then("it moves 3 mm along its normal")]
 #[then("it moves only within the plane")]
 fn then_cv_move_applied(world: &mut BddWorld) {
     assert_feature_healthy(world, "CV Sculpt");
@@ -213,12 +209,6 @@ fn then_mirrored_cv_moves_5mm(world: &mut BddWorld) {
 #[when("I move 5 along N in Parallel mode")]
 fn when_move_5_along_n_parallel(world: &mut BddWorld) {
     apply_cv_sculpt(world, [0.0, 0.0, 0.5], "CV Sculpt1");
-}
-
-#[when("I move it 3 mm along the normal")]
-#[when("I type 3")]
-fn when_move_trimmed_cv_3mm_along_normal(world: &mut BddWorld) {
-    apply_cv_sculpt(world, [0.0, 0.0, 0.3], "CV Sculpt1");
 }
 
 #[given("a Skin surface driven by two parametric 2D sketches")]

@@ -89,6 +89,32 @@ fn sketch_words_work_only_while_a_sketch_is_open() {
     assert!(rt.submit_repl_line("LINE").error.contains("disabled"));
 }
 
+/// The name "Arc" is a sketch tool in a sketch and a surface tool outside of it (#4405).
+#[test]
+fn a_name_of_two_tools_starts_the_tool_of_the_environment() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for (name, shape) in [
+        ("Arc", "Arc"),
+        ("Ellipse", "Ellipse"),
+        ("Lines", "Line"),
+        ("Line-arc", "Line-arc"),
+    ] {
+        assert_eq!(rt.submit_repl_line(name).error, "", "{name}");
+        assert_eq!(active_tool(&rt), Some("Surface.KeypointCurve"), "{name}");
+        let values = rt.workspace().repl().active_tool().unwrap().commit_values();
+        assert_eq!(values["shape"], PanelValue::Choice(shape.into()));
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+    rt.start_sketch_on_plane("XY").unwrap();
+    for (name, tool) in [("Arc", "Sketch.Arc"), ("Ellipse", "Sketch.Ellipse")] {
+        assert_eq!(rt.submit_repl_line(name).error, "", "{name}");
+        assert_eq!(active_tool(&rt), Some(tool), "{name}");
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+}
+
 #[test]
 fn a_sketch_word_scales_the_selected_geometry() {
     let _guard = lock_gui_runtime();

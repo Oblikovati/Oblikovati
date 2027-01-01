@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The size of a Rotational Scale as a line in the model, which the user can drag. The line goes
-//! from the pivot to the far side of the objects, thus its length changes as the objects do.
-use super::{FACTOR, NORMAL_AXES, PIVOT, PLANES, ROTATIONAL_SCALE_SPEC, panel};
+//! from the pivot to the far side of the objects, thus its length and its angle change as the
+//! objects do.
+use super::{ANGLE, FACTOR, NORMAL_AXES, PIVOT, PLANES, ROTATIONAL_SCALE_SPEC, panel};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
     features::{
-        extrude::distance_handle::{DistanceHandle, HandleUnit},
+        extrude::distance_handle::{DistanceHandle, HandleTurn, HandleUnit},
         panel_input::PanelInput,
-        spec::InitialPanelValues,
+        spec::{InitialPanelValues, prelude::eval_angle_expr_rad},
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
+    vec3,
 };
 use oblikovati_foundation::DomainError;
 
@@ -30,7 +32,10 @@ pub(crate) fn handles(
     let normal = NORMAL_AXES[plane.unwrap_or_default()];
     let factor = input.number(FACTOR)?;
     let far = farthest(&reaches(&mut input, base)?, normal);
-    Ok(far.map(|far| line(base, far, factor)).into_iter().collect())
+    let angle = input.expression(ANGLE)?;
+    let angle = eval_angle_expr_rad(doc, &angle, ANGLE, 0.0)?.to_degrees();
+    let handle = far.map(|far| line(base, far, factor, (normal, angle)));
+    Ok(handle.into_iter().collect())
 }
 
 /// How far each corner of the objects is from the pivot along each axis.
@@ -64,15 +69,37 @@ fn farthest(reaches: &[[f64; 3]], normal: usize) -> Option<(usize, f64)> {
     (far.1.abs() > GEOMETRIC_COINCIDENCE_TOL).then_some(far)
 }
 
-fn line(base: [f64; 3], (axis, reach): (usize, f64), factor: f64) -> DistanceHandle {
-    let mut direction = [0.0; 3];
-    direction[axis] = reach.signum();
+/// The line of the far side after the change of the size and the turn about the axis `normal`.
+fn line(
+    base: [f64; 3],
+    (axis, reach): (usize, f64),
+    factor: f64,
+    (normal, degrees): (usize, f64),
+) -> DistanceHandle {
+    let turn = turn_about(normal, (axis, reach));
     DistanceHandle {
         field: FACTOR,
         base,
-        direction,
+        direction: turned(&turn, degrees),
         length: reach.abs() * factor,
         ratio: 1.0 / reach.abs(),
         unit: HandleUnit::Scale,
+        turn: Some(turn),
     }
+}
+
+fn turn_about(normal: usize, (axis, reach): (usize, f64)) -> HandleTurn {
+    let (mut rest, mut turn_axis) = ([0.0; 3], [0.0; 3]);
+    (rest[axis], turn_axis[normal]) = (reach.signum(), 1.0);
+    HandleTurn {
+        field: ANGLE,
+        axis: turn_axis,
+        rest,
+    }
+}
+
+fn turned(turn: &HandleTurn, degrees: f64) -> [f64; 3] {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let across = vec3::cross(turn.axis, turn.rest);
+    vec3::add(vec3::scale(turn.rest, cos), vec3::scale(across, sin))
 }

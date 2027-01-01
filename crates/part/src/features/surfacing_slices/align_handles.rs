@@ -34,5 +34,6 @@ fn handle((field, line): (&'static str, TangentLine)) -> Option<DistanceHandle> 
         length: line.scale * length,
         ratio: 1.0 / length,
         unit: HandleUnit::Number,
+        turn: None,
     })
 }

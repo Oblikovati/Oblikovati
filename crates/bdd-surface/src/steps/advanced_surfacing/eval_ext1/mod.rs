@@ -5,6 +5,7 @@ pub(crate) mod blend_constraints;
 mod class_a;
 mod class_a_blend;
 mod class_a_unified;
+mod deviation_map;
 mod eval_diagnostics;
 pub(super) mod locators;
 pub(super) mod misc;
