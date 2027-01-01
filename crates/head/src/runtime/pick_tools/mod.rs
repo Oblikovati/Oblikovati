@@ -11,6 +11,7 @@ mod groups;
 mod layers;
 mod locators;
 mod loops;
+mod members;
 mod nets;
 mod pixel_window;
 mod press;

@@ -4,13 +4,15 @@
 use super::super::assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies};
 use super::super::geometry_probe::feature_body;
 use super::super::shared::{add_named_feature, ensure_part_doc, list_model_features};
+use super::super::tree_rows::assert_no_row;
+use super::body_groups::{group_bodies, ungroup};
 use crate::world::BddWorld;
 use oblikovati_api::{
     json::EmptyObject,
     types::Color,
     wire::{
-        BodyCollectionInfo, BodyRangeBoxArgs, CollectionsCreateArgs, CollectionsDeleteArgs,
-        CollectionsRenameArgs, CollectionsSetPropertiesArgs, RenameFeatureArgs,
+        BodyCollectionInfo, BodyRangeBoxArgs, CollectionsCreateArgs, CollectionsRenameArgs,
+        CollectionsSetPropertiesArgs, RenameFeatureArgs,
     },
 };
 use serde_json::json;
@@ -178,23 +180,22 @@ pub(crate) fn body_box(world: &BddWorld, feature: &str) -> [[f64; 3]; 2] {
     })
 }
 
-/// Create 3 patches, group them in `UngroupedGroup`, then ungroup via `collections.delete` (`menu-edit-ungroup-23`).
+const REMOVED_GROUP: &str = "UngroupedGroup";
+
+/// Create 3 patches, group them in `UngroupedGroup`, then ungroup them (`menu-edit-ungroup-23`).
 pub(super) fn create_ungrouped_three_surfaces(world: &mut BddWorld) {
     add_flat_patch(world, "UngroupSrf1", [0.0, 10.0], [0.0, 10.0]);
     add_flat_patch(world, "UngroupSrf2", [12.0, 22.0], [0.0, 10.0]);
     add_flat_patch(world, "UngroupSrf3", [24.0, 34.0], [0.0, 10.0]);
-    let keys: Vec<String> = live_bodies(world).into_iter().map(|b| b.key).collect();
-    assert_eq!(keys.len(), 3, "expected 3 live surface bodies");
-    let group = create_collection(world, "UngroupedGroup", None, Some(keys));
-    world
-        .client()
-        .expect("wire client")
-        .collections()
-        .delete(&CollectionsDeleteArgs { id: group.id })
-        .expect("collections.delete(UngroupedGroup)");
+    group_bodies(
+        world,
+        REMOVED_GROUP,
+        &["UngroupSrf1", "UngroupSrf2", "UngroupSrf3"],
+    );
+    ungroup(world, REMOVED_GROUP, "UngroupSrf2");
 }
 
-/// Verify all 3 surfaces survived `.opd` round-trip healthy with zero group collections (`menu-edit-ungroup-23`).
+/// Verify all 3 surfaces survived `.opd` round-trip healthy with no group (`menu-edit-ungroup-23`).
 pub(super) fn assert_three_surfaces_no_group(world: &BddWorld) {
     assert_feature_healthy(world, "UngroupSrf1");
     assert_feature_healthy(world, "UngroupSrf2");
@@ -202,11 +203,7 @@ pub(super) fn assert_three_surfaces_no_group(world: &BddWorld) {
     let bodies = live_bodies(world);
     assert_eq!(bodies.len(), 3, "expected 3 live bodies, got {bodies:?}");
     assert_bodies_finite(world, 3);
-    let cols = list_collections(world);
-    assert!(
-        cols.is_empty(),
-        "expected no group collections after ungroup + reopen, got {cols:?}"
-    );
+    assert_no_row(world, REMOVED_GROUP);
 }
 
 /// Layers of `menu-edit-group-23`, each with the surface on it.

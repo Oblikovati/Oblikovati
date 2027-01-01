@@ -14,6 +14,8 @@ mod browser_types;
 pub use browser_types::*;
 #[path = "browser_block_rows.rs"]
 mod block_rows;
+#[path = "browser_group_rows.rs"]
+mod group_rows;
 #[path = "browser_image_rows.rs"]
 mod image_rows;
 #[path = "browser_sketch_row.rs"]
@@ -157,6 +159,7 @@ impl BrowserTree<'_> {
             actions,
         );
         self.body_folder("Curves", &self.browser.curve_bodies, view, actions);
+        self.groups(view, actions);
         self.modeling_tail(end, view, actions);
     }
     fn modeling_tail(&self, end: &str, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {

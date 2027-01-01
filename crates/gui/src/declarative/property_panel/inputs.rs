@@ -207,7 +207,9 @@ fn text_field(
     value: &mut String,
     enabled: bool,
 ) -> bool {
-    ui.set_next_item_width(180.);
+    let shown_name = name.split("##").next().unwrap_or(name);
+    let [line, others] = room_and_label(ui, shown_name);
+    ui.set_next_item_width(width_up_to(180.0, line, others));
     let input = ui.input_text(name, value).hint(live);
     let changed = input.auto_select_all(true).build();
     let shown = if value.is_empty() { live } else { value };
@@ -354,16 +356,25 @@ pub(super) fn enter_pressed(ui: &Ui) -> bool {
 
 /// The room for a field before its label and a button of `button` pixels.
 fn field_width(ui: &Ui, label: &str, button: f32) -> f32 {
+    let [line, label] = room_and_label(ui, label);
+    fitted_width(line, label + button)
+}
+
+/// The pixels to the end of the line, and the pixels of `label` after a field.
+fn room_and_label(ui: &Ui, label: &str) -> [f32; 2] {
     let label = ui.calc_text_size(label)[0] + ui.clone_style().item_inner_spacing[0];
-    fitted_width(ui.content_region_avail()[0], label + button)
+    [ui.content_region_avail()[0], label]
 }
 
 /// The width of a field on a line of `line` pixels with `others` pixels after the field. A long
 /// label makes the field smaller; before, the panel cut the button at the end of the line (#4432).
 pub(crate) fn fitted_width(line: f32, others: f32) -> f32 {
-    const USUAL: f32 = 160.0;
+    width_up_to(160.0, line, others)
+}
+
+fn width_up_to(usual: f32, line: f32, others: f32) -> f32 {
     const LEAST: f32 = 64.0;
-    (line - others).clamp(LEAST, USUAL)
+    (line - others).clamp(LEAST, usual)
 }
 
 /// The room for the arrows of a count and for the button of the parameters.

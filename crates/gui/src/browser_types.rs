@@ -90,6 +90,7 @@ pub struct GuiModelBrowser {
     pub sketch_cut_positive: Vec<DocumentSketchId>,
     /// Display layers / collections shown in the Model Browser Collections / Layers branch (#4260).
     pub layers: Vec<GuiBrowserLayer>,
+    pub groups: Vec<GuiBrowserGroup>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Placed components in assembly order, including their reference status.
@@ -274,6 +275,13 @@ pub struct GuiBrowserFeature {
     pub kind: &'static str,
     /// Why the feature did not build; the browser marks its row and gives this text as a tip.
     pub problem: Option<String>,
+}
+/// A group of bodies that the user picks together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiBrowserGroup {
+    pub name: String,
+    /// The members in the order of the group. No other list of the browser has them.
+    pub members: Vec<GuiBrowserBody>,
 }
 /// One Display Layer / Collection entry rendered under `Collections / Layers` in the browser.
 #[derive(Clone, Debug, PartialEq, Eq)]

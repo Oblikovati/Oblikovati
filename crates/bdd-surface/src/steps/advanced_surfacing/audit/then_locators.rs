@@ -49,7 +49,6 @@ fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     that edge has crease weight 10|\
     that edge of the cage has crease weight 10|\
-    that plane is the active construction plane|\
     the Alternatives pane lists \"Alt A\"|\
     the U direction of the result surface is still reversed|\
     the Variant Lister shows the group \"Review\" containing the variant \"Trim off\"|\

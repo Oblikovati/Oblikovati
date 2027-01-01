@@ -15,7 +15,7 @@ use crate::steps::advanced_surfacing::{
     },
     drawn_marks::{steps_across, view_area},
     geometry_probe::edge_poles,
-    shared::{start_named_tool, submit_line},
+    shared::{click_ui_widget, list_model_features, start_named_tool, submit_line},
     tool_picks::{keep_features, made},
     tool_windows::fill_field,
 };
@@ -93,10 +93,21 @@ fn add_tilted_plane(world: &mut BddWorld) {
     create_plane(world, [0.0; 3], axes, true);
 }
 
+/// Click the row of the newest plane, and make it the construction plane.
+fn activate_newest_plane(world: &mut BddWorld) {
+    let features = list_model_features(world);
+    let plane = features.last().expect("a plane").name.clone();
+    click_ui_widget(world, &plane);
+    start_named_tool(world, "Set Construction Plane");
+    expect::status(world, &[&format!("CPlane: {plane}")]);
+}
+
 /// Draw a new curve in the working frame, and read the largest height of its points in cm.
 fn height_of_new_curve(world: &mut BddWorld) -> f64 {
     keep_features(world);
-    submit_line(world, "CVCURVE 0,0,0 1,1,0 2,2,0 3,3,0");
+    // The numbers are in the unit of the document, which is the millimeter.
+    submit_line(world, "CVCURVE 0,0,0 10,10,0 20,20,0 30,30,0");
+    click_ui(world, "OK");
     let name = made(world);
     let heights = edge_poles(world, &name, 0)
         .into_iter()
@@ -117,7 +128,18 @@ fn assert_frame_tilt(world: &mut BddWorld, degrees: f64) {
 #[given(regex = r"^(an active construction plane|a construction plane is active)$")]
 fn given_active_construction_plane(world: &mut BddWorld, _text: String) {
     add_tilted_plane(world);
-    when_set_construction_plane(world);
+    activate_newest_plane(world);
+}
+
+#[given("a reference plane rotated 30 degrees is the active construction plane")]
+fn given_tilted_plane_is_active(world: &mut BddWorld) {
+    add_tilted_plane(world);
+    activate_newest_plane(world);
+}
+
+#[then("that plane is the active construction plane")]
+fn then_plane_is_active(world: &mut BddWorld) {
+    assert_frame_tilt(world, TILT_DEG);
 }
 
 #[given("the document has no construction planes")]
@@ -127,7 +149,7 @@ fn given_document_no_construction_planes(world: &mut BddWorld) {
 
 #[when("I set it as the construction plane")]
 fn when_set_construction_plane(world: &mut BddWorld) {
-    start_named_tool(world, "Set Construction Plane");
+    activate_newest_plane(world);
 }
 
 #[when("I toggle the construction plane")]

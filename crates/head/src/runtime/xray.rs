@@ -8,49 +8,31 @@ use super::{
 };
 use oblikovati_api::types::Rgba;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
+use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_viewport::ViewportDatumAxis;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{CameraState, DocumentFiles};
 
 const COMMAND: &str = "View.Xray";
 /// The labels of the fields, which are also their names.
 const CURVES: &str = "Curves";
 const VISIBILITY: &str = "Visibility";
-/// How opaque a hidden line is at the start; 1 is fully opaque.
-const START_VISIBILITY: f32 = 0.15;
+/// How opaque a hidden line is at the start; 1 is fully opaque. With 0.15 a curve
+/// changes a white face by only 34 of 255 (calculated).
+const START_VISIBILITY: f64 = 0.5;
 
-/// What the user sees through the faces of one document. Another document starts without Xray.
-#[derive(Clone, Debug, PartialEq)]
-pub(super) struct XrayLook {
-    /// The document whose curves show through.
-    document: Option<DocumentId>,
-    visibility: f32,
-}
-
-impl Default for XrayLook {
-    fn default() -> Self {
-        Self {
-            document: None,
-            visibility: START_VISIBILITY,
-        }
-    }
-}
-
-impl XrayLook {
-    fn panel(&self, is_on: bool) -> PropertyPanelSpec {
-        let curves = PanelControlSpec::Toggle {
-            id: CURVES.into(),
-            label: CURVES.into(),
-            checked: is_on,
-        };
-        let visibility = PanelControlSpec::TextInput {
-            id: VISIBILITY.into(),
-            label: VISIBILITY.into(),
-            value: self.visibility.to_string(),
-            required: true,
-        };
-        options_panel([COMMAND, "Xray"], vec![curves, visibility])
-    }
+fn xray_panel(opacity: Option<f64>) -> PropertyPanelSpec {
+    let curves = PanelControlSpec::Toggle {
+        id: CURVES.into(),
+        label: CURVES.into(),
+        checked: opacity.is_some(),
+    };
+    let visibility = PanelControlSpec::TextInput {
+        id: VISIBILITY.into(),
+        label: VISIBILITY.into(),
+        value: opacity.unwrap_or(START_VISIBILITY).to_string(),
+        required: true,
+    };
+    options_panel([COMMAND, "Xray"], vec![curves, visibility])
 }
 
 fn is_on(panel: &PropertyPanelSpec) -> bool {
@@ -90,9 +72,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("Xray: expected an open part".into());
         }
         self.dismiss_all_domain_panels(true);
-        let look = &self.frame.object_looks.xray;
-        let panel = look.panel(look.document == self.workspace.active_document_id());
-        self.shell.open_property_panel(panel);
+        let opacity = self.workspace.camera().optics.xray;
+        self.shell.open_property_panel(xray_panel(opacity));
         Ok(true)
     }
 
@@ -118,12 +99,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
+    /// The view keeps the look, thus the file of the document has it (#4405).
     fn accept_xray(&mut self, (is_on, visibility): (bool, f32), keep_open: bool) {
-        let document = self.workspace.active_document_id();
-        self.frame.object_looks.xray = XrayLook {
-            document: document.filter(|_| is_on),
-            visibility,
-        };
+        // The shortest text of the number has no digits that the user did not type.
+        let opacity = visibility.to_string().parse().ok();
+        self.workspace.camera_mut().optics.xray = opacity.filter(|_| is_on);
         if !keep_open {
             self.shell.close_property_panel();
         }
@@ -132,9 +112,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// How opaque the hidden curves of the front document are; `None` when the user does not see
     /// them, and then a click does not take them.
     pub(super) fn xray_opacity(&self) -> Option<f32> {
-        let look = &self.frame.object_looks.xray;
-        let is_on = look.document.is_some() && look.document == self.workspace.active_document_id();
-        Some(look.visibility).filter(|visibility| is_on && *visibility > 0.0)
+        let opacity = self.workspace.camera().optics.xray? as f32;
+        (self.is_active_part() && opacity > 0.0).then_some(opacity)
+    }
+
+    /// An earlier camera with the present Xray, which is no part of the view direction.
+    pub(super) fn with_present_xray(&self, mut camera: CameraState) -> CameraState {
+        camera.optics.xray = self.workspace.camera().optics.xray;
+        camera
     }
 
     /// The looks of the lines in the front window. A window behind it has no Xray.

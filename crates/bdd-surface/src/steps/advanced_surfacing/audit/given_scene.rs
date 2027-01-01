@@ -21,7 +21,6 @@ use cucumber::{gherkin::Step, given};
     a group of three surfaces that I have ungrouped|\
     a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface|\
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
-    a group whose children are \"k1\" then \"k2\"|\
     a half subdivision body on a layer with symmetry on|\
     a keypoint arc of radius 15 mm with a sweep of 200 degrees|\
     a keypoint circle of radius 10 mm|\
@@ -73,7 +72,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a profile sweep preview with two profiles on one path|\
-    a reference plane rotated 30 degrees is the active construction plane|\
     a reference with one alternative named \"Alt A\"|\
     a referenced file tessellated with a curve tolerance of 0\\.001 and a surface tolerance of 0\\.01|\
     a referenced file whose reference has been moved by \"100 0 0\"|\

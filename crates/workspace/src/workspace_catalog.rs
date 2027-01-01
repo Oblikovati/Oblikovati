@@ -289,7 +289,6 @@ const UNIMPLEMENTED_VOCABULARY_COMMANDS: &[&str] = &[
     "Surface.StretchDeform",
     "Surface.SubD",
     "Surface.TaperDeform",
-    "Surface.ToggleConstructionPlane",
     "Surface.TwistDeform",
     "View.Illustration",
     "View.NamedViews",

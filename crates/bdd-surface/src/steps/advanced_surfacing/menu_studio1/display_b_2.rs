@@ -15,7 +15,7 @@ use crate::steps::{
         eval::blackbox::{ensure_part_doc, set_viewport_orientation},
         nav_pick::view_pick::assert_reported,
         shared::{click_ui_widget, start_named_tool},
-        tool_windows::{choose_in_tool, fill_field, fill_tool, open_tool},
+        tool_windows::{choose_in_tool, fill_tool, open_tool},
     },
     drawing::frame_probe::pictures_at,
     expect,
@@ -138,8 +138,6 @@ fn when_enable_xray_for_curves(world: &mut BddWorld) {
     open_tool(world, "Xray");
     click_ui_widget(world, "Curves");
     expect::widget_checked(world, &["Curves"], true);
-    // The start value is hard to see on a bright face, also for a user.
-    fill_field(world, "Visibility", "0.6");
     // The window changes the view only when the user accepts it.
     click_ui_widget(world, "OK");
 }
