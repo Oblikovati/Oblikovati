@@ -11,9 +11,8 @@ use crate::steps::{
         },
         canvas_marks::{CanvasFile, assert_canvas_at, import_canvas, write_picture},
         eval::blackbox::ensure_part_doc,
-        geometry_probe::{edge_samples, nearest_on_surface},
-        shared::{click_ui_widget, create_nurbs_primitive, list_model_features, send_key},
-        tool_windows::{enter, fill_tool, open_tool, set_checked},
+        shared::{click_ui_widget, create_nurbs_primitive, list_model_features},
+        tool_windows::{enter, open_tool, set_checked},
     },
     expect,
 };

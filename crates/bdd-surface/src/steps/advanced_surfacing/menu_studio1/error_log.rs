@@ -63,7 +63,6 @@ fn given_log_contains_errors_and_warnings(world: &mut BddWorld, n_err: usize, n_
         let added = client.messages().add_message(&args);
         added.unwrap_or_else(|e| panic!("errors.addMessage({args:?}): {e}"));
     }
-    drop(client);
     open_tool(world, LOG);
     let rows = ["Error", "Warning"].map(|severity| log_rows(world, severity));
     assert_eq!(rows, [n_err, n_warn], "errors and warnings in the log");
