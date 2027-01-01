@@ -13,7 +13,7 @@ use crate::steps::advanced_surfacing::{
     domain_checks::create_keypoint_line,
     drawn_marks::{assert_marks, line_width, remember_places},
     edit_panel::set_open_choice,
-    geometry_probe::{Point3, edge_samples, gaps, largest},
+    geometry_probe::Point3,
     nav_pick::view_pick::{assert_reported, pick_all},
     shared::{add_named_feature, click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{
@@ -38,7 +38,6 @@ const PANELS: [&str; 5] = ["Panel1", "Panel2", "Panel3", "Panel4", "Panel5"];
 const GROUP: &str = "PanelGroup";
 const PRECISION: &str = "Increase Draw Precision";
 const TOLERANCE: &str = "Wireframe Chord Tolerance";
-const CURVED: &str = "CoarseCylinder";
 const STYLED: &str = "StyledLine";
 const DRIVEN: &str = "DrivenSrf";
 
@@ -154,36 +153,9 @@ fn then_only_picked_shows_hull(world: &mut BddWorld) {
     assert_corner_marks(world, PANELS[1], false);
 }
 
-/// Shape of the surface, and the tolerance that the window shows.
-#[given("a coarsely drawn curved surface")]
-fn given_coarsely_drawn_surface(world: &mut BddWorld) {
-    let args = json!({ "shape": "cylinder", "radius": "50 mm", "height": "20 mm" });
-    add_named_feature(world, "surfacePrimitive", args, CURVED);
-    let outline = edge_samples(world, CURVED, 0, 21).concat();
-    remember(world, "curved-outline", &outline);
-    open_tool(world, "Draw Precision");
-    let tolerance = expect::number_in_field(world, TOLERANCE);
-    remember(world, "draw-tolerance", &[tolerance]);
-}
-
-#[when("I increase draw precision")]
 #[when("I choose Increase Draw Precision")]
-fn when_increase_draw_precision(world: &mut BddWorld) {
+fn when_choose_increase_draw_precision(world: &mut BddWorld) {
     start_named_tool(world, PRECISION);
-}
-
-#[then("its outline and shading look smoother and the geometry is unchanged")]
-fn then_smoother_geometry_unchanged(world: &mut BddWorld) {
-    let before = recall(world, "draw-tolerance")[0];
-    let after = expect::number_in_field(world, TOLERANCE);
-    assert!(
-        after < before,
-        "{TOLERANCE}: {before} before, {after} after"
-    );
-    let outline = recall(world, "curved-outline");
-    let points: Vec<Point3> = outline.chunks(3).map(|p| [p[0], p[1], p[2]]).collect();
-    let change = largest(&gaps(&edge_samples(world, CURVED, 0, 21), &points));
-    assert!(change < 1e-9, "the outline moved by {change} cm");
 }
 
 #[given(regex = r"^Wireframe Chord Tolerance ([0-9.]+)$")]

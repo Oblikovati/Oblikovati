@@ -81,7 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The part grid of a window behind the front one, as its camera shows it.
     pub(super) fn window_grid(&self, window: u64, camera: &CameraState) -> Option<PartGrid> {
-        let hidden = self.frame.object_looks.shown_kinds.hidden_in(window);
+        let hidden = self.hidden_in(window);
         if hidden.contains(&ShownKind::Grid) || !self.window_shows_front_document(window) {
             return None;
         }

@@ -12,7 +12,7 @@ use oblikovati_assembly::{
 };
 use oblikovati_assets::AppearanceAsset;
 use oblikovati_foundation::{DocumentId, FeatureId};
-use oblikovati_part::PrismMeshOptions;
+use oblikovati_part::DisplayDetail;
 use oblikovati_storage::DocumentFiles;
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -43,18 +43,18 @@ impl WorkspaceState {
         &self,
         id: DocumentId,
         evaluated: &EvaluatedAssembly,
-        options: PrismMeshOptions,
+        detail: DisplayDetail,
     ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
         let assembly = self.require_assembly(id)?.document();
         // An Express view is one saved picture, and it does not know its components.
         if evaluated.load_mode() == AssemblyLoadMode::Express && evaluated.occurrences().is_empty()
         {
-            return component_mesh(evaluated.world_display_triangles(options)?, None);
+            return component_mesh(evaluated.world_display_triangles(detail)?, None);
         }
         let mut meshes = Vec::new();
         for placed in evaluated.occurrences() {
             if self.is_shown_occurrence(id, placed) {
-                meshes.extend(self.placed_component_mesh(assembly, placed, options)?);
+                meshes.extend(self.placed_component_mesh(assembly, placed, detail)?);
             }
         }
         Ok(meshes)
@@ -64,9 +64,9 @@ impl WorkspaceState {
         &self,
         assembly: &AssemblyDocument,
         placed: &EvaluatedOccurrence,
-        options: PrismMeshOptions,
+        detail: DisplayDetail,
     ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
-        let triangles = placed.triangles_placed_at(&placed.world_transform, options)?;
+        let triangles = placed.triangles_placed_at(&placed.world_transform, detail)?;
         let color = placed
             .occurrence_path
             .first()

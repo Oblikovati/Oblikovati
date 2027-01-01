@@ -245,7 +245,8 @@ impl<F: DocumentFiles> Workspace<F> {
         request: &PreviewRequest,
     ) -> Result<PreviewedFaces, WorkspaceError> {
         let (copy, evaluated) = self.previewed_part(request)?;
-        let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
+        let detail = self.state.display_detail();
+        let mut faces = collect_part_face_meshes(&copy, &evaluated, detail)?;
         if request.command == "Pattern.Mirror" {
             append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
         }
@@ -303,7 +304,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let _ = copy.set_suppressed(DatumFeatureId(target_id.raw()), true);
         let eval = self.state.dependencies.part_service_mut(document);
         let evaluated = eval.evaluate(&mut copy)?;
-        collect_part_face_meshes(&copy, &evaluated)
+        collect_part_face_meshes(&copy, &evaluated, self.state.display_detail())
     }
 }
 

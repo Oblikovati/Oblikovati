@@ -13,8 +13,8 @@ use crate::{
         work_plane::WorkPlaneResolver,
     },
     kernel::{
-        AnalyticBodyProperties, EvaluationFailure, NamedEdgeHit, NamedFaceMesh, NamedSolid,
-        PrismMeshOptions, body_queries::hex_key,
+        AnalyticBodyProperties, DisplayDetail, EvaluationFailure, NamedEdgeHit, NamedFaceMesh,
+        NamedSolid, body_queries::hex_key,
     },
     locators::LocatorCache,
 };
@@ -362,10 +362,10 @@ impl EvaluatedPart {
     pub fn tessellate_body(
         &self,
         slot: (FeatureId, u32),
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
         let body = self.body_at(slot)?;
-        body.named_face_meshes(&self.scope, self.document, options)
+        body.named_face_meshes(&self.scope, self.document, detail)
             .map_err(|e| eval_err("tessellate_body", e))
     }
 

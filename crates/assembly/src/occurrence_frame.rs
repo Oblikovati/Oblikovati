@@ -4,7 +4,7 @@
 use crate::{document_ops::is_singular, eval::EvaluatedOccurrence};
 use martensite_tkmath::gp::Point3;
 use oblikovati_foundation::DomainError;
-use oblikovati_part::PrismMeshOptions;
+use oblikovati_part::DisplayDetail;
 
 pub(crate) const IDENTITY: [f64; 16] = [
     1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
@@ -103,12 +103,12 @@ impl EvaluatedOccurrence {
     pub fn triangles_placed_at(
         &self,
         placement: &[f64; 16],
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
-        let reflected = is_reflected(placement);
+        let (reflected, detail) = (is_reflected(placement), detail.into());
         let mut shown = Vec::new();
         for body in self.part.live_body_slots() {
-            let faces = self.part.tessellate_body(body, options)?;
+            let faces = self.part.tessellate_body(body, detail)?;
             let triangles = faces.into_iter().flat_map(|face| face.triangles);
             shown.extend(triangles.map(|tri| place_triangle(placement, tri, reflected)));
         }

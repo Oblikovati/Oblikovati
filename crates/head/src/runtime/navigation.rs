@@ -260,8 +260,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn fit_view(&mut self) {
         let mirror = self.view_mirror();
+        let has_curves = self.front_lines().has_curves;
         let curves = self.curve_outlines().into_iter();
-        let curves = curves.flat_map(|(_, lines)| lines).flatten();
+        let curves = curves
+            .filter(|_| has_curves)
+            .flat_map(|(_, lines)| lines)
+            .flatten();
         let curves = curves.map(|point| mirror.shown_point(point));
         let triangles = self.current_scene.triangles.iter();
         let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
@@ -325,7 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         match self.frame.navigation.history.pop() {
-            Some(camera) => self.show_view(self.with_present_xray(camera)),
+            Some(camera) => self.show_view(self.with_present_looks(camera)),
             None => self.status_message = "View Previous: there is no earlier view".into(),
         }
     }
@@ -334,7 +338,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.frame.navigation.marked.clone() {
             Some(camera) => {
                 self.remember_view();
-                self.show_view(self.with_present_xray(camera));
+                self.show_view(self.with_present_looks(camera));
             }
             None => self.status_message = "Restore View: no view is marked".into(),
         }

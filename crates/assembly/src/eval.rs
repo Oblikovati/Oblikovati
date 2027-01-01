@@ -13,7 +13,7 @@ use crate::{
 };
 use oblikovati_api::{types::SectionPlane, wire::OccurrenceInfo};
 use oblikovati_foundation::DomainError;
-use oblikovati_part::{AssemblyBodySummary, EvaluatedPart, PrismMeshOptions};
+use oblikovati_part::{AssemblyBodySummary, DisplayDetail, EvaluatedPart};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -183,14 +183,15 @@ impl EvaluatedAssembly {
     /// Tessellate all evaluated leaf occurrences in assembly world coordinates for Viewport or Drawing.
     pub fn world_display_triangles(
         &self,
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
         if self.mode == AssemblyLoadMode::Express && self.occurrences.is_empty() {
             return Ok(express_triangles_f64(&self.express_triangles));
         }
+        let detail = detail.into();
         let mut out = Vec::new();
         for occ in self.occurrences.iter().filter(|occ| !occ.hidden) {
-            out.extend(occ.triangles_placed_at(&occ.world_transform, options)?);
+            out.extend(occ.triangles_placed_at(&occ.world_transform, detail)?);
         }
         Ok(out)
     }

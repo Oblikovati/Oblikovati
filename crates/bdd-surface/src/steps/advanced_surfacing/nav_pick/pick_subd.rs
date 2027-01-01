@@ -18,6 +18,7 @@ use crate::steps::{
         },
         shared::{click_ui_widget, create_nurbs_primitive, list_model_features, start_named_tool},
         shared_steps::show_tool_icon,
+        subd_mesh_ext::subd_ops_c::add_sheet_with_pentagon,
         transform::known_patch::{cvs, flat_patch},
     },
     expect,
@@ -39,6 +40,14 @@ const SEAM_CV: Point3 = [7.0, 0.0, 0.0];
 const BESIDE_SEAM: [Point3; 2] = [[7.0, 7.0, 0.0], [7.0, -7.0, 0.0]];
 /// The largest part along an axis of a unit normal that is perpendicular to it.
 const FLAT: f64 = 1e-6;
+/// Half the side in cm of a cage face of the sheet with the pentagon, which is in the middle.
+const HALF_FACE: f64 = 5.0 / 3.0;
+/// The lowest and the highest X and Y in cm of two faces of the cage.
+const PENTAGON: [[f64; 2]; 2] = [[-HALF_FACE; 2], [HALF_FACE; 2]];
+const LEFT_OF_PENTAGON: [[f64; 2]; 2] = [[-5.0, -HALF_FACE], [-HALF_FACE, HALF_FACE]];
+/// Places in cm away from the sides of the surfaces.
+const IN_PENTAGON: Point3 = [0.6, -0.6, 0.0];
+const BESIDE_PENTAGON: Point3 = [-1.9, 0.6, 0.0];
 /// Distance in cm from a block of CVs to the box around it.
 const BLOCK_EDGE_CM: f64 = 0.4;
 
@@ -162,11 +171,9 @@ fn given_one_cv_hull_segment_picked(world: &mut BddWorld) {
     assert_points_picked(world, &[first], &[second]);
 }
 
-/// No operation of the application makes a face with five sides, thus the body has only faces with
-/// four sides, and the check of the face with five sides fails.
 #[given("a subdivision body with a pentagon face")]
 fn given_subd_with_pentagon(world: &mut BddWorld) {
-    ensure_subd_body(world, SUBD);
+    add_sheet_with_pentagon(world);
 }
 
 #[when(regex = r"^(?:I click a hull segment|I left-click that hull segment)$")]
@@ -183,7 +190,7 @@ fn when_click_hull_face(world: &mut BddWorld) {
 
 #[when("I click inside it")]
 fn when_click_inside_pentagon(world: &mut BddWorld) {
-    pick_with(world, "Pick Face", SUBD);
+    pick_place_with(world, "Pick Face", IN_PENTAGON);
 }
 
 #[then(regex = r"^(?:its two end CVs are picked|both CVs are picked)$")]
@@ -200,16 +207,24 @@ fn then_four_corner_cvs_picked(world: &mut BddWorld) {
 
 #[then("the pentagon face is picked")]
 fn then_pentagon_face_picked(world: &mut BddWorld) {
-    assert_pentagon(world);
-    assert_picked(world, &[SUBD]);
+    assert_cage_face_picked(world, PENTAGON);
 }
 
-fn assert_pentagon(world: &BddWorld) {
-    let counts: Vec<usize> = cage_faces(world).iter().map(Vec::len).collect();
+/// The surfaces of the smooth body that come from one face of the cage are picked, and no others.
+fn assert_cage_face_picked(world: &BddWorld, [low, high]: [[f64; 2]; 2]) {
+    let is_inside = |at: Point3| (0..2).all(|axis| (low[axis]..high[axis]).contains(&at[axis]));
+    let faces = live_faces(world).into_iter();
+    let own = faces.filter(|face| is_inside(face.point));
+    let own: BTreeSet<String> = own.map(|face| format!("face:{}", face.key)).collect();
     assert!(
-        counts.contains(&5),
-        "expected a face with 5 corners, got {counts:?}"
+        !own.is_empty(),
+        "expected surfaces from {low:?} to {high:?}"
     );
+    eventually("surfaces of the cage face", || {
+        let picked: BTreeSet<String> = picked_refs(world)?.into_iter().collect();
+        let message = || format!("expected {own:?} picked, got {picked:?}");
+        (picked == own).then_some(()).ok_or_else(message)
+    });
 }
 
 /// The corners of each face of the control cage of the subdivision body.
@@ -230,11 +245,11 @@ fn given_nurbs_and_subd(world: &mut BddWorld) {
     add_flat_patch(world, NURBS, [2.0, 14.0], [2.0, 14.0]);
 }
 
-/// See `given_subd_with_pentagon`.
+/// The loop crosses the side between the pentagon and the face on its left.
 #[given("a face loop that reaches a pentagon")]
 fn given_face_loop_reaches_pentagon(world: &mut BddWorld) {
-    ensure_subd_body(world, SUBD);
-    pick_with(world, "Pick Face Loop", SUBD);
+    given_subd_with_pentagon(world);
+    pick_place_with(world, "Pick Face Loop", BESIDE_PENTAGON);
 }
 
 #[given("an edge loop reaching a 5-valence vertex")]
@@ -339,11 +354,9 @@ fn faces_around(world: &BddWorld, axis: usize) -> BTreeSet<String> {
     own.map(|face| format!("face:{}", face.key)).collect()
 }
 
-/// See `given_subd_with_pentagon`.
 #[then("the loop ends before the pentagon")]
 fn then_loop_ends_before_pentagon(world: &mut BddWorld) {
-    assert_pentagon(world);
-    assert_picked(world, &[SUBD]);
+    assert_cage_face_picked(world, LEFT_OF_PENTAGON);
 }
 
 #[then(

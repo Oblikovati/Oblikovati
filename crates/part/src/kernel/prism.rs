@@ -27,6 +27,7 @@ pub use named::{
     named_part_properties, named_solid_part_properties, preview_sculpt_curves,
     retain_certified_named_sketch_prism,
 };
+mod display_detail;
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;
@@ -45,6 +46,7 @@ mod taper;
 mod taper_apex;
 mod types;
 use crate::sketch::SketchPlane;
+pub use display_detail::DisplayDetail;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 pub(crate) use mesh::FaceLines;

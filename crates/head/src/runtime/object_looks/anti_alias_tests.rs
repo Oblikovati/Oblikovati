@@ -10,14 +10,18 @@ fn with_samples(samples: i32) -> Smoothing {
 
 #[test]
 fn a_view_without_faces_uses_only_the_samples_of_the_lines() {
-    let mut state = AntiAlias::default();
-    assert_eq!(state.samples_for(ViewportFaces::Lit), 0, "off at the start");
-    state.faces = with_samples(8);
-    state.lines = with_samples(4);
-    assert_eq!(state.samples_for(ViewportFaces::Lit), 8);
-    assert_eq!(state.samples_for(ViewportFaces::Hidden), 4);
-    state.faces.is_on = false;
-    assert_eq!(state.samples_for(ViewportFaces::Gray), 4);
+    let mut looks = ViewLooks::default();
+    assert_eq!(
+        samples_of(&looks, ViewportFaces::Lit),
+        0,
+        "off at the start"
+    );
+    (looks.smooth_faces, looks.face_samples) = (true, 8);
+    (looks.smooth_lines, looks.line_samples) = (true, 4);
+    assert_eq!(samples_of(&looks, ViewportFaces::Lit), 8);
+    assert_eq!(samples_of(&looks, ViewportFaces::Hidden), 4);
+    looks.smooth_faces = false;
+    assert_eq!(samples_of(&looks, ViewportFaces::Gray), 4);
 }
 
 #[test]

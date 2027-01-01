@@ -31,12 +31,13 @@ fn show_sets_each_kind_and_its_toggle_mode_swaps_the_checked_ones() {
 }
 
 #[test]
-fn a_window_keeps_its_hidden_kinds_until_it_closes() {
-    let mut kinds = ShownKinds::default();
-    kinds.set(&[1, 2], ShownKind::Grid, false);
-    kinds.set(&[2], ShownKind::Grid, true);
-    assert_eq!(kinds.hidden_in(1), Kinds::from([ShownKind::Grid]));
-    assert!(kinds.hidden_in(2).is_empty());
-    kinds.forget(1);
-    assert!(kinds.hidden_in(1).is_empty());
+fn each_kind_has_its_own_mark_in_the_view() {
+    let mut camera = CameraState::default();
+    assert!(hidden_by(&camera).is_empty());
+    for kind in ShownKind::ALL {
+        *kind.mark(&mut camera) = true;
+        assert!(hidden_by(&camera).contains(&kind));
+        *kind.mark(&mut camera) = false;
+    }
+    assert!(hidden_by(&camera).is_empty());
 }
