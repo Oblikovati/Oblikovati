@@ -22,6 +22,8 @@ pub enum QuantityTool {
     FeatureDimension,
     /// Edit the tolerance of the parameter that the field has.
     Tolerance,
+    /// The menu is open: the next click on a dimension of the sketch can also give the value.
+    Reference,
 }
 
 impl QuantityTool {
@@ -36,6 +38,14 @@ impl QuantityTool {
             Self::Measure => "Measure",
             Self::FeatureDimension => "Select Feature Dimension",
             Self::Tolerance => "Tolerance",
+            Self::Reference => "Reference Dimension",
+        }
+    }
+
+    fn event(self, field: &str) -> PropertyPanelEvent {
+        PropertyPanelEvent::QuantityTool {
+            field_id: field.to_owned(),
+            tool: self,
         }
     }
 }
@@ -72,6 +82,7 @@ pub(super) fn draw_parameter_menu(
     let popup = format!("##fx-popup-{id}");
     if ui.small_sign_button(format!("fx##fx-{id}"), &format!("{label} menu")) {
         ui.open_popup(&popup);
+        events.push(QuantityTool::Reference.event(id));
     }
     if let Some(_popup) = ui.popup_menu(&popup) {
         draw_parameter_popup(ui, (id, label, dimension), fields.parameters, events);

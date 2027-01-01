@@ -17,6 +17,7 @@ use super::{
     tool_request::uses_contract,
     tool_session::SketchInteractiveTool,
     tool_steps::missing_picks,
+    transform_policy::keeps_dimensions,
     transform_stage::has_center,
 };
 use crate::{
@@ -31,6 +32,7 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::{DomainError, RecipeIdAllocator, SketchConstraintId};
 use oblikovati_parameters::ParameterSheet;
+use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 /// The entities, the relations, and the polygon segments and handles of splines that the user
@@ -401,7 +403,7 @@ fn own_sketch(
     placement_geometry(shape, Default::default()).map_err(|cause| recipe.refused(&cause))
 }
 
-fn changed_copy(
+pub(super) fn changed_copy(
     recipe: &SketchToolRecipe,
     sketch: &Sketch2D,
     parameters: &ParameterSheet,
@@ -419,7 +421,25 @@ fn changed_copy(
         fillet_anchor: None,
     };
     let changed = edit_sketch(recipe, &mut context)?.entities;
-    Ok((copy, changed))
+    Ok((with_kept_dimensions(recipe, copy, parameters), changed))
+}
+
+/// Scale with dimensions that keep their values puts the geometry where these permit it, thus the
+/// preview has that place also (scale-20). Without a solution, Apply tells the reason.
+fn with_kept_dimensions(
+    recipe: &SketchToolRecipe,
+    scaled: Sketch2D,
+    parameters: &ParameterSheet,
+) -> Sketch2D {
+    if recipe.kind != SketchToolKind::Scale || !keeps_dimensions(recipe) {
+        return scaled;
+    }
+    match scaled.solve(parameters, SolveOptions::default(), || false) {
+        Ok(solved) if solved.numerical().termination == SolveTermination::Converged => {
+            solved.into_candidate()
+        }
+        _ => scaled,
+    }
 }
 
 /// The entities in all selections of a tool or of a constraint.

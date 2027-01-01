@@ -3,7 +3,7 @@
 
 use super::part_panel_picks_tests::{frame, runtime_over_box};
 use crate::runtime::DesktopRuntime;
-use oblikovati_api::wire::METHOD_SKETCH_EDIT;
+use oblikovati_api::wire::{METHOD_FEATURES_ADD, METHOD_SKETCH_EDIT};
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::{MemoryDocumentFiles, WorkspaceDisplaySnapshot};
@@ -331,4 +331,26 @@ fn has_red_line(rt: &mut Runtime) -> bool {
         line.color.r > 0.9 && line.color.g < 0.2 && line.color.b < 0.2
     };
     overlay.lines.iter().any(is_red)
+}
+
+/// Scenario sketch-driven-pattern-04: the occurrences have the names of their source, thus the
+/// preview showed no face of an unchanged pattern.
+#[test]
+fn an_edit_without_a_change_shows_the_occurrences_of_a_pattern() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    let source = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let source = source.document().features().features()[0].name().to_owned();
+    let pattern = json!({"kind": "patternRectangular", "args": {"sourceFeatures": [source],
+        "countX": 2, "countY": 1, "stepX": [1.0, 0.0, 0.0], "stepY": [0.0, 1.0, 0.0]}});
+    super::call_wire(&mut rt, METHOD_FEATURES_ADD, pattern);
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let pattern = part.document().features().features().last().unwrap().id();
+    let pattern = oblikovati_foundation::FeatureId::new(pattern.0).unwrap();
+    rt.open_feature_edit(pattern).unwrap();
+    settle(&mut rt);
+    let shown = rt.workspace.feature_preview().unwrap().expect("a preview");
+    let mut faces = shown.faces.iter();
+    let is_marked = faces.any(WorkspaceDisplaySnapshot::is_changed_face);
+    assert!(is_marked, "{} faces without a mark", shown.faces.len());
 }

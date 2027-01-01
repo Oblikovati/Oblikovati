@@ -24,7 +24,7 @@ use oblikovati_api::wire::{
 const EXPORT_ACTIVE: &str = "Export Active As";
 const EXPORTED: &str = "active.step";
 
-fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
+pub(super) fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
     let path = world
         .ensure_scratch_dir()
         .expect("scenario scratch dir")
@@ -126,31 +126,6 @@ fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
 fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
     open_tool(world, "Checkpoint");
     expect::text_shown(world, &["UserCheckpoint"]);
-}
-
-#[given("the recent-files list contains three entries")]
-fn given_recent_files_three(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[when(regex = r#"^I clear (?:the history|recent files)$"#)]
-fn when_clear_recent_files(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("the recent-files list is empty")]
-fn then_recent_files_empty(world: &mut BddWorld) {
-    expect::text_absent(world, &["Recent"]);
-}
-
-#[given("the recent list has a pinned file and two unpinned files")]
-fn given_recent_list_pinned_and_unpinned(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[then("only the pinned file remains")]
-fn then_only_pinned_remains(world: &mut BddWorld) {
-    expect::text_shown(world, &["Pinned"]);
 }
 
 #[given("two of five surfaces are picked")]

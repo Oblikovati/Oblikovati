@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for 2D Sketch scale (policy_steps part a) (#4306).
 
-use super::{rotate_state, rotate_tool, scale_tool, stretch_tool};
+use super::{drawn_curves, rotate_state, rotate_tool, scale_tool, stretch_tool};
 use crate::steps::{
     expect,
     sketch::{dimensions_group::annotation, trace},
@@ -75,7 +75,13 @@ fn select_oblique_and_left_end(world: &mut BddWorld) {
 
 #[then("the preview is displaced and retains the displayed dimension values")]
 fn preview_displaced_retains_dims(world: &mut BddWorld) {
-    scale_tool::preview_is_drawn(world, 1.0, false);
+    // The line moves along itself, thus it covers a part of its first place, and a dimension is at
+    // its base. It goes past its end, and it does not have the double length.
+    for (from, to, drawn) in [(1.0, 1.2, true), (1.7, 2.0, false)] {
+        let part = scale_tool::part_beyond_base(world, [from, to]);
+        drawn_curves::curves_are_drawn(world, &[part], drawn);
+    }
+    rotate_state::is_at(world, 0);
     scale_tool::shows_first_dimensions(world);
 }
 

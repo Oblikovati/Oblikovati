@@ -9,6 +9,7 @@ pub use options::{
 
 use super::extrusion_pattern::ExtrusionPatternOccurrence;
 use super::{FeatureId, FeatureReadFootprint, FeatureReadKey, move_body::ResolvedBodyMotion};
+use crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
 use std::collections::BTreeSet;
 
 fn default_version() -> u32 {
@@ -181,10 +182,23 @@ fn validate_recipe(recipe: &RectangularPatternRecipe) -> Result<(), String> {
             "rectangular pattern: expected positive counts and suppression outside the seed".into(),
         );
     }
-    for (count, step) in recipe.counts.into_iter().zip(recipe.steps) {
-        if step.iter().any(|v| !v.is_finite()) || (count > 1 && step == [0.; 3]) {
+    validate_steps(recipe)
+}
+
+/// The user can type a distance of zero, and only OK refuses it (rectangular-pattern-08).
+fn validate_steps(recipe: &RectangularPatternRecipe) -> Result<(), String> {
+    for (axis, (count, step)) in recipe.counts.into_iter().zip(recipe.steps).enumerate() {
+        if step.iter().any(|v| !v.is_finite()) {
             return Err(format!(
-                "rectangular pattern count {count}, step {step:?}: expected a finite step and spacing for multiple occurrences"
+                "rectangular pattern step {step:?}: expected finite numbers"
+            ));
+        }
+        let length = crate::vec3::norm(step);
+        if count > 1 && length < GEOMETRIC_COINCIDENCE_TOL {
+            return Err(format!(
+                "a distance between the occurrences. Edit rectangular pattern failed: spacing{} \
+                 {length} cm",
+                axis + 1
             ));
         }
     }
