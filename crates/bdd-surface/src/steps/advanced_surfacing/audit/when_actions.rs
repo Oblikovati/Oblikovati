@@ -137,10 +137,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
     I move the reference by \"100 0 0\" and save the scene|\
     I offset an untrimmed patch by 5 mm|\
     I offset it by 5 mm|\
-    I open the Fixed Curve list|\
-    I open the Sweep Mode list|\
-    I open the Sweep Pivot list|\
-    I open the Transform Control list|\
     I open the document and save it again|\
     I open the options of the rig\
     )$")]
@@ -228,7 +224,6 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the planar surface|\
     I save the document, reopen it and choose Edit Feature on the profile blend|\
     I save the document, reopen it and choose Edit Feature on the profile sweep|\
-    I save the document, reopen it and choose Edit Feature on the rail surface|\
     I save the document, reopen it and choose Edit Feature on the revolve|\
     I save the document, reopen it and choose Edit Feature on the seam|\
     I save the document, reopen it and choose Edit Feature on the skin|\
@@ -279,7 +274,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
 
 #[when(regex = "^(?:\
     I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it|\
-    I select a rational curve as the rail|\
     I select a region of 18 triangles and create a degree 3 x 3 surface with history|\
     I select one edge as side 1, the facing edge as side 2 and both profile curves|\
     I select one wall as side A, the other wall as side B and the floor as the bridge, and build|\

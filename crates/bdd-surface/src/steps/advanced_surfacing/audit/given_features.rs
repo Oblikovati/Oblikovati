@@ -45,8 +45,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
-    Rail is active with 1 generation curve and 2 rails|\
-    Rebuild is off for the rail|\
     Scale target to full axis length is off|\
     Square is active and four boundaries are selected|\
     Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
@@ -150,13 +148,7 @@ fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
     a committed profile sweep with Explicit control on, degree 3 in both directions, Rebuild on and Bezier surfaces on|\
     a committed profile sweep with Modify range on and the path range 0\\.25 to 0\\.75|\
     a committed profile sweep with Profile orientation Parallel, Frame travel Parallel and Transition type Local|\
-    a committed radial array with Rotate Duplicates on, Fit to Circle on and Center Original off|\
-    a committed rail surface built with Curve Segments on|\
-    a committed rail surface with 1 generation curve and 1 rail|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Non-proportional scale\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Rotate and trim\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Rotate no trim\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Scale\"\
+    a committed radial array with Rotate Duplicates on, Fit to Circle on and Center Original off\
     )$")]
 fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);

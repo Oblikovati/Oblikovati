@@ -178,7 +178,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the folder is Reference and layer A is stored as Pickable|\
-    the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
@@ -193,10 +192,6 @@ fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the limit surface is smooth across the edge|\
     the line has exactly three keypoints: its start, its end and its middle|\
-    the list offers Closest, Off curve and On curve|\
-    the list offers Natural, View and Parallel|\
-    the list offers Rail and Gen\\.|\
-    the list offers exactly Scale, Non-proportional scale, Rotate no trim and Rotate and trim|\
     the local-axis angles of the surface read \"0 0 0\"|\
     the local-axis angles of the surface read \"0 0 45\" in degrees\
     )$")]

@@ -16,8 +16,7 @@ use cucumber::{gherkin::Step, then};
     Blend Type shows Cubic, 1-3 Boundary Blend shows 0\\.3 and 2-4 Boundary Blend shows 0\\.7|\
     CV Guide Edge shows None and Use Construction Options is on|\
     Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
-    Closeout Flanges is on|\
-    Curve Segments is on\
+    Closeout Flanges is on\
     )$")]
 fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
@@ -104,10 +103,8 @@ fn then_audit_group_4(world: &mut BddWorld, step: &Step) {
     Range Fit is on|\
     Range Fit is on for Primary and off for Secondary|\
     Rotate Duplicates is on, Fit to Circle is on and Center Original is off|\
-    Rotate Xform shows 30 degrees and Scale Xform shows 2|\
     Scale Position is on|\
-    Scale in U is 2 and Slide in V is 0\\.25|\
-    Scale is selected\
+    Scale in U is 2 and Slide in V is 0\\.25\
     )$")]
 fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
@@ -127,19 +124,14 @@ fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
     Surface shows Groove, Flip is on, Radius shows 3 mm, Tangent Offset shows 1 mm and Normal Offset shows -0\\.5 mm|\
-    Sweep Mode shows Parallel, Sweep Pivot shows On curve and Fixed Curve shows Gen\\.|\
     Sweep angle is 90 degrees and Length is 10 mm on both sides|\
-    Target Face Number is 50 and Reduce to % is 50|\
-    Transform Control shows \"Non-proportional scale\"\
+    Target Face Number is 50 and Reduce to % is 50\
     )$")]
 fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    Transform Control shows \"Rotate and trim\"|\
-    Transform Control shows \"Rotate no trim\"|\
-    Transform Control shows \"Scale\"|\
     Trim Type is Automatic|\
     Trim Type shows Automatic and Periodic is on|\
     Type is SmoothStep|\
@@ -186,7 +178,6 @@ fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     each copy is listed under the bead it was copied from|\
     each curve has the same shape as before the save|\
     each group shows the number of copies on its curve|\
-    each input curve shows the same start and end of its used range as before the save|\
     each of its two points is attached to the surface at the position where it was placed|\
     each of the four region edges has Divisions 4 and Snap Distance is 10|\
     each of the six corner settings shows the value it had when the round was accepted|\
