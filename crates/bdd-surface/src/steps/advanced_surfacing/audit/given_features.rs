@@ -214,7 +214,6 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a curve projected onto a surface along a picked construction vector|\
     a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history|\
     a curve that spans the XZ plane with symmetric modelling enabled on it|\
     a curve trimmed with Trim Type Range, Segment on and Display Original Template|\
