@@ -23,6 +23,7 @@ fn line(field: &'static str, z: f64, length: f64, ratio: f64) -> DistanceHandle 
         length,
         ratio,
         unit: HandleUnit::Length,
+        turn: None,
     }
 }
 

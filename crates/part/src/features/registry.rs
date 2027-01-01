@@ -15,7 +15,7 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, contour,
+            self, attach, break_join, contour,
             curve_edit::{EDIT_CURVE_SPEC, REBUILD_CURVE_SPEC},
             curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits, freeform_face,
             freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
@@ -451,6 +451,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::RebuildCurve, &REBUILD_CURVE_SPEC),
     (PartFeatureKind::AxisScale, &AXIS_SCALE_SPEC),
     (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
+    (PartFeatureKind::BreakJoin, &break_join::BREAK_JOIN_SPEC),
 ];
 
 const _: () = {

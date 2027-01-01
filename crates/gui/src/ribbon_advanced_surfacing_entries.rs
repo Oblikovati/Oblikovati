@@ -14,6 +14,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
     ];
     entries.extend(blend_curve_entries());
+    entries.extend(keypoint_curve_entries());
     entries.extend(derived_curve_entries());
     entries
 }
@@ -29,10 +30,21 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 14] {
+fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
+        entry("Lines", "Surface.KeypointLines"),
+        entry("Arc", "Surface.KeypointArc"),
+        entry("Line-arc", "Surface.KeypointLineArc"),
+        entry("Circular Arc", "Surface.KeypointCircle"),
+        entry("Ellipse", "Surface.KeypointEllipse"),
+        entry("Break & Join", "Surface.BreakJoin"),
         entry("Drag Keypoints", "Surface.DragKeypoints"),
+    ]
+}
+
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 12] {
+    [
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
@@ -98,6 +110,7 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Scale", "Surface.Scale"),
         entry("Non-p Scale", "Surface.ScaleNonProportional"),
         entry("Rotational Scale", "Surface.RotationalScale"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
@@ -111,6 +124,8 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
 pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
+        entry("Move CV", "Surface.MoveCv"),
+        entry("Move CV Normal", "Surface.MoveCvNormal"),
         entry("Lattice FFD", "Surface.DeformLattice"),
         entry("Bend", "Surface.DeformBend"),
         entry("Twist", "Surface.DeformTwist"),
@@ -219,8 +234,10 @@ fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Curve to Surface", "Inspect.CurveSurfaceDeviation"),
         entry("Surface to Surface", "Inspect.SurfaceDeviation"),
         entry("Mesh to Surface", "Inspect.MeshDeviation"),
+        entry("Deviation Map", "Inspect.DeviationMap"),
         entry("Object to Plane", "Inspect.PlaneDeviation"),
         entry("Gap Check", "Inspect.GapCheck"),
+        entry("Contact Analysis", "Inspect.ContactAnalysis"),
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),
         entry("Curve Continuity", "Inspect.CurveContinuity"),
         entry("Angular Deviation", "Inspect.AngularDeviation"),

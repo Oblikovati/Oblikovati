@@ -23,13 +23,13 @@ use crate::{
 use cucumber::{given, then, when};
 use serde_json::json;
 
-const MM_IN_CM: f64 = 10.0;
+pub(super) const MM_IN_CM: f64 = 10.0;
 /// Largest distance in cm between a measured place and the correct one. A box has a margin.
-const SAME_PLACE_CM: f64 = 1e-4; // tol:display
+pub(super) const SAME_PLACE_CM: f64 = 1e-4; // tol:display
 /// Largest difference of the scale from a release of the pointer: one pixel of the view is about
 /// 0.3 mm of the 10 mm.
 const DRAG_STEP: f64 = 0.05; // tol:display
-const CUBE: &str = "ScaleCube1";
+pub(super) const CUBE: &str = "ScaleCube1";
 const CURVE: &str = "ScaleCrv1";
 const PATCH: &str = "MirrorPatch1";
 /// The poles in cm of the curve, and the scale point away from it.
@@ -45,22 +45,25 @@ const BOX_BEFORE: &str = "scale-box-before";
 const FACE_BEFORE: &str = "scale-face-before";
 const ROTATIONAL: &str = "Rotational Scale";
 
-fn add_cube(world: &mut BddWorld, side_mm: f64) {
+/// A cube with its center at `center` in cm.
+pub(super) fn add_cube(world: &mut BddWorld, side_mm: f64, center: Point3) {
     let side = format!("{side_mm} mm");
-    let size = json!({ "shape": "cube", "width": side, "depth": side, "height": side });
+    let size = json!({
+        "shape": "cube", "width": side, "depth": side, "height": side, "position": center,
+    });
     add_named_feature(world, "surfacePrimitive", size, CUBE);
     let corners = body_box(world, CUBE).concat();
     remember(world, BOX_BEFORE, &corners);
 }
 
-fn box_before(world: &BddWorld) -> [Point3; 2] {
+pub(super) fn box_before(world: &BddWorld) -> [Point3; 2] {
     let corners = recall(world, BOX_BEFORE);
     [0, 3].map(|start| std::array::from_fn(|axis| corners[start + axis]))
 }
 
 #[given(regex = r#"^a (\d+(?:\.\d+)?) mm cube is picked$"#)]
 fn given_picked_cube(world: &mut BddWorld, side_mm: f64) {
-    add_cube(world, side_mm);
+    add_cube(world, side_mm, [0.0; 3]);
     pick_all(world, &[CUBE]);
 }
 
@@ -88,12 +91,12 @@ fn when_enter_scales(world: &mut BddWorld, x: f64, y: f64, z: f64) {
 }
 
 /// The object itself changed: the part has no second body.
-fn changed_box(world: &BddWorld) -> [Point3; 2] {
+pub(super) fn changed_box(world: &BddWorld) -> [Point3; 2] {
     assert_eq!(live_bodies(world).len(), 1, "bodies after the scale");
     body_box(world, &made(world))
 }
 
-fn assert_box(found: [Point3; 2], expected: [Point3; 2], tolerance: f64) {
+pub(super) fn assert_box(found: [Point3; 2], expected: [Point3; 2], tolerance: f64) {
     let gaps = [0, 1].map(|corner| distance(found[corner], expected[corner]));
     assert!(
         gaps.iter().all(|gap| *gap <= tolerance),
@@ -165,7 +168,7 @@ fn about(pivot: Point3, at: Point3, factor: f64) -> Point3 {
 /// The pivot is a corner of a cube with a side of `start`, thus the size starts at that distance.
 #[given(regex = r#"^drag start (\d+(?:\.\d+)?) mm from the pivot$"#)]
 fn given_drag_start(world: &mut BddWorld, start_mm: f64) {
-    add_cube(world, start_mm);
+    add_cube(world, start_mm, [0.0; 3]);
     let pivot = pivot_of_cube(world);
     add_points(world, &[pivot]);
     begin(world, ROTATIONAL);
@@ -198,6 +201,8 @@ fn then_object_scales(world: &mut BddWorld, factor: f64) {
         (dragged - factor).abs() <= DRAG_STEP,
         "expected the scale {factor} after the release, got {dragged}"
     );
+    // The pointer stayed on the line from the pivot, thus the object does not turn.
+    expect::field_value(world, "Angle", "0 deg");
     accept(world);
     let pivot = pivot_of_cube(world);
     let expected = box_before(world).map(|corner| about(pivot, corner, dragged));

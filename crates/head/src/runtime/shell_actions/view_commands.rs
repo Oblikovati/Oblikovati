@@ -47,16 +47,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_locator_command(command)?
             || self.try_mass_command(command)?
             || self.try_dynamic_section_command(command)?
-            || self.try_direct_body_command(command)?
+            || self.try_sculpt_command(command)?
             || self.try_object_look_command(command)?
             || self.try_display_panel_command(command)?
             || self.try_template_command(command)?
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
-            || self.try_scene_delete_command(command)?
-            || self.try_clean_up_command(command)?
+            || self.try_scene_list_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
+    }
+
+    fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_direct_body_command(command)? || self.try_cv_move_command(command)?)
+    }
+
+    /// Commands for the layers, the sets and the unused objects of the part.
+    fn try_scene_list_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_scene_delete_command(command)?
+            || self.try_clean_up_command(command)?
+            || self.try_layer_command(command)?
+            || self.try_selection_set_command(command)?)
     }
 
     fn try_curve_point_command(&mut self, command: &str) -> Result<bool, String> {
@@ -121,9 +132,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         shell_thickness_cm: f64,
     ) -> Result<MassPropertiesResult, String> {
+        self.model_mass_within(shell_thickness_cm, "")
+    }
+
+    /// The mass with an `accuracy` of the API: low, medium, high, or nothing for the usual one.
+    pub(in crate::runtime) fn model_mass_within(
+        &mut self,
+        shell_thickness_cm: f64,
+        accuracy: &str,
+    ) -> Result<MassPropertiesResult, String> {
         let args = MassPropertiesArgs {
             include_assembly: true,
             shell_thickness_cm,
+            accuracy: accuracy.into(),
             ..Default::default()
         };
         let request = WireRequest::new(METHOD_ANALYSIS_MASS_PROPERTIES, &args)?;

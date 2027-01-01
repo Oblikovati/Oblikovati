@@ -10,15 +10,15 @@ use oblikovati_foundation::DocumentId;
 use serde_json::{Value, json};
 
 const DISTANCE: &str = "Inspect.MeasureDistance";
-pub(super) const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
+pub(crate) const DOWN: [f64; 3] = [0.0, 0.0, -1.0];
 
-pub(super) struct Model {
-    pub(super) doc: PartDocument,
-    pub(super) eval: PartEvaluationService,
+pub(crate) struct Model {
+    pub(crate) doc: PartDocument,
+    pub(crate) eval: PartEvaluationService,
 }
 
 impl Model {
-    pub(super) fn with(kind: &str, args: &Value) -> Self {
+    pub(crate) fn with(kind: &str, args: &Value) -> Self {
         let mut model = Self {
             doc: PartDocument::new(DocumentId::new(1).unwrap(), "Measured"),
             eval: PartEvaluationService::new(),
@@ -32,7 +32,7 @@ impl Model {
         PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &request).unwrap();
     }
 
-    pub(super) fn add(&mut self, kind: &str, args: &Value) {
+    pub(crate) fn add(&mut self, kind: &str, args: &Value) {
         self.call(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }));
     }
 
@@ -96,7 +96,7 @@ fn arc(radius: f64) -> Value {
     json!({ "shape": "arc", "points": [[radius, 0, 0], [0, radius, 0], [-radius, 0, 0]] })
 }
 
-pub(super) fn flat_surface() -> Value {
+pub(crate) fn flat_surface() -> Value {
     let row = |y: f64| [0.0, 5.0, 10.0].map(|along| [along, y, 0.0]);
     json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] })
 }

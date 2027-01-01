@@ -62,13 +62,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let keys = self.filtered_keys(kind, bodies)?;
                 bodies.retain(|body| keys.contains(&body.key));
             }
-            BodyKind::Normal | BodyKind::Seen | BodyKind::Templates => {}
+            BodyKind::Normal | BodyKind::Seen | BodyKind::Templates | BodyKind::Set => {}
         }
         Ok(())
     }
 
     /// The bodies that the view shows. A hidden layer hides its bodies too.
-    pub(super) fn shown_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
+    pub(in crate::runtime) fn shown_bodies(&mut self) -> Result<Vec<BodyInfo>, String> {
         let mut bodies = self.listed_bodies()?;
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let layers = part.map_or(&[][..], |part| part.document().collections());
@@ -78,6 +78,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .collect();
         bodies.retain(|body| body.visible && !hidden.contains(&body.key));
         Ok(bodies)
+    }
+
+    /// Pick the shown bodies that `is_wanted` takes, and no other item.
+    pub(in crate::runtime) fn pick_bodies_where(
+        &mut self,
+        is_wanted: impl Fn(&BodyInfo) -> bool,
+    ) -> Result<(), String> {
+        let bodies = self.shown_bodies()?;
+        let wanted = bodies.iter().filter(|body| is_wanted(body));
+        self.show_picked(wanted.map(body_item).collect());
+        Ok(())
     }
 
     /// The features whose bodies are subdivision bodies.

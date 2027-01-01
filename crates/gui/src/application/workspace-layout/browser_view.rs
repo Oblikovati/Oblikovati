@@ -44,6 +44,7 @@ pub(crate) struct BrowserView {
     pub(super) focus_search: bool,
     search_focused_this_frame: bool,
     expansion: Option<bool>,
+    pub(crate) layers: crate::declarative::browser_layers::LayerListView,
     /// The drawing tree row a click chose, as its branch and row.
     pub selected_row: Option<(usize, usize)>,
     /// The drawing view name selected from the sheet or browser.

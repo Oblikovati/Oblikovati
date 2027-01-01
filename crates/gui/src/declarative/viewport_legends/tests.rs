@@ -16,6 +16,7 @@ fn stress() -> GuiViewportLegend {
             ..Default::default()
         },
         colors: vec![[1., 0., 0., 1.], [0., 0., 1., 1.]],
+        labels: Vec::new(),
     }
 }
 
@@ -33,6 +34,26 @@ fn frame(engine: &mut GuiFrameEngine) -> (Vec<String>, usize) {
     let labels = output.accessible_widgets.into_iter().map(|one| one.label);
     let corners = output.draws.batches.iter().map(|one| one.vertices.len());
     (labels.collect(), corners.sum())
+}
+
+#[test]
+fn a_label_of_the_bar_is_a_text_and_covers_no_label_before_it() {
+    let labels = [
+        (1.0, "1 mm"),
+        (0.5, "0.1 mm"),
+        (0.48, "0 mm"),
+        (0.0, "-1 mm"),
+    ];
+    let labels = labels.map(|(at, text)| (at, text.to_owned())).to_vec();
+    let mut engine = GuiFrameEngine::new().unwrap();
+    engine.set_viewport_legends(vec![GuiViewportLegend { labels, ..stress() }]);
+    for _ in 0..3 {
+        frame(&mut engine);
+    }
+    let (shown, _) = frame(&mut engine);
+    let has = |text: &str| shown.iter().any(|label| label == text);
+    assert!(has("1 mm") && has("0.1 mm") && has("-1 mm"), "{shown:?}");
+    assert!(!has("0 mm"), "no room: {shown:?}");
 }
 
 #[test]

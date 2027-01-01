@@ -2,7 +2,7 @@
 //! Public command request and state types re-exported from `crate::commands`.
 pub use super::asset_kind::GuiPartAssetKind;
 pub use super::browser_choice::{
-    GuiAnnotationScale, GuiBlockTarget, GuiBrowserChoice, GuiPartViewOption,
+    GuiAnnotationScale, GuiBlockTarget, GuiBrowserChoice, GuiLayerChoice, GuiPartViewOption,
 };
 #[path = "drawing_sheets.rs"]
 pub mod drawing_sheets;

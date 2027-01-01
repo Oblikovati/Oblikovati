@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Keypoint Curve.
-use super::{super::source_args::SourceArgs, DEFINITIONS, KIND_KEYPOINT_CURVE, SHAPES};
+use super::{
+    super::source_args::SourceArgs, DEFINITIONS, KIND_KEYPOINT_CURVE, LINE_AT_ANGLE,
+    line_at_angle::line_at_angle,
+};
 use crate::{
     feature::surfacing_feature::{
         CurveEditRecipe, KeypointShape, SurfacingCurveKind, SurfacingInputRefs, SurfacingOperation,
@@ -14,12 +17,19 @@ use crate::{
 };
 use serde_json::Value;
 
+/// `lineAtAngle` makes a line; a later edit sees the two points of that line.
+const WIRE_SHAPES: &[&str] = &["line", "arc", "circle", "ellipse", LINE_AT_ANGLE];
+const HIGHEST_LINE_DEGREE: f64 = 3.0;
+const POINTS_OF_SHAPES: &str =
+    "two points for a line or an ellipse, three for an arc, or the center of a circle";
+
 pub(crate) const KEYPOINT_CURVE_ARGS: ArgTable = ArgTable {
-    text: &["radius", "sweep"],
-    number: &["ratio"],
+    text: &["radius", "sweep", "angle", "length"],
+    number: &["ratio", "degree"],
     list: &["points", "axis"],
+    object: &["curve"],
     choice: &[
-        ("shape", &["line", "arc", "circle", "ellipse"]),
+        ("shape", WIRE_SHAPES),
         ("definition", &[DEFINITIONS[0].1, DEFINITIONS[1].1]),
     ],
     ..NO_ARGS
@@ -28,12 +38,15 @@ pub(crate) const KEYPOINT_CURVE_ARGS: ArgTable = ArgTable {
 /// Make an exact line, arc, circle, or ellipse.
 pub(crate) fn add_keypoint_curve(
     doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
     let kind = KIND_KEYPOINT_CURVE;
     let source = SourceArgs { args, kind };
-    let shape = shape(doc, source)?;
+    let shape = match source.required("shape")? {
+        LINE_AT_ANGLE => shape_at_angle(doc, eval, source)?,
+        name => shape(doc, source, name)?,
+    };
     let curve = shape.curve().map_err(|cause| wire_err(kind, cause))?;
     let operation = SurfacingOperation::Curve3D {
         kind: SurfacingCurveKind::KeypointCurve,
@@ -48,6 +61,35 @@ fn keypoint_points(source: SourceArgs<'_>) -> Result<(String, Vec<[f64; 3]>), Do
     let label = format!("{} {given}", source.label("points"));
     let points = serde_json::from_value(given).map_err(|cause| wire_err(&label, cause))?;
     Ok((label, points))
+}
+
+fn shape_at_angle(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<KeypointShape, DomainError> {
+    source.only(&["shape", "points", "curve", "angle", "length", "degree"])?;
+    let (label, points) = keypoint_points(source)?;
+    match points.as_slice() {
+        [start] => line_at_angle(doc, eval, source.args, *start),
+        _ => Err(wire_err(label, "the start point of the line")),
+    }
+}
+
+/// The number of control vertices of a line is one more than its degree.
+pub(super) fn line_degree(source: SourceArgs<'_>) -> Result<usize, DomainError> {
+    let degree = source.number("degree", 1.0)?;
+    if degree.fract() == 0.0 && (1.0..=HIGHEST_LINE_DEGREE).contains(&degree) {
+        return Ok(degree as usize);
+    }
+    let subject = format!("{} {degree}", source.label("degree"));
+    Err(wire_err(subject, "1, 2 or 3"))
+}
+
+fn line_shape(source: SourceArgs<'_>, ends: [[f64; 3]; 2]) -> Result<KeypointShape, DomainError> {
+    source.only(&["shape", "points", "degree"])?;
+    let ([start, end], degree) = (ends, line_degree(source)?);
+    Ok(KeypointShape::Line { start, end, degree })
 }
 
 fn circle_shape(
@@ -89,21 +131,20 @@ fn ellipse_shape(
     })
 }
 
-fn shape(doc: &PartDocument, source: SourceArgs<'_>) -> Result<KeypointShape, DomainError> {
-    let name = source.choice("shape", SHAPES)?;
+fn shape(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    name: &str,
+) -> Result<KeypointShape, DomainError> {
     let (label, points) = keypoint_points(source)?;
     let only = || source.only(&["shape", "points"]);
     match (name, points.as_slice()) {
-        ("line", &[start, end]) => only().map(|()| KeypointShape::Line { start, end }),
+        ("line", &[start, end]) => line_shape(source, [start, end]),
         ("arc", &[start, middle, end]) => {
             only().map(|()| KeypointShape::Arc { start, middle, end })
         }
         ("circle", &[center]) => circle_shape(doc, source, center),
         ("ellipse", &[first, second]) => ellipse_shape(doc, source, [first, second]),
-        _ => {
-            let msg =
-                "two points for a line or an ellipse, three for an arc, or the center of a circle";
-            Err(wire_err(label, msg))
-        }
+        _ => Err(wire_err(label, POINTS_OF_SHAPES)),
     }
 }

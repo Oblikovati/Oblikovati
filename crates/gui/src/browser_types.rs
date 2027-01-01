@@ -283,16 +283,22 @@ pub struct GuiBrowserGroup {
     /// The members in the order of the group. No other list of the browser has them.
     pub members: Vec<GuiBrowserBody>,
 }
-/// One Display Layer / Collection entry rendered under `Collections / Layers` in the browser.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// One layer, or one folder of layers, below `Collections / Layers` in the browser.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiBrowserLayer {
-    /// The identity of the collection in the API.
+    /// The identity of the collection in the API, or of the folder in the document.
     pub id: String,
     pub name: String,
     pub visible: bool,
     /// The bodies of the collection are only a reference; a pick does not take them.
     pub is_locked: bool,
+    /// The number of bodies; for a folder, the number of layers and folders directly in it.
     pub member_count: usize,
+    pub is_folder: bool,
+    /// The number of folders around the row.
+    pub depth: usize,
+    pub is_selected: bool,
+    pub color: Option<[u8; 3]>,
 }
 
 /// The candidates of Select Other, from the front to the back (#4364, #4433).

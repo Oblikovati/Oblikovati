@@ -120,6 +120,36 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Torus",
     ),
     (
+        "Surface.KeypointLines",
+        "Surface.KeypointCurve",
+        "shape",
+        "Line",
+    ),
+    (
+        "Surface.KeypointArc",
+        "Surface.KeypointCurve",
+        "shape",
+        "Arc",
+    ),
+    (
+        "Surface.KeypointLineArc",
+        "Surface.KeypointCurve",
+        "shape",
+        "Line-arc",
+    ),
+    (
+        "Surface.KeypointCircle",
+        "Surface.KeypointCurve",
+        "shape",
+        "Circle",
+    ),
+    (
+        "Surface.KeypointEllipse",
+        "Surface.KeypointCurve",
+        "shape",
+        "Ellipse",
+    ),
+    (
         "Surface.ReverseCurve",
         "Surface.EditCurve",
         "operation",

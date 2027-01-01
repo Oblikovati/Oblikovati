@@ -23,6 +23,9 @@ mod comb_options;
 #[cfg(test)]
 mod comb_options_tests;
 mod comb_stations;
+mod contact_analysis;
+#[cfg(test)]
+mod contact_analysis_tests;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;
@@ -41,6 +44,9 @@ mod deviation;
 mod deviation_display;
 #[cfg(test)]
 mod deviation_display_tests;
+mod deviation_map;
+#[cfg(test)]
+mod deviation_map_tests;
 #[cfg(test)]
 mod deviation_tests;
 mod document;
@@ -62,12 +68,15 @@ mod min_max_curvature;
 #[cfg(test)]
 mod min_max_curvature_tests;
 mod number_field;
+mod paint;
 mod panel;
 mod pick;
 mod pickable;
 mod successor;
+mod surface_grid;
+mod surface_set;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod tools;
 mod value_text;
 
@@ -111,6 +120,10 @@ pub(crate) enum LocatorKind {
     CurveCurvature,
     /// The smallest and the largest distance from the corners of a mesh to a surface.
     MeshDeviation,
+    /// The colors of the distances to a reference.
+    DeviationMap,
+    /// Where a sphere touches surfaces, and where they are too sharp.
+    ContactAnalysis,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.
@@ -167,6 +180,8 @@ impl Locator {
             LocatorKind::CurveCurvature => comb_options::comb_rows(&self.options, units),
             LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
             LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),
+            LocatorKind::DeviationMap => deviation_map::map_rows(&self.options, units),
+            LocatorKind::ContactAnalysis => contact_analysis::contact_rows(&self.options, units),
             _ => Vec::new(),
         }
     }

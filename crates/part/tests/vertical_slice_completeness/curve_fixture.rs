@@ -116,7 +116,7 @@ impl PartFixture {
                 let target = json!({ "referenceKey": self.top_face_hex() });
                 ("symmetryPlaneAlign", json!({ "target": target }))
             }
-            PartFeatureKind::Detach => {
+            PartFeatureKind::Detach | PartFeatureKind::BreakJoin => {
                 let curve = self.line([0, 0, 0], [6, 0, 0]);
                 ("detach", json!({ "curve": curve }))
             }
@@ -255,7 +255,7 @@ impl PartFixture {
             PartFeatureKind::AxisScale => json!({ "scale": ["2", "1", "0.5"] }),
             PartFeatureKind::RotationalScale => json!({ "factor": "1.5", "angle": "30 deg" }),
             PartFeatureKind::SymmetryPlaneAlign => json!({ "tangentScale": "0.5" }),
-            PartFeatureKind::Detach => json!({ "at": 0.25 }),
+            PartFeatureKind::Detach | PartFeatureKind::BreakJoin => json!({ "at": 0.25 }),
             PartFeatureKind::Attach => json!({ "position": "1 mm" }),
             PartFeatureKind::ContourSections => json!({ "stepSize": "20 mm" }),
             PartFeatureKind::CurveOnSurface => json!({ "degree": 2, "closed": true }),
