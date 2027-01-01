@@ -2,7 +2,7 @@
 //! The problems of a mesh that Mesh Repair reports (#4405).
 use super::{
     TriangleMesh,
-    crossings::crossing_triangles,
+    crossings::crossing_places,
     shells::{Groups, Sides, sides},
 };
 use crate::vec3;
@@ -35,23 +35,86 @@ impl MeshDefects {
     ///
     /// Example: `let found = MeshDefects::of(&mesh, false);`
     pub(crate) fn of(mesh: &TriangleMesh, finds_crossings: bool) -> Self {
-        let sides = sides(&mesh.triangles);
-        let pairs = || sides.iter().filter(|(_, at)| at.len() == 2);
-        let turned = pairs().filter(|(side, at)| is_turned(mesh, **side, at));
-        let folded = pairs().filter(|(side, at)| is_folded(mesh, **side, at));
-        let triangles = mesh.triangles.iter();
+        let places = defect_places(mesh, finds_crossings);
+        let count = |kind: MeshDefect| places.iter().filter(|(own, _)| *own == kind).count();
         Self {
-            degenerate_triangles: triangles.filter(|it| is_degenerate(mesh, **it)).count(),
-            non_manifold_edges: sides.values().filter(|at| at.len() > 2).count(),
-            non_manifold_vertices: fans(mesh, &sides)
-                .values()
-                .filter(|it| it.len() > 1)
-                .count(),
-            turned_edges: turned.count(),
-            folded_edges: folded.count(),
-            crossing_triangles: finds_crossings.then(|| crossing_triangles(mesh)),
+            degenerate_triangles: count(MeshDefect::Degenerate),
+            non_manifold_edges: count(MeshDefect::NonManifoldEdge),
+            non_manifold_vertices: count(MeshDefect::NonManifoldVertex),
+            turned_edges: count(MeshDefect::TurnedEdge),
+            folded_edges: count(MeshDefect::FoldedEdge),
+            crossing_triangles: finds_crossings.then(|| count(MeshDefect::Crossing)),
         }
     }
+}
+
+/// A kind of problem in a mesh.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MeshDefect {
+    Degenerate,
+    NonManifoldEdge,
+    NonManifoldVertex,
+    TurnedEdge,
+    FoldedEdge,
+    Crossing,
+}
+
+impl MeshDefect {
+    /// The text for the user; example: `MeshDefect::FoldedEdge.name()` is "Folded edge".
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Degenerate => "Degenerate triangle",
+            Self::NonManifoldEdge => "Non-manifold edge",
+            Self::NonManifoldVertex => "Non-manifold vertex",
+            Self::TurnedEdge => "Turned edge",
+            Self::FoldedEdge => "Folded edge",
+            Self::Crossing => "Crossing triangles",
+        }
+    }
+}
+
+/// The place of each problem: the centre of a triangle, the middle of an edge, a vertex, or the
+/// middle of the line in which two triangles cross.
+///
+/// Example: `let marks = defect_places(&mesh, false);`
+pub(crate) fn defect_places(mesh: &TriangleMesh, finds_crossings: bool) -> Vec<(MeshDefect, Vec3)> {
+    let sides = sides(&mesh.triangles);
+    let triangles = mesh.triangles.iter().filter(|it| is_degenerate(mesh, **it));
+    let triangles = triangles.map(|it| (MeshDefect::Degenerate, middle(&corners(mesh, *it))));
+    let edges = sides.iter().flat_map(|((a, b), at)| {
+        let place = middle(&[mesh.vertices[*a], mesh.vertices[*b]]);
+        edge_defects(mesh, (*a, *b), at).map(move |kind| (kind, place))
+    });
+    let mut places: Vec<_> = triangles.chain(edges).collect();
+    let fans = fans(mesh, &sides);
+    let vertices = fans.iter().filter(|(_, fans)| fans.len() > 1);
+    places.extend(vertices.map(|(at, _)| (MeshDefect::NonManifoldVertex, mesh.vertices[*at])));
+    if finds_crossings {
+        let crossings = crossing_places(mesh).into_iter();
+        places.extend(crossings.map(|at| (MeshDefect::Crossing, at)));
+    }
+    places
+}
+
+fn edge_defects(
+    mesh: &TriangleMesh,
+    side: (usize, usize),
+    at: &[usize],
+) -> impl Iterator<Item = MeshDefect> + use<> {
+    let is_pair = at.len() == 2;
+    let found = [
+        (at.len() > 2, MeshDefect::NonManifoldEdge),
+        (is_pair && is_turned(mesh, side, at), MeshDefect::TurnedEdge),
+        (is_pair && is_folded(mesh, side, at), MeshDefect::FoldedEdge),
+    ];
+    found
+        .into_iter()
+        .filter_map(|(is_found, kind)| is_found.then_some(kind))
+}
+
+fn middle(places: &[Vec3]) -> Vec3 {
+    let sum = places.iter().fold([0.0; 3], |sum, at| vec3::add(sum, *at));
+    vec3::scale(sum, 1.0 / places.len() as f64)
 }
 
 pub(super) fn corners(mesh: &TriangleMesh, triangle: [usize; 3]) -> [Vec3; 3] {

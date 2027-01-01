@@ -8,11 +8,11 @@ use super::{
     hole_patch::{HolePatch, PatchShape, Surroundings},
     io::TriangleMesh,
     repair_helpers::{
-        boundary_vertex_flags, build_vertex_neighbors, compact_mesh, count_undirected_edges,
-        find_best_collapsible_edge, trace_boundary_loop,
+        compact_mesh, count_undirected_edges, find_best_collapsible_edge, trace_boundary_loop,
     },
+    smooth::{SmoothLimits, smoothed_mesh},
 };
-use crate::surfacing::primary_surfaces::{vec_add, vec_dist, vec_scale, vec_sub};
+use crate::surfacing::primary_surfaces::vec_dist;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -239,32 +239,11 @@ pub fn taubin_smooth_mesh(
             "Taubin weights must be finite, got lambda={lambda}, mu={mu}"
         )));
     }
-    let verts = run_taubin_iterations(mesh, (lambda, mu), iterations, lock_boundary);
-    Ok(TriangleMesh {
-        vertices: verts,
-        triangles: mesh.triangles.clone(),
-    })
-}
-
-fn run_taubin_iterations(
-    mesh: &TriangleMesh,
-    (lambda, mu): (f64, f64),
-    iterations: usize,
-    lock_boundary: bool,
-) -> Vec<[f64; 3]> {
-    let n = mesh.vertices.len();
-    let neighbors = build_vertex_neighbors(n, &mesh.triangles);
-    let locked = if lock_boundary {
-        boundary_vertex_flags(n, &mesh.triangles)
-    } else {
-        vec![false; n]
+    let limits = SmoothLimits {
+        frees_border: !lock_boundary,
+        ..SmoothLimits::default()
     };
-    let mut verts = mesh.vertices.clone();
-    for _ in 0..iterations {
-        verts = laplacian_step(&verts, &neighbors, &locked, lambda);
-        verts = laplacian_step(&verts, &neighbors, &locked, mu);
-    }
-    verts
+    smoothed_mesh(mesh, ([lambda, mu], iterations), &limits)
 }
 
 /// Decimate a triangle mesh by iteratively collapsing the shortest topology-preserving edge
@@ -315,34 +294,4 @@ fn collapse_edge_in_tris(tris: &mut [Option<[usize; 3]>], u: usize, v: usize) ->
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {
     let place = |part: f64| (part / cell + WELD_CELL_SHIFT).floor() as i64;
     (place(p[0]), place(p[1]), place(p[2]))
-}
-
-fn laplacian_step(
-    verts: &[[f64; 3]],
-    neighbors: &[Vec<usize>],
-    locked: &[bool],
-    weight: f64,
-) -> Vec<[f64; 3]> {
-    verts
-        .iter()
-        .enumerate()
-        .map(|(i, &p)| smooth_single_vertex(p, verts, &neighbors[i], locked[i], weight))
-        .collect()
-}
-
-fn smooth_single_vertex(
-    p: [f64; 3],
-    verts: &[[f64; 3]],
-    nbs: &[usize],
-    locked: bool,
-    weight: f64,
-) -> [f64; 3] {
-    if locked || nbs.is_empty() {
-        return p;
-    }
-    let sum = nbs
-        .iter()
-        .fold([0.0; 3], |acc, &nb| vec_add(acc, verts[nb]));
-    let avg = vec_scale(sum, 1.0 / nbs.len() as f64);
-    vec_add(p, vec_scale(vec_sub(avg, p), weight))
 }

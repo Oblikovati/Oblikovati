@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
-use super::{cut, repair};
+use super::{cut, reduce, region_fields, repair, smooth, subset};
 use crate::features::spec::{InitialPanelValues, prelude::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 
@@ -48,7 +48,7 @@ pub(super) const INTERSECT: &str = "intersect";
 const CURVE_TOOLS: usize = 2;
 
 /// The last two make curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 14] = [
+const TOOLS: [MeshTool; 15] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -67,14 +67,14 @@ const TOOLS: [MeshTool; 14] = [
         ["Smooth", "smooth"],
         ["Mesh Smooth Control", "Select a mesh."],
         ONE,
-        &["passes", "strength"],
+        smooth::FIELDS,
         "Smooth",
     ),
     tool(
         ["Reduce", "reduce"],
         ["Mesh Reduce Control", "Select a mesh to reduce."],
         ONE,
-        &["triangles"],
+        reduce::FIELDS,
         "Reduce",
     ),
     tool(
@@ -123,7 +123,12 @@ const TOOLS: [MeshTool; 14] = [
         ["Patch", "patch"],
         ["Mesh Patch Control", "Select a mesh."],
         ONE_MESH,
-        &["maxEdgeLength", "patchTolerance"],
+        &[
+            "maxEdgeLength",
+            "patchTolerance",
+            PanelControlSpec::PREVIEW,
+            PanelControlSpec::DONE,
+        ],
         "Build",
     ),
     tool(
@@ -135,6 +140,13 @@ const TOOLS: [MeshTool; 14] = [
         ONE_MESH,
         &[cut::CURVE, cut::KEEP_HISTORY, "reset"],
         "",
+    ),
+    tool(
+        ["Subset", subset::SUBSET],
+        ["Mesh Subset Control", "Select a mesh."],
+        ("Mesh", 1, Some(1)),
+        subset::FIELDS,
+        "Subset",
     ),
     tool(
         ["Intersect", INTERSECT],
@@ -198,7 +210,17 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     match field {
         "surfaces" | "operation" => true,
         PanelControlSpec::ACCEPT => !tool.button.is_empty(),
-        _ => tool.fields.contains(&field),
+        _ => tool.fields.contains(&field) && has_effect(tool, field, values),
+    }
+}
+
+/// Whether the field is for the choices that the operation has now.
+fn has_effect(tool: &MeshTool, field: &str, values: &InitialPanelValues) -> bool {
+    match tool.name {
+        "reduce" => reduce::is_shown(field, values),
+        "smooth" => smooth::is_shown(field, values),
+        subset::SUBSET => region_fields::is_shown(field, values),
+        _ => true,
     }
 }
 
@@ -233,26 +255,43 @@ pub(crate) fn fit_panel(
 pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
     match chosen_tool(values).name {
         "repair" => repair::RESULTS,
+        "reduce" => reduce::disabled(values),
+        "smooth" => smooth::RESULTS,
+        subset::SUBSET => subset::RESULTS,
         _ => &[],
     }
 }
 
 fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
+    fit_selection(control, tool);
     match control {
-        PanelControlSpec::Selector {
-            id,
-            label,
-            min_count,
-            max_count,
-            ..
-        } if id == "surfaces" => {
-            let (name, least, most) = tool.selection;
-            (*label, *min_count, *max_count) = (name.into(), least, most);
+        PanelControlSpec::TextInput { id, value, .. } if id == smooth::GREATEST => {
+            *value = "0 mm".into();
         }
         PanelControlSpec::Button { id, label, .. } if id == PanelControlSpec::ACCEPT => {
             *label = tool.button.into();
         }
         _ => {}
+    }
+}
+
+fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
+    let PanelControlSpec::Selector {
+        id,
+        label,
+        min_count,
+        max_count,
+        ..
+    } = control
+    else {
+        return;
+    };
+    if id == "surfaces" {
+        let (name, least, most) = tool.selection;
+        (*label, *min_count, *max_count) = (name.into(), least, most);
+    } else if id == region_fields::REGION {
+        // A smoothing without a region changes the whole mesh.
+        *min_count = usize::from(tool.name == subset::SUBSET);
     }
 }
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! What the panel of a mesh repair tells of its result (#4405).
-use super::repair;
+//! What the panel of a mesh tool tells of its result (#4405).
+use super::{reduce, repair, smooth, subset};
 use crate::{
-    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation, edited_mesh},
     surfacing::mesh::weld_duplicate_vertices,
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
@@ -11,17 +11,37 @@ use crate::{
 ///
 /// Example: `is_measured_mesh(definition.operation())` is true for a mesh repair.
 pub(crate) fn is_measured_mesh(operation: &SurfacingOperation) -> bool {
-    use SurfacingMeshKind::MeshRepair;
-    matches!(operation, SurfacingOperation::MeshSurface { kind, .. } if *kind == MeshRepair)
+    use SurfacingMeshKind::{MeshReduce, MeshRepair, MeshSmooth, MeshSubset};
+    let SurfacingOperation::MeshSurface { kind, .. } = operation else {
+        return false;
+    };
+    matches!(kind, MeshRepair | MeshReduce | MeshSmooth | MeshSubset)
 }
 
-/// The lines for the rows of a mesh repair.
+/// The lines for the rows of a mesh tool.
 ///
 /// Example: `let lines = mesh_lines(&operation);`
 pub(crate) fn mesh_lines(operation: &SurfacingOperation) -> Vec<String> {
-    let SurfacingOperation::MeshSurface { mesh, inputs, .. } = operation else {
-        return Vec::new();
+    measured_lines(operation).unwrap_or_default()
+}
+
+fn measured_lines(operation: &SurfacingOperation) -> Option<Vec<String>> {
+    let SurfacingOperation::MeshSurface {
+        kind,
+        mesh,
+        iterations,
+        factor,
+        inputs,
+    } = operation
+    else {
+        return None;
     };
-    let source = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL);
-    source.map_or_else(|_| Vec::new(), |mesh| repair::result_lines(&mesh, inputs))
+    let source = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).ok()?;
+    let result = || edited_mesh(*kind, &source, (*iterations, *factor), inputs).ok();
+    match kind {
+        SurfacingMeshKind::MeshRepair => Some(repair::result_lines(&source, inputs)),
+        SurfacingMeshKind::MeshSubset => subset::result_lines(&source, inputs),
+        SurfacingMeshKind::MeshReduce => result().map(|it| reduce::result_lines(&source, &it)),
+        _ => result().map(|it| smooth::result_lines(&source, &it)),
+    }
 }

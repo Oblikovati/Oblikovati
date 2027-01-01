@@ -6,8 +6,13 @@ mod curves;
 mod cut;
 mod mesh_tools;
 mod panel;
+mod reduce;
+mod region_fields;
 mod repair;
 mod report;
+mod result_map;
+mod smooth;
+mod subset;
 mod wire_add;
 mod wire_inputs;
 
@@ -20,7 +25,10 @@ use crate::{
     },
 };
 pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, prompt};
+pub(crate) use reduce::follow_edit;
 pub(crate) use report::{is_measured_mesh, mesh_lines};
+pub(crate) use result_map::{result_display, shows_display};
+pub(crate) use subset::hides_subset;
 pub(crate) use wire_add::{EDIT_MESH_ARGS, UNTRIM_ARGS, add_edited_mesh, add_untrim};
 
 pub(crate) const EDIT_MESH_COMMAND: &str = "Surface.EditMesh";
@@ -78,7 +86,7 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Intersect|Boundaries]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Subset|Intersect|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,

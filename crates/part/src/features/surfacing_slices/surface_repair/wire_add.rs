@@ -4,6 +4,9 @@ use super::{
     super::source_args::{SourceArgs, finalize_from_sources},
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
+    reduce::{self, ReduceLimit},
+    region_fields::REGION,
+    smooth, subset,
     wire_inputs::tool_inputs,
 };
 use crate::surfacing::mesh::{TriangleMesh, joined_meshes};
@@ -36,17 +39,34 @@ pub(crate) const UNTRIM_ARGS: ArgTable = ArgTable {
 };
 
 pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
-    integer: &["passes", "triangles", "holeSize", "component", cut::PIECE],
+    integer: &[
+        "passes",
+        "triangles",
+        "percent",
+        "holeSize",
+        "component",
+        cut::PIECE,
+    ],
     number: &["strength"],
-    text: &["surface", "distance", "tolerance", "maxEdgeLength"],
+    text: &[
+        "surface",
+        "distance",
+        "tolerance",
+        "maxEdgeLength",
+        "deviation",
+        "radius",
+        "maxMovement",
+    ],
     boolean: &[
         "onlyCheck",
         "checkFolded",
         "checkCrossings",
+        "preserveFeatures",
+        "fixBoundaries",
         cut::KEEP_HISTORY,
         cut::KEEP_ORIGINAL,
     ],
-    object: &[cut::CURVE],
+    object: &[cut::CURVE, REGION],
     list: &["surfaces", "near"],
     choice: &[
         ("operation", API_NAMES),
@@ -221,7 +241,7 @@ fn only_mesh_keys(source: SourceArgs<'_>, used: &[&str]) -> Result<(), DomainErr
 }
 
 fn smooth_settings(source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
-    only_mesh_keys(source, &["passes", "strength"])?;
+    only_mesh_keys(source, smooth::KEYS)?;
     Ok((
         SurfacingMeshKind::MeshSmooth,
         count(source, "passes", 3)?,
@@ -229,13 +249,16 @@ fn smooth_settings(source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> 
     ))
 }
 
-fn reduce_settings(source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
-    only_mesh_keys(source, &["triangles"])?;
-    Ok((
-        SurfacingMeshKind::MeshReduce,
-        count(source, "triangles", 100)?,
-        0.0,
-    ))
+fn reduce_settings(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+) -> Result<MeshSettings, DomainError> {
+    only_mesh_keys(source, &["triangles", "deviation", "percent"])?;
+    let (count, deviation) = match reduce::limit(doc, source)? {
+        ReduceLimit::Triangles(count) => (count, 0.0),
+        ReduceLimit::Deviation(most) | ReduceLimit::Percent(_, most) => (0, most),
+    };
+    Ok((SurfacingMeshKind::MeshReduce, count, deviation))
 }
 
 fn offset_settings(
@@ -300,7 +323,7 @@ fn patch_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSett
 fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
     match source.choice("operation", MESH_TOOLS)? {
         "smooth" => smooth_settings(source),
-        "reduce" => reduce_settings(source),
+        "reduce" => reduce_settings(doc, source),
         "offset" => offset_settings(doc, source),
         "fillHoles" => fill_settings(source),
         "weld" => gap_settings(doc, source, (SurfacingMeshKind::MeshWeld, 0.001)),
@@ -314,6 +337,8 @@ fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSetti
     }
 }
 
+const REPAIR_KEYS: &[&str] = &["onlyCheck", "checkFolded", "checkCrossings"];
+
 fn settings_without_numbers(
     source: SourceArgs<'_>,
     operation: &str,
@@ -325,11 +350,9 @@ fn settings_without_numbers(
             return Ok((K::MeshMerge, 0, 0.0));
         }
         "reverse" => (K::MeshReverse, &["component", "near"]),
-        "repair" => (
-            K::MeshRepair,
-            &["onlyCheck", "checkFolded", "checkCrossings"],
-        ),
+        "repair" => (K::MeshRepair, REPAIR_KEYS),
         cut::CUT => (K::MeshCut, cut::KEYS),
+        subset::SUBSET => (K::MeshSubset, subset::KEYS),
         _ => (K::NurbsToMesh, &[]),
     };
     only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))

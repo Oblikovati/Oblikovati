@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The mesh tools of a surfacing feature and their inputs.
 use super::kinds::is_zero_f64;
-use crate::surfacing::NurbsCurve3D;
+use crate::surfacing::{
+    NurbsCurve3D,
+    mesh::{MeshRegion, SmoothLimits},
+};
 use serde::{Deserialize, Serialize};
 
 fn is_false(value: &bool) -> bool {
@@ -9,6 +12,10 @@ fn is_false(value: &bool) -> bool {
 }
 
 fn is_zero(value: &usize) -> bool {
+    *value == 0
+}
+
+fn is_no_part(value: &u32) -> bool {
     *value == 0
 }
 
@@ -43,6 +50,8 @@ pub enum SurfacingMeshKind {
     MeshPatch,
     /// One of the two regions beside a curve on the mesh.
     MeshCut,
+    /// The selected triangles, or the other ones.
+    MeshSubset,
 }
 
 /// The inputs that only some mesh tools have.
@@ -72,9 +81,19 @@ pub struct MeshToolInputs {
     /// The curve of degree 1 on the mesh along which a cut goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curve: Option<NurbsCurve3D>,
-    /// The region that a cut keeps: 0 on the left side of the curve, and 1 for the rest.
+    /// The region that a cut keeps: 0 on the left side of the curve, and 1 for the rest. A subset
+    /// keeps the selected triangles for 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub piece: usize,
+    /// The selected triangles of a subset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<MeshRegion>,
+    /// What stays in a smoothing.
+    #[serde(default, skip_serializing_if = "SmoothLimits::is_empty")]
+    pub smooth: SmoothLimits,
+    /// The part of the triangles that a reduction keeps, in percent; 0 is no such limit.
+    #[serde(default, skip_serializing_if = "is_no_part")]
+    pub percent: u32,
 }
 
 impl MeshToolInputs {
@@ -100,6 +119,7 @@ impl SurfacingMeshKind {
             Self::MeshRepair => "MeshRepair",
             Self::MeshPatch => "MeshPatch",
             Self::MeshCut => "MeshCut",
+            Self::MeshSubset => "MeshSubset",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -119,6 +139,7 @@ impl SurfacingMeshKind {
             Self::MeshRepair => "Mesh Repair",
             Self::MeshPatch => "Mesh Patch",
             Self::MeshCut => "Mesh Cut",
+            Self::MeshSubset => "Mesh Subset",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

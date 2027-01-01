@@ -145,6 +145,7 @@ pub(crate) fn follow_edit(
         curve_edit::REBUILD_COMMAND => curve_edit::fit::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         place_tool::COMMAND => place_tool::follow_edit(values, parameters),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::follow_edit(field, values),
         _ => {}
     }
 }

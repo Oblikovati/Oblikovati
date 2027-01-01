@@ -71,12 +71,20 @@ pub(super) fn cut_request(
         CURVE: input.curves(CURVE)?.remove(0),
         KEEP_HISTORY: input.toggle(KEEP_HISTORY)?,
     });
+    Ok(match own_piece(input)? {
+        None => region(&args, 0, true).and(vec![region(&args, 1, false)]),
+        Some((piece, keeps)) => region(&args, piece, keeps),
+    })
+}
+
+/// The part that the edited feature keeps, and whether its source stays. A new feature has none.
+pub(super) fn own_piece(input: &mut PanelInput<'_>) -> Result<Option<(usize, bool)>, DomainError> {
     let Some(own) = input.note(PIECE)? else {
-        return Ok(region(&args, 0, true).and(vec![region(&args, 1, false)]));
+        return Ok(None);
     };
     let (piece, kept) = own.split_once(' ').unwrap_or((&own, ""));
     let piece = piece.parse().map_err(|cause| input.refuse(PIECE, cause))?;
-    Ok(region(&args, piece, kept == KEEPS_SOURCE))
+    Ok(Some((piece, kept == KEEPS_SOURCE)))
 }
 
 fn region(args: &Value, piece: usize, keeps: bool) -> PanelRequest {
@@ -91,19 +99,29 @@ pub(super) fn shown(def: &PartFeatureDefinition, inputs: &MeshToolInputs) -> Ini
     let PartFeatureDefinition::Surfacing(made) = def else {
         return InitialPanelValues::new();
     };
+    let follows = !made.input_refs().sketch_curve_refs.is_empty();
+    let mut shown = panel_map([
+        (CURVE, shown_curve(def, 0)),
+        (KEEP_HISTORY, PanelValue::Toggle(follows)),
+    ]);
+    shown.extend(shown_piece(def, inputs));
+    shown
+}
+
+/// The part that a feature keeps, in the form that [`own_piece`] reads.
+pub(super) fn shown_piece(
+    def: &PartFeatureDefinition,
+    inputs: &MeshToolInputs,
+) -> InitialPanelValues {
+    let PartFeatureDefinition::Surfacing(made) = def else {
+        return InitialPanelValues::new();
+    };
     let source = match made.replaced_source() {
         None => KEEPS_SOURCE,
         Some(_) => "replace",
     };
-    let follows = !made.input_refs().sketch_curve_refs.is_empty();
-    panel_map([
-        (CURVE, shown_curve(def, 0)),
-        (KEEP_HISTORY, PanelValue::Toggle(follows)),
-        (
-            PIECE,
-            PanelValue::Text(format!("{} {source}", inputs.piece)),
-        ),
-    ])
+    let own = format!("{} {source}", inputs.piece);
+    panel_map([(PIECE, PanelValue::Text(own))])
 }
 
 #[cfg(test)]

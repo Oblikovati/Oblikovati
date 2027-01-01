@@ -345,10 +345,16 @@ pub(crate) fn disabled_fields(
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
         place_tool::COMMAND => place_tool::SHOWN_POINTS,
-        "Surface.Extend" if Shown(values).choice("extent", "Distance") == "Distance" => {
-            &["percent"]
-        }
+        "Surface.Extend" => disabled_in_extend(values),
         _ => achieved::disabled(command),
+    }
+}
+
+/// The percentage has no effect on an extension by a distance.
+fn disabled_in_extend(values: &InitialPanelValues) -> &'static [&'static str] {
+    match Shown(values).choice("extent", "Distance") == "Distance" {
+        true => &["percent"],
+        false => achieved::disabled("Surface.Extend"),
     }
 }
 

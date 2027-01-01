@@ -23,7 +23,7 @@ fn only_triangles_without_a_common_vertex_cross() {
         vertices: [FLAT, upright(1.0)].concat(),
         triangles: vec![[0, 1, 2], [3, 4, 5]],
     };
-    assert_eq!(crossing_triangles(&mesh), 1);
+    assert_eq!(crossing_places(&mesh).len(), 1);
     mesh.triangles[1] = [3, 4, 0];
-    assert_eq!(crossing_triangles(&mesh), 0);
+    assert_eq!(crossing_places(&mesh).len(), 0);
 }

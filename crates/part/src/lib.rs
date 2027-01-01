@@ -106,4 +106,5 @@ pub use kernel::{
     PrismResolution, PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
+pub use locators::ShownLocator;
 pub use origin_visibility::OriginItem;

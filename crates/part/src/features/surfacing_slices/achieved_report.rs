@@ -194,6 +194,17 @@ pub(crate) fn result_lines(
     }
 }
 
+/// The operation of a mesh tool that measures its result, with its source mesh as it is now.
+///
+/// Example: `let operation = measured_mesh(doc, &evaluated, id)?;`
+pub(crate) fn measured_mesh(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<SurfacingOperation> {
+    current_operation(doc, Some(evaluated), (id, is_measured_mesh))
+}
+
 fn fillet_lines(spec: &SurfaceFilletSpec) -> Vec<String> {
     let sides = measured_sides(spec).into_iter().flatten();
     let side = |(number, found): (usize, FilletSide)| {

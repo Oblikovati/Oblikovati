@@ -80,20 +80,21 @@ fn cut(triangle: [Vec3; 3], by: [Vec3; 3]) -> Option<[Vec3; 2]> {
     Some([place(crossed.next()?), place(crossed.next()?)])
 }
 
-/// The number of pairs of triangles that cross each other and have no common vertex.
+/// One place for each pair of triangles that cross each other and have no common vertex.
 ///
-/// Example: `assert_eq!(crossing_triangles(&sheet), 0);`
-pub(super) fn crossing_triangles(mesh: &TriangleMesh) -> usize {
+/// Example: `assert!(crossing_places(&sheet).is_empty());`
+pub(super) fn crossing_places(mesh: &TriangleMesh) -> Vec<Vec3> {
     let is_apart = |[a, b]: &[usize; 2]| {
         let other = mesh.triangles[*b];
         a < b && !mesh.triangles[*a].iter().any(|at| other.contains(at))
     };
-    let crosses = |[a, b]: &[usize; 2]| {
-        let [one, other] = [*a, *b].map(|at| corners(mesh, mesh.triangles[at]));
-        crossing_line(one, other).is_some()
+    let middle = |pair: [usize; 2]| {
+        let [one, other] = pair.map(|at| corners(mesh, mesh.triangles[at]));
+        let [start, end] = crossing_line(one, other)?;
+        Some(vec3::scale(vec3::add(start, end), 0.5))
     };
     let pairs = close_pairs(mesh, mesh).into_iter();
-    pairs.filter(is_apart).filter(crosses).count()
+    pairs.filter(is_apart).filter_map(middle).collect()
 }
 
 #[cfg(test)]

@@ -4,9 +4,11 @@ use super::{MeshToolInputs, SurfacingMeshKind};
 use crate::{
     surfacing::{
         mesh::{
-            HoleFillReport, PatchShape, TriangleMesh, cut_mesh, decimate_mesh_shortest_edge,
-            fill_boundary_holes, mended_mesh, mesh_offset, mesh_offset_shell, patched_holes,
-            reversed_shells, stitch_borders, taubin_smooth_mesh, weld_duplicate_vertices,
+            HoleFillReport, PatchShape, SmoothLimits, TriangleMesh, cut_mesh,
+            decimate_mesh_shortest_edge, divided_mesh, fill_boundary_holes, mended_mesh,
+            mesh_deviation, mesh_offset, mesh_offset_shell, patched_holes, reduced_within,
+            reversed_shells, smoothed_mesh, stitch_borders, taubin_smooth_mesh,
+            weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
     },
@@ -28,7 +30,10 @@ fn refused(cause: impl Display) -> PrimarySurfaceError {
     PrimarySurfaceError::InvalidInput(cause.to_string())
 }
 
-pub(super) fn edited_mesh(
+/// The mesh that the tool `kind` makes from `mesh`.
+///
+/// Example: `let smooth = edited_mesh(SurfacingMeshKind::MeshSmooth, &mesh, (4, 0.5), &inputs)?;`
+pub(crate) fn edited_mesh(
     kind: SurfacingMeshKind,
     mesh: &TriangleMesh,
     (iterations, factor): (u32, f64),
@@ -37,8 +42,8 @@ pub(super) fn edited_mesh(
     use SurfacingMeshKind as K;
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
     match kind {
-        K::MeshSmooth => smooth(&welded, iterations, factor),
-        K::MeshReduce => reduce(&welded, iterations),
+        K::MeshSmooth => smooth(&welded, (iterations, factor), &inputs.smooth),
+        K::MeshReduce => reduce(&welded, (iterations, factor), inputs.percent),
         K::MeshHoleFill => fill_holes(&welded, iterations, factor),
         K::MeshOffset => offset(&welded, iterations, factor),
         K::MeshWeld => weld(&welded, factor),
@@ -61,6 +66,7 @@ fn edited_by_inputs(
         K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
         K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
         K::MeshCut => cut_piece(welded, inputs),
+        K::MeshSubset => subset_piece(welded, inputs),
         _ => Err(refused(format!("{kind:?}: expected a mesh edit"))),
     }
 }
@@ -76,12 +82,25 @@ fn cut_piece(mesh: &TriangleMesh, inputs: &MeshToolInputs) -> EditedMesh {
             curve.degree
         )));
     }
-    let [left, rest] = cut_mesh(mesh, &curve.control_points).map_err(refused)?;
-    match inputs.piece {
-        0 => Ok(left),
+    chosen_piece(
+        cut_mesh(mesh, &curve.control_points).map_err(refused)?,
+        inputs.piece,
+    )
+}
+
+/// The selected triangles, or the other ones.
+fn subset_piece(mesh: &TriangleMesh, inputs: &MeshToolInputs) -> EditedMesh {
+    let region = inputs.region.as_ref();
+    let region = region.ok_or_else(|| refused("mesh subset: expected a region, got none"))?;
+    chosen_piece(divided_mesh(mesh, region).map_err(refused)?, inputs.piece)
+}
+
+fn chosen_piece([first, rest]: [TriangleMesh; 2], piece: usize) -> EditedMesh {
+    match piece {
+        0 => Ok(first),
         1 => Ok(rest),
         other => Err(refused(format!(
-            "mesh cut: expected piece 0 or 1, got {other}"
+            "mesh part: expected piece 0 or 1, got {other}"
         ))),
     }
 }
@@ -97,8 +116,20 @@ fn weld(mesh: &TriangleMesh, tolerance: f64) -> EditedMesh {
     }
 }
 
-fn reduce(mesh: &TriangleMesh, triangles: u32) -> EditedMesh {
-    decimate_mesh_shortest_edge(mesh, (triangles as usize).max(4)).map_err(refused)
+/// Reduce to a number of triangles, to a part of them, or as far as the deviation in cm permits. The
+/// deviation is a limit for the part too.
+fn reduce(mesh: &TriangleMesh, (triangles, deviation): (u32, f64), percent: u32) -> EditedMesh {
+    let to_count = |count: usize| decimate_mesh_shortest_edge(mesh, count.max(4)).map_err(refused);
+    if deviation <= 0.0 {
+        return to_count(triangles as usize);
+    }
+    if percent > 0 {
+        let reduced = to_count((mesh.triangles.len() * percent as usize).div_ceil(100))?;
+        if mesh_deviation(mesh, &reduced) <= deviation {
+            return Ok(reduced);
+        }
+    }
+    reduced_within(mesh, deviation).map_err(refused)
 }
 
 fn offset(mesh: &TriangleMesh, output: u32, distance: f64) -> EditedMesh {
@@ -109,13 +140,18 @@ fn offset(mesh: &TriangleMesh, output: u32, distance: f64) -> EditedMesh {
     made.map_err(refused)
 }
 
-fn smooth(mesh: &TriangleMesh, iterations: u32, factor: f64) -> EditedMesh {
+fn smooth(
+    mesh: &TriangleMesh,
+    (iterations, factor): (u32, f64),
+    limits: &SmoothLimits,
+) -> EditedMesh {
     let lambda = match factor > 0.0 && factor < 1.0 {
         true => factor,
         false => 0.5,
     };
     let steps = (iterations as usize).max(1);
-    taubin_smooth_mesh(mesh, lambda, -(lambda + 0.03), steps, true).map_err(refused)
+    let passes = ([lambda, -(lambda + 0.03)], steps);
+    smoothed_mesh(mesh, passes, limits).map_err(refused)
 }
 
 /// Why each hole stays open; a mesh without a hole in the limit has no reasons.

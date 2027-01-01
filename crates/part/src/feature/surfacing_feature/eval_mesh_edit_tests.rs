@@ -10,6 +10,15 @@ const NONE: MeshToolInputs = MeshToolInputs {
     finds_crossings: false,
     curve: None,
     piece: 0,
+    region: None,
+    percent: 0,
+    smooth: SmoothLimits {
+        frees_border: false,
+        keeps_features: false,
+        most_travel: None,
+        region: None,
+        feather: 0.0,
+    },
 };
 
 /// A flat square of 4 x 4 cells of 1 cm, without the cells of `open`.

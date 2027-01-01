@@ -8,7 +8,7 @@ use super::{
     curves::{boundary_curves, crossing_curves},
     cut,
     mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
-    repair,
+    reduce, region_fields, repair, result_map, smooth, subset,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -43,90 +43,96 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
     },
 };
 
+/// A button that the panel window itself uses, thus it changes no value.
+const fn window_button(id: &'static str, label: &'static str) -> FieldBlueprint {
+    let press = |_: &mut InitialPanelValues| {};
+    FieldBlueprint::Button { id, label, press }
+}
+
+/// The fields that are the first ones of each operation, and those with a small group.
+const COMMON: &[FieldBlueprint] = &[
+    FieldBlueprint::Selector {
+        id: "surfaces",
+        label: "Mesh or Surface",
+        kind: SelectorKind::Face,
+        min_count: 1,
+        max_count: None,
+    },
+    choice("operation", "Operation", TOOL_LABELS, "Convert"),
+    choice("quality", "Quality", &["Faired", "Flat"], "Faired"),
+    quantity("holeSize", "Maximum Hole Size", Dimension::Unitless, "150"),
+    quantity("distance", "Distance", Dimension::Length, "10 mm"),
+    choice("output", "Output", &["Solid", "Offset"], "Solid"),
+    quantity("weldTolerance", "Tolerance", Dimension::Length, "0.01 mm"),
+    quantity("stitchTolerance", "Tolerance", Dimension::Length, "0.5 mm"),
+    quantity(
+        "patchTolerance",
+        "Stitch tolerance",
+        Dimension::Length,
+        "0.5 mm",
+    ),
+    quantity(
+        "maxEdgeLength",
+        "Max edge length",
+        Dimension::Length,
+        "10 mm",
+    ),
+    quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
+    one_pick(cut::CURVE, "Curves", SelectorKind::Edge),
+    toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
+    // A feature that is one region of a cut keeps the number of it here, which has no control.
+    FieldBlueprint::Text {
+        id: cut::PIECE,
+        label: "Piece",
+        required: false,
+    },
+];
+
 /// The button of an operation does the same as OK, and the operation gives its text.
-const ACCEPT: FieldBlueprint = FieldBlueprint::Button {
-    id: PanelControlSpec::ACCEPT,
-    label: "",
-    press: |_| {},
+const BUTTONS: &[FieldBlueprint] = &[
+    RESET,
+    window_button(PanelControlSpec::PREVIEW, "Patch View"),
+    window_button(PanelControlSpec::ACCEPT, ""),
+    window_button(PanelControlSpec::DONE, "Done"),
+];
+
+const GROUPS: &[&[FieldBlueprint]] = &[
+    COMMON,
+    reduce::ROWS,
+    smooth::ROWS,
+    region_fields::ROWS,
+    result_map::ROWS,
+    repair::ROWS,
+    region_fields::STEP_BUTTONS,
+    subset::ROWS,
+    BUTTONS,
+];
+
+const FIELD_COUNT: usize = {
+    let (mut count, mut group) = (0, 0);
+    while group < GROUPS.len() {
+        count += GROUPS[group].len();
+        group += 1;
+    }
+    count
 };
 
-pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
-    "edit_mesh",
-    "Edit Mesh",
-    &[
-        FieldBlueprint::Selector {
-            id: "surfaces",
-            label: "Mesh or Surface",
-            kind: SelectorKind::Face,
-            min_count: 1,
-            max_count: None,
-        },
-        choice("operation", "Operation", TOOL_LABELS, "Convert"),
-        choice("quality", "Quality", &["Faired", "Flat"], "Faired"),
-        quantity("holeSize", "Maximum Hole Size", Dimension::Unitless, "150"),
-        quantity("passes", "Smoothing Passes", Dimension::Unitless, "3"),
-        quantity("strength", "Strength", Dimension::Unitless, "0.5"),
-        quantity("triangles", "Triangles", Dimension::Unitless, "100"),
-        quantity("distance", "Distance", Dimension::Length, "10 mm"),
-        choice("output", "Output", &["Solid", "Offset"], "Solid"),
-        quantity("weldTolerance", "Tolerance", Dimension::Length, "0.01 mm"),
-        quantity("stitchTolerance", "Tolerance", Dimension::Length, "0.5 mm"),
-        quantity(
-            "patchTolerance",
-            "Stitch tolerance",
-            Dimension::Length,
-            "0.5 mm",
-        ),
-        quantity(
-            "maxEdgeLength",
-            "Max edge length",
-            Dimension::Length,
-            "10 mm",
-        ),
-        quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
-        one_pick(cut::CURVE, "Curves", SelectorKind::Edge),
-        toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
-        // A feature that is one region of a cut keeps the number of it here, which has no control.
-        FieldBlueprint::Text {
-            id: cut::PIECE,
-            label: "Piece",
-            required: false,
-        },
-        repair::ROWS[0],
-        repair::ROWS[1],
-        repair::ROWS[2],
-        repair::ROWS[3],
-        repair::ROWS[4],
-        repair::ROWS[5],
-        repair::ROWS[6],
-        repair::ROWS[7],
-        repair::ROWS[8],
-        repair::ROWS[9],
-        repair::ROWS[10],
-        repair::ROWS[11],
-        RESET,
-        ACCEPT,
-    ],
-)];
+const ALL_FIELDS: [FieldBlueprint; FIELD_COUNT] = {
+    let mut all = [RESET; FIELD_COUNT];
+    let (mut next, mut group) = (0, 0);
+    while group < GROUPS.len() {
+        let mut at = 0;
+        while at < GROUPS[group].len() {
+            all[next] = GROUPS[group][at];
+            (next, at) = (next + 1, at + 1);
+        }
+        group += 1;
+    }
+    all
+};
 
-/// The fields that an operation can have, without the buttons.
-const SETTINGS: &[&str] = &[
-    "quality",
-    "holeSize",
-    "passes",
-    "strength",
-    "triangles",
-    "maxEdgeLength",
-    "component",
-    "distance",
-    "output",
-    "weldTolerance",
-    "stitchTolerance",
-    "patchTolerance",
-    cut::CURVE,
-    cut::KEEP_HISTORY,
-    cut::PIECE,
-];
+pub(super) const EDIT_MESH: &[SectionBlueprint] =
+    &[open_section("edit_mesh", "Edit Mesh", &ALL_FIELDS)];
 
 fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     input.single_pick("surfaces")?;
@@ -142,14 +148,19 @@ pub(super) fn untrim_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
 pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let name = input.choice_as("operation", MESH_TOOLS)?;
     let tool = chosen_tool(input.values());
-    input.not_applicable(SETTINGS);
-    input.not_applicable(repair::SETTINGS);
+    // Each operation reads only its own fields, and the view uses the settings of the map.
+    let others = ALL_FIELDS.iter().map(|field| field.id()).skip(2);
+    input.not_applicable(&others.collect::<Vec<_>>());
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
         cut::CUT => {
             let surface = target(input)?;
             cut::cut_request(input, surface)
+        }
+        subset::SUBSET => {
+            let surface = target(input)?;
+            subset::request(input, surface)
         }
         _ => edit_request(input, name, tool.fields),
     }
@@ -167,6 +178,8 @@ fn edit_request(
     args["operation"] = json!(name);
     match name {
         "repair" => repair::add_settings(input, &mut args)?,
+        "reduce" => reduce::add_limit(input, &mut args)?,
+        "smooth" => smooth::add_settings(input, &mut args)?,
         _ => add_settings(fields, input, &mut args)?,
     }
     Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
@@ -190,8 +203,6 @@ fn add_setting(
         "quality" => (field, json!(input.choice_as(field, QUALITIES)?)),
         "output" => (field, json!(input.choice_as(field, OFFSET_OUTPUTS)?)),
         "holeSize" => (field, json!(hole_size(input)?)),
-        "strength" => (field, json!(input.number(field)?)),
-        "passes" | "triangles" => (field, json!(input.count(field)?)),
         "component" => (field, json!(component(input)?)),
         "distance" | "maxEdgeLength" => (field, json!(input.expression(field)?)),
         _ if field.ends_with("Tolerance") => ("tolerance", json!(input.expression(field)?)),
@@ -255,6 +266,7 @@ fn shown_tool(def: &PartFeatureDefinition) -> Option<(&'static str, InitialPanel
     };
     match kind {
         SurfacingMeshKind::MeshCut => Some((cut::CUT, cut::shown(def, inputs))),
+        SurfacingMeshKind::MeshSubset => Some((subset::SUBSET, subset::shown(def, inputs))),
         _ => mesh_tool(*kind, (*iterations, *factor), inputs),
     }
 }
@@ -269,16 +281,20 @@ fn mesh_tool(
     Some(match kind {
         K::NurbsToMesh | K::MeshMerge => (unset_tool(kind), InitialPanelValues::new()),
         K::MeshHoleFill => ("fillHoles", shown_fill(iterations, factor)),
-        K::MeshSmooth => ("smooth", shown_smooth(iterations, factor)),
-        K::MeshReduce => ("reduce", shown_count(iterations)),
+        K::MeshSmooth => ("smooth", shown_smooth((iterations, factor), inputs)),
+        K::MeshReduce => ("reduce", shown_reduce((iterations, factor), inputs)),
         K::MeshOffset => ("offset", shown_offset(iterations, factor)),
         K::MeshWeld => ("weld", tolerance("weldTolerance", factor)),
         K::MeshStitch => ("stitch", tolerance("stitchTolerance", factor)),
         K::MeshReverse => ("reverse", shown_component(inputs)),
         K::MeshRepair => ("repair", repair::shown(inputs)),
         K::MeshPatch => ("patch", shown_patch(factor, inputs.tolerance)),
-        K::MeshCut | K::FitNurbsFromMesh => return None,
+        K::MeshCut | K::MeshSubset | K::FitNurbsFromMesh => return None,
     })
+}
+
+fn shown_reduce(limits: (u32, f64), inputs: &MeshToolInputs) -> InitialPanelValues {
+    reduce::shown(limits, inputs.percent)
 }
 
 /// The name of a tool without values.
@@ -289,13 +305,11 @@ fn unset_tool(kind: SurfacingMeshKind) -> &'static str {
     }
 }
 
-fn shown_count(triangles: u32) -> InitialPanelValues {
-    panel_map([("triangles", number(f64::from(triangles)))])
-}
-
-fn shown_smooth(passes: u32, strength: f64) -> InitialPanelValues {
+fn shown_smooth((passes, strength): (u32, f64), inputs: &MeshToolInputs) -> InitialPanelValues {
     let passes = number(f64::from(passes));
-    panel_map([("passes", passes), ("strength", number(strength))])
+    let mut shown = panel_map([("passes", passes), ("strength", number(strength))]);
+    shown.extend(smooth::shown(&inputs.smooth));
+    shown
 }
 
 /// The panel counts the components from 1, and 0 is all of them.

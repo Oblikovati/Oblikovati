@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the inputs that only some operations of Edit Mesh have (#4405).
-use super::{super::source_args::SourceArgs, wire_add::above_zero};
+use super::{
+    super::source_args::SourceArgs,
+    reduce::{self, ReduceLimit},
+    smooth, subset,
+    wire_add::above_zero,
+};
 use crate::{
     feature::surfacing_feature::{MeshToolInputs, SurfacingMeshKind},
     features::{spec::prelude::*, wire_helpers::wire_err},
@@ -22,9 +27,20 @@ pub(super) fn tool_inputs(
             inputs.tolerance = above_zero(doc, source, ("tolerance", 0.05))?;
         }
         SurfacingMeshKind::MeshRepair => inputs = repair_inputs(source),
+        SurfacingMeshKind::MeshSmooth => inputs.smooth = smooth::limits(doc, source)?,
+        SurfacingMeshKind::MeshSubset => inputs = subset::inputs(source)?,
+        SurfacingMeshKind::MeshReduce => inputs.percent = percent(doc, source)?,
         _ => {}
     }
     Ok(inputs)
+}
+
+/// 0 for a reduction with another limit.
+fn percent(doc: &PartDocument, source: SourceArgs<'_>) -> Result<u32, DomainError> {
+    Ok(match reduce::limit(doc, source)? {
+        ReduceLimit::Percent(percent, _) => percent,
+        _ => 0,
+    })
 }
 
 fn repair_inputs(source: SourceArgs<'_>) -> MeshToolInputs {

@@ -31,3 +31,19 @@ fn a_vertex_with_two_fans_is_one_problem() {
         (1, 0)
     );
 }
+
+#[test]
+fn each_problem_has_its_place() {
+    let fin = TriangleMesh {
+        vertices: vec![
+            [0.0; 3],
+            [1.0, 0.0, 0.0],
+            [2.0, 2.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [1.0, 1.0, 1.0],
+        ],
+        triangles: vec![[0, 1, 2], [0, 2, 3], [0, 2, 4]],
+    };
+    let found = defect_places(&fin, false);
+    assert_eq!(found, [(MeshDefect::NonManifoldEdge, [1.0, 1.0, 0.0])]);
+}

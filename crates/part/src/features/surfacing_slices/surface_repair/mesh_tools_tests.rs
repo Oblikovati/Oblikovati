@@ -36,8 +36,24 @@ fn add_squares(part: &mut Fixture, starts: &[f64]) -> String {
     format!("body:{}", part.add("mesh", args)["id"])
 }
 
+/// Add a mesh as one feature; gives the selection of it.
+///
+/// Example: `let mesh = add_mesh(&mut part, &sheet(4, |_, _| 0.0));`
+pub(in super::super) fn add_mesh(part: &mut Fixture, mesh: &TriangleMesh) -> String {
+    let mut text = String::from("solid mesh\n");
+    for corners in &mesh.triangles {
+        text.push_str("facet normal 0 0 1\nouter loop\n");
+        for [x, y, z] in corners.map(|at| mesh.vertices[at]) {
+            writeln!(text, "vertex {x} {y} {z}").unwrap();
+        }
+        text.push_str("endloop\nendfacet\n");
+    }
+    let args = json!({ "path": text + "endsolid mesh\n", "solid": false });
+    format!("body:{}", part.add("mesh", args)["id"])
+}
+
 /// The mesh of the newest feature after its operation.
-fn newest_mesh(part: &mut Fixture) -> TriangleMesh {
+pub(in super::super) fn newest_mesh(part: &mut Fixture) -> TriangleMesh {
     let id = part.doc.features().features().last().unwrap().id().0;
     mesh_of(part, id)
 }
@@ -59,7 +75,7 @@ pub(in super::super) fn mesh_of(part: &mut Fixture, id: u64) -> TriangleMesh {
     crate::feature::surfacing_feature::mesh_of_body(&sources, &surface, None).unwrap()
 }
 
-fn values<'a>(
+pub(in super::super) fn values<'a>(
     operation: &str,
     meshes: &[&str],
     more: &[(&'a str, PanelValue)],
@@ -152,7 +168,10 @@ fn each_operation_has_its_title_its_prompt_and_only_its_fields() {
             "" => &[],
             _ => &[PanelControlSpec::ACCEPT],
         };
-        let expected = [&["surfaces", "operation"], operation.fields, button].concat();
+        let values = tool.commit_values();
+        let fields = operation.fields.iter().copied();
+        let fields: Vec<&str> = fields.filter(|it| is_shown(it, &values)).collect();
+        let expected = [&["surfaces", "operation"], &fields[..], button].concat();
         assert_eq!(
             shown.len(),
             expected.len(),

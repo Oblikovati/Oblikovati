@@ -17,6 +17,7 @@ use serde_json::{Value, json};
 const STAGE: &str = "isRepaired";
 const CROSSINGS: &str = "checkCrossings";
 const FOLDED: &str = "checkFolded";
+const PROBLEMS: &str = "showProblems";
 
 pub(super) const FIELDS: &[&str] = &[
     "meshTriangles",
@@ -28,6 +29,7 @@ pub(super) const FIELDS: &[&str] = &[
     "isOriented",
     CROSSINGS,
     FOLDED,
+    PROBLEMS,
     "check",
     "repair",
 ];
@@ -41,21 +43,7 @@ pub(super) const RESULTS: &[&str] = &[
     "isManifold",
     "isOriented",
 ];
-/// The fields that describe no input of the feature, for the other operations.
-pub(super) const SETTINGS: &[&str] = &[
-    "meshTriangles",
-    "meshVertices",
-    "meshBoundaries",
-    "meshComponents",
-    "hasArea",
-    "isManifold",
-    "isOriented",
-    STAGE,
-    CROSSINGS,
-    FOLDED,
-];
-
-pub(super) const ROWS: [FieldBlueprint; 12] = [
+pub(super) const ROWS: &[FieldBlueprint] = &[
     note("meshTriangles", TRIANGLES),
     note("meshVertices", VERTICES),
     note("meshBoundaries", BOUNDARIES),
@@ -65,6 +53,7 @@ pub(super) const ROWS: [FieldBlueprint; 12] = [
     note("isOriented", IS_ORIENTED),
     toggle(CROSSINGS, "Check self intersecting", false),
     toggle(FOLDED, "Check folded edges", false),
+    toggle(PROBLEMS, "Display problem locators", true),
     toggle(STAGE, "Repaired", false),
     FieldBlueprint::Button {
         id: "check",
@@ -89,6 +78,13 @@ const COMPONENTS: &str = "Number of components";
 const HAS_AREA: &str = "Non-degenerate triangles";
 const IS_MANIFOLD: &str = "Manifold";
 const IS_ORIENTED: &str = "Consistent triangle orientation";
+
+/// Whether the view shows the places of the problems. The switch is on in a new panel.
+pub(super) fn shows_problems(values: &InitialPanelValues) -> bool {
+    let is_repair =
+        matches!(values.get("operation"), Some(PanelValue::Choice(name)) if name == "Repair");
+    is_repair && values.get(PROBLEMS) != Some(&PanelValue::Toggle(false))
+}
 
 /// Whether the user started the repair, thus OK has a result to accept.
 pub(super) fn is_repaired(values: &InitialPanelValues) -> bool {
