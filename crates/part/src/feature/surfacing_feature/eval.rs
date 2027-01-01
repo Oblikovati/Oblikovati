@@ -238,17 +238,23 @@ impl SurfacingOperation {
                 ..
             } => Some(offset_trimmed_sheet(sheet, *distance)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
-            Self::ScaledObject {
-                body,
-                placement,
-                pivot,
-                axes,
-            } => {
-                let change = ObjectChange::new(placement, *pivot, axes.as_ref());
-                Some(change.apply(body))
-            }
-            _ => None,
+            _ => self.try_scaled_body(),
         }
+    }
+
+    fn try_scaled_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        let Self::ScaledObject {
+            body,
+            placement,
+            pivot,
+            rotate_pivot,
+            axes,
+        } = self
+        else {
+            return None;
+        };
+        let pivots = [rotate_pivot.unwrap_or(*pivot), *pivot];
+        Some(ObjectChange::new(placement, pivots, axes.as_ref()).apply(body))
     }
 
     fn try_eval_subd_body(&self) -> Option<Result<BrepBodyModel, String>> {

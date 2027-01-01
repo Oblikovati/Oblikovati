@@ -10,7 +10,7 @@ mod invariants;
 mod model_state_properties;
 mod model_states;
 mod mutations;
-mod object_pivots;
+pub(crate) mod object_pivots;
 mod sample;
 mod sketch_chain;
 mod sketch_delete;
@@ -97,8 +97,8 @@ pub(crate) struct PartExtras {
     pub(crate) locators: Vec<crate::locators::Locator>,
     /// The curves that do not show their blend points.
     pub(crate) hidden_blend_points: BTreeSet<u64>,
-    /// The pivot of an object for the feature that makes it.
-    pub(crate) object_pivots: BTreeMap<u64, [f64; 3]>,
+    /// The pivots of an object for the feature that makes it.
+    pub(crate) object_pivots: BTreeMap<u64, object_pivots::ObjectPivots>,
     /// The settings of the sections that the view shows.
     pub(crate) dynamic_section: Option<oblikovati_api::wire::DynamicSectionConfig>,
     pub(crate) preview_picture: Option<Vec<u8>>,

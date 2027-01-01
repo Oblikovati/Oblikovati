@@ -36,7 +36,7 @@ pub(crate) struct ObjectSource {
 
 impl ObjectSource {
     /// The object of the part that `selector` names.
-    pub(super) fn of(
+    pub(in crate::features::surfacing_slices) fn of(
         (doc, part): (&PartDocument, &EvaluatedPart),
         selector: &SurfacingEntityRef,
         label: &str,
@@ -71,6 +71,15 @@ impl ObjectSource {
         })
     }
 
+    pub(crate) fn into_body(self) -> BrepBodyModel {
+        self.body
+    }
+
+    /// The feature that made the object.
+    pub(crate) fn feature(&self) -> Option<FeatureId> {
+        self.reference.as_ref().and_then(|it| it.bound_feature_id())
+    }
+
     /// A copy that has no reference to its source.
     pub(crate) fn copy(
         self,
@@ -94,12 +103,13 @@ impl ObjectSource {
         doc: &PartDocument,
         kind: &str,
         placement: ObjectPlacement,
-        (pivot, axes): ([f64; 3], Option<ScaleAxes>),
+        ([rotate, pivot], axes): ([[f64; 3]; 2], Option<ScaleAxes>),
     ) -> AddedFeature {
         let operation = SurfacingOperation::ScaledObject {
             body: Box::new(self.body),
             placement,
             pivot,
+            rotate_pivot: (rotate != pivot).then_some(rotate),
             axes,
         };
         finalize_with_refs(doc, kind, operation, single_body_refs(self.reference))

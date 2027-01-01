@@ -3,9 +3,10 @@
 use super::{
     super::panel_parts::{RESET, choice, number, operation, quantity, shown_surfaces},
     ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
-    PIVOT, PLANE, PLANES, SCALES, SOURCE, STEP,
+    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, SOURCE, STEP,
 };
 use crate::{
+    document::object_pivots::ObjectPivots,
     feature::surfacing_feature::SurfacingOperation,
     features::{
         field::picks,
@@ -29,6 +30,14 @@ const fn factor(id: &'static str, label: &'static str) -> FieldBlueprint {
 const OBJECT_ROW: FieldBlueprint = picks(OBJECTS, "Objects", SelectorKind::Body, 1, None);
 /// Without a picked pivot each object uses its own one.
 const PIVOT_ROW: FieldBlueprint = picks(PIVOT, "Pivot", SelectorKind::Vertex, 0, Some(1));
+/// An object can turn about another place than that of its scale.
+const ROTATE_ROW: FieldBlueprint = picks(
+    ROTATE_PIVOT,
+    "Rotate Pivot",
+    SelectorKind::Vertex,
+    0,
+    Some(1),
+);
 
 pub(super) const AXIS_SECTIONS: &[SectionBlueprint] = &[open_section(
     "scale_non_proportional",
@@ -56,6 +65,7 @@ pub(super) const ROTATIONAL_SECTIONS: &[SectionBlueprint] = &[open_section(
     &[
         OBJECT_ROW,
         PIVOT_ROW,
+        ROTATE_ROW,
         choice(INPUT_TYPE, "Type of Input", &INPUT_TYPES, INPUT_TYPES[0]),
         factor(FACTOR, "Scale Factor"),
         quantity(ANGLE, "Angle", Dimension::Angle, "0 deg"),
@@ -70,9 +80,14 @@ pub(super) const ROTATIONAL_SECTIONS: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
-/// The number of divisions has an effect only when it is the type of input.
+/// The number of divisions has an effect only when it is the type of input. The panel of a change
+/// with two pivots shows the second one.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    field != DIVISIONS || values.get(INPUT_TYPE) == Some(&choice_value(INPUT_TYPES[1]))
+    match field {
+        DIVISIONS => values.get(INPUT_TYPE) == Some(&choice_value(INPUT_TYPES[1])),
+        ROTATE_PIVOT => values.contains_key(ROTATE_PIVOT),
+        _ => true,
+    }
 }
 
 pub(super) fn axis_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -98,7 +113,9 @@ pub(super) fn rotational_request(input: &mut PanelInput<'_>) -> Result<PanelRequ
     for object in objects(input)? {
         // The copies read the object before the last request changes it.
         let steps = (1..divisions).chain([0]);
-        made.extend(steps.map(|step| spiral_step(with(&args, object.clone()), step, divisions)));
+        made.extend(
+            steps.map(|step| spiral_step(with_turn(&args, object.clone()), step, divisions)),
+        );
     }
     first_and_rest(made)
 }
@@ -131,31 +148,54 @@ fn divisions(input: &mut PanelInput<'_>) -> Result<u32, DomainError> {
     }
 }
 
-/// The pivot of each picked object: the picked one, or its own one.
-pub(super) fn pivots(input: &mut PanelInput<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
-    let picked = input.points(PIVOT)?.pop();
+/// The pivots of each picked object: the picked ones, or its own ones.
+pub(super) fn pivots(input: &mut PanelInput<'_>) -> Result<Vec<ObjectPivots>, DomainError> {
+    let picked = input.points(PIVOT)?.pop().map(ObjectPivots::at);
+    let turn = second_pivot(input)?;
     let indices = input.body_indices(OBJECTS)?.into_iter();
     let slots: Vec<_> = input.part.evaluation().ordered_body_slots().collect();
     let own = |index: usize| {
-        let feature = slots.get(index).map(|((feature, _), _)| *feature);
-        feature.map_or([0.0; 3], |id| input.doc.object_pivot(id))
+        let slot = slots.get(index).map(|(slot, _)| *slot);
+        let own = slot.map(|slot| input.part.slot_pivots(input.doc, slot));
+        own.unwrap_or_default()
     };
-    Ok(indices
-        .map(|index| picked.unwrap_or_else(|| own(index)))
-        .collect())
+    let pivots = indices.map(|index| picked.unwrap_or_else(|| own(index)));
+    let with_turn = |it: ObjectPivots| ObjectPivots {
+        rotate: turn.unwrap_or(it.rotate),
+        ..it
+    };
+    Ok(pivots.map(with_turn).collect())
 }
 
-/// The reference and the pivot of each picked object.
-fn objects(input: &mut PanelInput<'_>) -> Result<Vec<(String, [f64; 3])>, DomainError> {
+fn second_pivot(input: &mut PanelInput<'_>) -> Result<Option<[f64; 3]>, DomainError> {
+    if !input.values().contains_key(ROTATE_PIVOT) {
+        input.not_applicable(&[ROTATE_PIVOT]);
+        return Ok(None);
+    }
+    Ok(input.points(ROTATE_PIVOT)?.pop())
+}
+
+/// The reference and the pivots of each picked object.
+fn objects(input: &mut PanelInput<'_>) -> Result<Vec<(String, ObjectPivots)>, DomainError> {
     input.required_picks(OBJECTS)?;
     let keys = input.body_keys(OBJECTS)?;
     Ok(keys.into_iter().zip(pivots(input)?).collect())
 }
 
-fn with(args: &Value, (key, pivot): (String, [f64; 3])) -> Value {
+fn with(args: &Value, (key, pivots): (String, ObjectPivots)) -> Value {
     let mut args = args.clone();
     args[SOURCE] = json!({ "referenceKey": key });
-    args[PIVOT] = json!(pivot);
+    args[PIVOT] = json!(pivots.scale);
+    args
+}
+
+/// A change of the size alone does not use the place of the turn.
+fn with_turn(args: &Value, object: (String, ObjectPivots)) -> Value {
+    let pivots = object.1;
+    let mut args = with(args, object);
+    if pivots.rotate != pivots.scale {
+        args[ROTATE_PIVOT] = json!(pivots.rotate);
+    }
     args
 }
 
@@ -186,6 +226,13 @@ pub(super) fn show_axis(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
     values
 }
 
+fn rotate_pivot(def: &PartFeatureDefinition) -> Option<[f64; 3]> {
+    match operation(def)? {
+        SurfacingOperation::ScaledObject { rotate_pivot, .. } => *rotate_pivot,
+        _ => None,
+    }
+}
+
 fn axis_plane(def: &PartFeatureDefinition) -> Option<String> {
     let SurfacingOperation::ScaledObject { axes, .. } = operation(def)? else {
         return None;
@@ -213,6 +260,10 @@ pub(super) fn show_rotational(def: &PartFeatureDefinition, _: &PartDocument) -> 
         (ANGLE, expr_val(placement.rotation[normal], "deg")),
         (PLANE, choice_value(PLANES[plane].0)),
     ]));
+    if let Some(turn) = rotate_pivot(def) {
+        let turn = sel_val(vec![fixed_point_text(turn)]);
+        values.insert(ROTATE_PIVOT.into(), turn);
+    }
     values
 }
 

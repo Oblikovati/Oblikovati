@@ -70,6 +70,7 @@ pub(crate) mod keypoint_curve;
 pub(crate) mod linked_sizes;
 mod modify;
 pub(crate) mod object_copy;
+pub(crate) mod object_pivots;
 pub(crate) mod object_scale;
 mod panel_parts;
 pub(crate) mod place_tool;

@@ -26,15 +26,15 @@ pub(crate) fn handles(
     if input.picks(panel::OBJECTS)?.is_empty() {
         return Ok(Vec::new());
     }
-    let base = panel::pivots(&mut input)?.first().copied();
-    let base = base.unwrap_or_default();
+    let pivots = panel::pivots(&mut input)?.first().copied();
+    let pivots = pivots.unwrap_or_default();
     let plane = input.choice_as(super::PLANE, &PLANES)?;
     let plane = PLANES.iter().position(|(_, name)| *name == plane);
     let normal = NORMAL_AXES[plane.unwrap_or_default()];
     let factor = input.number(FACTOR)?;
-    let far = farthest(&reaches(&mut input, base)?, normal);
+    let far = farthest(&reaches(&mut input, pivots.scale)?, normal);
     let angle = eval_angle_expr_rad(doc, &input.expression(ANGLE)?, ANGLE, 0.0)?.to_degrees();
-    let handle = far.map(|far| line(base, far, factor, (normal, angle)));
+    let handle = far.map(|far| line(pivots.handle, far, factor, (normal, angle)));
     Ok(handle.into_iter().collect())
 }
 
