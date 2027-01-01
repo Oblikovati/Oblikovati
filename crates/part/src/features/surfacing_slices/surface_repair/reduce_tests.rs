@@ -81,3 +81,19 @@ fn the_settings_of_the_map_are_available_only_with_the_map() {
     values.insert(result_map::SHOW.into(), PanelValue::Toggle(true));
     assert_eq!(disabled(&values).len(), RESULTS);
 }
+
+/// A size without a link did not follow its parameter, and each add built the feature two times.
+#[test]
+fn the_deviation_follows_its_parameter_and_the_panel_shows_the_name() {
+    let mut part = fixture();
+    part.doc.add_user_parameter("gap", "0.2 mm").unwrap();
+    let waves = sheet(12, |x, y| (x * 0.9).sin() * (y * 0.9).cos());
+    let mesh = add_mesh(&mut part, &waves);
+    let limit = [("maxDeviation", typed("gap"))];
+    part.panel(Kind::EditMesh, &values("Reduce", &[&mesh], &limit));
+    assert_eq!(part.shown(DEVIATION), typed("gap"));
+    let fine = newest_mesh(&mut part).triangles.len();
+    part.doc.set_parameter_expression("gap", "4 mm").unwrap();
+    let coarse = newest_mesh(&mut part).triangles.len();
+    assert!(coarse < fine, "{coarse} of {fine} triangles");
+}

@@ -15,7 +15,7 @@ use crate::{
 use serde_json::{Value, json};
 
 const MODE: &str = "reduceMode";
-const DEVIATION: &str = "maxDeviation";
+pub(super) const DEVIATION: &str = "maxDeviation";
 const PERCENT: &str = "percent";
 const TRIANGLES: &str = "triangles";
 const CHORDAL: &str = "Chordal deviation";

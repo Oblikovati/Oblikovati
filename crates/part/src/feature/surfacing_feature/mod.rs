@@ -42,6 +42,7 @@ mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
 mod mesh_kinds;
+mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;

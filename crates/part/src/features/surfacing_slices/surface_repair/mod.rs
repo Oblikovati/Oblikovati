@@ -24,7 +24,7 @@ use crate::{
         spec::prelude::*,
     },
 };
-pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, prompt};
+pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, mesh_size_field, prompt};
 pub(crate) use reduce::follow_edit;
 pub(crate) use report::{is_measured_mesh, mesh_lines};
 pub(crate) use result_map::{result_display, shows_display};

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sizes of a surface tool follow their model parameters (#4405).
 
+use super::surface_repair::mesh_size_field;
 use crate::{
     document::PartDocument,
-    feature::part::PartFeatureDefinition,
+    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{linked_args::collect_texts, spec::InitialPanelValues},
 };
 use oblikovati_command_core::PanelValue;
@@ -79,12 +80,18 @@ pub(crate) fn show(
         return;
     };
     for (size, id) in surface.parameter_links() {
-        if let (Some(PanelValue::Expression(text)), Some(state)) =
-            (shown.get_mut(size), parameters.get(*id))
-        {
+        if let (Some(PanelValue::Expression(text)), Some(state)) = (
+            shown.get_mut(panel_field(surface.operation(), size)),
+            parameters.get(*id),
+        ) {
             text.clone_from(&state.name);
         }
     }
+}
+
+/// The field of the panel that shows `size`. Most panels name a field as its argument.
+fn panel_field<'a>(operation: &SurfacingOperation, size: &'a str) -> &'a str {
+    mesh_size_field(operation, size).unwrap_or(size)
 }
 
 #[cfg(test)]

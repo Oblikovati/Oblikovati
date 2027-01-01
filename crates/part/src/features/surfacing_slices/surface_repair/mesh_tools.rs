@@ -2,7 +2,10 @@
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
 use super::{cut, reduce, region_fields, repair, smooth, subset};
-use crate::features::spec::{InitialPanelValues, prelude::*};
+use crate::{
+    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+    features::spec::{InitialPanelValues, prelude::*},
+};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 
 /// One operation of the Edit Mesh panel.
@@ -292,6 +295,23 @@ fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
     } else if id == region_fields::REGION {
         // A smoothing without a region changes the whole mesh.
         *min_count = usize::from(tool.name == subset::SUBSET);
+    }
+}
+
+/// The field that shows a size whose argument has a different name.
+///
+/// Example: the `deviation` of a reduction is in the field `maxDeviation`.
+pub(crate) fn mesh_size_field(operation: &SurfacingOperation, size: &str) -> Option<&'static str> {
+    use SurfacingMeshKind as K;
+    let SurfacingOperation::MeshSurface { kind, .. } = operation else {
+        return None;
+    };
+    match (kind, size) {
+        (K::MeshReduce, "deviation") => Some(reduce::DEVIATION),
+        (K::MeshWeld, "tolerance") => Some("weldTolerance"),
+        (K::MeshStitch, "tolerance") => Some("stitchTolerance"),
+        (K::MeshPatch, "tolerance") => Some("patchTolerance"),
+        _ => None,
     }
 }
 
