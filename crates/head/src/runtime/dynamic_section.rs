@@ -177,6 +177,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.drag_section(position);
         self.drag_locator_label(position);
         self.drag_locator_marker(position);
+        self.move_ruler(position);
     }
 
     pub(super) fn release_evaluation(&mut self, position: [i32; 2]) {

@@ -115,6 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(in crate::runtime) fn apply_locators(&self, commands: &mut GuiCommandState) {
+        self.draw_rulers(commands);
         let front = self.workspace.active_document_id();
         if self.frame.locators.key.map(|(document, _)| document) != front {
             return;
@@ -133,7 +134,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_label = |widget: &GuiAccessibleWidget| {
             let mut labels = self.visible_locators().flat_map(|it| &it.labels);
             widget.role == GuiAccessibleRole::StaticText
-                && labels.any(|label| label.1 == widget.label)
+                && (labels.any(|label| label.1 == widget.label)
+                    || self.is_ruler_text(&widget.label))
         };
         let widgets = self.frame.accessible_widgets.iter();
         let mut covers = widgets.filter(|widget| bounds_contain(widget.bounds, position));

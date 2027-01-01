@@ -108,6 +108,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.CurveContinuity", "CHECKCURVECONTINUITY", &[], CommandCategory::Manage, CommandContext::Part, "Keep the continuity of two curves at their joint in the view.", "CHECKCURVECONTINUITY"),
     CommandSpec::new("Inspect.AngularDeviation", "ANGULARDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the angle between two surfaces along their shared edge in the view.", "ANGULARDEVIATION"),
     CommandSpec::new("Inspect.MeasureArcLength", "MEASUREARCLENGTH", &[], CommandCategory::Manage, CommandContext::Part, "Keep the length of a curve and the length to a marker on it in the view.", "MEASUREARCLENGTH"),
+    CommandSpec::new("Inspect.DynamicMeasurement", "DYNAMICMEASUREMENT", &[], CommandCategory::Manage, CommandContext::Part, "Show a ruler between two places of the view. The document does not get it.", "DYNAMICMEASUREMENT"),
     CommandSpec::new("Inspect.MinMaxCurvature", "MINMAXCURVATURE", &[], CommandCategory::Manage, CommandContext::Part, "Keep the places of the least and the largest curvature of surfaces in the view.", "MINMAXCURVATURE"),
     CommandSpec::new("Inspect.MeshDeviation", "MESHDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest distance from a mesh to a surface in the view.", "MESHDEVIATION"),
     CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),

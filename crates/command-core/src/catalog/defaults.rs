@@ -195,6 +195,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.CurveCurvature", "Curve Curvature"),
     ("Inspect.AngularDeviation", "Angular Deviation"),
     ("Inspect.MeasureArcLength", "Measure Arc Length"),
+    ("Inspect.DynamicMeasurement", "Dynamic Measurement"),
     ("Inspect.MinMaxCurvature", "Min/Max Curvature"),
     ("Inspect.MeshDeviation", "Mesh to Surface"),
     ("Inspect.Annotate", "Annotate"),

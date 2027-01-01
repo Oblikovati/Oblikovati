@@ -18,6 +18,8 @@ mod marker;
 mod picks;
 #[path = "locator_rows.rs"]
 mod rows;
+#[path = "locator_ruler.rs"]
+mod ruler;
 
 use super::{DesktopRuntime, double_press::LastPress};
 use drawing::DrawnLocator;
@@ -68,6 +70,8 @@ pub(super) struct Locators {
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
     marker: Option<MarkerDrag>,
+    /// The running Dynamic Measurement, whose rulers the document does not get.
+    ruler: Option<ruler::RulerTool>,
     /// The last press on a label, while no tool runs.
     last_press: LastPress,
     /// The open panel of Delete Locators or of Pick Locator.
@@ -79,8 +83,13 @@ pub(super) struct Locators {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A command that works on the locators of the document and makes no new one.
+    fn try_command_of_all_locators(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_move_locator_command(command)? || self.try_locator_types_command(command)?)
+    }
+
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
-        if self.try_move_locator_command(command)? || self.try_locator_types_command(command)? {
+        if self.try_command_of_all_locators(command)? || self.try_ruler_command(command)? {
             return Ok(true);
         }
         let front = self.workspace.active_document();
@@ -145,6 +154,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_route_locator_click(&mut self, position: [i32; 2]) -> bool {
         if self.locator_view_is_covered(position) {
             return false;
+        }
+        if self.press_ruler(position) {
+            return true;
         }
         if self.running_locator_tool().is_none() {
             return self.press_locator_label(position) || self.try_open_pressed_locator(position);
@@ -267,6 +279,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn end_locator_tools(&mut self) {
         self.frame.locators.mover = None;
         self.frame.locators.cleanup = None;
+        self.frame.locators.ruler = None;
         if let Err(reason) = self.keep_finished_locator() {
             self.status_message = reason;
         }
@@ -396,7 +409,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Escape ends a tool that has no panel, and it keeps the finished locators.
     pub(super) fn end_locator_tool(&mut self) -> bool {
-        if self.end_label_move() {
+        if self.end_label_move() || self.end_ruler() {
             return true;
         }
         let runs = self.running_locator_tool().is_some() && !self.locator_panel_is_open();
