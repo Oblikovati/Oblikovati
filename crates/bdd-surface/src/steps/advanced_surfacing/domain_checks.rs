@@ -83,7 +83,7 @@ fn latest_freeform_id(world: &BddWorld) -> u64 {
         .unwrap_or_else(|| panic!("expected a freeform feature in model.tree"))
 }
 
-fn query_latest_freeform_cage(world: &BddWorld) -> FreeformGetCageResult {
+pub(crate) fn query_latest_freeform_cage(world: &BddWorld) -> FreeformGetCageResult {
     let id = latest_freeform_id(world);
     cli(world)
         .freeform()

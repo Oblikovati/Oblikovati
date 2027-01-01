@@ -2,7 +2,7 @@
 //! Black-box Cucumber step modules for `advanced_surfacing_menu_ws2` (#4304).
 
 mod file_bridges;
-mod file_io;
+pub(super) mod file_io;
 mod file_stages;
 mod layer_checks;
 mod layers_create;

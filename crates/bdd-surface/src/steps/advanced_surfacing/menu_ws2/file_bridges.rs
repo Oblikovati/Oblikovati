@@ -169,5 +169,6 @@ fn then_image_viewer_displays(world: &mut BddWorld) {
 
 #[then("transparent areas display a checkerboard")]
 fn then_checkerboard_displayed(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    // The view of the part is always there, thus it is no proof of a shown image.
+    expect::panel_open(world, &["Image Viewer"], true);
 }

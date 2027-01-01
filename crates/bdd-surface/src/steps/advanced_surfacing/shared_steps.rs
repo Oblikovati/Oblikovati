@@ -8,9 +8,10 @@ use super::shared::{
 use super::{
     audit::{collections::add_flat_patch, drawn_panels::click_panel},
     captured_panel::assert_captured,
+    menu_ws2::file_io::{IMPORTED, move_bodies_to_file},
     nav_pick::view_pick::assert_reported,
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
-    surfaces_ext::shells,
+    surfaces_ext::{faces::add_box, shells},
 };
 use crate::{
     steps::{expect, shell::live_controls::nodes},
@@ -118,6 +119,8 @@ fn given_animated_object(world: &mut BddWorld) {
 
 #[given("an open scene and a separate geometry file")]
 fn given_open_scene_and_geom_file(world: &mut BddWorld) {
+    add_box(world, "BoxInFile", [[0.0; 3], [4.0, 3.0, 2.0]]);
+    move_bodies_to_file(world, IMPORTED);
     create_nurbs_primitive(world, "plane", "SceneObj1");
 }
 

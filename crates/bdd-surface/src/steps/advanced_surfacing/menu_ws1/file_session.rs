@@ -12,86 +12,50 @@ use crate::steps::advanced_surfacing::{
     audit::collections::{add_centred_patch, add_flat_patch},
     edit_panel::set_open_choice,
     nav_pick::view_pick::pick_all,
-    shared::{list_model_features, start_named_tool},
+    shared::{click_ui_widget, list_model_features, start_named_tool},
 };
 use crate::steps::expect;
+use crate::wait::wait_for;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{
-    CaptureViewportArgs, CloseDocumentArgs, OpenDocumentArgs, SaveDocumentAsArgs,
-};
+use oblikovati_api::wire::CaptureViewportArgs;
+use std::time::Duration;
 
+const CHECKPOINT: &str = "Checkpoint";
+const BEFORE_EDIT: &str = "Before the edit";
 const EXPORT_ACTIVE: &str = "Export Active As";
 const EXPORTED: &str = "active.step";
-
-pub(super) fn save_checkpoint_file(world: &mut BddWorld, filename: &str) {
-    let path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join(filename);
-    let client = world.client().expect("wire client");
-    let active = client
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default()
-        .into_iter()
-        .find(|d| d.active)
-        .expect("expected active document for checkpoint save");
-    client
-        .documents()
-        .save_as(&SaveDocumentAsArgs {
-            document: active.id,
-            new_full_document_name: path.to_string_lossy().into_owned(),
-        })
-        .unwrap_or_else(|e| panic!("documents.saveAs({filename}) failed: {e}"));
-}
-
-fn reopen_checkpoint_file(world: &mut BddWorld, filename: &str) {
-    let path = world
-        .ensure_scratch_dir()
-        .expect("scenario scratch dir")
-        .join(filename);
-    let client = world.client().expect("wire client");
-    let active = client
-        .documents()
-        .list()
-        .expect("documents.list")
-        .documents
-        .unwrap_or_default()
-        .into_iter()
-        .find(|d| d.active)
-        .expect("expected active document before checkpoint load");
-    client
-        .documents()
-        .close(&CloseDocumentArgs {
-            id: active.id,
-            force: true,
-        })
-        .expect("documents.close before checkpoint load");
-    let reopened = client
-        .documents()
-        .open(&OpenDocumentArgs {
-            full_document_name: path.to_string_lossy().into_owned(),
-            visible: true,
-            ..Default::default()
-        })
-        .unwrap_or_else(|e| panic!("documents.open({filename}) failed: {e}"));
-    world.shell.active_document_id = Some(reopened.id);
-    world.shell.active_document_name = Some(reopened.name);
-}
 
 #[given("a scene with a checkpoint taken before an edit")]
 fn given_scene_with_checkpoint_before_edit(world: &mut BddWorld) {
     add_centred_patch(world, "CheckpointBase");
-    save_checkpoint_file(world, "checkpoint_before_edit.opd");
+    fill_tool(world, CHECKPOINT, &[("Name", BEFORE_EDIT)]);
     ensure_subd_body(world, "PostCheckpointEdit");
 }
 
 #[when("I load that checkpoint")]
 fn when_load_checkpoint(world: &mut BddWorld) {
-    reopen_checkpoint_file(world, "checkpoint_before_edit.opd");
+    open_tool(world, CHECKPOINT);
+    click_ui_widget(world, BEFORE_EDIT);
+    click_ui_widget(world, "Open Selected");
+    // The edit is not saved, thus the application asks first.
+    expect::text_shown(world, &["unsaved changes"]);
+    click_ui_widget(world, "OK");
+    follow_opened_document(world);
+}
+
+/// The opened checkpoint is a document with a new number.
+fn follow_opened_document(world: &mut BddWorld) {
+    let replaced = world.shell.active_document_id;
+    let opened = wait_for(Duration::from_secs(5), || {
+        let client = world.client().expect("wire client");
+        let listed = client.documents().list().expect("documents.list");
+        let mut documents = listed.documents.unwrap_or_default().into_iter();
+        documents.find(|it| it.active && Some(it.id) != replaced)
+    });
+    let opened = opened.expect("expected the checkpoint in place of the document");
+    world.shell.active_document_id = Some(opened.id);
+    world.shell.active_document_name = Some(opened.name);
 }
 
 #[then("the scene returns to the checkpointed state")]
@@ -109,10 +73,10 @@ fn given_max_overwrite_and_user_checkpoint(world: &mut BddWorld, max_files: usiz
     add_centred_patch(world, "UserCheckpointBase");
     let limit = max_files.to_string();
     let entries = [
-        ("Max File before Overwrite", &*limit),
         ("Name", "UserCheckpoint"),
+        ("Max File before Overwrite", &*limit),
     ];
-    fill_tool(world, "Checkpoint", &entries);
+    fill_tool(world, CHECKPOINT, &entries);
 }
 
 #[when("three auto checkpoints are written")]
@@ -124,8 +88,12 @@ fn when_three_auto_checkpoints_written(world: &mut BddWorld) {
 
 #[then("the user-named checkpoint still exists")]
 fn then_user_named_checkpoint_still_exists(world: &mut BddWorld) {
-    open_tool(world, "Checkpoint");
-    expect::text_shown(world, &["UserCheckpoint"]);
+    open_tool(world, CHECKPOINT);
+    let automatic = |number| format!("SurfacingPart_cp{number} (automatic)");
+    let kept = [automatic(2), automatic(3)];
+    expect::text_shown(world, &["UserCheckpoint", &kept[0], &kept[1]]);
+    // The limit is 2, thus the rotation did its work, and only on the automatic ones.
+    expect::text_absent(world, &[&automatic(1)]);
 }
 
 #[given("two of five surfaces are picked")]
@@ -166,6 +134,8 @@ fn given_pick_surface_choose_export_active(world: &mut BddWorld) {
 
 #[when(regex = r#"^I select format "([^"]+)"$"#)]
 fn when_select_export_format(world: &mut BddWorld, format: String) {
+    // STEP is the first format, and it has the option that the other format hides.
+    expect::text_shown(world, &["Keep Topology"]);
     set_open_choice(world, "Format", &format);
 }
 
