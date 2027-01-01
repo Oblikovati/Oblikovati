@@ -73,14 +73,19 @@ impl ObjectPlacement {
             translation: [0.0; 3],
             ..self.clone()
         };
-        let origin = ObjectPivot::default();
-        let mut steps = turn.steps().into_iter();
-        let turned = steps.try_fold(pivot, |at, step| step.apply_point(&origin, at))?;
+        let turned = turn.place_point(pivot)?;
         let translation = vec3::add(self.translation, vec3::sub(pivot, turned));
         Ok(Self {
             translation,
             ..turn
         })
+    }
+
+    /// Where a point goes. The mirror has no effect on it.
+    pub(crate) fn place_point(&self, point: [f64; 3]) -> Result<[f64; 3], String> {
+        let origin = ObjectPivot::default();
+        let mut steps = self.steps().into_iter();
+        steps.try_fold(point, |at, step| step.apply_point(&origin, at))
     }
 
     /// Whether the scale makes an image. The direction U of each surface then turns, which keeps

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact analytic edge and revolved-surface axis queries for Work Axis (#3918).
 use super::*;
+use crate::kernel::body_queries::edge_length::{length_to, part_at_length};
 use crate::{feature::work_axis::WorkAxisLine, tolerances::GEOMETRIC_COINCIDENCE_TOL, vec3};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
@@ -66,7 +67,7 @@ impl PartKernelEvaluator<'_> {
         })
     }
 
-    /// The middle of a named straight edge or arc.
+    /// The middle of the length of a named edge.
     pub(crate) fn resolve_edge_midpoint(
         &self,
         body: &NamedSolid,
@@ -102,13 +103,13 @@ fn edge_midpoint(shape: &Shape) -> Result<[f64; 3], String> {
     let curve = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
     let kind = curve.get_type().map_err(|c| c.to_string())?;
     // Only on these curves is the middle parameter the middle of the length.
-    if !matches!(kind, CurveType::Line | CurveType::Circle) {
-        let expected = "expected a straight edge or an arc";
-        return Err(format!("work point midpoint of edge {kind:?}: {expected}"));
-    }
+    let part = match kind {
+        CurveType::Line | CurveType::Circle => 0.5,
+        _ => part_at_length(shape, 0.5 * length_to(shape, 1.0)?)?,
+    };
     let first = curve.first_parameter().map_err(|c| c.to_string())?;
     let last = curve.last_parameter().map_err(|c| c.to_string())?;
-    let middle = curve.value(0.5 * (first + last));
+    let middle = curve.value(first + part * (last - first));
     middle.map(point_coords).map_err(|c| c.to_string())
 }
 

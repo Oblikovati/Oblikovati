@@ -7,7 +7,12 @@ use super::{own_sizes::OwnSizes, wire_helpers::wire_err, wire_surfacing_subd::ba
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
-    feature::{FeatureId, FeatureReadKey, part::PartFeatureDefinition},
+    feature::{
+        FeatureId, FeatureReadKey,
+        part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+        work_point::{WorkPointConstruction, WorkPointDefinition},
+    },
 };
 use oblikovati_api::wire::METHOD_FEATURES_DELETE;
 use oblikovati_foundation::DomainError;
@@ -25,15 +30,15 @@ pub(super) fn delete_feature(
     eval: &mut PartEvaluationService,
     id: FeatureId,
 ) -> Result<(), DomainError> {
-    let readers = linked_surfaces(doc, id);
-    if readers.is_empty() {
+    let (readers, points) = (linked_surfaces(doc, id), attached_points(doc, id));
+    if readers.is_empty() && points.is_empty() {
         return doc.delete_feature(id);
     }
-    let before = body_keys(&eval.evaluate(doc)?, id)?;
+    let evaluated = eval.evaluate(doc)?;
+    let before = body_keys(&evaluated, id)?;
     let mut changed = doc.clone();
-    for reader in readers {
-        break_history(&mut changed, eval, reader)?;
-    }
+    free_points(&mut changed, &evaluated, &points)?;
+    break_histories(&mut changed, eval, &readers)?;
     changed.delete_feature(id)?;
     let after = body_keys(&eval.evaluate(&mut changed)?, id)?;
     require_same_keys(id, &before, &after)?;
@@ -41,12 +46,72 @@ pub(super) fn delete_feature(
     Ok(())
 }
 
+fn is_surface(definition: &PartFeatureDefinition) -> bool {
+    matches!(definition, PartFeatureDefinition::Surfacing(_))
+}
+
+/// The work points at the middle of an edge of the surface or the curve `id`.
+fn attached_points(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
+    if !doc
+        .features()
+        .get(id)
+        .is_ok_and(|it| is_surface(it.definition()))
+    {
+        return Vec::new();
+    }
+    let is_attached = |it: &PartFeatureDefinition| match it {
+        PartFeatureDefinition::WorkPoint(point) => {
+            matches!(point.construction(), WorkPointConstruction::MidpointOfEdge(edge) if edge.source() == id)
+        }
+        _ => false,
+    };
+    let features = doc.features().features().iter();
+    let points = features.filter(|it| is_attached(it.definition()));
+    points.map(|it| it.id()).collect()
+}
+
+fn free_points(
+    doc: &mut PartDocument,
+    evaluated: &EvaluatedPart,
+    points: &[FeatureId],
+) -> Result<(), DomainError> {
+    let mut points = points.iter();
+    points.try_for_each(|point| free_point(doc, evaluated, *point))
+}
+
+fn break_histories(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    readers: &[FeatureId],
+) -> Result<(), DomainError> {
+    let mut readers = readers.iter();
+    readers.try_for_each(|reader| break_history(doc, eval, *reader))
+}
+
+/// Keep a point at its present place without its curve. A point without a place stays linked, and
+/// then it refuses the deletion.
+fn free_point(
+    doc: &mut PartDocument,
+    evaluated: &EvaluatedPart,
+    point: FeatureId,
+) -> Result<(), DomainError> {
+    let Ok(place) = evaluated.datum_point(point) else {
+        return Ok(());
+    };
+    let fixed = WorkPointConstruction::Grounded(place.map(DatumLength::Constant));
+    let free = WorkPointDefinition::new(fixed);
+    let free = free.map_err(|cause| wire_err(METHOD_FEATURES_DELETE, cause.to_string()))?;
+    doc.replace_feature(point, PartFeatureDefinition::WorkPoint(Box::new(free)))
+}
+
 /// The surfaces and curves that read the surface or the curve `id`. A suppressed one has no body
 /// to keep.
 fn linked_surfaces(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
-    let is_surface = |it: &PartFeatureDefinition| matches!(it, PartFeatureDefinition::Surfacing(_));
-    let deleted = doc.features().get(id);
-    if !deleted.is_ok_and(|it| is_surface(it.definition())) {
+    if !doc
+        .features()
+        .get(id)
+        .is_ok_and(|it| is_surface(it.definition()))
+    {
         return Vec::new();
     }
     let key = FeatureReadKey::Feature(id);

@@ -7,6 +7,7 @@ mod blend_curve_handles;
 mod blend_curve_points;
 mod blend_curves;
 mod blend_curves_b;
+mod construction_vectors;
 mod cos_mesh;
 mod curvature_comb;
 mod curve_edit_a;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `objectTransforms.get`, and the transforms in the reply of a new Zero Transforms (#4405).
 use crate::{
-    document::PartDocument,
+    document::{PartDocument, object_pivots::ObjectPivots},
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, body_placement::BodyPlacement, part::PartFeatureDefinition},
     features::{
@@ -17,9 +17,8 @@ use oblikovati_api::wire::{
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
 
-/// No tool of this application changes the size or a pivot of a body.
+/// A scale changes the geometry of a body, thus the placement has none.
 const NO_SCALE: [f64; 3] = [1.0; 3];
-const LOCAL_ORIGIN: [f64; 3] = [0.0; 3];
 
 /// Answer `objectTransforms.get`; `None` for each other method.
 pub(crate) fn try_dispatch_object_transforms(
@@ -41,19 +40,21 @@ fn object_transforms(
     let part = eval.evaluate(doc)?;
     let wanted = args.body_keys.unwrap_or_default();
     encode_json(&ObjectTransformsResult {
-        transforms: Some(transforms_of(&part, &wanted)?),
+        transforms: Some(transforms_of((doc, &part), &wanted)?),
     })
 }
 
 /// The transforms of the bodies in the sequence of `wanted`; an empty list gives all bodies.
 fn transforms_of(
-    part: &EvaluatedPart,
+    (doc, part): (&PartDocument, &EvaluatedPart),
     wanted: &[String],
 ) -> Result<Vec<ObjectTransformInfo>, DomainError> {
     let mut all = Vec::new();
     for (slot, body) in part.evaluation().ordered_body_slots() {
         let key = hex_key(body_key_and_topo(body, part, GET)?.0);
-        all.push(transform_info(key, &part.evaluation().body_placement(slot)));
+        let pivots = part.local_pivots(doc, slot);
+        let placement = part.evaluation().body_placement(slot);
+        all.push(transform_info(key, &placement, pivots));
     }
     if wanted.is_empty() {
         return Ok(all);
@@ -76,14 +77,19 @@ fn listed_transform(
     info.cloned().ok_or_else(|| wire_err(&label, expected()))
 }
 
-fn transform_info(body_key: String, placement: &BodyPlacement) -> ObjectTransformInfo {
+/// The pivots are in the axes of the body, before its rotation and its translation.
+fn transform_info(
+    body_key: String,
+    placement: &BodyPlacement,
+    pivots: ObjectPivots,
+) -> ObjectTransformInfo {
     ObjectTransformInfo {
         body_key,
         translation: placement.translation(),
         rotation_deg: placement.rotation_deg(),
         scale: NO_SCALE,
-        rotate_pivot: LOCAL_ORIGIN,
-        scale_pivot: LOCAL_ORIGIN,
+        rotate_pivot: pivots.rotate,
+        scale_pivot: pivots.scale,
     }
 }
 
@@ -99,7 +105,7 @@ pub(crate) fn transforms_report(
     };
     let keys: Vec<_> = zero.keys().map(hex_key).collect();
     // A later feature can replace a body with one that has another name.
-    let transforms = transforms_of(part, &keys).ok()?;
+    let transforms = transforms_of((doc, part), &keys).ok()?;
     Some(SurfaceReport {
         object_transforms: Some(transforms),
         ..SurfaceReport::default()

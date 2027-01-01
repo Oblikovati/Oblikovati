@@ -8,7 +8,10 @@ use crate::{
             audit::notes::{recall, remember},
             edit_panel::set_open_choice,
             geometry_probe::{Point3, distance, eval_keyed_face, live_faces, minus, points},
-            shared::{add_named_feature, click_ui_widget},
+            shared::{
+                add_named_feature, click_ui_widget, list_model_features, start_named_tool,
+                submit_line,
+            },
             surfaces_ext::surface_edit::{body_cvs, body_spline},
             tool_picks::{accept, begin, pick_at},
             tool_windows::fill_field,
@@ -221,6 +224,14 @@ pub(crate) fn turn_surface(world: &mut BddWorld, degrees: f64) {
     reveal(world, "Rotation Angle");
     fill_field(world, "Rotation Angle", &format!("{degrees} deg"));
     accept(world);
+}
+
+/// Change the size of the surface, which the last feature made, with Non-p Scale.
+pub(crate) fn scale_surface(world: &mut BddWorld, factor: f64) {
+    let features = list_model_features(world);
+    click_ui_widget(world, &features.last().expect("the surface").name);
+    start_named_tool(world, "Non-p Scale");
+    submit_line(world, &format!("{factor} {factor} {factor}"));
 }
 
 /// The place that `point` has after a turn about the Z axis of the part.
