@@ -231,7 +231,8 @@ fn angle_arg(curves: &CurveInputs<'_>, key: &str, default: f64) -> Result<f64, D
     eval_angle_expr_rad(curves.doc, text, &source.label(key), default)
 }
 
-/// A request without one of the options makes the surface that it made before they existed.
+/// A request without one of the options makes the surface that it made before they existed. The
+/// panel always gives all options, and a feature without them must stay as it is.
 fn read_turn(curves: &CurveInputs<'_>, angle: f64) -> Result<Option<RevolveTurn>, DomainError> {
     let source = curves.source();
     let is_absent = |key: &&str| source.args.get(*key).is_none_or(Value::is_null);
@@ -243,13 +244,14 @@ fn read_turn(curves: &CurveInputs<'_>, angle: f64) -> Result<Option<RevolveTurn>
         return Err(wire_err(source.label(key), "no value for a side glass"));
     }
     let plain = plain_turn(angle);
-    Ok(Some(RevolveTurn {
+    let turn = RevolveTurn {
         start_rad: angle_arg(curves, "startAngle", 0.0)?,
         segments: source.count("segments", if barrel { 1 } else { plain.segments })?,
         degree: source.count("degree", plain.degree)?,
         pitch: source.length_or(curves.doc, "pitch", 0.0)?,
         barrel,
-    }))
+    };
+    Ok((turn != plain).then_some(turn))
 }
 
 #[cfg(test)]

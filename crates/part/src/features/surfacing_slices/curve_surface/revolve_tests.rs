@@ -126,3 +126,28 @@ fn a_side_glass_refuses_the_options_of_a_freeform_turn() {
     values[3] = ("angle", typed("200 deg"));
     part.assert_panel_refused(Kind::RevolvedSurface, &values, "side glass turn 200");
 }
+
+/// The panel gives each option, thus it could not show a revolve that the API made without them.
+#[test]
+fn a_revolve_without_options_opens_in_the_panel_and_stays_the_same() {
+    let (mut part, line) = part_with_line();
+    let values = [
+        ("profile", selected([&line])),
+        ("axis", selected([AXIS_Y])),
+        ("angle", typed("200 deg")),
+        ("segments", typed("3")),
+        ("degree", typed("2")),
+    ];
+    part.panel(Kind::RevolvedSurface, &values);
+    let Some(SurfacingOperation::Revolve { turn: None, .. }) = operation(part.last()) else {
+        panic!("expected no options, got {:?}", operation(part.last()));
+    };
+    let (without, mut with) = (made_patch(&part), operation(part.last()).unwrap().clone());
+    if let SurfacingOperation::Revolve {
+        turn, angle_rad, ..
+    } = &mut with
+    {
+        *turn = Some(plain_turn(*angle_rad));
+    }
+    assert_eq!(with.build_patch().unwrap(), without);
+}
