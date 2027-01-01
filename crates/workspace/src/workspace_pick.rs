@@ -120,9 +120,14 @@ impl<F: DocumentFiles> Workspace<F> {
         if kind == SelectorKind::Occurrence {
             return self.pick_occurrence(line, spans);
         }
+        // A plain click on a keypoint selects its curve.
+        let takes_keypoints = kind == SelectorKind::Vertex && self.repl().active_tool().is_some();
         let id = self.picked_part()?;
         let (evaluated, part) = self.state.pickable_part(id)?;
-        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
+        match evaluated.pick_item(part, kind, line, spans, aperture)? {
+            None if takes_keypoints => Ok(evaluated.pick_keypoint(part, line, spans, aperture)?),
+            item => Ok(item),
+        }
     }
 
     /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the

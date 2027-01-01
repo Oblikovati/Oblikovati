@@ -298,7 +298,6 @@ impl EvaluatedPart {
 
     fn candidate_pick_points(&self, sight: &Sight<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
         let mut points = self.vertices(sight.part)?;
-        points.extend(self.visible_keypoints(sight.part));
         for sketch in self.seen_sketches(sight) {
             let radius = sight.radius(sketch.reach);
             let near =
@@ -308,17 +307,7 @@ impl EvaluatedPart {
         Ok(points)
     }
 
-    /// The center, the middle, and the quarters of each visible keypoint curve.
-    fn visible_keypoints<'a>(
-        &'a self,
-        part: &'a PartDocument,
-    ) -> impl Iterator<Item = [f64; 3]> + 'a {
-        let slots = self.evaluation().ordered_body_slots();
-        let shown = slots.filter(|(_, body)| self.is_shown(part, body));
-        shown.flat_map(|((feature, _), _)| part.curve_keypoints(feature))
-    }
-
-    fn nearest_seen_point(
+    pub(super) fn nearest_seen_point(
         &self,
         sight: &Sight<'_>,
         points: Vec<[f64; 3]>,
