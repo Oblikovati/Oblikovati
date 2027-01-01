@@ -77,6 +77,7 @@ pub(crate) mod object_copy;
 pub(crate) mod object_pivots;
 pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod piece_names;
 pub(crate) mod place_tool;
 pub(crate) mod planarize;
 mod primary;

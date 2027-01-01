@@ -8,7 +8,8 @@ use super::{
     spec::InitialPanelValues,
     spec_for,
     surfacing_slices::{
-        achieved, curve_edit, curve_options, place_tool, surface_repair, symmetric_fillet,
+        achieved, curve_edit, curve_options, piece_names, place_tool, surface_repair,
+        symmetric_fillet,
     },
     ucs::own_items,
     wire,
@@ -183,10 +184,15 @@ impl PartFeatureSlice {
         let input = PanelInput::new(doc, &part, spec, values);
         let request = input.request(spec.panel_request)?;
         let command = spec.meta.command_id;
+        let names = piece_names::for_request(doc, &part, &request)?;
+        let known = doc.features().features().len();
         let reply = make_feature(doc, eval, (&request, command), links)?;
         finish_new_body(doc, eval, (&reply, command), values)?;
         for other in &request.more {
             make_feature(doc, eval, (other, command), links)?;
+        }
+        if let Some(names) = names {
+            names.give(doc, eval, known)?;
         }
         Ok(reply)
     }
