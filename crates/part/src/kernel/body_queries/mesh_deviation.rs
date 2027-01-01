@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The smallest and the largest distance from the corners of a mesh to a face (#4405).
 //!
-//! A mesh can have 100,000 corners, and one exact distance needs 0.4 ms. Thus the corners are in a tree
+//! A mesh can have 100,000 corners, and each one needs a search. Thus the corners are in a tree
 //! of groups. One measured corner limits the distances of the other corners of its group, and the limits
 //! close most of them. The other ones are measured, thus the result has no unknown error.
 
@@ -14,7 +14,7 @@ pub(crate) mod mesh_vertices;
 
 use super::{
     deviation_range::{Deviation, DeviationRange, ENOUGH_CM},
-    locator_geometry::{is_beyond_border, nearest_place},
+    locator_geometry::is_beyond_border,
 };
 use crate::{
     kernel::{prism::in_parallel, shape_bounding_box},
@@ -94,7 +94,7 @@ impl MeshSearch<'_> {
 
     fn measure(&self, places: &[Vec3]) -> Result<Vec<Deviation>, String> {
         let one = |at: &Vec3| {
-            let foot = nearest_place(self.face.face, *at)?;
+            let foot = self.face.places.foot(*at)?.at;
             Ok(Deviation {
                 distance: dist(*at, foot),
                 at: *at,

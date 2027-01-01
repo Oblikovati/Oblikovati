@@ -31,6 +31,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
             self.frame.panel_presets = super::panel_presets::load(persist_path)?;
             self.frame.clean_up = super::shell_actions::clean_up::load(persist_path)?;
+            self.frame.checkpoints =
+                super::shell_actions::file_tools::checkpoints::load(persist_path)?;
             self.load_display_scales(persist_path)?;
             self.load_part_grid(persist_path)?;
             self.load_themes(persist_path)?;
@@ -185,6 +187,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// The window keeps nothing of a document that is no longer open.
+    pub(super) fn forget_closed_document(&mut self) {
+        self.forget_closed_sketch();
+        self.forget_windows_of_closed_documents();
+        self.forget_closed_deferred_drawings();
+    }
+
     fn close_document_shell_action(&mut self, req: &CloseDocumentArgs) {
         let Ok(doc_id) = DocumentId::new(req.id) else {
             return;
@@ -193,9 +202,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err.to_string();
             return;
         }
-        self.forget_closed_sketch();
-        self.forget_windows_of_closed_documents();
-        self.forget_closed_deferred_drawings();
+        self.forget_closed_document();
         self.status_message = "Ready".into();
         if let Err(err) = self.sync_display_from_workspace() {
             self.status_message = err;

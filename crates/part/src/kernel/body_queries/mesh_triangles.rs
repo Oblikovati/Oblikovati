@@ -118,7 +118,8 @@ pub(crate) fn distance_to_box(at: Vec3, [low, high]: [Vec3; 2]) -> f64 {
     dist(at, inside)
 }
 
-fn nearest_on_side(at: Vec3, [from, to]: [Vec3; 2]) -> Vec3 {
+/// The place of the line between two ends that is nearest to `at`.
+pub(crate) fn nearest_on_side(at: Vec3, [from, to]: [Vec3; 2]) -> Vec3 {
     let along = sub(to, from);
     let part = dot(sub(at, from), along) / dot(along, along).max(f64::MIN_POSITIVE);
     add(from, scale(along, part.clamp(0.0, 1.0)))

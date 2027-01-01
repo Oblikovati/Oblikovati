@@ -3,7 +3,7 @@
 use super::evaluated::EvaluatedPart;
 use crate::{
     feature::FeatureId,
-    kernel::{DisplayTriangle, NamedFaceMesh, PrismMeshOptions},
+    kernel::{DisplayDetail, DisplayTriangle, NamedFaceMesh},
 };
 use oblikovati_foundation::DomainError;
 
@@ -32,11 +32,11 @@ impl EvaluatedPart {
     pub fn display_body(
         &self,
         slot: (FeatureId, u32),
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<ColoredMesh>, DomainError> {
         let body = self.body_at(slot)?;
         let colors = body.finish_face_colors();
-        let faces = self.tessellate_body(slot, options)?;
+        let faces = self.tessellate_body(slot, detail)?;
         let mut shown: Vec<_> = faces
             .into_iter()
             .map(|face| {

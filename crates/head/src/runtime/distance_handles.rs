@@ -298,6 +298,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 value: PanelValue::Expression(size),
             });
         }
+        // One frame can have the press and the move, thus the field can still be in edit.
+        self.shell.property_panel_mut().end_field_edit();
         self.refresh_distance_handles();
         true
     }

@@ -173,6 +173,26 @@ impl DocumentFiles for MemoryDocumentFiles {
         entries.extend(places.zip(kept));
         Ok(())
     }
+
+    fn files_in(&mut self, folder: &Path) -> io::Result<Vec<PathBuf>> {
+        let folder = normalize_virtual_path(folder)?;
+        let mut files = self.paths();
+        files.retain(|path| path.parent() == Some(folder.as_path()));
+        Ok(files)
+    }
+
+    /// A folder in the memory is only a part of the paths of its files.
+    fn make_folder(&mut self, folder: &Path) -> io::Result<()> {
+        normalize_virtual_path(folder).map(drop)
+    }
+
+    fn delete_file(&mut self, file: &Path) -> io::Result<()> {
+        let missing = || {
+            let text = format!("memory file {file:?}: expected an existing entry");
+            io::Error::new(io::ErrorKind::NotFound, text)
+        };
+        self.remove(file).map(drop).ok_or_else(missing)
+    }
 }
 
 fn virtual_root() -> &'static Path {

@@ -12,7 +12,7 @@ use crate::steps::{
         canvas_marks::{CanvasFile, assert_canvas_at, import_canvas, write_picture},
         eval::blackbox::ensure_part_doc,
         shared::{click_ui_widget, create_nurbs_primitive, list_model_features},
-        tool_windows::{enter, open_tool, set_checked},
+        tool_windows::{enter, fill_field, open_tool, set_checked},
     },
     expect,
 };
@@ -55,11 +55,11 @@ fn add_layer(world: &mut BddWorld, layer: &str) {
 fn add_category(world: &mut BddWorld, name: &str, layers: &[&str]) {
     open_tool(world, "Categories Lister");
     click_ui_widget(world, "New Category");
-    enter(world, "Name", name);
+    fill_field(world, "Name", name);
     for layer in layers {
-        click_ui_widget(world, layer);
+        set_checked(world, &format!("Layer {layer}"), true);
     }
-    click_ui_widget(world, "Add Layers");
+    expect::field_value(world, "Category", name);
 }
 
 #[given("two canvases")]
@@ -125,6 +125,8 @@ fn given_four_layers(world: &mut BddWorld) {
 fn when_create_category_and_hide(world: &mut BddWorld) {
     add_category(world, "Trim category", &LAYERS[..2]);
     click_ui_widget(world, "Hide");
+    // The open panel is above a part of the model.
+    click_ui_widget(world, "OK");
 }
 
 #[then("both layers are hidden")]

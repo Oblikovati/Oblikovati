@@ -5,6 +5,7 @@ use super::{
     Locator, LocatorAnchor, LocatorOptions, LocatorSlot, LocatorTool,
     continuity::{PERSISTENCE, keep_limits},
     list_field::PICK,
+    surface_curve_panel::POINT,
     tool_of_command,
 };
 use crate::document::PartDocument;
@@ -113,6 +114,7 @@ impl PartDocument {
             keep_limits(&mut options);
         }
         options.choices.remove(PICK.id);
+        options.switched.remove(POINT);
         Ok(options)
     }
 

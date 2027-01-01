@@ -7,7 +7,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::{client::Caller, types::*, wire::*};
-use oblikovati_workspace::{MemoryDocumentFiles, Workspace, WorkspaceHost};
+use oblikovati_workspace::{MemoryDocumentFiles, ViewLooks, Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 fn on_host(run: impl FnOnce(&dyn Caller)) -> (Workspace<MemoryDocumentFiles>, MemoryDocumentFiles) {
@@ -262,4 +262,35 @@ fn the_undo_depth_stays_after_a_restart_and_shortens_the_history() {
     let mut next = Workspace::new(MemoryDocumentFiles::default());
     next.restore_options(saved).unwrap();
     assert_eq!(next.preferences().options.undo_depth, 3);
+}
+
+#[test]
+fn the_looks_of_the_views_stay_after_a_restart_and_an_old_file_has_the_usual_ones() {
+    let mut first = Workspace::new(MemoryDocumentFiles::default());
+    let looks = ViewLooks {
+        draw_precision: 0.9,
+        smooth_lines: true,
+        line_samples: 8,
+        picked_width: 4.5,
+        ..ViewLooks::default()
+    };
+    first.keep_view_looks(looks).unwrap();
+    let saved = first.saved_options().unwrap();
+    let mut next = Workspace::new(MemoryDocumentFiles::default());
+    next.restore_options(saved.clone()).unwrap();
+    assert_eq!(next.view_looks(), looks);
+    for (wrong, told) in [
+        (json!({"drawPrecision": 7}), "draw precision [7.0]"),
+        (json!({"faceSamples": 0}), "samples [0, 4]"),
+        (json!({"pickedWidth": 40}), "line widths [2.0, 40.0]"),
+    ] {
+        let wrong = with(saved.clone(), "viewLooks", wrong);
+        let refusal = next.restore_options(wrong).unwrap_err();
+        assert!(refusal.contains(told), "{refusal}");
+    }
+    let mut old = saved;
+    old.as_object_mut().unwrap().remove("viewLooks");
+    let mut third = Workspace::new(MemoryDocumentFiles::default());
+    third.restore_options(old).unwrap();
+    assert_eq!(third.view_looks(), ViewLooks::default());
 }

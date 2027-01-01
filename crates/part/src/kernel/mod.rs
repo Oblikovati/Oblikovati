@@ -75,10 +75,11 @@ pub use prism::{
 };
 pub use prism::{
     BlendNamedTopology, BodyPresentationSource, CertifiedNamedSolidEvaluator,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh,
-    NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions,
-    PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
-    PrismResolutionPolicy, RigidMotion, TopologySummary, retain_named_sketch_prism,
+    CertifiedPrismSnapshot, DisplayDetail, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit,
+    NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance,
+    PrismMeshOptions, PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot,
+    PrismResolution, PrismResolutionPolicy, RigidMotion, TopologySummary,
+    retain_named_sketch_prism,
 };
 pub(crate) use prism::{FaceChain, FaceGraph, PreservedDerivedBody};
 pub use prism::{MarkEligibility, check_mark_eligibility};

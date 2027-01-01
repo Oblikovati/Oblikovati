@@ -78,6 +78,24 @@ fn append_export_warnings(
     }
 }
 
+impl<F: DocumentFiles> Workspace<F> {
+    /// Write a file that another part of the application made. The file of an open document is
+    /// refused.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.write_export_file("/work/curves.svg", b"<svg/>").unwrap();
+    /// assert!(ws.files_mut().contains("/work/curves.svg"));
+    /// ```
+    pub fn write_export_file(&mut self, path: &str, bytes: &[u8]) -> Result<(), Error> {
+        let path = export_destination(self, path)?;
+        let written = commit_bytes(&mut self.files, &path, bytes);
+        written.map(drop).map_err(|cause| Error(cause.to_string()))
+    }
+}
+
 /// Resolve the destination and protect the file of each open document from an overwrite.
 fn export_destination<F: DocumentFiles>(
     ws: &mut Workspace<F>,

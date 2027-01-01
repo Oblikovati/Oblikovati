@@ -24,6 +24,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.model_selection().take_items(items);
     }
 
+    /// Make `items` the selection of the window, and tell it to the readers of `model.selection`.
+    pub(in crate::runtime) fn show_selected_items(&mut self, items: Vec<String>) {
+        self.select_items(items);
+        self.tell_model_selection();
+    }
+
     /// Show the items of `model.select` that have an outline. The items of an open sketch belong
     /// to the sketch, thus they stay out.
     pub(in crate::runtime) fn follow_api_selection(&mut self, told: SelectionResult) {

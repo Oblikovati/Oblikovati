@@ -7,6 +7,7 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{frame, runtime_over_rectangle},
 };
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::METHOD_VIEW_SET_CAMERA};
+use oblikovati_gui::GuiAccessibleRole;
 use oblikovati_viewport::ViewportModifiers;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -116,6 +117,53 @@ fn the_gui_gets_the_press_and_the_release_of_a_drag() {
     }
     assert_eq!(rt.route_viewport_events(&events), expected);
     assert!(!rt.holds_distance_handle());
+}
+
+/// Click the middle of the field "Distance", and type `text` over its value.
+fn type_distance(rt: &mut Runtime, text: &str) {
+    let mut widgets = rt.frame.accessible_widgets.iter();
+    let field =
+        widgets.find(|it| it.role == GuiAccessibleRole::TextInput && it.label == "Distance");
+    let [left, top, right, bottom] = field.expect("the field").bounds.map(|it| it as i32);
+    let middle = [(left + right) / 2, (top + bottom) / 2];
+    let click = [motion(middle), button(middle, true), button(middle, false)];
+    let keys = text.chars().map(ViewportInput::Text);
+    for event in click.into_iter().chain(keys.map(ViewportEvent::Input)) {
+        rt.push_viewport_event(event);
+        frame(rt);
+    }
+    frame(rt);
+}
+
+/// The window draws slowly, thus one frame gets the press and the complete move. The field had the
+/// keyboard, and wrote its old text over the new distance when it lost the keyboard (#4405).
+#[test]
+fn a_fast_drag_keeps_its_distance_after_a_typed_one() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = extrude_from_the_front();
+    type_distance(&mut rt, "8 mm");
+    assert_eq!(labels(&rt), ["8 mm"]);
+    let [from, to] = [0.8, 2.0].map(|height| pixel(&rt, height));
+    for event in [
+        motion(from),
+        button(from, true),
+        motion(to),
+        button(to, false),
+    ] {
+        rt.push_viewport_event(event);
+    }
+    for _ in 0..5 {
+        frame(&mut rt);
+    }
+    let [label] = &labels(&rt)[..] else {
+        panic!("expected one arrow")
+    };
+    let size: f64 = label.trim_end_matches(" mm").parse().unwrap();
+    assert!((size - 20.0).abs() < 0.5, "{label}");
+    assert_eq!(
+        value(&rt, "distance"),
+        PanelValue::Expression(label.clone())
+    );
 }
 
 #[test]

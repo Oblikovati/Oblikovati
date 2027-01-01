@@ -3,10 +3,10 @@
 //! DomainEventBus, DocumentSession, OpenDocument, and OwnerDispatch/QueuedCaller.
 
 use crate::{
-    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
+    DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
     events::DomainEventBus,
     owner_dispatch,
-    preferences::WorkspacePreferences,
+    preferences::{ApplicationOptions, WorkspacePreferences},
     selection::{SelectionEngine, SelectionItem, SelectionKind},
     session::PresentationDocument,
 };

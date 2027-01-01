@@ -12,6 +12,10 @@ fn section_view() -> ViewOptics {
         kept_scales: Some([1.0, 5.0]),
         planes: Some([0.1, 30.0]),
         xray: Some(0.5),
+        hidden: HiddenKinds {
+            curves: true,
+            ..HiddenKinds::default()
+        },
     }
 }
 
@@ -30,6 +34,18 @@ fn the_usual_view_does_not_change_the_file() {
     let changed = plain.with_view_optics(&section_view()).unwrap();
     let back = changed.with_view_optics(&ViewOptics::default()).unwrap();
     assert_eq!(back.encode().unwrap(), plain.encode().unwrap());
+}
+
+#[test]
+fn a_view_of_an_earlier_version_hides_nothing() {
+    let mut pkg = part();
+    let stored = serde_yaml_ng::from_str("xray: 0.5").unwrap();
+    write_display_setting(pkg.root_mut(), OPTICS_KEY, Some(stored)).unwrap();
+    let optics = pkg.restore_view_optics().unwrap();
+    assert_eq!(
+        (optics.xray, optics.hidden),
+        (Some(0.5), HiddenKinds::default())
+    );
 }
 
 #[test]

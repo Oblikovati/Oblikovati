@@ -33,7 +33,7 @@ pub(crate) enum CurvatureType {
 }
 
 impl CurvatureType {
-    fn of(self, sample: &FaceCurvatureSample) -> f64 {
+    pub(crate) fn of(self, sample: &FaceCurvatureSample) -> f64 {
         let (k1, k2) = (sample.k1, sample.k2);
         let [near, far] = if k1.abs() < k2.abs() {
             [k1, k2]

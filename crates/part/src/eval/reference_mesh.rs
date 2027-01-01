@@ -4,7 +4,7 @@
 use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
     kernel::body_queries::hex_key,
-    kernel::{NamedFaceMesh, NamedSolid, PrismMeshOptions},
+    kernel::{DisplayDetail, NamedFaceMesh, NamedSolid, PrismMeshOptions},
 };
 use oblikovati_foundation::DomainError;
 
@@ -37,14 +37,15 @@ impl EvaluatedPart {
     pub fn reference_mesh(
         &self,
         key: &str,
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Option<Vec<NamedFaceMesh>>, DomainError> {
+        let detail = detail.into();
         for body in self.evaluation().ordered_bodies() {
             let is_body = self.has_body_key(body, key)?;
             if !is_body && !self.has_face_key(body, key)? {
                 continue;
             }
-            let meshes = body.named_face_meshes(self.scope(), self.document_guid(), options);
+            let meshes = body.named_face_meshes(self.scope(), self.document_guid(), detail);
             let mut meshes = meshes.map_err(|cause| eval_err("reference_mesh", cause))?;
             meshes.retain(|face| is_body || hex_key(&face.key) == key);
             return Ok(Some(meshes));

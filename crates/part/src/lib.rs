@@ -12,6 +12,7 @@ mod document_editor;
 mod eval;
 mod eval_source;
 mod export_objects;
+mod exported_mesh;
 mod feature;
 mod features;
 mod inspection;
@@ -100,10 +101,9 @@ pub use feature::{
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
-pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    DrawingProjectionFrame, MassRollup, NamedFaceMesh, PrismMeshOptions, PrismResolution,
-    PrismResolutionPolicy,
+    DisplayDetail, DrawingProjectionFrame, MassRollup, NamedFaceMesh, PrismMeshOptions,
+    PrismResolution, PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
 pub use origin_visibility::OriginItem;
