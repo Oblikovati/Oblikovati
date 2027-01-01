@@ -10,7 +10,7 @@ use crate::{
             nav_pick::view_pick::drag_places,
             shared::{add_named_feature, click_ui_widget},
             surfaces_ext::faces::edges_of,
-            tool_picks::{accept, assert_nothing_made, begin, made, pick_at},
+            tool_picks::{accept, assert_nothing_made, begin, made, pick_at, pick_from_corner},
             tool_windows::fill_field,
         },
         expect,
@@ -147,15 +147,16 @@ fn given_two_disjoint_meshes(world: &mut BddWorld) {
 /// # Example
 /// `intersect_mesh(world, false);`
 pub(crate) fn intersect_mesh(world: &mut BddWorld, with_mesh: bool) {
-    let other = if with_mesh {
-        [14.6, 5.2, 1.0]
-    } else {
-        [5.0, 5.2, 2.0]
-    };
     begin(world, INTERSECT);
     pick_at(world, "Meshes", [2.1, 2.4, 0.0]);
-    pick_at(world, "Meshes", other);
-    click_ui_widget(world, "OK");
+    if with_mesh {
+        pick_at(world, "Meshes", [14.6, 5.2, 1.0]);
+        // The tool refuses meshes that do not touch, and its panel stays open.
+        return click_ui_widget(world, "OK");
+    }
+    // The view has no perspective, thus a camera that looks down shows the plane as a line.
+    pick_from_corner(world, "Meshes", [5.0, 5.2, 1.0]);
+    accept(world);
 }
 
 #[then("a curve is created along their intersection")]

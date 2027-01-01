@@ -147,6 +147,12 @@ fn mesh_targets(
         .map(|key| resolve_mesh_target(doc, eval, source, key));
     let found = found.collect::<Result<Vec<_>, _>>()?;
     let (surfaces, meshes): (Vec<_>, Vec<_>) = found.into_iter().unzip();
+    // Each triangle of a mesh is a face, thus two keys can be on one mesh (#4405).
+    let is_twice = |(at, mesh): (usize, &TriangleMesh)| meshes[..at].contains(mesh);
+    if meshes.iter().enumerate().any(is_twice) {
+        let label = format!("{} {keys:?}", source.label("surfaces"));
+        return Err(wire_err(label, "two or more different meshes"));
+    }
     Ok((surfaces, joined_meshes(&meshes)))
 }
 

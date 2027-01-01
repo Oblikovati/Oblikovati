@@ -248,3 +248,39 @@ fn an_intersection_gives_the_curve_where_two_meshes_cross_and_refuses_two_apart(
             .all(|at| (at[0] - 0.7).abs() < 1.0e-9)
     );
 }
+
+/// The plane goes through a row of vertices of the mesh.
+#[test]
+fn a_mesh_and_a_network_surface_cross_in_one_curve() {
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[4.0]);
+    let row = |z: f64| [-1.0, 5.0, 11.0].map(|y| [5.0, y, z]);
+    let wall = json!({ "uCurves": [row(-2.0), row(0.0), row(2.0)] });
+    let wall = format!("body:{}", part.add("networkSurface", wall)["id"]);
+    let before = part.doc.features().features().len();
+    let crossed = values("Intersect", &[&mesh, &wall], &[]);
+    part.try_panel(Kind::EditMesh, &crossed).unwrap();
+    assert_eq!(part.doc.features().features().len(), before + 1);
+}
+
+/// Each triangle of a mesh is a face. Two clicks on one mesh gave "no intersection", and a merge
+/// joined the mesh with itself.
+#[test]
+fn two_faces_of_one_mesh_are_not_two_meshes() {
+    let mut part = fixture();
+    add_squares(&mut part, &[0.0]);
+    let feature = part.doc.features().features().last().unwrap().id();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let faces = evaluated.face_reference_keys(feature).unwrap();
+    let key = |at: usize| format!("face:{}", crate::kernel::body_queries::hex_key(&faces[at]));
+    let keys = [key(0), key(1)];
+    let keys = keys.each_ref().map(String::as_str);
+    assert_ne!(keys[0], keys[1]);
+    for operation in ["Intersect", "Merge"] {
+        part.assert_panel_refused(
+            Kind::EditMesh,
+            &values(operation, &keys, &[]),
+            "different meshes",
+        );
+    }
+}

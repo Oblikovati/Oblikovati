@@ -32,6 +32,10 @@ pub(super) fn crossing_curves(input: &mut PanelInput<'_>) -> Result<PanelRequest
     let [one, other] = &meshes[..] else {
         return Err(input.refuse("surfaces", "two meshes or surfaces"));
     };
+    // Each triangle of a mesh is a face, thus two picks can be on one mesh (#4405).
+    if one == other {
+        return Err(input.refuse("surfaces", "two different meshes or surfaces"));
+    }
     let found = mesh_intersection(one, other);
     curves(input, found, "objects that cross: there is no intersection")
 }
