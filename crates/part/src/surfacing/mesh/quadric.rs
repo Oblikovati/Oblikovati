@@ -307,27 +307,37 @@ impl Reduction {
     }
 }
 
-/// The mesh with as few triangles as possible that is at most `limit` cm from `mesh`.
+/// The mesh with as few triangles as possible that is at most `limit` cm from `mesh`, and its
+/// deviation in cm.
 ///
-/// Example: `let light = reduced_within(&mesh, 0.005)?;`
-pub(crate) fn reduced_within(mesh: &TriangleMesh, limit: f64) -> Result<TriangleMesh, MeshError> {
+/// Example: `let (light, deviation) = reduced_within(&mesh, 0.005)?;`
+pub(crate) fn reduced_within(
+    mesh: &TriangleMesh,
+    limit: f64,
+) -> Result<(TriangleMesh, f64), MeshError> {
     mesh.validate()?;
-    if !(limit.is_finite() && limit > 0.0) {
-        return Err(MeshError::InvalidParameter(format!(
-            "mesh reduce: deviation {limit} cm, expected more than 0"
-        )));
-    }
+    require_deviation(limit)?;
     let coarse = coarse_within(mesh, limit / 2.0);
     let coarse = coarse.as_ref().unwrap_or(mesh);
     let mut part = FIRST_TRY * limit;
     for _ in 0..MOST_TRIES {
         let reduced = Reduction::new(coarse, part).run();
-        if mesh_deviation(mesh, &reduced) <= limit {
-            return Ok(reduced);
+        let deviation = mesh_deviation(mesh, &reduced);
+        if deviation <= limit {
+            return Ok((reduced, deviation));
         }
         part /= 2.0;
     }
-    Ok(mesh.clone())
+    Ok((mesh.clone(), 0.0))
+}
+
+fn require_deviation(limit: f64) -> Result<(), MeshError> {
+    match limit.is_finite() && limit > 0.0 {
+        true => Ok(()),
+        false => Err(MeshError::InvalidParameter(format!(
+            "mesh reduce: deviation {limit} cm, expected more than 0"
+        ))),
+    }
 }
 
 /// A large mesh with fewer triangles at most `limit` cm from it, when there is one.

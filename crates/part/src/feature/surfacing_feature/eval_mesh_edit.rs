@@ -43,26 +43,29 @@ pub(crate) fn edited_mesh(
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
     match kind {
         K::MeshSmooth => smooth(&welded, (iterations, factor), &inputs.smooth),
-        K::MeshReduce => reduce(&welded, (iterations, factor), inputs.percent),
         K::MeshHoleFill => fill_holes(&welded, iterations, factor),
         K::MeshOffset => offset(&welded, iterations, factor),
         K::MeshWeld => weld(&welded, factor),
         K::MeshStitch => stitch_borders(&welded, factor).map_err(refused),
         K::MeshMerge => Ok(welded),
         K::MeshRepair if inputs.only_check => Ok(mesh.clone()),
-        _ => edited_by_inputs(kind, &welded, factor, inputs),
+        _ => edited_by_inputs(kind, &welded, (iterations, factor), inputs),
     }
 }
 
 fn edited_by_inputs(
     kind: SurfacingMeshKind,
     welded: &TriangleMesh,
-    factor: f64,
+    (iterations, factor): (u32, f64),
     inputs: &MeshToolInputs,
 ) -> EditedMesh {
     use SurfacingMeshKind as K;
     match kind {
         K::MeshReverse => reversed_shells(welded, inputs.shell).map_err(refused),
+        K::MeshReduce => {
+            let made = reduced_mesh(welded, (iterations, factor), inputs.percent);
+            made.map(|(reduced, _)| reduced)
+        }
         K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
         K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
         K::MeshCut => cut_piece(welded, inputs),
@@ -118,18 +121,29 @@ fn weld(mesh: &TriangleMesh, tolerance: f64) -> EditedMesh {
 
 /// Reduce to a number of triangles, to a part of them, or as far as the deviation in cm permits. The
 /// deviation is a limit for the part too.
-fn reduce(mesh: &TriangleMesh, (triangles, deviation): (u32, f64), percent: u32) -> EditedMesh {
+///
+/// The second value is the measured deviation, when the limit needed it. For a million triangles it
+/// takes more time than the reduction, thus the report of the panel uses it again.
+///
+/// Example: `let (light, deviation) = reduced_mesh(&mesh, (0, 0.005), 10)?;`
+pub(crate) fn reduced_mesh(
+    mesh: &TriangleMesh,
+    (triangles, deviation): (u32, f64),
+    percent: u32,
+) -> Result<(TriangleMesh, Option<f64>), PrimarySurfaceError> {
     let to_count = |count: usize| decimate_mesh_shortest_edge(mesh, count.max(4)).map_err(refused);
     if deviation <= 0.0 {
-        return to_count(triangles as usize);
+        return to_count(triangles as usize).map(|reduced| (reduced, None));
     }
     if percent > 0 {
         let reduced = to_count((mesh.triangles.len() * percent as usize).div_ceil(100))?;
-        if mesh_deviation(mesh, &reduced) <= deviation {
-            return Ok(reduced);
+        let measured = mesh_deviation(mesh, &reduced);
+        if measured <= deviation {
+            return Ok((reduced, Some(measured)));
         }
     }
-    reduced_within(mesh, deviation).map_err(refused)
+    let (reduced, measured) = reduced_within(mesh, deviation).map_err(refused)?;
+    Ok((reduced, Some(measured)))
 }
 
 fn offset(mesh: &TriangleMesh, output: u32, distance: f64) -> EditedMesh {

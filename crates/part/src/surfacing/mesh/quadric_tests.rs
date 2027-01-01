@@ -6,7 +6,7 @@ use super::{
 
 #[test]
 fn a_flat_sheet_keeps_only_its_four_corners() {
-    let reduced = reduced_within(&sheet(8, |_, _| 0.0), 0.005).unwrap();
+    let (reduced, _) = reduced_within(&sheet(8, |_, _| 0.0), 0.005).unwrap();
     assert_eq!(reduced.triangles.len(), 2);
     assert_eq!(border_loops(&reduced).unwrap()[0].len(), 4);
 }
@@ -15,7 +15,7 @@ fn a_flat_sheet_keeps_only_its_four_corners() {
 fn a_curved_sheet_stays_in_the_limit_and_a_larger_limit_gives_fewer_triangles() {
     let waves = sheet(40, |x, y| 0.3 * (x * 0.6).sin() * (y * 0.6).cos());
     let count = |limit: f64| {
-        let reduced = reduced_within(&waves, limit).unwrap();
+        let (reduced, _) = reduced_within(&waves, limit).unwrap();
         assert!(mesh_deviation(&waves, &reduced) <= limit, "{limit} cm");
         reduced.triangles.len()
     };

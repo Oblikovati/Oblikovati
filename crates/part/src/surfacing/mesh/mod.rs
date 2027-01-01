@@ -5,6 +5,7 @@
 mod crossings;
 mod cut;
 mod decimate_border;
+mod decimate_flat;
 mod decimate_large;
 mod defects;
 pub mod fit_nurbs;
