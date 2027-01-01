@@ -1,207 +1,168 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Primary surfacing steps for NURBS primitives and revolve (#4304).
+//! The steps of Revolve. Each step uses the panel of Revolved Surface, and measures the surface that
+//! the panel made (#4304, #4405).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::{
-            assert_bodies_finite, assert_feature_healthy, assert_interaction_or_status_active,
+    steps::{
+        advanced_surfacing::{
+            edit_panel::set_open_choice,
+            geometry_probe::{Point3, distance, edge_samples, nearest_on_edge, surface_at},
+            shared::{click_ui_widget, create_cv_curve},
+            tool_picks::{accept, assert_nothing_made, begin, made, pick_from_corner},
+            tool_windows::fill_field,
         },
-        shared::{
-            add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
-            assert_min_bodies, assert_widget_present, create_cv_curve, exec_cmd,
-            list_model_features, submit_line, submit_line_raw,
-        },
+        expect,
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
-fn line_json(a: [f64; 3], b: [f64; 3]) -> serde_json::Value {
-    json!({
-        "degree": 1,
-        "controlPoints": [a, b],
-        "weights": [1.0, 1.0],
-        "knots": [0.0, 0.0, 1.0, 1.0]
-    })
+const TOOL: &str = "Surface.Revolve";
+const PROFILE: &str = "Profile1";
+const GLASS: &str = "SideGlassCrv";
+const CROSSING: &str = "CrossingLine";
+/// The surface has the exact places of its profile, and the probe adds its own error.
+const CLOSE_CM: f64 = 1e-5;
+const TURN_STEPS: u32 = 12;
+
+/// Open the panel, and pick the curve `name` and the Z axis of the part.
+fn open_revolve(world: &mut BddWorld, name: &str) {
+    begin(world, TOOL);
+    let place = edge_samples(world, name, 0, 9)[6];
+    pick_from_corner(world, "Profile", place);
+    let pressed = world.click_widget_with_role("Axis", "button");
+    pressed.unwrap_or_else(|e| panic!("press the axis selection: {e}"));
+    click_ui_widget(world, "Z Axis");
 }
 
-#[when("I place a cube primitive by typing the position 0 0 0")]
-#[when("I place a cube by typing 0 0 0")]
-fn when_place_cube_primitive_at_origin(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "surfacePrimitive",
-        json!({ "shape": "cube", "width": "1 mm", "depth": "1 mm", "height": "1 mm", "name": "Cube1" }),
+/// The surface of the last revolve is `profile` turned about Z from 0 to `degrees`.
+fn assert_revolved(world: &BddWorld, profile: &str, degrees: f64) {
+    let name = made(world);
+    for across in [0.25, 0.5, 1.0] {
+        let steps = (0..=TURN_STEPS).map(|step| f64::from(step) / f64::from(TURN_STEPS));
+        let places: Vec<Point3> = steps
+            .map(|u| surface_at(world, &name, [u, across]).0)
+            .collect();
+        assert_on_profile(world, profile, &places);
+        let first = places[0];
+        let turned = total_turn(&places);
+        assert!(
+            (turned - degrees).abs() < 1e-3,
+            "{first:?} turns {turned} degrees"
+        );
+    }
+}
+
+/// Each place has the distance from Z and the height of a place on the profile.
+fn assert_on_profile(world: &BddWorld, profile: &str, places: &[Point3]) {
+    let start = edge_samples(world, profile, 0, 2)[1];
+    let radius = start[0].hypot(start[1]);
+    let plane = [start[0] / radius, start[1] / radius];
+    let flat = places.iter().map(|[x, y, z]| {
+        let radius = x.hypot(*y);
+        [radius * plane[0], radius * plane[1], *z]
+    });
+    let gaps = nearest_on_edge(world, profile, 0, &flat.collect::<Vec<_>>()).distances;
+    assert!(
+        gaps.iter().all(|gap| *gap < CLOSE_CM),
+        "gaps to the profile: {gaps:?} cm"
     );
 }
 
-#[then("six separate bicubic single-span surfaces forming a cube are created and selected")]
-fn then_six_bicubic_single_span_cube_created(world: &mut BddWorld) {
-    assert_feature_present(world, "Cube");
-    assert_min_bodies(world, 1);
-}
-
-#[then("a transform manipulator is shown at the placement point")]
-fn then_transform_manipulator_shown(world: &mut BddWorld) {
-    assert_interaction_or_status_active(world);
-    assert_bodies_finite(world, 1);
-}
-
-#[given("the sphere primitive option window is open")]
-fn given_sphere_option_window_open(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Primitive.Sphere");
-}
-
-#[when("I choose a sphere type with no poles and place it")]
-fn when_choose_no_pole_sphere_and_place(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "surfacePrimitive",
-        json!({ "shape": "sphere", "radius": "10 cm", "name": "NoPoleSphere1" }),
-    );
-}
-
-#[then("a closed sphere made of surfaces without degenerate pole points is created")]
-fn then_closed_no_pole_sphere_created(world: &mut BddWorld) {
-    assert_feature_present(world, "NoPoleSphere1");
-    assert_min_bodies(world, 1);
-}
-
-#[then("a cube of edge 1 mm centred on the origin is created")]
-fn then_unit_1mm_cube_centred_origin(world: &mut BddWorld) {
-    assert_feature_present(world, "Cube1");
-    assert_min_bodies(world, 1);
-}
-
-#[given("the Torus options with Major radius 0.4")]
-fn given_torus_major_0_4(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Primitive.Torus");
-    submit_line(world, "MAJOR 0.4");
-}
-
-#[when("I set Minor radius to 0.5")]
-fn when_set_torus_minor_0_5(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "MINOR 0.5");
-}
-
-#[then("the Go button is disabled")]
-fn then_go_button_disabled(world: &mut BddWorld) {
-    assert_widget_present(world, "Go");
+/// The sum of the small turns about Z, in degrees, with the right-hand rule.
+fn total_turn(places: &[Point3]) -> f64 {
+    let turn = |pair: &[Point3]| {
+        let [[ax, ay, _], [bx, by, _]] = [pair[0], pair[1]];
+        (ax * by - ay * bx).atan2(ax * bx + ay * by).to_degrees()
+    };
+    places.windows(2).map(turn).sum()
 }
 
 #[given("a disposable scene contains a planar profile curve beside the Z axis")]
 fn given_planar_profile_beside_z(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "Profile1",
-        &[
-            [5.0, 0.0, 0.0],
-            [5.0, 0.0, 5.0],
-            [8.0, 0.0, 10.0],
-            [5.0, 0.0, 15.0],
-        ],
-    );
+    let points = [
+        [5.0, 0.0, 0.0],
+        [5.0, 0.0, 5.0],
+        [8.0, 0.0, 10.0],
+        [5.0, 0.0, 15.0],
+    ];
+    create_cv_curve(world, PROFILE, &points);
 }
 
 #[when("I revolve it around global Z with sweep angle 270 degrees")]
 fn when_revolve_global_z_270(world: &mut BddWorld) {
-    add_feature(
-        world,
-        "surfaceRevolve",
-        json!({
-            "profile": line_json([5.0, 0.0, 0.0], [5.0, 0.0, 10.0]),
-            "axisOrigin": [0.0, 0.0, 0.0],
-            "axisDirection": [0.0, 0.0, 1.0],
-            "angle": "270 deg",
-            "name": "Revolve270"
-        }),
-    );
+    open_revolve(world, PROFILE);
+    fill_field(world, "Angle", "270 deg");
+    accept(world);
 }
 
 #[then("a non-periodic surface of revolution spanning 270 degrees is created")]
 fn then_non_periodic_270_created(world: &mut BddWorld) {
-    assert_feature_present(world, "Revolve270");
-    assert_min_bodies(world, 1);
+    assert_revolved(world, PROFILE, 270.0);
+    let name = made(world);
+    let [start, end] = [0.0, 1.0].map(|u| surface_at(world, &name, [u, 0.5]).0);
+    assert!(
+        distance(start, end) > 1.0,
+        "the surface closes at {start:?}"
+    );
 }
 
 #[given("a side-glass input curve is selected")]
 fn given_side_glass_input_curve(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "SideGlassCrv",
-        &[
-            [0.0, 0.0, 0.0],
-            [0.0, 5.0, 3.0],
-            [0.0, 10.0, 5.0],
-            [0.0, 15.0, 6.0],
-        ],
-    );
+    let points = [
+        [0.0, 0.0, 0.0],
+        [0.0, 5.0, 3.0],
+        [0.0, 10.0, 5.0],
+        [0.0, 15.0, 6.0],
+    ];
+    create_cv_curve(world, GLASS, &points);
+    open_revolve(world, GLASS);
 }
 
 #[when("I choose Surface Type Side Glass - Barrel and accept")]
 fn when_choose_side_glass_barrel(world: &mut BddWorld) {
-    add_named_feature(
-        world,
-        "surfaceRevolve",
-        json!({
-            "profile": line_json([5.0, 0.0, 0.0], [5.0, 0.0, 10.0]),
-            "axisOrigin": [0.0, 0.0, 0.0],
-            "axisDirection": [0.0, 0.0, 1.0],
-            "angle": "90 deg"
-        }),
-        "BarrelGlass1",
-    );
+    set_open_choice(world, "Surface Type", "Side Glass - Barrel");
+    fill_field(world, "End Angle", "90 deg");
+    accept(world);
 }
 
 #[then("a barrel-shaped glass surface is built from the input curve")]
 fn then_barrel_glass_built(world: &mut BddWorld) {
-    assert_feature_healthy(world, "BarrelGlass1");
-    assert_bodies_finite(world, 1);
+    assert_revolved(world, GLASS, 90.0);
 }
 
 #[given("Per Segment 90 and Segments 2")]
 fn given_per_segment_90_segments_2(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Revolve");
-    submit_line(world, "PERSEGMENT 90");
-    submit_line(world, "SEGMENTS 2");
+    begin(world, TOOL);
+    fill_field(world, "Segments", "2");
+    fill_field(world, "Per Segment", "90 deg");
 }
 
 #[then("Sweep Angle shows 180")]
 fn then_sweep_angle_shows_180(world: &mut BddWorld) {
-    assert_live_ui_text(world, "180");
+    expect::field_value(world, "Sweep Angle", "180 deg");
 }
 
 #[given("a line that crosses the revolve axis")]
 fn given_line_crossing_revolve_axis(world: &mut BddWorld) {
-    create_cv_curve(
-        world,
-        "CrossingLine",
-        &[
-            [-5.0, 0.0, 0.0],
-            [-1.0, 0.0, 2.0],
-            [1.0, 0.0, 4.0],
-            [5.0, 0.0, 6.0],
-        ],
-    );
+    let points = [
+        [-5.0, 0.0, 0.0],
+        [-1.0, 0.0, 2.0],
+        [1.0, 0.0, 4.0],
+        [5.0, 0.0, 6.0],
+    ];
+    create_cv_curve(world, CROSSING, &points);
 }
 
 #[when("I revolve it")]
 fn when_revolve_it(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "SURFREVOLVE CrossingLine Z");
+    open_revolve(world, CROSSING);
 }
 
 #[then("the build fails per the common failure rule")]
 fn then_revolve_build_fails(world: &mut BddWorld) {
-    let features = list_model_features(world);
-    assert!(
-        !features
-            .iter()
-            .any(|f| f.kind.to_ascii_lowercase().contains("revolve")),
-        "expected failed revolve to add no revolve feature, got {:?}",
-        features
-            .iter()
-            .map(|f| (&f.name, &f.kind))
-            .collect::<Vec<_>>()
-    );
+    expect::text_shown(world, &["profile curve crosses the revolve axis"]);
+    click_ui_widget(world, "OK");
+    assert_nothing_made(world);
+    expect::text_shown(world, &["profile curve crosses the revolve axis"]);
 }
