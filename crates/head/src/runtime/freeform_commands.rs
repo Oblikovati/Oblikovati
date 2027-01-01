@@ -89,7 +89,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.mass_panel_is_open()
             || self.clean_up_panel_is_open()
             || self.section_panel_is_open()
-            || self.section_editor_is_open()
+            || self.list_editor_is_open()
             || self.object_look_panel_is_open()
             || self.display_panel_is_open()
             || self.view_form_is_open()
@@ -121,6 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.commit_pick_panel(keep_open)
             || self.commit_cv_panel(keep_open)
             || self.commit_section_editor(keep_open)
+            || self.commit_plane_editor(keep_open)
     }
 
     /// These panels have no Apply, thus OK always ends them.

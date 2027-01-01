@@ -341,6 +341,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_clean_up_panel(field_id, value)
             || self.edit_section_panel(field_id, value)
             || self.edit_section_editor(field_id, value)
+            || self.edit_plane_editor(field_id, value)
             || self.edit_mass_panel(field_id, value)
     }
 

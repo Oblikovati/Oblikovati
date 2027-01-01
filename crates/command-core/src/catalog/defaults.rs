@@ -249,6 +249,10 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.Ungroup", "Ungroup"),
     ("Surface.SetConstructionPlane", "Set Construction Plane"),
     (
+        "Surface.ConstructionPlaneEditor",
+        "Construction Plane Editor",
+    ),
+    (
         "Surface.ToggleConstructionPlane",
         "Toggle Construction Plane",
     ),

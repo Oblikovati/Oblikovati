@@ -189,6 +189,10 @@ fn frame_symmetry_entries() -> Vec<SurfacingRibbonEntry> {
             "Toggle Construction Plane",
             "Surface.ToggleConstructionPlane",
         ),
+        entry(
+            "Construction Plane Editor",
+            "Surface.ConstructionPlaneEditor",
+        ),
         entry("Symmetric Modeling", "Surface.Symmetry"),
         entry("Symmetry Plane", "Surface.SymmetryPlane"),
         entry("Align to C-Plane", "Surface.AlignCPlane"),

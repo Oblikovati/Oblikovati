@@ -65,6 +65,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.end_pointer_tools();
         self.end_dynamic_section();
         self.end_section_editor();
+        self.end_plane_editor();
     }
 
     pub(super) fn activate_repl_panel(&mut self, spec: oblikovati_command_core::PropertyPanelSpec) {
