@@ -4,6 +4,7 @@
 use super::{
     LocatorOptions,
     model_check_fields::{DUPLICATES, KINDS, REPORT},
+    subdiv_check_fields::FORMS,
 };
 use oblikovati_command_core::PanelControlSpec;
 
@@ -106,7 +107,8 @@ pub(super) const OBJECTS: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 15] = [
+const FIELDS: [&ListField; 16] = [
+    &FORMS,
     &KINDS,
     &REPORT,
     &DUPLICATES,
