@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the rail surface (#4405).
-use super::{super::curve_input::CurveInputs, KIND_RAIL, wire_add::crown};
+use super::{super::curve_input::CurveInputs, KIND_RAIL, rail_options, wire_add::crown};
 use crate::{
     feature::surfacing_feature::{
         SquareBoundaryConstraint, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation,
@@ -12,7 +12,9 @@ use crate::{
         wire_surfacing_refs::{finalize_with_eval_options, parse_continuity_str},
         wire_surfacing_side::resolve_side,
     },
-    surfacing::{ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{
+        ContinuityOrder, primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
+    },
 };
 use serde_json::Value;
 
@@ -54,6 +56,7 @@ fn operation(curves: &mut CurveInputs<'_>) -> Result<SurfacingOperation, DomainE
         crown: crown(curves)?,
         continuity: None,
         parallel: false,
+        shape: rail_options::read_shape(curves.source(), curves.doc)?,
     })
 }
 
@@ -72,7 +75,8 @@ fn constraints(
         let (label, order) = order_on(curves, key)?;
         if order != ContinuityOrder::G0Position {
             let rail = rail.ok_or_else(|| wire_err(label, "a second rail"))?;
-            made.push(constraint(curves, (key, order), (patch, rail))?);
+            let side = rail_side(patch, rail);
+            made.push(side_constraint(curves, (key, order), side)?);
         }
     }
     Ok(made)
@@ -98,17 +102,17 @@ fn edge_key<'a>(curves: &CurveInputs<'a>, key: &str, label: &str) -> Result<&'a 
     })
 }
 
-/// Only the edge of a surface has tangents that the rail surface can continue.
-fn constraint(
+/// Only the edge of a surface has tangents that the new surface can continue.
+pub(super) fn side_constraint(
     curves: &mut CurveInputs<'_>,
     (key, continuity): (&str, ContinuityOrder),
-    (patch, rail): (&NurbsSurfacePatch, &NurbsCurve3D),
+    slave_edge: SurfaceBoundaryEdge,
 ) -> Result<SquareBoundaryConstraint, DomainError> {
-    let label = format!("{KIND_RAIL}.{key}");
+    let label = format!("{}.{key}", curves.kind);
     let edge = edge_key(curves, key, &label)?;
     let (surface, side, _) = resolve_side(curves.doc, curves.eval, edge, &label)?;
     Ok(SquareBoundaryConstraint {
-        slave_edge: rail_side(patch, rail),
+        slave_edge,
         master_surface: surface.patch,
         master_edge: side,
         continuity,

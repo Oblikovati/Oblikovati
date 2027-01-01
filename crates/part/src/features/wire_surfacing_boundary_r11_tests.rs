@@ -203,6 +203,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         d1: NurbsCurve3D::line([4., 0., 0.], [4., 4., 0.]),
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let bad_master = SquareBoundaryOptions {
         constraints: vec![SquareBoundaryConstraint {

@@ -3,8 +3,8 @@
 
 use super::{
     PrimarySurfaceError,
-    rail::RailTransformControl,
     rail_contacts::{Contact, RailPair},
+    rail_shape::{RailTransformControl, SingleRail, SweepMode},
 };
 use crate::{
     surfacing::{curves::NurbsCurve3D, fit_axis::FitAxis, section_along_rail::weighted_place},
@@ -45,6 +45,7 @@ pub(super) struct RailMotion {
     first: NurbsCurve3D,
     second: Option<(NurbsCurve3D, Pairing)>,
     control: RailTransformControl,
+    single: SingleRail,
     contacts: Vec<f64>,
     range: [f64; 2],
     frames: Vec<RailFrame>,
@@ -62,6 +63,7 @@ impl RailMotion {
             first: rails.first.clone(),
             second,
             control,
+            single: rails.single,
             contacts: contacts.iter().map(|it| it.0).collect(),
             range,
             frames: Vec::with_capacity(STEPS),
@@ -83,7 +85,16 @@ impl RailMotion {
 
     /// Whether the frames turn with the tangent of the rail.
     pub(super) fn follows_tangent(&self) -> bool {
-        self.second.is_none()
+        self.second.is_none() && self.single.mode != SweepMode::Parallel
+    }
+
+    /// The distance that a curve with a constant size must reach, and whether it ends there.
+    pub(super) fn reach(&self, t: f64) -> Result<Option<(f64, bool)>, String> {
+        if !self.control.turns() {
+            return Ok(None);
+        }
+        let is_trimmed = self.control == RailTransformControl::RotateAndTrim;
+        Ok(Some((self.across(t)?.1, is_trimmed)))
     }
 
     /// The contacts on the first rail.
@@ -106,7 +117,26 @@ impl RailMotion {
 
     pub(super) fn frame(&self, t: f64) -> Result<RailFrame, String> {
         let step = (self.share(t) * STEPS as f64) as usize;
-        self.next(&self.frames[step.min(STEPS - 1)], t)
+        let frame = self.next(&self.frames[step.min(STEPS - 1)], t)?;
+        Ok(match self.second {
+            Some(_) => frame,
+            None => self.turned_and_scaled(frame, self.share(t)),
+        })
+    }
+
+    /// The turn and the size that grow along one rail. The first contact has none of them, thus
+    /// the generation curve stays on the surface.
+    fn turned_and_scaled(&self, frame: RailFrame, share: f64) -> RailFrame {
+        let start = self.share(self.contacts[0]);
+        let (sine, cosine) = (self.single.rotation_rad * (share - start)).sin_cos();
+        let size = |at: f64| 1.0 + (self.single.scale - 1.0) * at;
+        let [main, side, up] = frame.axes;
+        let mixed = |a, b| vec3::add(vec3::scale(side, a), vec3::scale(up, b));
+        RailFrame {
+            axes: [main, mixed(cosine, sine), mixed(-sine, cosine)],
+            sizes: frame.sizes.map(|it| it * size(share) / size(start)),
+            ..frame
+        }
     }
 
     /// The tangent of one rail is the first axis. The line between two rails is the first axis.
@@ -115,6 +145,9 @@ impl RailMotion {
         let tangent = self.first.d1(start);
         let Some((second, pairing)) = &self.second else {
             let along = unit(tangent).ok_or_else(|| no_direction("tangent of the rail", start))?;
+            if self.single.mode == SweepMode::View {
+                return self.upright(start);
+            }
             return Ok(self.framed(start, along, 1.0, super::orthogonal_unit(along)));
         };
         let (across, length) = self.across(start)?;
@@ -129,15 +162,36 @@ impl RailMotion {
             let (across, length) = self.across(t)?;
             return Ok(self.framed(t, across, length, square_to(up, across)));
         }
+        match self.single.mode {
+            SweepMode::Natural => {}
+            SweepMode::View => return self.upright(t),
+            SweepMode::Parallel => return Ok(self.framed(t, from, 1.0, up)),
+        }
         let along = unit(self.first.d1(t)).unwrap_or(from);
         let turned = turned_with(up, from, along);
         Ok(self.framed(t, along, 1.0, square_to(turned, along)))
     }
 
+    /// The frame whose third axis is the view direction.
+    fn upright(&self, t: f64) -> Result<RailFrame, String> {
+        let up = unit(self.single.view).ok_or_else(|| no_direction("view direction", t))?;
+        let tangent = self.first.d1(t);
+        let flat = vec3::sub(tangent, vec3::scale(up, vec3::dot(tangent, up)));
+        let is_seen = vec3::norm(flat) > DIRECTION_TOL * vec3::norm(tangent);
+        match unit(flat).filter(|_| is_seen) {
+            Some(along) => Ok(self.framed(t, along, 1.0, up)),
+            None => Err(format!(
+                "the rail at {t:.4} is parallel to the view direction {up:?}: expected a \
+                 direction across it"
+            )),
+        }
+    }
+
     fn framed(&self, t: f64, main: Vector, length: f64, up: Vector) -> RailFrame {
-        let height = match self.control {
-            RailTransformControl::Proportional => length,
-            RailTransformControl::NonProportional => 1.0,
+        let (length, height) = match self.control {
+            RailTransformControl::Proportional => (length, length),
+            RailTransformControl::NonProportional => (length, 1.0),
+            RailTransformControl::RotateNoTrim | RailTransformControl::RotateAndTrim => (1.0, 1.0),
         };
         RailFrame {
             origin: self.first.eval(t),
@@ -237,7 +291,7 @@ fn square_to(vector: Vector, main: Vector) -> Vector {
 }
 
 /// `vector` after the smallest turn that moves `from` to `to`.
-fn turned_with(vector: Vector, from: Vector, to: Vector) -> Vector {
+pub(super) fn turned_with(vector: Vector, from: Vector, to: Vector) -> Vector {
     let axis = vec3::cross(from, to);
     let sine = vec3::norm(axis);
     if sine <= SOLVER_RELATIVE_TOL {

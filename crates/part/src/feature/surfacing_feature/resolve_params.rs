@@ -9,6 +9,14 @@ use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFil
 use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
 use std::collections::BTreeMap;
 
+/// The angle arguments of a square surface, in the order of its boundaries.
+const TANGENT_ANGLES: [&str; 4] = [
+    "c0TangentAngle",
+    "c1TangentAngle",
+    "d0TangentAngle",
+    "d1TangentAngle",
+];
+
 /// Evaluate `parameter_expressions` against `parameters` and apply each scalar onto `op`.
 ///
 /// # Example
@@ -59,6 +67,7 @@ pub(super) fn apply_single_parameter(
 ) -> bool {
     let cm = quantity_to_cm(qty, scale);
     apply_primary_parameter(op, key, qty, cm)
+        || apply_square_parameter(op, key, qty, cm)
         || apply_blend_or_modify_parameter(op, key, qty, cm)
         || apply_primitive_parameter(op, key, cm)
         || apply_mesh_size(op, key, cm)
@@ -78,13 +87,28 @@ fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity
             apply_skin_crown(options, qty, cm);
         }
         (SurfacingOperation::Rail { crown, .. }, "crown")
-        | (SurfacingOperation::Network { crown, .. }, "crown")
-        | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
+        | (SurfacingOperation::Network { crown, .. }, "crown") => *crown = cm,
+        (SurfacingOperation::Rail { shape, .. }, "rotation") => {
+            shape.single.rotation_rad = qty.value;
+        }
         (SurfacingOperation::ContourSections { planes, .. }, _) => return planes.set_size(key, cm),
         (SurfacingOperation::Revolve { .. }, _) => {
             return apply_revolve_parameter(op, key, qty, cm);
         }
         _ => return false,
+    }
+    true
+}
+
+fn apply_square_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
+    let SurfacingOperation::Square { crown, fill, .. } = op else {
+        return false;
+    };
+    let side = TANGENT_ANGLES.iter().position(|name| *name == key);
+    match side {
+        Some(side) => fill.tangent_angles[side] = qty.value,
+        None if key == "crown" => *crown = cm,
+        None => return false,
     }
     true
 }

@@ -219,9 +219,6 @@ fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
     four adjacent surfaces where two face inward, with known control point positions|\
     four fillets with natural side edges that meet at the apex of a pyramid|\
     its Flow Control is Extend at the start, Default in the interior and Edge align at the end|\
-    its Rotate Xform is 30 degrees and its Scale Xform is 2|\
-    its Sweep Mode is Parallel, its Sweep Pivot is On curve and its Fixed Curve is Gen\\.|\
-    its generation curve pivot parameter is 0\\.7 and its rail pivot parameter is 0\\.5|\
     layer \"body\" with a symmetry plane through 1 2 3 with normal 0 0 1|\
     layer \"body\" with symmetry on and layer \"trim\" with symmetry off\
     )$")]
@@ -280,8 +277,7 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     two surfaces that share an edge|\
     two surfaces with facing edges and two straight profile curves that each touch both edges|\
     two untrimmed surfaces that share one edge within the stitching tolerance|\
-    two walls and a floor surface that meets both walls|\
-    whose boundaries 2, 3 and 4 are G0 Position with Rebuild off\
+    two walls and a floor surface that meets both walls\
     )$")]
 fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
     if step.value == "two surfaces on different layers" {

@@ -44,10 +44,7 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
-    Rail is active with 1 generation curve and 2 rails|\
-    Rebuild is off for the rail|\
     Scale target to full axis length is off|\
-    Square is active and four boundaries are selected|\
     Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
@@ -148,13 +145,7 @@ fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
     a committed profile sweep with Explicit control on, degree 3 in both directions, Rebuild on and Bezier surfaces on|\
     a committed profile sweep with Modify range on and the path range 0\\.25 to 0\\.75|\
     a committed profile sweep with Profile orientation Parallel, Frame travel Parallel and Transition type Local|\
-    a committed radial array with Rotate Duplicates on, Fit to Circle on and Center Original off|\
-    a committed rail surface built with Curve Segments on|\
-    a committed rail surface with 1 generation curve and 1 rail|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Non-proportional scale\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Rotate and trim\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Rotate no trim\"|\
-    a committed rail surface with 1 generation curve and 2 rails whose Transform Control is \"Scale\"\
+    a committed radial array with Rotate Duplicates on, Fit to Circle on and Center Original off\
     )$")]
 fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);
@@ -164,10 +155,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
     a committed revolve about the local Y axis of its profile curve|\
     a committed revolve whose axis is a picked vector object|\
     a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
-    a committed square surface whose boundary 1 is G1 Tangent with Rebuild on|\
-    a committed square surface with Blend Type Cubic and the influence factors 0\\.2 and 0\\.5|\
-    a committed square surface with Blend Type Cubic, 1-3 Boundary Blend 0\\.3 and 2-4 Boundary Blend 0\\.7|\
-    a committed square surface with Insert at Midpoint off|\
     a committed surface array with Primary Rotation on and a rotation per step of 0, 0 and 15 degrees|\
     a committed surface array with Primary Specify Number, Number 6, Start 0\\.1, End 0\\.9, Scale 1\\.2, Offset 2 mm and Stagger on|\
     a committed surface array with Primary Specify Spacing and Spacing 25 mm|\

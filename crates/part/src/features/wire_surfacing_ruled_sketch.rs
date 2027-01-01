@@ -61,6 +61,7 @@ fn ruled_rail_op(
         crown: 0.0,
         continuity: None,
         parallel: true,
+        shape: Default::default(),
     })
 }
 

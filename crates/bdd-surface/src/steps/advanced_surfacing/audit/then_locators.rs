@@ -158,7 +158,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first curve is reshaped so that its end lies on the second curve|\
     the first curve reports Chord and the second reports Uniform knot spacing|\
     the first curve reports Relaxed and the second reports Tight|\
-    the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
     the first layer of the reference is hidden|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
     the fit feature lists those 18 triangles of the mesh as its region|\
@@ -174,7 +173,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the folder is Reference and layer A is stored as Pickable|\
-    the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
@@ -188,10 +186,6 @@ fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the limit surface is smooth across the edge|\
     the line has exactly three keypoints: its start, its end and its middle|\
-    the list offers Closest, Off curve and On curve|\
-    the list offers Natural, View and Parallel|\
-    the list offers Rail and Gen\\.|\
-    the list offers exactly Scale, Non-proportional scale, Rotate no trim and Rotate and trim|\
     the local-axis angles of the surface read \"0 0 0\"|\
     the local-axis angles of the surface read \"0 0 45\" in degrees\
     )$")]

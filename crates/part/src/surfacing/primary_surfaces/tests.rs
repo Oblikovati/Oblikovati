@@ -443,7 +443,10 @@ fn rail_multi_generation_non_proportional_preserves_height() {
     let rail1 = NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 10.0, 0.0]);
     let rail2 = NurbsCurve3D::line([4.0, 0.0, 0.0], [8.0, 10.0, 0.0]);
     let np_opts = rail::RailOptions {
-        transform_control: rail::RailTransformControl::NonProportional,
+        shape: rail::RailShape {
+            transform_control: rail::RailTransformControl::NonProportional,
+            ..Default::default()
+        },
         ..Default::default()
     };
 

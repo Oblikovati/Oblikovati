@@ -170,6 +170,10 @@ fn sync_square_edges_from_options(
 }
 
 fn has_synthetic_two_edge_closers(op: &SurfacingOperation) -> bool {
+    // The four boundaries of a square with options are inputs, also when two of them are lines.
+    if matches!(op, SurfacingOperation::Square { fill, .. } if !fill.is_plain()) {
+        return false;
+    }
     let SurfacingOperation::Square { c0, c1, d0, d1, .. } = op else {
         return false;
     };

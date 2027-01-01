@@ -11,7 +11,7 @@ use crate::{
         align_rebuild::{AlignSurfaceOptions, align_surface_edge_with_options},
         primary_surfaces::{
             NurbsSurfacePatch, PrimarySurfaceError,
-            rail::{RailOptions, rail_surface_multi},
+            rail::{RailOptions, RailShape, RailTransformControl, rail_surface_multi},
         },
     },
     tolerances::CONFUSION_TOL,
@@ -53,15 +53,45 @@ fn moved_surface(
         more_profiles,
         rail_1,
         rail_2,
+        shape,
         ..
     } = op
     else {
         return unexpected_variant_err("rail");
     };
     let curves = [std::slice::from_ref(profile), more_profiles].concat();
-    let mut options = RailOptions::default();
-    (options.fewest_degree, options.fewest_spans) = (degree_for(sides, &curves), fewest_spans);
+    let options = options_for(shape, sides, &curves, fewest_spans)?;
     rail_surface_multi(&curves, rail_1, rail_2.as_ref(), &options)
+}
+
+fn options_for(
+    shape: &RailShape,
+    sides: &[SquareBoundaryConstraint],
+    curves: &[NurbsCurve3D],
+    fewest_spans: usize,
+) -> Result<RailOptions, PrimarySurfaceError> {
+    require_complete_rails(shape, sides)?;
+    Ok(RailOptions {
+        shape: *shape,
+        fewest_degree: degree_for(sides, curves),
+        fewest_spans,
+    })
+}
+
+/// A continuity joins a complete side of the surface to a complete edge of another one.
+fn require_complete_rails(
+    shape: &RailShape,
+    sides: &[SquareBoundaryConstraint],
+) -> Result<(), PrimarySurfaceError> {
+    let has_part = shape.segments.is_some();
+    let leaves_rail = shape.transform_control == RailTransformControl::RotateNoTrim;
+    match !sides.is_empty() && (has_part || leaves_rail) {
+        true => Err(PrimarySurfaceError::InvalidInput(format!(
+            "continuity on a rail with {shape:?}: expected complete rails at the sides of the \
+             surface, without Curve Segments and Rotate no trim"
+        ))),
+        false => Ok(()),
+    }
 }
 
 /// The degree that gives each rail its own rows, or zero without a continuity.

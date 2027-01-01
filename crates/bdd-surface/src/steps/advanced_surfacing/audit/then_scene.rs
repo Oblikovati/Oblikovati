@@ -48,7 +48,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     the primary range is from 0\\.2 to 0\\.8|\
     the primary surface is trimmed along the boundary of the corner surface|\
     the projected curve updates to the new closest positions on the mesh|\
-    the prompt states that a rational rail curve needs Rebuild|\
     the radius station of 4 mm at the middle is still present|\
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\
     the radius stations show 2 mm at the start, 4 mm at the middle and 2 mm at the end\
@@ -164,9 +163,7 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
     three blend surfaces and one base surface are listed as its inputs|\
-    two influence factor fields are available|\
-    two trimmed surfaces exist|\
-    with Blend Type Linear the two influence factor fields are not available\
+    two trimmed surfaces exist\
     )$")]
 fn then_audit_group_49(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);

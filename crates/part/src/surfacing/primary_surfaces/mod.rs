@@ -17,11 +17,13 @@ pub mod primitives_ext;
 pub mod rail;
 mod rail_contacts;
 mod rail_frames;
+mod rail_shape;
 pub mod revolve;
 mod revolve_turn;
 pub mod skin;
 mod skin_closed;
 mod skin_helpers;
+mod square_fill;
 
 #[cfg(test)]
 mod skin_crown_tests;
@@ -41,6 +43,7 @@ pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
 pub use revolve_turn::{RevolveTurn, turned_surface};
 pub use skin::{SkinCrownMode, SkinOptions, skin_surface, skin_surface_with_options};
+pub use square_fill::{SquareBlendType, SquareFill};
 
 use std::fmt;
 

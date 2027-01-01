@@ -115,8 +115,7 @@ pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
-pub(crate) use resolve_mesh_subd::CageTuple;
-pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
+pub(crate) use resolve_mesh_subd::{CageTuple, faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
@@ -124,13 +123,17 @@ pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::mesh::TriangleMesh;
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions};
-use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
-use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
+use crate::surfacing::primary_surfaces::{
+    NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
+};
+use crate::surfacing::{
+    ContinuityOrder, NurbsCurve3D,
+    align_rebuild::AlignSurfaceOptions,
+    mesh::TriangleMesh,
+    symmetry::SurfaceBoundaryEdge,
+    trim_extend::{ExtendMode, TrimKeepRegion},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -184,6 +187,8 @@ pub enum SurfacingOperation {
         continuity: Option<ContinuityOrder>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         parallel: bool,
+        #[serde(default, skip_serializing_if = "RailShape::is_plain")]
+        shape: RailShape,
     },
     Square {
         c0: NurbsCurve3D,
@@ -194,6 +199,8 @@ pub enum SurfacingOperation {
         crown: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         boundary_continuity: Option<ContinuityOrder>,
+        #[serde(default, skip_serializing_if = "SquareFill::is_plain")]
+        fill: SquareFill,
     },
     Revolve {
         profile: NurbsCurve3D,

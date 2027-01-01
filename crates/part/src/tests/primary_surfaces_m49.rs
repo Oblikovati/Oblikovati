@@ -328,7 +328,7 @@ fn m49_unified_curve_to_surface_brep_roundtrip_and_align_chain() {
 fn m49_step6a_crowned_skin_and_multigen_birail() {
     use crate::tests::harness::oblikovati_model::surfacing::primary_surfaces::{
         SkinCrownMode, SkinOptions,
-        rail::{RailOptions, RailTransformControl, rail_surface_multi},
+        rail::{RailOptions, RailShape, RailTransformControl, rail_surface_multi},
         skin_surface_with_options,
     };
 
@@ -361,7 +361,10 @@ fn m49_step6a_crowned_skin_and_multigen_birail() {
         &r1,
         Some(&r2),
         &RailOptions {
-            transform_control: RailTransformControl::NonProportional,
+            shape: RailShape {
+                transform_control: RailTransformControl::NonProportional,
+                ..Default::default()
+            },
             ..Default::default()
         },
     )

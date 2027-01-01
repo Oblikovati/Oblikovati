@@ -92,6 +92,7 @@ fn car_splitter_rail_op() -> SurfacingOperation {
         crown: 0.0,
         continuity: None,
         parallel: false,
+        shape: Default::default(),
     }
 }
 

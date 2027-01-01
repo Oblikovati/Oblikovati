@@ -1,26 +1,33 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the Rail and Square surfaces.
-use super::{super::curve_input::CurveInputs, KIND_SQUARE};
+use super::{super::curve_input::CurveInputs, KIND_SQUARE, rail_options, square_options};
 use crate::{
-    feature::surfacing_feature::{SurfacingOperation, orient_square_quad_curves},
+    feature::surfacing_feature::{
+        SurfacingEvalOptions, SurfacingOperation, orient_square_quad_curves,
+    },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
-        wire_surfacing_refs::finalize_with_refs,
+        wire_surfacing_refs::{finalize_with_eval_options, finalize_with_refs},
     },
+    surfacing::primary_surfaces::SquareFill,
 };
 use serde_json::Value;
 
 pub(crate) const RAIL_ARGS: ArgTable = ArgTable {
-    text: &["crown", "rail1Continuity", "rail2Continuity"],
+    text: rail_options::TEXT_ARGS,
+    number: rail_options::NUMBER_ARGS,
+    boolean: rail_options::SWITCH_ARGS,
     list: &["moreProfiles"],
     object: &["profile", "rail1", "rail2"],
     ..NO_ARGS
 };
 
 pub(crate) const SQUARE_ARGS: ArgTable = ArgTable {
-    text: &["crown"],
+    text: square_options::TEXT_ARGS,
+    number: square_options::NUMBER_ARGS,
+    boolean: square_options::SWITCH_ARGS,
     object: &["c0", "c1", "d0", "d1"],
     ..NO_ARGS
 };
@@ -49,16 +56,31 @@ pub(crate) fn add_square(
     args: &Value,
 ) -> AddedFeature {
     let mut curves = CurveInputs::new(doc, eval, args, KIND_SQUARE);
+    let fill = square_options::read_fill(curves.source(), curves.doc)?;
+    let operation = square_operation(&mut curves, fill)?;
+    let references = curves.references()?;
+    let own = &references.sketch_curve_refs;
+    let options = SurfacingEvalOptions {
+        boundary_options: Some(square_options::neighbours(&mut curves, &fill, own)?),
+        ..Default::default()
+    };
+    finalize_with_eval_options(curves.doc, KIND_SQUARE, operation, references, options)
+}
+
+fn square_operation(
+    curves: &mut CurveInputs<'_>,
+    fill: SquareFill,
+) -> Result<SurfacingOperation, DomainError> {
     let mut side = |key| curves.curve(key);
     let sides = [side("c0")?, side("c1")?, side("d0")?, side("d1")?];
     let (c0, c1, d0, d1) = orient_square_quad_curves(sides.each_ref());
-    let operation = SurfacingOperation::Square {
+    Ok(SurfacingOperation::Square {
         c0,
         c1,
         d0,
         d1,
-        crown: crown(&curves)?,
+        crown: crown(curves)?,
         boundary_continuity: None,
-    };
-    finish(curves, operation)
+        fill,
+    })
 }
