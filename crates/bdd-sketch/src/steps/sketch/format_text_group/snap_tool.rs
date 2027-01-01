@@ -62,8 +62,6 @@ pub(super) fn choose(world: &mut BddWorld) {
 pub(in crate::steps::sketch) fn turn(world: &mut BddWorld, on: bool) {
     open_menu(world);
     if curve_format::menu_row(world, ROW).checked != on {
-        // The application saves this option, thus the next scenario must not get this window.
-        world.shell.isolated_profile = true;
         choose(world);
         open_menu(world);
     }

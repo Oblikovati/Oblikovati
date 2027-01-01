@@ -121,7 +121,7 @@ fn ff_sphere_then_returns_to_3d_model_with_solid_body(world: &mut BddWorld) {
 #[given("the generated form is open for editing in Freeform")]
 fn ff_sphere_given_generated_form_open_for_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[when("the user starts Sphere, selects XZ Plane and specifies a center")]

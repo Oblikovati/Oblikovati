@@ -35,7 +35,7 @@ fn assert_x(rt: &mut Runtime, expected: f64) {
 
 fn click(rt: &mut Runtime, at: [f64; 3]) -> bool {
     let pixel = rt.badge_pixel(at).expect("a place in the view");
-    let taken = rt.try_route_evaluation_click(pixel);
+    let taken = rt.try_route_evaluation_click(pixel, false);
     frame(rt);
     taken
 }

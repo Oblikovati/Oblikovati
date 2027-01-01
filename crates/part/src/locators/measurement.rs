@@ -51,6 +51,9 @@ pub(crate) struct LocatorValue {
     pub(crate) is_tie: bool,
 }
 
+/// A line of a comb with the size of its deviation in cm.
+pub(crate) type SizedLine = (f64, Vec<Vec3>);
+
 /// What a locator shows now.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct LocatorReading {
@@ -75,6 +78,8 @@ pub(crate) struct LocatorReading {
     pub(crate) stations: Vec<(Vec3, Option<String>)>,
     /// The results of the edges, each at its place, and whether the edge passes.
     pub(crate) edges: Vec<(Vec3, String, bool)>,
+    /// The needles of a deviation, each with its size in cm.
+    pub(crate) needles: Vec<SizedLine>,
     /// The lines of a comb, each with whether the check passes there.
     pub(crate) comb: Vec<(Vec<Vec3>, bool)>,
 }
@@ -118,6 +123,7 @@ impl EvaluatedPart {
             LocatorKind::GapCheck => self.gap_reading(locator),
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
+            LocatorKind::CurveDeviation => self.curve_deviation_reading(locator),
             LocatorKind::CurveCurvature => self.curve_curvature_reading(locator),
             LocatorKind::AngularDeviation => self.angular_reading(locator),
             LocatorKind::ArcLength => self.arc_length_reading(locator),

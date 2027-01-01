@@ -56,6 +56,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Delete the selected locators as one step; `false` when no locator is selected.
     pub(in crate::runtime) fn delete_picked_locators(&mut self) -> Result<bool, String> {
+        if self.clear_rulers() {
+            return Ok(true);
+        }
         let picked = self.picked_locators();
         let document = self.workspace.active_document_id();
         let Some(document) = document.filter(|_| !picked.is_empty()) else {

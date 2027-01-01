@@ -9,6 +9,19 @@ static_assert(IMGUI_VERSION_NUM == 18920, "Review outer splitter geometry for th
 constexpr float outer_splitter_width = 2.0f;
 constexpr float outer_splitter_hover_padding = 4.0f;
 
+// ImGui keeps the central node in the root, but a panel that leaves its dock deletes that node, and
+// the root keeps the old pointer until the next DockSpace call. The tree itself is always correct
+// (#4405).
+ImGuiDockNode* find_central_node(ImGuiDockNode* node) {
+    if (!node || node->IsLeafNode()) return node && node->IsCentralNode() ? node : nullptr;
+    ImGuiDockNode* first = find_central_node(node->ChildNodes[0]);
+    return first ? first : find_central_node(node->ChildNodes[1]);
+}
+
+ImGuiDockNode* central_dock_node(ImGuiID dockspace) {
+    return find_central_node(ImGui::DockBuilderGetNode(dockspace));
+}
+
 ImGuiDockNode* horizontal_dock_sibling(ImGuiDockNode* node) {
     ImGuiDockNode* parent = node->ParentNode;
     if (parent->SplitAxis != ImGuiAxis_X) return nullptr;
@@ -148,7 +161,7 @@ void align_native_splitter(const ImGuiDockNode* dock, float width) {
 }
 
 ImGuiID draw_outer_dockspace(ImGuiID id, ImVec2 size, ImGuiID& anchor) {
-    auto* center = ImGui::DockBuilderGetCentralNode(id);
+    auto* center = central_dock_node(id);
     const auto budget = measure_outer_docks(center, size.x);
     auto* dock = dragged_outer_dock(center, ImGui::DockBuilderGetNode(id)->HostWindow);
     const ImGuiID active = GImGui->ActiveId;

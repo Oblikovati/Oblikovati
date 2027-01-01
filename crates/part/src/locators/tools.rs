@@ -123,7 +123,10 @@ const TOOLS: [LocatorTool; 19] = [
         name: "Curve Deviation",
         panel: Some("Curve to Curve Deviation"),
         slots: &[
-            (LocatorSlot::Curve, "Select a curve to measure from"),
+            (
+                LocatorSlot::Curve,
+                "Select a curve to measure from, or Shift+LMB to add a deviation locator to an active locator, or pick another locator",
+            ),
             (LocatorSlot::Curve, "Select a curve to measure to"),
         ],
     },

@@ -14,6 +14,7 @@ use super::{
 use crate::{
     eval::EvaluatedPart,
     kernel::body_queries::curve_ends::{CurveEnd, curve_ends},
+    surfacing::tool_contract::ClassAContinuityTolerances,
     tolerances::SINGULARITY_TOL,
     vec3::{add, dist, norm, scale, sub},
 };
@@ -58,9 +59,34 @@ pub(super) fn curve_continuity_rows(
 }
 
 /// The two ends that meet.
-struct Joint([CurveEnd; 2]);
+pub(super) struct Joint(pub(super) [CurveEnd; 2]);
 
 impl Joint {
+    /// The two ends, one of each curve, that are nearest to each other.
+    pub(super) fn nearest([from, to]: [[CurveEnd; 2]; 2]) -> Self {
+        let others = [[from[0], to[1]], [from[1], to[0]], [from[1], to[1]]];
+        let others = others.into_iter().map(Self);
+        others.fold(Self([from[0], to[0]]), |best, it| {
+            if it.gap() < best.gap() { it } else { best }
+        })
+    }
+
+    /// Whether the difference of the continuity `level` alone is small enough.
+    pub(super) fn passes(&self, level: usize, limits: ClassAContinuityTolerances) -> bool {
+        self.misses(limits)[level].is_none()
+    }
+
+    /// Each difference that is too large, with its unit.
+    pub(super) fn misses(&self, limits: ClassAContinuityTolerances) -> [Option<String>; 3] {
+        let [gap, angle, ratio] = [0, 1, 2].map(|level| self.difference(level));
+        let (gap, angle) = (gap * MM_PER_CM, angle.to_degrees());
+        [
+            (!limits.passes_g0(gap)).then(|| format!("{gap:.3} mm")),
+            (!limits.passes_g1(angle)).then(|| format!("{angle:.2} deg")),
+            (!limits.passes_g2(ratio)).then(|| format!("{:.1} %", 100.0 * ratio)),
+        ]
+    }
+
     fn gap(&self) -> f64 {
         dist(self.0[0].at, self.0[1].at)
     }
@@ -152,7 +178,7 @@ fn joint_of(ends: [[CurveEnd; 2]; 2], near: [f64; 2], is_one: bool) -> Result<Jo
 
 fn reading(options: &LocatorOptions, joint: &Joint) -> LocatorReading {
     let level = DISPLAY.of(options);
-    let misses = misses(options, joint);
+    let misses = joint.misses(options.limits());
     let at = joint.0[0].at;
     let verdict = |level: usize| format!("G{level}: {}", verdict(misses[level].as_deref()));
     LocatorReading {
@@ -165,20 +191,8 @@ fn reading(options: &LocatorOptions, joint: &Joint) -> LocatorReading {
     }
 }
 
-fn verdict(miss: Option<&str>) -> String {
+pub(super) fn verdict(miss: Option<&str>) -> String {
     miss.map_or_else(|| "pass".into(), |miss| format!("fail with {miss}"))
-}
-
-/// Each difference that is too large, with its unit.
-fn misses(options: &LocatorOptions, joint: &Joint) -> [Option<String>; 3] {
-    let limits = options.limits();
-    let [gap, angle, ratio] = [0, 1, 2].map(|level| joint.difference(level));
-    let (gap, angle) = (gap * MM_PER_CM, angle.to_degrees());
-    [
-        (!limits.passes_g0(gap)).then(|| format!("{gap:.3} mm")),
-        (!limits.passes_g1(angle)).then(|| format!("{angle:.2} deg")),
-        (!limits.passes_g2(ratio)).then(|| format!("{:.1} %", 100.0 * ratio)),
-    ]
 }
 
 /// The bar of the difference that the user wants to see.

@@ -106,6 +106,8 @@ fn when_click_dim_props_cancel(world: &mut BddWorld) {
 
 #[when("the user starts General Dimension and clicks the visible right-hand 4 annotation")]
 fn when_start_dim_click_d1(world: &mut BddWorld) {
+    // The texts are 5 mm apart. In the view of the full sketch one of them covers the other one.
+    pick::look_at_area(world, [0.2, 0.4], 2.0);
     round_tool::reopen(world, "4");
 }
 

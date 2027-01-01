@@ -51,6 +51,14 @@ pub(super) const CURVATURE: ListField = ListField {
     usual: 3,
 };
 
+/// The continuity of a chain of curves, and the one that Connect checks.
+pub(super) const CONNECTED: ListField = ListField {
+    id: "connected",
+    label: "Continuity",
+    options: &["G0", "G1", "G2"],
+    usual: 0,
+};
+
 /// What the length of a needle of a curvature comb shows.
 pub(super) const PLOT: ListField = ListField {
     id: "plotValue",
@@ -74,8 +82,8 @@ pub(super) const PICK: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 8] = [
-    &FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK, &PLOT, &COMB_LOOK,
+const FIELDS: [&ListField; 9] = [
+    &FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK, &PLOT, &COMB_LOOK, &CONNECTED,
 ];
 
 /// Whether the panel has an option `value` for the list `id`.
@@ -98,12 +106,21 @@ impl ListField {
     }
 
     pub(super) fn control(&self, options: &LocatorOptions) -> PanelControlSpec {
+        self.choice(options, false)
+    }
+
+    /// The options side by side and not in a list.
+    pub(super) fn radio(&self, options: &LocatorOptions) -> PanelControlSpec {
+        self.choice(options, true)
+    }
+
+    fn choice(&self, options: &LocatorOptions, radio: bool) -> PanelControlSpec {
         PanelControlSpec::EnumChoice {
             id: self.id.into(),
             label: self.label.into(),
             options: self.options.iter().map(|it| (*it).to_owned()).collect(),
             selected: self.chosen(options).into(),
-            radio: false,
+            radio,
         }
     }
 

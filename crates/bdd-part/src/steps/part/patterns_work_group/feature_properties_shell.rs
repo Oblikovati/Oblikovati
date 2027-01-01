@@ -81,7 +81,7 @@ fn create_and_accept_feature_from_sketch1(world: &mut BddWorld, feature: String,
 #[when(regex = r"^the user chooses Edit Feature on (Extrusion1|Revolution1) in the model browser$")]
 fn choose_edit_feature_in_browser(world: &mut BddWorld, feature: String) {
     right_click_part_widget(world, &feature);
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[then(
