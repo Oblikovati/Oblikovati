@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The mirrored copy of each kind of 3D sketch curve (#4430).
+//! The copy of each kind of 3D sketch curve (#4430).
 
-use super::{Ids, MirrorPlane, equation};
+use super::{CopyPlace, Ids, equation};
 use crate::{
     SketchError,
     sketch::SketchEntityId,
@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 struct Copies<'a> {
     source: &'a SpatialSketch,
     selected: &'a Ids,
-    plane: MirrorPlane,
+    place: CopyPlace,
     ids: &'a mut RecipeIdAllocator,
     recipe: SpatialSketchRecipe,
     points: BTreeMap<SketchEntityId, SketchEntityId>,
@@ -24,16 +24,16 @@ struct Copies<'a> {
 }
 
 /// The recipe of `source` with the copies, and the identities of the copies.
-pub(super) fn mirrored(
+pub(super) fn copied(
     source: &SpatialSketch,
     selected: &Ids,
-    plane: MirrorPlane,
+    place: CopyPlace,
     ids: &mut RecipeIdAllocator,
 ) -> Result<(SpatialSketchRecipe, Vec<u64>), SketchError> {
     let mut copies = Copies {
         source,
         selected,
-        plane,
+        place,
         ids,
         recipe: source.recipe(),
         points: BTreeMap::new(),
@@ -72,7 +72,7 @@ impl Copies<'_> {
 
     fn add_point(&mut self, position: [f64; 3]) -> Result<SketchEntityId, SketchError> {
         let id = self.new_id()?;
-        let position = self.plane.point(position);
+        let position = self.place.point(position);
         self.recipe.points.push(SpatialSketchPoint { id, position });
         Ok(id)
     }
@@ -84,7 +84,7 @@ impl Copies<'_> {
         }
         let row = self.source.point(source).ok_or_else(|| {
             SketchError::Definition(format!(
-                "mirror: expected point {} in the 3D sketch",
+                "copy: expected point {} in the 3D sketch",
                 source.0
             ))
         })?;
@@ -119,7 +119,7 @@ impl Copies<'_> {
             if self.selected.contains(&arc.id) {
                 arc.center = self.point(arc.center)?;
                 (arc.start, arc.end) = (self.point(arc.start)?, self.point(arc.end)?);
-                arc.normal = self.plane.turn_axis(arc.normal);
+                arc.normal = self.place.turn_axis(arc.normal);
                 arc.id = self.curve_id()?;
                 self.recipe.arcs.push(arc);
             }
@@ -152,7 +152,7 @@ impl Copies<'_> {
         for mut handle in handles.into_iter().filter(|it| it.spline == source) {
             handle.id = self.new_id()?;
             handle.spline = copy;
-            handle.tangent = self.plane.direction(handle.tangent);
+            handle.tangent = self.place.direction(handle.tangent);
             self.recipe.spline_handles.push(handle);
         }
         Ok(())
@@ -161,9 +161,9 @@ impl Copies<'_> {
     fn copy_circles(&mut self) -> Result<(), SketchError> {
         for mut circle in self.source.circles().iter().copied() {
             if self.selected.contains(&circle.id) {
-                circle.center = self.plane.point(circle.center);
-                circle.normal = self.plane.turn_axis(circle.normal);
-                circle.x_axis = self.plane.direction(circle.x_axis);
+                circle.center = self.place.point(circle.center);
+                circle.normal = self.place.turn_axis(circle.normal);
+                circle.x_axis = self.place.direction(circle.x_axis);
                 circle.id = self.curve_id()?;
                 self.recipe.circles.push(circle);
             }
@@ -174,12 +174,14 @@ impl Copies<'_> {
     fn copy_helices(&mut self) -> Result<(), SketchError> {
         for mut helix in self.source.helices().iter().cloned() {
             if self.selected.contains(&helix.id) {
-                helix.axis_start = self.plane.point(helix.axis_start);
-                helix.axis_end = self.plane.point(helix.axis_end);
-                helix.start_point = self.plane.point(helix.start_point);
-                // The axis keeps its way, thus the winding and the start angle change.
-                helix.clockwise = !helix.clockwise;
-                helix.start_angle_radians = -helix.start_angle_radians;
+                helix.axis_start = self.place.point(helix.axis_start);
+                helix.axis_end = self.place.point(helix.axis_end);
+                helix.start_point = self.place.point(helix.start_point);
+                if self.place.changes_hand() {
+                    // The axis keeps its way, thus the winding and the start angle change.
+                    helix.clockwise = !helix.clockwise;
+                    helix.start_angle_radians = -helix.start_angle_radians;
+                }
                 if let Some([start, end]) = helix.endpoints {
                     helix.endpoints = Some([self.point(start)?, self.point(end)?]);
                 }
@@ -193,7 +195,7 @@ impl Copies<'_> {
     fn copy_equation_curves(&mut self) -> Result<(), SketchError> {
         for source in self.source.equation_curves() {
             if self.selected.contains(&source.id) {
-                let mut curve = equation::mirrored(source, self.plane);
+                let mut curve = equation::copied(source, self.place);
                 curve.start_point = self.point(source.start_point)?;
                 curve.end_point = self.point(source.end_point)?;
                 curve.id = self.curve_id()?;
@@ -258,7 +260,7 @@ impl Copies<'_> {
     fn copy_path(&mut self, path: Vec<[f64; 3]>, construction: bool) -> Result<(), SketchError> {
         let (Some(first), Some(last)) = (path.first(), path.last()) else {
             return Err(SketchError::Definition(
-                "mirror of a curve with 0 points: expected a curve with a path".into(),
+                "copy of a curve with 0 points: expected a curve with a path".into(),
             ));
         };
         let ends = [self.add_point(*first)?, self.add_point(*last)?];
@@ -275,7 +277,7 @@ impl Copies<'_> {
         self.push_path(ends, path.unwrap_or_default(), construction)
     }
 
-    /// The copy is a free curve through the mirrored path, without a link to the model.
+    /// The copy is a free curve through the copied path, without a link to the model.
     fn push_path(
         &mut self,
         endpoints: [SketchEntityId; 2],
@@ -283,7 +285,7 @@ impl Copies<'_> {
         construction: bool,
     ) -> Result<(), SketchError> {
         let id = self.curve_id()?;
-        let samples = path.into_iter().map(|at| self.plane.point(at)).collect();
+        let samples = path.into_iter().map(|at| self.place.point(at)).collect();
         self.recipe
             .included_curves
             .push(SpatialSketchIncludedCurve {

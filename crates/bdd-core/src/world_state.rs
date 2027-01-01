@@ -20,7 +20,6 @@ pub struct ShellBddState {
     pub accessibility_bus_available: bool,
     pub body_properties_requested: bool,
     pub body_properties_open: bool,
-    pub isolated_profile: bool,
     /// Object visibility captured right before a checklist toggle for "remains unchanged" checks.
     pub object_visibility_before_toggle: Option<oblikovati_api::wire::ObjectVisibilityView>,
     /// Live cameras captured right before each viewport navigation input, oldest first, so

@@ -159,7 +159,6 @@ fn open_visible_assembly_tab(world: &mut BddWorld, relative: &str) -> u64 {
     "disposable copies of \"fixtures/cad/single-occurrence.oad\" and \"fixtures/cad/rigid-assembly-separated-relative-candidate.oad\" are open in adjacent tabs in that order"
 )]
 fn disposable_adjacent_assemblies_open(world: &mut BddWorld) {
-    world.recycle_app();
     world.shell.open_documents.clear();
     world
         .launch_app(&[])

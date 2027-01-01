@@ -9,6 +9,7 @@ use super::super::{
     eval::blackbox::ensure_cv_curve,
     ops::fillet::add_live_surface_fillet,
     ops::trim_stages::when_untrim_with_stages_last,
+    primary::primitives::place_named,
     shared::ensure_part_doc,
     surfaces_ext::align_both::modify_both,
 };
@@ -177,19 +178,9 @@ fn when_audit_group_5(world: &mut BddWorld) {
 fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
     if step.value == "I place a sphere primitive by typing the position 0 0 0" {
-        crate::steps::advanced_surfacing::shared::add_named_feature(
-            world,
-            "surfacePrimitive",
-            serde_json::json!({ "shape": "sphere", "radius": "5 cm" }),
-            "Sphere1",
-        );
+        place_named(world, "Sphere", "Sphere1");
     } else if step.value == "I place a cylinder primitive by typing the position 0 0 0" {
-        crate::steps::advanced_surfacing::shared::add_named_feature(
-            world,
-            "surfacePrimitive",
-            serde_json::json!({ "shape": "cylinder", "radius": "5 cm", "height": "10 cm" }),
-            "Cylinder1",
-        );
+        place_named(world, "Cylinder", "Cylinder1");
     } else if step.value == "I place two blend points on the interior of the surface and finish" {
         // Blend Curve attaches a point to a curve end only, and not to a place on a surface.
         start_not_made(&step.value);

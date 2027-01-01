@@ -154,7 +154,7 @@ fn when_rebuild_a_surface(world: &mut BddWorld) {
     let feature = made(world);
     let row = world.right_click_widget(&feature);
     row.unwrap_or_else(|e| panic!("right-click the feature: {e}"));
-    let edit = world.click_widget("Edit Feature");
+    let edit = world.click_widget_with_role("Edit Feature", "list item");
     edit.unwrap_or_else(|e| panic!("click Edit Feature: {e}"));
 }
 

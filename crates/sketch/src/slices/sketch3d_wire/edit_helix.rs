@@ -131,6 +131,7 @@ fn apply_helix_dimensions(
     request: &EditHelixArgs,
     mode: &str,
 ) -> Result<(), Error> {
+    let growth = growth_per_turn(helix);
     if !request.pitch.trim().is_empty() {
         helix.pitch = eval_length_cm(params, "pitch", &request.pitch)?;
     }
@@ -140,6 +141,28 @@ fn apply_helix_dimensions(
     if !request.height.trim().is_empty() {
         let h = eval_length_cm(params, "height", &request.height)?;
         apply_helix_height(helix, h, mode, request.revolutions)?;
+    }
+    apply_helix_taper(params, helix, request, growth)
+}
+
+/// The change of the radius in one turn, in cm. The contract has this length, and the sketch has
+/// the angle of the cone.
+fn growth_per_turn(helix: &SpatialSketchHelix) -> f64 {
+    helix.pitch * helix.taper_radians.tan()
+}
+
+/// The taper has the same meaning as in `sketch3d.addEntity`: a length for each turn. It was an
+/// angle here (#4405). A request without a taper keeps the `growth`, also with a new pitch.
+fn apply_helix_taper(
+    params: &ParameterSheet,
+    helix: &mut SpatialSketchHelix,
+    request: &EditHelixArgs,
+    growth: f64,
+) -> Result<(), Error> {
+    if !request.taper.trim().is_empty() {
+        helix.taper_radians = super::eval_helix_taper(params, &request.taper, helix.pitch)?;
+    } else if growth != 0.0 && growth_per_turn(helix) != growth {
+        helix.taper_radians = (growth / helix.pitch).atan();
     }
     Ok(())
 }
@@ -172,9 +195,6 @@ fn apply_helix_orientation(
     cw_present: bool,
     start_angle: Option<&serde_json::Value>,
 ) -> Result<(), Error> {
-    if !request.taper.trim().is_empty() {
-        helix.taper_radians = eval_angle_rad(params, "taper", &request.taper)?;
-    }
     if cw_present || request.clockwise {
         helix.clockwise = request.clockwise;
     }
@@ -224,7 +244,7 @@ fn build_helix_view(helix: &SpatialSketchHelix) -> HelixDefinitionView {
         pitch: helix.pitch,
         height: helix.rise_at(helix.turns()),
         revolutions: helix.revolutions,
-        taper: helix.taper_radians,
+        taper: growth_per_turn(helix),
         clockwise: helix.clockwise,
         rows: helix_rows::shown_rows(helix),
         start: helix_rows::shown_end(helix.variation.start),

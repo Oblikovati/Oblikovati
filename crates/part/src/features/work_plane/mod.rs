@@ -226,6 +226,7 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::offset_scalars,
     apply_edit: wire::edit_offset,
     panel_request: panel::offset,
+    selects_result: false,
 };
 
 pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
@@ -253,6 +254,7 @@ pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_parallel,
     panel_request: panel::parallel,
+    selects_result: false,
 };
 
 pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -280,6 +282,7 @@ pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_three_points,
     panel_request: panel::three_points,
+    selects_result: false,
 };
 
 pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
@@ -307,6 +310,7 @@ pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_line_point,
     panel_request: panel::line_point,
+    selects_result: false,
 };
 
 pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -334,6 +338,7 @@ pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_normal_axis,
     panel_request: panel::normal_axis,
+    selects_result: false,
 };
 
 pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -361,6 +366,7 @@ pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::angle_scalars,
     apply_edit: wire::edit_angle_axis,
     panel_request: panel::angle,
+    selects_result: false,
 };
 
 pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
@@ -388,4 +394,5 @@ pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_two_axes,
     panel_request: panel::two_axes,
+    selects_result: false,
 };

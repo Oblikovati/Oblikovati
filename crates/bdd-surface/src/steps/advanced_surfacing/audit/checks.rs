@@ -3,13 +3,14 @@
 
 use super::super::{
     assertions::{assert_bodies_finite, assert_feature_healthy, live_bodies},
-    domain_checks::assert_feature_scalar_cm,
+    domain_checks::{assert_feature_scalar_cm, live_feature_detail},
     edit_panel,
     geometry_probe::{
         Point3, SAME_POINT_CM, distance, edge_poles, edge_samples, eval_edge, feature_body, minus,
         points, surface_at,
     },
     ops::fillet_checks::{MADE_SETS, assert_circular_sections},
+    shared::send_key,
 };
 use super::{
     curve_checks::quadrant,
@@ -83,16 +84,45 @@ pub(super) fn assert_two_face_stitched_shell(world: &BddWorld, feature_name: &st
     assert_bodies_finite(world, 1);
 }
 
-/// The context menu of the sphere in the Model Browser has no Edit Feature command.
+/// The Model Browser has a row for the body of `name`, and the feature has no sizes and no inputs.
+///
+/// # Example
+/// `assert_listed_without_history(world, "Sphere1");`
+pub(super) fn assert_listed_without_history(world: &BddWorld, name: &str) {
+    expect::browser_rows(world, &[name], true);
+    assert!(
+        feature_body(world, name).faces > 0,
+        "{name:?} has no surface"
+    );
+    let detail = live_feature_detail(world, name);
+    let sizes = detail.scalars.unwrap_or_default();
+    let has_size = |label: &str| sizes.iter().any(|size| size.label == label);
+    assert!(
+        !["Radius", "Sweep"].iter().any(|label| has_size(label)),
+        "{name:?} keeps the sizes that made it: {sizes:?}"
+    );
+    assert_eq!(
+        detail.feature_info.kind, "non-parametric-base",
+        "kind of {name:?}"
+    );
+}
+
+/// Edit Feature is not available in the context menu of the sphere, and a double click on its row
+/// opens no panel.
 ///
 /// # Example
 /// `assert_primitive_not_editable(world);`
 pub(super) fn assert_primitive_not_editable(world: &mut BddWorld) {
     world
         .right_click_widget("Sphere1")
-        .unwrap_or_else(|e| panic!("right-click \"Sphere1\" in Model Browser: {e}"));
+        .unwrap_or_else(|e| panic!("right-click Sphere1 in Model Browser: {e}"));
     expect::menu_open(world, true);
-    expect::text_absent(world, &["Edit Feature"]);
+    expect::widget_enabled(world, &["Edit Feature"], false);
+    send_key(world, "Escape");
+    world
+        .double_click_widget("Sphere1")
+        .unwrap_or_else(|e| panic!("double-click Sphere1 in Model Browser: {e}"));
+    expect::dialog_open(world, false);
 }
 
 /// Keep the quadrant in which the curve fillet was made.

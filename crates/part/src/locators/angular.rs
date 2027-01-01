@@ -14,13 +14,7 @@ use super::{
 use crate::{
     eval::EvaluatedPart,
     features::wire_continuity::shared::{EdgeSearch, EdgeSide, EdgeStation, SharedEdge},
-    kernel::{
-        NamedSolid,
-        body_queries::{
-            curve_ends::{CurveEnd, curve_ends},
-            hex_key,
-        },
-    },
+    kernel::body_queries::curve_ends::{CurveEnd, curve_ends},
     surfacing::tool_contract::ClassAContinuityTolerances,
     tolerances::CONFUSION_TOL,
     vec3::{dist, scale},
@@ -139,11 +133,6 @@ impl EvaluatedPart {
             }
         }
         Ok(vec![key.to_owned()])
-    }
-
-    fn edge_keys(&self, solid: &NamedSolid) -> Result<Vec<String>, String> {
-        let keys = solid.edge_reference_keys(self.scope(), self.document_guid())?;
-        Ok(keys.iter().map(|key| hex_key(key)).collect())
     }
 
     /// An edge without a direction at its end, such as the one at the top of a cone, continues

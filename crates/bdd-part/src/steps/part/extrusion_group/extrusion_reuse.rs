@@ -104,7 +104,7 @@ fn given_open_source_breadcrumb(world: &mut BddWorld) {
     preset_ops::open_draft(world, "Extrude");
     panel::accept(world, "Extrude");
     right_click_part_widget(world, "Extrusion1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
     for step in BREADCRUMB {
         expect::text_shown(world, &[step]);
     }

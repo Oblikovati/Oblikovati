@@ -3,6 +3,7 @@
 //!
 //! The API has no kind for it; the name is that of the previous host.
 mod panel;
+pub(crate) use panel::is_shown;
 mod shown;
 mod wire_add;
 
@@ -15,6 +16,8 @@ use shown::shown_primitive;
 pub(crate) use wire_add::{PRIMITIVE_ARGS, add_primitive};
 
 pub(crate) const KIND_PRIMITIVE: &str = "surfacePrimitive";
+/// The option to keep the sizes, so that Edit Feature and the parameters can change them.
+const HISTORY: &str = "history";
 
 /// One shape: panel text, API name, and the arguments that it reads.
 struct PrimitiveShape {
@@ -39,7 +42,7 @@ const SHAPES: [PrimitiveShape; 6] = [
         "cylinder",
         &["axis", "radius", "height", "sweep", "capped"],
     ),
-    shape("Sphere", "sphere", &["radius", "sweep"]),
+    shape("Sphere", "sphere", &["sphereType", "radius", "sweep"]),
     shape(
         "Cone",
         "cone",
@@ -55,21 +58,28 @@ const SHAPES: [PrimitiveShape; 6] = [
     shape(
         "Torus",
         "torus",
-        &["axis", "radius", "secondRadius", "sweep"],
+        &["axis", "majorRadius", "minorRadius", "sweep"],
     ),
 ];
+
+/// The sphere types: panel text and API name. The first one is the default.
+const SPHERE_TYPES: [(&str, &str); 2] = [("Surface", "surface"), ("Shell No-Pole", NO_POLES)];
+/// Six patches without a degenerate point.
+const NO_POLES: &str = "shellNoPole";
 
 const fn length(key: &'static str, label: &'static str) -> ScalarArg {
     let unit = "cm";
     ScalarArg { key, label, unit }
 }
 
-const SCALARS: [ScalarArg; 6] = [
+const SCALARS: [ScalarArg; 8] = [
     length("radius", "Radius"),
     length("secondRadius", "Second Radius"),
     length("width", "Width"),
     length("depth", "Depth"),
     length("height", "Height"),
+    length("majorRadius", "Major Radius"),
+    length("minorRadius", "Minor Radius"),
     ScalarArg {
         key: "sweep",
         label: "Sweep",
@@ -77,7 +87,13 @@ const SCALARS: [ScalarArg; 6] = [
     },
 ];
 
-pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
+pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = PartSliceSpec {
+    // The user moves a new primitive, or changes its control points, next.
+    selects_result: true,
+    ..surfacing_slice_spec(PRIMITIVE_CONFIG)
+};
+
+const PRIMITIVE_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
     command_id: "Surface.Primitive",
     label: "Surface Primitive",
     tab: "Surface",
@@ -97,10 +113,10 @@ pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     scalars,
     apply_edit,
     panel_request: panel::request,
-});
+};
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
-    let sizes = shown_primitive(def).map_or([None; 6], |shown| shown.sizes);
+    let sizes = shown_primitive(def).map_or([None; 8], |shown| shown.sizes);
     scalar_list(&SCALARS, sizes)
 }
 
@@ -112,3 +128,6 @@ fn apply_edit(
 ) -> Result<PartFeatureDefinition, DomainError> {
     edit_with_args(doc, eval, request, &SCALARS)
 }
+
+#[cfg(test)]
+mod tests;

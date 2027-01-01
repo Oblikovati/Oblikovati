@@ -60,10 +60,18 @@ impl BddWorld {
     /// The window answers a request after the input that came before it, thus the time of a slow
     /// frame has no influence. A closed application gives an error, which the next step reports.
     ///
+    /// # Panics
+    /// When the window gives no answer in the time of a request. The step fails here, because the
+    /// late answer would be read as the answer to the next request (#4405).
+    ///
     /// Example: `world.click_at(place)?; world.settle_input();`
     pub fn settle_input(&self) {
-        if let Ok(app) = self.app() {
-            let _ = app.call_wire("documents.list", b"{}");
+        let Ok(app) = self.app() else { return };
+        let answer = app.call_wire("documents.list", b"{}");
+        if let Err(error) = answer
+            && is_no_answer(&error.to_string())
+        {
+            panic!("expected the window to draw the last input, got no answer: {error}");
         }
     }
 
@@ -304,6 +312,14 @@ impl BddWorld {
     }
 }
 
+/// Ends of the error text of a read that reached its time limit: Linux, macOS, and Windows.
+const NO_ANSWER: [&str; 3] = ["(os error 11)", "(os error 35)", "(os error 10060)"];
+
+/// Whether the error of a request tells that the application gave no answer in time.
+fn is_no_answer(error: &str) -> bool {
+    NO_ANSWER.iter().any(|end| error.ends_with(end))
+}
+
 /// Ribbon overflow groups that hide 3D sketch tools when the ribbon is narrow, with the tool
 /// names each group hides.
 const SKETCH3D_RIBBON_OVERFLOW: &[(&str, &[&str])] = &[
@@ -420,6 +436,25 @@ pub fn window_info_from_a11y_nodes(
         title: node.name.clone(),
         bounds: [x, y, w.max(64), h.max(64)],
     })
+}
+
+#[cfg(test)]
+mod request_time_tests {
+    use super::is_no_answer;
+
+    #[test]
+    fn only_a_request_at_its_time_limit_has_no_answer() {
+        let late =
+            "wire read for \"documents.list\": Resource temporarily unavailable (os error 11)";
+        assert!(is_no_answer(late));
+        for closed in [
+            "wire EOF for \"documents.list\": oblikovati process closed connection",
+            "wire write for \"documents.list\": Broken pipe (os error 32)",
+            "wire read for \"documents.list\": Connection reset by peer (os error 104)",
+        ] {
+            assert!(!is_no_answer(closed), "{closed}");
+        }
+    }
 }
 
 #[cfg(test)]

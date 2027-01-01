@@ -41,6 +41,7 @@ pub(crate) use part_body::change_part;
 mod pdf_import;
 mod point_clouds;
 mod reference_layer_selection;
+mod result_selection;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;

@@ -59,15 +59,33 @@ pub(crate) fn deviation_range(
     search.run()
 }
 
+/// Measure from the parts (0 to 1) of a chain of edges.
+pub(crate) fn chain_deviation_range(
+    parts: &[(Shape, [f64; 2])],
+    target: &DeviationTarget,
+) -> Result<DeviationRange, String> {
+    let mut pieces = Vec::new();
+    for (edge, range) in parts {
+        pieces.extend(edge_pieces(edge, *range)?);
+    }
+    let mut search = RangeSearch::new(target, None);
+    search.start(&divided(pieces), &[])?;
+    search.run()
+}
+
 fn source_pieces(source: &Shape, range: [f64; 2], is_face: bool) -> Result<Vec<Piece>, String> {
-    let mut pieces = match is_face {
+    Ok(divided(match is_face {
         true => face_pieces(source)?,
         false => edge_pieces(source, range)?,
-    };
+    }))
+}
+
+/// At least as many pieces as the comb has needles.
+fn divided(mut pieces: Vec<Piece>) -> Vec<Piece> {
     while !pieces.is_empty() && pieces.len() < COMB {
         pieces = pieces.iter().flat_map(Piece::split).collect();
     }
-    Ok(pieces)
+    pieces
 }
 
 /// Two edges, or two faces with their borders, that have exactly the same control points and side. A

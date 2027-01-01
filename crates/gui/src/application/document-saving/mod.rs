@@ -4,6 +4,8 @@
 pub(crate) mod close_prompt;
 #[path = "file_list.rs"]
 pub(crate) mod file_list;
+#[path = "file_multi_select.rs"]
+mod file_multi_select;
 #[path = "first_saves.rs"]
 pub(crate) mod first_saves;
 #[path = "folder_browser.rs"]

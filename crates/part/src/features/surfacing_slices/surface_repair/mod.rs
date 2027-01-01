@@ -27,6 +27,9 @@ const MESH_TOOLS: &[(&str, &str)] = &[
     ("Offset", "offset"),
 ];
 
+/// Panel text and API name of what an offset makes: a closed mesh, or the offset surface only.
+const OFFSET_OUTPUTS: &[(&str, &str)] = &[("Solid", "solid"), ("Offset", "offset")];
+
 /// Panel text and API name of the trims that an untrim removes.
 const STAGES: &[(&str, &str)] = &[("All", "all"), ("Last", "last")];
 

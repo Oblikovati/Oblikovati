@@ -90,3 +90,47 @@ fn a_mirror_adds_a_copy_across_the_plane_and_needs_the_plane() {
 fn refusal(fx: &mut WireFixture, request: &Value) -> String {
     fx.refusal(METHOD_SKETCH3_D_TRANSFORM, request)
 }
+
+/// The copy of these curves was missing without an error (#4405).
+#[test]
+fn a_copy_of_an_arc_and_of_a_spline_is_in_the_reply() {
+    for curve in [
+        json!({"sketchIndex": 0, "kind": "arc", "ccw": true,
+            "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]}),
+        json!({"sketchIndex": 0, "kind": "spline",
+            "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 2.0]]}),
+    ] {
+        let (mut fx, id) = with_curve(curve.clone());
+        let request = json!({
+            "sketchIndex": 0, "op": "copy", "entities": [id], "vector": [0.0, 0.0, 3.0]
+        });
+        let reply = fx.cmd(METHOD_SKETCH3_D_TRANSFORM, request);
+        assert_eq!(
+            reply["created"].as_array().map(Vec::len),
+            Some(1),
+            "{curve}"
+        );
+        let sketch = &fx.sketches.spatial_sketches()[0];
+        assert_eq!(sketch.arcs().len() + sketch.splines().len(), 2, "{curve}");
+    }
+}
+
+/// The plane of the arc stayed when its points turned (#4405).
+#[test]
+fn a_rotation_turns_the_plane_of_an_arc() {
+    let (mut fx, arc) = with_curve(json!({
+        "sketchIndex": 0, "kind": "arc", "ccw": true,
+        "points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]
+    }));
+    let request = json!({
+        "sketchIndex": 0, "op": "rotate", "entities": [arc],
+        "center": [0.0, 0.0, 0.0], "axis": [1.0, 0.0, 0.0], "angle": "90 deg"
+    });
+    fx.cmd(METHOD_SKETCH3_D_TRANSFORM, request);
+    let normal = fx.sketches.spatial_sketches()[0].arcs()[0].normal;
+    let is_near = normal
+        .iter()
+        .zip([0.0, -1.0, 0.0])
+        .all(|(a, b)| (a - b).abs() < 1e-9);
+    assert!(is_near, "expected [0, -1, 0], got {normal:?}");
+}

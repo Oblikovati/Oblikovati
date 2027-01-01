@@ -41,6 +41,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request: panel::panel_request,
+    selects_result: false,
 };
 
 fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {

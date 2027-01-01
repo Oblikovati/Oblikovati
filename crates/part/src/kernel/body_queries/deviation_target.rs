@@ -19,7 +19,8 @@ use martensite_tkbrep::topods::{self, Shape};
 type Vec3 = [f64; 3];
 
 pub(crate) enum DeviationTarget {
-    Shape(NearTarget),
+    /// The nearest place of all of these counts.
+    Near(Vec<NearTarget>),
     /// A place and the unit normal; the distance on the other side is negative.
     Plane([Vec3; 2]),
 }
@@ -35,33 +36,23 @@ pub(crate) struct NearTarget {
 
 impl DeviationTarget {
     pub(crate) fn shape(shape: &Shape) -> Result<Self, String> {
-        Self::near(shape.clone(), None)
+        Ok(Self::Near(vec![NearTarget::new(shape.clone(), None)?]))
     }
 
-    /// The deviation from an edge as the user sees it along the direction `along`.
-    pub(crate) fn seen_edge(edge: &Shape, along: Vec3) -> Result<Self, String> {
-        let along = normalize(along, SINGULARITY_TOL).ok_or("the view has no direction")?;
-        let shadow = shadow_of(edge, along)?;
-        Self::near(shadow, Some((along, edge.clone())))
-    }
-
-    fn near(shape: Shape, seen: Option<(Vec3, Shape)>) -> Result<Self, String> {
-        let pieces = match topods::face(&shape) {
-            Ok(_) => face_pieces(&shape)?,
-            Err(_) => edge_pieces(&shape, [0.0, 1.0])?,
+    /// A chain of edges, in space or as the user sees it along the direction `along`.
+    pub(crate) fn curves(edges: &[Shape], along: Option<Vec3>) -> Result<Self, String> {
+        let target = |edge| match along {
+            Some(along) => NearTarget::seen_edge(edge, along),
+            None => NearTarget::new(Shape::clone(edge), None),
         };
-        let hull = pieces.iter().flat_map(Piece::control_points).collect();
-        Ok(Self::Shape(NearTarget { shape, seen, hull }))
+        Ok(Self::Near(
+            edges.iter().map(target).collect::<Result<_, _>>()?,
+        ))
     }
 
     pub(super) fn measure(&self, at: Vec3) -> Result<Deviation, String> {
         match self {
-            Self::Shape(target) => {
-                let from = target.seen(at);
-                let foot = nearest_place(&target.shape, from)?;
-                let distance = dist(from, foot);
-                Ok(Deviation { distance, at, foot })
-            }
+            Self::Near(targets) => Ok(nearest_of(targets, at)?.1),
             Self::Plane([origin, normal]) => {
                 let distance = dot(sub(at, *origin), *normal);
                 let foot = sub(at, scale(*normal, distance));
@@ -74,7 +65,7 @@ impl DeviationTarget {
     /// control points.
     pub(super) fn limits(&self, piece: &Piece, found: &Deviation, reach: f64) -> [f64; 2] {
         match self {
-            Self::Shape(target) => target.limits(piece, found, reach),
+            Self::Near(targets) => near_limits(targets, piece, found, reach),
             Self::Plane([origin, normal]) => {
                 let points = piece.control_points();
                 let distances = points.map(|point| dot(sub(point, *origin), *normal));
@@ -87,20 +78,65 @@ impl DeviationTarget {
 
     /// The same deviation with its foot on the model and not on the shadow of the model.
     pub(super) fn on_model(&self, found: Deviation) -> Result<Deviation, String> {
-        let Self::Shape(NearTarget {
-            shape,
-            seen: Some((_, edge)),
-            ..
-        }) = self
-        else {
+        let Self::Near(targets) = self else {
             return Ok(found);
         };
-        let foot = edge_place(edge, edge_part_near(shape, found.foot)?)?;
+        let (target, _) = nearest_of(targets, found.at)?;
+        let Some((_, edge)) = &target.seen else {
+            return Ok(found);
+        };
+        let foot = edge_place(edge, edge_part_near(&target.shape, found.foot)?)?;
         Ok(Deviation { foot, ..found })
     }
 }
 
+/// The target with the place that is nearest to `at`. The first one of equal distances counts.
+fn nearest_of(targets: &[NearTarget], at: Vec3) -> Result<(&NearTarget, Deviation), String> {
+    let mut best: Option<(&NearTarget, Deviation)> = None;
+    for target in targets {
+        let found = target.measure(at)?;
+        if best.is_none_or(|(_, best)| found.distance < best.distance) {
+            best = Some((target, found));
+        }
+    }
+    best.ok_or_else(|| "a deviation to 0 curves: expected 1 or more".into())
+}
+
+/// The distance to all targets is the smallest one, thus each limit is the smallest one also. The
+/// known foot is the nearest place of all targets, thus its limits are correct for each of them.
+fn near_limits(targets: &[NearTarget], piece: &Piece, found: &Deviation, reach: f64) -> [f64; 2] {
+    let limits = targets
+        .iter()
+        .map(|target| target.limits(piece, found, reach));
+    limits.fold([f64::INFINITY; 2], |[low, high], it| {
+        [low.min(it[0]), high.min(it[1])]
+    })
+}
+
 impl NearTarget {
+    fn new(shape: Shape, seen: Option<(Vec3, Shape)>) -> Result<Self, String> {
+        let pieces = match topods::face(&shape) {
+            Ok(_) => face_pieces(&shape)?,
+            Err(_) => edge_pieces(&shape, [0.0, 1.0])?,
+        };
+        let hull = pieces.iter().flat_map(Piece::control_points).collect();
+        Ok(Self { shape, seen, hull })
+    }
+
+    /// An edge as the user sees it along the direction `along`.
+    fn seen_edge(edge: &Shape, along: Vec3) -> Result<Self, String> {
+        let along = normalize(along, SINGULARITY_TOL).ok_or("the view has no direction")?;
+        let shadow = shadow_of(edge, along)?;
+        Self::new(shadow, Some((along, edge.clone())))
+    }
+
+    fn measure(&self, at: Vec3) -> Result<Deviation, String> {
+        let from = self.seen(at);
+        let foot = nearest_place(&self.shape, from)?;
+        let distance = dist(from, foot);
+        Ok(Deviation { distance, at, foot })
+    }
+
     fn seen(&self, at: Vec3) -> Vec3 {
         let along = self.seen.as_ref().map(|(along, _)| *along);
         along.map_or(at, |along| shadow(at, along))

@@ -8,9 +8,11 @@ use super::{
     comb_options,
     continuity::{EDGE_LABELS, MAX_LABELS},
     curve_continuity::SIMPLE,
+    curve_deviation::CONNECT,
     gap::{GUIDE, MODIFY_RANGE},
     interior::INTERIOR,
-    measurement::{LocatorReading, LocatorValue, Resolved, ValueUnit, wrong_items},
+    measurement::{LocatorReading, LocatorValue, Resolved, SizedLine, ValueUnit, wrong_items},
+    number_field::DEVIATION_SCALE,
 };
 use crate::{
     eval::EvaluatedPart,
@@ -61,15 +63,15 @@ impl LocatorKind {
         )
     }
 
-    /// Only the tool for a plane shows the mean value until the user changes it. A guide curve and a
-    /// changed range are extra steps.
+    /// Only the tool for a plane shows the mean value until the user changes it. A guide curve, a
+    /// chain, and a check of the inside are extra steps.
     pub(super) fn shows(self, options: &LocatorOptions, item: &str) -> bool {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
             MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
             COMB => self != Self::SurfaceContinuity,
-            MODIFY_RANGE => self == Self::CurveCurvature,
-            GUIDE | SIMPLE | CHAIN_SELECT | INTERIOR | comb_options::INVERT => false,
+            MODIFY_RANGE => matches!(self, Self::CurveCurvature | Self::CurveDeviation),
+            GUIDE | SIMPLE | CHAIN_SELECT | CONNECT | INTERIOR | comb_options::INVERT => false,
             item if comb_options::SWITCHES.contains(&item) => false,
             _ => true,
         };
@@ -83,36 +85,30 @@ impl EvaluatedPart {
             return Err(wrong_items(locator.kind, &locator.anchors));
         };
         let pair = [self.resolve(from)?, self.resolve(to)?];
-        let (found, face) = measured_range(pair, &locator.options)
-            .map_err(|cause| format!("{from} and {to}: {cause}"))?;
+        let (found, face) =
+            measured_range(pair).map_err(|cause| format!("{from} and {to}: {cause}"))?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
-            let comb = comb_lines(&found.comb, face.as_ref())?;
-            reading.lines.extend(comb);
+            reading.needles = comb_lines(&locator.options, &found.comb, face.as_ref())?;
         }
         Ok(reading)
     }
 }
 
 /// The deviation, and the face of the target if it has one.
-fn measured_range(
-    pair: [Resolved; 2],
-    options: &LocatorOptions,
-) -> Result<(DeviationRange, Option<Shape>), String> {
+fn measured_range(pair: [Resolved; 2]) -> Result<(DeviationRange, Option<Shape>), String> {
     if let [Resolved::Body(mesh), Resolved::Plane(plane)]
     | [Resolved::Plane(plane), Resolved::Body(mesh)] = &pair
     {
         return Ok((mesh_plane_deviation(mesh, *plane)?, None));
     }
-    let (source, target, face) = measured_pair(pair, options)?;
-    let range = options.range.unwrap_or([0.0, 1.0]);
-    Ok((deviation_range(&source, range, &target)?, face))
+    let (source, target, face) = measured_pair(pair)?;
+    Ok((deviation_range(&source, [0.0, 1.0], &target)?, face))
 }
 
 /// The source, the target, and the face of the target if it has one. A plane is always the target.
 fn measured_pair(
     [from, to]: [Resolved; 2],
-    options: &LocatorOptions,
 ) -> Result<(Shape, DeviationTarget, Option<Shape>), String> {
     let (source, target, face) = match (from, to) {
         (Resolved::Plane(plane), object) | (object, Resolved::Plane(plane)) => {
@@ -121,7 +117,7 @@ fn measured_pair(
         (source, Resolved::Face(face)) => (source, DeviationTarget::shape(&face)?, Some(face)),
         (source, target) => {
             let target = shape_of(target).ok_or(WANTED)?;
-            (source, target_of(&target, options)?, None)
+            (source, DeviationTarget::shape(&target)?, None)
         }
     };
     Ok((shape_of(source).ok_or(WANTED)?, target, face))
@@ -133,13 +129,6 @@ fn shape_of(item: Resolved) -> Option<Shape> {
     match item {
         Resolved::Edge(shape) | Resolved::Face(shape) => Some(shape),
         Resolved::Point(_) | Resolved::Plane(_) | Resolved::Body(_) => None,
-    }
-}
-
-fn target_of(shape: &Shape, options: &LocatorOptions) -> Result<DeviationTarget, String> {
-    match options.projected_along {
-        Some(along) => DeviationTarget::seen_edge(shape, along),
-        None => DeviationTarget::shape(shape),
     }
 }
 
@@ -177,16 +166,21 @@ pub(super) fn spans_of(shown: &[(&'static str, &Deviation)]) -> Vec<(&'static st
     limits.map(|(name, it)| (*name, [it.at, it.foot])).collect()
 }
 
-/// The needles of the comb. A needle beyond the border of the surface has dashes, because it is not
-/// square to the surface.
-fn comb_lines(comb: &[Deviation], face: Option<&Shape>) -> Result<Vec<Vec<[f64; 3]>>, String> {
-    let mut lines = Vec::new();
+/// The needles of the comb, each with its size. The scale of the options changes only the drawn
+/// length. A needle beyond the border of the surface has dashes, because it is not square to the
+/// surface.
+pub(super) fn comb_lines(
+    options: &LocatorOptions,
+    comb: &[Deviation],
+    face: Option<&Shape>,
+) -> Result<Vec<SizedLine>, String> {
+    let (mut lines, size) = (Vec::new(), DEVIATION_SCALE.of(options));
     for needle in comb {
-        let ends = [needle.at, needle.foot];
+        let ends = [needle.at, lerp(needle.at, needle.foot, size)];
         let is_beyond = |face: &Shape| is_beyond_border(face, needle.at, needle.foot);
         match face.map(is_beyond).transpose()? {
-            Some(true) => lines.extend(dashes(ends)),
-            _ => lines.push(ends.to_vec()),
+            Some(true) => lines.extend(dashes(ends).map(|dash| (needle.distance, dash))),
+            _ => lines.push((needle.distance, ends.to_vec())),
         }
     }
     Ok(lines)

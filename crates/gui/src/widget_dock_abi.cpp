@@ -136,7 +136,7 @@ bool oblikovati_gui_dock_window_at(const char* title, int side, float size, bool
     const ImGuiWindow* outer = ImGui::FindWindowByName("##workspace-outer-host");
     if (!outer) return false;
     const ImGuiID root = ImHashStr("##outer-dockspace", 0, outer->ID);
-    ImGuiDockNode* center = ImGui::DockBuilderGetCentralNode(root);
+    ImGuiDockNode* center = central_dock_node(root);
     if (!center) return false;
     const ImGuiAxis axis = side == 3 ? ImGuiAxis_Y : ImGuiAxis_X;
     const int child = side == 1 ? 0 : 1;
@@ -225,7 +225,7 @@ std::uint32_t oblikovati_gui_exchange_model_dock_tab(std::uint32_t selected) {
 
 bool oblikovati_gui_outer_bottom_span(std::uint32_t id, float* left, float* right) {
     ImGuiDockNode* root = ImGui::DockBuilderGetNode(id);
-    ImGuiDockNode* node = ImGui::DockBuilderGetCentralNode(id);
+    ImGuiDockNode* node = central_dock_node(id);
     if (!root || !node) return false;
     ImGuiDockNode* bottom = nullptr;
     while (node->ParentNode) {
@@ -243,7 +243,7 @@ bool oblikovati_gui_outer_bottom_span(std::uint32_t id, float* left, float* righ
 
 bool oblikovati_gui_dockspace_center(std::uint32_t id, float* left, float* top, float* right,
                                      float* bottom) {
-    const ImGuiDockNode* center = ImGui::DockBuilderGetCentralNode(id);
+    const ImGuiDockNode* center = central_dock_node(id);
     if (!center || center->Size.x <= 0 || center->Size.y <= 0) return false;
     *left = center->Pos.x;
     *top = center->Pos.y;

@@ -11,7 +11,6 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{gherkin::Step, when};
-use oblikovati_bdd_core::steps::shell::browser_tree::layout::change_layout;
 
 /// The first of the names in the text; "Create Freeform" comes before "Create".
 fn first_of(names: &[&'static str], text: &str) -> Option<&'static str> {
@@ -253,7 +252,6 @@ fn undock(world: &mut BddWorld) {
 #[when("the user activates the ribbon display control once")]
 #[when("the user activates the ribbon display control again")]
 fn click_display_control(world: &mut BddWorld) {
-    change_layout(world);
     click(world, "button", "Ribbon Display");
 }
 

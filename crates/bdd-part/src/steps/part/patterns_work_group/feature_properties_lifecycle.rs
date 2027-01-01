@@ -63,7 +63,7 @@ fn open_surface_for_edit(world: &mut BddWorld, surface: &str, mode: &str, cmd: &
     ensure_target_feature_for_edit(world, title);
     let feat_name = first_matching_feature_name(world, title);
     right_click_part_widget(world, &feat_name);
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 fn ensure_target_feature_for_edit(world: &mut BddWorld, title: &str) {

@@ -4,6 +4,7 @@
 
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
+    captured_buttons::{button_names, listed_names},
     captured_switch::read_switched,
     captured_toolbox::toolbox_tools,
 };
@@ -112,36 +113,17 @@ fn without_stop(text: &str) -> String {
     text.trim().trim_end_matches('.').into()
 }
 
-/// The captured words for the button that accepts the panel and leaves it open.
-const APPLY_WORDS: &str = "Apply and create new";
-/// The name of this button in the window.
-const APPLY: &str = "Apply";
-
 /// The switches after "Type filters, all on: ".
 fn all_on(list: &str) -> Vec<Captured> {
-    let list = without_stop(list);
-    let names = list.split(',').map(|name| name.trim().into());
-    names
-        .map(|name| Captured::Switch { name, is_on: true })
-        .collect()
+    let switches = listed_names(list).map(|name| Captured::Switch { name, is_on: true });
+    switches.collect()
 }
 
-/// The names of a list such as "Reset, Unpick (greyed) and Next". A sentence after the list, such
-/// as "A Close button appears at the bottom-right of the viewport", has one more button.
 fn read_buttons(list: &str) -> Vec<Captured> {
-    if let Some((list, sentence)) = list.split_once(". A ") {
-        let Some((name, _)) = sentence.split_once(" button appears") else {
-            return vec![Captured::Unread(sentence.into())];
-        };
-        let mut buttons = read_buttons(list);
-        buttons.push(control(name));
-        return buttons;
+    match button_names(list) {
+        Ok(names) => names.iter().map(|name| control(name)).collect(),
+        Err(sentence) => vec![Captured::Unread(sentence.into())],
     }
-    // The words of one button are not two buttons.
-    let list = without_stop(list).replace(APPLY_WORDS, APPLY);
-    let list = list.replace(" and ", ", ");
-    let names = list.split(',').map(str::trim);
-    names.filter(|name| !name.is_empty()).map(control).collect()
 }
 
 /// A control with its name, and its state when a remark in parentheses tells it.
@@ -170,7 +152,13 @@ fn tells_disabled(remark: &str) -> bool {
 fn read_controls(text: &str) -> Vec<Captured> {
     let (names, _) = split_remark(text);
     let remark = &text[names.len()..];
-    let names = names.split(" and ");
+    // "G0/G1/G2 choices" are options that are side by side.
+    let options = names.strip_suffix(" choices");
+    let names: Vec<&str> = match options {
+        Some(options) => options.split('/').collect(),
+        None => names.split(" and ").collect(),
+    };
+    let names = names.into_iter();
     names
         .map(|name| control(&format!("{name}{remark}")))
         .collect()
@@ -224,8 +212,8 @@ fn axis_fields(part: &str) -> Vec<Captured> {
 
 /// "Name on", "Name 5.0 mm", or a list of these with commas.
 fn values_of(text: &str) -> Option<Vec<Captured>> {
-    if let Some(value) = value_of(text) {
-        return Some(vec![value]);
+    if let Some(values) = number_pair(text).or_else(|| Some(vec![value_of(text)?])) {
+        return Some(with_state(values, text));
     }
     let (first, rest) = text.split_once(", ")?;
     let first = value_of(first)?;
@@ -237,6 +225,35 @@ fn values_of(text: &str) -> Option<Vec<Captured>> {
     let mut values = values_of(rest)?;
     values.insert(0, first);
     Some(values)
+}
+
+/// "Start 0.0 and End 1.0" has two fields.
+fn number_pair(text: &str) -> Option<Vec<Captured>> {
+    let (text, _) = split_remark(text);
+    let (first, second) = text.split_once(" and ")?;
+    let fields = [value_of(first)?, value_of(second)?];
+    let are_numbers = fields
+        .iter()
+        .all(|field| matches!(field, Captured::Number { .. }));
+    are_numbers.then(|| fields.into())
+}
+
+/// The values, and that each of them is disabled when the remark after them tells it.
+fn with_state(mut values: Vec<Captured>, text: &str) -> Vec<Captured> {
+    if tells_disabled(&split_remark(text).1) {
+        let names = values.iter().filter_map(|value| match value {
+            Captured::Switch { name, .. } | Captured::Number { name, .. } => Some(name.clone()),
+            _ => None,
+        });
+        let states: Vec<_> = names
+            .map(|name| Captured::Control {
+                name,
+                is_enabled: false,
+            })
+            .collect();
+        values.extend(states);
+    }
+    values
 }
 
 fn value_of(text: &str) -> Option<Captured> {
@@ -272,13 +289,22 @@ fn number(text: &str) -> Option<f64> {
 fn named_value(name: &str, value: &str) -> Vec<Captured> {
     let name: String = name.into();
     let (word, _) = split_remark(value);
-    match word.as_str() {
-        "on" => return vec![Captured::Switch { name, is_on: true }],
-        "off" => return vec![Captured::Switch { name, is_on: false }],
-        _ => {}
-    }
-    if let Some(value) = number(&word) {
-        return vec![Captured::Number { name, value }];
+    let own = match word.as_str() {
+        "on" => Some(Captured::Switch {
+            name: name.clone(),
+            is_on: true,
+        }),
+        "off" => Some(Captured::Switch {
+            name: name.clone(),
+            is_on: false,
+        }),
+        _ => number(&word).map(|value| Captured::Number {
+            name: name.clone(),
+            value,
+        }),
+    };
+    if let Some(own) = own {
+        return with_state(vec![own], value);
     }
     if let Some(controls) = values_of(value) {
         return controls;

@@ -3,8 +3,8 @@
 
 use super::{extrude, in_front, is_type, takes_edits};
 use crate::{
-    GuiAppearanceAction, GuiAuthoringContext, GuiCommandState, GuiMaterialAction,
-    GuiShellAction as Action,
+    GuiAppearanceAction, GuiAuthoringContext, GuiBrowserFeature, GuiCommandState,
+    GuiMaterialAction, GuiShellAction as Action,
 };
 use oblikovati_api::types::DOCUMENT_PART;
 use oblikovati_foundation::DatumFeatureId;
@@ -56,6 +56,10 @@ fn new_feature(action: &Action, state: &GuiCommandState) -> Option<bool> {
     })
 }
 
+/// The kind of a feature that is only a copy of a body. It has no inputs, thus its edit has nothing
+/// to change (#4405).
+pub const BASE_FEATURE_KIND: &str = "Convert to Base Feature";
+
 fn can_edit_feature(state: &GuiCommandState, feature: DatumFeatureId) -> bool {
     let editable_ctx = matches!(
         state.authoring,
@@ -64,10 +68,14 @@ fn can_edit_feature(state: &GuiCommandState, feature: DatumFeatureId) -> bool {
     editable_ctx
         && state.document.is_some()
         && !state.transaction_open
-        && has_feature(state, feature)
+        && feature_row(state, feature).is_some_and(|row| row.kind != BASE_FEATURE_KIND)
 }
 
 fn has_feature(state: &GuiCommandState, feature: DatumFeatureId) -> bool {
-    let browser = state.browser.as_ref();
-    browser.is_some_and(|browser| browser.features.iter().any(|row| row.id == feature))
+    feature_row(state, feature).is_some()
+}
+
+fn feature_row(state: &GuiCommandState, feature: DatumFeatureId) -> Option<&GuiBrowserFeature> {
+    let browser = state.browser.as_ref()?;
+    browser.features.iter().find(|row| row.id == feature)
 }

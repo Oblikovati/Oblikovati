@@ -136,6 +136,7 @@ pub(crate) const LINE_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::line_scalars,
     apply_edit: wire::edit_line,
     panel_request: panel::line,
+    selects_result: false,
 };
 
 pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
@@ -163,6 +164,7 @@ pub(crate) const THROUGH_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::points_scalars,
     apply_edit: wire::edit_through_points,
     panel_request: panel::through_points,
+    selects_result: false,
 };
 
 fn axis_direction_label(dir: [f64; 3]) -> &'static str {
