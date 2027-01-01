@@ -5,21 +5,16 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::live_bodies,
-            audit::{
-                collections::body_box,
-                notes::{recall, remember},
-            },
+            audit::notes::{recall, remember},
             edit_panel::{set_open_choice, show_field},
             eval_ext2::locators::{add_points, measure},
-            geometry_probe::{Point3, distance, edge_poles, minus, nearest_on_edge},
+            geometry_probe::{Point3, distance, edge_poles, nearest_on_edge},
             label_drag::{assert_label_dragged, drag_label},
             locator_text::{MM, assert_value_shown, shown_with_unit},
-            shared::{
-                assert_live_ui_text, click_ui_widget, create_cv_curve, exec_cmd, start_named_tool,
-            },
+            shared::{assert_live_ui_text, click_ui_widget, create_cv_curve, start_named_tool},
             tool_picks::{accept, begin, pick_at},
-            tool_windows::{fill_field, fill_tool, open_tool},
-            transform::known_patch::{assert_each_cv, cvs, patch_around, turned},
+            tool_windows::{fill_field, open_tool},
+            transform::known_patch::{assert_each_cv, cvs, patch_around},
         },
         expect,
     },
@@ -27,9 +22,9 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const MM_IN_CM: f64 = 10.0;
+pub(super) const MM_IN_CM: f64 = 10.0;
 /// Largest distance in mm between a shown place and the correct one.
-const SAME_PLACE_MM: f64 = 1e-3; // tol:display
+pub(super) const SAME_PLACE_MM: f64 = 1e-3; // tol:display
 /// The same distance in cm, for places of the model.
 const SAME_PLACE_CM: f64 = SAME_PLACE_MM / MM_IN_CM; // tol:display
 /// Targets in cm of three corners of the surface: the surface goes 8 cm along Y.
@@ -48,12 +43,12 @@ const LABEL_AT: &str = "locator-middle";
 #[given("a surface with its pivot far from it")]
 #[given("a surface with its pivot at the origin")]
 #[given("a surface with local axes aligned to world")]
-fn given_pivot_surface(world: &mut BddWorld) {
+pub(super) fn given_pivot_surface(world: &mut BddWorld) {
     patch_around(world, [4.0, 0.0, 0.0]);
 }
 
 /// Two scenarios have no step that makes the object, thus their first action does it.
-fn ensure_pivot_surface(world: &mut BddWorld) {
+pub(super) fn ensure_pivot_surface(world: &mut BddWorld) {
     if live_bodies(world).is_empty() {
         given_pivot_surface(world);
     }
@@ -68,7 +63,7 @@ fn given_source_and_target_points(world: &mut BddWorld) {
 
 /// Three corners of the surface, in the sequence of `TARGETS`.
 const SOURCES: [Point3; 3] = [[1.0, -3.0, 0.0], [7.0, -3.0, 0.0], [1.0, 3.0, 0.0]];
-const ON_SURFACE: Point3 = [4.3, 0.4, 0.0];
+pub(super) const ON_SURFACE: Point3 = [4.3, 0.4, 0.0];
 
 #[given("three collinear target points")]
 fn given_collinear_target_points(world: &mut BddWorld) {
@@ -95,29 +90,6 @@ fn keep_locator_value(world: &mut BddWorld) {
     let shown = shown_with_unit(world, MM);
     assert!(!shown.is_empty(), "expected a length in the label");
     remember(world, LOCATOR, &shown);
-}
-
-#[when("I centre its pivot")]
-#[when("I centre the pivot with CV Bounding Box")]
-#[given("I have centred the pivot with CV Bounding Box")]
-fn when_center_pivot(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.CenterPivot");
-}
-
-/// The place in mm of the pivot of the selected object, from the fields that show it.
-fn shown_pivot(world: &BddWorld) -> [f64; 3] {
-    ["Pivot X", "Pivot Y", "Pivot Z"].map(|field| expect::number_in_field(world, field))
-}
-
-#[then("the pivot lies at the centre of the surface's bounding box")]
-fn then_pivot_at_box_centre(world: &mut BddWorld) {
-    let [low, high] = body_box(world, "KnownPatch1");
-    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) * 0.5 * MM_IN_CM);
-    let pivot = shown_pivot(world);
-    assert!(
-        distance(pivot, centre) <= SAME_PLACE_MM,
-        "expected the pivot at {centre:?} mm, got {pivot:?} mm"
-    );
 }
 
 #[then("the object's geometry has not moved")]
@@ -184,67 +156,9 @@ fn then_label_moved_value_same(world: &mut BddWorld) {
     );
 }
 
-/// The numbers of the scenario are in the unit of the document, mm; the CVs are in cm.
-#[given(regex = r#"^a curve whose CVs span (\d+(?:\.\d+)?) to (\d+(?:\.\d+)?) in X$"#)]
-fn given_curve_cvs_span_x(world: &mut BddWorld, from_mm: f64, to_mm: f64) {
-    let (x0, x1) = (from_mm / MM_IN_CM, to_mm / MM_IN_CM);
-    let mid1 = x0 + (x1 - x0) / 3.0;
-    let mid2 = x0 + 2.0 * (x1 - x0) / 3.0;
-    create_cv_curve(
-        world,
-        "SpanCrvX",
-        &[
-            [x0, 0.0, 0.0],
-            [mid1, 0.0, 0.0],
-            [mid2, 0.0, 0.0],
-            [x1, 0.0, 0.0],
-        ],
-    );
-}
-
-/// A "50" at another place of the window is not the pivot, thus only its field is read (#4405).
-#[then(regex = r#"^the pivot X is (\d+(?:\.\d+)?)$"#)]
-fn then_pivot_x(world: &mut BddWorld, expected: f64) {
-    let [x, ..] = shown_pivot(world);
-    assert!(
-        (x - expected).abs() <= SAME_PLACE_MM,
-        "expected the pivot X {expected} mm, got {x} mm"
-    );
-}
-
 #[then(regex = r#"^it still shows (\d+(?:\.\d+)?)$"#)]
 fn then_locator_still_shows(world: &mut BddWorld, expected: f64) {
     assert_value_shown(world, expected, MM);
-}
-
-#[when(
-    regex = r#"^I set (?:the|a) pivot to "?(-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)"?$"#
-)]
-fn when_set_pivot_to(world: &mut BddWorld, x: f64, y: f64, z: f64) {
-    ensure_pivot_surface(world);
-    let values = [x, y, z].map(|value| format!("{value} mm"));
-    let fields = ["Pivot X", "Pivot Y", "Pivot Z"];
-    let entries: Vec<_> = fields
-        .into_iter()
-        .zip(values.iter().map(String::as_str))
-        .collect();
-    begin(world, "Surface.SetPivot");
-    for (field, value) in entries {
-        fill_field(world, field, value);
-    }
-    accept(world);
-}
-
-#[then(
-    regex = r#"^subsequent rotations turn about (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$"#
-)]
-fn then_rotations_turn_about(world: &mut BddWorld, x: f64, y: f64, z: f64) {
-    let pivot = [x, y, z].map(|value| value / MM_IN_CM);
-    fill_tool(world, "Rotate Transform", &[("Z Angle", "90 deg")]);
-    assert_each_cv(world, |start| {
-        let arm = turned(minus(start, pivot), 90.0);
-        std::array::from_fn(|axis| pivot[axis] + arm[axis])
-    });
 }
 
 #[when(regex = r#"^I rotate (?:its|the) local axes (?:by )?(\d+(?:\.\d+)?) degrees about Z$"#)]

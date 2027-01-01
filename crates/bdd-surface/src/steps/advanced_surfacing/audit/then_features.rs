@@ -200,7 +200,6 @@ fn then_audit_group_9(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     editing either stage shows its trim curves and its region pin with the same action|\
-    every control vertex of the surface has the same world position as before|\
     every edge of each of the six surfaces is a free edge|\
     every other edge has crease weight 0|\
     every other edge of the cube has crease weight 0|\

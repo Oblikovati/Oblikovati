@@ -84,18 +84,12 @@ fn then_audit_group_44(world: &mut BddWorld, step: &Step) {
     the rig has a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     the rig has the same constraint curve and the same clamp point|\
     the rig has the same target, the same free modifier and the same pair of curves|\
-    the rotate pivot X is 50|\
-    the rotate pivot is at \"10 10 0\"|\
-    the rotate pivot is at \"7 8 9\"|\
     the rotation is \\+90 degrees|\
     the rotation of the surface still reads \"0 0 0\"|\
     the same edge has crease weight 10|\
     the same front surfaces are picked|\
     the same seam is rebuilt with a depth of 2 mm and no second seam is created|\
     the same triangles of the mesh are selected as the region|\
-    the scale pivot X is 0|\
-    the scale pivot is at \"11 12 13\"|\
-    the scale pivot is at the origin|\
     the script of the result is the same script|\
     the seam handle of edge 1 is at one quarter of the edge length|\
     the second curve is unchanged\
@@ -164,7 +158,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the tolerances of the combined surface are the ones it was built with|\
     the translation of the group reads \"10 0 0\"|\
     the translation of the surface reads \"0 5 0\"|\
-    the translation, rotation and scale values of the surface are unchanged|\
     the twist rig exists with the same target and the same axis curve|\
     the two curves still share one point|\
     the two input surfaces are listed as its inputs|\
