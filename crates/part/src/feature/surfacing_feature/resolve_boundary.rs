@@ -6,6 +6,7 @@
 use super::{
     ResolvedSurfacingFeature, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingFeatureDefinition, SurfacingOperation,
+    implied_symmetry::add_implied_sides,
     inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before},
     to_edge_side,
 };
@@ -98,6 +99,7 @@ fn refresh_and_sync_boundary(
     };
     let mut refreshed = refresh_boundary_options(opts, ctx)?;
     sync_square_edges_from_options(op, &mut refreshed, closers_synthetic, ctx)?;
+    add_implied_sides(op, &mut refreshed)?;
     Ok(Some(refreshed))
 }
 
@@ -474,7 +476,11 @@ fn extract_master_edge_segment(
     trim_normalized_curve(&full.normalized_domain(), u0, u1)
 }
 
-fn trim_normalized_curve(curve: &NurbsCurve3D, u0: f64, u1: f64) -> Result<NurbsCurve3D, String> {
+pub(super) fn trim_normalized_curve(
+    curve: &NurbsCurve3D,
+    u0: f64,
+    u1: f64,
+) -> Result<NurbsCurve3D, String> {
     let mut sub = curve.clone();
     if u1 < 1.0 - CURVE_PARAM_KNOT_TOL {
         sub = detach_curve_at(&sub, u1)?.0;

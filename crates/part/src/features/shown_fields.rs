@@ -16,10 +16,10 @@ use super::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        achieved, align_panel, attach, contour, curve_edit, curve_fillet, curve_kept, curve_panels,
-        curve_surface, detach, fill_panel, fillet_panel, freeform_edits, freeform_face,
-        freeform_mirror, freeform_thicken, keypoint_curve, object_copy, planarize, project_curve,
-        shape_panels, skin, symmetric_fillet, symmetry_align,
+        achieved, align_panel, attach, boundary_panel, contour, curve_edit, curve_fillet,
+        curve_kept, curve_panels, curve_surface, detach, fill_panel, fillet_panel, freeform_edits,
+        freeform_face, freeform_mirror, freeform_thicken, keypoint_curve, object_copy, planarize,
+        project_curve, shape_panels, skin, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -120,18 +120,19 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_kept::is_shown(field),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
+        boundary_panel::COMMAND => boundary_panel::is_shown(field, shown.0),
         fill_panel::COMMAND => fill_panel::is_shown(field, shown.0),
         fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
         symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
         symmetry_align::COMMAND => symmetry_align::is_shown(field, shown.0),
-        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
-        align_panel::COMMAND => align_panel::align_shows(field, shown.0),
         _ => curve_tool_shows(command, field, shown),
     }
 }
 
 fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
+        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
+        align_panel::COMMAND => align_panel::align_shows(field, shown.0),
         "Edit.DuplicateMirror" => object_copy::is_shown(field, shown.0),
         curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),

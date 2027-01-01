@@ -69,6 +69,9 @@ fn the_open_panel_names_the_curves_in_the_picked_order() {
     assert_eq!(edited.error, "");
     rt.show_tool_panel();
     rt.name_panel_picks();
+    let values = rt.workspace.repl().active_tool().unwrap().commit_values();
+    let free = PanelValue::Text([edge(1), edge(0)].join("\n"));
+    assert_eq!(values["freeBoundaries"], free, "both are free curves");
     let names = rt.names_of_picks(&rt.panel_picks());
     let wanted = [1, 0].map(|at| bodies[at].feature_name.clone());
     assert_eq!(names[&field], wanted);

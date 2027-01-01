@@ -133,6 +133,15 @@ impl SurfacingFeatureDefinition {
             || self.attach().is_some()
             || is_on_surface
             || self.reads_side_output()
+            || self.has_implied_side()
+    }
+
+    /// The accepted shape has no implied condition, thus it cannot take the place of the result.
+    fn has_implied_side(&self) -> bool {
+        self.boundary_options().is_some_and(|options| {
+            let mut sides = options.side_curve_refs.iter();
+            sides.any(|side| side.implied.is_some())
+        })
     }
 
     fn reads_side_output(&self) -> bool {
