@@ -2,8 +2,8 @@
 //! The panels of Non-p Scale and Rotational Scale.
 use super::{
     super::panel_parts::{RESET, choice, number, operation, quantity, shown_surfaces},
-    ANGLE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES, PIVOT, PLANE,
-    PLANES, SCALES, SOURCE, STEP,
+    ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
+    PIVOT, PLANE, PLANES, SCALES, SOURCE, STEP,
 };
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
@@ -38,6 +38,13 @@ pub(super) const AXIS_SECTIONS: &[SectionBlueprint] = &[open_section(
         factor(AXIS_SCALES[0], "Scale X"),
         factor(AXIS_SCALES[1], "Scale Y"),
         factor(AXIS_SCALES[2], "Scale Z"),
+        picks(
+            AXIS_PLANE,
+            "Scale Axes",
+            SelectorKind::WorkPlane,
+            0,
+            Some(1),
+        ),
         PIVOT_ROW,
         RESET,
     ],
@@ -71,7 +78,10 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 pub(super) fn axis_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let scales = AXIS_SCALES.map(|id| nonzero(input, id));
     let scales: Vec<String> = scales.into_iter().collect::<Result<_, _>>()?;
-    let args = json!({ SCALES: scales });
+    let mut args = json!({ SCALES: scales });
+    if !input.picks(AXIS_PLANE)?.is_empty() {
+        args[AXIS_PLANE] = json!(input.work_plane_ref(AXIS_PLANE)?);
+    }
     let objects = objects(input)?.into_iter();
     let made = objects.map(|object| PanelRequest::feature(KIND_AXIS_SCALE, with(&args, object)));
     first_and_rest(made.collect())
@@ -170,7 +180,17 @@ pub(super) fn show_axis(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
     let mut values = shown_inputs(def, pivot);
     let scales = AXIS_SCALES.into_iter().zip(placement.scale);
     values.extend(scales.map(|(id, scale)| (id.to_owned(), number(scale))));
+    if let Some(plane) = axis_plane(def) {
+        values.insert(AXIS_PLANE.into(), sel_val(vec![plane]));
+    }
     values
+}
+
+fn axis_plane(def: &PartFeatureDefinition) -> Option<String> {
+    let SurfacingOperation::ScaledObject { axes, .. } = operation(def)? else {
+        return None;
+    };
+    axes.as_ref().map(|axes| axes.plane.clone())
 }
 
 fn shown_inputs(def: &PartFeatureDefinition, pivot: [f64; 3]) -> InitialPanelValues {

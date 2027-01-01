@@ -94,7 +94,7 @@ fn add_tilted_plane(world: &mut BddWorld) {
 }
 
 /// Click the row of the newest plane, and make it the construction plane.
-fn activate_newest_plane(world: &mut BddWorld) {
+pub(crate) fn activate_newest_plane(world: &mut BddWorld) {
     let features = list_model_features(world);
     let plane = features.last().expect("a plane").name.clone();
     click_ui_widget(world, &plane);

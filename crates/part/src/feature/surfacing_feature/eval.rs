@@ -25,6 +25,7 @@ use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::align_rebuild::{align_curve_to_mirror, align_to_mirror, nearest_end};
 use crate::surfacing::blend_curve::CurveEnd;
+use crate::surfacing::object_change::ObjectChange;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
@@ -241,7 +242,16 @@ impl SurfacingOperation {
                 body,
                 placement,
                 pivot,
-            } => Some(placement.about(*pivot).and_then(|place| place.place(body))),
+                axes,
+            } => {
+                let (pivot, axes) = (*pivot, axes.as_ref());
+                let change = ObjectChange {
+                    placement,
+                    pivot,
+                    axes,
+                };
+                Some(change.apply(body))
+            }
             _ => None,
         }
     }

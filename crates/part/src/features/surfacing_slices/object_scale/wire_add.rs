@@ -5,8 +5,8 @@ use super::{
         object_copy::{KIND_OBJECT_COPY, ObjectSource, scale_factor, three},
         source_args::SourceArgs,
     },
-    ANGLE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES, PIVOT, PLANE,
-    PLANES, SCALES, SOURCE, STEP,
+    ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
+    PIVOT, PLANE, PLANES, SCALES, SOURCE, STEP,
 };
 use crate::{
     features::{
@@ -14,11 +14,12 @@ use crate::{
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
     },
-    surfacing::object_placement::ObjectPlacement,
+    surfacing::{object_change::ScaleAxes, object_placement::ObjectPlacement},
 };
 use serde_json::Value;
 
 pub(crate) const AXIS_SCALE_ARGS: ArgTable = ArgTable {
+    text: &[AXIS_PLANE],
     list: &[SCALES, PIVOT],
     object: &[SOURCE],
     ..NO_ARGS
@@ -46,7 +47,27 @@ pub(crate) fn add_axis_scale(
         ..Default::default()
     };
     let pivot = given.vector(PIVOT)?.unwrap_or_default();
-    ObjectSource::read(doc, eval, given)?.scaled(doc, kind, placement, pivot)
+    let axes = scale_axes(doc, eval, given)?;
+    ObjectSource::read(doc, eval, given)?.scaled(doc, kind, placement, (pivot, axes))
+}
+
+/// The axes that the plane has now; none when the scale goes along the axes of the part.
+fn scale_axes(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    given: SourceArgs<'_>,
+) -> Result<Option<ScaleAxes>, DomainError> {
+    let Some(plane) = given.text(AXIS_PLANE) else {
+        return Ok(None);
+    };
+    let found = eval.evaluate(doc)?.item_axes(doc, plane);
+    let refuse = |cause| wire_err(format!("{} {plane:?}", given.label(AXIS_PLANE)), cause);
+    let [_, x_axis, y_axis] = found.map_err(refuse)?;
+    Ok(Some(ScaleAxes {
+        plane: plane.to_owned(),
+        x_axis,
+        y_axis,
+    }))
 }
 
 /// Change the size of an object in a plane, and turn it in that plane, about a pivot.
@@ -61,7 +82,7 @@ pub(crate) fn add_rotational_scale(
     let pivot = given.vector(PIVOT)?.unwrap_or_default();
     let source = ObjectSource::read(doc, eval, given)?;
     if given.count(STEP, 0)? == 0 {
-        return source.scaled(doc, kind, placement, pivot);
+        return source.scaled(doc, kind, placement, (pivot, None));
     }
     let placed = placement.about(pivot);
     let placed = placed.map_err(|cause| wire_err(given.label(PIVOT), cause))?;

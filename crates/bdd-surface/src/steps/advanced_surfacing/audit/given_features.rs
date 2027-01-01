@@ -203,7 +203,6 @@ fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
     a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\

@@ -15,6 +15,7 @@ mod given_features;
 mod given_scene;
 mod mesh_locators;
 pub(super) mod notes;
+mod plane_scale;
 pub(super) mod reopened_surfaces;
 pub(super) mod saved_clouds;
 mod saved_continuity;

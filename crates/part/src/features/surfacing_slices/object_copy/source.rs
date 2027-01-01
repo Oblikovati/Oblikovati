@@ -21,7 +21,7 @@ use crate::{
         },
     },
     kernel::NamedSolid,
-    surfacing::object_placement::ObjectPlacement,
+    surfacing::{object_change::ScaleAxes, object_placement::ObjectPlacement},
 };
 use oblikovati_api::wire::featureargs::{KIND_CV_CURVE, SurfacingEntityRef};
 use oblikovati_foundation::DomainError;
@@ -94,12 +94,13 @@ impl ObjectSource {
         doc: &PartDocument,
         kind: &str,
         placement: ObjectPlacement,
-        pivot: [f64; 3],
+        (pivot, axes): ([f64; 3], Option<ScaleAxes>),
     ) -> AddedFeature {
         let operation = SurfacingOperation::ScaledObject {
             body: Box::new(self.body),
             placement,
             pivot,
+            axes,
         };
         finalize_with_refs(doc, kind, operation, single_body_refs(self.reference))
     }

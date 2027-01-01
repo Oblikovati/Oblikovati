@@ -233,3 +233,36 @@ fn the_line_turns_as_the_object_does() {
         assert_boxes(&mut part, &[corners]);
     }
 }
+
+/// A plane that is turned about Z by 90 degrees has its X axis along the Y axis of the part.
+#[test]
+fn a_construction_plane_gives_the_axes_of_the_scale() {
+    let mut part = fixture();
+    let patch = part.add_surface(0.0, 0.0);
+    let plane = json!({
+        "kind": "fixed-frame", "origin": [1, 1, 0], "xaxis": [0, 1, 0], "yaxis": [-1, 0, 0],
+    });
+    part.request("workPlanes.create", &plane).unwrap();
+    let plane = part.doc.features().features().last().unwrap().id().0;
+    let plane = format!("plane/{plane}");
+    let values = [
+        ("objects", selected([patch.as_str()])),
+        ("scaleX", typed("2")),
+        ("axisPlane", selected([plane.as_str()])),
+    ];
+    part.panel(Kind::AxisScale, &values);
+    assert_boxes(&mut part, &[[[0.0, 0.0, 0.0], [6.0, 12.0, 0.0]]]);
+    assert_eq!(part.shown("axisPlane"), selected([plane.as_str()]));
+    assert_eq!(part.shown("scaleX"), typed("2"));
+}
+
+#[test]
+fn a_scale_along_an_absent_plane_is_refused() {
+    let (mut part, object) = cube();
+    let values = [
+        ("objects", selected([object.as_str()])),
+        ("axisPlane", selected(["plane/99"])),
+    ];
+    let refused = part.try_panel(Kind::AxisScale, &values).unwrap_err();
+    assert!(refused.to_string().contains("plane/99"), "{refused}");
+}
