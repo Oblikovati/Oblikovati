@@ -54,11 +54,9 @@ fn selected_point(
 ) -> Result<(WorkPointKind, Vec<String>), DomainError> {
     Ok(match [&points[..], &edges[..], &faces[..]] {
         [[_], [], []] => (WORK_POINT_ON_POINT, points),
-        // The point of a round edge is its center, and the point of a straight edge its middle.
-        [[], [edge], []] if input.is_straight("edge", edge)? => {
-            (WORK_POINT_MIDPOINT_OF_EDGE, edges)
-        }
-        [[], [_], []] => (WORK_POINT_ON_POINT, edges),
+        // The point of a round edge is its center, and the point of another edge its middle.
+        [[], [edge], []] if input.is_round("edge", edge)? => (WORK_POINT_ON_POINT, edges),
+        [[], [_], []] => (WORK_POINT_MIDPOINT_OF_EDGE, edges),
         [[], [_, ..], []] => (WORK_POINT_CENTROID, edges),
         // A round face can have its center far from its area.
         [[], [], [face]] if input.has_center("face", face)? => (WORK_POINT_FACE_CENTER, faces),

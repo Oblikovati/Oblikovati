@@ -122,9 +122,7 @@ fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     a surface fitted to a mesh region with U Degree 3, V Degree 3, Smooth off and Smooth factor 0\\.2|\
     a surface offset by 5 mm with Offset Mode Explicit, Edge Accuracy on, Both Sides on and Keep Continuity G2|\
     a surface rebuilt with Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on, with history|\
-    a surface that has been rotated and scaled|\
     a surface whose local-axis angles are \"10 20 30\"|\
-    a surface whose rotate pivot is at \"7 8 9\" and whose scale pivot is at \"11 12 13\"|\
     a surface whose visual orientation was reversed with this tool|\
     a surface with a curvature evaluation in its construction history\
     )$")]
@@ -133,7 +131,6 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a surface with both pivots at the origin|\
     a surface with known control point positions and knot values|\
     a surface with one active CV and three passive CVs|\
     a surface with one active CV and three passive CVs at different distances along the hull|\

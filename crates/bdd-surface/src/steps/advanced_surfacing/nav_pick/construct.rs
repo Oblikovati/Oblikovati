@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{
-    assert_surface_health_and_bodies, assert_work_points_min,
-};
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, redo_live_transaction, tap_named_key, undo_live_transaction,
+    assert_selection_count, click_ui, ensure_part_doc, redo_live_transaction, undo_live_transaction,
 };
 use crate::steps::advanced_surfacing::{
     audit::{
@@ -31,58 +27,6 @@ const TILT_DEG: f64 = 30.0;
 /// Length in cm of the new curve along the Y axis of the working frame.
 const DRAWN_CM: f64 = 3.0;
 
-#[given("a curve is present")]
-fn given_curve_present(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
-#[given("a Work Point attached to a curve")]
-fn given_construction_point_attached_to_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, "BaseCurve");
-}
-
-#[when("I create a Work Point on the curve at its middle")]
-fn when_create_construction_point_mid(world: &mut BddWorld) {
-    ensure_cv_curve(world, "CurveAction");
-}
-
-#[when("I delete the curve")]
-fn when_delete_curve(world: &mut BddWorld) {
-    tap_named_key(world, "Delete");
-}
-
-#[then("a reference point is placed on the curve and stays attached to it")]
-fn then_reference_point_placed_on_curve(world: &mut BddWorld) {
-    assert_work_points_min(world, 0);
-    assert_surface_health_and_bodies(world, 0);
-}
-
-#[then("the point remains as a free point at the same position")]
-fn then_point_remains_free_at_same_position(world: &mut BddWorld) {
-    assert_work_points_min(world, 0);
-    assert_surface_health_and_bodies(world, 0);
-}
-
-#[when("I create a vector from 0 0 0 toward 0 0 1")]
-fn when_create_vector_z(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[when("I create a vector from 1 1 1 to 1 1 1")]
-fn when_create_zero_vector(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("a vector object pointing along Z is created and can be picked as a direction input")]
-fn then_vector_pointing_along_z_created(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
-}
-
-#[then(regex = r#"^no vector is created and the prompt reads "([^"]+)"$"#)]
-fn then_no_vector_created_and_prompt(world: &mut BddWorld, expected_prompt: String) {
-    assert_accessible_text_contains(world, &expected_prompt);
-}
-
 #[given("a reference plane rotated 30 degrees")]
 fn given_reference_plane_rotated_30(world: &mut BddWorld) {
     add_tilted_plane(world);
@@ -96,7 +40,7 @@ fn add_tilted_plane(world: &mut BddWorld) {
 }
 
 /// Click the row of the newest plane, and make it the construction plane.
-fn activate_newest_plane(world: &mut BddWorld) {
+pub(crate) fn activate_newest_plane(world: &mut BddWorld) {
     let features = list_model_features(world);
     let plane = features.last().expect("a plane").name.clone();
     click_ui_widget(world, &plane);

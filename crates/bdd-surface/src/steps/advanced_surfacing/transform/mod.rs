@@ -7,6 +7,7 @@ mod deform_rigs;
 pub(super) mod known_patch;
 mod manipulator;
 mod move_cv_normal;
+mod object_pivots;
 mod object_scale;
 mod pivot_place;
 mod proportional;

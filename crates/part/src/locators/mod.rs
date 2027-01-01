@@ -80,9 +80,11 @@ mod model_check_form;
 mod model_check_objects;
 mod model_check_pairs;
 mod model_check_panel;
+mod model_check_results;
 mod model_check_shape;
 #[cfg(test)]
 mod model_check_shape_tests;
+mod model_check_sketches;
 #[cfg(test)]
 mod model_check_tests;
 mod number_field;
@@ -102,6 +104,7 @@ mod surface_grid;
 mod surface_set;
 mod table_fields;
 mod table_rows;
+mod table_tools;
 mod table_view;
 #[cfg(test)]
 pub(crate) mod tests;

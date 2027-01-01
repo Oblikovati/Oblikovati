@@ -35,6 +35,9 @@ mod frame_types;
 #[path = "engine/hud_settings_tests.rs"]
 mod hud_settings_tests;
 #[cfg(test)]
+#[path = "engine/ribbon_list_tests.rs"]
+mod ribbon_list_tests;
+#[cfg(test)]
 #[path = "engine/shell_coverage_boost_tests.rs"]
 mod shell_coverage_boost_tests;
 #[cfg(test)]

@@ -188,9 +188,9 @@ fn the_import_panel_adds_the_bodies_of_a_file() {
 fn a_command_that_cannot_work_tells_the_reason() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
-    let refused = rt.start_command("Surface.CenterPivot").unwrap_err();
-    assert!(refused.contains("Surface.CenterPivot"), "{refused}");
-    assert!(refused.contains("no pivot"), "{refused}");
+    let refused = rt.start_command("Surface.LocalAxes").unwrap_err();
+    assert!(refused.contains("Surface.LocalAxes"), "{refused}");
+    assert!(refused.contains("no local axes"), "{refused}");
 }
 
 /// After Apply the items are used up, and the panel is ready for the next ones (#4432).

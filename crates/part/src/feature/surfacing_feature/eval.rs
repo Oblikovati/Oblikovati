@@ -25,6 +25,7 @@ use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::align_rebuild::{align_curve_to_mirror, align_to_mirror, nearest_end};
 use crate::surfacing::blend_curve::CurveEnd;
+use crate::surfacing::object_change::ObjectChange;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
     ExtendMode, TrimKeepRegion, UntrimStages, trim_body_by_3d_curve, trim_body_by_plane,
@@ -237,13 +238,23 @@ impl SurfacingOperation {
                 ..
             } => Some(offset_trimmed_sheet(sheet, *distance)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
-            Self::ScaledObject {
-                body,
-                placement,
-                pivot,
-            } => Some(placement.about(*pivot).and_then(|place| place.place(body))),
-            _ => None,
+            _ => self.try_scaled_body(),
         }
+    }
+
+    fn try_scaled_body(&self) -> Option<Result<BrepBodyModel, String>> {
+        let Self::ScaledObject {
+            body,
+            placement,
+            pivot,
+            rotate_pivot,
+            axes,
+        } = self
+        else {
+            return None;
+        };
+        let pivots = [rotate_pivot.unwrap_or(*pivot), *pivot];
+        Some(ObjectChange::new(placement, pivots, axes.as_ref()).apply(body))
     }
 
     fn try_eval_subd_body(&self) -> Option<Result<BrepBodyModel, String>> {

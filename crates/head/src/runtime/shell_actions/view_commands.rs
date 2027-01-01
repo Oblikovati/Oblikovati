@@ -67,7 +67,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_direct_body_command(command)?
             || self.try_cv_move_command(command)?
-            || self.try_object_move_command(command))
+            || self.try_object_move_command(command)
+            || self.try_object_pivot_command(command)
+            || self.try_construction_vector_command(command))
     }
 
     /// Commands for the layers, the sets and the unused objects of the part.

@@ -1,31 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Check Model: its options, the list of the problems, and the mark of the one that the user
+//! Check Model: its options, the table of the results, and the mark of the one that the user
 //! looks at (#4405).
 
-use super::{PICKED, cleanup::ChangedFields};
+use super::{PICKED, cleanup::ChangedFields, table::SAVE};
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeSet;
 
 const COMMAND: &str = "Inspect.CheckModel";
 /// The buttons of the two panels.
 const CHECK: &str = "check";
 const OPTIONS: &str = "options";
 const ALWAYS_OPEN: &str = "alwaysOpenOptions";
+const SELECT_ALL: &str = "selectAll";
+const NEW_FILE: &str = "Check Model.csv";
 /// Half of the size of the mark, in pixels.
 const MARK: i32 = 7;
 
-/// What the view shows of a problem.
-struct MarkedDefect {
-    problem: String,
-    at: [f64; 3],
-    surface: String,
-}
+/// What the view shows of a problem: its text, its place, and its surface.
+type MarkedDefect = (String, [f64; 3], String);
 
-/// The list of the problems and their places.
-type Results = (PropertyPanelSpec, Vec<MarkedDefect>);
+/// The problems of a check, and what the user changed in their table.
+struct Results {
+    /// The count of the problems. An object without a problem can also have a row.
+    count: usize,
+    marked: Vec<MarkedDefect>,
+    view: ChangedFields,
+}
 
 /// The open panel of Check Model.
 pub(super) struct ModelCheck {
@@ -59,7 +63,7 @@ impl ModelCheck {
     }
 
     fn marked_defect(&self) -> Option<&MarkedDefect> {
-        self.results.as_ref()?.1.get(self.marked?)
+        self.results.as_ref()?.marked.get(self.marked?)
     }
 }
 
@@ -70,7 +74,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let document = self.workspace.active_document_id();
         let mut check = document.map(|document| self.first_model_check(document));
-        let panel = check.as_ref().and_then(|it| self.model_check_spec(it));
+        let panel = check.as_ref();
+        let panel = panel.and_then(|it| self.model_check_spec(it));
         let mut panel = panel.ok_or("Check Model: expected an open part")?;
         self.status_message = "Set the checks, and click Check".into();
         if let Some(check) = check.as_mut().filter(|check| check.runs_at_once()) {
@@ -94,10 +99,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn model_check_spec(&self, check: &ModelCheck) -> Option<PropertyPanelSpec> {
+    fn model_check_spec(&mut self, check: &ModelCheck) -> Option<PropertyPanelSpec> {
+        let evaluated = self.workspace.evaluate_part(check.document).ok()?;
         let part = self.workspace.active_document()?.as_part()?.document();
         Some(match &check.results {
-            Some((list, _)) => list.clone(),
+            Some(Results { view, .. }) => {
+                evaluated.model_check_results(part, COMMAND, [&check.fields, view])
+            }
             None => part.model_check_panel(COMMAND, &check.fields),
         })
     }
@@ -119,7 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match field {
             CHECK => self.find_model_defects(&mut check),
             OPTIONS => check.results = None,
-            row if check.results.is_some() => self.show_model_defect(&mut check, row),
+            _ if check.results.is_some() => self.edit_check_results(&mut check, (field, value)),
             _ => check.fields.push((field.to_owned(), value.clone())),
         }
         if let Some(panel) = self.model_check_spec(&check) {
@@ -138,7 +146,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.locators.last_check = Some((check.document, fields));
         match self.model_check_results(check) {
             Ok(results) => {
-                self.status_message = format!("Check Model: {} problems", results.1.len());
+                self.status_message = format!("Check Model: {} problems", results.count);
                 check.results = Some(results);
             }
             Err(cause) => self.status_message = cause,
@@ -155,19 +163,53 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .document();
         let found = evaluated.model_defects(part, &check.fields, &picked);
         let found = found.map_err(|cause| cause.to_string())?;
-        let list = part.model_check_results(COMMAND, &found);
-        let marked = found.into_iter().map(|it| MarkedDefect {
-            problem: it.problem,
-            at: it.at,
-            surface: it.surface,
+        let count = found.iter().filter(|it| it.is_problem()).count();
+        let marked = found.into_iter().map(|it| (it.problem, it.at, it.surface));
+        Ok(Results {
+            count,
+            marked: marked.collect(),
+            view: self.file_beside_front(NEW_FILE),
+        })
+    }
+
+    /// A click on a row shows its problem. Each other field changes what the table shows.
+    fn edit_check_results(&mut self, check: &mut ModelCheck, (field, value): (&str, &PanelValue)) {
+        match field {
+            SELECT_ALL => self.select_checked_objects(check),
+            SAVE => self.save_check_results(check),
+            row if row.parse::<usize>().is_ok() => self.show_model_defect(check, row),
+            _ => {
+                let view = check.results.as_mut().map(|it| &mut it.view);
+                view.into_iter()
+                    .for_each(|view| view.push((field.to_owned(), value.clone())));
+            }
+        }
+    }
+
+    /// Select each object of the table one time.
+    fn select_checked_objects(&mut self, check: &ModelCheck) {
+        let defects = check.results.iter().flat_map(|it| &it.marked);
+        let objects: BTreeSet<String> = defects.map(|it| it.2.clone()).collect();
+        self.select_items(objects.into_iter().collect());
+        self.report_model_selection();
+    }
+
+    fn save_check_results(&mut self, check: &mut ModelCheck) {
+        let (document, options) = (check.document, &check.fields);
+        let Some(Results { view, .. }) = &mut check.results else {
+            return;
+        };
+        self.save_table(view, |runtime, view| {
+            let evaluated = runtime.workspace.evaluate_part(document).ok()?;
+            let part = runtime.workspace.active_document()?.as_part()?.document();
+            Some(evaluated.model_check_lines(part, [options, view]))
         });
-        Ok((list, marked.collect()))
     }
 
     /// Select the surface of the clicked row, and mark the place of its problem.
     fn show_model_defect(&mut self, check: &mut ModelCheck, row: &str) {
         check.marked = row.parse().ok();
-        if let Some(surface) = check.marked_defect().map(|it| it.surface.clone()) {
+        if let Some(surface) = check.marked_defect().map(|it| it.2.clone()) {
             self.select_items(vec![surface]);
             self.report_model_selection();
         }
@@ -187,10 +229,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let check = self.frame.locators.model_check.as_ref();
         let front = self.workspace.active_document_id();
         let check = check.filter(|check| Some(check.document) == front);
-        let Some(defect) = check.and_then(ModelCheck::marked_defect) else {
+        let Some((problem, at, _)) = check.and_then(ModelCheck::marked_defect) else {
             return;
         };
-        let Some(at) = self.badge_pixel(defect.at) else {
+        let Some(at) = self.badge_pixel(*at) else {
             return;
         };
         for [dx, dy] in [[MARK, MARK], [MARK, -MARK]] {
@@ -198,7 +240,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let line = (ends.to_vec(), PICKED, String::new());
             commands.gizmo_lines.push(line);
         }
-        let label = (vec![at], PICKED, defect.problem.clone());
+        let label = (vec![at], PICKED, problem.clone());
         commands.backed_labels.push(label);
     }
 }

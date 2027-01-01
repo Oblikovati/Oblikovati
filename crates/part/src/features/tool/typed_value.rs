@@ -28,10 +28,7 @@ impl PartInteractiveTool {
     pub(super) fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
         let own = typed_number(self.spec.meta.command_id, &mut self.values);
         let Some(id) = own.or_else(|| self.primary_quantity_id()) else {
-            let command = self.spec.meta.command_id;
-            return ToolStepOutcome::Rejected {
-                reason: format!("{command} number {value}: expected a selection or an option"),
-            };
+            return self.refuse_number(value);
         };
         if let Some(reason) = validate_primary_number(value, self.requires_positive(id)) {
             return ToolStepOutcome::Rejected { reason };
@@ -51,6 +48,13 @@ impl PartInteractiveTool {
         self.dim_focused = self.spec.meta.supports_dim_input;
         self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
         self.continue_with(&format!("Updated {id} to {formatted}"))
+    }
+
+    fn refuse_number(&self, value: f64) -> ToolStepOutcome {
+        let command = self.spec.meta.command_id;
+        ToolStepOutcome::Rejected {
+            reason: format!("{command} number {value}: expected a selection or an option"),
+        }
     }
 }
 

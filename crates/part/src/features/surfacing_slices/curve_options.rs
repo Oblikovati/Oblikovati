@@ -3,7 +3,7 @@
 //! that the new curve gets, and how the view helps to place its points (#4405).
 use super::{curve_kept, panel_parts::toggle};
 use crate::{
-    document::PartDocument,
+    document::{PartDocument, object_pivots::ObjectPivots},
     eval::PartEvaluationService,
     feature::{FeatureId, part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{panel_input::PanelInput, spec::prelude::*, wire_helpers::wire_err},
@@ -81,7 +81,7 @@ pub(crate) fn store_pivot(
         return Ok(());
     };
     if let Some(pivot) = pivot_at(doc, eval, id, chosen_position(values))? {
-        doc.set_object_pivot(id, pivot);
+        doc.store_object_pivots(id, ObjectPivots::at(pivot));
     }
     Ok(())
 }

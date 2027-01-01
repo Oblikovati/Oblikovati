@@ -151,6 +151,9 @@ fn when_run_check_model_all(world: &mut BddWorld) {
 
 #[then("the report lists both problems and identifies the affected surface")]
 fn then_check_model_lists_both(world: &mut BddWorld) {
+    // The first table has a row for each object. Its details have a row for each problem.
+    expect::text_shown(world, &["Multiple Knots", CHECKED]);
+    press(world, "Details", "check box");
     expect::text_shown(world, &["Multi-Knot", "Zero Length Edge", CHECKED]);
 }
 
@@ -175,9 +178,24 @@ fn when_click_check(world: &mut BddWorld) {
     press(world, "Check", "button");
 }
 
+/// The row of the object has its name and a cell for each of the four usual checks.
+fn has_object_cell(world: &BddWorld, value: &str) -> Result<(), String> {
+    let nodes = world.query_widgets().map_err(|cause| cause.to_string())?;
+    let names: Vec<_> = nodes.into_iter().map(|node| node.name).collect();
+    let start = format!("{value} mm");
+    let mut rows = names.windows(5).filter(|row| row[0] == CHECKED);
+    let is_found = rows.any(|row| row[4].starts_with(&start));
+    let message = || format!("expected {CHECKED:?} with the short edge {start:?}, got {names:?}");
+    is_found.then_some(()).ok_or_else(message)
+}
+
 #[then(regex = r"^the results list shows a Short Edge row with value ([0-9.]+)$")]
 fn then_results_show_short_edge(world: &mut BddWorld, expected_mm: f64) {
     let value = expected_mm.to_string();
+    eventually("the table of the objects", || {
+        has_object_cell(world, &value)
+    });
+    press(world, "Details", "check box");
     eventually("the results list", || {
         let nodes = world.query_widgets().map_err(|cause| cause.to_string())?;
         let rows = nodes.iter().filter(|node| node.role == "list item");

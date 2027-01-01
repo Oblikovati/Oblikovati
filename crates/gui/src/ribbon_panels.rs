@@ -3,6 +3,7 @@
 use crate::accessible_controls::AccessibleControls;
 use crate::application::ribbon_display::{RibbonDisplay, RibbonDisplayState, TemporaryPanel};
 use crate::ribbon::RibbonTab;
+use crate::ribbon_list_scroll::wheel_moves_sideways;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use std::collections::BTreeMap;
@@ -42,7 +43,7 @@ pub(crate) struct RibbonPanelLayout {
 mod keyboard;
 #[path = "ribbon_panel_measurements.rs"]
 mod measurements;
-use measurements::{measure_new_panels, temporary_content_height};
+use measurements::measure_new_panels;
 /// Key-tip highlight flags passed down to ribbon panel drawers.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct RibbonPanelTips {
@@ -205,6 +206,7 @@ fn full_row(
         crate::widget_abi::child_region(ui, "##ribbon-panels", [available, height], 0., flags);
     if region.visible {
         draw_row(context, tab, layout, display, available);
+        layout.pending_layout |= wheel_moves_sideways(ui, icons.layout_factor());
     }
 }
 fn group_key_tip(ui: &Ui, panel: RibbonPanel, owners: &RibbonPanelOwners<'_>) {

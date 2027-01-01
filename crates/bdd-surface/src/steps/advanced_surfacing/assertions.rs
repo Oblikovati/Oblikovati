@@ -289,21 +289,6 @@ pub(crate) fn assert_appearances_state(world: &BddWorld, min: usize, needle: Opt
     }
 }
 
-/// Assert `work_points.list` returns at least `min` work points.
-pub(crate) fn assert_work_points_min(world: &BddWorld, min: usize) {
-    let pts = cli(world)
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default();
-    assert!(
-        pts.len() >= min,
-        "expected >= {min} work points, got {}",
-        pts.len()
-    );
-}
-
 pub(crate) use super::domain_checks::{
     assert_active_tool_running, assert_multiple_documents_open, assert_no_bodies,
 };

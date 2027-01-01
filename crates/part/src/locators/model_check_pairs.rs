@@ -3,6 +3,7 @@
 
 use super::{
     model_check::{ModelCheck, ModelDefect},
+    model_check_breaks::Found,
     model_check_fields::DUPLICATES,
     model_check_form::ControlForm,
     model_check_objects::CheckedObject,
@@ -60,8 +61,12 @@ impl Compared<'_> {
             && self.borders.iter().all(has)
     }
 
-    fn defect(&self, problem: String, limit: &str) -> Result<ModelDefect, String> {
-        let found = (problem, limit.to_owned(), self.object.middle()?);
+    fn defect(
+        &self,
+        (check, name): (Check, &str),
+        texts: [String; 2],
+    ) -> Result<ModelDefect, String> {
+        let found = Found::new(check, name, texts, self.object.middle()?);
         Ok(self.object.defect(found))
     }
 }
@@ -78,6 +83,14 @@ fn borders_in_order(all: &[Compared<'_>]) -> Vec<(usize, usize)> {
 
 fn middle_x(all: &[Compared<'_>], (item, border): (usize, usize)) -> f64 {
     all[item].borders[border].places[1][0]
+}
+
+/// A problem without a value in its name; the table tells what is wrong.
+fn wrong_normal((check, name): (Check, &str), limit: &str, at: Vec3) -> Found {
+    Found {
+        value: format!("not {limit}"),
+        ..Found::new(check, name, [String::new(), limit.to_owned()], at)
+    }
 }
 
 impl ModelCheck<'_> {
@@ -108,7 +121,7 @@ impl ModelCheck<'_> {
 
     /// The second object of two equal ones has the problem.
     fn duplicates(&self, all: &[Compared<'_>]) -> Result<Vec<ModelDefect>, String> {
-        let (name, limit, reach) = match DUPLICATES.of(self.options) {
+        let (name, limit, reach): (&str, String, f64) = match DUPLICATES.of(self.options) {
             0 => ("Duplicate", self.length(self.limits[0]), self.limits[0]),
             1 => ("Copy", "no copy".to_owned(), CONFUSION_TOL),
             _ => return Ok(Vec::new()),
@@ -117,7 +130,8 @@ impl ModelCheck<'_> {
         for (index, item) in all.iter().enumerate() {
             let mut before = all[..index].iter();
             if let Some(first) = before.find(|first| item.is_copy_of(first, reach)) {
-                found.push(item.defect(format!("{name} of {}", first.object.name), &limit)?);
+                let texts = [format!("of {}", first.object.name), limit.clone()];
+                found.push(item.defect((Check::Duplicates, name), texts)?);
             }
         }
         Ok(found)
@@ -137,7 +151,8 @@ impl ModelCheck<'_> {
             };
             let others = all[index + 1..].iter().filter(is_part).count();
             if others > 0 && !all[..index].iter().any(|it| is_part(&it)) {
-                found.push(item.defect(format!("Trim Regions {}", others + 1), "1")?);
+                let texts = [(others + 1).to_string(), "1".into()];
+                found.push(item.defect((Check::TrimRegions, "Trim Regions"), texts)?);
             }
         }
         Ok(found)
@@ -171,23 +186,27 @@ impl ModelCheck<'_> {
             return Vec::new();
         }
         let normals = [
-            ("Visual Normal", self.checks_normals()[0]),
-            ("Geometric Normal", self.checks_normals()[1]),
+            (Check::VisualNormals, "Visual Normal"),
+            (Check::GeometricNormals, "Geometric Normal"),
         ];
+        let is_on = self.checks_normals();
         // Two borders of a consistent shell go along their common edge in opposite directions.
         let turns = [a, b].map(|it| it.1.directions());
         let wrong =
-            (0..2).filter(|side| normals[*side].1 && dot(turns[0][*side], turns[1][*side]) > 0.0);
+            (0..2).filter(|side| is_on[*side] && dot(turns[0][*side], turns[1][*side]) > 0.0);
         let limit = format!("as {}", a.0.object.name);
-        let wrong = wrong.map(|side| (normals[side].0.to_owned(), limit.clone(), b.1.places[1]));
+        let wrong = wrong.map(|side| wrong_normal(normals[side], &limit, b.1.places[1]));
         let gap = self.wide_gap(a.1.gap_to(b.1));
         let gap = gap.filter(|_| Check::Boundary.is_on(self.options));
         wrong.chain(gap).map(|it| b.0.object.defect(it)).collect()
     }
 
-    fn wide_gap(&self, (gap, at): (f64, Vec3)) -> Option<super::model_check_breaks::Found> {
-        let problem = || format!("Boundary Gap {}", self.length(gap));
-        (gap > self.limits[0]).then(|| (problem(), self.length(self.limits[0]), at))
+    fn wide_gap(&self, (gap, at): (f64, Vec3)) -> Option<Found> {
+        let limit = self.limits[0];
+        (gap > limit).then(|| {
+            let texts = [gap, limit].map(|it| self.length(it));
+            Found::new(Check::Boundary, "Boundary Gap", texts, at).worse_by(gap / limit)
+        })
     }
 
     /// The ends of two curves that are near but do not touch.

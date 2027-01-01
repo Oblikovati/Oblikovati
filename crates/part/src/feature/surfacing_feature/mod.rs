@@ -114,7 +114,7 @@ pub(crate) use resolve_mesh_subd::CageTuple;
 pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
-pub(crate) use sketch_curves::sketch2d_curves;
+pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -391,6 +391,12 @@ pub enum SurfacingOperation {
         body: Box<BrepBodyModel>,
         placement: crate::surfacing::object_placement::ObjectPlacement,
         pivot: [f64; 3],
+        /// The place of the turn when it is not the place of the scale.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rotate_pivot: Option<[f64; 3]>,
+        /// The construction plane that was active; without it the axes of the part.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axes: Option<crate::surfacing::object_change::ScaleAxes>,
     },
     /// The same surface with other directions of U and V.
     ReverseUv {

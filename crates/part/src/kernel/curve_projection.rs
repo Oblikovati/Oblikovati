@@ -147,7 +147,8 @@ impl NamedSolid {
     }
 }
 
-fn source_edge(curve: &NurbsCurve3D) -> Result<Shape, String> {
+/// An edge with the geometry of `curve`.
+pub(crate) fn source_edge(curve: &NurbsCurve3D) -> Result<Shape, String> {
     let (shape, _, _) = build_model_definition_shape(&curve.to_brep_body_model())?;
     let edges = collect_unique_shapes(&shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
     let first = edges.into_iter().next();

@@ -113,3 +113,21 @@ fn a_turn_without_an_effect_makes_the_other_side_give_the_direction() {
     assert_eq!((turn(false).at, turn(false).notches), ([50, 50], -1));
     assert_eq!((turn(true).at, turn(true).notches), ([50, 210], 1));
 }
+
+/// The list of Evaluate is longer than the window, and each of its rows is a button (#4405).
+#[test]
+fn a_hidden_button_of_a_ribbon_list_takes_its_place_from_the_shown_buttons() {
+    let mut nodes = list(0..4);
+    for node in &mut nodes {
+        node.role = "button".into();
+    }
+    assert_eq!(wheel_turn(&nodes, &nodes[8], false), None);
+    let ribbon = A11yNode {
+        name: RIBBON_LIST.into(),
+        role: "tool bar".into(),
+        ..nodes[0].clone()
+    };
+    nodes.insert(0, ribbon);
+    let turn = wheel_turn(&nodes, &nodes[9], false).unwrap();
+    assert_eq!((turn.at, turn.notches), ([50, 170], -1));
+}
