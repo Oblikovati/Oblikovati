@@ -266,3 +266,31 @@ fn a_scale_along_an_absent_plane_is_refused() {
     let refused = part.try_panel(Kind::AxisScale, &values).unwrap_err();
     assert!(refused.to_string().contains("plane/99"), "{refused}");
 }
+
+/// Move Bodies replaces the surface or the curve, and a scale then reads the moved one.
+#[test]
+fn a_moved_surface_and_a_moved_curve_get_another_size() {
+    for is_curve in [false, true] {
+        let mut part = fixture();
+        if is_curve {
+            part.add(
+                "cvCurve",
+                json!({ "points": [[0, 0, 0], [2, 3, 0], [4, 3, 0], [6, 0, 0]] }),
+            );
+        } else {
+            part.add_surface(0.0, 0.0);
+        }
+        let step = json!({ "type": "freeDrag", "x": "1 cm", "y": "0 cm", "z": "0 cm" });
+        let moved = part.add("moveBody", json!({ "bodyIndex": 0, "operations": [step] }));
+        let [low, high] = boxes(&mut part)[0];
+        let object = format!("body:{}", moved["id"]);
+        let values = [
+            ("objects", selected([object.as_str()])),
+            ("scaleX", typed("2")),
+        ];
+        part.panel(Kind::AxisScale, &values);
+        // The pivot moved with the object to X = 1.
+        let sized = |at: [f64; 3]| [1.0 + (at[0] - 1.0) * 2.0, at[1], at[2]];
+        assert_boxes(&mut part, &[[sized(low), sized(high)]]);
+    }
+}

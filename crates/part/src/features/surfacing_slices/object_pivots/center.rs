@@ -76,14 +76,12 @@ impl EvaluatedPart {
             reference_key: hex_key(key),
             ..Default::default()
         };
-        let cvs = cvs(&ObjectSource::of((doc, self), &selector, LABEL)?.into_body());
-        match cvs.is_empty() {
-            true => Err(wire_err(
-                LABEL,
-                "an object with CVs; use Geometry Bounding Box",
-            )),
-            false => Ok(cvs),
-        }
+        let hint = |cause| wire_err(LABEL, format!("{cause}; use {GEOMETRY_BOX} for a solid"));
+        let source = ObjectSource::of((doc, self), &selector, LABEL);
+        let cvs = cvs(&source.map_err(hint)?.into_body());
+        let without_cvs = || wire_err(LABEL, format!("an object with CVs; use {GEOMETRY_BOX}"));
+        let cvs = (!cvs.is_empty()).then_some(cvs);
+        cvs.ok_or_else(without_cvs)
     }
 }
 
