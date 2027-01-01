@@ -154,6 +154,7 @@ pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Subdiv Bevel", "Surface.SubdivBevel"),
         entry("Subdiv Bridge", "Surface.SubdivBridge"),
+        entry("Subdiv Check Model", "Surface.SubdivCheckModel"),
         entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
         entry("Subdiv Delete", "Surface.SubdivDelete"),
         entry("Subdiv Extract", "Surface.SubdivExtract"),

@@ -89,6 +89,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.MeshMerge", "MESHMERGE", &[], CommandCategory::Surface, CommandContext::Part, "Make one mesh of two or more meshes.", "MESHMERGE (mesh) (mesh)"),
     CommandSpec::new("Surface.SubdivBevel", "SUBDIVBEVEL", &[], CommandCategory::Surface, CommandContext::Part, "Replace subdivision edges by strips of faces.", "SUBDIVBEVEL (edges) [distance]"),
     CommandSpec::new("Surface.SubdivBridge", "SUBDIVBRIDGE", &[], CommandCategory::Surface, CommandContext::Part, "Connect two sides of subdivision bodies with new faces.", "SUBDIVBRIDGE (side) (side)"),
+    CommandSpec::new("Surface.SubdivCheckModel", "SUBDIVCHECKMODEL", &[], CommandCategory::Surface, CommandContext::Part, "Find star points, triangles, and other weak parts of subdivision cages.", "SUBDIVCHECKMODEL"),
     CommandSpec::new("Surface.SubdivCreaseEdge", "SUBDIVCREASE", &[], CommandCategory::Surface, CommandContext::Part, "Make subdivision edges sharp.", "SUBDIVCREASE (edges) [sharpness]"),
     CommandSpec::new("Surface.SubdivDelete", "SUBDIVDELETE", &[], CommandCategory::Surface, CommandContext::Part, "Remove faces of a subdivision body.", "SUBDIVDELETE (faces)"),
     CommandSpec::new("Surface.SubdivExtract", "SUBDIVEXTRACT", &[], CommandCategory::Surface, CommandContext::Part, "Make bodies of the selected faces of a subdivision body.", "SUBDIVEXTRACT (faces)"),

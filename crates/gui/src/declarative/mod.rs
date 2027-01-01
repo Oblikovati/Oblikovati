@@ -85,6 +85,7 @@ pub(crate) mod sketch_pick_cue;
 mod snap_spacing;
 pub mod software_update;
 pub(crate) mod source_breadcrumb;
+pub(crate) mod subdiv_check_window;
 pub mod view_models;
 mod viewport_legends;
 pub(crate) mod window_tiles;
@@ -270,6 +271,7 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
     pub(crate) measure: measure_panel::MeasureWindow,
+    pub(crate) subdiv_check: subdiv_check_window::SubdivCheckWindow,
     pub(crate) show_key_tips: bool,
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
@@ -292,6 +294,7 @@ impl EngineDeclarativeDocks {
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
         self.measure.register_dockable(registry)?;
+        self.subdiv_check.register_dockable(registry)?;
         self.software_update.register_dockable(registry)
     }
 }

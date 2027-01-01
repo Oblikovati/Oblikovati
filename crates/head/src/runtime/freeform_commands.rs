@@ -7,6 +7,7 @@ mod cage_edits;
 mod crease;
 mod flatten;
 mod match_edge;
+pub(super) mod subdiv_check;
 mod thicken;
 
 pub(super) use flatten::shown_choice;

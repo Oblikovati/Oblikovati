@@ -157,6 +157,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiShellAction::RemoveSpatialRelations(ids) => Some(self.remove_relations(ids)),
             GuiShellAction::RemoveSketchRelations(ids) => Some(self.remove_sketch_relations(ids)),
             GuiShellAction::Measure(choice) => Some(self.use_measure_panel(*choice)),
+            GuiShellAction::SubdivCheck(event) => Some(self.use_subdiv_check(event)),
             _ => self.precise_input_action(action),
         }
     }

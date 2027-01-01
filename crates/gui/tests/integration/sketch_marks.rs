@@ -8,7 +8,7 @@ use oblikovati_gui::{
     GuiMeasurePanel, GuiPickCueChoice, GuiPointerButton, GuiShellAction, GuiSketchPickCue,
 };
 
-static GUI_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());
+pub(crate) static GUI_CONTEXT: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn request() -> GuiFrameRequest {
     GuiFrameRequest {
@@ -145,7 +145,7 @@ fn cue(list_open: bool) -> GuiSketchPickCue {
     }
 }
 
-fn click(
+pub(crate) fn click(
     engine: &mut GuiFrameEngine,
     request: &mut GuiFrameRequest,
     name: &str,

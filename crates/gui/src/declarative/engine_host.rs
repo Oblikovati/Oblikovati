@@ -38,6 +38,7 @@ impl EngineDeclarativeDocks {
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             measure: Default::default(),
+            subdiv_check: Default::default(),
             show_key_tips: false,
             shell_panels: ShellPanelInteraction::default(),
             last_committed_shell_spec: None,

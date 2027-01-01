@@ -116,6 +116,10 @@ pub(super) fn window_for(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
 
 fn window_of_command(spec: &PropertyPanelSpec) -> (&'static str, [f32; 2]) {
     match spec.command_id.as_str() {
+        "Surface.SubdivCheckModel" => {
+            use crate::declarative::subdiv_check_window as check;
+            (check::WINDOW, check::SIZE)
+        }
         "Sketch3D.HelicalCurve" => ("page-property-panel", [310., 420.]),
         _ if spec.has_pages => ("page-property-panel", [620., 420.]),
         // The equations, their warning, and the place of the curve must be visible together.

@@ -167,6 +167,8 @@ pub struct GuiCommandState {
         Option<crate::declarative::sketch3d_panels::transform_bar::GuiTransformBar>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
+    /// The fields and the results of Subdiv Check Model, as long as its window is open.
+    pub subdiv_check: Option<oblikovati_command_core::PropertyPanelSpec>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
