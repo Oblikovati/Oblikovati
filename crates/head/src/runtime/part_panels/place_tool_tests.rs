@@ -32,3 +32,35 @@ fn clicks_on_points_place_a_body() {
         "Move1"
     );
 }
+
+/// A plane gives all three points, thus it replaces the point that was there.
+#[test]
+fn work_planes_are_the_source_and_the_target() {
+    let mut rt = runtime_over_box();
+    let plane = json!({
+        "kind": "plane-offset", "refs": ["origin/plane/xy"], "offset": "20 mm"
+    });
+    call_wire(&mut rt, "workPlanes.create", plane);
+    frame(&mut rt);
+    rt.start_command(COMMAND).unwrap();
+    frame(&mut rt);
+    click_at(&mut rt, [1.0, 0.5]);
+    click_at(&mut rt, [0.0, 0.0]);
+    rt.offer_row_to_panel("origin/plane/xy").unwrap();
+    assert_eq!(
+        selection(&rt, FROM),
+        ["0,0,0", "1,0,0", "0,1,0"],
+        "{}",
+        rt.status_message
+    );
+    rt.apply_panel_field_change("next", PanelValue::Toggle(true));
+    frame(&mut rt);
+    let part = rt.workspace().active_document().unwrap().as_part().unwrap();
+    let plane = part.document().features().features().last().unwrap().id();
+    rt.offer_row_to_panel(&format!("feature:{}", plane.0))
+        .unwrap();
+    assert!(!rt.places_an_object(), "{}", rt.status_message);
+    let range = call_wire(&mut rt, "body.rangeBox", json!({ "bodyIndex": 0 }));
+    let top = range["max"][2].as_f64().unwrap();
+    assert!((top - 2.5).abs() < 1e-6, "{range}"); // tol:test
+}

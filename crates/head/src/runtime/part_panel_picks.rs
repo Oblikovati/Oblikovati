@@ -164,6 +164,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let item = self.workspace.row_item(field.kind, row);
         let item = item.map_err(|cause| cause.to_string())?;
         self.status_message = self.toggle_item(&field, item);
+        self.finish_placement(&field.id);
         Ok(())
     }
 
@@ -418,8 +419,8 @@ fn toggle_item_group(
     if all_present {
         return "removed";
     }
-    // A full selector takes the new item in place of its newest one.
-    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
+    // A full selector takes the new items in place of its newest ones.
+    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(group.len()));
     items.extend(group);
     "selected"
 }
@@ -476,6 +477,7 @@ pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
         SelectorKind::WorkPlane => "work plane or planar face",
         SelectorKind::AnyEntity => "curve, edge, or face",
         SelectorKind::Boundary => "face, work plane, or point",
+        SelectorKind::Place => "point or work plane",
         SelectorKind::Occurrence => "occurrence of the pattern",
     }
 }

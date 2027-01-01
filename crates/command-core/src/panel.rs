@@ -22,6 +22,8 @@ pub enum SelectorKind {
     AnyEntity,
     /// Where a feature starts or ends: a face, a work plane, or a point.
     Boundary,
+    /// Where an object goes: a point, or a work plane, which gives a point and two directions.
+    Place,
     /// A copy that the pattern in the panel makes.
     Occurrence,
 }

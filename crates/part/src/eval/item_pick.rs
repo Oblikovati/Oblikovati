@@ -159,6 +159,7 @@ impl EvaluatedPart {
             // Only the panel knows the occurrences of a pattern that is not accepted.
             SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
             SelectorKind::Vertex => self.point_item(sight),
+            SelectorKind::Place => self.place_item(sight),
             SelectorKind::Profile => self.profile_item(sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(sight, false)),
             SelectorKind::Axis => {
@@ -285,7 +286,7 @@ impl EvaluatedPart {
     }
 
     /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
-    fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+    pub(super) fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         self.point_item_or(sight, Vec::new())
     }
 

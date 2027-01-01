@@ -113,7 +113,7 @@ const fn wanted_row(kind: SelectorKind) -> &'static str {
         SelectorKind::Edge => "an edge; select it in the window",
         SelectorKind::Profile | SelectorKind::SketchEntity => "a sketch",
         SelectorKind::AnyEntity => "an item",
-        SelectorKind::Boundary => "a work plane or a work point",
+        SelectorKind::Boundary | SelectorKind::Place => "a work plane or a work point",
         SelectorKind::Occurrence => "an occurrence; select it in the window",
     }
 }
@@ -132,6 +132,7 @@ fn row_matches_kind(part: &PartDocument, kind: SelectorKind, item: &str, is_body
         SelectorKind::Boundary => ["plane/", "point/", "face:"]
             .iter()
             .any(|word| item.contains(word)),
+        SelectorKind::Place => item.contains("plane/") || item.contains("point/"),
         SelectorKind::Occurrence => false,
     }
 }
