@@ -61,16 +61,7 @@ fn is_light_background(bg: &Rgba) -> bool {
     lum > 0.35
 }
 
-/// White tells that a curve cannot move (fix-07, fix-10, and the 3D scenarios of Fix). White is
-/// invisible on a light background, thus a light theme keeps the dark green.
 fn fully_constrained_color(light_bg: bool) -> Rgba {
-    match light_bg {
-        true => curvature_color(true),
-        false => rgb_u8(0xff, 0xff, 0xff),
-    }
-}
-
-fn curvature_color(light_bg: bool) -> Rgba {
     if light_bg {
         Rgba {
             r: 0.02,
@@ -86,6 +77,10 @@ fn curvature_color(light_bg: bool) -> Rgba {
             a: 1.0,
         }
     }
+}
+
+fn curvature_color(light_bg: bool) -> Rgba {
+    fully_constrained_color(light_bg)
 }
 
 fn construction_color(light_bg: bool) -> Rgba {

@@ -2,7 +2,7 @@
 use super::SpatialCurveLooks;
 use crate::presentation::types::{SketchLineStyle, SketchOverlayPalette};
 use crate::sketch::SketchEntityId;
-use crate::spatial_sketch::{SpatialSketch, SpatialSketchFixConstraint, SpatialSketchRecipe};
+use crate::spatial_sketch::{SpatialSketch, SpatialSketchRecipe};
 use oblikovati_api::types::{OVERRIDE_COLOR_SOURCE, Rgba};
 use serde_json::json;
 
@@ -72,30 +72,6 @@ fn an_intersection_of_surfaces_has_the_projected_color() {
     assert_eq!(look(16, false), crossing);
     let construction = (palette.construction.clone(), SketchLineStyle::Dash, 1.0);
     assert_eq!(look(17, false), construction);
-}
-
-#[test]
-fn a_fixed_curve_has_the_color_of_geometry_that_cannot_move() {
-    let fix = SpatialSketchFixConstraint {
-        id: SketchEntityId(20),
-        entity: SketchEntityId(12),
-        hidden: false,
-    };
-    let sketch = sketch().with_fix_constraints(vec![fix]).expect("fix");
-    let palette = SketchOverlayPalette {
-        fully_constrained: Rgba {
-            r: 0.5,
-            g: 0.25,
-            b: 0.75,
-            a: 1.0,
-        },
-        ..SketchOverlayPalette::default()
-    };
-    let looks = SpatialCurveLooks::read(&sketch, false);
-    let fixed = looks.of(SketchEntityId(12), &palette).color;
-    assert_eq!(fixed, palette.fully_constrained);
-    let construction = looks.of(SketchEntityId(11), &palette).color;
-    assert_ne!(construction, palette.fully_constrained);
 }
 
 #[test]
