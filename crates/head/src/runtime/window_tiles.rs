@@ -174,7 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             theme: self.frame.theme_revision,
             graphics: self.workspace.client_graphics_revision(),
             looks: self.workspace.view_looks(),
-            hidden: self.frame.object_looks.shown_kinds.hidden_in(window),
+            hidden: self.hidden_in(window),
             grid: self.window_grid(window, camera),
         }
     }

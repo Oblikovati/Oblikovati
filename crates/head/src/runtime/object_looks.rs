@@ -2,10 +2,7 @@
 //! How the view draws the bodies: as a bounding box, with transparent faces, and with the line
 //! width of the curves (#4405). The document stays as it is.
 
-use super::{
-    DesktopRuntime, scene_upload, selected_strokes::SELECTED_WIDTH,
-    shell_actions::requests::WireRequest,
-};
+use super::{DesktopRuntime, scene_upload, shell_actions::requests::WireRequest};
 use anti_alias::{SHADED, WIREFRAME};
 use draw_precision::PRECISION;
 use fields::{color_of, color_text, looks_panel};
@@ -17,7 +14,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{ModelItem, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
 use oblikovati_viewport::ViewportScene;
-use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{DocumentFiles, ViewLooks, WorkspaceDisplaySnapshot};
 use shown_kinds::{SHOW, ShownKind, TOGGLES};
 use std::collections::BTreeSet;
 
@@ -45,7 +42,6 @@ const LINE_WIDTH: &str = "Curve Line Width";
 const COLOR: &str = "Reference Color";
 /// How opaque the faces are while Toggle Translucent is on.
 const TRANSLUCENT_FORM: f32 = 0.5;
-const CURVE_WIDTH: f32 = 2.0;
 const MOST_CURVE_WIDTH: f32 = 20.0;
 /// How far from a line of a box a click still takes the box.
 const PICK_RADIUS_PIXELS: f64 = 8.0;
@@ -90,11 +86,9 @@ struct DrawnItem {
 pub(super) struct ObjectLooks {
     /// From 0 for opaque faces to 100 for faces that the view does not draw.
     transparency: f32,
-    curve_width: f32,
-    /// The line width of the picked objects.
-    pub(super) picked_width: f32,
     anti_alias: anti_alias::AntiAlias,
-    pub(super) shown_kinds: shown_kinds::ShownKinds,
+    /// The last choice of windows in the panels Toggles and Show.
+    is_for_all_windows: bool,
     /// The color of the templates.
     reference: Rgba,
     boxed: BoxedBodies,
@@ -107,10 +101,8 @@ impl Default for ObjectLooks {
     fn default() -> Self {
         Self {
             transparency: 0.0,
-            curve_width: CURVE_WIDTH,
-            picked_width: SELECTED_WIDTH,
             anti_alias: anti_alias::AntiAlias::default(),
-            shown_kinds: shown_kinds::ShownKinds::default(),
+            is_for_all_windows: false,
             reference: REFERENCE_COLOR,
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
@@ -135,11 +127,11 @@ pub(super) struct ShownLines {
 
 impl ObjectLooks {
     /// The lines of a window that shows each kind of object.
-    fn shown_lines(&self) -> ShownLines {
+    fn shown_lines(&self, looks: &ViewLooks) -> ShownLines {
         let boxes = self.drawn.iter().flat_map(|it| it.lines.iter().copied());
         ShownLines {
-            curve_width: self.curve_width,
-            picked_width: self.picked_width,
+            curve_width: looks.curve_width,
+            picked_width: looks.picked_width,
             boxes: boxes.collect(),
             templates: self.templates.clone(),
             has_curves: true,
@@ -242,7 +234,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Some(looks_panel(command, "Transparency", &fields))
             }
             DRAW_STYLE => {
-                let width = (LINE_WIDTH, looks.curve_width.to_string());
+                let width = (
+                    LINE_WIDTH,
+                    self.workspace.view_looks().curve_width.to_string(),
+                );
                 let color = (COLOR, color_text(&looks.reference));
                 Some(looks_panel(command, "Draw Style", &[width, color]))
             }
@@ -296,9 +291,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match panel.command_id.as_str() {
             TRANSPARENCY => looks.transparency = number_of(panel, SURFACES, [0.0, 100.0])?,
             DRAW_STYLE => {
-                let width = number_of(panel, LINE_WIDTH, [1.0, MOST_CURVE_WIDTH])?;
+                let curve_width = number_of(panel, LINE_WIDTH, [1.0, MOST_CURVE_WIDTH])?;
                 looks.reference = color_of(panel, COLOR)?;
-                looks.curve_width = width;
+                self.keep_view_looks(ViewLooks {
+                    curve_width,
+                    ..self.workspace.view_looks()
+                })?;
             }
             PRECISION => return self.apply_draw_precision(panel),
             TOGGLES | SHOW => return self.apply_shown_kinds(panel),

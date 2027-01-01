@@ -244,15 +244,25 @@ fn the_looks_of_the_views_stay_after_a_restart_and_an_old_file_has_the_usual_one
     let mut first = Workspace::new(MemoryDocumentFiles::default());
     let looks = ViewLooks {
         draw_precision: 0.9,
+        smooth_lines: true,
+        line_samples: 8,
+        picked_width: 4.5,
+        ..ViewLooks::default()
     };
     first.keep_view_looks(looks).unwrap();
     let saved = first.saved_options().unwrap();
     let mut next = Workspace::new(MemoryDocumentFiles::default());
     next.restore_options(saved.clone()).unwrap();
     assert_eq!(next.view_looks(), looks);
-    let wrong = with(saved.clone(), "viewLooks", json!({"drawPrecision": 7}));
-    let refusal = next.restore_options(wrong).unwrap_err();
-    assert!(refusal.contains("draw precision 7"), "{refusal}");
+    for (wrong, told) in [
+        (json!({"drawPrecision": 7}), "draw precision [7.0]"),
+        (json!({"faceSamples": 0}), "samples [0, 4]"),
+        (json!({"pickedWidth": 40}), "line widths [2.0, 40.0]"),
+    ] {
+        let wrong = with(saved.clone(), "viewLooks", wrong);
+        let refusal = next.restore_options(wrong).unwrap_err();
+        assert!(refusal.contains(told), "{refusal}");
+    }
     let mut old = saved;
     old.as_object_mut().unwrap().remove("viewLooks");
     let mut third = Workspace::new(MemoryDocumentFiles::default());

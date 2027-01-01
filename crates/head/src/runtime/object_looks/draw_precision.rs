@@ -21,6 +21,11 @@ fn precision_panel(now: f64) -> PropertyPanelSpec {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    pub(super) fn keep_view_looks(&mut self, looks: ViewLooks) -> Result<(), String> {
+        let kept = self.workspace.keep_view_looks(looks);
+        kept.map_err(|cause| cause.to_string())
+    }
+
     pub(super) fn draw_precision_panel(&self) -> PropertyPanelSpec {
         precision_panel(self.workspace.view_looks().draw_precision)
     }
@@ -30,9 +35,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let chosen = number_of(panel, TITLE, [0.0, 1.0])?;
         // The shortest text of the number has no digits that the user did not type.
         let draw_precision = chosen.to_string().parse().unwrap_or(f64::from(chosen));
-        let looks = ViewLooks { draw_precision };
-        let kept = self.workspace.keep_view_looks(looks);
-        kept.map_err(|cause| cause.to_string())?;
+        self.keep_view_looks(ViewLooks {
+            draw_precision,
+            ..self.workspace.view_looks()
+        })?;
         self.show_accepted_scene()?;
         self.status_message = format!("{TITLE}: {draw_precision}");
         Ok(())

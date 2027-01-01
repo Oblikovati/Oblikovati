@@ -114,7 +114,10 @@ fn two_windows_of_one_document_keep_two_cameras() {
     let second = files.open_document_window().unwrap().id();
     let mut camera = files.window_view(first).unwrap().0;
     camera.eye = [5., 5., 5.];
+    camera.optics.hidden.curves = true;
     files.set_window_camera(first, &camera).unwrap();
+    assert_eq!(files.window_view(first).unwrap().0, camera);
+    assert!(!files.window_view(second).unwrap().0.optics.hidden.curves);
     assert_ne!(files.window_view(second).unwrap().0, camera);
     files.activate_document_window(first).unwrap();
     assert_eq!(files.camera(), &camera);
@@ -154,7 +157,10 @@ fn a_finer_picture_is_in_each_window_and_does_not_change_the_document() {
     };
     let (usual, generation) = count(&mut files, first);
     let second = files.open_document_window().unwrap().id();
-    let chosen = |draw_precision| ViewLooks { draw_precision };
+    let chosen = |draw_precision| ViewLooks {
+        draw_precision,
+        ..ViewLooks::default()
+    };
     files.keep_view_looks(chosen(1.0)).unwrap();
     let fine = count(&mut files, first);
     assert!(fine.0 > 2 * usual, "{fine:?} after {usual}");
