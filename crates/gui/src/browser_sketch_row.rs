@@ -7,6 +7,7 @@ mod patterns;
 use super::*;
 use crate::accessible_controls::AccessibleControls;
 use crate::application::model_browser::relationships::RelatedRow;
+use crate::declarative::browser_rename_field::rename_field;
 use patterns::{circular_patterns, equation_curves, rectangular_patterns};
 pub(super) fn sketch_row(
     ui: &Ui,
@@ -242,7 +243,21 @@ impl SketchMenuCtx<'_> {
         self.share_item(actions);
         self.sketch_properties_item(spatial, view);
         crate::sketch_delete::sketch_delete_menu(self.ui, self.state, self.row, view, actions);
+        self.name_field(view, actions);
         muted_menu_item(self.ui, "Measure");
+    }
+
+    fn name_field(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
+        if self.state.transaction_open {
+            return;
+        }
+        let typed = &mut view.representations.rename_buffer;
+        let Some(name) = rename_field(self.ui, typed, &self.row.name) else {
+            return;
+        };
+        let (document, sketch) = (self.state.document.unwrap_or(0), self.row.id);
+        let choice = crate::GuiBrowserChoice::RenameSketch { sketch, name };
+        actions.push(GuiShellAction::BrowserChoice { document, choice });
     }
 
     /// Only a sketch below a feature can be shared; a shared one can always go back.

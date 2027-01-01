@@ -26,6 +26,7 @@ pub(crate) mod browser_layers;
 pub(crate) mod browser_locators;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
+pub(crate) mod browser_rename_field;
 pub(crate) mod browser_representations;
 pub(crate) mod browser_representations_dialogs;
 pub(crate) mod browser_scans;
