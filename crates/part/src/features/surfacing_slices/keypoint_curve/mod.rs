@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Keypoint Curve: a line, an arc, a circle, or an ellipse from points in space (#4395).
+//! Keypoint Curve: lines, an arc, a chain of both, a circle, or an ellipse from points in space
+//! (#4395, #4405).
 //!
 //! The API has no kind for it.
+mod chain;
 mod drag;
+mod line_at_angle;
 mod panel;
 mod wire_add;
 
@@ -14,7 +17,7 @@ use crate::{
         spec::prelude::*,
     },
 };
-pub(crate) use panel::is_shown;
+pub(crate) use panel::{is_shown, modes_note};
 pub(crate) use wire_add::{KEYPOINT_CURVE_ARGS, add_keypoint_curve};
 
 pub(crate) const COMMAND: &str = "Surface.KeypointCurve";
@@ -26,7 +29,18 @@ const SHAPES: &[(&str, &str)] = &[
     ("Arc", "arc"),
     ("Circle", "circle"),
     ("Ellipse", "ellipse"),
+    (LINE_ARC, "lineArc"),
 ];
+/// This shape makes one feature for each part, thus no feature has it.
+const LINE_ARC: &str = "Line-arc";
+/// How the tool makes lines. Panel text and the name in the request.
+const LINE_MODES: [(&str, &str); 4] = [
+    ("Line", "line"),
+    ("Polyline", "polyline"),
+    ("Parallel Line", "parallel"),
+    ("Line at Angle", LINE_AT_ANGLE),
+];
+const LINE_AT_ANGLE: &str = "lineAtAngle";
 /// Panel text and API name of what the two points of an ellipse are.
 const DEFINITIONS: [(&str, &str); 2] = [
     ("Center And End Point", "centerAndEnd"),
@@ -54,7 +68,7 @@ pub(crate) const KEYPOINT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     alias: "SKC",
     primary_word: "SURFKEYPOINT",
     aliases: &[],
-    syntax: "SURFKEYPOINT [Line|Arc|Circle|Ellipse] (points)",
+    syntax: "SURFKEYPOINT [Line|Arc|Line-arc|Circle|Ellipse] (points)",
     prompt: "Select the points of the curve",
     options: &[],
     button_style: SMALL_ICON_BUTTON,

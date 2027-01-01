@@ -25,6 +25,7 @@ mod base_panels;
 mod between_panels;
 mod blend_points;
 pub(crate) mod boundary_panel;
+pub(crate) mod break_join;
 pub(crate) mod contour;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
