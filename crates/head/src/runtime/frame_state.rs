@@ -92,6 +92,8 @@ pub(super) struct RuntimeFrameState {
     /// The window has a renderer that can draw a picture of the model.
     pub(super) takes_pictures: bool,
     pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
+    /// The last answers of File New.
+    pub(super) new_file: shell_actions::file_tools::new_file::NewFileOptions,
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
