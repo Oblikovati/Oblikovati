@@ -56,6 +56,25 @@ fn a_plane_with_auto_resize_follows_the_size_of_the_box() {
 }
 
 #[test]
+fn the_list_shows_the_distance_that_a_change_of_the_plane_can_set() {
+    let mut part = plane_over_box();
+    let scalar = last_plane(&mut part)["scalars"][0].clone();
+    assert_eq!(
+        (&scalar["label"], &scalar["unit"]),
+        (&json!("Offset"), &json!("cm"))
+    );
+    assert_eq!(scalar["value"], 1.0);
+    let wanted = json!({ "scalars": [{ "index": scalar["index"], "value": "25 mm" }] });
+    let plane = redefined(&mut part, wanted).unwrap();
+    assert_eq!(plane["scalars"][0]["value"], 2.5);
+    let list = part.request(METHOD_WORK_PLANES_LIST, &json!({})).unwrap();
+    assert!(
+        list["planes"][0].get("scalars").is_none(),
+        "a plane of the origin"
+    );
+}
+
+#[test]
 fn a_plane_keeps_its_size_and_flags_in_the_file() {
     let mut part = plane_over_box();
     let size = json!([[1.0, 2.0, 1.0], [4.0, 6.0, 1.0]]);
