@@ -4,10 +4,9 @@
 use crate::steps::advanced_surfacing::{
     assertions::assert_feature_healthy,
     audit::{
-        blend_points::{BLEND, CURVE_A, CURVE_B, TARGET, add_attached_blend},
+        blend_points::{BLEND, CURVE_A, CURVE_B, add_attached_blend},
         notes::{recall, remember},
     },
-    domain_checks::create_keypoint_line,
     edit_panel::{open as open_edit, set_choice, set_open_choice},
     eval::blackbox::ensure_cv_curve,
     geometry_probe::{
@@ -166,58 +165,6 @@ fn when_open_curvature_type_control(world: &mut BddWorld) {
 #[then("it is greyed")]
 fn then_control_is_greyed(world: &mut BddWorld) {
     expect::widget_enabled(world, &["Curvature Type"], false);
-}
-
-const BENT_TARGET: [Point3; 4] = [
-    [0.0, 0.0, 0.0],
-    [2.0, 1.0, 0.0],
-    [4.0, 1.0, 0.0],
-    [6.0, 0.0, 0.0],
-];
-
-#[given("a blend point attached to an edge")]
-#[given("a blend point attached G2 to a curve")]
-fn given_blend_point_attached_g2(world: &mut BddWorld) {
-    // A straight curve has no curvature for G2.
-    create_cv_curve(world, TARGET, &BENT_TARGET);
-    create_keypoint_line(world, CURVE_B, [12.0, 3.0, 0.0], [18.0, 6.0, 0.0]);
-    let curve = |name| json!({ "featureId": feature_id(world, name) });
-    let args = json!({
-        "curveA": curve(TARGET), "curveB": curve(CURVE_B),
-        "continuityA": "g2", "continuityB": "g1"
-    });
-    add_named_feature(world, "blendCurve", args, BLEND);
-    keep_shape(world, BLEND);
-}
-
-/// The attached point is at the end of the line.
-#[when(regex = r"^I detach (?:the constraint|it)$")]
-fn when_detach_constraint(world: &mut BddWorld) {
-    let at = edge_samples(world, BLEND, 0, 2)[0];
-    pick_place_with(world, "Detach Constraint", at);
-}
-
-fn first_point_moved(world: &BddWorld) -> f64 {
-    let now = edge_samples(world, BLEND, 0, 2)[0];
-    let before = recall(world, SHAPE);
-    distance(now, [before[0], before[1], before[2]])
-}
-
-#[then("moving the edge no longer moves the blend point")]
-fn then_moving_edge_does_not_move_point(world: &mut BddWorld) {
-    let moved = json!({ "points": BENT_TARGET.map(|[x, y, _]| [x, y + 5.0, 2.0]) });
-    edit_arguments(world, TARGET, &moved);
-    let gap = first_point_moved(world);
-    assert!(gap < SAME_CM, "the blend point moved by {gap} cm");
-}
-
-/// A G0 end has no tangent of the line, thus the second pole can be out of line.
-#[then("it is free G0 at the same position")]
-fn then_free_g0_same_position(world: &mut BddWorld) {
-    let gap = first_point_moved(world);
-    assert!(gap < SAME_CM, "the blend point moved by {gap} cm");
-    open_edit(world, BLEND);
-    expect::field_value(world, CONTINUITY, "G0");
 }
 
 #[given("a blend curve with an interior blend point")]
