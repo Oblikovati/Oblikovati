@@ -4,6 +4,7 @@
 
 use super::super::{
     geometry_probe::{Point3, SAME_POINT_CM, distance},
+    menu_studio2::plane_editor::{assert_listed, open_row},
     shared::{ensure_part_doc, list_model_features, rename_feature},
 };
 use crate::world::BddWorld;
@@ -191,7 +192,8 @@ fn given_two_planes_renamed(world: &mut BddWorld) {
 fn then_both_planes_are_listed(world: &mut BddWorld) {
     assert_plane_at(world, "seat datum", 2.0);
     assert_plane_at(world, "roof datum", 9.0);
-    crate::steps::expect::browser_rows(world, &["seat datum", "roof datum"], true);
+    open_row(world, "roof datum");
+    assert_listed(world, "seat datum");
 }
 
 #[given("a construction plane with Visible off")]
@@ -204,6 +206,8 @@ fn given_hidden_plane(world: &mut BddWorld) {
 fn then_plane_stays_hidden(world: &mut BddWorld) {
     let plane = only_plane(world);
     assert!(!plane.visible, "expected a hidden plane, got {plane:?}");
+    open_row(world, &plane.name);
+    crate::steps::expect::widget_checked(world, &["Visible"], false);
 }
 
 #[cfg(test)]

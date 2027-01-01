@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::{
-        CageEdit, CurveEditRecipe, SurfacingEvalOptions, SurfacingFeatureDefinition,
+        CageEdit, CagePick, CurveEditRecipe, SurfacingEvalOptions, SurfacingFeatureDefinition,
     },
     features::{
         add_registry::AddedFeature,
@@ -67,6 +67,57 @@ impl CagePart {
         ))
     }
 
+    /// The selected parts of one or more bodies. `bodies` gets each new body, and a part has the
+    /// place of its body there and its own number.
+    pub(in crate::features::surfacing_slices) fn picked_of(
+        self,
+        input: &mut PanelInput<'_>,
+        field: &'static str,
+        bodies: &mut Vec<u64>,
+    ) -> Result<Vec<CagePick>, DomainError> {
+        let picked = input.required_picks(field)?;
+        let parts: Option<Vec<_>> = picked.iter().map(|item| self.read(item)).collect();
+        let parts = parts.ok_or_else(|| {
+            let name = self.name();
+            input.refuse(field, format!("freeform/<feature>/{name}/<number>"))
+        })?;
+        let pick = |(id, number)| [place_of(id, bodies), number];
+        Ok(parts.into_iter().map(pick).collect())
+    }
+
+    /// The selected bodies, each one time.
+    pub(in crate::features::surfacing_slices) fn bodies(
+        input: &mut PanelInput<'_>,
+        field: &'static str,
+    ) -> Result<Vec<u64>, DomainError> {
+        let picked = input.required_picks(field)?;
+        let id = |item: &String| {
+            let id = item.strip_prefix("freeform/")?.split('/').next()?;
+            id.parse::<u64>().ok()
+        };
+        let ids: Option<Vec<u64>> = picked.iter().map(id).collect();
+        let ids = ids.ok_or_else(|| input.refuse(field, "freeform/<feature>"))?;
+        let mut bodies = Vec::new();
+        for id in ids {
+            place_of(id, &mut bodies);
+        }
+        Ok(bodies)
+    }
+
+    /// The selection that names parts of the source bodies of a feature.
+    pub(in crate::features::surfacing_slices) fn shown_of(
+        self,
+        cage: &SurfacingFeatureDefinition,
+        picks: &[CagePick],
+    ) -> PanelValue {
+        let (bodies, name) = (source_ids(cage), self.name());
+        let item = |[body, number]: &CagePick| {
+            let id = bodies.get(*body).copied().unwrap_or_default();
+            format!("freeform/{id}/{name}/{number}")
+        };
+        sel_val(picks.iter().map(item).collect())
+    }
+
     /// The selection that names parts of the source body of a feature.
     pub(in crate::features::surfacing_slices) fn shown(
         self,
@@ -85,6 +136,24 @@ impl CagePart {
     }
 }
 
+/// The features of the source bodies.
+pub(in crate::features::surfacing_slices) fn source_ids(
+    cage: &SurfacingFeatureDefinition,
+) -> Vec<u64> {
+    let bodies = cage.input_refs().body_refs.iter();
+    bodies
+        .map(|body| body.bound_feature_id().map_or(0, |id| id.0))
+        .collect()
+}
+
+fn place_of(id: u64, bodies: &mut Vec<u64>) -> usize {
+    let known = bodies.iter().position(|body| *body == id);
+    known.unwrap_or_else(|| {
+        bodies.push(id);
+        bodies.len() - 1
+    })
+}
+
 /// The numbers of cage parts in an argument.
 pub(in crate::features::surfacing_slices) fn numbers(
     source: SourceArgs<'_>,
@@ -95,7 +164,7 @@ pub(in crate::features::surfacing_slices) fn numbers(
     serde_json::from_value(given).map_err(|cause| wire_err(label, cause))
 }
 
-pub(super) fn edit_of(
+pub(in crate::features::surfacing_slices) fn edit_of(
     def: &PartFeatureDefinition,
 ) -> Option<(&SurfacingFeatureDefinition, &CageEdit)> {
     let PartFeatureDefinition::Surfacing(cage) = def else {
@@ -116,7 +185,11 @@ pub(super) fn add_edited_cage(
     let selector = selected_body(source.required("body")?);
     let body = surface_reference(doc, eval, &selector, &source.label("body"))?;
     let sources = live_sources(doc, eval)?;
-    let made = edit.operation(&sources, &body, doc.first_rolled_back());
+    let made = edit.operation(
+        &sources,
+        std::slice::from_ref(&body),
+        doc.first_rolled_back(),
+    );
     let made = made.map_err(|cause| wire_err(source.kind, cause))?;
     let recipe = Some(CurveEditRecipe::CageEdit { edit });
     let opts = (recipe, SurfacingEvalOptions::default());

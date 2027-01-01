@@ -15,10 +15,13 @@ use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::ViewRay;
 use oblikovati_workspace::DocumentFiles;
 
+mod cross_sections;
 #[path = "dynamic_section_plane.rs"]
 mod plane;
 #[path = "dynamic_section_start.rs"]
 mod start;
+
+pub(super) use cross_sections::CrossSections;
 
 const SECTION: [f32; 4] = [0.2, 0.95, 0.45, 1.0];
 const COMB: [f32; 4] = [0.95, 0.55, 0.2, 1.0];
@@ -193,6 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_locator_click(position)
             || self.try_route_section_click(position)
             || self.try_route_plane_click(position)
+            || self.try_route_section_plane_click(position)
             || self.try_route_direct_body_click(position)
             || self.press_query_edit(position)
     }
@@ -338,6 +342,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_clean_up_panel(field_id, value)
             || self.edit_canvas_lister(field_id)
             || self.edit_section_panel(field_id, value)
+            || self.edit_section_editor(field_id, value)
+            || self.edit_plane_editor(field_id, value)
+            || self.edit_settings_window(field_id, value)
             || self.edit_mass_panel(field_id, value)
     }
 

@@ -153,9 +153,7 @@ fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
     Variable shows \"Radius\"|\
     Vector Options is X|\
     Wall Type shows Draft, Angle shows 5 degrees, wall Flip is on and Shift Method shows Flange\\+Fillet|\
-    Width is 2\\.5, Spans Per Segment is 1 and Periodic is off|\
-    X sections are drawn every 10 mm and Y sections every 20 mm|\
-    X sections are drawn only between -500 mm and 500 mm\
+    Width is 2\\.5, Spans Per Segment is 1 and Periodic is off\
     )$")]
 fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);

@@ -7,8 +7,8 @@ use crate::features::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
         keypoint_curve, object_copy, object_scale, planarize, project_curve, reverse_uv,
-        subdiv_revolve, surface_curve, surface_primitive, surface_repair, symmetric_fillet,
-        symmetry_align, zero_transforms,
+        subdiv_revolve, subdiv_tools, surface_curve, surface_primitive, surface_repair,
+        symmetric_fillet, symmetry_align, zero_transforms,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -376,5 +376,11 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make a mesh from a surface, or change a mesh.",
         &surface_repair::EDIT_MESH_ARGS,
         surface_repair::add_edited_mesh,
+    ),
+    kind(
+        subdiv_tools::KIND,
+        "Change the cages of subdivision bodies.",
+        &subdiv_tools::ARGS,
+        subdiv_tools::add,
     ),
 ];

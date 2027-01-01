@@ -153,8 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             if press.button == ViewportButton::Middle || !has_box {
                 return Ok(());
             }
-            let kind = takes.unwrap_or(Takes::Bodies(BodyKind::Normal));
-            let hit = self.items_in(kind, PixelWindow::of_drag(press.at, at))?;
+            let hit = self.boxed_items(takes, PixelWindow::of_drag(press.at, at))?;
             let hit = self.with_companions(hit)?;
             let change = takes.map_or(PickChange::Replace, |_| self.change_of(press.button));
             self.change_picks(hit, change);
@@ -164,6 +163,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         self.change_pick_at(press.at, self.change_of(press.button))
+    }
+
+    /// Without a tool, a box takes the bodies that Selection Options allows.
+    fn boxed_items(
+        &mut self,
+        takes: Option<Takes>,
+        window: PixelWindow,
+    ) -> Result<Vec<String>, String> {
+        if let Some(takes) = takes {
+            return self.items_in(takes, window);
+        }
+        let hit = self.items_in(Takes::Bodies(BodyKind::Normal), window)?;
+        self.allowed_bodies(hit)
     }
 
     /// Without a tool, the window did the work of the click at the press.

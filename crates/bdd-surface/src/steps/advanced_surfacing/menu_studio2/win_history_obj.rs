@@ -13,7 +13,7 @@ use crate::steps::{
         domain_checks::create_keypoint_line,
         eval::blackbox::{create_studio_appearance, ensure_part_doc},
         geometry_probe::{SAME_POINT_CM, edge_key, edit_first_scalar, face_key, feature_id},
-        nav_pick::view_pick::{assert_drawn_picked, assert_picked},
+        nav_pick::view_pick::{assert_drawn_picked, assert_picked_in_turn},
         shared::{
             add_named_feature, click_ui_widget, list_model_features, send_key, start_named_tool,
         },
@@ -163,7 +163,7 @@ fn when_open_object_lister(world: &mut BddWorld) {
 fn then_hierarchy_listed_and_picks(world: &mut BddWorld) {
     expect::browser_rows(world, &[GROUP, CHAIN[0], CHAIN[1], CHAIN[2]], true);
     click_row(world, CHAIN[1]);
-    assert_picked(world, &CHAIN[1..2]);
+    assert_picked_in_turn(world, &CHAIN[1..2]);
 }
 
 #[when(regex = r#"^I search "([^"]+)"$"#)]

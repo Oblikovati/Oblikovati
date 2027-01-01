@@ -85,6 +85,7 @@ mod sketch_loop;
 pub(crate) mod skin;
 mod source_args;
 pub(crate) mod subdiv_revolve;
+pub(crate) mod subdiv_tools;
 pub(crate) mod surface_curve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
@@ -141,6 +142,15 @@ pub(crate) fn follow_edit(
         align_panel::COMMAND => align_panel::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         _ => {}
+    }
+}
+
+/// The prompt of a panel in which the chosen operation gives the prompt.
+pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
+    match command {
+        surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
+        subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        _ => None,
     }
 }
 
@@ -285,6 +295,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),
         (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
         (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
+        (subdiv_tools::KIND, Kind::EditSubdiv),
     ]
 };
 

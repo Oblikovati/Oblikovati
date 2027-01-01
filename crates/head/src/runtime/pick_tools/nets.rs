@@ -104,7 +104,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(nets)
     }
 
-    pub(super) fn read_face(
+    pub(in crate::runtime) fn read_face(
         &mut self,
         body: &BodyInfo,
         face: &str,

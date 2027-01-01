@@ -7,6 +7,9 @@
 mod evaluate;
 mod first;
 mod panel;
+mod planes;
+#[cfg(test)]
+mod planes_tests;
 mod settings;
 #[cfg(test)]
 mod tests;

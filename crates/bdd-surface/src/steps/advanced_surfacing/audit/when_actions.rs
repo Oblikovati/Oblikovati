@@ -27,7 +27,6 @@ use cucumber::{gherkin::Step, when};
     I add a highlight evaluation to the same surface|\
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
-    I apply the group to a surface|\
     I build a ball corner from the three fillets and the primary surface|\
     I build an accelerated surface from the curve-on-surface without changing an option|\
     I change Blend Control to Form Factor, set Form Factor 1\\.5 and change Blend Control back to Shape|\
@@ -133,7 +132,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I move a control vertex of the surface|\
     I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\
     I move the control vertex of the free curve back by 5 mm|\
@@ -321,7 +319,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I trim the body along those curves with the divide choice|\
     I turn Deviation Check on|\
     I turn Double Sided on and accept|\
-    I turn automatic range off and set start -500 mm and end 500 mm|\
     I turn bulge off for side B and leave it on for side A\
     )$")]
 fn when_audit_group_11(world: &mut BddWorld, step: &Step) {

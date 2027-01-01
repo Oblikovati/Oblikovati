@@ -4,7 +4,7 @@
 use super::{
     super::{contour::plane_source, source_args::SourceArgs},
     DynamicSectionConfig, NAME,
-    settings::{SectionSettings, arguments},
+    settings::{CombSettings, SectionSettings, arguments},
 };
 use crate::{
     document::PartDocument,
@@ -60,7 +60,7 @@ pub struct ShownDynamicSection {
 }
 
 /// What the planes cut.
-enum CutSource {
+pub(super) enum CutSource {
     Shape(CutShape),
     Mesh(TriangleMesh),
 }
@@ -75,7 +75,7 @@ impl CutSource {
 }
 
 /// A selected shape and the corners of its box.
-struct CutShape {
+pub(super) struct CutShape {
     shape: Shape,
     limits: [f64; 6],
 }
@@ -121,11 +121,12 @@ impl EvaluatedPart {
         let mut settings = SectionSettings::read(doc, config)?;
         self.follow_plane(doc, config, &mut settings.planes)?;
         let refuse = |cause: String| wire_err(NAME, cause);
-        let shapes = self.cut_shapes(doc, config)?;
-        let (places, normal) = plane_places(&settings.planes).map_err(refuse)?;
-        let curves = cut_all(&shapes, &places, normal).map_err(refuse)?;
+        let surfaces = config.surfaces.as_deref().unwrap_or_default();
+        let shapes = self.cut_shapes(doc, surfaces)?;
+        let (planes, normal) = parallel_planes(&settings.planes).map_err(refuse)?;
+        let curves = cut_all(&shapes, &planes).map_err(refuse)?;
         Ok(ShownDynamicSection {
-            sections: with_combs(&curves, &settings),
+            sections: with_combs(&curves, &settings.comb),
             origin: settings.planes.origin,
             normal,
             clip: clip_plane(&settings, config.clip_flip, normal),
@@ -153,13 +154,13 @@ impl EvaluatedPart {
         Ok(())
     }
 
-    fn cut_shapes(
+    pub(super) fn cut_shapes(
         &self,
         doc: &PartDocument,
-        config: &DynamicSectionConfig,
+        surfaces: &[SurfacingEntityRef],
     ) -> Result<Vec<CutSource>, DomainError> {
         let snapshot = live_snapshot(doc, self, &[]);
-        let surfaces = config.surfaces.iter().flatten().enumerate();
+        let surfaces = surfaces.iter().enumerate();
         surfaces
             .map(|(index, surface)| {
                 let label = format!("{NAME}.surfaces[{index}]");
@@ -208,24 +209,25 @@ fn clip_plane(settings: &SectionSettings, flip: bool, normal: Vec3) -> Option<[V
     Some([place, vec3::scale(normal, if flip { -1.0 } else { 1.0 })])
 }
 
-/// A place on each plane, and the unit normal of all planes.
-fn plane_places(planes: &SectionPlanes) -> Result<(Vec<Vec3>, Vec3), String> {
+/// Each plane, and the unit normal of all of them.
+fn parallel_planes(planes: &SectionPlanes) -> Result<(Vec<[Vec3; 2]>, Vec3), String> {
     let normal = vec3::normalize(planes.normal, SINGULARITY_TOL);
     let normal =
         normal.ok_or_else(|| format!("normal {:?}: expected a direction", planes.normal))?;
     let place = |offset| vec3::add(planes.origin, vec3::scale(normal, offset));
-    Ok((planes.offsets()?.into_iter().map(place).collect(), normal))
+    let plane = |offset| [place(offset), normal];
+    Ok((planes.offsets()?.into_iter().map(plane).collect(), normal))
 }
 
-type CutCurve = (usize, usize, NurbsCurve3D);
+pub(super) type CutCurve = (usize, usize, NurbsCurve3D);
 
 /// The curves in the order of the planes, and then of the shapes.
-fn cut_all(shapes: &[CutSource], places: &[Vec3], normal: Vec3) -> Result<Vec<CutCurve>, String> {
+pub(super) fn cut_all(shapes: &[CutSource], planes: &[[Vec3; 2]]) -> Result<Vec<CutCurve>, String> {
     let mut found = Vec::new();
-    for (plane, place) in places.iter().enumerate() {
+    for (index, plane) in planes.iter().enumerate() {
         for (surface, shape) in shapes.iter().enumerate() {
-            for curve in shape.section([*place, normal])? {
-                found.push((plane, surface, curve));
+            for curve in shape.section(*plane)? {
+                found.push((index, surface, curve));
             }
         }
     }
@@ -239,16 +241,16 @@ fn stations(curve: &NurbsCurve3D, count: usize) -> impl Iterator<Item = f64> {
 }
 
 /// All combs have one scale, thus the user can compare the sections.
-fn with_combs(curves: &[CutCurve], settings: &SectionSettings) -> Vec<ShownSection> {
-    let measured = curves.iter().map(|cut| measured(cut, settings.samples));
+pub(super) fn with_combs(curves: &[CutCurve], comb: &CombSettings) -> Vec<ShownSection> {
+    let measured = curves.iter().map(|cut| measured(cut, comb.samples));
     let mut sections: Vec<ShownSection> = measured.collect();
     let largest = |value: fn(&ShownSection) -> f64| sections.iter().map(value).fold(0.0, f64::max);
-    let reach = COMB_REACH * settings.scale * largest(|it| it.length);
+    let reach = COMB_REACH * comb.scale * largest(|it| it.length);
     let peak = largest(|it| it.max_curvature);
     let scale = if peak > 0.0 { reach / peak } else { 0.0 };
-    if settings.shows_comb {
+    if comb.is_shown {
         for (section, (_, _, curve)) in sections.iter_mut().zip(curves) {
-            section.quills = quills(curve, settings.samples, scale);
+            section.quills = quills(curve, comb.samples, scale);
         }
     }
     sections

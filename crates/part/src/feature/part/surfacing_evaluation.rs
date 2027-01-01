@@ -68,8 +68,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         (_, feature, definition): SurfacingEdit<'_>,
         cause: String,
     ) -> Result<(), SurfacingFailure> {
-        // The sources of an attach stay in the part, thus the accepted shape would be a third body.
-        if definition.side_roles().is_empty() && definition.attach().is_none() {
+        // The joined sources stay in the part, thus the accepted shape would be one more body.
+        if definition.side_roles().is_empty() && !definition.joins_sources() {
             self.keep_accepted_shape(backend, feature, definition)?;
         }
         Err(PartFeatureFailure::BodyReference(cause))
@@ -82,7 +82,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         resolved: ResolvedSurfacingFeature,
     ) -> Result<(), SurfacingFailure> {
         let (_, feature, definition) = edit;
-        if definition.attach().is_some() {
+        if definition.joins_sources() {
             return self.evaluate_joined_body(backend, edit, resolved);
         }
         let target = self.resolve_in_place_surfacing_target(backend, edit)?;
@@ -94,7 +94,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         self.commit_surface_outputs(backend, feature, vec![made])
     }
 
-    /// One body takes the place of two. A source that is not there is a failure, because the other
+    /// One body takes the place of several. A source that is not there is a failure, because the other
     /// source would then become one body with a shape that is not in the part.
     fn evaluate_joined_body(
         &mut self,
@@ -106,7 +106,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let part = |(_, source)| {
             self.replaced_part(backend, edit, source)?.ok_or_else(|| {
                 PartFeatureFailure::BodyReference(format!(
-                    "attach replaces {source:?}: expected one live body of a surface tool"
+                    "the joined body replaces {source:?}: expected one live body of a surface tool"
                 ))
             })
         };

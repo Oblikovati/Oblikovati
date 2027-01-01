@@ -6,6 +6,7 @@ const SIMPLE: EdgeInsertion = EdgeInsertion {
     location: 0.25,
     is_on_both_sides: false,
     keeps_surface: false,
+    ..EdgeInsertion::MIDDLE
 };
 
 fn solid() -> SubdCage {
@@ -91,4 +92,47 @@ fn wrong_edges_and_locations_are_refused() {
     assert!(refused(&[], 0.5).contains("0 edges"));
     // The edge beside 0-1 divides the edge 1-2.
     assert!(refused(&[[0, 1], [1, 2]], 0.5).contains("no other new edge divides"));
+}
+
+#[test]
+fn an_edge_across_the_selected_edge_has_a_distance_from_its_end() {
+    let across = EdgeInsertion {
+        crosses: true,
+        distance_cm: Some(0.5),
+        ..EdgeInsertion::MIDDLE
+    };
+    // The edge 0-1 goes along one axis, and the new edges go around the box.
+    let made = solid().with_inserted_edges(&[[0, 1]], across).unwrap();
+    assert_closed(&made);
+    assert_eq!(made.faces.len(), 10);
+    let both = EdgeInsertion {
+        is_on_both_sides: true,
+        ..across
+    };
+    let made = solid().with_inserted_edges(&[[0, 1]], both).unwrap();
+    assert_closed(&made);
+    assert_eq!(made.faces.len(), 14);
+    let near = |at: &&[f64; 3]| at.iter().any(|x| (x.abs() - 0.5).abs() < 1e-12);
+    assert_eq!(made.vertices.iter().filter(near).count(), 8);
+}
+
+#[test]
+fn an_edge_in_one_face_divides_only_that_face() {
+    let one = EdgeInsertion {
+        is_in_one_face: true,
+        ..SIMPLE
+    };
+    let made = solid().with_inserted_edges(&[[0, 1]], one).unwrap();
+    assert_closed(&made);
+    assert_eq!(made.faces.len(), 7);
+}
+
+#[test]
+fn a_distance_over_the_edge_is_refused() {
+    let far = EdgeInsertion {
+        distance_cm: Some(2.0),
+        ..SIMPLE
+    };
+    let reason = solid().with_inserted_edges(&[[0, 1]], far).unwrap_err();
+    assert!(reason.to_string().contains("less than 2 cm"), "{reason}");
 }

@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 type Vector = [f64; 3];
 
 /// More rows than this make a cage that nobody can edit by hand.
-const MOST_ROWS: usize = 64;
+pub(super) const MOST_ROWS: usize = 64;
 
 /// The way over a point on an edge is longer than the edge by at most this part of its length.
 // tol:relative — rounding of three distances.

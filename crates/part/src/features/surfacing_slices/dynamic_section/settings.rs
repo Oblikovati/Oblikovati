@@ -16,12 +16,17 @@ use std::ops::RangeInclusive;
 const PLANES: RangeInclusive<usize> = 1..=1000;
 const SAMPLES: RangeInclusive<usize> = 2..=1000;
 
+/// The lines that show the curvature of the sections.
+pub(super) struct CombSettings {
+    pub(super) scale: f64,
+    pub(super) samples: usize,
+    pub(super) is_shown: bool,
+}
+
 /// The settings with the usual values in the empty places.
 pub(super) struct SectionSettings {
     pub(super) planes: SectionPlanes,
-    pub(super) scale: f64,
-    pub(super) samples: usize,
-    pub(super) shows_comb: bool,
+    pub(super) comb: CombSettings,
     /// The distance of the clip plane from the first plane, when the view has a clip.
     pub(super) clip_offset: Option<f64>,
 }
@@ -40,12 +45,21 @@ impl SectionSettings {
         let offset = || source.length_or(doc, "clipOffset", 0.0);
         Ok(Self {
             planes: section_planes(doc, source)?,
-            scale: comb_scale(source)?,
-            samples: comb_samples(source)?,
-            shows_comb: config.show_comb.as_deref().copied().unwrap_or(true),
+            comb: comb_settings(source, config)?,
             clip_offset: config.visual_clip.then(offset).transpose()?,
         })
     }
+}
+
+fn comb_settings(
+    source: SourceArgs<'_>,
+    config: &DynamicSectionConfig,
+) -> Result<CombSettings, DomainError> {
+    Ok(CombSettings {
+        scale: comb_scale(source)?,
+        samples: comb_samples(source)?,
+        is_shown: config.show_comb.as_deref().copied().unwrap_or(true),
+    })
 }
 
 fn require_surface(
