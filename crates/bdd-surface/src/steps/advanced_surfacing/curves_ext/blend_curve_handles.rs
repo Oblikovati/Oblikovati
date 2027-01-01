@@ -15,9 +15,10 @@ use crate::{
                 feature_id, minus,
             },
             nav_pick::view_pick::{assert_points_picked, drag_places, pick_place_with},
+            selection_sets::choose_radio,
             shared::{add_named_feature, click_ui_widget, create_cv_curve},
             tool_picks::{accept, begin, made, pick_edge_near},
-            tool_windows::{fill_field, open_tool},
+            tool_windows::open_tool,
         },
         expect,
         shell::live_controls::{eventually, nodes},
@@ -137,7 +138,7 @@ fn given_g3_ends(world: &mut BddWorld) {
 #[when("I set degree 3")]
 fn when_set_degree_3(world: &mut BddWorld) {
     edit_panel::open(world, BLEND);
-    fill_field(world, "Degree", "3");
+    choose_radio(world, "3");
     click_ui_widget(world, "OK");
 }
 

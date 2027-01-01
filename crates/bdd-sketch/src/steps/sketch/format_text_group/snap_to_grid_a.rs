@@ -3,7 +3,7 @@
 
 use super::{ops, snap_tool};
 use crate::steps::expect;
-use crate::steps::sketch::{grid_view, measure_tool, model_checks, trace};
+use crate::steps::sketch::{grid_view, measure_tool, model_checks, sheet_metal_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -132,38 +132,19 @@ fn open_offset_sheet_metal_fixture(world: &mut BddWorld) {
     "the user creates a 1 mm thick sheet-metal base from Sketch1 extending toward negative global Y"
 )]
 fn create_sheet_metal_base(world: &mut BddWorld) {
-    start_sheet_metal_tool(world, "Face");
-    ops::click_ui(world, "OK");
-    expect::browser_rows(world, &["Face1"], true);
-    expect::solid_count(world, 1);
-}
-
-/// Start a tool of the Sheet Metal tab. The application shows its buttons, but it has no
-/// sheet-metal features yet, thus the buttons are disabled and this check fails (#4429).
-fn start_sheet_metal_tool(world: &mut BddWorld, tool: &str) {
-    ops::click_ui(world, "Sheet Metal");
-    expect::widget_enabled(world, &[tool], true);
-    ops::click_ui(world, tool);
-    expect::panel_open(world, &[tool], true);
+    sheet_metal_tool::create_base(world);
 }
 
 #[given(
     "the user adds a 30 mm flange at 90 degrees with a 1 mm bend radius along the 120 mm edge from local (-120, 0) to (0, 0) mm"
 )]
 fn add_30mm_flange(world: &mut BddWorld) {
-    start_sheet_metal_tool(world, "Flange");
-    ops::click_ui(world, "OK");
-    expect::browser_rows(world, &["Flange1"], true);
+    sheet_metal_tool::add_flange(world);
 }
 
 #[given("the user creates a Flat Pattern and returns to the folded model")]
 fn create_flat_pattern_and_return_folded(world: &mut BddWorld) {
-    ops::click_ui(world, "Sheet Metal");
-    expect::widget_enabled(world, &["Flat Pattern"], true);
-    ops::click_ui(world, "Flat Pattern");
-    expect::browser_rows(world, &["Flat Pattern", "Folded Model"], true);
-    let folded = world.double_click_widget("Folded Model");
-    folded.unwrap_or_else(|cause| panic!("return to the folded model: {cause}"));
+    sheet_metal_tool::create_flat_pattern(world);
 }
 
 #[given(
