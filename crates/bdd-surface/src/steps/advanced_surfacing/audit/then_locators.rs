@@ -178,7 +178,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the folder is Reference and layer A is stored as Pickable|\
-    the free point is at 100 50 0 and the other point is still attached to the curve|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the intersection curves do not change|\

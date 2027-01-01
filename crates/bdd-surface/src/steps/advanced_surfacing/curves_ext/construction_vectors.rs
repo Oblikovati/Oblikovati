@@ -15,6 +15,7 @@ use crate::{
             },
             shared::{click_ui_widget, send_key, start_named_tool, submit_line, submit_line_raw},
             tool_picks::{accept, begin, pick_edge_near},
+            tool_windows::fill_field,
         },
         expect,
         part::panel_scroll::scroll_to,
@@ -27,6 +28,10 @@ use serde_json::json;
 
 const TOOL: &str = "Construction Vector";
 const CURVE: &str = "BaseCurve";
+/// The X of the three places on a line.
+const LINE_MM: [f64; 3] = [0.0, 10.0, 20.0];
+const LAST_PLACE: &str = "work-point-place";
+const FREE_CM: Point3 = [10.0, 5.0, 0.0];
 /// Number of samples of the curve for the middle of its length.
 const SAMPLES: usize = 401;
 /// Largest distance in cm between the point and the middle from the samples.
@@ -120,13 +125,21 @@ fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
         .collect()
 }
 
-/// The one Work Point of the part, which has a good position.
+/// The places in cm of the Work Points of the part, which must be good.
+fn places(world: &BddWorld) -> Vec<Point3> {
+    let place = |point: WorkPointInfo| {
+        assert!(point.healthy, "the point: {}", point.reason);
+        let at = point.position.expect("a position");
+        at.try_into().expect("three coordinates")
+    };
+    points(world).into_iter().map(place).collect()
+}
+
+/// The place of the one Work Point of the part.
 fn work_point(world: &BddWorld) -> Point3 {
-    let found = points(world);
+    let found = places(world);
     assert_eq!(found.len(), 1, "expected one Work Point, got {found:?}");
-    assert!(found[0].healthy, "the point: {}", found[0].reason);
-    let at = found[0].position.clone().expect("a position");
-    at.try_into().expect("three coordinates")
+    found[0]
 }
 
 /// The place in cm at the half of the length of the curve.
@@ -145,11 +158,49 @@ fn middle_of_curve(world: &BddWorld) -> Point3 {
 }
 
 fn assert_at_middle(world: &BddWorld) {
-    let [found, middle] = [work_point(world), middle_of_curve(world)];
+    assert_near_middle(world, work_point(world));
+}
+
+fn assert_near_middle(world: &BddWorld, found: Point3) {
+    let middle = middle_of_curve(world);
     assert!(
         distance(found, middle) <= MIDDLE_CM,
         "expected the point at {middle:?} cm, got {found:?} cm"
     );
+}
+
+#[given("Creation type 3 Pt")]
+fn given_three_point_plane(world: &mut BddWorld) {
+    for x in LINE_MM {
+        begin(world, "WorkPoint.Coordinates");
+        fill_field(world, "X", &format!("{x} mm"));
+        accept(world);
+    }
+    begin(world, "WorkPlane.ThroughThreePoints");
+}
+
+#[when("I pick 0 0 0, 10 0 0 and 20 0 0")]
+fn when_pick_points_on_a_line(world: &mut BddWorld) {
+    let found = points(world);
+    let at = |mm: f64| Some(vec![mm / 10.0, 0.0, 0.0]);
+    let expected: Vec<_> = LINE_MM.into_iter().map(at).collect();
+    let places: Vec<_> = found.iter().map(|point| point.position.clone()).collect();
+    assert_eq!(places, expected);
+    click_ui_widget(world, "Points");
+    for point in found {
+        let row = world.click_widget_with_role(&point.name, "tree item");
+        row.unwrap_or_else(|e| panic!("click the row of {:?}: {e}", point.name));
+    }
+    click_ui_widget(world, "OK");
+}
+
+#[then(r#"no plane is created and the prompt reads "points are collinear""#)]
+fn then_no_plane_on_a_line(world: &mut BddWorld) {
+    expect::text_shown(world, &["points are collinear"]);
+    let client = world.client().expect("wire client");
+    let listed = client.work_planes().list().expect("workPlanes.list");
+    let planes = listed.planes.unwrap_or_default();
+    assert!(planes.iter().all(|plane| plane.is_origin), "{planes:?}");
 }
 
 #[given("a curve is present")]
@@ -172,19 +223,50 @@ fn when_create_point_at_middle(world: &mut BddWorld) {
     accept(world);
 }
 
-/// The point follows the curve to another place.
-#[then("a reference point is placed on the curve and stays attached to it")]
-fn then_point_stays_on_curve(world: &mut BddWorld) {
-    assert_at_middle(world);
-    let before = work_point(world);
+fn move_curve(world: &mut BddWorld) {
     let moved: Vec<Point3> = edge_poles(world, CURVE, 0)
         .into_iter()
         .map(|[x, y, z]| [x, y + 2.0, z + 1.0])
         .collect();
     edit_arguments(world, CURVE, &json!({ "points": moved }));
+}
+
+/// The point follows the curve to another place.
+#[then("a reference point is placed on the curve and stays attached to it")]
+fn then_point_stays_on_curve(world: &mut BddWorld) {
+    assert_at_middle(world);
+    let before = work_point(world);
+    move_curve(world);
     assert_at_middle(world);
     let step = distance(work_point(world), before);
     assert!(step > 2.0, "the point went {step} cm with the curve");
+}
+
+#[given("a free Work Point at 100 50 0 and a Work Point attached to a curve")]
+fn given_free_and_attached_points(world: &mut BddWorld) {
+    given_point_on_curve(world);
+    begin(world, "WorkPoint.Coordinates");
+    for (field, value) in [("X", "100 mm"), ("Y", "50 mm"), ("Z", "0 mm")] {
+        fill_field(world, field, value);
+    }
+    accept(world);
+}
+
+/// The attached point still follows its curve.
+#[then("the free point is at 100 50 0 and the other point is still attached to the curve")]
+fn then_points_keep_kinds(world: &mut BddWorld) {
+    let found = places(world);
+    assert_eq!(found.len(), 2, "expected two Work Points, got {found:?}");
+    assert!(
+        distance(found[1], FREE_CM) <= SAME_POINT_CM,
+        "expected the free point at {FREE_CM:?} cm, got {found:?}"
+    );
+    assert_near_middle(world, found[0]);
+    move_curve(world);
+    let moved = places(world);
+    assert_near_middle(world, moved[0]);
+    assert!(distance(moved[0], found[0]) > 2.0, "{moved:?}");
+    assert!(distance(moved[1], found[1]) <= SAME_POINT_CM, "{moved:?}");
 }
 
 #[when("I delete the curve")]
@@ -193,10 +275,10 @@ fn when_delete_curve(world: &mut BddWorld) {
     super::super::audit::notes::remember(world, LAST_PLACE, &at);
     click_ui_widget(world, CURVE);
     send_key(world, "Delete");
+    expect::dialog_open(world, true);
+    click_ui_widget(world, "OK");
     expect::browser_rows(world, &[CURVE], false);
 }
-
-const LAST_PLACE: &str = "work-point-place";
 
 #[then("the point remains as a free point at the same position")]
 fn then_point_stays_free(world: &mut BddWorld) {

@@ -7,8 +7,8 @@ use crate::{
         geometry_probe::{Point3, edge_poles},
         nav_pick::view_pick::{assert_points_picked, drag_places, pick_place_with},
         shared::{
-            add_named_feature, assert_live_ui_text, create_cv_curve, ensure_part_doc, exec_cmd,
-            send_key, start_named_tool, submit_line_raw,
+            add_named_feature, create_cv_curve, ensure_part_doc, exec_cmd, send_key,
+            start_named_tool,
         },
         tool_picks::{keep_features, made},
         tool_windows::fill_tool,
@@ -88,21 +88,6 @@ fn latest_user_work_plane_name(world: &BddWorld) -> String {
         .find(|p| p.name.starts_with("Work Plane"))
         .map(|p| p.name)
         .expect("expected first-class Work Plane in Model Browser")
-}
-
-#[given("Creation type 3 Pt")]
-fn given_creation_type_three_pt(world: &mut BddWorld) {
-    exec_cmd(world, "WorkPlane.ThroughThreePoints");
-}
-
-#[when("I pick 0 0 0, 10 0 0 and 20 0 0")]
-fn when_pick_collinear_points(world: &mut BddWorld) {
-    let _ = submit_line_raw(world, "0,0,0 10,0,0 20,0,0");
-}
-
-#[then(r#"no plane is created and the prompt reads "points are collinear""#)]
-fn then_no_plane_and_collinear_prompt(world: &mut BddWorld) {
-    assert_live_ui_text(world, "collinear");
 }
 
 /// Four curves with four points each make a flat patch with 4 x 4 CVs.
