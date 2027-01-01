@@ -27,6 +27,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn offer_plane_row(&mut self, row: &str) -> Option<Result<(), String>> {
         let taken = self.offer_primitive_plane(row);
         let taken = taken.or_else(|| self.offer_construction_plane(row));
+        let taken = taken.or_else(|| self.offer_section_plane(row));
         taken.or_else(|| self.take_section_plane_row(row).then_some(Ok(())))
     }
 

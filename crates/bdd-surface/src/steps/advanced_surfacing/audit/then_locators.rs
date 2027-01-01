@@ -15,7 +15,6 @@ use cucumber::{gherkin::Step, then};
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
-    no Z sections are drawn|\
     no corner blend surface is created at either end of the edge|\
     no curve is created on the bridge surface\
     )$")]
@@ -27,7 +26,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
     no surface is created or changed|\
     one fillet surface is created|\
     one fillet surface is created along the edge|\
-    one section is drawn for each of the 10 planes at its own point and normal|\
     one shell with two faces is created|\
     only the first surface carries the intersection curve|\
     section A shows the range 0\\.2 to 0\\.8 and section B shows the range 0 to 1|\
@@ -184,7 +182,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the free point is at 100 50 0 and the other point is still attached to the curve|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
-    the group \"Body X\" is listed with the same enabled axes, step, range, curvature scale and curvature samples|\
     the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\

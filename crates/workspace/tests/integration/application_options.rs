@@ -238,3 +238,28 @@ fn marking_menus_display_and_keymap_default_aliases_stay_after_a_restart() {
     );
     assert_eq!(next.saved_options().unwrap(), saved);
 }
+
+/// The depth stays after a restart, and the open documents lose their oldest edits at once (#4405).
+#[test]
+fn the_undo_depth_stays_after_a_restart_and_shortens_the_history() {
+    let (mut first, _) = on_host(|host| {
+        create(host, "part");
+        for index in 0..5 {
+            let plane = json!({"kind": "plane-offset", "refs": ["origin/plane/xy"],
+                "offset": format!("{} mm", index + 1)});
+            call(host, METHOD_WORK_PLANES_CREATE, plane);
+        }
+    });
+    first.set_undo_depth(3).unwrap();
+    let steps = |ws: &mut Workspace<MemoryDocumentFiles>| {
+        let mut guids = SeqGuids::default();
+        let host = WorkspaceHost::new(ws, &mut guids, "0.171.0");
+        let listed = call(&host, METHOD_TRANSACTION_HISTORY, json!({}));
+        listed["entries"].as_array().map_or(0, Vec::len)
+    };
+    assert_eq!(steps(&mut first), 3);
+    let saved = first.saved_options().unwrap();
+    let mut next = Workspace::new(MemoryDocumentFiles::default());
+    next.restore_options(saved).unwrap();
+    assert_eq!(next.preferences().options.undo_depth, 3);
+}

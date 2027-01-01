@@ -95,6 +95,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
     pub(super) prompt_preferences: oblikovati_foundation::PromptPreferences,
     pub(super) edited_sketch: Option<edited_sketch::EditedSketch>,
+    pub(super) last_command: super::command_start::LastCommand,
+    pub(super) settings: super::shell_panel_apply::SettingsWindow,
     /// The last number in the name of a new document, for each first part of a name.
     pub(super) used_name_numbers: std::collections::BTreeMap<&'static str, u32>,
     /// The sketches that the user left with Finish Sketch, for Undo and Redo.
@@ -217,6 +219,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
+    pub(super) cross_sections: super::dynamic_section::CrossSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
     pub(super) view_tools: super::view_tools::ViewTools,

@@ -3,13 +3,16 @@
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
-    feature::{FeatureId, work_geometry::WorkPlaneDisplaySettings},
+    feature::{FeatureId, part::PartFeatureDefinition, work_geometry::WorkPlaneDisplaySettings},
     features::wire_helpers::{vec3_from, wire_err},
 };
 use oblikovati_api::wire::{
-    METHOD_WORK_PLANES_REDEFINE as REDEFINE, RedefineWorkPlaneArgs, WorkPlaneInfo,
+    METHOD_WORK_PLANES_REDEFINE as REDEFINE, RedefineWorkPlaneArgs, WorkPlaneInfo, WorkPlaneScalar,
 };
 use oblikovati_foundation::DomainError;
+use oblikovati_parameters::ParameterSheet;
+
+use super::wire::{angle_scalars, offset_scalars};
 
 type Corners = [[f64; 3]; 2];
 
@@ -68,4 +71,23 @@ pub(super) fn with_display(
         size: size.map(|corners| corners.map(|it| Some(it.to_vec())).to_vec()),
         ..info
     }
+}
+
+/// The values that `workPlanes.redefine` can change; `None` for a plane without a distance or
+/// an angle.
+pub(super) fn editable_scalars(
+    def: &PartFeatureDefinition,
+    params: &ParameterSheet,
+) -> Option<Vec<WorkPlaneScalar>> {
+    let scalars = offset_scalars(def, params).into_iter();
+    let scalars = scalars.chain(angle_scalars(def, params));
+    let scalars: Vec<_> = scalars
+        .map(|scalar| WorkPlaneScalar {
+            index: scalar.index,
+            label: scalar.label,
+            unit: scalar.unit,
+            value: scalar.value,
+        })
+        .collect();
+    (!scalars.is_empty()).then_some(scalars)
 }

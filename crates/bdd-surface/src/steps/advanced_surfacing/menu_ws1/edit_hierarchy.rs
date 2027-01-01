@@ -2,9 +2,7 @@
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws1/steps_edit_hierarchy.rs` (#4304).
 
 use crate::input_actions::KEYSYM_CONTROL_L;
-use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_feature_healthy,
-};
+use crate::steps::advanced_surfacing::assertions::assert_feature_healthy;
 use crate::steps::advanced_surfacing::audit::{
     body_groups::{create_group_of_panels, group_bodies, ungroup},
     collections::{add_centred_patch, add_flat_patch, body_box},
@@ -12,8 +10,7 @@ use crate::steps::advanced_surfacing::audit::{
     notes::{recall, remember, start_not_made},
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_redo_disabled, assert_selection_count, click_ui, ensure_cv_curve, ensure_part_doc,
-    redo_live_transaction, undo_live_transaction,
+    assert_redo_disabled, ensure_cv_curve, redo_live_transaction, undo_live_transaction,
 };
 use crate::steps::advanced_surfacing::{
     menu_ws1::edit_clipboard::THREE_SURFACES,
@@ -263,29 +260,4 @@ fn then_only_n_most_recent_undoable(world: &mut BddWorld, expected: usize) {
         undone += 1;
     }
     assert_eq!(undone, expected, "steps that the application can undo");
-}
-
-#[given("the last command was Duplicate Object")]
-fn given_last_cmd_duplicate(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[given("I ran Round and then picked objects with the Pick tool")]
-fn given_ran_round_then_picked(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[when("I reinvoke last")]
-fn when_reinvoke_last(world: &mut BddWorld) {
-    click_ui(world, "OK");
-}
-
-#[then("Duplicate Object runs again on the current selection")]
-fn then_duplicate_object_runs_again(world: &mut BddWorld) {
-    assert_selection_count(world, 1);
-}
-
-#[then("Round starts again")]
-fn then_round_starts_again(world: &mut BddWorld) {
-    assert_active_tool_running(world, Some("Round"));
 }

@@ -146,6 +146,28 @@ fn a_forgotten_redo_keeps_the_document_and_its_undo_steps() {
     assert_eq!(history.current().feature_count, 1);
 }
 
+#[test]
+fn a_smaller_depth_removes_the_oldest_undo_steps() {
+    let base = DocumentBase::new(DocumentId::new(1).unwrap(), "Bracket");
+    let first = TestPartDoc {
+        base,
+        feature_count: 0,
+        given_names: 0,
+    };
+    let mut history = EditHistory::new(first, 4);
+    for count in 1..=6 {
+        history.begin_transaction().unwrap().feature_count = count;
+        history.commit().unwrap();
+    }
+    assert_eq!(history.undo_count(), 4);
+    history.set_max_depth(2);
+    assert_eq!(history.undo_count(), 2);
+    history.undo().unwrap();
+    history.undo().unwrap();
+    assert!(!history.can_undo());
+    assert_eq!(history.current().feature_count, 4);
+}
+
 /// A dimension name was free again after an undo (dimension-settings-18, #4430).
 #[test]
 fn each_way_back_keeps_the_reservations_of_the_document() {
