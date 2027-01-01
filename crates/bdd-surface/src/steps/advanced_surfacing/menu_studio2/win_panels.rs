@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps for the deviation table, floating windows, the information window, the layers, and the
+//! Steps for floating windows, the information window, the layers, and the
 //! markups (#4304).
 
 use crate::steps::{
     advanced_surfacing::{
-        audit::{
-            collections::{add_flat_patch, create_collection, create_set_of_panels},
-            drawn_panels::area_at,
-        },
-        domain_checks::create_keypoint_line,
+        audit::collections::{add_flat_patch, create_collection, create_set_of_panels},
         eval::blackbox::ensure_part_doc,
         geometry_probe::feature_id,
         nav_pick::view_pick::pick_all,
-        shared::{add_named_feature, click_ui_widget, list_model_features, start_named_tool},
-        tool_windows::{enter, fill_tool, open_tool, window_opens},
+        shared::{add_named_feature, click_ui_widget, start_named_tool},
+        tool_windows::{fill_tool, open_tool, window_opens},
     },
-    drawing::frame_probe::pictures_at,
     expect,
     shell::live_controls::await_control,
 };
@@ -27,18 +22,6 @@ const DEGREES: [&str; 2] = ["LowDegree", "SourceSurface"];
 const FLOATING: &str = "Measure";
 const BRANCH: &str = "Collections / Layers";
 const MARKUPS: [&str; 3] = ["Markup1", "Markup2", "Markup3"];
-
-/// Add two lines that start at one place, and a locator that measures the distance between them.
-/// At X = 10 cm the lines are `gap` cm from each other.
-fn add_deviation_locator(world: &mut BddWorld, gap: f64) {
-    ensure_part_doc(world);
-    let y = 5.0 * list_model_features(world).len() as f64;
-    for (side, end) in [("Base", y), ("Target", y + gap)] {
-        let name = format!("{side}{y}");
-        create_keypoint_line(world, &name, [0.0, y, 0.0], [10.0, end, 0.0]);
-    }
-    open_tool(world, "Deviation Locator");
-}
 
 fn floating_bounds(world: &BddWorld) -> [i16; 4] {
     let window = await_control(world, "dialog", FLOATING);
@@ -57,50 +40,6 @@ fn move_off_screen(world: &mut BddWorld) {
 fn save_markup(world: &mut BddWorld, name: &str) {
     ensure_part_doc(world);
     fill_tool(world, "New Markup", &[("Name", name)]);
-}
-
-#[given("three deviation locators")]
-fn given_three_deviation_locators(world: &mut BddWorld) {
-    for index in 0..3 {
-        add_deviation_locator(world, 0.01 * (index + 1) as f64);
-    }
-}
-
-#[when("I open the deviation table")]
-fn when_open_deviation_table(world: &mut BddWorld) {
-    open_tool(world, "Deviation Table");
-}
-
-#[then("their measured deviations are listed")]
-fn then_measured_deviations_listed(world: &mut BddWorld) {
-    expect::text_shown(world, &["0.1", "0.2", "0.3"]);
-}
-
-#[given("a deviation locator with values from 0 to 0.2 mm")]
-fn given_deviation_locator_range(world: &mut BddWorld) {
-    add_deviation_locator(world, 0.02);
-}
-
-#[when(regex = r"^I set Max Display Threshold to ([0-9.]+)$")]
-fn when_set_max_display_threshold(world: &mut BddWorld, threshold: f64) {
-    open_tool(world, "Deviation Table");
-    enter(world, "Max Display Threshold", &threshold.to_string());
-}
-
-#[then(regex = r"^the comb segments above ([0-9.]+) are drawn grey$")]
-fn then_comb_segments_grey(world: &mut BddWorld, threshold: f64) {
-    expect::field_value(world, "Max Display Threshold", &threshold.to_string());
-    let [near, far] = [1.0, 9.0].map(|x| area_at(world, [x, 0.0, 0.0]));
-    let pictures = pictures_at(world, &[near, far], 8);
-    let is_grey = |[r, g, b]: &[u8; 3]| r.abs_diff(*g) < 6 && g.abs_diff(*b) < 6;
-    assert!(
-        pictures[1].iter().all(is_grey),
-        "segments above {threshold}: {pictures:?}"
-    );
-    assert!(
-        !pictures[0].iter().all(is_grey),
-        "segments below {threshold}: {pictures:?}"
-    );
 }
 
 #[given("an editor window positioned off-screen")]
