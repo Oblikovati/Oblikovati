@@ -8,6 +8,7 @@ use super::{
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
     curve_curvature::{comb_sections, disable_automatic_scale},
+    curve_deviation::{CONNECT, curve_deviation_sections, disable_waiting_range},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
@@ -25,13 +26,13 @@ const MODE: &str = "mode";
 const PREFIX: &str = "prefix";
 const RESET: &str = "reset";
 const TEXT: &str = "text";
-const START: &str = "start";
-const END: &str = "end";
+pub(super) const START: &str = "start";
+pub(super) const END: &str = "end";
 const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 14] = [
+const SWITCHES: [&str; 15] = [
     MIN,
     MEAN,
     MAX,
@@ -46,6 +47,7 @@ const SWITCHES: [&str; 14] = [
     AUTO_SCALE,
     CHAIN_SELECT,
     INTERIOR,
+    CONNECT,
 ];
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -167,6 +169,7 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
             LocatorKind::CurveCurvature => disable_automatic_scale(&mut panel, options),
+            LocatorKind::CurveDeviation => disable_waiting_range(&mut panel, options, picked),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
             _ => {}
         }
@@ -182,6 +185,9 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::AngularDeviation => angular_sections(options, units, picked),
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
+            LocatorKind::CurveDeviation => {
+                curve_deviation_sections(options, self.curve_controls(options))
+            }
             LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
@@ -242,11 +248,15 @@ impl LocatorTool {
             _ => &[MIN, MEAN, MAX, COMB],
         };
         let mut controls: Vec<_> = items.iter().copied().map(shown).collect();
-        if self.kind == LocatorKind::CurveDeviation {
-            controls.insert(0, self.mode_choice(options));
-            controls.extend(range_fields(options));
-        }
         controls.push(reset_button());
+        controls
+    }
+
+    /// The last section of the panel has the Reset button.
+    fn curve_controls(&self, options: &LocatorOptions) -> Vec<PanelControlSpec> {
+        let mut controls = self.range_controls(options);
+        controls.pop();
+        controls.insert(0, self.mode_choice(options));
         controls
     }
 

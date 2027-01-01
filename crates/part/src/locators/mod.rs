@@ -23,12 +23,16 @@ mod continuity;
 #[cfg(test)]
 mod continuity_tests;
 mod curvature_comb;
+mod curve_chain;
 mod curve_continuity;
 #[cfg(test)]
 mod curve_continuity_tests;
 mod curve_curvature;
 #[cfg(test)]
 mod curve_curvature_tests;
+mod curve_deviation;
+#[cfg(test)]
+mod curve_deviation_tests;
 mod deviation;
 #[cfg(test)]
 mod deviation_tests;
@@ -133,6 +137,14 @@ impl LocatorOptions {
     fn part(&self) -> [f64; 2] {
         self.range.unwrap_or([0.0, 1.0])
     }
+
+    /// The range of a locator of this `kind`, or the full curve while the range is off.
+    fn measured_part(&self, kind: LocatorKind) -> [f64; 2] {
+        match kind.shows(self, gap::MODIFY_RANGE) {
+            true => self.part(),
+            false => [0.0, 1.0],
+        }
+    }
 }
 
 impl Locator {
@@ -144,6 +156,7 @@ impl Locator {
             LocatorKind::CurveContinuity => {
                 curve_continuity::curve_continuity_rows(&self.options, units)
             }
+            LocatorKind::CurveDeviation => curve_deviation::curve_deviation_rows(&self.options),
             LocatorKind::CurveCurvature => curve_curvature::comb_rows(&self.options, units),
             LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
             LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),

@@ -7,6 +7,9 @@ use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Instant, Vec3};
 use oblikovati_workspace::DocumentFiles;
 
+/// The tool whose prompt offers to pick another locator.
+const CURVES: &str = "Inspect.CurveDeviation";
+
 /// The command, the items, the changed fields, and the view direction of a new locator.
 type Draft<'a> = (&'a str, &'a [String], &'a [(String, PanelValue)], [f64; 3]);
 
@@ -72,6 +75,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             part.change_locator((id, &changes, view))
         });
         change.map(|_| ()).map_err(|cause| cause.to_string())
+    }
+
+    /// While Curve to Curve waits for its first curve, a click on a label opens that locator.
+    pub(super) fn opens_other_locator(&mut self, position: [i32; 2]) -> Result<bool, String> {
+        let tool = self.running_locator_tool();
+        let waits = tool.is_some_and(|tool| tool.command == CURVES && tool.anchors.is_empty());
+        let Some(id) = self.locator_below(position).filter(|_| waits) else {
+            return Ok(false);
+        };
+        self.open_locator(id).map(|()| true)
     }
 
     /// A double-click on a label opens its locator. Each other press goes to the selection.

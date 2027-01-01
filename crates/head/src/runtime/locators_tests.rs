@@ -401,3 +401,21 @@ fn a_plane_row_of_the_browser_goes_to_the_tool_that_waits_for_it() {
     frame(&mut rt);
     assert_eq!(labels(&rt), ["Min: 0 mm", "Max: 10 mm"]);
 }
+
+/// The prompt of Curve to Curve offers this. A click on a curve does not open a locator.
+#[test]
+fn a_click_on_a_label_opens_its_locator_while_the_first_curve_is_missing() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = measured();
+    assert!(rt.commit_locator_panel(false));
+    frame(&mut rt);
+    rt.start_command("Inspect.CurveDeviation").unwrap();
+    assert!(rt.status_message().contains("pick another locator"));
+    frame(&mut rt);
+    let lines = rt.build_frame_commands().backed_labels;
+    let [x, y] = lines.iter().find(|line| line.2 == "10 mm").unwrap().0[0];
+    assert!(rt.try_route_locator_click([x + 20, y + 15]));
+    let id = rt.frame.locators.drawn[0].row.id;
+    assert_eq!(rt.edited_locator(), Some(id));
+    assert_eq!(kept(&rt), 1);
+}

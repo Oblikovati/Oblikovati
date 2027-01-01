@@ -82,10 +82,7 @@ pub(super) fn comb_rows(options: &LocatorOptions, units: &UnitsOfMeasure) -> Vec
 
 /// The part of the curve that has a comb.
 fn shown_part(options: &LocatorOptions) -> [f64; 2] {
-    match is_on(options, MODIFY_RANGE) {
-        true => options.part(),
-        false => [0.0, 1.0],
-    }
+    options.measured_part(LocatorKind::CurveCurvature)
 }
 
 /// A needle before it has the scale of the comb.

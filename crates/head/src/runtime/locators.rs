@@ -164,6 +164,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !takes_more {
             self.keep_finished_locator()?;
         }
+        if self.opens_other_locator(position)? {
+            return Ok(());
+        }
         self.take_locator_click(position)
     }
 
