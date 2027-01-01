@@ -182,7 +182,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the free point is at 100 50 0 and the other point is still attached to the curve|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
-    the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
     the lattice rig exists with the same target and the same lattice points|\

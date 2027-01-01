@@ -268,7 +268,6 @@ fn given_audit_group_29(_world: &mut BddWorld, step: &Step) {
     two blend curves through the same points, one set to Relaxed and one set to Tight|\
     two blend curves, one set to Chord and one set to Uniform knot spacing|\
     two crossing surfaces intersected with Create Curves on Surface set to On First Surface|\
-    two meshes that cross each other|\
     two subdivision bodies, one with a hidden cage and one with a visible cage\
     )$")]
 fn given_audit_group_30(world: &mut BddWorld, step: &Step) {

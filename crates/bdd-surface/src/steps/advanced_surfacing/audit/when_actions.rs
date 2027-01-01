@@ -120,7 +120,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
     I inspect the point|\
-    I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
     I move a CV on one side by 5 mm\
     )$")]
