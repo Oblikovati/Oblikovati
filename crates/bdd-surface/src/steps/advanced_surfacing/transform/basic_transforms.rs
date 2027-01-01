@@ -2,13 +2,14 @@
 //! Move and rotate steps (#4304). Each result is read from the CVs of the surface (#4405).
 
 use super::known_patch::{
-    assert_each_cv, cvs, flat_patch, middle, motions, move_surface, patch_around, turn_surface,
-    turned,
+    KNOWN_PATCH, assert_each_cv, cvs, flat_patch, middle, motions, move_surface, patch_around,
+    turn_surface, turned,
 };
 use crate::{
     steps::advanced_surfacing::{
         assertions::live_bodies,
         geometry_probe::{Point3, distance},
+        nav_pick::view_pick::pick_all,
         shared::{add_named_feature, start_named_tool, submit_line},
     },
     world::BddWorld,
@@ -73,10 +74,15 @@ fn then_surface_rotated(world: &mut BddWorld, degrees: f64) {
 }
 
 #[given(regex = r"^a picked object at (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)$")]
+fn given_picked_object_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
+    given_object_at(world, x, y, z);
+    pick_all(world, &[KNOWN_PATCH]);
+}
+
 #[given(
     regex = r"^an object at (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?) with Type Universe$"
 )]
-fn given_picked_object_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
+fn given_object_at(world: &mut BddWorld, x: f64, y: f64, z: f64) {
     patch_around(world, [x, y, z].map(|mm| mm / 10.0));
 }
 

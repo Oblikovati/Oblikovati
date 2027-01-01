@@ -3,10 +3,13 @@
 //! (#4395, #4405).
 //!
 //! The API has no kind for it.
+mod arc_modes;
 mod chain;
 mod drag;
 mod line_at_angle;
 mod panel;
+mod rectangle;
+mod typed;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};
@@ -18,6 +21,7 @@ use crate::{
     },
 };
 pub(crate) use panel::{is_shown, modes_note};
+pub(crate) use typed::{number_field, take_word};
 pub(crate) use wire_add::{KEYPOINT_CURVE_ARGS, add_keypoint_curve};
 
 pub(crate) const COMMAND: &str = "Surface.KeypointCurve";
@@ -30,7 +34,16 @@ const SHAPES: &[(&str, &str)] = &[
     ("Circle", "circle"),
     ("Ellipse", "ellipse"),
     (LINE_ARC, "lineArc"),
+    (RECTANGLE, "rectangle"),
 ];
+/// How the tool makes an arc. Panel text and the name for the request.
+const ARC_MODES: [(&str, &str); 3] = [
+    ("Arc (three point)", "threePoint"),
+    ("Arc (two point)", "twoPoint"),
+    ("Arc Tangent to Curve", "tangent"),
+];
+/// Four lines, thus no feature has it.
+const RECTANGLE: &str = "Rectangle";
 /// This shape makes one feature for each part, thus no feature has it.
 const LINE_ARC: &str = "Line-arc";
 /// How the tool makes lines. Panel text and the name in the request.
@@ -68,7 +81,7 @@ pub(crate) const KEYPOINT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     alias: "SKC",
     primary_word: "SURFKEYPOINT",
     aliases: &[],
-    syntax: "SURFKEYPOINT [Line|Arc|Line-arc|Circle|Ellipse] (points)",
+    syntax: "SURFKEYPOINT [Line|Arc|Line-arc|Circle|Ellipse|Rectangle] (points)",
     prompt: "Select the points of the curve",
     options: &[],
     button_style: SMALL_ICON_BUTTON,

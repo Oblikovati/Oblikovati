@@ -299,18 +299,6 @@ pub(crate) fn live_feature_detail(world: &BddWorld, name: &str) -> FeatureDetail
         .feature
 }
 
-/// Assert a named `keypointCurve` feature exists and is healthy in live `model.tree`.
-pub(crate) fn assert_keypoint_curve_healthy(world: &BddWorld, name: &str) {
-    assert_feature_healthy(world, name);
-    let detail = live_feature_detail(world, name);
-    let kind = detail.feature_info.kind.to_ascii_lowercase();
-    assert!(
-        kind.contains("keypoint") || kind.contains("surfacing"),
-        "expected keypoint curve feature kind for {name:?}, got {:?}",
-        detail.feature_info.kind
-    );
-}
-
 /// Assert a named feature is healthy and reports scalar `label` equal to `expected_cm` in `features.get`.
 pub(crate) fn assert_feature_scalar_cm(
     world: &BddWorld,
@@ -333,12 +321,6 @@ pub(crate) fn assert_feature_scalar_cm(
         scalar.value,
         scalar.unit
     );
-}
-
-/// Assert a named `keypointCurve` circle is healthy and reports `expected_cm` radius in `features.get`.
-pub(crate) fn assert_keypoint_circle_radius_cm(world: &BddWorld, name: &str, expected_cm: f64) {
-    assert_keypoint_curve_healthy(world, name);
-    assert_feature_scalar_cm(world, name, "Radius", expected_cm);
 }
 
 /// Edit a named feature's scalar `label` to `value_expr` via `features.edit`.

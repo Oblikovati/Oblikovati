@@ -6,12 +6,12 @@ use crate::application::model_browser::{
     geometry_properties::GeometryProperties, relationships::RelationshipsDialog,
 };
 use crate::browser::{GuiBrowserKind, GuiModelBrowser, ORIGIN_ROWS, drawing_tree};
+use crate::name_pattern::{has_wildcard, matches_name};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
 const BROWSER_MENU: &str = "##browser-menu";
 const NO_RESULTS: &str = "No matching entries";
-const SEARCH_HINT: &str = "Type Keyword";
 const HIGHLIGHT: [f32; 4] = [0.95, 0.75, 0.2, 0.45];
 const LISTED_DISPLAY_PREFERENCES: [&str; 4] = [
     "Hide Notes",
@@ -43,6 +43,8 @@ pub(crate) struct BrowserView {
     query: Option<String>,
     pub(super) focus_search: bool,
     search_focused_this_frame: bool,
+    /// The step to another match that the user asked for in this frame.
+    match_step: Option<search_field::MatchStep>,
     expansion: Option<bool>,
     pub(crate) layers: crate::declarative::browser_layers::LayerListView,
     /// The drawing tree row a click chose, as its branch and row.
@@ -367,23 +369,6 @@ impl BrowserView {
     pub(crate) fn has_inline_rename(&self) -> bool {
         self.representations.inline_rename.is_some()
     }
-    fn search_field(&mut self, ui: &Ui) {
-        self.search_focused_this_frame = false;
-        let Some(query) = &mut self.query else { return };
-        let [left, top] = ui.cursor_screen_pos();
-        let (w, h) = (ui.content_region_avail()[0], ui.frame_height());
-        let bounds = [[left, top], [left + w, top + h]];
-        let draw = ui.get_window_draw_list();
-        let bg = ui.style_color(imgui::StyleColor::FrameBg);
-        draw_search_rect(&draw, bounds, bg, true);
-        let (req, active) = draw_search_input(ui, query, &mut self.focus_search, w - 24.);
-        self.search_focused_this_frame = req || active;
-        let clear = draw_search_clear_button(ui, query.is_empty(), h);
-        draw_search_outline(ui, &draw, bounds, active);
-        if clear {
-            self.close_or_clear();
-        }
-    }
     /// Show the whole tree again.
     pub(crate) fn close_search(&mut self) {
         self.query = None;
@@ -410,67 +395,22 @@ pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
         ui.tip_text("This command is not available in this build.");
     }
 }
-fn draw_search_rect(
-    draw: &imgui::DrawListMut<'_>,
-    bounds: [[f32; 2]; 2],
-    color: [f32; 4],
-    filled: bool,
-) {
-    let rect = draw.add_rect(bounds[0], bounds[1], color).rounding(4.);
-    if filled {
-        rect.filled(true).build()
-    } else {
-        rect.build()
-    }
-}
-fn draw_search_outline(
-    ui: &Ui,
-    draw: &imgui::DrawListMut<'_>,
-    bounds: [[f32; 2]; 2],
-    active: bool,
-) {
-    let color = if active {
-        imgui::StyleColor::NavHighlight
-    } else {
-        imgui::StyleColor::Border
-    };
-    draw_search_rect(draw, bounds, ui.style_color(color), false);
-}
-fn draw_search_input(ui: &Ui, query: &mut String, focus: &mut bool, width: f32) -> (bool, bool) {
-    use imgui::{StyleColor, StyleVar};
-    let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
-    ui.set_next_item_width(width.max(1.));
-    let _field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
-    let _hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
-    let requested = std::mem::take(focus);
-    if requested {
-        ui.set_keyboard_focus_here();
-    }
-    ui.input_text("##browser-search", query)
-        .hint(SEARCH_HINT)
-        .build();
-    ui.tell_field("Search", query);
-    (requested, ui.is_item_active())
-}
-fn draw_search_clear_button(ui: &Ui, empty: bool, height: f32) -> bool {
-    ui.same_line_with_spacing(0., 0.);
-    let _bg = ui.push_style_color(imgui::StyleColor::Button, [0.; 4]);
-    let clear = crate::widget_abi::button(ui, "×##browser-search-close", [24., height]);
-    if ui.is_item_hovered() {
-        ui.tip_text(if empty {
-            "Close search"
-        } else {
-            "Clear search"
-        });
-    }
-    clear
-}
 /// Where the query starts in a row, ignoring case; its length in bytes is the query's.
 pub(crate) fn match_start(row: &str, query: &str) -> Option<usize> {
     row.to_lowercase().find(&query.to_lowercase())
 }
+/// The part of a row that the query found. A query with a wildcard gives the form of the complete
+/// name, and each other query is a part of it (#4405).
+fn match_range(row: &str, query: &str) -> Option<std::ops::Range<usize>> {
+    if has_wildcard(query) {
+        return matches_name(query, row).then_some(0..row.len());
+    }
+    match_start(row, query).map(|start| start..start + query.len())
+}
 #[path = "browser_search.rs"]
 mod search;
+#[path = "browser_search_field.rs"]
+mod search_field;
 pub(crate) use search::search_results;
 #[cfg(test)]
 use search::{matching_branches, matching_rows};

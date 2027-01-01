@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Names with wildcards, and the switches for the types of objects (#4405).
+//! The switches for the types of objects (#4405).
 use super::*;
 
 fn body(kind: &str, faces: usize) -> BodyInfo {
@@ -7,27 +7,6 @@ fn body(kind: &str, faces: usize) -> BodyInfo {
         kind: kind.into(),
         face_keys: (faces > 0).then(|| vec!["f".into(); faces]),
         ..BodyInfo::default()
-    }
-}
-
-#[test]
-fn a_wildcard_takes_each_name_of_its_form() {
-    for (pattern, name) in [
-        ("door_*", "door_L"),
-        ("DOOR_?", "door_r"),
-        ("*", ""),
-        ("*_L", "front_door_L"),
-        ("d*r*L", "door_L"),
-    ] {
-        assert!(matches_name(pattern, name), "{pattern} {name}");
-    }
-    for (pattern, name) in [
-        ("door_*", "window_L"),
-        ("door_?", "door_"),
-        ("door", "door_L"),
-        ("", "door"),
-    ] {
-        assert!(!matches_name(pattern, name), "{pattern} {name}");
     }
 }
 

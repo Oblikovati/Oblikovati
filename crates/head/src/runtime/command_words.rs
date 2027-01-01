@@ -86,11 +86,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         of_view
             .or_else(of_body)
             .or_else(|| self.frame.cv_moves.typed(line))
+            .or_else(|| self.frame.object_move.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
         if self.frame.cv_moves.is_running() {
             return self.type_in_cv_tool(typed);
+        }
+        if self.frame.object_move.is_running() {
+            return self.type_in_move_tool(typed);
         }
         match self.frame.direct_body_pick.is_running() {
             true => self.type_in_body_tool(typed),
