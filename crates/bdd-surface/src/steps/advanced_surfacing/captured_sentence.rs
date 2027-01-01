@@ -3,6 +3,11 @@
 
 use super::captured_panel::{Captured, split_remark};
 
+/// FUNCTIONAL.md of subdiv-check-model, P3-1: a later capture has the complete window, thus this line
+/// is stale. No other scenario has it.
+pub(super) const STALE_LINE: &str =
+    "- The form continues below the visible area and could not be scrolled in this capture.";
+
 /// "The note 'Text' greys out A and B" has the text and two disabled controls.
 ///
 /// # Example

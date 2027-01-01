@@ -9,7 +9,7 @@ use super::{
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
-    captured_sentence::{greyed_by_note, sentences, without_remark},
+    captured_sentence::{STALE_LINE, greyed_by_note, sentences, without_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::{read_switched, switch_difference},
     captured_toolbox::toolbox_tools,
@@ -94,7 +94,8 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 fn read_panel(text: &str) -> Vec<Captured> {
     let mut read = Vec::new();
     // ";- " is between two lines that the capture joined.
-    let lines = text.lines().flat_map(|line| line.split(";- "));
+    let lines = text.lines().filter(|line| line.trim() != STALE_LINE);
+    let lines = lines.flat_map(|line| line.split(";- "));
     for line in lines.flat_map(sentences) {
         match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
             Some(SliderLine::Each) => read.extend(sliders(&read)),
