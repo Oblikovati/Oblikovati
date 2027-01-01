@@ -9,7 +9,7 @@ use crate::a11y::A11yNode;
 /// The names of the buttons that accept a panel, in each panel.
 pub(super) const ACCEPTS: [&str; 2] = ["OK", "Apply"];
 /// The buttons of the mesh tools that do the same as OK. The other panels do not have them.
-const MESH_ACCEPTS: [&str; 3] = ["Fill All", "Reduce", "Smooth"];
+const MESH_ACCEPTS: [&str; 6] = ["Fill All", "Reduce", "Smooth", "Build", "Subset", "Delete"];
 
 /// Whether `name` is a button that accepts the panel.
 ///

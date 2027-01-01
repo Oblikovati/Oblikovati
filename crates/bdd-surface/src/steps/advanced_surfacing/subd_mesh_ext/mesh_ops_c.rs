@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Sharp edges, intersections, subsets, and welds of meshes. The application has none
-//! of these commands (#4304, review of #4453).
+//! Sharp edges, intersections, and welds of meshes (#4304, review of #4453).
 
 use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, triangles_of};
 use crate::{
     steps::{
         advanced_surfacing::{
             geometry_probe::Point3,
-            nav_pick::view_pick::drag_places,
             shared::{add_named_feature, click_ui_widget},
             surfaces_ext::faces::edges_of,
             tool_picks::{accept, assert_nothing_made, begin, made, pick_at, pick_from_corner},
@@ -23,7 +21,6 @@ use serde_json::json;
 const RECONSTRUCT: &str = "Mesh Edge Reconstruct";
 const THEORETICAL: &str = "Mesh Extract Theoretical Intersection";
 const INTERSECT: &str = "Mesh Intersect";
-const SUBSET: &str = "Mesh Subset";
 const WELD: &str = "Mesh Weld Vertices";
 const MESH: &str = "WorkMesh";
 /// Largest distance in cm of a place from the shape that it is on.
@@ -173,68 +170,6 @@ fn then_intersection_curve_created(world: &mut BddWorld) {
 fn then_told_no_intersection(world: &mut BddWorld) {
     assert_nothing_made(world);
     expect::text_shown(world, &["no intersection"]);
-}
-
-/// A mesh with 5000 triangles.
-#[given("a large scanned mesh")]
-fn given_large_scanned_mesh(world: &mut BddWorld) {
-    add_mesh(world, MESH, &flat(50));
-}
-
-/// Paint over the cells between these two places.
-fn select_region(world: &mut BddWorld, low: [f64; 2], high: [f64; 2]) {
-    begin(world, SUBSET);
-    let pressed = world.click_widget_with_role("Region", "button");
-    pressed.unwrap_or_else(|e| panic!("press \"Region\": {e}"));
-    let [start, end] = [low, high].map(|[x, y]| [x, y, 0.0]);
-    drag_places(world, start, end);
-}
-
-#[when("I select a region and subset it")]
-fn when_select_and_subset(world: &mut BddWorld) {
-    select_region(world, [1.95; 2], [4.05; 2]);
-    accept(world);
-}
-
-fn assert_subset(world: &BddWorld, all: usize, expected: Option<usize>) {
-    let subset = triangles_of(world, &made(world)).len();
-    assert_eq!(
-        subset + triangles_of(world, MESH).len(),
-        all,
-        "triangles of both meshes"
-    );
-    let is_part = expected.map_or(subset > 0 && subset < all, |count| subset == count);
-    assert!(
-        is_part,
-        "expected {expected:?} triangles in the subset, got {subset}"
-    );
-}
-
-#[then("the region becomes a separate mesh object")]
-fn then_region_separate_mesh(world: &mut BddWorld) {
-    assert_subset(world, 5000, None);
-}
-
-/// The mesh has cells of 1 cm. The region has 5 x 10 cells, thus 100 triangles.
-#[given("100 triangles of a mesh are selected")]
-fn given_100_tris_selected(world: &mut BddWorld) {
-    add_mesh(
-        world,
-        MESH,
-        &grid([0.0; 2], [20.0, 20.0], 20, |_, _| 0.0, |_, _| true),
-    );
-    select_region(world, [-0.1; 2], [5.05, 10.05]);
-    expect::text_shown(world, &["100"]);
-}
-
-#[when("I click Subset")]
-fn when_click_subset(world: &mut BddWorld) {
-    click_ui_widget(world, "Subset");
-}
-
-#[then("a new mesh with 100 triangles exists and the source lost them")]
-fn then_new_mesh_100_tris(world: &mut BddWorld) {
-    assert_subset(world, 800, Some(100));
 }
 
 /// The two halves of the mesh have their own corners in the line x = 4 cm, 0.005 mm apart.
