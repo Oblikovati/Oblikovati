@@ -27,6 +27,11 @@ pub(crate) fn wheel_moves_sideways(ui: &Ui, factor: f32) -> bool {
     to != from
 }
 
+/// The start of a list with this length that stays before the `end` of the window.
+fn inside(from: f32, length: f32, end: f32) -> f32 {
+    from.min(end - length - EDGE).max(EDGE)
+}
+
 /// The list of one panel, before it is put in the window.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct ListPlace {
@@ -56,7 +61,6 @@ impl ListPlace {
         let height = self.size[1] + if width < self.size[0] { bar } else { 0. };
         let height = height.min(window[1] - 2. * EDGE).max(1.);
         let left = if self.ends_at_x { x - width } else { x };
-        let inside = |from: f32, length: f32, end: f32| from.min(end - length - EDGE).max(EDGE);
         let left = inside(left, width, window[0]);
         // A list below the ribbon keeps its top, because the ribbon is above it.
         let top = if self.is_beside {
