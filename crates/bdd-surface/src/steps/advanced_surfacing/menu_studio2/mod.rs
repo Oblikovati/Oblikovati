@@ -3,6 +3,7 @@
 
 mod cross_sections;
 mod deviation_windows;
+pub(super) mod plane_editor;
 mod shown;
 mod util_vis;
 mod vis_env_render;

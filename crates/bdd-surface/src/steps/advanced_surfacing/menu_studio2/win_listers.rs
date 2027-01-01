@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps for the lists of canvases, layer categories, construction planes, and for
-//! the control panel (#4304).
+//! Steps for the lists of canvases, layer categories, and for the
+//! control panel (#4304).
 
 use super::win_history_obj::click_row;
 use crate::steps::{
@@ -8,22 +8,18 @@ use crate::steps::{
         audit::{
             collections::{add_flat_patch, body_keys, create_collection, find_collection},
             drawn_panels::assert_drawn,
-            saved_planes::create_named_plane,
         },
         eval::blackbox::ensure_part_doc,
-        shared::{click_ui_widget, create_nurbs_primitive, list_model_features, send_key},
+        shared::{click_ui_widget, create_nurbs_primitive, list_model_features},
         tool_windows::{enter, fill_tool, open_tool},
     },
     expect,
-    shell::live_controls::click,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 const CANVASES: [&str; 2] = ["side-view", "top-view"];
 const LAYERS: [&str; 4] = ["Layer1", "Layer2", "Layer3", "Layer4"];
-const PLANES: [(&str, f64); 2] = [("FirstPlane", 1.0), ("SecondPlane", 2.0)];
-const XY_PLANE: &str = "XY Plane";
 const TESSELLATED: &str = "TolerancedPatch";
 
 /// Write a picture of 8 x 8 points with one grey value, and return its path.
@@ -176,43 +172,4 @@ fn when_surface_own_tolerance(world: &mut BddWorld, surf_tol: f64) {
 fn then_surface_tessellated_at(world: &mut BddWorld, expected: f64) {
     open_tool(world, "Information Window");
     expect::field_value(world, "Tessellation Tolerance", &expected.to_string());
-}
-
-#[given("two construction planes")]
-fn given_two_cplanes(world: &mut BddWorld) {
-    for (name, height) in PLANES {
-        create_named_plane(world, name, height);
-    }
-}
-
-#[when("I activate the second plane in the editor")]
-fn when_activate_second_cplane(world: &mut BddWorld) {
-    open_tool(world, "Construction Plane Editor");
-    click_ui_widget(world, PLANES[1].0);
-    click_ui_widget(world, "Activate");
-}
-
-#[then("it becomes the active modeling plane")]
-fn then_second_cplane_active(world: &mut BddWorld) {
-    expect::text_shown(world, &[PLANES[1].0, "Active"]);
-}
-
-#[when("I try to delete the default XY plane")]
-fn when_try_delete_default_xy(world: &mut BddWorld) {
-    click(world, "tree item", XY_PLANE);
-    send_key(world, "Delete");
-}
-
-#[then("it is not deleted and a message explains default planes are protected")]
-fn then_default_xy_protected(world: &mut BddWorld) {
-    expect::text_shown(world, &["protected"]);
-    let client = world.client().expect("wire client");
-    let planes = client.work_planes().list().expect("workPlanes.list").planes;
-    let planes = planes.unwrap_or_default();
-    assert!(
-        planes
-            .iter()
-            .any(|plane| plane.is_origin && plane.name == XY_PLANE),
-        "expected {XY_PLANE:?} in {planes:?}"
-    );
 }
