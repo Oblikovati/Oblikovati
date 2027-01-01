@@ -260,6 +260,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.InformationWindow", "Information Window"),
     ("Tools.ErrorLog", "Error Log"),
     ("Tools.GeneralPreferences", "General Preferences"),
+    ("Tools.SelectionOptions", "Selection Options"),
     ("Edit.Copy", "Copy Objects"),
     ("Edit.Cut", "Cut Objects"),
     ("Edit.Paste", "Paste Objects"),

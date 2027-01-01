@@ -163,6 +163,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.InformationWindow", "INFOWINDOW", &[], CommandCategory::Manage, CommandContext::Part, "Show the name, the degree and the spans of the picked surfaces.", "INFOWINDOW"),
     CommandSpec::new("Tools.ErrorLog", "ERRORLOG", &[], CommandCategory::Manage, CommandContext::Global, "List the errors and the warnings of the file operations.", "ERRORLOG"),
     CommandSpec::new("Tools.GeneralPreferences", "GENERALPREFS", &[], CommandCategory::Manage, CommandContext::Global, "Set how many edits can be undone.", "GENERALPREFS"),
+    CommandSpec::new("Tools.SelectionOptions", "SELECTOPTIONS", &[], CommandCategory::Manage, CommandContext::Global, "Set which objects a click and a box pick.", "SELECTOPTIONS"),
     CommandSpec::new("Edit.Copy", "COPYCLIP", &[], CommandCategory::View, CommandContext::Global, "Copy the picked surfaces and curves to the clipboard.", "COPYCLIP"),
     CommandSpec::new("Edit.Cut", "CUTCLIP", &[], CommandCategory::View, CommandContext::Global, "Move the picked surfaces and curves to the clipboard.", "CUTCLIP"),
     CommandSpec::new("Edit.Paste", "PASTECLIP", &[], CommandCategory::View, CommandContext::Global, "Add the objects of the clipboard to the part.", "PASTECLIP"),

@@ -7,7 +7,7 @@ use crate::runtime::tests::{
 };
 use oblikovati_api::{
     types::{SEVERITY_ERROR, SEVERITY_WARNING},
-    wire::{METHOD_MODEL_SELECT, METHOD_TRANSACTION_UNDO},
+    wire::{BodyInfo, METHOD_MODEL_SELECT, METHOD_TRANSACTION_UNDO},
 };
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -114,4 +114,49 @@ fn the_information_window_gives_the_picked_body_another_name() {
     change(&mut rt, "Name", PanelValue::Text("Hood".into()));
     assert!(rt.commit_settings_window(true));
     assert_eq!(field(&rt, "Name"), "Hood");
+}
+
+fn body(faces: i64, solid: bool) -> BodyInfo {
+    BodyInfo {
+        faces,
+        solid,
+        ..BodyInfo::default()
+    }
+}
+
+#[test]
+fn each_selection_option_stops_the_picks_of_its_objects_only() {
+    let _context = crate::test_context::acquire();
+    let [curve, sheet, solid] = [body(0, false), body(1, false), body(6, true)];
+    let face = "face:1a";
+    let picks = |name: &str| {
+        let mut options = selection::SelectionOptions::default();
+        options.change(&Changes::from([(name.into(), PanelValue::Toggle(false))]));
+        [
+            options.takes_item(&curve, "edge:1b"),
+            options.takes_item(&sheet, "edge:1b"),
+            options.takes_item(&sheet, face),
+            options.takes_item(&solid, face),
+        ]
+    };
+    assert_eq!(picks(selection::CURVES), [false, true, true, true]);
+    assert_eq!(picks(selection::SURFACES), [true, false, false, true]);
+    assert_eq!(picks(selection::INTERIOR), [true, true, false, true]);
+}
+
+#[test]
+fn a_box_picks_no_surface_after_the_option_is_off() {
+    let _context = crate::test_context::acquire();
+    let mut rt = open(selection::COMMAND);
+    let solid = vec!["body/0".to_owned()];
+    change(&mut rt, selection::SURFACES, PanelValue::Toggle(false));
+    change(&mut rt, selection::CURVES, PanelValue::Toggle(false));
+    assert!(rt.commit_settings_window(false));
+    assert_eq!(rt.allowed_bodies(solid.clone()).unwrap(), solid);
+    assert_eq!(rt.allowed_item(None).unwrap(), None);
+    rt.start_command(selection::COMMAND).unwrap();
+    let spec = rt.shell.property_panel().active_spec().unwrap();
+    let off = spec.sections[0].controls.iter();
+    let off = off.filter(|it| matches!(it, Control::Toggle { checked: false, .. }));
+    assert_eq!(off.count(), 2, "the window keeps the options");
 }

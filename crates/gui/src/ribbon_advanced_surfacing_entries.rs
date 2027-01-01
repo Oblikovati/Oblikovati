@@ -205,6 +205,7 @@ fn frame_symmetry_entries() -> Vec<SurfacingRibbonEntry> {
 
 pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let mut entries = measurement_entries();
+    entries.extend(window_entries());
     entries.extend(comparison_entries());
     entries.extend([
         entry("Annotate", "Inspect.Annotate"),
@@ -229,9 +230,16 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Visual Clip", "Inspect.VisualClip"),
         entry("Cross Section Editor", "Inspect.CrossSections"),
         entry("Mass Properties", "Inspect.MassProperties"),
+    ]
+}
+
+/// Windows that show values of the session, or that change how the application works.
+fn window_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("Information Window", "Inspect.InformationWindow"),
         entry("Error Log", "Tools.ErrorLog"),
         entry("General Preferences", "Tools.GeneralPreferences"),
+        entry("Selection Options", "Tools.SelectionOptions"),
     ]
 }
 

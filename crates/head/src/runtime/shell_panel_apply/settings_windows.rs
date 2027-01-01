@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Windows that show values of the session or of the picked objects, and store the changed ones
-//! with Apply or OK: General Preferences, the Information Window, and the Error Log (#4405).
+//! with Apply or OK: General Preferences, Selection Options, the Information Window, and the Error
+//! Log (#4405).
 
 mod error_log;
 mod general;
 mod information;
+mod selection;
 
 use crate::runtime::DesktopRuntime;
 use oblikovati_command_core::{
@@ -22,16 +24,23 @@ enum Window {
     ErrorLog,
     General,
     Information,
+    Selection,
 }
 
 impl Window {
-    const ALL: [Self; 3] = [Self::ErrorLog, Self::General, Self::Information];
+    const ALL: [Self; 4] = [
+        Self::ErrorLog,
+        Self::General,
+        Self::Information,
+        Self::Selection,
+    ];
 
     const fn command(self) -> &'static str {
         match self {
             Self::ErrorLog => error_log::COMMAND,
             Self::General => general::COMMAND,
             Self::Information => information::COMMAND,
+            Self::Selection => selection::COMMAND,
         }
     }
 
@@ -44,6 +53,7 @@ impl Window {
 #[derive(Debug, Default)]
 pub(in crate::runtime) struct SettingsWindow {
     changes: Changes,
+    selection: selection::SelectionOptions,
 }
 
 fn section(title: &str, controls: Vec<Control>) -> PanelSection {
@@ -92,7 +102,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let panel = self.settings_panel(window, &changes)?;
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
-        self.frame.settings = SettingsWindow { changes };
+        self.frame.settings.changes = changes;
         self.shell.open_property_panel(panel);
         Ok(true)
     }
@@ -106,6 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Window::ErrorLog => self.error_log_panel(changes)?,
             Window::General => self.general_preferences_panel(),
             Window::Information => self.information_panel()?,
+            Window::Selection => self.selection_options_panel(),
         };
         let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
         controls.for_each(|control| show_change(control, changes));
@@ -147,12 +158,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(window) = self.open_settings_window() else {
             return false;
         };
-        let changes = self.frame.settings.changes.clone();
-        let done = match window {
-            Window::ErrorLog => Ok(()),
-            Window::General => self.store_general_preferences(&changes),
-            Window::Information => self.store_information(&changes),
-        };
+        let done = self.store_settings(window);
         if done.is_ok() && !keep_open {
             self.shell.close_property_panel();
             return true;
@@ -162,6 +168,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.show_settings_window(window, done);
         true
+    }
+
+    fn store_settings(&mut self, window: Window) -> Result<(), String> {
+        let changes = self.frame.settings.changes.clone();
+        match window {
+            Window::ErrorLog => {}
+            Window::General => self.store_general_preferences(&changes)?,
+            Window::Information => self.store_information(&changes)?,
+            Window::Selection => self.store_selection_options(&changes),
+        }
+        Ok(())
     }
 
     fn show_settings_window(&mut self, window: Window, done: Result<(), String>) {

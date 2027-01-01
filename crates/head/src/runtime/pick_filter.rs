@@ -165,7 +165,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 GuiSelectionKind::WorkPlane if takes_faces => self.item_beside_plane(at)?,
                 _ => self.item_at(selector, at)?,
             };
-            if let Some(item) = item.filter(|item| accepts(&ModelItem::of(item))) {
+            let item = item.filter(|item| accepts(&ModelItem::of(item)));
+            if let Some(item) = self.allowed_item(item)? {
                 return Ok(Some(item));
             }
         }
