@@ -11,6 +11,7 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::then;
+use oblikovati_bdd_core::BddArea;
 use std::time::Duration;
 
 const ALL_JOINT_TYPES: [&str; 7] = [
@@ -65,6 +66,10 @@ fn then_type_and_gap(world: &mut BddWorld, step: &cucumber::gherkin::Step) {
 
 #[then("OK remains enabled")]
 fn then_ok_remains_enabled(world: &mut BddWorld) {
+    // The scenarios of parts have the same text for their own panels.
+    if world.area != Some(BddArea::Assembly) {
+        return expect::widget_enabled(world, &["OK"], true);
+    }
     let _ = super::wait_for_ok_enabled(world);
 }
 

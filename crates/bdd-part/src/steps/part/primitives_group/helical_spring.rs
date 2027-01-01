@@ -3,6 +3,7 @@
 
 use crate::steps::expect;
 use crate::{
+    BddArea,
     steps::part::shared::{
         accept_part_panel, click_part_widget, ensure_live_sketch_rect, ensure_live_solid_box,
         type_part_text,
@@ -134,7 +135,12 @@ fn change_helix_diameter_to_24mm(world: &mut BddWorld) {
 
 #[when("the user finishes the 3D sketch")]
 fn finish_3d_sketch(world: &mut BddWorld) {
-    click_part_widget(world, "Coil");
+    // The scenarios of Sketch have an open 3D sketch; the other ones make the sketch with Coil.
+    let button = match world.area {
+        Some(BddArea::Sketch) => "Finish Sketch",
+        _ => "Coil",
+    };
+    click_part_widget(world, button);
 }
 
 #[then("the spring recomputes with the larger helix diameter")]
