@@ -101,6 +101,7 @@ impl AssemblyPresentationSource for FakeAssemblySource {
     ) -> Result<(), String> {
         scene.triangles = ViewportScene {
             background: [0.; 3],
+            dotted_faces: Default::default(),
             triangles: scene.triangles.clone(),
         }
         .placed(&occurrence.placement()?)?

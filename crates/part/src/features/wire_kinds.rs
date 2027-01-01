@@ -288,6 +288,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::ObjectMirror,
         object_copy::KIND_OBJECT_MIRROR,
     ),
+    (PartFeatureKind::RebuildCurve, curve_edit::KIND_EDIT_CURVE),
 ];
 
 const _: () = {

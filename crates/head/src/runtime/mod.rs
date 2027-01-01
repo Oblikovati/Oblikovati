@@ -50,6 +50,7 @@ mod document_settings;
 mod drawing_canvas;
 mod drawing_prompts;
 mod dynamic_section;
+mod free_boundaries;
 mod geometry_beside_mark;
 mod gizmos;
 mod grounded_triad;

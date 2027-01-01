@@ -242,7 +242,7 @@ fn resolve_face_color(
     Some(crate::design_view_display::shown_color(asset))
 }
 
-pub(super) fn collect_part_browser_items(
+pub(crate) fn collect_part_browser_items(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
 ) -> Vec<WorkspaceBrowserItem> {

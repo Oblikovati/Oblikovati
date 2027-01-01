@@ -336,12 +336,16 @@ fn four_edge_square_with_associative_v_and_curved_u_preserves_curved_u_on_replay
                 param_range: None,
                 source_param_range: None,
                 curve_ref: SurfacingGeometryRef::model_edge(c0_name, 0),
+                implied: None,
+                implied_scale: 1.0,
             },
             SquareBoundaryCurveSegment {
                 slave_edge: SurfaceBoundaryEdge::VMax,
                 param_range: None,
                 source_param_range: None,
                 curve_ref: SurfacingGeometryRef::model_edge(c1_name, 0),
+                implied: None,
+                implied_scale: 1.0,
             },
         ],
         ..Default::default()

@@ -32,6 +32,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         let names = self.names_of_picks(&now.picks);
+        self.note_free_boundaries();
         self.shell.property_panel_mut().show_pick_names(names);
         self.frame.named_picks = now;
     }

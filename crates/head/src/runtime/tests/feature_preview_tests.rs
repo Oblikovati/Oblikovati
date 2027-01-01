@@ -6,7 +6,7 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::METHOD_SKETCH_EDIT;
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
-use oblikovati_workspace::MemoryDocumentFiles;
+use oblikovati_workspace::{MemoryDocumentFiles, WorkspaceDisplaySnapshot};
 use serde_json::json;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -68,11 +68,15 @@ fn a_cancelled_or_wrong_panel_gives_the_accepted_model_again() {
     assert_ne!(valid_preview, accepted);
     // An out-of-range quantity keeps the preceding valid preview visible (#4432, revolve-03).
     change(&mut rt, "thickness", PanelValue::Expression("0 mm".into()));
+    let mut kept = rt.current_scene().clone();
+    let dotted = std::mem::take(&mut kept.dotted_faces);
     assert_eq!(
-        *rt.current_scene(),
-        valid_preview,
+        kept, valid_preview,
         "refused quantity keeps preceding preview"
     );
+    assert!(!dotted.is_empty(), "the old shape has dotted edges (#4405)");
+    change(&mut rt, "thickness", PanelValue::Expression("2 mm".into()));
+    assert!(rt.current_scene().dotted_faces.is_empty());
     // Clearing the required selector removes the preview.
     change(&mut rt, "remove_faces", PanelValue::Selection(Vec::new()));
     assert_eq!(*rt.current_scene(), accepted, "missing face has no preview");
@@ -296,6 +300,23 @@ fn an_edge_that_stops_a_round_is_red_until_the_radius_fits() {
     change(&mut rt, "radius", PanelValue::Expression("1 mm".into()));
     assert!(rt.defective_items().is_empty(), "{}", rt.status_message);
     assert!(red_fields(&rt).is_empty() && !has_red_line(&mut rt));
+}
+
+/// Only the faces of a feature that fails are an old shape (#4405).
+#[test]
+fn the_faces_of_a_failed_feature_have_dotted_edges() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    let snapshot = rt.workspace.active_display_snapshot().unwrap();
+    let mut snapshot = snapshot.expect("a part");
+    let dotted = |snapshot: &WorkspaceDisplaySnapshot| {
+        super::super::scene_upload::build_viewport_scene(snapshot).dotted_faces
+    };
+    assert!(dotted(&snapshot).is_empty());
+    let owner = snapshot.faces[0].feature_id;
+    let mut rows = snapshot.browser_features.iter_mut();
+    rows.find(|row| row.id == owner).unwrap().healthy = false;
+    assert_eq!(dotted(&snapshot).len(), snapshot.faces.len());
 }
 
 fn red_fields(rt: &Runtime) -> Vec<String> {

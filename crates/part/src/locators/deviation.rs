@@ -5,6 +5,7 @@
 use super::{
     Locator, LocatorKind, LocatorOptions,
     angular::CHAIN_SELECT,
+    comb_options,
     continuity::{EDGE_LABELS, MAX_LABELS},
     curve_continuity::SIMPLE,
     gap::{GUIDE, MODIFY_RANGE},
@@ -68,7 +69,8 @@ impl LocatorKind {
             MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
             COMB => self != Self::SurfaceContinuity,
             MODIFY_RANGE => self == Self::CurveCurvature,
-            GUIDE | SIMPLE | CHAIN_SELECT | INTERIOR => false,
+            GUIDE | SIMPLE | CHAIN_SELECT | INTERIOR | comb_options::INVERT => false,
+            item if comb_options::SWITCHES.contains(&item) => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)

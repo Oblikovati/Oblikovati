@@ -77,15 +77,13 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\
     the blend curve has degree 7 and Uniform knot spacing|\
-    the blend point is at the same position as before the save and does not move with the surface|\
-    the blend points of that curve are hidden again\
+    the blend point is at the same position as before the save and does not move with the surface\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the blend points of that curve are not shown|\
     the body has a reform feature that refers to the mesh|\
     the body has an align feature that refers to the curve and to those 5 CVs|\
     the body has an align feature that refers to the patch and to those 4 CVs|\

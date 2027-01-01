@@ -124,9 +124,37 @@ pub(crate) fn select_spine_direction(
         .filter_map(|sw| probe_direction((sa, sb), (sign_a, sign_b), radius, s, sw))
         .max_by(|a, b| a.2.total_cmp(&b.2))
         .map(|(d, x, _)| (d, x))
-        .ok_or_else(|| {
-            "No fillet: sets do not meet within radius (try flipping surface normals)".into()
-        })
+        .ok_or_else(|| no_contact(sa, sb))
+}
+
+/// The reason of a radius that does not touch both sets.
+pub(super) const NO_CONTACT: &str = "No fillet: sets do not meet within radius";
+
+/// True only when the surfaces cannot intersect: each one is in the box of its control points.
+fn are_apart(a: &NurbsSurfacePatch, b: &NurbsSurfacePatch) -> bool {
+    let [a, b] = [a, b].map(control_box);
+    (0..3).any(|axis| a[1][axis] < b[0][axis] || b[1][axis] < a[0][axis])
+}
+
+fn control_box(surface: &NurbsSurfacePatch) -> [[f64; 3]; 2] {
+    let points = || surface.cv_grid.iter().flatten();
+    let limit = |start: f64, pick: fn(f64, f64) -> f64| {
+        std::array::from_fn(|axis| points().map(|at| at[axis]).fold(start, pick))
+    };
+    [
+        limit(f64::INFINITY, f64::min),
+        limit(f64::NEG_INFINITY, f64::max),
+    ]
+}
+
+fn no_contact(sa: &NurbsSurfacePatch, sb: &NurbsSurfacePatch) -> String {
+    let hint = match are_apart(sa, sb) {
+        true => {
+            ": no intersection between sets (a larger radius or other surface normals can help)"
+        }
+        false => " (try flipping surface normals)",
+    };
+    format!("{NO_CONTACT}{hint}")
 }
 
 fn probe_direction(

@@ -15,6 +15,7 @@ impl ViewportScene {
             .map(|triangle| place_triangle(triangle, &placement.cells))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
+            dotted_faces: self.dotted_faces.clone(),
             background: self.background,
             triangles,
         })

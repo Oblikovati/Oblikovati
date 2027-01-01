@@ -76,7 +76,7 @@ impl ResolveCtx<'_> {
 
 impl ResolvedSurfacingFeature {
     /// The surface of this feature, for an operation that makes one surface without a trim.
-    pub(super) fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    pub(crate) fn build_patch(&self) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
         let options = self.eval_options();
         self.operation.build_patch_with_options(&options)
     }

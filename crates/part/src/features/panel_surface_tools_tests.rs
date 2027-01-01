@@ -307,12 +307,8 @@ fn a_curve_is_rebuilt_and_faired() {
     );
     let base = ("curve", selected([&source]));
     let before = part.clone_of();
-    let rebuild = [
-        base.clone(),
-        ("operation", chosen("Rebuild")),
-        ("spans", typed("6")),
-    ];
-    part.panel(Kind::EditCurve, &rebuild);
+    let rebuild = [base.clone(), ("spans", typed("6"))];
+    part.panel(Kind::RebuildCurve, &rebuild);
     assert_eq!(curve(&part).control_points.len(), 9);
     assert_shows_deviation(&part, true);
     part = before.clone_of();
