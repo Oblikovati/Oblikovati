@@ -46,7 +46,7 @@ const DEFECT_COLOR: Rgba = Rgba {
     a: 1.0,
 };
 /// The faces that a panel makes have the same color.
-const PREVIEW_COLOR: Rgba = {
+pub(super) const PREVIEW_COLOR: Rgba = {
     let [r, g, b, a] = WorkspaceDisplaySnapshot::ADDED_RGBA;
     Rgba { r, g, b, a }
 };
@@ -128,7 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected: self.outlined_items(),
             defective: self.defective_items(),
             panel: self.datum_panel_key(),
-            highlighted: self.workspace.highlighted_items(),
+            highlighted: self.highlighted_with_related_plane(),
             theme: self.frame.theme_revision,
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,

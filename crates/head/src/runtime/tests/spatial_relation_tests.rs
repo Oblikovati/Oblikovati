@@ -384,3 +384,33 @@ fn the_menu_of_a_curve_offers_the_transform_again() {
     assert!(labels.contains(&"Repeat 3D Transform"), "{labels:?}");
     assert!(!labels.contains(&"Repeat Line"), "{labels:?}");
 }
+
+/// The scenario "Apply XZ Parallel to a straight line": the plane is in the view and in the browser
+/// until the command ends.
+#[test]
+fn a_plane_relation_shows_its_plane_until_the_command_ends() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_lines();
+    let marked = |rt: &mut Runtime| {
+        frame(rt);
+        let browser = rt.build_frame_commands().browser.expect("a browser");
+        browser.selected_origin_rows
+    };
+    for (command, plane, row) in [
+        ("Sketch3D.ParallelYZ", "origin/plane/yz", 0),
+        ("Sketch3D.ParallelXZ", "origin/plane/xz", 1),
+        ("Sketch3D.ParallelXY", "origin/plane/xy", 2),
+    ] {
+        start(&mut rt, command);
+        assert!(marked(&mut rt).is_empty(), "{command}: no relation yet");
+        click_at(&mut rt, [4.5, 0.5]);
+        assert_eq!(marked(&mut rt), [row], "{command}");
+        let sets = rt.highlighted_with_related_plane();
+        let items: Vec<_> = sets.iter().flat_map(|(_, items)| items).collect();
+        assert_eq!(items, [plane]);
+        assert!(rt.end_spatial_relation());
+        assert!(marked(&mut rt).is_empty(), "{command}: the command ended");
+        rt.start_command("Edit.Undo").expect("undo");
+        frame(&mut rt);
+    }
+}
