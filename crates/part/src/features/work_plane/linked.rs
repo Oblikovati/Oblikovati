@@ -95,6 +95,7 @@ pub(crate) const MIDPLANE_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request: midplane_request,
+    selects_result: false,
 };
 
 pub(crate) const TANGENT_SPEC: PartSliceSpec = PartSliceSpec {

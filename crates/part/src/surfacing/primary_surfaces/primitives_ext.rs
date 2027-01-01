@@ -3,7 +3,9 @@
 //! and 6-face `primitive_cube` options (S1, S2, S3; #4251).
 
 use super::{
-    NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit,
+    NurbsSurfacePatch, PrimarySurfaceError,
+    no_pole_sphere::no_pole_sphere,
+    orthogonal_unit,
     primitives::{
         primitive_cone, primitive_cone_swept, primitive_cube, primitive_cylinder,
         primitive_cylinder_swept, primitive_plane, primitive_sphere_swept, primitive_torus_swept,
@@ -135,6 +137,19 @@ pub fn primitive_cube_with_options(
         .map(|p| maybe_rebuild_patch(p, degree, spans).map(bspline_face))
         .collect::<Result<Vec<_>, _>>()?;
     Ok(cube_shell_body(faces))
+}
+
+/// The closed shell of the six patches of a sphere without poles.
+///
+/// Example: `no_pole_sphere_body([0.0; 3], 2.5)?.faces.len() == 6`.
+pub(crate) fn no_pole_sphere_body(
+    center: [f64; 3],
+    radius: f64,
+) -> Result<BrepBodyModel, PrimarySurfaceError> {
+    let patches = no_pole_sphere(center, radius)?;
+    Ok(cube_shell_body(
+        patches.into_iter().map(bspline_face).collect(),
+    ))
 }
 
 fn bspline_face(p: NurbsSurfacePatch) -> BrepFaceModel {

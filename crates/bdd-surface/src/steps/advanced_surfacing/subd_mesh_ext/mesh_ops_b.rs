@@ -11,6 +11,7 @@ use crate::{
                 drawn_panels::look_down_at,
                 notes::{recall, remember},
             },
+            edit_panel::set_open_choice,
             geometry_probe::{Point3, edge_degree, edge_samples, nearest_on_edge},
             nav_pick::view_pick::pick_all,
             shared::{click_ui_widget, create_cv_curve, list_model_features},
@@ -99,7 +100,7 @@ fn when_offset_closed_shell_2mm(world: &mut BddWorld) {
     begin(world, OFFSET);
     pick_at(world, "Mesh or Surface", [4.6, 5.4, 0.0]);
     fill_field(world, "Distance", "2 mm");
-    click_ui_widget(world, "Output Solid");
+    set_open_choice(world, "Output", "Solid");
     accept(world);
 }
 

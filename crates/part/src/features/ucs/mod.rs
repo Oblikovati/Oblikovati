@@ -63,6 +63,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 /// The API gets the frame as numbers. A point that can move also gives its reference.

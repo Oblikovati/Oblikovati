@@ -154,6 +154,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 fn chamfer_mode_label(mode: ChamferMode) -> &'static str {

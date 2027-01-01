@@ -88,7 +88,7 @@ pub mod view_models;
 mod viewport_legends;
 pub(crate) mod window_tiles;
 
-pub use action_rules::drawing_command_needs_model;
+pub use action_rules::{BASE_FEATURE_KIND, drawing_command_needs_model};
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
