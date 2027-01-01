@@ -118,7 +118,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I edit the trim|\
     I evaluate at Pedestrian Height 1000 with Create History on|\
     I evaluate pedestrian protection on a hood surface|\
-    I evaluate the surface, save the document and reopen it|\
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
     I inspect the point|\
@@ -243,7 +242,6 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and create a new layer|\
     I save the document, reopen it and edit the align feature|\
     I save the document, reopen it and edit the collar feature|\
-    I save the document, reopen it and edit the evaluation|\
     I save the document, reopen it and edit the feature|\
     I save the document, reopen it and edit the fit feature\
     )$")]
