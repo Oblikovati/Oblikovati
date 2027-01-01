@@ -17,6 +17,7 @@ mod curves_validate;
 pub mod cv_edit;
 #[cfg(test)]
 mod cv_edit_tests;
+mod cv_frames;
 pub mod deform;
 pub mod fillets_blends;
 mod fit_axis;

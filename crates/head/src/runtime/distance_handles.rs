@@ -249,6 +249,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_keypoint_drag(event)
             // The GUI would end the selection with this press, and the tool moves the selection.
             || self.try_route_cv_drag(event)
+            || self.try_route_transform_drag(event)
             || self.try_route_object_drag(event)
             || self.delete_key_takes_objects(event)
             || self.consume_runtime_viewport_event(event);

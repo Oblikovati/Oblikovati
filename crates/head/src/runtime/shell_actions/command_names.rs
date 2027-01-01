@@ -75,7 +75,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Create.Decal", "Part.Decal"),
     ("Create.Import", "Shell.Import"),
     ("Part.Import", "Shell.Import"),
-    ("Surface.EditCvs", "Surface.CvSculpt"),
     ("Surface.FitNurbsFromMesh", "Surface.FitSurface"),
     ("Manage.IMate", "Part.CreateIMate"),
     ("Modify.CopyObject", "Part.CopyObject"),

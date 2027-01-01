@@ -109,6 +109,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_query_edit()
             || self.end_direct_body_tool()
             || self.end_cv_move()
+            || self.end_cv_transform()
             || self.end_object_move()
             || self.end_stroke_tool()
             || self.end_object_pivot()

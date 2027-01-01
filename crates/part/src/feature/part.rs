@@ -73,6 +73,7 @@ mod non_parametric_base_evaluation;
 mod renamed;
 mod replay_boundary;
 mod replay_observer;
+pub(crate) use replay_observer::feature_referenced_sketches;
 mod ruled_surface_evaluation;
 mod sculpt_evaluation;
 mod shell_evaluation;

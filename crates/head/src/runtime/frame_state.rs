@@ -226,6 +226,7 @@ pub(super) struct RuntimeFrameState {
     /// The input curves of the feature that Query Edit opened.
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
+    pub(super) cv_transform: super::direct_body_tools::cv_transform::CvTransform,
     pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
     pub(super) construction_vector:
         super::direct_body_tools::construction_vector::ConstructionVector,
@@ -327,6 +328,7 @@ impl RuntimeFrameState {
         self.direct_body_pick.stop();
         self.query_edit = None;
         self.cv_moves.stop();
+        self.cv_transform.stop();
         self.object_move.stop();
         self.object_pivot.stop();
         self.construction_vector.stop();

@@ -30,7 +30,8 @@ pub enum CutEdgeCurve2D {
     },
 }
 
-const MIN_SEGMENT_LEN: f64 = 1e-6;
+/// Twice the distance in which two ends are one sketch point.
+const MIN_SEGMENT_LEN: f64 = 2e-6;
 const DEDUP_TOL: f64 = 1e-5;
 
 impl NamedSolid {
@@ -172,15 +173,29 @@ fn push_polyline_curves(
     plane: SketchPlane,
     out: &mut Vec<CutEdgeCurve2D>,
 ) -> Result<(), String> {
-    let pts = sample_edge_polyline(edge_shape, 1e-3)?;
-    for pair in pts.windows(2) {
-        let start = plane.to_sketch(pair[0]).map_err(|c| c.to_string())?;
-        let end = plane.to_sketch(pair[1]).map_err(|c| c.to_string())?;
-        if dist2(start, end) >= MIN_SEGMENT_LEN {
-            out.push(CutEdgeCurve2D::Line { start, end });
-        }
-    }
+    let points = sample_edge_polyline(edge_shape, 1e-3)?.into_iter();
+    let points = points.map(|at| plane.to_sketch(at).map_err(|cause| cause.to_string()));
+    let points: Vec<[f64; 2]> = points.collect::<Result<_, _>>()?;
+    let corners = match straight_ends(&points) {
+        Some(ends) => ends.to_vec(),
+        None => points,
+    };
+    let pairs = corners.windows(2).map(|pair| (pair[0], pair[1]));
+    let long = pairs.filter(|(start, end)| dist2(*start, *end) >= MIN_SEGMENT_LEN);
+    out.extend(long.map(|(start, end)| CutEdgeCurve2D::Line { start, end }));
     Ok(())
+}
+
+/// The ends of a spline section that is straight. It is one line, and not a row of short lines.
+fn straight_ends(points: &[[f64; 2]]) -> Option<[[f64; 2]; 2]> {
+    let (&start, &end) = (points.first()?, points.last()?);
+    let length = dist2(start, end);
+    let [along, up] = [end[0] - start[0], end[1] - start[1]];
+    let is_on_line = |at: &[f64; 2]| {
+        let twice_area = along * (at[1] - start[1]) - up * (at[0] - start[0]);
+        twice_area.abs() < DEDUP_TOL * length
+    };
+    (length >= MIN_SEGMENT_LEN && points.iter().all(is_on_line)).then_some([start, end])
 }
 
 fn dedup_and_sort(curves: Vec<CutEdgeCurve2D>) -> Vec<CutEdgeCurve2D> {

@@ -4,6 +4,7 @@
 
 pub(super) mod construction_vector;
 pub(super) mod cv_moves;
+pub(super) mod cv_transform;
 pub(super) mod object_move;
 pub(super) mod object_pivot;
 

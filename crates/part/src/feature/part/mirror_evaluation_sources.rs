@@ -165,7 +165,7 @@ fn mirror_dressup_body_ref(
         D::Draft(d) => Ok((d.body_source(), d.body().to_vec())),
         D::Hole(h) => Ok((h.body_source(), h.body().to_vec())),
         other => Err(PartFeatureFailure::Unsupported(format!(
-            "mirror source {source_id:?} ({}): expected an extrusion, revolve, sweep, mirror, draft, emboss, chamfer, fillet, or hole",
+            "mirror source {source_id:?} ({}): expected an extrusion, revolve, sweep, mirror, draft, emboss, chamfer, fillet, or hole. To mirror its body, select Solid",
             other.kind()
         ))),
     }

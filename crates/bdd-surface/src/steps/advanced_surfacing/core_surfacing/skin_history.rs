@@ -76,7 +76,7 @@ fn when_edit_skin(world: &mut BddWorld) {
 
 #[then(r#"the dockable Properties panel reopens seeded with "Skin1"'s stored section selections and Class-A options"#)]
 fn then_panel_has_stored_values(world: &mut BddWorld) {
-    expect::field_value(world, "U Curves", "2");
+    expect::field_value(world, "U Curves", "2 (min 2)");
     expect::field_value(world, "Crown Mode", "Proportional");
     expect::field_value(world, "Crown Value", "0.1");
 }
