@@ -7,7 +7,7 @@ use super::{
         panel_parts::quantity,
         surfacing_slice_spec,
     },
-    KIND_EDIT_CURVE, REBUILD, apply_edit, shown,
+    KIND_EDIT_CURVE, REBUILD, apply_edit, fit, shown,
 };
 use crate::features::{
     field::one_pick,
@@ -30,6 +30,7 @@ const FIELDS: &[FieldBlueprint] = &[
     quantity("degree", "Degree", Dimension::Unitless, "3"),
     quantity("spans", "Spans", Dimension::Unitless, "4"),
     achieved::ROW,
+    fit::PURPOSE_FIELD,
 ];
 
 pub(crate) const REBUILD_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -46,8 +47,9 @@ pub(crate) const REBUILD_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     button_style: SMALL_ICON_BUTTON,
     min_picks: 1,
     sections: &[
-        open_section("rebuild", "Rebuild", FIELDS),
+        open_section("rebuild", "Curve", FIELDS),
         open_section("control", "Control Options", &[keep_originals(true), RESET]),
+        fit::CONTROL,
     ],
     primary_quantity_id: None,
     require_positive_primary: false,
@@ -68,12 +70,14 @@ fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
 fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     input.single_pick("curve")?;
     input.not_applicable(&[achieved::FIELD]);
+    let (is_kept, name) = fit::read_options(input)?;
     let args = json!({
+        "name": name,
         "curve": input.curves("curve")?.remove(0),
         "operation": REBUILD,
         "degree": input.count("degree")?,
         "spans": input.count("spans")?,
-        KEEP_ORIGINALS: input.toggle(KEEP_ORIGINALS)?,
+        KEEP_ORIGINALS: is_kept,
     });
     Ok(PanelRequest::feature(KIND_EDIT_CURVE, args))
 }

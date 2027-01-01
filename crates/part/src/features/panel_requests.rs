@@ -7,7 +7,7 @@ use super::{
     sized_datum,
     spec::InitialPanelValues,
     spec_for,
-    surfacing_slices::{achieved, symmetric_fillet},
+    surfacing_slices::{achieved, curve_edit, symmetric_fillet},
     ucs::own_items,
     wire,
     wire_helpers::wire_err,
@@ -142,7 +142,7 @@ impl PartFeatureSlice {
         let request = input.request(spec.panel_request)?;
         let command = spec.meta.command_id;
         let reply = make_feature(doc, eval, (&request, command), links)?;
-        name_new_body(doc, eval, (&reply, command), values)?;
+        finish_new_body(doc, eval, (&reply, command), values)?;
         for other in &request.more {
             make_feature(doc, eval, (other, command), links)?;
         }
@@ -187,7 +187,7 @@ fn hide_used_face_sketches(doc: &mut PartDocument, known: usize) -> Result<(), D
     })
 }
 
-fn name_new_body(
+fn finish_new_body(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     (reply, command): (&str, &str),
@@ -198,7 +198,12 @@ fn name_new_body(
         // A work plane has no body.
         return Ok(());
     };
-    body_name::store(doc, eval, (command, FeatureId(id)), values).map(|_| ())
+    let id = FeatureId(id);
+    body_name::store(doc, eval, (command, id), values)?;
+    match command {
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::add_locators(doc, eval, id, values),
+        _ => Ok(()),
+    }
 }
 
 /// A panel stays open with the reason when the kernel cannot make the feature.

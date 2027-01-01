@@ -44,11 +44,12 @@ fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 9] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 12] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
     [
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
+        entry("Fit Curve", "Surface.FitCurve"),
         entry("Fair Curve", "Surface.FairCurve"),
         entry("Planarize", "Surface.PlanarizeCurve"),
         entry("Project", "Surface.ProjectCos"),

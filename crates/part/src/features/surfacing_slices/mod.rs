@@ -140,6 +140,7 @@ pub(crate) fn follow_edit(
     achieved::forget(values);
     match command {
         align_panel::COMMAND => align_panel::follow_edit(field, values),
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         _ => {}
     }
@@ -150,6 +151,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::prompt(values),
         _ => None,
     }
 }
