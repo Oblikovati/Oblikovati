@@ -199,10 +199,14 @@ fn each_primitive_shape_shows_its_inputs_again() {
     }
     let thick = [
         ("shape", chosen("Torus")),
-        ("radius", typed("4 mm")),
-        ("secondRadius", typed("5 mm")),
+        ("majorRadius", typed("4 mm")),
+        ("minorRadius", typed("5 mm")),
     ];
-    part.assert_panel_refused(Kind::SurfacePrimitive, &thick, "minor_radius (0.5)");
+    part.assert_panel_refused(
+        Kind::SurfacePrimitive,
+        &thick,
+        "minor radius must be smaller",
+    );
     let base = json!({ "shape": "sphere", "radius": "4 mm" });
     part.assert_refused("surfacePrimitive", &base, "height", json!("5 mm"));
 }

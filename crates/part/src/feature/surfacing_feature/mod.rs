@@ -244,6 +244,9 @@ pub enum SurfacingOperation {
         spans: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sweep: Option<f64>,
+        /// Six patches without a pole in place of one surface with two poles.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_poles: bool,
     },
     PrimitiveCone {
         origin: [f64; 3],

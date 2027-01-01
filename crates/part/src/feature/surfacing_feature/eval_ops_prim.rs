@@ -64,10 +64,14 @@ fn eval_sphere_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
         degree,
         spans,
         sweep,
+        no_poles,
     } = op
     else {
         return unexpected_variant_err("sphere");
     };
+    if no_poles {
+        return body_only_err("PrimitiveSphere without poles produces a 6-face B-Rep body");
+    }
     primitive_sphere_with_options(center, radius, degree, spans, sweep)
 }
 

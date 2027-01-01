@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of Surface Primitive. Each shape reads its own sizes; the request names the others.
-use super::{KIND_PRIMITIVE, SHAPES, shown_primitive};
+use super::{KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES, SPHERE_TYPES, shown_primitive};
 use crate::features::{
-    field::{choice, picks, quantity, toggle},
+    field::{choice, note, picks, quantity, toggle},
     panel_input::{PanelInput, PanelRequest, point_text},
     spec::{open_section, prelude::*},
+    wire_helpers::json_opt_length_cm,
 };
 use serde_json::{Value, json};
 
@@ -16,6 +17,8 @@ const LABELS: &[&str] = &[
     SHAPES[4].label,
     SHAPES[5].label,
 ];
+
+const SPHERE_LABELS: &[&str] = &[SPHERE_TYPES[0].0, SPHERE_TYPES[1].0];
 
 const fn length(
     id: &'static str,
@@ -31,22 +34,32 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     &[
         choice("shape", "Shape", LABELS, "Plane"),
         picks("position", "Position", SelectorKind::Vertex, 0, Some(1)),
+        note(TYPED_POSITION, "Position (x, y, z)"),
+        choice("sphereType", "Sphere Type", SPHERE_LABELS, "Surface"),
         picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
-        length("radius", "Radius", "2 cm"),
-        length("secondRadius", "Second Radius", "1 cm"),
-        length("width", "Width", "4 cm"),
-        length("depth", "Depth", "4 cm"),
-        length("height", "Height", "4 cm"),
+        length("radius", "Radius", "0.5 mm"),
+        length("secondRadius", "Second Radius", "0 mm"),
+        length("majorRadius", "Major Radius", "0.4 mm"),
+        length("minorRadius", "Minor Radius", "0.1 mm"),
+        length("width", "Width", "1 mm"),
+        length("depth", "Depth", "1 mm"),
+        length("height", "Height", "1 mm"),
         quantity("sweep", "Sweep", Dimension::Angle, "360 deg"),
         toggle("capped", "Close the Ends", false),
     ],
 )];
 
+/// The field for a position that the user types. A picked point has its own field.
+const TYPED_POSITION: &str = "typedPosition";
+
 /// The fields that only some shapes read. The argument has the name of the field.
-const FIELDS: [&str; 8] = [
+const FIELDS: [&str; 11] = [
+    "sphereType",
     "axis",
     "radius",
     "secondRadius",
+    "majorRadius",
+    "minorRadius",
     "width",
     "depth",
     "height",
@@ -54,14 +67,20 @@ const FIELDS: [&str; 8] = [
     "capped",
 ];
 
+/// True when the shape reads `field`. The closed shell of a sphere without poles has no sweep.
+fn reads(shape: &PrimitiveShape, sphere_type: &str, field: &str) -> bool {
+    let no_sweep = shape.name == "sphere" && sphere_type == SPHERE_TYPES[1].0;
+    shape.args.contains(&field) && !(no_sweep && field == "sweep")
+}
+
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let label = input.choice("shape")?;
     let shape = SHAPES.iter().find(|shape| shape.label == label);
     let shape = shape.ok_or_else(|| input.refuse("shape", "a shape of the list"))?;
-    let position = input.points("position")?;
-    let mut args = json!({ "shape": shape.name, "position": position.first() });
+    let sphere_type = input.choice("sphereType")?;
+    let mut args = json!({ "shape": shape.name, "position": position(input)? });
     for field in FIELDS {
-        match shape.args.contains(&field) {
+        match reads(shape, &sphere_type, field) {
             true => args[field] = field_value(input, field)?,
             false => input.not_applicable(&[field]),
         }
@@ -73,8 +92,41 @@ fn field_value(input: &mut PanelInput<'_>, field: &'static str) -> Result<Value,
     Ok(match field {
         "axis" => json!(input.axis_or(field, "origin/axis/z")?.direction),
         "capped" => json!(input.toggle(field)?),
+        "sphereType" => json!(input.choice_as(field, &SPHERE_TYPES)?),
         _ => json!(input.expression(field)?),
     })
+}
+
+/// The typed or the picked position in cm. Without one, the primitive is at the origin.
+fn position(input: &mut PanelInput<'_>) -> Result<Option<[f64; 3]>, DomainError> {
+    let picked = input.points("position")?.first().copied();
+    let Some(text) = input.note(TYPED_POSITION)? else {
+        return Ok(picked);
+    };
+    if picked.is_some() {
+        return Err(input.refuse(TYPED_POSITION, "a typed or a picked position, not the two"));
+    }
+    typed_position(input, &text).map(Some)
+}
+
+/// Three lengths, such as `0 0 0` or `5 mm, 1 in, 0`. A number has the unit of the document.
+fn typed_position(input: &PanelInput<'_>, text: &str) -> Result<[f64; 3], DomainError> {
+    let parts: Vec<&str> = match text.contains(',') {
+        true => text.split(',').collect(),
+        false => text.split_whitespace().collect(),
+    };
+    let parameters = input.doc.parameters();
+    let lengths = parts.iter().map(|part| {
+        let length = parameters.qualify_authored(part, Dimension::Length);
+        json_opt_length_cm(
+            input.doc,
+            &json!({ (TYPED_POSITION): length }),
+            TYPED_POSITION,
+        )
+    });
+    let lengths: Option<Vec<f64>> = lengths.collect::<Result<_, _>>()?;
+    let point = lengths.and_then(|lengths| <[f64; 3]>::try_from(lengths).ok());
+    point.ok_or_else(|| input.refuse(TYPED_POSITION, "three lengths: x, y, z"))
 }
 
 pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -86,14 +138,23 @@ pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPane
         ("shape", choice_value(shape.map_or("", |shape| shape.label))),
         ("position", sel_val(vec![point_text(primitive.position)])),
         ("capped", PanelValue::Toggle(primitive.capped)),
+        ("sphereType", choice_value(sphere_label(primitive.no_poles))),
     ]);
     if let Some(axis) = primitive.axis {
         shown.extend(panel_map([("axis", axis_values([0.0; 3], axis))]));
     }
-    for (size, value) in super::SCALARS.iter().zip(primitive.sizes) {
-        if let Some(value) = value {
-            shown.extend(panel_map([(size.key, expr_val(value, size.unit))]));
-        }
-    }
+    let sizes = super::SCALARS.iter().zip(primitive.sizes);
+    let given = sizes.filter_map(|(size, value)| Some((size.key, expr_val(value?, size.unit))));
+    shown.extend(given.map(|(key, value)| (key.to_owned(), value)));
     shown
+}
+
+fn sphere_label(no_poles: bool) -> &'static str {
+    let name = if no_poles {
+        NO_POLES
+    } else {
+        SPHERE_TYPES[0].1
+    };
+    let found = SPHERE_TYPES.iter().find(|(_, api)| *api == name);
+    found.map_or("", |(label, _)| label)
 }

@@ -71,7 +71,7 @@ fn primitive_wire_args(kind: &str) -> (&'static str, Value) {
         ),
         "torus" => (
             "surfacePrimitive",
-            json!({ "shape": "torus", "radius": "5 cm", "secondRadius": "2 cm" }),
+            json!({ "shape": "torus", "majorRadius": "5 cm", "minorRadius": "2 cm" }),
         ),
         _ => panic!(
             "unsupported surfacing primitive kind {kind:?}: expected one of {SUPPORTED_PRIMITIVES}"

@@ -39,7 +39,7 @@ const SHAPES: [PrimitiveShape; 6] = [
         "cylinder",
         &["axis", "radius", "height", "sweep", "capped"],
     ),
-    shape("Sphere", "sphere", &["radius", "sweep"]),
+    shape("Sphere", "sphere", &["sphereType", "radius", "sweep"]),
     shape(
         "Cone",
         "cone",
@@ -55,21 +55,28 @@ const SHAPES: [PrimitiveShape; 6] = [
     shape(
         "Torus",
         "torus",
-        &["axis", "radius", "secondRadius", "sweep"],
+        &["axis", "majorRadius", "minorRadius", "sweep"],
     ),
 ];
+
+/// The sphere types: panel text and API name. The first one is the default.
+const SPHERE_TYPES: [(&str, &str); 2] = [("Surface", "surface"), ("Shell No-Pole", NO_POLES)];
+/// Six patches without a degenerate point.
+const NO_POLES: &str = "shellNoPole";
 
 const fn length(key: &'static str, label: &'static str) -> ScalarArg {
     let unit = "cm";
     ScalarArg { key, label, unit }
 }
 
-const SCALARS: [ScalarArg; 6] = [
+const SCALARS: [ScalarArg; 8] = [
     length("radius", "Radius"),
     length("secondRadius", "Second Radius"),
     length("width", "Width"),
     length("depth", "Depth"),
     length("height", "Height"),
+    length("majorRadius", "Major Radius"),
+    length("minorRadius", "Minor Radius"),
     ScalarArg {
         key: "sweep",
         label: "Sweep",
@@ -100,7 +107,7 @@ pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
 });
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
-    let sizes = shown_primitive(def).map_or([None; 6], |shown| shown.sizes);
+    let sizes = shown_primitive(def).map_or([None; 8], |shown| shown.sizes);
     scalar_list(&SCALARS, sizes)
 }
 
@@ -112,3 +119,6 @@ fn apply_edit(
 ) -> Result<PartFeatureDefinition, DomainError> {
     edit_with_args(doc, eval, request, &SCALARS)
 }
+
+#[cfg(test)]
+mod tests;
