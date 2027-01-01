@@ -17,7 +17,7 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 
 /// A relation mark stands beside its point, thus the click on the point also finds the mark.
-const MARK_RADIUS_PIXELS: f64 = 8.0;
+pub(super) const MARK_RADIUS_PIXELS: f64 = 8.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum PickedItem {
@@ -106,15 +106,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let sketch = self.open_sketch_name();
         let entity = |row: &(u64, SketchEntityKind)| pick_entity_row(row, &sketch, midpoint);
         let points = entities.iter().take_while(|(_, kind)| is_point(kind));
-        let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
         // A tool cannot use a mark, thus the marks are no candidates for it.
-        let [mut items, beside] = match self.takes_only_entities() {
+        let [mut items, beside, on_curve] = match self.takes_only_entities() {
             true => Default::default(),
             false => self.marks_around(pixel, entities),
         };
         items.extend(points.map(entity));
         items.extend(beside);
-        items.extend(curves.map(entity));
+        items.extend(self.curves_in_list_order(entities).iter().map(entity));
+        items.extend(on_curve);
         items
     }
 
@@ -146,15 +146,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         parts.filter_map(row).collect()
     }
 
-    /// The labels and marks that cover `pixel`, and the marks of the points at `pixel`.
+    /// The labels and marks that cover `pixel`, the marks of the points at `pixel`, and without
+    /// these the mark on the clicked curve.
     fn marks_around(
         &self,
         pixel: [i32; 2],
         entities: &NearEntities,
-    ) -> [Vec<(PickedItem, String)>; 2] {
+    ) -> [Vec<(PickedItem, String)>; 3] {
         let covering = self.covering_marks_at(pixel);
         let beside = self.beside_marks_at(pixel, entities, &covering);
-        [covering, beside]
+        let is_free = covering.is_empty() && beside.is_empty();
+        let on_curve = is_free.then(|| self.relation_on_curve(pixel, entities));
+        let on_curve = on_curve.flatten().map(|id| mark_pick_item(id, false));
+        [covering, beside, on_curve.into_iter().collect()]
     }
 
     fn covering_marks_at(&self, pixel: [i32; 2]) -> Vec<(PickedItem, String)> {

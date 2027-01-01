@@ -4,7 +4,11 @@
 //! The curves of a drawn corner have one common point, thus no Coincident relation is there. The
 //! list must also give a relation at such a corner, because its marks can be hidden.
 
-use super::{DesktopRuntime, sketch_pick_cue::NearEntities};
+use super::{
+    DesktopRuntime,
+    sketch_pick_cue::{MARK_RADIUS_PIXELS, NearEntities, is_point},
+};
+use oblikovati_api::types::SketchEntityKind;
 use oblikovati_command_core::SketchAnnotation;
 use oblikovati_workspace::DocumentFiles;
 
@@ -15,12 +19,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
         entities: &NearEntities,
     ) -> Option<u64> {
-        let open = self.active_sketch()?;
         let curves = self.curves_of_corner(entities)?;
+        self.nearest_relation(pixel, &curves).map(|(_, id)| id)
+    }
+
+    /// The relation of the clicked curve whose mark is at `pixel`, also when the mark is hidden. The
+    /// click selects the curve, thus the relation comes after it in the list (#4405).
+    pub(super) fn relation_on_curve(
+        &self,
+        pixel: [i32; 2],
+        entities: &NearEntities,
+    ) -> Option<u64> {
+        let (curve, _) = entities.first().filter(|(_, kind)| !is_point(kind))?;
+        let (distance, relation) = self.nearest_relation(pixel, &[*curve])?;
+        is_in_reach(distance).then_some(relation)
+    }
+
+    /// The squared distance in pixels to the nearest mark of `curves`, and its relation.
+    fn nearest_relation(&self, pixel: [i32; 2], curves: &[u64]) -> Option<(i64, u64)> {
+        let open = self.active_sketch()?;
         let marks = self.frame.annotations.iter();
-        let marks = marks.filter_map(|row| mark_of_curves(row, open.0, &curves));
+        let marks = marks.filter_map(|row| mark_of_curves(row, open.0, curves));
         let near = marks.filter_map(|(id, at)| Some((self.squared_distance(at, pixel)?, id)));
-        near.min().map(|(_, id)| id)
+        near.min()
+    }
+
+    /// The curves of `entities`, the nearest one first. All curves of a clicked corner are equally
+    /// near, thus a part of a pixel must not change their order: they come as the user drew them.
+    pub(super) fn curves_in_list_order(
+        &self,
+        entities: &NearEntities,
+    ) -> Vec<(u64, SketchEntityKind)> {
+        let curves = entities.iter().skip_while(|(_, kind)| is_point(kind));
+        let mut curves: Vec<_> = curves.cloned().collect();
+        let corner = self.curves_of_corner(entities).unwrap_or_default();
+        if !self.takes_only_entities() && curves.iter().all(|(id, _)| corner.contains(id)) {
+            curves.sort_by_key(|(id, _)| *id);
+        }
+        curves
     }
 
     /// The lines and the arcs that end at the clicked point, when there are two or more.
@@ -46,6 +82,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let [x, y] = [0, 1].map(|axis| i64::from(mark[axis]) - i64::from(pixel[axis]));
         Some(x * x + y * y)
     }
+}
+
+fn is_in_reach(squared_distance: i64) -> bool {
+    (squared_distance as f64).sqrt() <= MARK_RADIUS_PIXELS
 }
 
 /// The relation and the place of its mark, when it relates one of `curves` in the sketch `open`.

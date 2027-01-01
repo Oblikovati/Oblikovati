@@ -9,6 +9,8 @@ use crate::steps::sketch::trace;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
+const PICKED: &str = "viewport edge";
+
 #[then("a nearby pick cue identifies 1 Point in Sketch1")]
 fn cue_identifies_point(world: &mut BddWorld) {
     pick::cue_is_shown(world, "Point");
@@ -42,7 +44,25 @@ fn rect_visible_ready(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
 }
 
+/// The bottom edge, because the mark of its Horizontal relation is on its middle.
 #[when("the user clicks the middle of one rectangle edge")]
+fn click_middle_with_mark(world: &mut BddWorld) {
+    world.sketch.kv.insert(PICKED.into(), "bottom".into());
+    pick::look_at_sketch(world);
+    let (shapes, _) = pick::screen_sketch(world);
+    let [from, to] = shapes.edge_line(Side::Bottom).expect("the bottom edge");
+    let middle = [0, 1].map(|axis| (from[axis] + to[axis]) / 2.0);
+    world
+        .click_at(pick::rounded(middle))
+        .expect("click the middle");
+}
+
+/// The edge that the last step clicked.
+fn picked_edge(world: &BddWorld) -> Target {
+    let is_bottom = world.sketch.kv.contains_key(PICKED);
+    Target::Edge(if is_bottom { Side::Bottom } else { Side::Top })
+}
+
 #[when("the user clicks the middle of its top edge away from endpoints and constraint glyphs")]
 fn click_rect_top_edge(world: &mut BddWorld) {
     pick::click(world, Target::Edge(Side::Top));
@@ -51,7 +71,8 @@ fn click_rect_top_edge(world: &mut BddWorld) {
 #[then("the picked edge is highlighted blue")]
 fn picked_edge_blue(world: &mut BddWorld) {
     expect::selected(world, 1);
-    view::selected(world, Target::Edge(Side::Top));
+    let edge = picked_edge(world);
+    view::selected(world, edge);
 }
 
 #[then("a nearby pick cue identifies a constraint target")]
@@ -72,7 +93,8 @@ fn context_menu_repeat_rect_and_measure(world: &mut BddWorld) {
 #[then("the menus close and the selected edge remains blue")]
 fn menus_close_edge_stays_blue(world: &mut BddWorld) {
     expect::menu_open(world, false);
-    pick::target_has_selection_color(world, Target::Edge(Side::Top), true);
+    let edge = picked_edge(world);
+    pick::target_has_selection_color(world, edge, true);
 }
 
 #[when("the user left-clicks empty sketch space")]
@@ -83,7 +105,8 @@ fn left_click_empty_space(world: &mut BddWorld) {
 #[then("the edge returns to purple")]
 fn edge_returns_to_purple(world: &mut BddWorld) {
     expect::selected(world, 0);
-    pick::target_has_selection_color(world, Target::Edge(Side::Top), false);
+    let edge = picked_edge(world);
+    pick::target_has_selection_color(world, edge, false);
 }
 
 #[when("the user clicks the middle of its right edge without a modifier key")]
