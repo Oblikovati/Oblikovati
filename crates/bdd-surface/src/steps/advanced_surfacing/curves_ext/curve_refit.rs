@@ -12,6 +12,7 @@ use crate::{
             tool_picks::{accept, begin, made, pick_edge_near},
             tool_windows::fill_field,
         },
+        drawing::frame_probe::red_pixels_of_widget,
         expect,
     },
     world::BddWorld,
@@ -25,6 +26,11 @@ const SOURCE: &str = "RebuildSource";
 const REBUILT: &str = "MatchedCurve";
 const PLACES: usize = 101;
 const TOLERANCE_CM: f64 = 0.001;
+/// The start of the text about a curve that is too far from its source.
+const FAULT: &str = "Deviation ";
+const DEVIATION_MM: f64 = 0.01; // tol:display
+/// A text has more pixels of its color than the border of a field.
+const RED_PIXELS: usize = 50;
 
 /// A wave of 1 cm with `count` CVs at each 5 mm.
 fn add_wave(world: &mut BddWorld, name: &str, count: i32, y: f64) {
@@ -52,8 +58,7 @@ fn when_update_rebuild(world: &mut BddWorld) {
     accept(world);
 }
 
-/// The curve is there although it is too far from its source. The panel has the distance, but no
-/// field or prompt of a panel can have a colour for a warning.
+/// The curve is there although it is too far from its source, and the panel tells it in red.
 #[then("a curve is built and the prompt shows the actual deviation in red")]
 fn then_built_with_red_deviation(world: &mut BddWorld) {
     let rebuilt = made(world);
@@ -62,8 +67,24 @@ fn then_built_with_red_deviation(world: &mut BddWorld) {
     let far = largest(&nearest_on_edge(world, WAVY, 0, &places).distances);
     assert!(far > TOLERANCE_CM, "deviation of {far} cm");
     edit_panel::open(world, &rebuilt);
-    edit_panel::show_field(world, "Achieved Deviation");
-    expect::not_implemented("the prompt shows the actual deviation in red");
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let fault = nodes.into_iter().map(|node| node.name);
+    let fault = fault.into_iter().find(|name| name.starts_with(FAULT));
+    let fault = fault.unwrap_or_else(|| panic!("no text {FAULT:?} in the panel"));
+    let shown = fault[FAULT.len()..].split_whitespace().next();
+    let shown: f64 = shown
+        .and_then(|text| text.parse().ok())
+        .expect("a distance in mm");
+    // The nearest of the places is not at the largest distance, thus the panel can have more.
+    let measured = 10.0 * far;
+    let is_near = shown >= measured - DEVIATION_MM && shown <= 1.5 * measured;
+    assert!(
+        is_near,
+        "{fault:?}: the curve is {measured} mm from its source"
+    );
+    let red = red_pixels_of_widget(world, &fault);
+    assert!(red > RED_PIXELS, "{red} red pixels in {fault:?}");
+    edit_panel::close_with(world, "Cancel");
 }
 
 /// The source and the reference have different knots, thus the result shows which ones it has.
