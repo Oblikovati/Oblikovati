@@ -26,6 +26,19 @@ fn a_circle_gets_the_spans_that_it_needs() {
     }
 }
 
+/// The search makes large steps, and the result still has no span too many.
+#[test]
+fn one_span_less_is_too_far_from_the_circle() {
+    let form = |spans| KeypointForm { degree: 3, spans };
+    let made = form(1).of(&circle(5.0)).unwrap();
+    let spans = made.control_points.len() - 3;
+    assert!(spans > 4, "{spans}");
+    for fewer in 1..spans {
+        let fit = fitted_curve(&circle(5.0), 3, fewer).unwrap();
+        assert!(fit.max_deviation > LARGEST_DEVIATION_CM, "{fewer} spans");
+    }
+}
+
 #[test]
 fn a_larger_number_of_spans_stays() {
     let form = KeypointForm {
