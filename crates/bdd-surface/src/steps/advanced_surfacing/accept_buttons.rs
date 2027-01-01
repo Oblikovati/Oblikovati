@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! OK and Apply of an open panel. The design documents of the scenarios tell their state: they are
+//! OK and Apply of an open panel, and "Fill All", which does the same as OK. The design documents of the scenarios tell their state: they are
 //! disabled until each required selection is made (INTEGRATION.md of the area, and scenario
 //! common-class-a-surface-tool-23). A captured list of buttons does not repeat this (#4405).
 
 use crate::a11y::A11yNode;
 
 /// The names of the buttons that accept a panel.
-pub(super) const ACCEPTS: [&str; 2] = ["OK", "Apply"];
+pub(super) const ACCEPTS: [&str; 3] = ["OK", "Apply", "Fill All"];
 
 /// Whether `name` is a button that accepts the panel.
 ///

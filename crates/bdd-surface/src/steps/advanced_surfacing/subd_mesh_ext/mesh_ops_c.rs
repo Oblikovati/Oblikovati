@@ -2,9 +2,7 @@
 //! Sharp edges, intersections, subsets, and welds of meshes. The application has none
 //! of these commands (#4304, review of #4453).
 
-use super::meshes::{
-    Triangle, add_mesh, begin_mesh_operation, borders, distance_to, fold_near, grid, triangles_of,
-};
+use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, triangles_of};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -26,7 +24,7 @@ const RECONSTRUCT: &str = "Mesh Edge Reconstruct";
 const THEORETICAL: &str = "Mesh Extract Theoretical Intersection";
 const INTERSECT: &str = "Mesh Intersect";
 const SUBSET: &str = "Mesh Subset";
-const WELD: &str = "Weld Vertices";
+const WELD: &str = "Mesh Weld Vertices";
 const MESH: &str = "WorkMesh";
 /// Largest distance in cm of a place from the shape that it is on.
 const ON_CM: f64 = 1e-3;
@@ -255,7 +253,7 @@ fn given_mesh_no_coincident_verts(world: &mut BddWorld) {
 
 #[when("I weld vertices")]
 fn when_weld_vertices(world: &mut BddWorld) {
-    begin_mesh_operation(world, WELD);
+    begin(world, WELD);
     pick_at(world, "Meshes", [1.4, 1.6, 0.0]);
     fill_field(world, "Tolerance", "0.01 mm");
     click_ui_widget(world, "OK");

@@ -40,7 +40,7 @@ fn the_captured_mesh_hole_fill_panel_is_read() {
         list("Quality", &["Faired"], Some("Faired")),
         field("Maximum Hole Size", 150.0),
         button("Reset", true),
-        button("Fill All", true),
+        Captured::Accept("Fill All".into()),
         Captured::Text("Pick a mesh".into()),
     ];
     assert_eq!(read_panel(text), expected);

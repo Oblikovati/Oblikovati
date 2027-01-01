@@ -20,6 +20,7 @@ use crate::{
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
 use oblikovati_api::wire::featureargs::{KIND_CV_CURVE, SurfacingEntityRef};
+use oblikovati_command_core::PanelControlSpec;
 use serde_json::{Value, json};
 
 pub(super) const UNTRIM: &[SectionBlueprint] = &[open_section(
@@ -40,6 +41,13 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
             field == "operation" || matches!(value, PanelValue::Selection(_))
         })
     },
+};
+
+/// The panel has this button, which does the same as OK.
+const FILL_ALL: FieldBlueprint = FieldBlueprint::Button {
+    id: PanelControlSpec::ACCEPT,
+    label: "Fill All",
+    press: |_| {},
 };
 
 pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
@@ -64,10 +72,11 @@ pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
         quantity("weldTolerance", "Tolerance", Dimension::Length, "0.01 mm"),
         quantity("stitchTolerance", "Tolerance", Dimension::Length, "0.5 mm"),
         RESET,
+        FILL_ALL,
     ],
 )];
 
-/// The fields that an operation can have, without the button.
+/// The fields that an operation can have, without the buttons.
 const SETTINGS: &[&str] = &[
     "quality",
     "holeSize",

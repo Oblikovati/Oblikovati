@@ -51,7 +51,7 @@ const TOOLS: [MeshTool; 9] = [
         ["Fill Holes", "fillHoles"],
         ["Mesh Hole Fill Control", "Pick a mesh."],
         ONE,
-        &["quality", "holeSize", "reset"],
+        &["quality", "holeSize", "reset", PanelControlSpec::ACCEPT],
     ),
     tool(
         ["Smooth", "smooth"],
