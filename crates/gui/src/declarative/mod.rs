@@ -17,6 +17,7 @@ mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
 mod browser_assembly_features;
+pub(crate) mod browser_cameras;
 mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;
@@ -153,6 +154,7 @@ pub use operation_dialogs::format_text::{
     GuiTextRun,
     path_text::{GuiPathFollow, GuiPathTextAction, GuiPathTextChoice, GuiPathTextWindow},
 };
+pub use operation_dialogs::image_viewer::GuiImageView;
 pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;
@@ -161,8 +163,8 @@ pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::{
     CLEAN_UP_TITLE, DELETE_ACTIVE_TITLE, DELETE_CANVASES_TITLE, DELETE_LAYERS_TITLE,
-    DELETE_MODEL_TITLE, EXPAND_INSTANCES_TITLE, FACTORY_RESET_TITLE, OPEN_CHECKPOINT_TITLE,
-    OUTDATED_COMPONENT_TITLE, notice_command,
+    DELETE_LIGHTS_TITLE, DELETE_MODEL_TITLE, EXPAND_INSTANCES_TITLE, FACTORY_RESET_TITLE,
+    OPEN_CHECKPOINT_TITLE, OUTDATED_COMPONENT_TITLE, notice_command,
 };
 pub use operation_dialogs::simplify_window::*;
 pub use operation_dialogs::sketch_doctor::{

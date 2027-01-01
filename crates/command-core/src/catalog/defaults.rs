@@ -2,6 +2,7 @@
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
 mod primitives;
+mod window_tools;
 
 use super::{CommandAvailability, CommandCatalog, CommandDescriptor, search_breadcrumbs};
 use crate::cmdline::{CommandContext, CommandSpec, CommandVocabulary};
@@ -439,6 +440,7 @@ fn part_panel(spec: &CommandSpec) -> &'static str {
 fn display_name_for(spec: &CommandSpec) -> String {
     if let Some(&(_, name)) = DISPLAY_NAME_OVERRIDES
         .iter()
+        .chain(window_tools::NAMES)
         .find(|&&(id, _)| id == spec.action_id)
     {
         return name.to_owned();
