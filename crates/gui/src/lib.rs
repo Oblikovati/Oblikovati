@@ -61,6 +61,7 @@ mod ribbon;
 mod ribbon_command_layout;
 mod ribbon_fit;
 mod ribbon_key_tips;
+mod ribbon_list_scroll;
 mod ribbon_panel_contents;
 mod ribbon_panels;
 mod ribbon_split;
