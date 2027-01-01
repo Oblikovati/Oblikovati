@@ -196,6 +196,19 @@ pub(super) fn scaled_sources(world: &BddWorld, factor: f64) -> Vec<Curve> {
         .collect()
 }
 
+/// The part of the ray of the selected line between two multiples of its length from the base.
+pub(super) fn part_beyond_base(world: &BddWorld, parts: [f64; 2]) -> Curve {
+    let base = rotate_state::picks(world).center;
+    let mut line = rotate_state::sources(world).remove(0);
+    let length = |at: &[f64; 2]| (at[0] - base[0]).hypot(at[1] - base[1]);
+    let farther = |a: &[f64; 2], b: &[f64; 2]| length(a).total_cmp(&length(b));
+    let end = line.points.iter().copied().max_by(farther);
+    let end = end.expect("the ends of the line");
+    let place = |part: f64| [0, 1].map(|axis| base[axis] + part * (end[axis] - base[axis]));
+    line.points = parts.map(place).to_vec();
+    line
+}
+
 /// The view shows the selected lines and circles `factor` times larger, or not. The sketch does
 /// not have a change.
 ///

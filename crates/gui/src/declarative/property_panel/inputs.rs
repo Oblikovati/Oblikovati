@@ -82,6 +82,7 @@ pub(super) struct FieldStates<'a> {
     refused: &'a BTreeSet<String>,
     locked: &'a BTreeSet<String>,
     live: &'a BTreeMap<String, String>,
+    results: &'a BTreeMap<String, String>,
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
     pub(super) hints: PanelHints<'a>,
@@ -97,6 +98,7 @@ impl<'a> FieldStates<'a> {
             refused: &spec.refused_fields,
             locked: &spec.locked_fields,
             live: &spec.live_values,
+            results: &spec.expression_values,
             parameters: &spec.parameters,
             lists: &spec.list_fields,
             hints: PanelHints::default(),
@@ -113,15 +115,18 @@ impl<'a> FieldStates<'a> {
         }
     }
 
-    /// Tell why the tool refused the value of the field that was drawn last (scale-17).
-    fn tell_refusal(&self, ui: &Ui, field: &str) {
+    /// Tell why the tool refused the value of the field that was drawn last (scale-17), or the
+    /// result of its expression (scale-15).
+    fn tell_value(&self, ui: &Ui, field: &str) {
         let is_about = |it: &&Diagnostic| {
             let defect = it.defect.as_ref();
             defect.is_some_and(|defect| defect.entity == field)
         };
         let reason = self.diagnostics.iter().find(is_about);
-        if let Some(reason) = reason.filter(|_| ui.is_item_hovered()) {
-            ui.tip_text(&reason.message);
+        let text = reason.map(|reason| &reason.message);
+        let text = text.or_else(|| self.results.get(field));
+        if let Some(text) = text.filter(|_| ui.is_item_hovered()) {
+            ui.tip_text(text);
         }
     }
 
@@ -312,7 +317,7 @@ fn edit_quantity(
     fields.hints.give_focus(ui, id);
     let typed = quantity_field(ui, (id, label), width, expression, enabled);
     fields.hints.note(ui, id, enabled);
-    fields.tell_refusal(ui, id);
+    fields.tell_value(ui, id);
     push_confirm(ui, events);
     if (is_count && enabled && count_field::draw_arrows(ui, id, label, expression)) || typed {
         push_quantity(id, expression, events);
