@@ -126,6 +126,26 @@ pub struct PartDesignViewSection {
 }
 
 impl PartDesignViewSection {
+    /// A section view without its planes; example: `PartDesignViewSection::new(SectionViewMode::Half)`.
+    pub fn new(mode: SectionViewMode) -> Self {
+        Self {
+            mode,
+            planes: Vec::new(),
+        }
+    }
+
+    /// The view with one more plane through `origin`. `normal` points toward the removed side, and
+    /// `u_axis` is a direction on the plane; example: `section.with_plane(origin, normal, u_axis)`.
+    #[must_use]
+    pub fn with_plane(mut self, origin: [f64; 3], normal: [f64; 3], u_axis: [f64; 3]) -> Self {
+        self.planes.push(SectionPlaneSpec {
+            origin,
+            normal,
+            u_axis,
+        });
+        self
+    }
+
     /// Validate mode and plane count; example: `section.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
         if self.planes.len() != self.mode.plane_count() {
