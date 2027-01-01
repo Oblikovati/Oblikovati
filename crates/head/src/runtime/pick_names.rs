@@ -72,12 +72,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// Gives the body of a face or an edge, its index in this body, and the number of such entities.
+type PlaceSearch<'a> = dyn Fn(GeometryKind, &str) -> Option<(usize, usize, usize)> + 'a;
+
 struct KnownNames<'a> {
     /// The bodies without the keys of their faces and edges. A mesh has a million of them, and their
     /// texts stopped the window for 20 seconds after a pick (#4405).
     bodies: &'a [BodyInfo],
-    /// The body of a face or an edge, its index in this body, and the number of such entities.
-    place_of: &'a dyn Fn(GeometryKind, &str) -> Option<(usize, usize, usize)>,
+    place_of: &'a PlaceSearch<'a>,
     browser: Option<&'a GuiModelBrowser>,
     components: &'a [(String, GuiOccurrencePath)],
 }
