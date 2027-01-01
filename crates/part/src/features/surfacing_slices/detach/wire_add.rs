@@ -7,7 +7,7 @@ use super::{
         source_args::SourceArgs,
         surface_source::{refuse_kept_source, selected_surface},
     },
-    DIRECTIONS, KIND_DETACH,
+    AT_POINT, DIRECTIONS, KIND_DETACH,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -20,6 +20,9 @@ use crate::{
         spec::prelude::*,
         wire_surfacing_refs::{finalize_surfacing_def, live_sources, single_body_refs},
     },
+    surfacing::{NurbsCurve3D, align_rebuild::closest_param_on_curve_norm},
+    tolerances::PLANARITY_SEW_TOL,
+    vec3::dist,
 };
 use serde_json::Value;
 
@@ -32,6 +35,7 @@ pub(crate) const DETACH_ARGS: ArgTable = ArgTable {
     text: &["surface"],
     boolean: &[KEEP_ORIGINALS],
     object: &["curve"],
+    list: &[AT_POINT],
     choice: &[("direction", &[DIRECTIONS[0].1, DIRECTIONS[1].1])],
     ..NO_ARGS
 };
@@ -59,11 +63,11 @@ fn detached(
     eval: &mut PartEvaluationService,
     source: SourceArgs<'_>,
 ) -> Result<SurfacingFeatureDefinition, DomainError> {
-    let detach = recipe(source)?;
+    let mut detach = recipe(source)?;
     let keeps = source.switch(KEEP_ORIGINALS, false)?;
     let curve = source.args.get("curve");
     let (first, refs) = match curve.is_some_and(|curve| !curve.is_null()) {
-        true => curve_piece(doc, eval, source, detach)?,
+        true => curve_piece(doc, eval, source, &mut detach)?,
         false => surface_piece(doc, eval, source, detach)?,
     };
     let opts = SurfacingEvalOptions::default();
@@ -88,14 +92,31 @@ fn recipe(source: SourceArgs<'_>) -> Result<DetachRecipe, DomainError> {
 
 type FirstPiece = (SurfacingOperation, SurfacingInputRefs);
 
+/// The place in the parameter range of the curve, from 0 to 1.
+fn parameter_of(curve: &NurbsCurve3D, place: [f64; 3]) -> Result<f64, String> {
+    let at = closest_param_on_curve_norm(curve, place);
+    let (start, end) = curve.domain();
+    let gap = dist(curve.eval(start + at * (end - start)), place);
+    match gap <= PLANARITY_SEW_TOL {
+        true => Ok(at),
+        false => Err(format!(
+            "{place:?} is {gap} cm away: expected a place on the curve"
+        )),
+    }
+}
+
 fn curve_piece(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     source: SourceArgs<'_>,
-    detach: DetachRecipe,
+    detach: &mut DetachRecipe,
 ) -> Result<FirstPiece, DomainError> {
-    source.only(&["curve", "at", KEEP_ORIGINALS])?;
+    source.only(&["curve", "at", AT_POINT, KEEP_ORIGINALS])?;
     let (curve, refs) = followed_curves(doc, eval, source, ("curve", &[]))?;
+    if let Some(place) = source.vector(AT_POINT)? {
+        let at = parameter_of(&curve, place);
+        detach.at = at.map_err(|cause| wire_err(source.label(AT_POINT), cause))?;
+    }
     let pieces = detach.curves(&curve);
     let mut pieces = pieces.map_err(|cause| wire_err(source.label("at"), cause))?;
     Ok((pieces.remove(0), refs))

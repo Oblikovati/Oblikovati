@@ -25,6 +25,7 @@ mod base_panels;
 mod between_panels;
 mod blend_points;
 pub(crate) mod boundary_panel;
+pub(crate) mod break_join;
 pub(crate) mod contour;
 pub(crate) mod curve_edit;
 pub(crate) mod curve_fillet;
@@ -140,6 +141,18 @@ pub(crate) fn follow_edit(
         align_panel::COMMAND => align_panel::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         _ => {}
+    }
+}
+
+/// The field of a panel with an explanation below it, and its text.
+pub(super) fn help_note(
+    command: &str,
+    values: &InitialPanelValues,
+) -> Option<(&'static str, String)> {
+    match command {
+        attach::COMMAND => attach::smoothness_note(values),
+        keypoint_curve::COMMAND => keypoint_curve::modes_note(values),
+        _ => None,
     }
 }
 

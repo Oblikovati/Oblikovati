@@ -14,7 +14,10 @@ use crate::steps::advanced_surfacing::audit::{
     saved_visibility::hide_surface,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{ensure_part_doc, undo_live_transaction};
+use crate::steps::advanced_surfacing::layer_rows::{assert_no_rows, assert_row, select_layers};
+use crate::steps::advanced_surfacing::nav_pick::view_pick::assert_reported;
 use crate::steps::advanced_surfacing::shared::start_named_tool;
+use crate::steps::advanced_surfacing::tool_windows::{choose_in_tool, fill_tool};
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -44,24 +47,19 @@ fn given_layer_vis_and_invis(world: &mut BddWorld) {
 
 #[when(regex = r#"^I pick (?:the layer's|its) objects$"#)]
 fn when_pick_layer_objects(world: &mut BddWorld) {
+    let layer = list_collections(world).pop().expect("a layer").name;
+    select_layers(world, &[&layer]);
     start_named_tool(world, "Pick Layer Objects");
 }
 
 #[then("the four surfaces are picked")]
 fn then_four_surfaces_picked(world: &mut BddWorld) {
-    assert_picked(world, &LAYER_OF_FOUR);
+    assert_reported(world, &LAYER_OF_FOUR);
 }
 
 #[then("only the visible surface is picked")]
 fn then_only_visible_picked(world: &mut BddWorld) {
-    assert_picked(world, &[PANEL]);
-}
-
-fn assert_picked(world: &BddWorld, features: &[&str]) {
-    let [mut read, mut wanted] = [picked_keys(world), body_keys(world, features)];
-    read.sort();
-    wanted.sort();
-    assert_eq!(read, wanted, "expected the selected surfaces {features:?}");
+    assert_reported(world, &[PANEL]);
 }
 
 #[given("layers numbered 1 to 10")]
@@ -73,8 +71,17 @@ fn given_layers_1_to_10(world: &mut BddWorld) {
 }
 
 #[when(regex = r#"^I select layer range (?:From )?(\d+) [Tt]o (\d+)$"#)]
-fn when_select_layer_range(world: &mut BddWorld, _first: u32, _last: u32) {
-    start_named_tool(world, "Layer Range");
+fn when_select_layer_range(world: &mut BddWorld, first: u32, last: u32) {
+    // One of the scenarios names the layers L3 to L8 without a step that makes them.
+    if list_collections(world).is_empty() {
+        given_layers_1_to_10(world);
+    }
+    let ends = [first, last].map(|end| end.to_string());
+    fill_tool(
+        world,
+        "Layer Range",
+        &[("From", &ends[0]), ("To", &ends[1])],
+    );
 }
 
 #[then("layers 3, 4, 5 and 6 are selected")]
@@ -157,7 +164,7 @@ fn given_a_red_b_none(world: &mut BddWorld) {
 
 #[when("I assign random layer colours")]
 fn when_assign_random_colors(world: &mut BddWorld) {
-    start_named_tool(world, "Layer Set Colors");
+    choose_in_tool(world, "Layer Set Colors", "Mode", "Random");
 }
 
 #[then("each layer receives a distinct colour")]
@@ -245,6 +252,9 @@ fn given_empty_layer_in_bar(world: &mut BddWorld) {
 #[given("unused layers are hidden and layer A is empty")]
 fn given_unused_hidden_a_empty(world: &mut BddWorld) {
     ensure_collection(world, "A", vec![]);
+    assert_row(world, "A");
+    when_toggle_unused_layers(world);
+    assert_no_rows(world, &["A"]);
 }
 
 #[when("I toggle unused layers")]
@@ -267,7 +277,7 @@ fn then_empty_layer_hidden_in_bar(world: &mut BddWorld) {
 
 #[then("layer A appears in the Layer Bar")]
 fn then_a_appears_in_layer_bar(world: &mut BddWorld) {
-    expect::browser_rows(world, &["A"], true);
+    assert_row(world, "A");
 }
 
 #[given(regex = r#"^two surfaces just assigned to layer "([^"]+)"$"#)]

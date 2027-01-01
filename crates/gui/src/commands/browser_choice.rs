@@ -65,6 +65,28 @@ pub enum GuiBlockTarget {
     Instance(oblikovati_foundation::SketchLocalEntityId),
 }
 
+/// A choice on the row of a layer or of a folder of layers, by its identity.
+///
+/// ```
+/// use oblikovati_gui::{GuiBrowserChoice, GuiLayerChoice};
+/// let choice = GuiBrowserChoice::Layers(GuiLayerChoice::TakeOut("c1".into()));
+/// assert!(matches!(choice, GuiBrowserChoice::Layers(_)));
+/// ```
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GuiLayerChoice {
+    Select {
+        id: String,
+        /// Keep the other selected rows.
+        toggle: bool,
+    },
+    /// Move the selected rows into this folder.
+    TakeSelected(String),
+    /// Move the row out of its folder.
+    TakeOut(String),
+    /// Delete the folder; its layers stay.
+    DeleteFolder(String),
+}
+
 /// What a press on a browser row other than a feature or sketch asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GuiBrowserChoice {
@@ -173,6 +195,8 @@ pub enum GuiBrowserChoice {
     },
     /// Remove a collection; its bodies stay.
     DeleteLayer(String),
+    /// Select the row of a layer, or change the folders of the layers.
+    Layers(GuiLayerChoice),
     Root,
     /// Choose a plane, an axis, or the center point of the origin.
     Origin(oblikovati_command_core::OriginItem),

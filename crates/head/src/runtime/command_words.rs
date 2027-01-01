@@ -6,7 +6,7 @@
 //! start the same command as the ribbon.
 use super::{DesktopRuntime, view_tools::TypedNumbers};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandDescriptor, CommandVocabulary};
 use oblikovati_workspace::DocumentFiles;
 
 /// The tool of the workspace only refuses these commands, because the work is in this window.
@@ -82,10 +82,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn numbers_for_tool(&self, line: &str) -> Option<TypedNumbers> {
         let of_view = self.frame.view_tools.typed(line);
-        of_view.or_else(|| self.frame.direct_body_pick.typed(line))
+        let of_body = || self.frame.direct_body_pick.typed(line);
+        of_view
+            .or_else(of_body)
+            .or_else(|| self.frame.cv_moves.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        if self.frame.cv_moves.is_running() {
+            return self.type_in_cv_tool(typed);
+        }
         match self.frame.direct_body_pick.is_running() {
             true => self.type_in_body_tool(typed),
             false => self.type_in_view_tool(typed),
@@ -155,13 +161,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return tool.map(|tool| tool.id.clone());
         }
         let Some(command) = CommandVocabulary::default_vocabulary().resolve(word) else {
-            return self.key_command_without_tool(word);
+            let key_command = self.key_command_without_tool(word);
+            return key_command.or_else(|| self.choice_without_tool(tool?, word));
         };
+        if let Some(tool) = tool.filter(|tool| self.replaces(tool, word, command.action_id)) {
+            return Some(tool.id.clone());
+        }
         let has_tool = tool.is_some_and(|tool| {
             environment_of(&tool.id) == environment_of(command.action_id)
                 && self.workspace.repl().has_tool(&tool.id)
         });
         (!has_tool).then(|| command.action_id.to_owned())
+    }
+
+    /// A command that opens the panel of another command has a name, but no tool of its own.
+    fn choice_without_tool(&self, command: &CommandDescriptor, word: &str) -> Option<String> {
+        let repl = self.workspace.repl();
+        let is_it = command.display_name.eq_ignore_ascii_case(word)
+            && command.is_enabled_for(&repl.catalog().catalog_state())
+            && !repl.has_tool(&command.id);
+        is_it.then(|| command.id.clone())
+    }
+
+    /// Whether `word` is the full name of `tool` and the other command of this name cannot start
+    /// now, as for a sketch tool when no sketch is open.
+    fn replaces(&self, tool: &CommandDescriptor, word: &str, other: &str) -> bool {
+        let catalog = self.workspace.repl().catalog();
+        let state = catalog.catalog_state();
+        let other = catalog.resolve_id_or_alias(other);
+        tool.display_name.eq_ignore_ascii_case(word)
+            && tool.is_enabled_for(&state)
+            && other.is_some_and(|other| !other.is_enabled_for(&state))
     }
 
     /// An alias of the user can name each command that has a key, also one without a word.

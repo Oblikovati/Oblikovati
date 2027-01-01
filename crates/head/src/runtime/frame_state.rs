@@ -214,6 +214,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) query_edit: Option<DocumentId>,
     /// The input curves of the feature that Query Edit opened.
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
+    pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
@@ -263,6 +264,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) clean_up: super::shell_actions::clean_up::CleanUpChoice,
+    pub(super) layer_bar: super::shell_actions::layer_tools::LayerBar,
+    pub(super) set_lister: super::shell_actions::selection_sets::SetLister,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
     /// The add-in panels that the window shows.
     pub(super) addin_panels: oblikovati_workspace::AddInPanelRevision,
@@ -302,6 +305,7 @@ impl RuntimeFrameState {
         self.construction_plane.stop();
         self.direct_body_pick.stop();
         self.query_edit = None;
+        self.cv_moves.stop();
         self.keypoint_drags.stop();
     }
 

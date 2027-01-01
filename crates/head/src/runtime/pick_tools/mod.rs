@@ -20,6 +20,7 @@ mod panel;
 mod pixel_window;
 mod press;
 mod references;
+mod sets;
 mod spline_points;
 mod steps;
 mod surface_curves;
@@ -59,6 +60,8 @@ enum BodyKind {
     Subdivision,
     /// A body with faces, and with it all bodies on its layer.
     Layer,
+    /// Each body that is not a template, and with it all bodies of its selection set.
+    Set,
     /// A body that the filters of Pick Component let through, also in a group.
     Component,
     /// A body from another file.
@@ -112,7 +115,7 @@ const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTo
     }
 }
 
-const TOOLS: [PickTool; 17] = [
+const TOOLS: [PickTool; 18] = [
     tool("Select.PickChain", "Pick Chain", Takes::Chain),
     tool(
         "Select.PickComponent",
@@ -158,6 +161,11 @@ const TOOLS: [PickTool; 17] = [
         "Select.PickByLayer",
         "Pick by Layer",
         Takes::Bodies(BodyKind::Layer),
+    ),
+    tool(
+        "Select.PickSet",
+        "Pick Selection Set",
+        Takes::Bodies(BodyKind::Set),
     ),
     tool("Select.PickCv", "Pick CV", Takes::Vertices(CvGroup::One)),
     tool(
@@ -223,6 +231,8 @@ pub(super) struct PickTools {
     lasso: Vec<pixel_window::Pixel>,
     /// The item from which Pick Chain started.
     chain_start: Option<String>,
+    /// What the open question of Pick Selection Set does with the chosen set.
+    set_change: Option<PickChange>,
 }
 
 impl PickTools {

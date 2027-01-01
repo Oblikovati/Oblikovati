@@ -14,6 +14,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
     ];
     entries.extend(blend_curve_entries());
+    entries.extend(keypoint_curve_entries());
     entries.extend(derived_curve_entries());
     entries
 }
@@ -29,10 +30,21 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 14] {
+fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
+        entry("Lines", "Surface.KeypointLines"),
+        entry("Arc", "Surface.KeypointArc"),
+        entry("Line-arc", "Surface.KeypointLineArc"),
+        entry("Circular Arc", "Surface.KeypointCircle"),
+        entry("Ellipse", "Surface.KeypointEllipse"),
+        entry("Break & Join", "Surface.BreakJoin"),
         entry("Drag Keypoints", "Surface.DragKeypoints"),
+    ]
+}
+
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 12] {
+    [
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
@@ -98,6 +110,7 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Scale", "Surface.Scale"),
         entry("Non-p Scale", "Surface.ScaleNonProportional"),
         entry("Rotational Scale", "Surface.RotationalScale"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
@@ -113,6 +126,8 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
         entry("Patch Precision", "Surface.PatchPrecision"),
+        entry("Move CV", "Surface.MoveCv"),
+        entry("Move CV Normal", "Surface.MoveCvNormal"),
         entry("Lattice FFD", "Surface.DeformLattice"),
         entry("Bend", "Surface.DeformBend"),
         entry("Twist", "Surface.DeformTwist"),

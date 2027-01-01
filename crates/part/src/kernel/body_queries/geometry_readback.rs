@@ -7,13 +7,14 @@ use super::{
     nurbs_extract::{edge_to_bspline_model, face_to_bspline_model},
     strokes::decode_hex_key,
 };
-use crate::kernel::NamedSolid;
+use crate::kernel::{NamedSolid, transient_brep::POLE_EDGE};
 use crate::{
     feature::non_parametric_base::{
-        BrepBodyModel, BrepCurveModel, BrepLoopModel, BrepSurfaceModel,
+        BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepLoopModel, BrepSurfaceModel,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, ReferenceEnvelope},
+    surfacing::advanced_ops::is_trimmed,
 };
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -105,8 +106,8 @@ impl NamedSolid {
         let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let edges = shared_edges(&face_shape)?;
         let read = read_face(&face_shape, &edges, as_nurbs)?;
+        let trimmed = is_face_trimmed(&face, &read);
         let (surface, loops) = (read.surface, read.loops);
-        let trimmed = is_face_trimmed(&face, &loops);
         Ok(BodyFaceGeometryOutput {
             surface,
             trimmed,
@@ -322,12 +323,24 @@ fn extract_bspline_surface(
     })
 }
 
-fn is_face_trimmed(face: &Face, loops: &[BrepLoopModel]) -> bool {
-    if loops.len() > 1 {
-        return true;
+/// A NURBS surface has natural sides, and a loop on these sides trims nothing. A loop without curves
+/// in U and V counts as a trim. The other surfaces have no sides, thus each edge trims them, but not
+/// the seam of a closed surface.
+fn is_face_trimmed(face: &Face, read: &BrepFaceModel) -> bool {
+    let kind = BRepAdaptorSurface::with_face(face, true).and_then(|it| it.get_type());
+    match kind {
+        Ok(SurfaceType::BSplineSurface) => is_trimmed(read).unwrap_or(true),
+        _ => !is_only_seams(&read.loops),
     }
-    let Ok(adaptor) = BRepAdaptorSurface::with_face(face, true) else {
-        return !loops.is_empty();
-    };
-    !matches!(adaptor.get_type(), Ok(SurfaceType::BSplineSurface)) && !loops.is_empty()
 }
+
+/// The loops use a seam two times, one time in each direction. A pole has no length.
+fn is_only_seams(loops: &[BrepLoopModel]) -> bool {
+    let sides = || loops.iter().flat_map(|trim| &trim.uses);
+    let count = |edge: i32| sides().filter(|side| side.edge == edge).count();
+    sides().all(|side| side.edge == POLE_EDGE || count(side.edge) == 2)
+}
+
+#[cfg(test)]
+#[path = "geometry_readback_tests.rs"]
+mod tests;
