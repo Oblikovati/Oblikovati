@@ -42,6 +42,8 @@ mod entity_order;
 mod evaluate;
 mod evaluate_helpers;
 pub(crate) mod face_curves;
+mod face_projector;
+pub(crate) use face_projector::{FaceFoot, FaceProjector};
 pub(crate) mod face_region;
 pub(crate) mod face_samples;
 mod facets;

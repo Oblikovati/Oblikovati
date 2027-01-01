@@ -8,10 +8,7 @@ use crate::{
     kernel::{
         NamedFaceMesh, PrismMeshOptions,
         body_queries::{
-            collect_unique_shapes,
-            face_samples::face_place_on,
-            hex_key,
-            locator_geometry::nearest_place,
+            FaceFoot, FaceProjector, collect_unique_shapes, hex_key,
             mesh_deviation::mesh_vertices::is_mesh,
             mesh_triangles::{MeshTriangles, distance_to_box},
         },
@@ -27,7 +24,7 @@ type Vec3 = [f64; 3];
 
 /// A face with the triangles of its display.
 pub(super) struct SurfaceFace {
-    pub(super) shape: Shape,
+    pub(super) places: FaceProjector,
     pub(super) triangles: Vec<[Vec3; 3]>,
     /// The two corners of the box around it.
     limits: [Vec3; 2],
@@ -77,27 +74,26 @@ impl SurfaceSet {
     }
 
     fn nearest_on_faces(&self, at: Vec3) -> Result<Option<NearPlace>, String> {
-        let near = |(distance, face, foot)| {
-            let place = face_place_on(face, foot)?;
+        let near = |(distance, face, foot): (f64, &SurfaceFace, FaceFoot)| {
             Ok(NearPlace {
                 distance,
-                at: foot,
-                normal: place.normal,
+                at: foot.at,
+                normal: face.places.place_on(&foot)?.normal,
             })
         };
         self.foot_on_faces(at)?.map(near).transpose()
     }
 
-    fn foot_on_faces(&self, at: Vec3) -> Result<Option<(f64, &Shape, Vec3)>, String> {
-        let mut best: Option<(f64, &Shape, Vec3)> = None;
+    fn foot_on_faces(&self, at: Vec3) -> Result<Option<(f64, &SurfaceFace, FaceFoot)>, String> {
+        let mut best: Option<(f64, &SurfaceFace, FaceFoot)> = None;
         for face in &self.faces {
             let least = best.map_or(f64::INFINITY, |(least, ..)| least);
             if distance_to_box(at, face.limits) >= least {
                 continue;
             }
-            let foot = nearest_place(&face.shape, at)?;
-            if dist(foot, at) < least {
-                best = Some((dist(foot, at), &face.shape, foot));
+            let foot = face.places.foot(at)?;
+            if dist(foot.at, at) < least {
+                best = Some((dist(foot.at, at), face, foot));
             }
         }
         Ok(best)
@@ -171,7 +167,7 @@ impl EvaluatedPart {
             let shape = self.locator_face(&hex_key(&mesh.key))?;
             Ok(SurfaceFace {
                 limits: box_limits(&shape)?,
-                shape,
+                places: FaceProjector::new(&shape)?,
                 triangles: mesh.triangles,
             })
         };
