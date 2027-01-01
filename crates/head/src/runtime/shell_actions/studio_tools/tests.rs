@@ -5,7 +5,7 @@ use crate::runtime::tests::part_panel_picks_tests::{change, runtime_over_box};
 use oblikovati_api::types::{
     SHADED_WITH_EDGES_RENDERING, WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING,
 };
-use oblikovati_gui::{DELETE_LIGHTS_TITLE, notice_command};
+use oblikovati_gui::{DELETE_LIGHTS_TITLE, GuiBrowserChoice, notice_command};
 use oblikovati_workspace::MemoryDocumentFiles;
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -153,4 +153,24 @@ fn the_editor_has_only_the_common_fields_of_different_lights() {
     let before = rt.workspace.lights().to_vec();
     assert!(rt.commit_studio_panel(), "{}", rt.status_message());
     assert_eq!(rt.workspace.lights(), before, "mixed values change nothing");
+}
+
+#[test]
+fn a_new_camera_takes_the_lowest_free_number_and_keeps_its_view() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let rows = |rt: &Runtime| rt.build_frame_commands().browser.unwrap().cameras;
+    for _ in 0..3 {
+        run(&mut rt, new_camera::COMMAND);
+    }
+    let delete = GuiBrowserChoice::DeleteCamera("Camera#2".into());
+    rt.camera_choice(&delete).unwrap().unwrap();
+    assert_eq!(rows(&rt), ["Camera#1", "Camera#3"]);
+    run(&mut rt, new_camera::COMMAND);
+    assert_eq!(rt.status_message(), "New camera (Camera#2) was created");
+    let kept = rt.workspace.camera().eye;
+    rt.workspace.camera_mut().eye = [1.0, 2.0, 33.0];
+    let show = GuiBrowserChoice::ShowCamera("Camera#2".into());
+    rt.camera_choice(&show).unwrap().unwrap();
+    assert_eq!(rt.workspace.camera().eye, kept);
 }

@@ -12,4 +12,5 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Hardware Shade Options", "View.HardwareShadeOptions"),
     ("Show Image", "File.ShowImage"),
     ("Four View", "View.FourView"),
+    ("New Camera", "View.NewCamera"),
 ];

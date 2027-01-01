@@ -147,6 +147,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("File.SaveNextVersion", "INCREMENTSAVE", &[], CommandCategory::View, CommandContext::Global, "Save a copy of the document under the next version number.", "INCREMENTSAVE"),
     CommandSpec::new("File.Checkpoint", "CHECKPOINT", &[], CommandCategory::View, CommandContext::Global, "Save a state of the document, or open a saved state again.", "CHECKPOINT"),
     CommandSpec::new("File.NewFromTemplate", "FILENEW", &[], CommandCategory::View, CommandContext::Global, "Start a new part, or a copy of the template file.", "FILENEW"),
+    CommandSpec::new("View.NewCamera", "NEWCAMERA", &[], CommandCategory::View, CommandContext::Global, "Keep the view in front as a camera of the document.", "NEWCAMERA"),
     CommandSpec::new("View.FourView", "FOURVIEW", &[], CommandCategory::View, CommandContext::Global, "Show the top, the front, the right, and the perspective in one window.", "FOURVIEW"),
     CommandSpec::new("File.ShowImage", "SHOWIMAGE", &[], CommandCategory::View, CommandContext::Global, "Show a picture file in a window of its own.", "SHOWIMAGE"),
     CommandSpec::new("View.HardwareShadeOptions", "SHADEOPTIONS", &[], CommandCategory::View, CommandContext::Global, "Select the lights for the shaded view.", "SHADEOPTIONS"),

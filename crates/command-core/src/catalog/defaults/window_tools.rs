@@ -12,4 +12,5 @@ pub(super) const NAMES: &[(&str, &str)] = &[
     ("View.HardwareShadeOptions", "Hardware Shade Options"),
     ("File.ShowImage", "Show Image"),
     ("View.FourView", "Four View"),
+    ("View.NewCamera", "New Camera"),
 ];

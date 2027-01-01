@@ -7,6 +7,7 @@ mod hidden_line;
 mod light_editor;
 mod light_list;
 mod light_source;
+mod new_camera;
 
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::types::DisplayModeEnum;
@@ -65,6 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_studio_command(&mut self, command: &str) -> Result<bool, String> {
         match command {
             four_view::COMMAND => self.show_four_views()?,
+            new_camera::COMMAND => self.create_camera()?,
             hidden_line::COMMAND => self.toggle_hidden_line()?,
             camera_editor::COMMAND => self.open_camera_editor()?,
             light_list::COMMAND => self.open_light_list(),

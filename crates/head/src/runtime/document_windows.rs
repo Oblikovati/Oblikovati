@@ -114,6 +114,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .collect();
         commands.window_views = self.workspace.named_windows().into_iter().collect();
         commands.active_window = self.front_window_id();
+        if let Some(browser) = &mut commands.browser {
+            browser.cameras = self.workspace.camera_names();
+        }
     }
 
     /// A closed document takes its windows and their sketch edits with it.

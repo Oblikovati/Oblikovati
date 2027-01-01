@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
-use crate::{CameraState, MemoryDocumentFiles, WorkspaceHost};
-use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, METHOD_VIEWS_LIST, ViewsResult};
+use crate::{CameraState, MemoryDocumentFiles, wave4_edit_commit_tests::new_part_ws};
+use oblikovati_api::wire::ViewInfo;
 
-fn views(ws: &mut Workspace<MemoryDocumentFiles>) -> ViewsResult {
-    let reply = ws.handle(METHOD_VIEWS_LIST, b"{}").unwrap();
-    serde_json::from_slice(&reply).unwrap()
+fn views(ws: &Workspace<MemoryDocumentFiles>) -> Vec<ViewInfo> {
+    let document = ws.active_document_id().unwrap();
+    ws.state.shell.stores.document_views[&document]
+        .views
+        .clone()
 }
 
 #[test]
 fn four_views_look_at_the_same_place_from_the_same_distance() {
-    let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    ws.handle(METHOD_DOCUMENTS_CREATE, br#"{"type":"part","name":"P"}"#)
-        .unwrap();
+    let (mut ws, _) = new_part_ws("P");
     *ws.camera_mut() = CameraState {
         eye: [1.0, 2.0, 8.0],
         target: [1.0, 2.0, 3.0],
@@ -20,7 +20,7 @@ fn four_views_look_at_the_same_place_from_the_same_distance() {
         ..CameraState::default()
     };
     ws.open_four_views().unwrap();
-    let list = views(&mut ws).views.unwrap();
+    let list = views(&ws);
     let names: Vec<_> = list.iter().map(|it| it.name.as_str()).collect();
     assert_eq!(names, ["Perspective", "Top", "Front", "Right"]);
     let eyes = [
@@ -39,5 +39,5 @@ fn four_views_look_at_the_same_place_from_the_same_distance() {
     ws.camera_mut().eye = [1.0, 2.0, 13.0];
     ws.open_four_views().unwrap();
     assert_eq!(ws.camera().eye, [1.0, 2.0, 13.0]);
-    assert_eq!(views(&mut ws).views.unwrap().len(), 4);
+    assert_eq!(views(&ws).len(), 4);
 }

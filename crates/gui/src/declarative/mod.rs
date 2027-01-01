@@ -17,6 +17,7 @@ mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
 mod browser_assembly_features;
+pub(crate) mod browser_cameras;
 mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;

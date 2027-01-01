@@ -86,4 +86,5 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Hardware Shade Options", Glyph::AppearanceBrowser),
     ("Show Image", Glyph::Open),
     ("Four View", Glyph::Select),
+    ("New Camera", Glyph::NavZoom),
 ];
