@@ -80,6 +80,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(bodies)
     }
 
+    /// Pick the shown bodies that `is_wanted` takes, and no other item.
+    pub(in crate::runtime) fn pick_bodies_where(
+        &mut self,
+        is_wanted: impl Fn(&BodyInfo) -> bool,
+    ) -> Result<(), String> {
+        let bodies = self.shown_bodies()?;
+        let wanted = bodies.iter().filter(|body| is_wanted(body));
+        self.show_picked(wanted.map(body_item).collect());
+        Ok(())
+    }
+
     /// The features whose bodies are subdivision bodies.
     pub(super) fn subdivision_features(&mut self) -> Result<BTreeSet<u64>, String> {
         let tree: ModelTreeResult = self.read_reply(METHOD_MODEL_TREE, &EmptyObject {})?;

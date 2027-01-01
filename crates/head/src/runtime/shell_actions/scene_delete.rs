@@ -2,11 +2,10 @@
 //! Commands that delete the picked surfaces and curves, the whole model, or the empty layers of a
 //! part (#4405). Each one is one undo step.
 
-use super::{WireRequest, browser::DELETE};
+use super::browser::DELETE;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{
-    BodyCollectionInfo, BodyInfo, CollectionsDeleteArgs, CollectionsListResult,
-    METHOD_COLLECTIONS_DELETE, METHOD_COLLECTIONS_LIST,
+    BodyCollectionInfo, BodyInfo, CollectionsListResult, METHOD_COLLECTIONS_LIST,
 };
 use oblikovati_command_core::{GeometryKind, ModelItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
@@ -21,9 +20,9 @@ pub(super) const NOTHING: &str = "Nothing to delete";
 
 /// The features to delete, the last one first, and how many objects stay because of a locked layer.
 #[derive(Debug, Default, PartialEq)]
-struct Doomed {
-    features: Vec<DatumFeatureId>,
-    locked: usize,
+pub(super) struct Doomed {
+    pub(super) features: Vec<DatumFeatureId>,
+    pub(super) locked: usize,
 }
 
 /// The user picked the full surface or the full curve `body`, and not only a part of it. A solid
@@ -42,7 +41,7 @@ pub(super) fn is_whole(body: &BodyInfo, items: &[String]) -> bool {
 }
 
 /// Only the layer knows its bodies: the list of the bodies does not name the layer.
-fn has_body(layer: &BodyCollectionInfo, body: &BodyInfo) -> bool {
+pub(super) fn has_body(layer: &BodyCollectionInfo, body: &BodyInfo) -> bool {
     let mut keys = layer.body_keys.iter().flatten();
     keys.any(|key| key.eq_ignore_ascii_case(&body.key))
 }
@@ -62,7 +61,11 @@ pub(super) fn empty_layers(layers: Vec<BodyCollectionInfo>, bodies: &[BodyInfo])
 }
 
 /// The features of `bodies` that are not on a locked layer.
-fn doomed(bodies: &[BodyInfo], layers: &[BodyCollectionInfo], order: &[DatumFeatureId]) -> Doomed {
+pub(super) fn doomed(
+    bodies: &[BodyInfo],
+    layers: &[BodyCollectionInfo],
+    order: &[DatumFeatureId],
+) -> Doomed {
     let (locked, free): (Vec<_>, Vec<_>) = bodies.iter().partition(|body| is_locked(body, layers));
     let owners = |bodies: &[&BodyInfo]| -> BTreeSet<u64> {
         bodies.iter().map(|body| body.feature_id).collect()
@@ -76,7 +79,7 @@ fn doomed(bodies: &[BodyInfo], layers: &[BodyCollectionInfo], order: &[DatumFeat
     }
 }
 
-fn report(deleted: usize, locked: usize) -> String {
+pub(super) fn report(deleted: usize, locked: usize) -> String {
     match locked {
         0 => format!("{deleted} objects deleted"),
         _ => format!("{deleted} objects deleted ({locked} skipped: locked)"),
@@ -155,7 +158,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The features as the browser lists them: a feature comes after its inputs.
-    fn feature_order(&self) -> Vec<DatumFeatureId> {
+    pub(super) fn feature_order(&self) -> Vec<DatumFeatureId> {
         let rows = self.frame.projection.browser_features().iter();
         rows.map(|row| row.id).collect()
     }
@@ -214,21 +217,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(reply.collections.unwrap_or_default())
     }
 
-    /// A layer without bodies is an empty node. A locked layer stays.
+    /// A layer without bodies and a folder without layers are empty nodes. A locked layer stays.
     fn delete_empty_layers(&mut self) -> Result<(), String> {
-        let layers = empty_layers(self.listed_layers()?, &self.listed_bodies()?);
-        if layers.is_empty() {
-            self.status_message = NOTHING.into();
-            return Ok(());
-        }
-        let count = layers.len();
-        let requests = layers.into_iter().map(|id| {
-            let args = CollectionsDeleteArgs { id };
-            WireRequest::new(METHOD_COLLECTIONS_DELETE, &args)
-        });
-        let requests = requests.collect::<Result<Vec<_>, _>>()?;
-        self.run_as_one_step("Delete Null Nodes", &requests)?;
-        self.status_message = format!("{count} null nodes deleted");
+        self.status_message = match self.delete_unused_rows("Delete Null Nodes")? {
+            0 => NOTHING.into(),
+            count => format!("{count} null nodes deleted"),
+        };
         Ok(())
     }
 }

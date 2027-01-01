@@ -55,6 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_view_tool_command(command)?
             || self.try_scene_delete_command(command)?
             || self.try_clean_up_command(command)?
+            || self.try_layer_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
     }

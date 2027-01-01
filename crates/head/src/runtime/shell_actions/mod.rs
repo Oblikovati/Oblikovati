@@ -20,6 +20,7 @@ pub(super) mod documents;
 mod drawing_sheets;
 mod expand_instances;
 pub(in crate::runtime) mod feature_dimensions;
+pub(in crate::runtime) mod layer_tools;
 pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
 pub(in crate::runtime) mod model_state_table;
