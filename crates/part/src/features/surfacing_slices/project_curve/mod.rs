@@ -7,7 +7,7 @@ mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
-pub(crate) use panel::{disabled, is_shown, refusal, take_word};
+pub(crate) use panel::{disabled, is_shown, refusal};
 pub(crate) use vector_lines::vector_lines;
 pub(crate) use wire_add::{PROJECT_CURVE_ARGS, add_projected_curves};
 

@@ -181,11 +181,7 @@ pub(crate) fn typed_number(command: &str, values: &mut InitialPanelValues) -> Op
 
 /// True when the command took a typed word that is no option of the command line.
 pub(crate) fn typed_word(command: &str, word: &str, values: &mut InitialPanelValues) -> bool {
-    match command {
-        keypoint_curve::COMMAND => keypoint_curve::take_word(word, values),
-        project_curve::COMMAND => project_curve::take_word(word, values),
-        _ => false,
-    }
+    command == keypoint_curve::COMMAND && keypoint_curve::take_word(word, values)
 }
 
 /// The field of a panel with an explanation below it, and its text.

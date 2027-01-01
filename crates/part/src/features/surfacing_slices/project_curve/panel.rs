@@ -145,18 +145,6 @@ impl PartDocument {
     }
 }
 
-/// `x`, `y` and `z` on the command line choose the direction of an axis.
-pub(crate) fn take_word(word: &str, values: &mut InitialPanelValues) -> bool {
-    let axes = VECTORS[..3].iter();
-    let axis = axes
-        .clone()
-        .find(|(_, axis)| word.eq_ignore_ascii_case(axis));
-    if let Some((label, _)) = axis {
-        values.insert(VECTOR_OPTIONS.into(), choice_value(label));
-    }
-    axis.is_some()
-}
-
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     input.single_pick(CURVE)?;
     input.single_pick(SURFACE)?;
