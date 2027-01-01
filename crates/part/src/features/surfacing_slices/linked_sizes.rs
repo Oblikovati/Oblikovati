@@ -79,12 +79,20 @@ pub(crate) fn show(
         return;
     };
     for (size, id) in surface.parameter_links() {
+        let field = field_of(size, shown);
         if let (Some(PanelValue::Expression(text)), Some(state)) =
-            (shown.get_mut(size), parameters.get(*id))
+            (shown.get_mut(field), parameters.get(*id))
         {
             text.clone_from(&state.name);
         }
     }
+}
+
+/// The panel field of an argument. A skin has one field for each crown mode, and the height has the
+/// argument `crownValue`.
+fn field_of<'a>(size: &'a str, shown: &InitialPanelValues) -> &'a str {
+    let is_height = size == "crownValue" && shown.contains_key("crownHeight");
+    if is_height { "crownHeight" } else { size }
 }
 
 #[cfg(test)]
