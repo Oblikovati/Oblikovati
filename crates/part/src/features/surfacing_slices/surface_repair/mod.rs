@@ -2,9 +2,13 @@
 //! Untrim Surface and Edit Mesh: tools that change one selected surface or mesh (#4395).
 //!
 //! The API has no kinds for them.
+mod curves;
 mod mesh_tools;
 mod panel;
+mod repair;
+mod report;
 mod wire_add;
+mod wire_inputs;
 
 use super::{SurfacingSliceConfig, panel_parts::operation, surfacing_slice_spec};
 use crate::{
@@ -14,7 +18,8 @@ use crate::{
         spec::prelude::*,
     },
 };
-pub(crate) use mesh_tools::{fit_panel, is_shown, prompt};
+pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, prompt};
+pub(crate) use report::{is_measured_mesh, mesh_lines};
 pub(crate) use wire_add::{EDIT_MESH_ARGS, UNTRIM_ARGS, add_edited_mesh, add_untrim};
 
 pub(crate) const EDIT_MESH_COMMAND: &str = "Surface.EditMesh";
@@ -72,7 +77,7 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Boundaries]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Intersect|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,

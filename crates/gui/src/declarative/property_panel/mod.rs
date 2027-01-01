@@ -57,6 +57,8 @@ pub struct GenericPropertyPanel {
     bounds: Option<[[f32; 2]; 2]>,
     /// The state of the Preview box; a panel that makes no feature has none.
     preview: Option<bool>,
+    /// The disabled text rows that show a line of the previewed result now.
+    result_rows: std::collections::BTreeSet<String>,
     /// The choice fields that the user wants as a list, in the panels of all features.
     list_fields: std::collections::BTreeSet<String>,
     /// Mini-toolbar option toggles (Pin Mini-toolbar Position, Auto Fade).

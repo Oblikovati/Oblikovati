@@ -304,6 +304,7 @@ fn curve3d_evaluates_as_zero_face_wire_and_deform_mesh_evaluate_as_certified_sur
         mesh,
         iterations: 2,
         factor: 0.5,
+        inputs: Default::default(),
     })
     .unwrap();
 

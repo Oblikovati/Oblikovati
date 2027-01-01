@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
+use super::repair;
 use crate::features::spec::{InitialPanelValues, prelude::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 
@@ -42,9 +43,12 @@ const fn tool(
 }
 
 pub(super) const BOUNDARIES: &str = "boundaries";
+pub(super) const INTERSECT: &str = "intersect";
+/// The number of the operations at the end of the table that make curves.
+const CURVE_TOOLS: usize = 2;
 
-/// The last one makes curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 9] = [
+/// The last two make curves, and `features.add` has the kind `cvCurve` for them.
+const TOOLS: [MeshTool; 13] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -102,6 +106,34 @@ const TOOLS: [MeshTool; 9] = [
         "Merge",
     ),
     tool(
+        ["Reverse", "reverse"],
+        ["Reverse Mesh Orientation", "Click on a component of a mesh"],
+        ONE_MESH,
+        &["component"],
+        "Reverse",
+    ),
+    tool(
+        ["Repair", "repair"],
+        ["Mesh Repair Control", "Pick a mesh to repair."],
+        ("Mesh", 1, Some(1)),
+        repair::FIELDS,
+        "",
+    ),
+    tool(
+        ["Patch", "patch"],
+        ["Mesh Patch Control", "Select a mesh."],
+        ONE_MESH,
+        &["maxEdgeLength", "patchTolerance"],
+        "Build",
+    ),
+    tool(
+        ["Intersect", INTERSECT],
+        ["Mesh Intersect", "Select meshes or surfaces to intersect"],
+        ("Meshes", 2, Some(2)),
+        &[],
+        "",
+    ),
+    tool(
         ["Boundaries", BOUNDARIES],
         ["Mesh Boundaries", "Select a mesh."],
         ONE_MESH,
@@ -131,9 +163,9 @@ pub(super) const TOOL_LABELS: &[&str] = &{
     labels
 };
 
-/// The operations of the kind `editMesh`, which are all but the boundaries.
+/// The operations of the kind `editMesh`, which are all that make a mesh.
 pub(super) const API_NAMES: &[&str] = &{
-    let mut names = [""; TOOLS.len() - 1];
+    let mut names = [""; TOOLS.len() - CURVE_TOOLS];
     let mut at = 0;
     while at < names.len() {
         names[at] = TOOLS[at].name;
@@ -165,8 +197,8 @@ pub(crate) fn prompt(values: &InitialPanelValues) -> &'static str {
     chosen_tool(values).prompt
 }
 
-/// Give the panel the title, the selection, and the button of its operation. A panel that edits a feature keeps
-/// its title.
+/// Give the panel the title, the selection, and the button of its operation. A panel that edits a
+/// feature keeps its title.
 ///
 /// Example: `fit_panel(&mut panel, mode, values)`.
 pub(crate) fn fit_panel(
@@ -180,6 +212,19 @@ pub(crate) fn fit_panel(
     }
     let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
     controls.for_each(|control| fit_control(control, tool));
+    if tool.name == "repair" && !repair::is_repaired(values) {
+        panel.actions.can_ok = false;
+    }
+}
+
+/// The rows of results, in which nobody can type.
+///
+/// Example: `disabled(values)` has the number of triangles for the operation Repair.
+pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
+    match chosen_tool(values).name {
+        "repair" => repair::RESULTS,
+        _ => &[],
+    }
 }
 
 fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {

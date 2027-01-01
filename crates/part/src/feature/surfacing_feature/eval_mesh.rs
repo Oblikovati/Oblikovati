@@ -4,7 +4,7 @@
 
 use super::eval_mesh_edit::{edited_mesh, edited_mesh_of_old_file};
 use super::eval_primitives::body_only_err;
-use super::{MeshFeatureOptions, SurfacingMeshKind};
+use super::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepEdgeUseModel, BrepFaceModel, BrepLoopModel,
     BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel,
@@ -295,10 +295,10 @@ fn fit_edited_mesh(
 pub(super) fn eval_edited_mesh_body(
     kind: SurfacingMeshKind,
     mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
+    numbers: (u32, f64),
+    inputs: &MeshToolInputs,
 ) -> Result<BrepBodyModel, String> {
-    let edited = edited_mesh(kind, mesh, iterations, factor);
+    let edited = edited_mesh(kind, mesh, numbers, inputs);
     eval_faceted_mesh_body(&edited.map_err(|cause| cause.to_string())?, false)
 }
 

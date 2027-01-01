@@ -3,7 +3,8 @@
 use super::{
     super::source_args::{SourceArgs, finalize_from_sources},
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
-    mesh_tools::{API_NAMES, BOUNDARIES, MESH_TOOLS},
+    mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
+    wire_inputs::tool_inputs,
 };
 use crate::surfacing::mesh::{TriangleMesh, joined_meshes};
 use crate::{
@@ -36,10 +37,11 @@ pub(crate) const UNTRIM_ARGS: ArgTable = ArgTable {
 };
 
 pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
-    integer: &["passes", "triangles", "holeSize"],
+    integer: &["passes", "triangles", "holeSize", "component"],
     number: &["strength"],
-    text: &["surface", "distance", "tolerance"],
-    list: &["surfaces"],
+    text: &["surface", "distance", "tolerance", "maxEdgeLength"],
+    boolean: &["onlyCheck", "checkFolded", "checkCrossings"],
+    list: &["surfaces", "near"],
     choice: &[
         ("operation", API_NAMES),
         ("output", &["solid", "offset"]),
@@ -106,19 +108,31 @@ pub(crate) fn add_edited_mesh(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_EDIT_MESH;
-    let source = SourceArgs { args, kind };
+    let source = mesh_source(args);
     let (kind, iterations, factor) = mesh_settings(doc, source)?;
     let (body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
+    let inputs = tool_inputs(doc, source, (kind, &mesh))?;
     let op = SurfacingOperation::MeshSurface {
         kind,
         mesh,
         iterations,
         factor,
+        inputs,
     };
-    let (mut refs, options) = (SurfacingInputRefs::default(), MeshFeatureOptions::default());
-    refs.body_refs = body_refs;
-    finalize_with_mesh_options(doc, KIND_EDIT_MESH, op, refs, options)
+    let refs = mesh_refs(body_refs);
+    finalize_with_mesh_options(doc, KIND_EDIT_MESH, op, refs, Default::default())
+}
+
+fn mesh_source(args: &Value) -> SourceArgs<'_> {
+    let kind = KIND_EDIT_MESH;
+    SourceArgs { args, kind }
+}
+
+fn mesh_refs(body_refs: Vec<SurfacingGeometryRef>) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        body_refs,
+        ..Default::default()
+    }
 }
 
 /// The selected meshes, and one mesh with all of their triangles.
@@ -230,14 +244,29 @@ fn gap_settings(
     (kind, default_cm): (SurfacingMeshKind, f64),
 ) -> Result<MeshSettings, DomainError> {
     only_mesh_keys(source, &["tolerance"])?;
-    let tolerance = source.length_or(doc, "tolerance", default_cm)?;
-    match tolerance > 0.0 {
-        true => Ok((kind, 0, tolerance)),
+    Ok((kind, 0, above_zero(doc, source, ("tolerance", default_cm))?))
+}
+
+/// A length in cm that is not zero, or `default_cm` when the request does not have it.
+pub(super) fn above_zero(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    (key, default_cm): (&str, f64),
+) -> Result<f64, DomainError> {
+    let length = source.length_or(doc, key, default_cm)?;
+    match length > 0.0 {
+        true => Ok(length),
         false => Err(wire_err(
-            format!("{} {tolerance} cm", source.label("tolerance")),
+            format!("{} {length} cm", source.label(key)),
             "more than 0",
         )),
     }
+}
+
+fn patch_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
+    only_mesh_keys(source, &["maxEdgeLength", "tolerance"])?;
+    let longest = above_zero(doc, source, ("maxEdgeLength", 1.0))?;
+    Ok((SurfacingMeshKind::MeshPatch, 0, longest))
 }
 
 fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
@@ -248,15 +277,33 @@ fn mesh_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSetti
         "fillHoles" => fill_settings(source),
         "weld" => gap_settings(doc, source, (SurfacingMeshKind::MeshWeld, 0.001)),
         "stitch" => gap_settings(doc, source, (SurfacingMeshKind::MeshStitch, 0.05)),
-        "merge" => source
-            .only(&["surfaces", "operation"])
-            .map(|()| (SurfacingMeshKind::MeshMerge, 0, 0.0)),
-        BOUNDARIES => Err(wire_err(
+        "patch" => patch_settings(doc, source),
+        BOUNDARIES | INTERSECT => Err(wire_err(
             source.label("operation"),
             format!("one of {API_NAMES:?}, because cvCurve makes the curves"),
         )),
-        _ => only_mesh_keys(source, &[]).map(|()| (SurfacingMeshKind::NurbsToMesh, 0, 0.0)),
+        operation => settings_without_numbers(source, operation),
     }
+}
+
+fn settings_without_numbers(
+    source: SourceArgs<'_>,
+    operation: &str,
+) -> Result<MeshSettings, DomainError> {
+    use SurfacingMeshKind as K;
+    let (kind, keys): (_, &[&str]) = match operation {
+        "merge" => {
+            source.only(&["surfaces", "operation"])?;
+            return Ok((K::MeshMerge, 0, 0.0));
+        }
+        "reverse" => (K::MeshReverse, &["component", "near"]),
+        "repair" => (
+            K::MeshRepair,
+            &["onlyCheck", "checkFolded", "checkCrossings"],
+        ),
+        _ => (K::NurbsToMesh, &[]),
+    };
+    only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))
 }
 
 fn count(source: SourceArgs<'_>, key: &str, default: usize) -> Result<u32, DomainError> {

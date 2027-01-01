@@ -49,18 +49,23 @@ pub fn weld_duplicate_vertices(mesh: &TriangleMesh, tol: f64) -> Result<Triangle
             "weld tolerance must be finite and >= 0, got {tol}"
         )));
     }
-    let cell = WELD_CELL_TOLERANCES * tol.max(crate::tolerances::SINGULARITY_TOL);
-    let (mut grid, mut new_verts) = (HashMap::new(), Vec::new());
-    let remap: Vec<usize> = mesh
-        .vertices
-        .iter()
-        .map(|&p| weld_or_insert_vertex(p, (cell, tol), &mut grid, &mut new_verts))
-        .collect();
+    let (remap, new_verts) = welded_places(&mesh.vertices, tol);
     let triangles = remap_non_degenerate_tris(&mesh.triangles, &remap);
     Ok(TriangleMesh {
         vertices: new_verts,
         triangles,
     })
+}
+
+/// The number of each place after the places within `tol` became one, and the places that stay.
+///
+/// Example: `let (numbers, places) = welded_places(&ends, 1.0e-6);`
+pub(super) fn welded_places(places: &[[f64; 3]], tol: f64) -> (Vec<usize>, Vec<[f64; 3]>) {
+    let cell = WELD_CELL_TOLERANCES * tol.max(crate::tolerances::SINGULARITY_TOL);
+    let (mut grid, mut kept) = (HashMap::new(), Vec::new());
+    let numbers = places.iter();
+    let numbers = numbers.map(|&at| weld_or_insert_vertex(at, (cell, tol), &mut grid, &mut kept));
+    (numbers.collect(), kept)
 }
 
 fn weld_or_insert_vertex(
@@ -122,17 +127,27 @@ pub(crate) fn fill_boundary_holes(
     max_hole_edges: usize,
     shape: PatchShape,
 ) -> Result<HoleFillReport, MeshError> {
+    fill_holes_with_edges(mesh, max_hole_edges, shape, f64::INFINITY)
+}
+
+/// As `fill_boundary_holes`, and the edges in a patch are not much longer than `longest` cm.
+///
+/// Example: `let report = fill_holes_with_edges(&mesh, 150, PatchShape::Faired, 0.5)?;`
+pub(super) fn fill_holes_with_edges(
+    mesh: &TriangleMesh,
+    max_hole_edges: usize,
+    shape: PatchShape,
+    longest: f64,
+) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let next_map = build_boundary_next_map(&mesh.triangles);
     let around = Surroundings::new(&mesh.vertices, &mesh.triangles);
     let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(mesh));
-    for (&start, targets) in &next_map {
-        for &next in targets {
-            if let Some(lv) =
-                next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges)
-            {
-                state.apply(around.patch(&lv, state.vertices.len(), shape));
-            }
+    let starts = next_map.iter();
+    for (start, next) in starts.flat_map(|(start, ends)| ends.iter().map(|end| (*start, *end))) {
+        let border = next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges);
+        if let Some(border) = border {
+            state.apply(around.patch(&border, state.vertices.len(), (shape, longest)));
         }
     }
     Ok(state.into_report())

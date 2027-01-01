@@ -109,3 +109,30 @@ fn a_click_on_one_of_two_near_borders_selects_the_mesh_below_the_pointer() {
         assert!(at(x).is_none_or(|found| found == *own), "on the border");
     }
 }
+
+#[test]
+fn a_click_reverses_only_the_clicked_component_of_a_mesh() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_meshes(&[]);
+    add_mesh(&mut rt, &[0.0, 3.0]);
+    frame(&mut rt);
+    rt.start_command("Surface.MeshReverse").unwrap();
+    frame(&mut rt);
+    assert!(rt.shell.property_panel().active_spec().is_none());
+    let prompt = "Reverse Mesh Orientation: Click on a component of a mesh";
+    assert_eq!(rt.status_message(), prompt);
+    let click = |rt: &mut Runtime, x: f64| {
+        let pixel = rt.badge_pixel([x, 1.0, 0.0]).expect("a place in the view");
+        assert!(rt.try_route_evaluation_click(pixel, false));
+        frame(rt);
+    };
+    click(&mut rt, 2.5);
+    assert_eq!(
+        rt.status_message(),
+        prompt,
+        "a click between the components"
+    );
+    click(&mut rt, 4.0);
+    assert_eq!(rt.status_message(), "Reverse Mesh Orientation: 1 component");
+    assert_eq!(bodies(&mut rt), [1, 1], "the result replaces the mesh");
+}

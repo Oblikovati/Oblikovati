@@ -5,7 +5,6 @@
 mod surface_mesh;
 
 use self::surface_mesh::{mesh_of_patch, mesh_of_sheet};
-use super::eval::is_in_place_mesh;
 use super::eval_mesh_edit::edited_mesh;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
@@ -161,12 +160,13 @@ fn mesh_from_op(op: super::SurfacingOperation, has_opts: bool) -> Option<Triangl
         mesh,
         iterations,
         factor,
+        inputs,
     } = op
     else {
         return None;
     };
-    if has_opts && is_in_place_mesh(kind) {
-        return edited_mesh(kind, &mesh, iterations, factor).ok();
+    if has_opts && kind.is_in_place() {
+        return edited_mesh(kind, &mesh, (iterations, factor), &inputs).ok();
     }
     Some(mesh)
 }
@@ -194,7 +194,7 @@ pub(crate) fn faceted_mesh(
     let super::SurfacingOperation::MeshSurface { kind, .. } = definition.operation() else {
         return None;
     };
-    let has_facets = is_in_place_mesh(*kind) || *kind == super::SurfacingMeshKind::NurbsToMesh;
+    let has_facets = kind.is_in_place() || *kind == super::SurfacingMeshKind::NurbsToMesh;
     has_facets
         .then(|| mesh_from_surfacing(snapshot, feature, definition))
         .flatten()

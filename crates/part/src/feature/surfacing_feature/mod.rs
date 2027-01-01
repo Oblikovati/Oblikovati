@@ -41,6 +41,7 @@ mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
+mod mesh_kinds;
 mod network;
 mod object_copy;
 mod parameter_links;
@@ -97,11 +98,11 @@ pub use inputs::{
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
-    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
+    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint,
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
-    SurfacingMeshKind,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
 pub(crate) use replacement_chain::current_body;
@@ -471,6 +472,8 @@ pub enum SurfacingOperation {
         iterations: u32,
         #[serde(default)]
         factor: f64,
+        #[serde(default, skip_serializing_if = "MeshToolInputs::is_empty")]
+        inputs: MeshToolInputs,
     },
     CvSculpt {
         base_surface: NurbsSurfacePatch,

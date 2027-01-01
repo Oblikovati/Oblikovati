@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-2.0-only
+use super::*;
+
+#[test]
+fn a_clean_pair_of_triangles_has_no_problem_and_a_turned_one_has() {
+    let mut mesh = TriangleMesh {
+        vertices: vec![[0.0; 3], [1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]],
+        triangles: vec![[0, 1, 2], [0, 2, 3]],
+    };
+    assert_eq!(MeshDefects::of(&mesh, false), MeshDefects::default());
+    assert_eq!(MeshDefects::of(&mesh, true).crossing_triangles, Some(0));
+    mesh.triangles[1].swap(1, 2);
+    assert_eq!(MeshDefects::of(&mesh, false).turned_edges, 1);
+}
+
+#[test]
+fn a_vertex_with_two_fans_is_one_problem() {
+    let mesh = TriangleMesh {
+        vertices: vec![
+            [0.0; 3],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [-1.0, -1.0, 0.0],
+        ],
+        triangles: vec![[0, 1, 2], [0, 3, 4]],
+    };
+    let found = MeshDefects::of(&mesh, false);
+    assert_eq!(
+        (found.non_manifold_vertices, found.non_manifold_edges),
+        (1, 0)
+    );
+}

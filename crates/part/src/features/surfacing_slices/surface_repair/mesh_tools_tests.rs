@@ -180,3 +180,71 @@ fn the_merge_button_has_its_name_and_the_merge_needs_two_meshes() {
         |it: &PanelControlSpec| matches!(it, PanelControlSpec::Selector { min_count: 2, .. });
     assert!(controls.any(needs_two), "{panel:?}");
 }
+
+fn normals(mesh: &TriangleMesh) -> Vec<f64> {
+    let up = |[a, b, c]: &[usize; 3]| {
+        let [a, b, c] = [a, b, c].map(|at| mesh.vertices[*at]);
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    };
+    mesh.triangles.iter().map(|it| up(it).signum()).collect()
+}
+
+#[test]
+fn a_reverse_turns_the_selected_component_or_all_of_them() {
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[0.0, 3.0]);
+    let second = values("Reverse", &[&mesh], &[("component", typed("2"))]);
+    part.panel(Kind::EditMesh, &second);
+    assert_eq!(
+        normals(&newest_mesh(&mut part)),
+        [[1.0; 8], [-1.0; 8]].concat()
+    );
+
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[0.0, 3.0]);
+    let reverse = |number: &str| values("Reverse", &[&mesh], &[("component", typed(number))]);
+    part.assert_panel_refused(Kind::EditMesh, &reverse("3"), "1 to 2");
+    part.panel(Kind::EditMesh, &reverse("0"));
+    assert_eq!(normals(&newest_mesh(&mut part)), [-1.0; 16]);
+}
+
+#[test]
+fn ok_of_a_repair_needs_the_repair_and_not_only_the_check() {
+    let (mut tool, _) = tool_with("Repair");
+    for (button, can_ok) in [("check", false), ("repair", true), ("check", false)] {
+        tool.on_panel_edit(button, PanelValue::Toggle(true));
+        assert_eq!(tool.panel_spec().actions.can_ok, can_ok, "{button}");
+    }
+}
+
+#[test]
+fn an_intersection_gives_the_curve_where_two_meshes_cross_and_refuses_two_apart() {
+    let mut part = fixture();
+    let meshes = [0.0, 1.0].map(|x| add_squares(&mut part, &[x]));
+    let keys = meshes.each_ref().map(String::as_str);
+    part.assert_panel_refused(
+        Kind::EditMesh,
+        &values("Intersect", &keys, &[]),
+        "no intersection",
+    );
+    let wall = "solid mesh\nfacet normal 1 0 0\nouter loop\nvertex 0.7 -5 -1\nvertex 0.7 5 -1\n\
+                vertex 0.7 1 9\nendloop\nendfacet\nendsolid mesh\n";
+    let wall = part.add("mesh", json!({ "path": wall, "solid": false }));
+    let wall = format!("body:{}", wall["id"]);
+    let crossed = values("Intersect", &[keys[0], &wall], &[]);
+    part.try_panel(Kind::EditMesh, &crossed).unwrap();
+    let PartFeatureDefinition::Surfacing(made) =
+        part.doc.features().features().last().unwrap().definition()
+    else {
+        panic!("expected a curve");
+    };
+    let SurfacingOperation::Curve3D { curve, .. } = made.operation() else {
+        panic!("{made:?}");
+    };
+    assert!(
+        curve
+            .control_points
+            .iter()
+            .all(|at| (at[0] - 0.7).abs() < 1.0e-9)
+    );
+}

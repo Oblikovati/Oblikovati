@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The mesh that a smooth, reduce, hole-fill, or offset operation makes (#4258, #4395).
-use super::SurfacingMeshKind;
+use super::{MeshToolInputs, SurfacingMeshKind};
 use crate::{
     surfacing::{
         mesh::{
             HoleFillReport, PatchShape, TriangleMesh, decimate_mesh_shortest_edge,
-            fill_boundary_holes, mesh_offset, mesh_offset_shell, stitch_borders,
-            taubin_smooth_mesh, weld_duplicate_vertices,
+            fill_boundary_holes, mended_mesh, mesh_offset, mesh_offset_shell, patched_holes,
+            reversed_shells, stitch_borders, taubin_smooth_mesh, weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
     },
@@ -31,8 +31,8 @@ fn refused(cause: impl Display) -> PrimarySurfaceError {
 pub(super) fn edited_mesh(
     kind: SurfacingMeshKind,
     mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
+    (iterations, factor): (u32, f64),
+    inputs: &MeshToolInputs,
 ) -> EditedMesh {
     use SurfacingMeshKind as K;
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
@@ -44,6 +44,22 @@ pub(super) fn edited_mesh(
         K::MeshWeld => weld(&welded, factor),
         K::MeshStitch => stitch_borders(&welded, factor).map_err(refused),
         K::MeshMerge => Ok(welded),
+        K::MeshRepair if inputs.only_check => Ok(mesh.clone()),
+        _ => edited_by_inputs(kind, &welded, factor, inputs),
+    }
+}
+
+fn edited_by_inputs(
+    kind: SurfacingMeshKind,
+    welded: &TriangleMesh,
+    factor: f64,
+    inputs: &MeshToolInputs,
+) -> EditedMesh {
+    use SurfacingMeshKind as K;
+    match kind {
+        K::MeshReverse => reversed_shells(welded, inputs.shell).map_err(refused),
+        K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
+        K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
         _ => Err(refused(format!("{kind:?}: expected a mesh edit"))),
     }
 }
@@ -107,7 +123,8 @@ pub(super) fn edited_mesh_of_old_file(
     factor: f64,
 ) -> EditedMesh {
     if kind != SurfacingMeshKind::MeshHoleFill {
-        return edited_mesh(kind, mesh, iterations, factor);
+        let none = MeshToolInputs::default();
+        return edited_mesh(kind, mesh, (iterations, factor), &none);
     }
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
     smooth_patches(filled_holes(&welded, iterations, factor)?.mesh, factor)

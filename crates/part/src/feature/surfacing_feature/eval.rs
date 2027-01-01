@@ -17,7 +17,7 @@ use super::eval_ops_prim::{eval_body_only, eval_primitive_surface_op};
 use super::eval_primitives::eval_primitive_body;
 use super::network::eval_network;
 use super::{
-    MeshFeatureOptions, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
+    MeshFeatureOptions, MeshToolInputs, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
     SurfacingMeshKind, SurfacingOperation,
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -197,7 +197,7 @@ impl SurfacingOperation {
             // Without a merge the extension is a surface of its own, and its source stays.
             Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
-            Self::MeshSurface { kind, .. } => is_in_place_mesh(*kind),
+            Self::MeshSurface { kind, .. } => kind.is_in_place(),
             _ => matches!(self, Self::ScaledObject { .. }),
         }
     }
@@ -297,14 +297,27 @@ impl SurfacingOperation {
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
             Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
             Self::SymmetryAlignCurve { .. } => self.mirror_aligned_body(),
-            Self::MeshSurface {
-                kind,
-                mesh,
-                iterations,
-                factor,
-            } => eval_mesh_surface_body(*kind, mesh, *iterations, *factor, mesh_options),
+            Self::MeshSurface { .. } => self.mesh_body(mesh_options),
             _ => None,
         }
+    }
+
+    fn mesh_body(
+        &self,
+        mesh_options: Option<MeshFeatureOptions>,
+    ) -> Option<Result<BrepBodyModel, String>> {
+        let Self::MeshSurface {
+            kind,
+            mesh,
+            iterations,
+            factor,
+            inputs,
+        } = self
+        else {
+            return None;
+        };
+        let numbers = (*iterations, *factor);
+        eval_mesh_surface_body(*kind, mesh, numbers, inputs, mesh_options)
     }
 }
 
@@ -324,19 +337,20 @@ fn eval_untrim_body(
 fn eval_mesh_surface_body(
     kind: SurfacingMeshKind,
     mesh: &crate::surfacing::mesh::TriangleMesh,
-    iterations: u32,
-    factor: f64,
+    numbers: (u32, f64),
+    inputs: &MeshToolInputs,
     mesh_options: Option<MeshFeatureOptions>,
 ) -> Option<Result<BrepBodyModel, String>> {
-    if kind == SurfacingMeshKind::NurbsToMesh && !is_legacy_gui_nurbs_to_mesh(mesh_options, factor)
+    if kind == SurfacingMeshKind::NurbsToMesh
+        && !is_legacy_gui_nurbs_to_mesh(mesh_options, numbers.1)
     {
         return Some(eval_faceted_mesh_body(
             mesh,
             mesh_options.is_some_and(|o| o.solid),
         ));
     }
-    if mesh_options.is_some() && is_in_place_mesh(kind) {
-        return Some(eval_edited_mesh_body(kind, mesh, iterations, factor));
+    if mesh_options.is_some() && kind.is_in_place() {
+        return Some(eval_edited_mesh_body(kind, mesh, numbers, inputs));
     }
     None
 }
@@ -426,18 +440,5 @@ fn is_in_place_curve(kind: SurfacingCurveKind) -> bool {
             | SurfacingCurveKind::FairCurve
             | SurfacingCurveKind::PlanarizeCurve
             | SurfacingCurveKind::TrimmedCurve
-    )
-}
-
-pub(super) fn is_in_place_mesh(kind: SurfacingMeshKind) -> bool {
-    matches!(
-        kind,
-        SurfacingMeshKind::MeshSmooth
-            | SurfacingMeshKind::MeshReduce
-            | SurfacingMeshKind::MeshHoleFill
-            | SurfacingMeshKind::MeshOffset
-            | SurfacingMeshKind::MeshWeld
-            | SurfacingMeshKind::MeshStitch
-            | SurfacingMeshKind::MeshMerge
     )
 }

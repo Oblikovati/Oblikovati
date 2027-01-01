@@ -341,6 +341,7 @@ pub(crate) fn disabled_fields(
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         symmetric_fillet::COMMAND => symmetric_fillet::disabled(values),
         detach::COMMAND => detach::disabled(values),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
         place_tool::COMMAND => place_tool::SHOWN_POINTS,

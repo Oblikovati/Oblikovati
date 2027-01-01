@@ -114,6 +114,7 @@ pub(super) fn eval_deform_mesh_or_sculpt_op(
             mesh,
             iterations,
             factor,
+            ..
         } => eval_mesh_surface(*kind, mesh, *iterations, *factor, mesh_options),
         SurfacingOperation::CvSculpt { .. } => eval_cv_sculpt(op),
         _ => unexpected_variant_err("deform/mesh/sculpt"),

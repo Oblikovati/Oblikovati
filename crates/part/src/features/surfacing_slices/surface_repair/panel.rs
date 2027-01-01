@@ -5,21 +5,20 @@ use super::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
     },
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
-    mesh_tools::{BOUNDARIES, MESH_TOOLS, TOOL_LABELS, chosen_tool},
+    curves::{boundary_curves, crossing_curves},
+    mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
+    repair,
 };
 use crate::{
     feature::surfacing_feature::{
-        FLAT_PATCH, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation, mesh_of_body,
+        FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation,
+        mesh_of_body,
     },
     features::{
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
-        wire_surfacing_refs::{live_snapshot, surface_reference_in},
     },
-    surfacing::mesh::{TriangleMesh, border_loops, weld_duplicate_vertices},
-    tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
-use oblikovati_api::wire::featureargs::{KIND_CV_CURVE, SurfacingEntityRef};
 use oblikovati_command_core::PanelControlSpec;
 use serde_json::{Value, json};
 
@@ -71,6 +70,31 @@ pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
         choice("output", "Output", &["Solid", "Offset"], "Solid"),
         quantity("weldTolerance", "Tolerance", Dimension::Length, "0.01 mm"),
         quantity("stitchTolerance", "Tolerance", Dimension::Length, "0.5 mm"),
+        quantity(
+            "patchTolerance",
+            "Stitch tolerance",
+            Dimension::Length,
+            "0.5 mm",
+        ),
+        quantity(
+            "maxEdgeLength",
+            "Max edge length",
+            Dimension::Length,
+            "10 mm",
+        ),
+        quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
+        repair::ROWS[0],
+        repair::ROWS[1],
+        repair::ROWS[2],
+        repair::ROWS[3],
+        repair::ROWS[4],
+        repair::ROWS[5],
+        repair::ROWS[6],
+        repair::ROWS[7],
+        repair::ROWS[8],
+        repair::ROWS[9],
+        repair::ROWS[10],
+        repair::ROWS[11],
         RESET,
         ACCEPT,
     ],
@@ -83,10 +107,13 @@ const SETTINGS: &[&str] = &[
     "passes",
     "strength",
     "triangles",
+    "maxEdgeLength",
+    "component",
     "distance",
     "output",
     "weldTolerance",
     "stitchTolerance",
+    "patchTolerance",
 ];
 
 fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
@@ -104,18 +131,38 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     let name = input.choice_as("operation", MESH_TOOLS)?;
     let tool = chosen_tool(input.values());
     input.not_applicable(SETTINGS);
-    if name == BOUNDARIES {
-        return boundary_curves(input);
+    input.not_applicable(repair::SETTINGS);
+    match name {
+        BOUNDARIES => boundary_curves(input),
+        INTERSECT => crossing_curves(input),
+        _ => edit_request(input, name, tool.fields),
     }
+}
+
+fn edit_request(
+    input: &mut PanelInput<'_>,
+    name: &str,
+    fields: &[&'static str],
+) -> Result<PanelRequest, DomainError> {
     let mut args = match name {
         "merge" => json!({ "surfaces": input.surfaces("surfaces")? }),
         _ => json!({ "surface": target(input)? }),
     };
     args["operation"] = json!(name);
-    for field in tool.fields {
-        add_setting(field, input, &mut args)?;
+    match name {
+        "repair" => repair::add_settings(input, &mut args)?,
+        _ => add_settings(fields, input, &mut args)?,
     }
     Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
+fn add_settings(
+    fields: &[&'static str],
+    input: &mut PanelInput<'_>,
+    args: &mut Value,
+) -> Result<(), DomainError> {
+    let mut fields = fields.iter();
+    fields.try_for_each(|field| add_setting(field, input, args))
 }
 
 fn add_setting(
@@ -129,12 +176,21 @@ fn add_setting(
         "holeSize" => (field, json!(hole_size(input)?)),
         "strength" => (field, json!(input.number(field)?)),
         "passes" | "triangles" => (field, json!(input.count(field)?)),
-        "distance" => (field, json!(input.expression(field)?)),
-        "weldTolerance" | "stitchTolerance" => ("tolerance", json!(input.expression(field)?)),
+        "component" => (field, json!(component(input)?)),
+        "distance" | "maxEdgeLength" => (field, json!(input.expression(field)?)),
+        _ if field.ends_with("Tolerance") => ("tolerance", json!(input.expression(field)?)),
         _ => return Ok(()),
     };
     args[key] = value;
     Ok(())
+}
+
+/// The number of the component from 1, and 0 for all components.
+fn component(input: &mut PanelInput<'_>) -> Result<u32, DomainError> {
+    match input.number("component")? {
+        0.0 => Ok(0),
+        _ => input.count("component"),
+    }
 }
 
 /// The largest number of edges of a hole that is filled. A hole fill of an older version has zero,
@@ -144,36 +200,6 @@ fn hole_size(input: &mut PanelInput<'_>) -> Result<u32, DomainError> {
         0.0 => Ok(0),
         _ => input.count("holeSize"),
     }
-}
-
-/// One closed curve of degree 1 for each border of the mesh. The curves have no link to the mesh.
-fn boundary_curves(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mesh = picked_mesh(input)?;
-    let loops = border_loops(&mesh).map_err(|cause| input.refuse("surfaces", cause))?;
-    let curve = |border: Vec<usize>| {
-        let closed = border.iter().chain(border.first());
-        let points: Vec<[f64; 3]> = closed.map(|at| mesh.vertices[*at]).collect();
-        PanelRequest::feature(KIND_CV_CURVE, json!({ "points": points, "degree": 1 }))
-    };
-    let mut curves = loops.into_iter().map(curve);
-    let first = curves.next();
-    let first = first.ok_or_else(|| input.refuse("surfaces", "a mesh with a border"))?;
-    Ok(first.and(curves.collect()))
-}
-
-/// The selected mesh, with one vertex for each place.
-fn picked_mesh(input: &mut PanelInput<'_>) -> Result<TriangleMesh, DomainError> {
-    input.single_pick("surfaces")?;
-    let selector = SurfacingEntityRef {
-        reference_key: input.surfaces("surfaces")?.remove(0),
-        ..Default::default()
-    };
-    let surface = surface_reference_in((input.doc, input.part), &selector, "surfaces")?;
-    let sources = live_snapshot(input.doc, input.part, &[]);
-    let mesh = mesh_of_body(&sources, &surface, input.doc.first_rolled_back());
-    let mesh = mesh.map_err(|cause| input.refuse("surfaces", cause))?;
-    weld_duplicate_vertices(&mesh, GEOMETRIC_COINCIDENCE_TOL)
-        .map_err(|cause| input.refuse("surfaces", cause))
 }
 
 pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -194,12 +220,13 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
         kind,
         iterations,
         factor,
+        inputs,
         ..
     }) = operation(def)
     else {
         return InitialPanelValues::new();
     };
-    let Some((tool, mut shown)) = mesh_tool(*kind, *iterations, *factor) else {
+    let Some((tool, mut shown)) = mesh_tool(*kind, (*iterations, *factor), inputs) else {
         return InitialPanelValues::new();
     };
     shown.extend(panel_map([
@@ -212,22 +239,53 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
 /// The tool in the panel, and the values that it uses.
 fn mesh_tool(
     kind: SurfacingMeshKind,
-    iterations: u32,
-    factor: f64,
+    (iterations, factor): (u32, f64),
+    inputs: &MeshToolInputs,
 ) -> Option<(&'static str, InitialPanelValues)> {
-    let count = number(f64::from(iterations));
-    let smooth = || panel_map([("passes", count.clone()), ("strength", number(factor))]);
+    use SurfacingMeshKind as K;
     Some(match kind {
-        SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
-        SurfacingMeshKind::MeshHoleFill => ("fillHoles", shown_fill(iterations, factor)),
-        SurfacingMeshKind::MeshSmooth => ("smooth", smooth()),
-        SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
-        SurfacingMeshKind::MeshOffset => ("offset", shown_offset(iterations, factor)),
-        SurfacingMeshKind::MeshWeld => ("weld", tolerance("weldTolerance", factor)),
-        SurfacingMeshKind::MeshStitch => ("stitch", tolerance("stitchTolerance", factor)),
-        SurfacingMeshKind::MeshMerge => ("merge", InitialPanelValues::new()),
-        SurfacingMeshKind::FitNurbsFromMesh => return None,
+        K::NurbsToMesh | K::MeshMerge => (unset_tool(kind), InitialPanelValues::new()),
+        K::MeshHoleFill => ("fillHoles", shown_fill(iterations, factor)),
+        K::MeshSmooth => ("smooth", shown_smooth(iterations, factor)),
+        K::MeshReduce => ("reduce", shown_count(iterations)),
+        K::MeshOffset => ("offset", shown_offset(iterations, factor)),
+        K::MeshWeld => ("weld", tolerance("weldTolerance", factor)),
+        K::MeshStitch => ("stitch", tolerance("stitchTolerance", factor)),
+        K::MeshReverse => ("reverse", shown_component(inputs)),
+        K::MeshRepair => ("repair", repair::shown(inputs)),
+        K::MeshPatch => ("patch", shown_patch(factor, inputs.tolerance)),
+        K::FitNurbsFromMesh => return None,
     })
+}
+
+/// The name of a tool without values.
+fn unset_tool(kind: SurfacingMeshKind) -> &'static str {
+    match kind {
+        SurfacingMeshKind::MeshMerge => "merge",
+        _ => "convert",
+    }
+}
+
+fn shown_count(triangles: u32) -> InitialPanelValues {
+    panel_map([("triangles", number(f64::from(triangles)))])
+}
+
+fn shown_smooth(passes: u32, strength: f64) -> InitialPanelValues {
+    let passes = number(f64::from(passes));
+    panel_map([("passes", passes), ("strength", number(strength))])
+}
+
+/// The panel counts the components from 1, and 0 is all of them.
+fn shown_component(inputs: &MeshToolInputs) -> InitialPanelValues {
+    let component = inputs.shell.map_or(0, |shell| shell + 1);
+    panel_map([("component", number(component as f64))])
+}
+
+fn shown_patch(longest: f64, gap: f64) -> InitialPanelValues {
+    panel_map([
+        ("maxEdgeLength", expr_val(longest, "cm")),
+        ("patchTolerance", expr_val(gap, "cm")),
+    ])
 }
 
 fn tolerance(field: &'static str, distance: f64) -> InitialPanelValues {
