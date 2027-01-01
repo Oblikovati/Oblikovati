@@ -7,13 +7,14 @@ use crate::{
         advanced_surfacing::{
             audit::drawn_panels::{click_place, look_down_at},
             domain_checks::create_keypoint_line,
+            drawn_marks::{assert_marks, remember_places},
             edit_panel::set_open_choice,
             geometry_probe::{
                 Point3, SAME_POINT_CM, distance, edge_samples, edge_spline, edit_arguments,
                 eval_edge, largest, nearest_on_edge, points,
             },
             nav_pick::view_pick::assert_drawn_picked,
-            shared::add_named_feature,
+            shared::{add_named_feature, click_ui_widget},
             tool_windows::open_tool,
         },
         expect,
@@ -28,6 +29,7 @@ use serde_json::json;
 const TOOL: &str = "Blend Curve Add Points";
 const EXTEND: &str = "Add blend points to the end of a blend curve";
 const REMOVE: &str = "Remove the picked blend point";
+const HIDE: &str = "Hide or show the blend points of a curve";
 const CURVE: &str = "PointBlend";
 /// A line from the inserted point, which shows after the reopen where the point was.
 const MARKER: &str = "InsertedPlace";
@@ -193,4 +195,50 @@ fn then_inserted_point_stays(world: &mut BddWorld) {
         "inserted point: expected {marked:?} cm, got {read:?} cm"
     );
     assert_original_shape(world);
+}
+
+/// Two blend points that the panel does not cover. The camera looks at the first one.
+const SEEN: [Point3; 2] = [THREE[0], THREE[1]];
+
+/// Open the tool that shows the blend points, and click the curve beside its points.
+fn toggle_points(world: &mut BddWorld) {
+    let beside = middle_of_first_span(world);
+    set_open_choice(world, "Click", HIDE);
+    look_down_at(world, SEEN[0]);
+    click_place(world, beside);
+}
+
+/// The tool marks each blend point that is not hidden. The picture with the marks is kept, thus the
+/// step knows that the view had them.
+#[given("a blend curve whose blend points are hidden")]
+fn given_hidden_points(world: &mut BddWorld) {
+    given_three_points(world);
+    open_tool(world, TOOL);
+    remember_places(world, "shown points", &SEEN);
+    toggle_points(world);
+    expect::status(world, &["The blend points of the curve are hidden"]);
+    assert_marks(world, "shown points", &SEEN, true);
+    remember_places(world, "hidden points", &SEEN);
+    click_ui_widget(world, "OK");
+}
+
+#[when("I start Pick Blend Point, pick one of its blend points and end the tool")]
+fn when_pick_a_hidden_point(world: &mut BddWorld) {
+    open_tool(world, "Pick Blend Point");
+    look_down_at(world, SEEN[0]);
+    click_place(world, SEEN[1]);
+    assert_drawn_picked(world, SEEN[1], true);
+    click_ui_widget(world, "OK");
+    crate::steps::advanced_surfacing::shared::send_key(world, "Escape");
+}
+
+/// A second click shows the points again, thus the view could have shown them.
+#[then("the blend points of that curve are not shown")]
+#[then("the blend points of that curve are hidden again")]
+fn then_points_are_hidden(world: &mut BddWorld) {
+    open_tool(world, TOOL);
+    assert_marks(world, "hidden points", &SEEN, false);
+    toggle_points(world);
+    expect::status(world, &["The blend points of the curve are shown"]);
+    assert_marks(world, "shown points", &SEEN, false);
 }

@@ -74,7 +74,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free|\
-    a blend curve whose blend points are hidden|\
     a blend curve whose degree was set to 7|\
     a blend curve whose middle blend point has an edited tangent direction and a tangent length of twice its initial value|\
     a blend curve with a G2 constraint set to parametric curvature|\

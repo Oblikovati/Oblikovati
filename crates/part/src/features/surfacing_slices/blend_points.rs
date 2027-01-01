@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 mod handles;
+mod hidden;
 mod master;
 mod pick_items;
 mod shown_curves;

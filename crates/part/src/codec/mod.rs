@@ -196,6 +196,7 @@ fn encode_extras(
         .with_freeform_cages(&extras.freeform_cages)?
         .with_collections(&extras.collections)?
         .with_locators(&extras.locators)?
+        .with_hidden_blend_points(&doc.saved_hidden_blend_points())?
         .with_dynamic_section(extras.dynamic_section.as_ref())?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
@@ -294,6 +295,7 @@ fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), 
     extras.freeform_cages = pkg.restore_freeform_cages()?;
     extras.collections = pkg.restore_collections()?;
     extras.locators = pkg.restore_locators()?;
+    extras.hidden_blend_points = pkg.restore_hidden_blend_points()?;
     extras.dynamic_section = pkg.restore_dynamic_section()?;
     extras.next_collection_id = sections::collections::next_collection_id_from(&extras.collections);
     extras.sketch_settings = SketchCodec::restore_sketch_settings(&pkg.raw)?;
