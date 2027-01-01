@@ -91,7 +91,7 @@ impl EvaluatedPart {
         let found = chain_deviation_range(&parts, &target)?;
         let mut reading = limits_reading(locator, &found);
         if is_on(options, COMB) {
-            reading.lines.extend(comb_lines(&found.comb, None)?);
+            reading.needles = comb_lines(options, &found.comb, None)?;
         }
         if is_on(options, CHAIN_SELECT) {
             tell_chains(&mut reading, options, &chains);

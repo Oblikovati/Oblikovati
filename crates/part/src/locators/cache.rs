@@ -8,6 +8,7 @@
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     measurement::{LocatorReading, Resolved},
+    number_field::{LEAST_SHOWN, MOST_SHOWN},
 };
 use crate::{eval::EvaluatedPart, kernel::body_queries::deviation_range::has_same_geometry};
 use std::{
@@ -107,11 +108,15 @@ impl Kept {
 impl LocatorOptions {
     /// The options that a measurement depends on. The other ones change only the text of a label.
     fn measured(&self) -> Self {
-        Self {
+        let mut measured = Self {
             show_prefix: false,
             text: String::new(),
             ..self.clone()
+        };
+        for limit in [&LEAST_SHOWN, &MOST_SHOWN] {
+            measured.numbers.remove(limit.id);
         }
+        measured
     }
 }
 

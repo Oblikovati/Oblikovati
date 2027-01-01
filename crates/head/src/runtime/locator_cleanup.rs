@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Delete Locators and Pick Locator: a panel with the types of the locators, and then the work on
-//! them (#4405).
+//! The panels that work on the locators of the document: Delete Locators, Pick Locator, Deviation
+//! Table, and Deviation Panel (#4405).
 
 use super::DesktopRuntime;
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -8,6 +8,8 @@ use oblikovati_workspace::DocumentFiles;
 
 const DELETE: &str = "Inspect.DeleteLocators";
 const PICK: &str = "Select.PickLocator";
+pub(super) const TABLE: &str = "Inspect.DeviationTable";
+const DISPLAY: &str = "Inspect.DeviationPanel";
 
 /// The fields of the open panel that the user changed.
 pub(super) type ChangedFields = Vec<(String, PanelValue)>;
@@ -17,7 +19,10 @@ pub(super) type TypesPanel = (&'static str, ChangedFields);
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_locator_types_command(&mut self, command: &str) -> Result<bool, String> {
-        let Some(command) = [DELETE, PICK].into_iter().find(|it| *it == command) else {
+        let Some(command) = [DELETE, PICK, TABLE, DISPLAY]
+            .into_iter()
+            .find(|it| *it == command)
+        else {
             return Ok(false);
         };
         let panel = self.cleanup_panel(command, &[]);
@@ -26,18 +31,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.frame.locators.cleanup = Some((command, Vec::new()));
         self.shell.open_property_panel(panel);
-        let work = if command == PICK { "pick" } else { "delete" };
-        self.status_message = format!("Select the types of the locators to {work}");
+        self.status_message = prompt_of(command).into();
         Ok(true)
     }
 
     fn cleanup_panel(
-        &self,
+        &mut self,
         command: &str,
         fields: &[(String, PanelValue)],
     ) -> Option<PropertyPanelSpec> {
+        if command == TABLE {
+            return self.deviation_table();
+        }
         let part = self.workspace.active_document()?.as_part()?.document();
         Some(match command {
+            DISPLAY => part.deviation_panel(command, fields),
             PICK => part.pick_locator_panel(command, fields),
             _ => part.delete_locators_panel(command, fields),
         })
@@ -56,7 +64,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((command, mut fields)) = self.frame.locators.cleanup.take() else {
             return false;
         };
-        fields.push((field.to_owned(), value.clone()));
+        if command == TABLE {
+            self.select_table_row(field);
+        } else {
+            fields.push((field.to_owned(), value.clone()));
+        }
         if let Some(panel) = self.cleanup_panel(command, &fields) {
             self.shell.update_property_panel(panel);
         }
@@ -74,7 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.pick_chosen_locators(fields);
             return true;
         }
-        match self.delete_chosen_locators() {
+        match self.run_cleanup_panel() {
             Ok(()) if !keep_open => {
                 self.frame.locators.cleanup = None;
                 self.shell.close_property_panel();
@@ -90,6 +102,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.start_locator_picks();
         self.frame.locators.pickable = types;
+    }
+
+    fn run_cleanup_panel(&mut self) -> Result<(), String> {
+        match self.frame.locators.cleanup {
+            Some((TABLE, _)) => Ok(()),
+            Some((DISPLAY, _)) => self.set_deviation_display(),
+            _ => self.delete_chosen_locators(),
+        }
     }
 
     fn delete_chosen_locators(&mut self) -> Result<(), String> {
@@ -108,5 +128,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = "Locators deleted".into();
         self.refresh_locators();
         Ok(())
+    }
+}
+
+fn prompt_of(command: &str) -> &'static str {
+    match command {
+        PICK => "Select the types of the locators to pick",
+        TABLE => "The table follows the model",
+        DISPLAY => "Set what the view shows of the deviation locators",
+        _ => "Select the types of the locators to delete",
     }
 }

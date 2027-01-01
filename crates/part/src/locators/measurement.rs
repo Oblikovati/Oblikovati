@@ -75,6 +75,8 @@ pub(crate) struct LocatorReading {
     pub(crate) stations: Vec<(Vec3, Option<String>)>,
     /// The results of the edges, each at its place, and whether the edge passes.
     pub(crate) edges: Vec<(Vec3, String, bool)>,
+    /// The needles of a deviation, each with its size in cm.
+    pub(crate) needles: Vec<(f64, Vec<Vec3>)>,
     /// The lines of a comb, each with whether the check passes there.
     pub(crate) comb: Vec<(Vec<Vec3>, bool)>,
 }

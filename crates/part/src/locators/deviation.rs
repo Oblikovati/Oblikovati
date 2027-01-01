@@ -11,6 +11,7 @@ use super::{
     gap::{GUIDE, MODIFY_RANGE},
     interior::INTERIOR,
     measurement::{LocatorReading, LocatorValue, Resolved, ValueUnit, wrong_items},
+    number_field::DEVIATION_SCALE,
 };
 use crate::{
     eval::EvaluatedPart,
@@ -86,8 +87,7 @@ impl EvaluatedPart {
             measured_range(pair).map_err(|cause| format!("{from} and {to}: {cause}"))?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
-            let comb = comb_lines(&found.comb, face.as_ref())?;
-            reading.lines.extend(comb);
+            reading.needles = comb_lines(&locator.options, &found.comb, face.as_ref())?;
         }
         Ok(reading)
     }
@@ -164,19 +164,21 @@ pub(super) fn spans_of(shown: &[(&'static str, &Deviation)]) -> Vec<(&'static st
     limits.map(|(name, it)| (*name, [it.at, it.foot])).collect()
 }
 
-/// The needles of the comb. A needle beyond the border of the surface has dashes, because it is not
-/// square to the surface.
+/// The needles of the comb, each with its size. The scale of the options changes only the drawn
+/// length. A needle beyond the border of the surface has dashes, because it is not square to the
+/// surface.
 pub(super) fn comb_lines(
+    options: &LocatorOptions,
     comb: &[Deviation],
     face: Option<&Shape>,
-) -> Result<Vec<Vec<[f64; 3]>>, String> {
-    let mut lines = Vec::new();
+) -> Result<Vec<(f64, Vec<[f64; 3]>)>, String> {
+    let (mut lines, size) = (Vec::new(), DEVIATION_SCALE.of(options));
     for needle in comb {
-        let ends = [needle.at, needle.foot];
+        let ends = [needle.at, lerp(needle.at, needle.foot, size)];
         let is_beyond = |face: &Shape| is_beyond_border(face, needle.at, needle.foot);
         match face.map(is_beyond).transpose()? {
-            Some(true) => lines.extend(dashes(ends)),
-            _ => lines.push(ends.to_vec()),
+            Some(true) => lines.extend(dashes(ends).map(|dash| (needle.distance, dash))),
+            _ => lines.push((needle.distance, ends.to_vec())),
         }
     }
     Ok(lines)

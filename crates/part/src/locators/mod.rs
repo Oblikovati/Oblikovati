@@ -34,6 +34,9 @@ mod curve_deviation;
 #[cfg(test)]
 mod curve_deviation_tests;
 mod deviation;
+mod deviation_display;
+#[cfg(test)]
+mod deviation_display_tests;
 #[cfg(test)]
 mod deviation_tests;
 mod document;

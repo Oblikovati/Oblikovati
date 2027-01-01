@@ -14,6 +14,8 @@ use oblikovati_workspace::DocumentFiles;
 const VALUE: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
 /// The color of a selected item in the view.
 const PICKED: [f32; 4] = [0.18, 0.83, 0.75, 1.0];
+/// A needle outside the display thresholds.
+const FADED: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
 const PROBLEM: [f32; 4] = [0.95, 0.25, 0.2, 1.0];
 /// Half of the size of the mark of a measured place, in pixels.
 const MARK: i32 = 4;
@@ -29,15 +31,17 @@ type Line = (Vec<[i32; 2]>, [f32; 4], String);
 /// The name, the text, the place, and the measured place of a label.
 pub(super) type Label = (String, String, [f64; 3], [f64; 3]);
 
-/// The curves, the marks, and the marker.
-type Shapes = (Vec<Vec<[f64; 3]>>, Vec<[f64; 3]>, Option<[f64; 3]>);
+/// The curves, the grey curves, the marks, and the marker.
+type Shapes = ([Vec<Vec<[f64; 3]>>; 2], Vec<[f64; 3]>, Option<[f64; 3]>);
 
 /// What the part measured, as `ShownLocator` of the part tells.
 pub(super) struct DrawnLocator {
     pub(super) row: GuiBrowserLocator,
     pub(super) labels: Vec<Label>,
     pub(super) is_note: bool,
-    lines: Vec<Vec<[f64; 3]>>,
+    pub(super) lines: Vec<Vec<[f64; 3]>>,
+    /// The needles outside the display thresholds.
+    pub(super) grey: Vec<Vec<[f64; 3]>>,
     marks: Vec<[f64; 3]>,
     /// The place that the user can move along its curve.
     pub(super) marker: Option<[f64; 3]>,
@@ -56,7 +60,7 @@ impl DrawnLocator {
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
-        (lines, marks, marker): Shapes,
+        ([lines, grey], marks, marker): Shapes,
         (check, comb): ((Vec<Station>, Vec<EdgeResult>), Vec<CombLine>),
     ) -> Self {
         Self {
@@ -64,6 +68,7 @@ impl DrawnLocator {
             is_note,
             labels,
             lines,
+            grey,
             marks,
             marker,
             check,
@@ -82,11 +87,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         self.frame.locators.key = key;
+        self.measure_again(key.map(|(document, _)| document));
+        self.follow_deviation_table();
+    }
+
+    fn measure_again(&mut self, part: Option<DocumentId>) {
         self.frame.locators.drawn.clear();
-        let kept = part.and_then(|document| document.as_part());
+        let front = self.workspace.active_document();
+        let kept = front.and_then(|document| document.as_part());
         let has_kept = kept.is_some_and(|part| !part.document().locator_names().is_empty());
         let has_new = self.running_locator_tool().is_some_and(|it| it.is_finished);
-        let Some((document, _)) = key.filter(|_| has_kept || has_new) else {
+        let Some(document) = part.filter(|_| has_kept || has_new) else {
             return;
         };
         match self.measured_locators(document) {
@@ -107,7 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = shown.map_err(|cause| cause.to_string())?;
         let drawn = shown.into_iter().map(|it| {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
-            let shapes = (it.lines, it.marks, it.marker);
+            let shapes = ([it.lines, it.grey], it.marks, it.marker);
             let check = ((it.stations, it.edges), it.comb);
             DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
         });
@@ -161,10 +172,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn draw_locator(&self, locator: &DrawnLocator, commands: &mut GuiCommandState) {
         let color = self.locator_color(locator);
         let lines = &mut commands.gizmo_lines;
-        for path in &locator.lines {
-            let pixels: Option<Vec<_>> = path.iter().map(|at| self.badge_pixel(*at)).collect();
-            lines.extend(pixels.map(|pixels| (pixels, color, String::new())));
-        }
+        lines.extend(self.path_lines(&locator.grey, FADED));
+        lines.extend(self.path_lines(&locator.lines, color));
         for at in locator.marks.iter().filter_map(|at| self.badge_pixel(*at)) {
             for [dx, dy] in [[MARK, MARK], [MARK, -MARK]] {
                 let ends = [[at[0] - dx, at[1] - dy], [at[0] + dx, at[1] + dy]];
@@ -174,6 +183,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         lines.extend(self.comb_lines(locator));
         self.draw_locator_labels(locator, &mut commands.backed_labels);
         self.draw_check(locator, commands);
+    }
+
+    /// A path with a place behind the camera is not drawn.
+    fn path_lines(&self, paths: &[Vec<[f64; 3]>], color: [f32; 4]) -> impl Iterator<Item = Line> {
+        paths.iter().filter_map(move |path| {
+            let pixels = path.iter().map(|at| self.badge_pixel(*at));
+            let pixels = pixels.collect::<Option<Vec<_>>>()?;
+            Some((pixels, color, String::new()))
+        })
     }
 
     /// The comb of a check has the colors of its marks. A line with an end behind the camera is not drawn.

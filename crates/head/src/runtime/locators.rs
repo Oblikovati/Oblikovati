@@ -6,6 +6,8 @@
 
 #[path = "locator_cleanup.rs"]
 mod cleanup;
+#[path = "locator_deviations.rs"]
+mod deviations;
 #[path = "locator_drawing.rs"]
 mod drawing;
 #[path = "locator_edit.rs"]
