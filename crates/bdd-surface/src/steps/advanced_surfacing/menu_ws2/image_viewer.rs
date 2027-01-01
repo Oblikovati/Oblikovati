@@ -24,6 +24,8 @@ const SIDE: usize = 64;
 const RED: [u8; 4] = [220, 30, 30, 255];
 const BLUE: [u8; 4] = [30, 30, 220, 255];
 const CLEAR: [u8; 4] = [30, 30, 220, 0];
+/// The name of the picture in the viewer.
+const PICTURE: &str = "Shown Image";
 /// Samples along each side of one half.
 const SAMPLES: usize = 24;
 
@@ -67,7 +69,7 @@ pub(crate) fn show_image(world: &mut BddWorld, file: &str) {
 
 /// The colors on the screen of the left and the right half of the picture.
 fn shown_halves(world: &mut BddWorld) -> Result<[Vec<[u8; 3]>; 2], String> {
-    let found = nodes(world).into_iter().find(|it| it.name == "Shown Image");
+    let found = nodes(world).into_iter().find(|it| it.name == PICTURE);
     let bounds = found.and_then(|it| it.bounds);
     let [x, y, width, height] = bounds.ok_or("expected a picture in the viewer")?;
     let half = width / 2;
@@ -94,12 +96,37 @@ fn share_of(samples: &[[u8; 3]], wanted: [u8; 4]) -> f64 {
 #[then("an image viewer window displays it")]
 fn then_image_viewer_displays(world: &mut BddWorld) {
     expect::panel_open(world, &["Image Viewer"], true);
+    halves_are(world, [RED, BLUE]);
+    click_ui_widget(world, "Blue");
+    halves_are(world, [[30, 30, 30, 255], [220, 220, 220, 255]]);
+    click_ui_widget(world, "All Channels");
+    halves_are(world, [RED, BLUE]);
+    zoom_changes_the_size(world);
+}
+
+/// The left and the right half of the picture have the colors `wanted`.
+fn halves_are(world: &mut BddWorld, wanted: [[u8; 4]; 2]) {
     eventually("the picture in the viewer", || {
-        let [left, right] = shown_halves(world)?;
-        let shares = [share_of(&left, RED), share_of(&right, BLUE)];
+        let halves = shown_halves(world)?;
+        let shares = [0, 1].map(|half| share_of(&halves[half], wanted[half]));
         let is_shown = shares.iter().all(|share| *share > 0.95);
-        let message = || format!("expected a red and a blue half, got the parts {shares:?}");
+        let message = || format!("expected the halves {wanted:?}, got the parts {shares:?}");
         is_shown.then_some(()).ok_or_else(message)
+    });
+}
+
+fn shown_width(world: &BddWorld) -> i16 {
+    let found = nodes(world).into_iter().find(|it| it.name == PICTURE);
+    found.and_then(|it| it.bounds).map_or(0, |it| it[2])
+}
+
+fn zoom_changes_the_size(world: &mut BddWorld) {
+    let first = shown_width(world);
+    click_ui_widget(world, "Zoom Out");
+    eventually("the smaller picture", || {
+        let now = shown_width(world);
+        let message = || format!("expected less than {first} pixels, got {now}");
+        (0 < now && now < first).then_some(()).ok_or_else(message)
     });
 }
 

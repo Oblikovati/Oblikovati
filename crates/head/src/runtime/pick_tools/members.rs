@@ -47,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The lowest level, also in a group.
             Some(Takes::Bodies(BodyKind::Component)) => Ok(hit),
             Some(Takes::Bodies(BodyKind::Set)) => self.with_sets(hit),
+            Some(Takes::Bodies(BodyKind::Shader)) => self.with_same_shader(hit),
             None | Some(Takes::Bodies(_)) => self.with_groups(hit),
             Some(_) => Ok(hit),
         }

@@ -74,7 +74,7 @@ pub(crate) fn create_named_plane(world: &mut BddWorld, name: &str, height: f64) 
     name_new_plane(world, name);
 }
 
-fn name_new_plane(world: &mut BddWorld, name: &str) {
+pub(super) fn name_new_plane(world: &mut BddWorld, name: &str) {
     let features = list_model_features(world);
     let id = features.last().expect("the feature of the new plane").id;
     rename_feature(world, id, name);

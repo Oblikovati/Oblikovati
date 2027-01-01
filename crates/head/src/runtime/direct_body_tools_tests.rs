@@ -153,3 +153,26 @@ fn one_typed_factor_changes_all_three_sizes() {
         "{found:?}"
     );
 }
+
+/// The plane is turned 90 degrees about Z, thus its X axis is the Y axis of the part.
+#[test]
+fn a_scale_with_an_active_plane_goes_along_its_axes() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = surface_box();
+    let plane = json!({
+        "kind": "fixed-frame", "origin": [0.0, 0.0, 0.0],
+        "xaxis": [0.0, 1.0, 0.0], "yaxis": [-1.0, 0.0, 0.0],
+    });
+    call_wire(&mut rt, "workPlanes.create", plane);
+    frame(&mut rt);
+    rt.start_command("Surface.ToggleConstructionPlane").unwrap();
+    frame(&mut rt);
+    let before = sizes(&mut rt);
+    let first = json!({ "refs": ["body/1"], "mode": "replace" });
+    call_wire(&mut rt, "model.select", first);
+    rt.start_command("Surface.ScaleNonProportional").unwrap();
+    assert_eq!(rt.submit_repl_line("3 1 1").error, "");
+    let after = sizes(&mut rt);
+    assert!((after[1] - 3.0 * before[1]).abs() < 1e-5, "{after:?}"); // tol:test
+    assert!((after[0] - before[0]).abs() < 1e-5, "{after:?}"); // tol:test
+}

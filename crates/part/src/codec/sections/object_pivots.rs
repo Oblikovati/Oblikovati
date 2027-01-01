@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Optional top-level `objectPivots` document package section (#4405).
 //!
-//! It has the pivot of an object for the feature that makes the object, in centimeters. In a file
-//! without the section, each object has its pivot at the origin.
+//! It has the pivots of an object for the feature that makes the object, in centimeters. One place
+//! is for all of its pivots. In a file without the section, each object has them at the origin.
 
 use super::*;
+use crate::document::object_pivots::ObjectPivots;
 
 const SECTION: &str = "objectPivots";
 
-type Pivots = BTreeMap<u64, [f64; 3]>;
+type Pivots = BTreeMap<u64, ObjectPivots>;
 
 impl DocumentPackage {
     /// Restore the pivots; a package without the section has none.
@@ -17,14 +18,14 @@ impl DocumentPackage {
             return Ok(Pivots::new());
         };
         let refuse = |cause: String| {
-            let expected = "three finite coordinates for each feature number";
+            let expected = "finite places for each feature number";
             PackageCodecError(format!(
                 "{SECTION} {section:?}: expected {expected}: {cause}"
             ))
         };
         let pivots: Pivots = serde_yaml_ng::from_value(section.clone())
             .map_err(|cause| refuse(cause.to_string()))?;
-        match pivots.values().flatten().all(|value| value.is_finite()) {
+        match pivots.values().all(ObjectPivots::is_finite) {
             true => Ok(pivots),
             false => Err(refuse("a coordinate is not finite".into())),
         }

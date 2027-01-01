@@ -67,6 +67,38 @@ fn an_appearance_goes_in_from_a_library_and_out_only_without_a_use() {
 }
 
 #[test]
+fn a_merge_moves_each_use_of_an_appearance_and_removes_it() {
+    let red = AppearanceAsset::from_info(support::appearance_record(ASSET_PROJECT)).unwrap();
+    let green = red.duplicate("green", "Green", ASSET_PROJECT).unwrap();
+    let physical = MaterialAsset::from_info(support::material_record(ASSET_PROJECT)).unwrap();
+    let mut assets = DocumentAssets::default();
+    assets.embed_appearance(&red).unwrap();
+    assets.embed_appearance(&green).unwrap();
+    assets.embed_material(&physical).unwrap();
+    let [body, face] = ["body", "face"].map(|it| AssignmentReference::new(it, vec![]).unwrap());
+    let given = &mut assets.assignments;
+    given.set_body_appearance(&body, "visual").unwrap();
+    given.set_face_appearance(&face, "visual").unwrap();
+    given.set_part_appearance("visual").unwrap();
+    for [keep, other] in [
+        ["green", "green"],
+        ["missing", "visual"],
+        ["green", "missing"],
+    ] {
+        let refused = assets.merge_appearances(keep, other).unwrap_err();
+        assert!(refused.contains("expected"), "{refused}");
+    }
+    assets.merge_appearances("green", "visual").unwrap();
+    assert!(assets.appearances().get("visual").is_none());
+    let usage = assets.appearance_usage("green");
+    assert!(
+        usage.whole && usage.bodies == 1 && usage.faces == 1,
+        "{usage:?}"
+    );
+    assert_eq!(usage.materials, ["Physical asset"]);
+}
+
+#[test]
 fn document_asset_assignments_validate_ids_and_body_targets() {
     let mut assets = DocumentAssets::default();
     assert!(assets.assignments.set_part_material("bad\0id").is_err());

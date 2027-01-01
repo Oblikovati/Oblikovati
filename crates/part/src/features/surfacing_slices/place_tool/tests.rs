@@ -50,8 +50,9 @@ fn three_points_turn_and_move_the_object() {
     part.panel(Kind::PlaceTool, &values);
     assert_box(boxes(&mut part)[0], [1.0, 2.0, 0.0, 1.0, 8.0, 6.0]);
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
-    let ((id, _), _) = evaluated.evaluation().ordered_body_slots().next().unwrap();
-    assert_eq!(part.doc.object_pivot(id), [1.0, 2.0, 0.0]);
+    let pivots = evaluated.object_pivots(&part.doc, 0).unwrap();
+    let is_there = |it: &[f64; 3]| crate::vec3::dist(*it, [1.0, 2.0, 0.0]) < 1e-9; // tol:test
+    assert!(pivots.iter().all(is_there), "{pivots:?}");
 }
 
 #[test]

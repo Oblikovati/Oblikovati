@@ -81,6 +81,15 @@ impl AssetAssignments {
             .or(self.part_appearance.as_ref())
             .map(String::as_str)
     }
+    /// What has the appearance `other` gets `keep`.
+    pub(in crate::assets) fn move_appearance(&mut self, keep: &str, other: &str) {
+        let entities = self.body_appearance.values_mut();
+        let entities = entities.chain(self.face_appearance.values_mut());
+        let all = entities.chain(self.part_appearance.as_mut());
+        for id in all.filter(|id| *id == other) {
+            keep.clone_into(id);
+        }
+    }
     /// Read a body's own visual override; example: `assignments.body_appearance_id(&body)`.
     pub fn body_appearance_id(&self, body: &AssignmentReference) -> Option<&str> {
         self.body_appearance.get(body).map(String::as_str)

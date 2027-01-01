@@ -5,8 +5,8 @@ use super::{
         object_copy::{KIND_OBJECT_COPY, ObjectSource, scale_factor, three},
         source_args::SourceArgs,
     },
-    ANGLE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES, PIVOT, PLANE,
-    PLANES, SCALES, SOURCE, STEP,
+    ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
+    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, SOURCE, STEP,
 };
 use crate::{
     features::{
@@ -14,11 +14,15 @@ use crate::{
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
     },
-    surfacing::object_placement::ObjectPlacement,
+    surfacing::{
+        object_change::{ObjectChange, ScaleAxes},
+        object_placement::ObjectPlacement,
+    },
 };
 use serde_json::Value;
 
 pub(crate) const AXIS_SCALE_ARGS: ArgTable = ArgTable {
+    text: &[AXIS_PLANE],
     list: &[SCALES, PIVOT],
     object: &[SOURCE],
     ..NO_ARGS
@@ -26,7 +30,7 @@ pub(crate) const AXIS_SCALE_ARGS: ArgTable = ArgTable {
 pub(crate) const ROTATIONAL_SCALE_ARGS: ArgTable = ArgTable {
     integer: &[STEP, DIVISIONS],
     text: &[FACTOR, ANGLE],
-    list: &[PIVOT],
+    list: &[PIVOT, ROTATE_PIVOT],
     object: &[SOURCE],
     choice: &[(PLANE, &[PLANES[0].1, PLANES[1].1, PLANES[2].1])],
     ..NO_ARGS
@@ -45,8 +49,45 @@ pub(crate) fn add_axis_scale(
         scale: three(given, SCALES, 1.0, read)?,
         ..Default::default()
     };
-    let pivot = given.vector(PIVOT)?.unwrap_or_default();
-    ObjectSource::read(doc, eval, given)?.scaled(doc, kind, placement, pivot)
+    let axes = scale_axes(doc, eval, given)?;
+    let source = ObjectSource::read(doc, eval, given)?;
+    let [_, pivot] = pivots(doc, eval, (given, &source))?;
+    source.scaled(doc, kind, placement, ([pivot; 2], axes))
+}
+
+/// The place of the turn and the place of the scale: the given ones, or those of the object.
+fn pivots(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (given, source): (SourceArgs<'_>, &ObjectSource),
+) -> Result<[[f64; 3]; 2], DomainError> {
+    if let Some(pivot) = given.vector(PIVOT)? {
+        return Ok([given.vector(ROTATE_PIVOT)?.unwrap_or(pivot), pivot]);
+    }
+    let part = eval.evaluate(doc)?;
+    let slot = source.feature().and_then(|id| part.slot_from(id));
+    let own = slot.map(|slot| part.slot_pivots(doc, slot));
+    let own = own.unwrap_or_default();
+    Ok([own.rotate, own.scale])
+}
+
+/// The axes that the plane has now; none when the scale goes along the axes of the part.
+fn scale_axes(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    given: SourceArgs<'_>,
+) -> Result<Option<ScaleAxes>, DomainError> {
+    let Some(plane) = given.text(AXIS_PLANE) else {
+        return Ok(None);
+    };
+    let found = eval.evaluate(doc)?.item_axes(doc, plane);
+    let refuse = |cause| wire_err(format!("{} {plane:?}", given.label(AXIS_PLANE)), cause);
+    let [_, x_axis, y_axis] = found.map_err(refuse)?;
+    Ok(Some(ScaleAxes {
+        plane: plane.to_owned(),
+        x_axis,
+        y_axis,
+    }))
 }
 
 /// Change the size of an object in a plane, and turn it in that plane, about a pivot.
@@ -58,12 +99,12 @@ pub(crate) fn add_rotational_scale(
     let kind = KIND_ROTATIONAL_SCALE;
     let given = SourceArgs { args, kind };
     let placement = spiral_placement(doc, given)?;
-    let pivot = given.vector(PIVOT)?.unwrap_or_default();
     let source = ObjectSource::read(doc, eval, given)?;
+    let pivots = pivots(doc, eval, (given, &source))?;
     if given.count(STEP, 0)? == 0 {
-        return source.scaled(doc, kind, placement, pivot);
+        return source.scaled(doc, kind, placement, (pivots, None));
     }
-    let placed = placement.about(pivot);
+    let placed = ObjectChange::new(&placement, pivots, None).placed();
     let placed = placed.map_err(|cause| wire_err(given.label(PIVOT), cause))?;
     source.copy(doc, KIND_OBJECT_COPY, placed)
 }

@@ -31,4 +31,15 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
     pub(crate) fn body_placement(&self, (feature, output): (FeatureId, u32)) -> BodyPlacement {
         self.body_lineage.placement(BodySlot { feature, output })
     }
+
+    /// Whether `source` made the body in this slot, or a body that other features changed to it.
+    /// Example: `evaluation.body_came_from((scale, 0), curve)`.
+    pub(crate) fn body_came_from(
+        &self,
+        (feature, output): (FeatureId, u32),
+        source: FeatureId,
+    ) -> bool {
+        let slot = BodySlot { feature, output };
+        feature == source || self.body_lineage.candidates(source).any(|it| it == slot)
+    }
 }

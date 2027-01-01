@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
+mod blend_tools;
 mod primitives;
 mod window_tools;
 
@@ -294,15 +295,11 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.Paste", "Paste Objects"),
     ("Surface.PlanarizeCurve", "Curve Planarize"),
     ("Surface.GeometricOrientation", "Geometric Orientation"),
-    ("Surface.BlendCurveAddPoints", "Blend Curve Add Points"),
-    ("Surface.BlendConstraintContinuity", "Constraint Continuity"),
-    ("Surface.BlendConstraintDetach", "Detach Constraint"),
-    ("Surface.BlendCurveEdit", "Blend Curve Edit"),
-    ("Surface.BlendCurvePlanarize", "Blend Curve Planarize"),
-    ("Surface.BlendPointMakeMaster", "Blend Pt Make Master"),
-    ("Surface.PickBlendPoint", "Pick Blend Point"),
     ("Surface.Scale", "Scale"),
     ("Surface.Move", "Move"),
+    ("Surface.SetPivot", "Set Pivot"),
+    ("Surface.ConstructionVector", "Construction Vector"),
+    ("Surface.CenterPivot", "Center Pivot"),
     ("Surface.MoveCv", "Move CV"),
     ("Surface.MoveCvNormal", "Move CV Normal"),
     ("Surface.DragKeypoints", "Drag Keypoints"),
@@ -443,6 +440,7 @@ fn part_panel(spec: &CommandSpec) -> &'static str {
 fn display_name_for(spec: &CommandSpec) -> String {
     if let Some(&(_, name)) = DISPLAY_NAME_OVERRIDES
         .iter()
+        .chain(blend_tools::NAMES)
         .chain(window_tools::NAMES)
         .find(|&&(id, _)| id == spec.action_id)
     {
