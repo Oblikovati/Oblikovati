@@ -93,7 +93,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.object_look_panel_is_open()
             || self.display_panel_is_open()
             || self.view_form_is_open()
-            || self.pick_panel_is_open()
+            || self.pick_or_cv_panel_is_open()
+    }
+
+    /// The panels that go together with picks in the view.
+    fn pick_or_cv_panel_is_open(&self) -> bool {
+        self.pick_panel_is_open() || self.cv_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
@@ -109,12 +114,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_panel_without_apply()
             || self.commit_object_look_panel(keep_open)
             || self.commit_view_form(keep_open)
-            || self.commit_pick_panel(keep_open)
+            || self.commit_pick_or_cv_panel(keep_open)
             || self.commit_analysis_panel(keep_open)
         {
             return true;
         }
         self.commit_display_panel(keep_open) || self.commit_freeform_panel(keep_open)
+    }
+
+    fn commit_pick_or_cv_panel(&mut self, keep_open: bool) -> bool {
+        self.commit_pick_panel(keep_open) || self.commit_cv_panel(keep_open)
     }
 
     /// These panels have no Apply, thus OK always ends them.

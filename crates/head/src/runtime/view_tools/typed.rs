@@ -34,6 +34,10 @@ impl TypedNumbers {
         Ok(std::array::from_fn(factor))
     }
 
+    pub(in crate::runtime) fn numbers(&self) -> &[f64] {
+        &self.numbers
+    }
+
     /// One factor for X, Y and Z, from the present size.
     pub(in crate::runtime) fn uniform_factor(&self) -> Result<[String; 3], String> {
         match self.numbers.as_slice() {

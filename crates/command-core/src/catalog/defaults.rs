@@ -243,6 +243,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.BlendPointMakeMaster", "Blend Pt Make Master"),
     ("Surface.PickBlendPoint", "Pick Blend Point"),
     ("Surface.Scale", "Scale"),
+    ("Surface.MoveCv", "Move CV"),
+    ("Surface.MoveCvNormal", "Move CV Normal"),
     ("Surface.DragKeypoints", "Drag Keypoints"),
     ("Surface.KeypointLines", "Lines"),
     ("Surface.KeypointArc", "Arc"),

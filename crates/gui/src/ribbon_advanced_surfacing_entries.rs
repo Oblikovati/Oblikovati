@@ -121,9 +121,16 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
     ]
 }
 
-pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![
+fn vertex_entries() -> [SurfacingRibbonEntry; 3] {
+    [
         entry("Edit CVs", "Surface.CvSculpt"),
+        entry("Move CV", "Surface.MoveCv"),
+        entry("Move CV Normal", "Surface.MoveCvNormal"),
+    ]
+}
+
+pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let others = vec![
         entry("Lattice FFD", "Surface.DeformLattice"),
         entry("Bend", "Surface.DeformBend"),
         entry("Twist", "Surface.DeformTwist"),
@@ -138,7 +145,8 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Center Pivot", "Surface.CenterPivot"),
         entry("Set Pivot", "Surface.SetPivot"),
         entry("Local Axes", "Surface.LocalAxes"),
-    ]
+    ];
+    vertex_entries().into_iter().chain(others).collect()
 }
 
 pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {

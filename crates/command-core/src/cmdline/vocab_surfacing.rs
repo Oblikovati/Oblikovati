@@ -29,6 +29,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Edit.DuplicateObject", "DUPLICATEOBJECT", &["DUPO"], CommandCategory::Surface, CommandContext::Part, "Make copies or instances of surfaces and curves, each one moved more.", "DUPLICATEOBJECT (objects)"),
     CommandSpec::new("Edit.DuplicateMirror", "DUPLICATEMIRROR", &["DUPM"], CommandCategory::Surface, CommandContext::Part, "Make mirrored copies of surfaces and curves.", "DUPLICATEMIRROR (objects)"),
     CommandSpec::new("Surface.GeometricOrientation", "GEOMETRICORIENTATION", &[], CommandCategory::Surface, CommandContext::Part, "Turn the normal of a surface toward the camera.", "GEOMETRICORIENTATION (surface)"),
+    CommandSpec::new("Surface.MoveCv", "MOVECV", &[], CommandCategory::Surface, CommandContext::Part, "Move the picked control vertices of surfaces along X, Y and Z.", "MOVECV 0 0 5"),
+    CommandSpec::new("Surface.MoveCvNormal", "MOVECVNORMAL", &[], CommandCategory::Surface, CommandContext::Part, "Move the picked control vertices of surfaces along the normal.", "MOVECVNORMAL 3"),
     CommandSpec::new("Surface.Scale", "SURFSCALE", &[], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves by one factor.", "SURFSCALE (objects)"),
     CommandSpec::new("Surface.ScaleNonProportional", "SCALENONP", &["NPS"], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves by another factor in X, Y and Z.", "SCALENONP (objects)"),
     CommandSpec::new("Surface.RotationalScale", "ROTATIONALSCALE", &["RSC"], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves about a point and turn them.", "ROTATIONALSCALE (objects)"),

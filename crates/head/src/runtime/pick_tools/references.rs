@@ -2,7 +2,7 @@
 //! Pick Reference: the bodies that come from another file (#4405).
 
 use super::{bodies::body_item, layers::on_same_layers};
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, shell_actions::body_visibility::is_picked};
 use oblikovati_api::wire::BodyInfo;
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeMap;
@@ -37,6 +37,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let links = part.map(|part| part.document().derived_links());
         let links = links.unwrap_or_default().into_iter();
         links.map(|(feature, file)| (feature.0, file)).collect()
+    }
+
+    /// Whether the selection has a body that comes from another file, or a CV of one.
+    pub(in crate::runtime) fn reference_is_picked(&mut self) -> Result<bool, String> {
+        let (bodies, files) = (self.shown_bodies()?, self.reference_files());
+        let picked = self.selected_model_items();
+        let is_picked = |body: &BodyInfo| {
+            let cvs = format!("cv:{}:", body.key);
+            let mut picked = picked.iter();
+            is_picked(body, self.selected_model_items())
+                || picked.any(|item| item.starts_with(&cvs))
+        };
+        let mut bodies = bodies.iter();
+        Ok(bodies.any(|body| files.contains_key(&body.feature_id) && is_picked(body)))
     }
 
     /// The hit of Pick Reference with all bodies of its level.

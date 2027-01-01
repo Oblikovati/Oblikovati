@@ -149,6 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_evaluation_panel(name, value)
             || self.edit_view_form(name, value)
             || self.edit_pick_panel(name, value)
+            || self.edit_cv_panel(name, value)
     }
 
     /// Reset reads the camera again, and the other fields wait for OK. `false` when another panel

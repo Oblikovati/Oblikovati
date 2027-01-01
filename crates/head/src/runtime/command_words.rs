@@ -77,10 +77,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn numbers_for_tool(&self, line: &str) -> Option<TypedNumbers> {
         let of_view = self.frame.view_tools.typed(line);
-        of_view.or_else(|| self.frame.direct_body_pick.typed(line))
+        let of_body = || self.frame.direct_body_pick.typed(line);
+        of_view
+            .or_else(of_body)
+            .or_else(|| self.frame.cv_moves.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        if self.frame.cv_moves.is_running() {
+            return self.type_in_cv_tool(typed);
+        }
         match self.frame.direct_body_pick.is_running() {
             true => self.type_in_body_tool(typed),
             false => self.type_in_view_tool(typed),

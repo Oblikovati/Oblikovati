@@ -14,6 +14,7 @@ use crate::steps::{
                 add_flat_patch, body_box, body_keys, create_collection, create_set_of_panels,
             },
             drawn_panels::{click_panel, click_place, look_down_at},
+            notes::{recall, remember},
             saved_clouds::attach_cloud,
         },
         edit_panel::set_open_choice,
@@ -22,6 +23,7 @@ use crate::steps::{
         geometry_probe::Point3,
         shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
         surfaces_ext::faces::add_cube,
+        tool_picks::{assert_nothing_made, keep_features},
         tree_rows::shown_rows,
     },
     expect,
@@ -191,8 +193,12 @@ fn when_pick_reference(world: &mut BddWorld) {
 
 #[when("I try to move its CVs")]
 fn when_try_move_ref_cvs(world: &mut BddWorld) {
+    keep_features(world);
+    let [low, high] = body_box(world, REFERENCED);
+    remember(world, REFERENCED, &[low, high].concat());
     start_named_tool(world, "Move CV");
-    let [low, _] = body_box(world, REFERENCED);
+    // The drag below selects again, thus the reason is in the status bar only now.
+    expect::status(world, &["a reference cannot change here"]);
     let beside = [low[0] - 2.0, low[1] - 2.0, low[2]];
     drag_places(world, low, beside);
 }
@@ -255,9 +261,10 @@ fn then_referenced_surface_picked(world: &mut BddWorld) {
 
 #[then("the edit is refused")]
 fn then_edit_refused(world: &mut BddWorld) {
+    assert_nothing_made(world);
     let read = body_box(world, REFERENCED);
-    assert_eq!(read, [[0.0; 3], [10.0, 10.0, 0.0]], "box of the surface");
-    expect::text_shown(world, &["reference"]);
+    let before = recall(world, REFERENCED);
+    assert_eq!(read.concat(), before, "box in cm of the referenced body");
 }
 
 #[then("the locator is picked and can be deleted")]

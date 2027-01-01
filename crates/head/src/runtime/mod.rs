@@ -39,6 +39,7 @@ mod continuity_badges;
 mod continuous_picks;
 mod curve_overlay;
 mod cut_edges;
+mod cv_moves;
 mod deferred_drawings;
 mod desktop_open;
 mod direct_body_tools;

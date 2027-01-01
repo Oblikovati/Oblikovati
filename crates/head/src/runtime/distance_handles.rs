@@ -247,6 +247,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let consumed = self.try_route_distance_handle(event)
             || self.try_route_blend_drag(event)
             || self.try_route_keypoint_drag(event)
+            // The GUI would end the selection with this press, and the tool moves the selection.
+            || self.try_route_cv_drag(event)
             || self.delete_key_takes_objects(event)
             || self.consume_runtime_viewport_event(event);
         consumed && !was_held && !self.holds_handle()
