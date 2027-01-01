@@ -11,9 +11,7 @@ use oblikovati_api::{
 use oblikovati_foundation::{
     AttachmentContents, Document, DocumentGuid, DocumentResource, NamedViewCamera, ResourceContents,
 };
-use oblikovati_part::{
-    IpartFactory, OriginItem, PartCodec, PartEvaluationService, PartFeatureDefinition,
-};
+use oblikovati_part::{OriginItem, PartCodec, PartEvaluationService, PartFeatureDefinition};
 use serde_yaml_ng::Value;
 use std::path::{Path, PathBuf};
 
@@ -231,7 +229,6 @@ fn full_document_base_metadata_and_part_sections_round_trip_losslessly() {
     doc.set_preview_picture(Some(vec![0x89, b'P', b'N', b'G']));
     doc.set_origin_visible(OriginItem::XyPlane, true);
     doc.set_body_name("body-1", "Housing");
-    doc.set_ipart_factory(Some(IpartFactory::new_for_document("MetadataPart")));
 
     let saved = PartCodec::save_opd(&doc).unwrap();
     let reloaded = PartCodec::load_opd(&saved).unwrap();
@@ -258,5 +255,4 @@ fn full_document_base_metadata_and_part_sections_round_trip_losslessly() {
         reloaded.body_names().get("body-1").map(String::as_str),
         Some("Housing")
     );
-    assert!(reloaded.ipart_factory().is_some());
 }

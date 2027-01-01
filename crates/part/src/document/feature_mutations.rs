@@ -443,9 +443,9 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{IpartFactory, PartDocument};
-    /// fn attach(doc: &mut PartDocument, factory: Option<IpartFactory>) {
-    ///     doc.set_ipart_factory(factory);
+    /// use oblikovati_part::PartDocument;
+    /// fn copy_factory(source: &PartDocument, copy: &mut PartDocument) {
+    ///     copy.set_ipart_factory(source.ipart_factory().cloned());
     /// }
     /// ```
     pub fn set_ipart_factory(&mut self, factory: Option<IpartFactory>) {

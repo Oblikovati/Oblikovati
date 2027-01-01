@@ -197,10 +197,13 @@ impl WorkspaceState {
         let Some(index) = back else {
             let (_, projection) = self.camera_for_document(document);
             self.set_document_camera_view(document, &camera_view(camera, projection));
+            self.set_document_optics(document, camera.optics);
             return Ok(());
         };
-        let shown = &mut self.document_views(document).views[index].camera;
+        let state = self.document_views(document);
+        let shown = &mut state.views[index].camera;
         *shown = camera_view(camera, shown.projection);
+        state.optics[index] = camera.optics;
         Ok(())
     }
 

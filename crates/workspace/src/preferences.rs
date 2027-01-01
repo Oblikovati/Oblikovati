@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! User-scoped workspace preferences: keymap, marking menus, themes, UI scale, and options.
 
+use crate::ViewLooks;
 use oblikovati_assets::{
     AssetCodec, BuiltinAssetCatalog, ColorSchemeRegistry, ProjectAssetLibrary,
 };
@@ -39,6 +40,8 @@ pub struct WorkspacePreferences {
     pub marking_menu_display: MarkingMenuDisplay,
     pub themes: ThemeLibrary,
     pub ui_scale: UiScaleOptions,
+    /// Each change goes through [`crate::Workspace::keep_view_looks`], which checks it.
+    pub(crate) view_looks: ViewLooks,
     pub options: ApplicationOptions,
     pub color_schemes: ColorSchemeRegistry,
     pub project_assets: ProjectAssetLibrary,
@@ -53,6 +56,7 @@ impl Default for WorkspacePreferences {
             marking_menu_display: MarkingMenuDisplay::default(),
             themes: ThemeLibrary::new(Vec::new(), "Dark").expect("embedded themes are valid"),
             ui_scale: UiScaleOptions::default(),
+            view_looks: ViewLooks::default(),
             options: ApplicationOptions::default(),
             color_schemes: ColorSchemeRegistry::default(),
             project_assets: ProjectAssetLibrary::default(),

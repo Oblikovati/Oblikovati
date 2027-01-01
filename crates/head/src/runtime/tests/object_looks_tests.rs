@@ -169,6 +169,27 @@ fn the_view_keeps_xray_with_a_start_value_that_a_bright_face_shows() {
     assert_eq!(rt.workspace().camera().optics.xray, Some(0.3));
 }
 
+/// Only the picture is new: the document has no change and no step for Undo.
+#[test]
+fn draw_precision_changes_the_picture_and_not_the_document() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let args = json!({"shape": "cylinder", "radius": "50 mm", "height": "20 mm"});
+    let round = json!({"kind": "surfacePrimitive", "args": args});
+    call_wire(&mut rt, METHOD_FEATURES_ADD, round);
+    frame(&mut rt);
+    let document = |rt: &Runtime| rt.workspace().active_document().unwrap().generation();
+    let (usual, generation) = (opacities(&rt).len(), document(&rt));
+    set(&mut rt, "View.DrawPrecision", ["Draw Precision", "1"]);
+    assert!(opacities(&rt).len() > 2 * usual);
+    assert_eq!(rt.workspace().view_looks().draw_precision, 1.0);
+    set(&mut rt, "View.DrawPrecision", ["Draw Precision", "0.5"]);
+    assert_eq!(opacities(&rt).len(), usual);
+    assert_eq!(document(&rt), generation);
+    set(&mut rt, "View.DrawPrecision", ["Draw Precision", "1.5"]);
+    assert!(rt.status_message.contains("expected a number"));
+}
+
 #[test]
 fn xray_shows_and_picks_the_curve_behind_a_face() {
     let _lease = crate::test_context::acquire();

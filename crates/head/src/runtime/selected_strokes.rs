@@ -128,7 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             curves,
             axes,
             color,
-            width: self.frame.object_looks.picked_width,
+            width: self.workspace.view_looks().picked_width,
         })
     }
 

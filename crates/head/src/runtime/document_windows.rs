@@ -37,7 +37,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             closed.map_err(|cause| cause.to_string())
         })?;
         self.frame.parked_sketches.remove(&id);
-        self.frame.object_looks.shown_kinds.forget(id);
         Ok(())
     }
 

@@ -13,7 +13,32 @@ use serde_yaml_ng::Value;
 
 const OPTICS_KEY: &str = "viewOptics";
 
-/// Another scale in the vertical direction, the clipping planes, and the Xray look of one view.
+/// The groups of objects that a view does not show. They are not hidden in the document itself.
+///
+/// # Example
+/// ```
+/// let optics = oblikovati_storage::ViewOptics::default();
+/// assert!(!optics.hidden.grid);
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct HiddenKinds {
+    /// The bodies and the curves.
+    pub model: bool,
+    pub curves: bool,
+    pub grid: bool,
+    /// The work planes, axes, and points.
+    pub construction: bool,
+}
+
+impl HiddenKinds {
+    fn is_none(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+/// Another scale in the vertical direction, the clipping planes, the Xray look, and the hidden
+/// groups of one view.
 ///
 /// # Example
 /// ```
@@ -35,6 +60,8 @@ pub struct ViewOptics {
     /// How opaque the curves behind the faces are, from 0 to 1, while Xray is on.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub xray: Option<f64>,
+    #[serde(skip_serializing_if = "HiddenKinds::is_none")]
+    pub hidden: HiddenKinds,
 }
 
 impl ViewOptics {
