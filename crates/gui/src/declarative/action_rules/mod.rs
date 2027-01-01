@@ -17,6 +17,7 @@ mod windows;
 use crate::{GuiCommandState, GuiShellAction};
 use domain::ActionDomain;
 pub use drawing::drawing_command_needs_model;
+pub use part::BASE_FEATURE_KIND;
 
 impl GuiShellAction {
     /// Preserve Go empty-stack enablement; example: `GuiShellAction::Undo.enabled(&state)`.

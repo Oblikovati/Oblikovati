@@ -8,6 +8,7 @@ mod appearance_windows_tests;
 mod assembly_panels_tests;
 mod assembly_simplify_tests;
 mod asset_panel_tests;
+mod base_feature_tests;
 mod bom_window_tests;
 mod browser_layers_tests;
 mod browser_locators_tests;
