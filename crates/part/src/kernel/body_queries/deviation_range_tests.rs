@@ -116,7 +116,7 @@ fn a_search_that_stops_at_the_sample_limit_tells_its_error() {
 fn a_view_from_above_does_not_count_the_height() {
     let from = line([0.0; 3], [10.0, 0.0, 0.0]);
     let to = line([0.0, 3.0, 4.0], [10.0, 3.0, 4.0]);
-    let seen = DeviationTarget::seen_edge(&to, [0.0, 0.0, -1.0]).unwrap();
+    let seen = DeviationTarget::curves(std::slice::from_ref(&to), Some([0.0, 0.0, -1.0])).unwrap();
     let [flat, space] = [seen, near(&to)].map(|to| deviation_range(&from, ALL, &to).unwrap());
     assert!((flat.most.distance - 3.0).abs() < 1e-9 && (space.most.distance - 5.0).abs() < 1e-9);
     assert!((flat.most.foot[2] - 4.0).abs() < 1e-9, "{:?}", flat.most);

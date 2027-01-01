@@ -25,7 +25,7 @@ fn click(rt: &mut Runtime) {
     let pixel = rt
         .badge_pixel([0.5, 0.5, 0.0])
         .expect("a place in the view");
-    assert!(rt.try_route_evaluation_click(pixel));
+    assert!(rt.try_route_evaluation_click(pixel, false));
     frame(rt);
 }
 

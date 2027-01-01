@@ -3,6 +3,7 @@
 
 use super::{
     Locator, LocatorAnchor, LocatorCache, LocatorKind, LocatorOptions, LocatorSlot,
+    deviation_display::divide_comb,
     document::refused,
     list_field::{PICK, PICK_ALL},
     measurement::LocatorReading,
@@ -51,6 +52,8 @@ pub struct ShownLocator {
     pub edges: Vec<([f64; 3], String, bool)>,
     /// The lines of a comb, each with whether the check passes there.
     pub comb: Vec<(Vec<[f64; 3]>, bool)>,
+    /// The needles whose size is outside the display thresholds.
+    pub grey: Vec<Vec<[f64; 3]>>,
     /// Why the locator has no value now.
     pub problem: Option<String>,
 }
@@ -392,7 +395,10 @@ impl ShownLocator {
             let text = value.text(units, locator);
             (value.name.to_owned(), text, at, value.at)
         }));
+        let [needles, grey] = divide_comb(&locator.options, reading.needles);
         (self.lines, self.marks) = (reading.lines, reading.marks);
+        self.lines.extend(needles);
+        self.grey = grey;
         self.marker = reading.marker;
         (self.stations, self.edges) = (reading.stations, reading.edges);
         self.comb = reading.comb;

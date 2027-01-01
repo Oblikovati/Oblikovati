@@ -33,6 +33,21 @@ impl PartDocument {
         Some(self.locator(id).ok()?.kind.tool().command)
     }
 
+    /// The first item that the user selected for a locator, in the form that
+    /// [`Self::add_locator`] takes.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert_eq!(doc.first_locator_item(7), None);
+    /// ```
+    pub fn first_locator_item(&self, id: u64) -> Option<String> {
+        let first = self.locator(id).ok()?.anchors.first()?;
+        Some(first.to_string())
+    }
+
     /// The panel of a locator with the `changes` of the user; `None` for a locator without options.
     ///
     /// # Example
