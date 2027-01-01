@@ -15,8 +15,10 @@ use crate::{
     workspace_sketch_annotations::with_shown_sketch,
     workspace_state::WorkspaceState,
 };
-use helpers::{collect_part_browser_items, non_part_browser_items};
-pub(crate) use helpers::{collect_part_face_meshes, display_mesh_options};
+use helpers::non_part_browser_items;
+pub(crate) use helpers::{
+    collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
+};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},

@@ -8,6 +8,7 @@ fn native_light_distinguishes_faces_with_the_same_material() {
     let color = [0.7, 0.6, 0.5, 1.];
     let scene = ViewportScene {
         background: [0., 0., 0.],
+        dotted_faces: Default::default(),
         triangles: vec![
             ViewportTriangle {
                 face_index: None,
@@ -46,6 +47,7 @@ fn lighting_retains_each_faces_material_color() {
     let mut view = runtime.open_offscreen([320, 240]).unwrap();
     let scene = ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![
             ViewportTriangle {
                 face_index: None,
@@ -97,6 +99,7 @@ fn isometric_cube_has_three_visible_face_tones() {
     }
     let mut scene = ViewportScene {
         background: [0., 0., 0.],
+        dotted_faces: Default::default(),
         triangles,
     };
     view.submit(&scene).unwrap();
@@ -166,6 +169,7 @@ fn reversed_visible_face_keeps_ambient_color() {
     };
     view.submit(&ViewportScene {
         background: [0., 0., 0.],
+        dotted_faces: Default::default(),
         triangles: vec![triangle],
     })
     .unwrap();
@@ -192,6 +196,7 @@ fn per_vertex_normals_produce_smooth_phong_gradient_across_one_triangle() {
     };
     view.submit(&ViewportScene {
         background: [0., 0., 0.],
+        dotted_faces: Default::default(),
         triangles: vec![triangle],
     })
     .unwrap();

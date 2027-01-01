@@ -30,6 +30,7 @@ impl Stage {
         let faces = squares.iter().enumerate();
         let scene = ViewportScene {
             background: [0.; 3],
+            dotted_faces: Default::default(),
             triangles: faces.flat_map(|(face, of)| square(face, *of)).collect(),
         };
         view.submit(&scene).expect("scene");
@@ -125,6 +126,24 @@ fn an_edge_shows_and_an_edge_behind_a_face_shows_only_when_asked() {
     assert!((10..48).contains(&on), "a dashed line: {on}");
     stage.look(&ViewportLook::default());
     assert_eq!(stage.picture(), plain);
+}
+
+/// Only the old shape has dots, and the dots go with it (#4405).
+#[test]
+fn the_edges_of_an_old_shape_are_dotted() {
+    let mut stage = Stage::new(&[(1.5, 0., GRAY), (0.5, 1., GRAY)]);
+    let plain = stage.picture();
+    let look = with_edges(ViewportFaces::Lit, ViewportEdges::Visible);
+    stage.look(&look);
+    let solid = [0.5, 1.5].map(|x| stage.changed(x, &plain));
+    stage.scene.dotted_faces.insert(0);
+    stage.view.submit(&stage.scene).expect("scene");
+    assert_eq!(stage.changed(0.5, &plain), solid[0]);
+    let dots = stage.changed(1.5, &plain);
+    assert!((5..solid[1] - 5).contains(&dots), "{dots} of {solid:?}");
+    stage.scene.dotted_faces.clear();
+    stage.view.submit(&stage.scene).expect("scene");
+    assert_eq!(stage.changed(1.5, &plain), solid[1]);
 }
 
 /// The desktop shows edges in its window, and renders the other document windows at the same time.

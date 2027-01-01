@@ -8,8 +8,10 @@ use crate::{
     part_panel_commit::{change_part, feature_kind, give_parameters, refused_values},
     types::WorkspaceError,
     workspace::Workspace,
-    workspace_desktop::{WorkspaceDisplaySnapshot, collect_part_face_meshes},
-    workspace_face_mesh::WorkspaceFaceMesh,
+    workspace_desktop::{
+        WorkspaceDisplaySnapshot, collect_part_browser_items, collect_part_face_meshes,
+    },
+    workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
@@ -28,6 +30,16 @@ impl WorkspaceDisplaySnapshot {
     /// The linear color of the faces that an open panel makes or changes.
     pub const ADDED_RGBA: [f32; 4] = ADDED_RGBA;
 
+    /// True for a face with the color of a face that the previewed feature makes, changes or removes.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let changed = snapshot.faces.iter().filter(|face| WorkspaceDisplaySnapshot::is_changed_face(face));
+    /// ```
+    pub fn is_changed_face(face: &WorkspaceFaceMesh) -> bool {
+        [ADDED_RGBA, REMOVED_RGBA].map(Some).contains(&face.color)
+    }
+
     /// Give [`Self::ADDED_RGBA`] to each face that `before` does not have in this form, and count
     /// these faces. A panel that is not a part feature draws its preview with it.
     ///
@@ -39,6 +51,13 @@ impl WorkspaceDisplaySnapshot {
         tint_changes(&before.faces, &mut self.faces, ADDED_RGBA)
     }
 }
+
+/// The faces of the previewed part, its result lines, and the health of its features.
+type PreviewedFaces = (
+    Vec<WorkspaceFaceMesh>,
+    Vec<String>,
+    Vec<WorkspaceBrowserItem>,
+);
 
 /// One preview: the document, the way to make the feature, and its values.
 pub(crate) struct PreviewRequest {
@@ -65,7 +84,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(mut snapshot) = self.active_display_snapshot()? else {
             return Ok(None);
         };
-        let (mut faces, result_lines) = self.previewed_faces(&request)?;
+        let (mut faces, result_lines, rows) = self.previewed_faces(&request)?;
         let color = change_color(&request.values);
         tint_changes(&snapshot.faces, &mut faces, color);
         if let ToolLaunchMode::Edit { target_id } = request.mode {
@@ -75,6 +94,7 @@ impl<F: DocumentFiles> Workspace<F> {
             self.append_removed_faces(&request, &snapshot.faces, &mut faces)?;
         }
         (snapshot.faces, snapshot.result_lines) = (faces, result_lines);
+        snapshot.browser_features = rows;
         Ok(Some(snapshot))
     }
 
@@ -223,7 +243,7 @@ impl<F: DocumentFiles> Workspace<F> {
     fn previewed_faces(
         &mut self,
         request: &PreviewRequest,
-    ) -> Result<(Vec<WorkspaceFaceMesh>, Vec<String>), WorkspaceError> {
+    ) -> Result<PreviewedFaces, WorkspaceError> {
         let (copy, evaluated) = self.previewed_part(request)?;
         let mut faces = collect_part_face_meshes(&copy, &evaluated)?;
         if request.command == "Pattern.Mirror" {
@@ -236,6 +256,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok((
             faces,
             PartFeatureSlice::result_lines(&copy, &evaluated, edited),
+            collect_part_browser_items(&copy, &evaluated),
         ))
     }
 

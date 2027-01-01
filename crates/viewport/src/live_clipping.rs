@@ -21,6 +21,7 @@ pub fn clip_scene_with_planes(
     };
     let scene = ViewportScene {
         background: scene.background,
+        dotted_faces: scene.dotted_faces.clone(),
         triangles,
     };
     ClippedScene { scene, defects }
