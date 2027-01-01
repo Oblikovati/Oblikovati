@@ -131,7 +131,9 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
 
 fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
-        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
+        "Surface.Rebuild" | "Surface.Fair" | curve_edit::REBUILD_COMMAND => {
+            achieved::is_shown(field, shown.0)
+        }
         align_panel::COMMAND => align_panel::align_shows(field, shown.0),
         "Edit.DuplicateMirror" => object_copy::is_shown(field, shown.0),
         curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),

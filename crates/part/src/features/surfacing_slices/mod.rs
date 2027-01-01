@@ -274,6 +274,10 @@ fn edited_curve_kind(op: &SurfacingOperation) -> PartFeatureKind {
             kind: SurfacingCurveKind::CurveFillet,
             ..
         } => PartFeatureKind::CurveFillet,
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::RebuildCurve,
+            ..
+        } => PartFeatureKind::RebuildCurve,
         _ => PartFeatureKind::EditCurve,
     }
 }
