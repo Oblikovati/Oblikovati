@@ -3,6 +3,7 @@
 //! follow (#4405). The change comes with the release of the button as one undo step.
 
 mod arc_side;
+mod stroke;
 
 use super::{DesktopRuntime, blend_curve_tools::front_part, blend_drags::ring};
 use oblikovati_api::wire::METHOD_FEATURES_EDIT;
@@ -32,6 +33,7 @@ pub(super) struct KeypointDrags {
     keypoints: Vec<Keypoint>,
     /// The keypoint that the pointer holds, and its new place.
     held: Option<(Keypoint, Option<[f64; 3]>)>,
+    stroke: stroke::StrokeTool,
 }
 
 impl KeypointDrags {
@@ -43,7 +45,7 @@ impl KeypointDrags {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_keypoint_command(&mut self, command: &str) -> Result<bool, String> {
         if command != COMMAND {
-            return Ok(false);
+            return self.try_stroke_command(command);
         }
         front_part!(self).map_err(|cause| format!("{NAME}: {cause}"))?;
         self.dismiss_all_domain_panels(true);
@@ -80,11 +82,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn holds_keypoint(&self) -> bool {
-        self.frame.keypoint_drags.held.is_some()
+        self.frame.keypoint_drags.held.is_some() || self.holds_stroke()
     }
 
     /// Give the event to the tool; `true` when it must not go to other consumers.
     pub(super) fn try_route_keypoint_drag(&mut self, event: &ViewportEvent) -> bool {
+        self.try_route_stroke(event) || self.try_route_held_keypoint(event)
+    }
+
+    fn try_route_held_keypoint(&mut self, event: &ViewportEvent) -> bool {
         match event {
             ViewportEvent::Focus(false) | ViewportEvent::Mapped(false) => {
                 self.frame.keypoint_drags.held = None;
@@ -168,6 +174,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The square of each keypoint, and the way of the one that the pointer holds.
     pub(super) fn apply_keypoint_drags(&self, commands: &mut GuiCommandState) {
+        self.show_stroke(commands);
         let drags = &self.frame.keypoint_drags;
         let places = drags.keypoints.iter().map(|(at, _)| *at);
         let held = drags

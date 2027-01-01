@@ -32,5 +32,6 @@ mod project_curve;
 mod project_inputs;
 mod saved_sections;
 mod section_curves;
+mod sketch_curve;
 mod surface_offsets;
 pub(crate) mod two_curve_tools;

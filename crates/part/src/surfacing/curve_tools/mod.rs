@@ -10,6 +10,7 @@ pub mod fillet;
 pub mod keypoint_ext;
 mod math;
 mod sample_fit;
+mod stroke_fit;
 mod tangent_line;
 
 #[cfg(test)]
@@ -21,11 +22,14 @@ mod cut_loops_tests;
 #[cfg(test)]
 mod sample_fit_tests;
 #[cfg(test)]
+mod stroke_fit_tests;
+#[cfg(test)]
 mod tangent_line_tests;
 #[cfg(test)]
 mod tests;
 
 pub(crate) use sample_fit::fit_through;
+pub(crate) use stroke_fit::{StrokeFit, fit_stroke};
 
 pub use combine::combine_projections;
 pub use crossing::trim_curve_at_crossing;

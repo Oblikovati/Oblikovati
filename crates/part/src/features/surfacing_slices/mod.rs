@@ -84,6 +84,7 @@ pub(crate) mod shape_panels;
 mod sketch_loop;
 pub(crate) mod skin;
 mod source_args;
+mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
 pub(crate) mod surface_curve;
