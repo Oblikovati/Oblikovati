@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for `advanced_surfacing_menu_ws2/steps_file_bridges.rs` (#4304).
 
-use crate::steps::advanced_surfacing::assertions::{assert_views_min, live_bodies};
+use crate::steps::advanced_surfacing::assertions::live_bodies;
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, ensure_cv_curve, ensure_part_doc,
 };

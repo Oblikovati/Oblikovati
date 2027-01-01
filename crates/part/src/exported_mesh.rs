@@ -98,21 +98,20 @@ impl ExportedMesh {
     /// Example: `ExportedMesh::from_binary_stl(&bytes)?.open_edge_count()`.
     pub(crate) fn from_binary_stl(bytes: &[u8]) -> Result<Self, String> {
         let body = bytes.get(STL_HEADER..).unwrap_or_default();
-        let records = body.chunks_exact(STL_RECORD);
-        if records.len() == 0 || !records.remainder().is_empty() {
+        let (records, rest) = body.as_chunks::<STL_RECORD>();
+        if records.is_empty() || !rest.is_empty() {
             return Err(format!(
                 "mesh of {} bytes: expected a binary STL file with triangles",
                 bytes.len()
             ));
         }
         let mut stitcher = Stitcher::default();
-        let corners = records.map(|record| [0, 1, 2].map(|it| corner_of_record(record, it)));
-        let triangles = corners.map(|corners| corners.map(|at| stitcher.corner(at)));
+        let triangles = records.iter().map(|record| {
+            [0, 1, 2].map(|corner| stitcher.corner(corner_of_record(record, corner)))
+        });
         let triangles = triangles.filter(is_area).collect();
-        let mut mesh = Self {
-            corners: stitcher.corners,
-            triangles,
-        };
+        let corners = stitcher.corners;
+        let mut mesh = Self { corners, triangles };
         mesh.turn_outwards();
         Ok(mesh)
     }
