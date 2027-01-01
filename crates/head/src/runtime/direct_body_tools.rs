@@ -235,3 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 #[cfg(test)]
 #[path = "direct_body_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mesh_bodies_tests.rs"]
+mod mesh_bodies_tests;
