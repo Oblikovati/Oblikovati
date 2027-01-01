@@ -2,7 +2,7 @@
 //! Tools without options: they change the selected bodies at once, or each body that the user
 //! clicks (#4405).
 
-use super::{DesktopRuntime, shell_actions::requests::WireRequest};
+use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
@@ -15,6 +15,8 @@ enum BodyChange {
     Feature(&'static str),
     /// Turn the normal toward the camera. The side is known only at a clicked point.
     TowardCamera,
+    /// Change the size by the three factors that the user types. A click selects as usual.
+    Scales(&'static str),
 }
 
 /// One row for each tool.
@@ -25,7 +27,17 @@ struct DirectBodyTool {
     change: BodyChange,
 }
 
-const TOOLS: [DirectBodyTool; 2] = [
+impl DirectBodyTool {
+    fn request(&self) -> String {
+        let prompt = match self.change {
+            BodyChange::Scales(_) => "Enter SCALES (x, y, z) (ABS)",
+            _ => PROMPT,
+        };
+        format!("{}: {prompt}", self.name)
+    }
+}
+
+const TOOLS: [DirectBodyTool; 3] = [
     DirectBodyTool {
         command: "Surface.ZeroTransforms",
         name: "Zero Transforms",
@@ -35,6 +47,12 @@ const TOOLS: [DirectBodyTool; 2] = [
         command: "Surface.GeometricOrientation",
         name: "Geometric Orientation",
         change: BodyChange::TowardCamera,
+    },
+    DirectBodyTool {
+        command: "Surface.ScaleNonProportional",
+        name: "Non-p Scale",
+        // The contract has no name for this kind.
+        change: BodyChange::Scales("scaleNonProportional"),
     },
 ];
 const PROMPT: &str = "Select a surface or a solid";
@@ -46,6 +64,16 @@ pub(super) struct DirectBodyPick(Option<(&'static DirectBodyTool, DocumentId)>);
 impl DirectBodyPick {
     pub(super) fn stop(&mut self) {
         self.0 = None;
+    }
+
+    pub(super) fn is_running(&self) -> bool {
+        self.0.is_some()
+    }
+
+    /// The numbers of a line for a tool that reads them; `None` when the line is a command.
+    pub(super) fn typed(&self, line: &str) -> Option<TypedNumbers> {
+        let (tool, _) = self.0?;
+        matches!(tool.change, BodyChange::Scales(_)).then(|| TypedNumbers::read(line))?
     }
 }
 
@@ -64,7 +92,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         if !self.apply_to_selection(tool)? {
             self.frame.direct_body_pick.0 = Some((tool, document));
-            self.status_message = format!("{}: {PROMPT}", tool.name);
+            self.status_message = tool.request();
         }
         Ok(true)
     }
@@ -74,13 +102,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let BodyChange::Feature(kind) = tool.change else {
             return Ok(false);
         };
-        let picked = self.picked_bodies()?.into_iter().map(|body| body.key);
-        let picked: Vec<String> = picked.collect();
+        let picked = self.picked_keys()?;
         if picked.is_empty() {
             return Ok(false);
         }
         self.apply_to_bodies((tool, kind), &picked)?;
         Ok(true)
+    }
+
+    pub(super) fn picked_keys(&mut self) -> Result<Vec<String>, String> {
+        let picked = self.picked_bodies()?.into_iter();
+        Ok(picked.map(|body| body.key).collect())
+    }
+
+    /// Change the size of the selected objects by the typed factors, as one undo step. The tool
+    /// stays for the next factors.
+    pub(super) fn type_in_body_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        let Some((tool, _)) = self.frame.direct_body_pick.0 else {
+            return Err("expected a running tool, got none".into());
+        };
+        let BodyChange::Scales(kind) = tool.change else {
+            return Err(format!("{}: expected no numbers", tool.name));
+        };
+        let scales = typed.factors()?;
+        let picked = self.picked_keys()?;
+        if picked.is_empty() {
+            return Err(format!("{}: select surfaces or curves first", tool.name));
+        }
+        self.in_one_step(tool.name, |rt| {
+            let mut picked = picked.iter();
+            picked.try_for_each(|key| rt.scale_body(kind, key, &scales))
+        })?;
+        self.status_message = tool.request();
+        Ok(())
+    }
+
+    fn scale_body(&mut self, kind: &str, key: &str, scales: &[String; 3]) -> Result<(), String> {
+        let args = json!({ "source": { "referenceKey": key }, "scale": scales });
+        let request = json!({ "kind": kind, "args": args });
+        self.run_request(&WireRequest::new(METHOD_FEATURES_ADD, &request)?)
     }
 
     fn apply_to_bodies(
@@ -103,7 +163,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some((tool, document)) = self.frame.direct_body_pick.0 else {
             return false;
         };
-        if Some(document) != front || self.view_is_covered(position) {
+        let selects = matches!(tool.change, BodyChange::Scales(_));
+        if selects || Some(document) != front || self.view_is_covered(position) {
             return false;
         }
         if let Err(reason) = self.apply_to_body_at(tool, position) {
@@ -123,7 +184,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         match self.pick_surface_at(position)? {
             Some(hit) => self.apply_to_bodies((tool, kind), &[hit.body_key]),
-            None => Err(format!("{}: {PROMPT}", tool.name)),
+            None => Err(tool.request()),
         }
     }
 

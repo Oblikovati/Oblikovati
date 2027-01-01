@@ -434,7 +434,8 @@ fn refresh_surface_op_inputs(
             refresh_single_surface(base_surface, ctx)?;
         }
         SurfacingOperation::Flange { spec } => refresh_single_surface(&mut spec.base_surface, ctx)?,
-        SurfacingOperation::PlacedCopy { body, .. } => refresh_instance(body, ctx)?,
+        SurfacingOperation::PlacedCopy { body, .. }
+        | SurfacingOperation::ScaledObject { body, .. } => refresh_instance(body, ctx)?,
         _ => return refresh_surface_pair_op_inputs(op, ctx),
     }
     Ok(true)

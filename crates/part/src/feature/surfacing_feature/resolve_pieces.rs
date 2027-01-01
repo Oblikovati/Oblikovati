@@ -18,7 +18,7 @@ use crate::{
         fillets_blends::SurfaceFilletSpec,
         primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError},
         symmetry::{SurfaceBoundaryEdge, SymmetryPlane},
-        uv_directions::{change_uv_directions, edge_numbers_before},
+        uv_directions::{UvChange, change_uv_directions, edge_numbers_before},
     },
 };
 
@@ -161,6 +161,9 @@ impl ResolvedSurfacingFeature {
         match &self.operation {
             SurfacingOperation::ReverseUv { change, .. } => {
                 Some(edge_numbers_before(body, *change))
+            }
+            SurfacingOperation::ScaledObject { placement, .. } if placement.reverses_u() => {
+                Some(edge_numbers_before(body, UvChange::ReverseU))
             }
             _ => None,
         }

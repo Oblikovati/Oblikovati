@@ -29,7 +29,7 @@ use std::cell::OnceCell;
 const VERTEX_KEY: u32 = 3;
 
 /// The reference of an edge, and a position on it.
-type EdgeHit = (String, [f64; 3]);
+pub(super) type EdgeHit = (String, [f64; 3]);
 
 /// The reference key of a vertex, and its position.
 type NamedPoint = (Vec<u8>, [f64; 3]);
@@ -209,18 +209,6 @@ impl EvaluatedPart {
         self.surface_item(sight)
     }
 
-    fn body_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        let Some(pick) = self.nearest_pick(sight.part, sight.line, sight.spans)? else {
-            return Ok(None);
-        };
-        let is_picked = |body: &NamedSolid| {
-            let key = body.body_reference_key(self.scope(), self.document_guid());
-            key.is_ok_and(|key| key.to_vec() == pick.body_key)
-        };
-        let index = self.evaluation().ordered_bodies().position(is_picked);
-        Ok(index.map(|index| format!("body/{index}")))
-    }
-
     /// The visible edge under a view line as `edge:<key>`, and the exact position on it that is
     /// nearest to the line. The arguments are as in [`Self::pick_item`].
     ///
@@ -254,7 +242,7 @@ impl EvaluatedPart {
         Ok(nearest.map(|(_, item)| item))
     }
 
-    fn widest_pick_radius(&self, sight: &Sight<'_>) -> Result<f64, DomainError> {
+    pub(super) fn widest_pick_radius(&self, sight: &Sight<'_>) -> Result<f64, DomainError> {
         let reaches = self
             .vertices(sight.part)?
             .into_iter()
@@ -262,7 +250,7 @@ impl EvaluatedPart {
         Ok(sight.radius(reaches.fold(0.0, f64::max)))
     }
 
-    fn collect_body_edge_hits(
+    pub(super) fn collect_body_edge_hits(
         &self,
         body: &NamedSolid,
         sight: &Sight<'_>,

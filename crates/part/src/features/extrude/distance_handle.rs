@@ -9,7 +9,12 @@ use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
     features::{
-        panel_input::PanelInput, spec::InitialPanelValues, surfacing_slices::align_handles,
+        panel_input::PanelInput,
+        spec::InitialPanelValues,
+        surfacing_slices::{
+            align_handles,
+            object_scale::{self, ROTATIONAL_COMMAND},
+        },
     },
 };
 use oblikovati_foundation::DomainError;
@@ -20,8 +25,10 @@ use oblikovati_sketch::DocumentSketchId;
 pub enum HandleUnit {
     /// A length. The ratio gives it in cm.
     Length,
-    /// A number without a unit, for example a scale.
+    /// The size of a tangent, a number without a unit.
     Number,
+    /// The factor of the size of an object.
+    Scale,
 }
 
 /// One distance of the open panel: a line from the profile to the end of its side.
@@ -44,6 +51,15 @@ impl DistanceHandle {
     /// True when the field holds a length, and false for a number such as a scale.
     pub fn has_unit(&self) -> bool {
         self.unit == HandleUnit::Length
+    }
+
+    /// What a number without a unit is. A length tells it by its unit.
+    pub fn word(&self) -> &'static str {
+        match self.unit {
+            HandleUnit::Length => "",
+            HandleUnit::Number => "Tangent ",
+            HandleUnit::Scale => "Scale ",
+        }
     }
 }
 
@@ -72,6 +88,7 @@ impl EvaluatedPart {
             align_handles::COMMAND => {
                 align_handles::handles(PanelInput::new(doc, self, &align_handles::SPEC, values))
             }
+            ROTATIONAL_COMMAND => object_scale::handle::handles(doc, self, values),
             _ => return Vec::new(),
         };
         found.unwrap_or_default()

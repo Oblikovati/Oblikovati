@@ -204,7 +204,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let set = SelectionSet {
             name: name.clone(),
             exclusive: option_of(panel, MEMBERS) == EXCLUSIVE,
-            members: self.picked_keys()?,
+            members: self.picked_members()?,
         };
         let count = set.members.len();
         self.change_sets("Create Selection Set", |sets| sets.add(set))?;
@@ -213,8 +213,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn picked_keys(&mut self) -> Result<Vec<String>, String> {
-        let keys: Vec<String> = self.picked_bodies()?.into_iter().map(|it| it.key).collect();
+    fn picked_members(&mut self) -> Result<Vec<String>, String> {
+        let keys = self.picked_keys()?;
         match keys.is_empty() {
             true => Err("Pick one or more objects for the selection set".into()),
             false => Ok(keys),
@@ -276,7 +276,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn assign_picks(&mut self, set: &str) -> Result<(), String> {
-        let keys = self.picked_keys()?;
+        let keys = self.picked_members()?;
         self.change_sets(ASSIGN, |sets| {
             sets.assign(set, keys);
             Ok(())

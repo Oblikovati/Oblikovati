@@ -15,6 +15,7 @@ pub(crate) const BRANCH: &str = "Collections / Layers";
 const MOST_ROWS: usize = 20;
 /// Distance in pixels from a folder to the rows in it.
 const INDENT: f32 = 18.;
+const ROW: GuiAccessibleRole = GuiAccessibleRole::TreeItem;
 /// Width in pixels of the color at the end of a row.
 const SWATCH: f32 = 10.;
 
@@ -112,8 +113,6 @@ impl LayerRows<'_> {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let clicked = self.name_is_clicked(layer, view);
-        let (role, selected) = (GuiAccessibleRole::TreeItem, Some(layer.is_selected));
-        record_last_item_checked(self.ui, role, &layer.name, true, selected);
         self.swatch(layer);
         if clicked {
             let (id, toggle) = (layer.id.clone(), self.ui.io().key_ctrl);
@@ -133,7 +132,9 @@ impl LayerRows<'_> {
             return self.folder(layer, view);
         }
         let row = self.ui.choice_row_config(&layer.name);
-        row.selected(layer.is_selected).build()
+        let clicked = row.selected(layer.is_selected).build();
+        record_last_item_checked(self.ui, ROW, &layer.name, true, Some(layer.is_selected));
+        clicked
     }
 
     /// A click on the arrow only opens or closes the folder. Returns a click on the name.
@@ -142,6 +143,7 @@ impl LayerRows<'_> {
         let node = self.ui.tree_node_config(&folder.name);
         let node = node.opened(is_open, Condition::Always).open_on_arrow(true);
         drop(node.selected(folder.is_selected).push());
+        record_last_item_checked(self.ui, ROW, &folder.name, true, Some(folder.is_selected));
         let on_arrow = self.ui.is_item_toggled_open();
         if on_arrow {
             view.toggle(&folder.id);

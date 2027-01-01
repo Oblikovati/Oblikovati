@@ -4,7 +4,7 @@
 //! The command vocabulary is the contract of the Command Manual. A word starts the
 //! tool of the workspace when that tool is for the same environment. All other words
 //! start the same command as the ribbon.
-use super::DesktopRuntime;
+use super::{DesktopRuntime, view_tools::TypedNumbers};
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::CommandVocabulary;
 use oblikovati_workspace::DocumentFiles;
@@ -45,7 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let line = line.trim();
         let (word, arguments) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         let shown = self.workspace.repl().scrollback().len();
-        if let Some(error) = self.try_view_tool_numbers(line) {
+        if let Some(error) = self.try_tool_numbers(line) {
             return Some(self.command_word_reply(shown, error));
         }
         if self.run_local_word(line, word) {
@@ -65,14 +65,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(word.to_owned())
     }
 
-    /// Give the numbers of the line to the running tool of the view. The text is the reason of a
+    /// Give the numbers of the line to the running tool. The text is the reason of a
     /// refusal; `None` leaves the line to the commands.
-    fn try_view_tool_numbers(&mut self, line: &str) -> Option<String> {
-        let typed = self.frame.view_tools.typed(line)?;
+    fn try_tool_numbers(&mut self, line: &str) -> Option<String> {
+        let typed = self.numbers_for_tool(line)?;
         self.workspace.repl_mut().window_mut().append_echo(line);
-        let error = self.type_in_view_tool(&typed).err().unwrap_or_default();
+        let error = self.type_in_tool(&typed).err().unwrap_or_default();
         self.report_command_word(&error);
         Some(error)
+    }
+
+    fn numbers_for_tool(&self, line: &str) -> Option<TypedNumbers> {
+        let of_view = self.frame.view_tools.typed(line);
+        of_view.or_else(|| self.frame.direct_body_pick.typed(line))
+    }
+
+    fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        match self.frame.direct_body_pick.is_running() {
+            true => self.type_in_body_tool(typed),
+            false => self.type_in_view_tool(typed),
+        }
     }
 
     fn execute_command_word(
@@ -162,8 +174,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if arguments.is_empty() {
             return Ok(());
         }
-        if let Some(typed) = self.frame.view_tools.typed(arguments) {
-            return self.type_in_view_tool(&typed);
+        if let Some(typed) = self.numbers_for_tool(arguments) {
+            return self.type_in_tool(&typed);
         }
         if self.workspace.repl().active_tool().is_none() {
             return Err(format!(
