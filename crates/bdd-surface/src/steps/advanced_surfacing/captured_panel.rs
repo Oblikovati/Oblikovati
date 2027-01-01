@@ -8,11 +8,12 @@ use super::{
     captured_buttons::{button_names, listed_names},
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
-    captured_options::missing_options,
+    captured_options::{missing_options, radio_difference},
     captured_sentence::{greyed_by_note, sentences, without_inner_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::{read_switched, switch_difference},
     captured_toolbox::toolbox_tools,
+    captured_triplet::{Triplet, triplet_difference, triplets},
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
@@ -53,6 +54,7 @@ pub(super) enum Captured {
         default: Option<String>,
         is_enabled: bool,
     },
+    Triplet(Triplet),
     /// Lines in the view that the user can move, at the origin.
     OriginHandle,
     /// A sentence that does not describe a control in a form that these steps know.
@@ -132,6 +134,10 @@ fn read_line(line: &str) -> Vec<Captured> {
     let line = line.trim().trim_start_matches("- ").trim();
     if let Some(read) = greyed_by_note(line) {
         return read;
+    }
+    let places = triplets(line);
+    if !places.is_empty() {
+        return places.into_iter().map(Captured::Triplet).collect();
     }
     let tools = toolbox_tools(line);
     if !tools.is_empty() {
@@ -299,7 +305,11 @@ fn with_state(mut values: Vec<Captured>, text: &str) -> Vec<Captured> {
 }
 
 fn value_of(text: &str) -> Option<Captured> {
-    let (text, _) = split_remark(&without_inner_remark(text));
+    let text = without_inner_remark(text);
+    // The parentheses of "Axis of From (object) on" are in the name.
+    let is_name = text.ends_with(") on") || text.ends_with(") off");
+    let (plain, _) = split_remark(&text);
+    let text = if is_name { &text } else { &plain };
     for (end, is_on) in [(" on", true), (" off", false), (" Off", false)] {
         // "A / Off" has options, and it is no switch.
         if let Some(name) = text.strip_suffix(end).filter(|it| !it.ends_with('/')) {
@@ -323,13 +333,9 @@ fn named_value(name: &str, value: &str) -> Vec<Captured> {
     let name: String = name.into();
     let (word, _) = split_remark(value);
     let own = match word.as_str() {
-        "on" => Some(Captured::Switch {
+        "on" | "off" => Some(Captured::Switch {
             name: name.clone(),
-            is_on: true,
-        }),
-        "off" => Some(Captured::Switch {
-            name: name.clone(),
-            is_on: false,
+            is_on: word == "on",
         }),
         _ => number(&word).map(|value| Captured::Number {
             name: name.clone(),
@@ -403,15 +409,15 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         return None;
     };
     let Some(node) = named(shown, name) else {
-        return Some(format!(
-            "{name:?}: expected a list with {options:?}, found none"
-        ));
+        let group = (name.as_str(), options.as_slice());
+        return radio_difference(shown, group, default.as_deref(), *is_enabled);
     };
     if node.enabled != *is_enabled {
         return Some(format!("{name:?}: expected enabled = {is_enabled}"));
     }
     let default = default.as_ref()?;
-    let is_default = same(&node.value, default) || is_chosen(shown, default);
+    let is_default =
+        same(&node.value, default) || named(shown, default).is_some_and(|node| node.checked);
     (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))
 }
 
@@ -431,6 +437,7 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         Captured::Number { name, value } => number_difference(shown, name, *value),
         Captured::Slider { name, value } => slider_difference(shown, name, *value),
         Captured::Second(name) => second_difference(shown, name),
+        Captured::Triplet(wanted) => triplet_difference(shown, wanted),
         Captured::Choice { .. } => choice_difference(shown, item),
         // Only the picture of the view shows it.
         Captured::OriginHandle => None,
@@ -485,10 +492,6 @@ pub(super) fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNod
     let has_value = |node: &&A11yNode| !node.value.is_empty();
     let field = std::iter::once(first).chain(controls).find(has_value);
     Some(field.unwrap_or(first))
-}
-
-fn is_chosen(shown: &[A11yNode], option: &str) -> bool {
-    named(shown, option).is_some_and(|node| node.checked)
 }
 
 #[cfg(test)]

@@ -86,14 +86,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = format!("{title} has no selection field");
             return;
         };
-        self.status_message = match self.items_for_click(&field, position) {
+        self.status_message = self.click_field(&field, position);
+        self.after_panel_click(&field.id, position);
+    }
+
+    fn click_field(&mut self, field: &SelectorField, position: [i32; 2]) -> String {
+        match self.items_for_click(field, position) {
             Ok(Some(items)) => match self.finish_feature_before(&field.id, &items) {
-                Ok(()) => self.toggle_items(&field, items),
+                Ok(()) => self.toggle_items(field, items),
                 Err(reason) => reason,
             },
-            Ok(None) => self.missing_item_message(&field),
+            Ok(None) => self.missing_item_message(field),
             Err(reason) => reason,
-        };
+        }
     }
 
     fn missing_item_message(&self, field: &SelectorField) -> String {
@@ -325,7 +330,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         clicked: Vec<String>,
     ) -> Result<Vec<String>, String> {
         let group = self.with_edge_chain(field, clicked)?;
-        self.with_face_chain(field, group)
+        let group = self.with_face_chain(field, group)?;
+        self.places_of(&field.id, group)
     }
 
     pub(super) fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {

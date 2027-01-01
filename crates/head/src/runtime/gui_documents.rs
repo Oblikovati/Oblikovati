@@ -137,6 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_evaluations(&self, commands: &mut GuiCommandState) {
         self.apply_continuity_badges(commands);
         self.apply_locators(commands);
+        self.draw_grid_marks(commands);
         self.draw_query_inputs(commands);
         self.apply_dynamic_section(commands);
         self.apply_cross_sections(commands);

@@ -260,6 +260,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) chooses_link_source: bool,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) named_picks: super::pick_names::NamedPicks,
+    pub(super) point_chooser: super::part_panels::PointChooser,
     pub(super) continuous_picks: super::continuous_picks::ContinuousPicks,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,

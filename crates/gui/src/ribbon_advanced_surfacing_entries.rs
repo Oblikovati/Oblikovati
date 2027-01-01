@@ -116,6 +116,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Scale", "Surface.Scale"),
         entry("Non-p Scale", "Surface.ScaleNonProportional"),
         entry("Rotational Scale", "Surface.RotationalScale"),
+        entry("Place Tool", "Surface.PlaceTool"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),

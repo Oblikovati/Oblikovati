@@ -15,13 +15,13 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, break_join, contour,
+            self, NETWORK_SURFACE_SPEC, attach, break_join, contour,
             curve_edit::{EDIT_CURVE_SPEC, REBUILD_CURVE_SPEC},
             curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits, freeform_face,
             freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
             object_copy::{OBJECT_COPY_SPEC, OBJECT_MIRROR_SPEC},
             object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
-            planarize, project_curve,
+            place_tool, planarize, project_curve,
             reverse_uv::REVERSE_UV_SPEC,
             subdiv_revolve, subdiv_tools, surface_curve, surface_primitive, surface_repair,
             symmetric_fillet::SYMMETRIC_FILLET_SPEC,
@@ -264,10 +264,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::RuledSurface,
         &surfacing_slices::RULED_SURFACE_SPEC,
     ),
-    (
-        PartFeatureKind::NetworkSurface,
-        &surfacing_slices::NETWORK_SURFACE_SPEC,
-    ),
+    (PartFeatureKind::NetworkSurface, &NETWORK_SURFACE_SPEC),
     (
         PartFeatureKind::FillSurface,
         &surfacing_slices::FILL_SURFACE_SPEC,
@@ -453,6 +450,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
     (PartFeatureKind::BreakJoin, &break_join::BREAK_JOIN_SPEC),
     (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
+    (PartFeatureKind::PlaceTool, &place_tool::SPEC),
 ];
 
 const _: () = {

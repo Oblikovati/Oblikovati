@@ -37,18 +37,13 @@ pub(super) fn sentences(line: &str) -> Vec<&str> {
     }
 }
 
-/// "Name (remark) off" without the remark. A remark after the state stays.
+/// "Name (check) off" without the word for the check box. Other parentheses before a state are in
+/// the name, such as in "Axis of From (object) on".
 ///
 /// # Example
 /// `assert_eq!(without_inner_remark("Border (check) off"), "Border off");`
 pub(super) fn without_inner_remark(text: &str) -> String {
-    let parts = text.split_once(" (").and_then(|(name, rest)| {
-        let (_, state) = rest.split_once(") ")?;
-        ["on", "off"]
-            .contains(&state.trim())
-            .then(|| format!("{name} {state}"))
-    });
-    parts.unwrap_or_else(|| text.into())
+    text.replacen(" (check) ", " ", 1)
 }
 
 #[cfg(test)]
@@ -81,11 +76,10 @@ mod tests {
     }
 
     #[test]
-    fn a_remark_before_the_state_is_no_part_of_the_name() {
+    fn only_the_word_for_the_check_box_is_no_part_of_the_name() {
         assert_eq!(without_inner_remark("Border (check) off"), "Border off");
-        assert_eq!(
-            without_inner_remark("Border off (greyed)"),
-            "Border off (greyed)"
-        );
+        for text in ["Border off (greyed)", "Axis of From (object) on"] {
+            assert_eq!(without_inner_remark(text), text);
+        }
     }
 }

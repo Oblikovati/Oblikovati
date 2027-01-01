@@ -3,7 +3,7 @@
 
 use super::PartInteractiveTool;
 use crate::features::{direct_edit, spec::FieldBlueprint, surfacing_slices::typed_number};
-use oblikovati_command_core::{PanelValue, ToolStepOutcome};
+use oblikovati_command_core::{InteractiveTool, PanelValue, ToolStepOutcome};
 
 impl PartInteractiveTool {
     /// The field that a number on the command line changes.
@@ -37,6 +37,15 @@ impl PartInteractiveTool {
             return ToolStepOutcome::Rejected { reason };
         }
         let formatted = format!("{value}");
+        match self.find_field(id) {
+            Some(FieldBlueprint::Choice { .. }) => {
+                self.on_panel_edit(id, PanelValue::Choice(formatted))
+            }
+            _ => self.keep_typed_number(id, formatted),
+        }
+    }
+
+    fn keep_typed_number(&mut self, id: &str, formatted: String) -> ToolStepOutcome {
         self.values
             .insert(id.into(), PanelValue::Expression(formatted.clone()));
         self.dim_focused = self.spec.meta.supports_dim_input;
