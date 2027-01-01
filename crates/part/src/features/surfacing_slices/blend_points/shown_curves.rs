@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The blend curves that a view shows, and the change that a click on one of them asks for (#4405).
 
-use super::BlendPoints;
+use super::{BlendPoints, CurvePlace};
 use serde_json::Value;
 
 /// The curves with the numbers of their features.
@@ -27,10 +27,34 @@ impl BlendCurves {
     /// `let (feature, args) = curves.inserted([eye, view], |at| pixels(at), 8.0)?;`
     pub fn inserted(
         &self,
-        [origin, direction]: [[f64; 3]; 2],
+        line: [[f64; 3]; 2],
         gap: impl Fn([f64; 3]) -> f64,
         reach: f64,
     ) -> Result<(u64, Value), String> {
+        let (feature, curve, place) = self.hit(line, gap, reach)?;
+        Ok((feature, curve.with_point_on_curve(&place)?))
+    }
+
+    /// The feature of the curve that the `line` of the view meets. The arguments are the ones of
+    /// [`Self::inserted`].
+    ///
+    /// # Example
+    /// `let feature = curves.curve_at([eye, view], |at| pixels(at), 8.0)?;`
+    pub fn curve_at(
+        &self,
+        line: [[f64; 3]; 2],
+        gap: impl Fn([f64; 3]) -> f64,
+        reach: f64,
+    ) -> Result<u64, String> {
+        self.hit(line, gap, reach).map(|(feature, ..)| feature)
+    }
+
+    fn hit(
+        &self,
+        [origin, direction]: [[f64; 3]; 2],
+        gap: impl Fn([f64; 3]) -> f64,
+        reach: f64,
+    ) -> Result<(u64, &BlendPoints, CurvePlace), String> {
         let places = self.0.iter().map(|(feature, curve)| {
             let place = curve.nearest_to_line(origin, direction);
             (gap(place.at), place, (*feature, curve))
@@ -38,7 +62,7 @@ impl BlendCurves {
         let nearest = places.min_by(|a, b| a.0.total_cmp(&b.0));
         let hit = nearest.filter(|(gap, ..)| *gap <= reach);
         let (_, place, (feature, curve)) = hit.ok_or("expected a click on a blend curve")?;
-        Ok((feature, curve.with_point_on_curve(&place)?))
+        Ok((feature, curve, place))
     }
 
     /// The arguments of the curve `feature` with one more point at `at` after its end point `end`.

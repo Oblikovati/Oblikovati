@@ -49,7 +49,11 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 /// The rows of results in the panel of `command`. Nobody can type in them.
 pub(crate) fn disabled(command: &str) -> &'static [&'static str] {
     match command {
-        "Surface.Rebuild" | "Surface.Fair" | align_panel::COMMAND | curve_edit::COMMAND => FIELDS,
+        "Surface.Rebuild"
+        | "Surface.Fair"
+        | align_panel::COMMAND
+        | curve_edit::COMMAND
+        | curve_edit::REBUILD_COMMAND => FIELDS,
         _ => &[],
     }
 }

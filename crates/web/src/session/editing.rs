@@ -149,6 +149,7 @@ impl WebSession {
     fn submit_empty_scene(&mut self) -> Result<(), String> {
         let empty = ViewportScene {
             background: self.theme.scene_background(),
+            dotted_faces: Default::default(),
             triangles: Vec::new(),
         };
         self.viewport.submit(&empty)?;
@@ -189,6 +190,7 @@ fn build_web_scene(
     }
     let scene = ViewportScene {
         background,
+        dotted_faces: Default::default(),
         triangles,
     };
     (scene, bodies.len())

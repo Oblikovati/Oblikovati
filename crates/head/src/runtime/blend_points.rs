@@ -19,6 +19,7 @@ const ACTION: &str = "action";
 const INSERT: &str = "Insert blend points inside a blend curve";
 const EXTEND: &str = "Add blend points to the end of a blend curve";
 const REMOVE: &str = "Remove the picked blend point";
+const HIDE: &str = "Hide or show the blend points of a curve";
 /// How far from a point or a curve a click still takes it.
 pub(super) const PICK_RADIUS_PIXELS: f64 = 8.0;
 pub(super) const NO_PART: &str = "expected an open part";
@@ -53,7 +54,7 @@ fn panel() -> PropertyPanelSpec {
         id: "main".into(),
         title: "Blend Points".into(),
         collapsed: false,
-        controls: vec![choice(ACTION, "Click", &[INSERT, EXTEND, REMOVE])],
+        controls: vec![choice(ACTION, "Click", &[INSERT, EXTEND, REMOVE, HIDE])],
     });
     panel
 }
@@ -113,6 +114,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let done = match action.as_str() {
             INSERT => self.insert_blend_point(pixel),
             EXTEND => self.extend_blend_curve(pixel),
+            HIDE => self.toggle_blend_points(pixel),
             _ => self.remove_blend_point(pixel),
         };
         self.report_blend_action(&action, done);
@@ -157,6 +159,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let line = [ray.origin, ray.direction];
         let (feature, args) = curves.inserted(line, gap, PICK_RADIUS_PIXELS)?;
         self.edit_blend_curve(feature, args)
+    }
+
+    fn toggle_blend_points(&mut self, pixel: [i32; 2]) -> Result<String, String> {
+        let (ray, _) = self.view_line_at(pixel)?;
+        let shown = self.visible_features()?;
+        let front = self.workspace.active_document().ok_or(NO_PART)?;
+        let (document, part) = (front.id(), front.as_part().ok_or(NO_PART)?);
+        let curves = part.document().blend_curves(&shown);
+        let curves = curves.map_err(|cause| cause.to_string())?;
+        let gap = |at| self.pixels_to(at, pixel);
+        let feature = curves.curve_at([ray.origin, ray.direction], gap, PICK_RADIUS_PIXELS)?;
+        let toggled = self
+            .workspace
+            .edit_part(document, "Blend Point Visibility", |part| {
+                part.toggle_blend_points(feature)
+            });
+        let (is_shown, _) = toggled.map_err(|cause| cause.to_string())?;
+        let word = if is_shown { "shown" } else { "hidden" };
+        Ok(format!("The blend points of the curve are {word}"))
     }
 
     /// The first click selects an end, and each subsequent click makes the curve longer there.
@@ -242,12 +263,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         hit.map(|(_, point)| point)
     }
 
-    /// The points of the visible blend curves.
+    /// The points of the visible blend curves. A tool that picks points also shows the hidden ones.
     pub(super) fn blend_points(&mut self) -> Result<Vec<PlacedPoint>, String> {
         let shown = self.visible_features()?;
         let front = self.workspace.active_document().ok_or(NO_PART)?;
         let (document, part) = (front.id(), front.as_part().ok_or(NO_PART)?);
-        let curves = part.document().blend_curves(&shown);
+        let curves = match self.open_curve_tool() {
+            Some(_) => part.document().blend_curves(&shown),
+            None => part.document().shown_blend_curves(&shown),
+        };
         let curves = curves.map_err(|cause| cause.to_string())?;
         let point = |(feature, index, at)| {
             let point = ActivePoint {

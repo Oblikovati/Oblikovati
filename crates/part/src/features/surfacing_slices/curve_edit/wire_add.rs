@@ -6,7 +6,7 @@ use super::{
         keep_source::{KEEP_ORIGINALS, with_kept_source},
         source_args::{SourceArgs, finalize_from_sources},
     },
-    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, TOOLS,
+    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, REBUILD, TOOLS,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -91,8 +91,11 @@ fn keep_or_replace(
     made: (String, PartFeatureDefinition),
 ) -> AddedFeature {
     match tool.args.contains(&KEEP_ORIGINALS) {
-        true => with_kept_source(doc, source, made),
-        false => Ok(made),
+        // A rebuild without this argument replaces its curve, as before the argument existed.
+        true if tool.name != REBUILD || source.args.get(KEEP_ORIGINALS).is_some() => {
+            with_kept_source(doc, source, made)
+        }
+        _ => Ok(made),
     }
 }
 
@@ -147,7 +150,7 @@ fn recipe(
     let project = CurveEditRecipe::Project { direction: None };
     Ok(match tool.name {
         "reverse" => (Kind::ReverseCurve, None),
-        "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
+        REBUILD => (Kind::RebuildCurve, Some(rebuild(source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
         "offset" => {
             source.required("plane")?;

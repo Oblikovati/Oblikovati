@@ -65,6 +65,12 @@ pub struct SquareBoundaryCurveSegment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_param_range: Option<[f64; 2]>,
     pub curve_ref: SurfacingGeometryRef,
+    /// The continuity with the mirror image, for a curve on the symmetry plane (#4405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub implied: Option<ContinuityOrder>,
+    /// The tangent weight of the implied continuity.
+    #[serde(default = "default_one_f64")]
+    pub implied_scale: f64,
 }
 
 /// Persisted adjacent-surface continuity constraints, associative curve-segment references, and
@@ -80,6 +86,9 @@ pub struct SquareBoundaryOptions {
     pub guide_rail_refs: Vec<SurfacingGeometryRef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub side_curve_refs: Vec<SquareBoundaryCurveSegment>,
+    /// The chosen continuity at each input edge, in the order of the input references (#4405).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edge_orders: Vec<ContinuityOrder>,
 }
 
 impl SquareBoundaryOptions {

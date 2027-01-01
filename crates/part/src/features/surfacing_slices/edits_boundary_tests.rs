@@ -76,6 +76,7 @@ fn constrained_boundary_options() -> SquareBoundaryOptions {
         guide_rails: vec![rail],
         guide_rail_refs: Vec::new(),
         side_curve_refs: Vec::new(),
+        edge_orders: Vec::new(),
     }
 }
 

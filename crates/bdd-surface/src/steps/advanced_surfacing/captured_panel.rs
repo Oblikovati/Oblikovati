@@ -5,6 +5,7 @@
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
     captured_switch::read_switched,
+    captured_toolbox::toolbox_tools,
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
@@ -78,16 +79,31 @@ fn read_panel(text: &str) -> Vec<Captured> {
 
 fn read_line(line: &str) -> Vec<Captured> {
     let line = line.trim().trim_start_matches("- ").trim();
+    let tools = toolbox_tools(line);
+    if !tools.is_empty() {
+        return tools.iter().map(|name| enabled(name)).collect();
+    }
     let Some((head, rest)) = line.split_once(": ") else {
         return line.split(';').flat_map(read_part).collect();
     };
     let lower = head.to_lowercase();
     match lower.as_str() {
-        "title" | "prompt" | "picking prompt" => vec![Captured::Text(without_stop(rest))],
+        "title" => vec![Captured::Text(without_stop(
+            rest.split(" (a ").next().unwrap_or(rest),
+        ))],
+        "prompt" | "picking prompt" => vec![Captured::Text(without_stop(rest))],
         "note" => Vec::new(),
         _ if lower.starts_with("toolbox") => vec![Captured::Unread(line.into())],
         _ if lower.contains("button") || lower == "actions" => read_buttons(rest),
         _ => line.split(';').flat_map(read_part).collect(),
+    }
+}
+
+/// A toolbox entry starts its tool at all times. Its name can have parentheses.
+fn enabled(name: &str) -> Captured {
+    Captured::Control {
+        name: name.into(),
+        is_enabled: true,
     }
 }
 

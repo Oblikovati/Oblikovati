@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use std::collections::BTreeSet;
+
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportOptions {
     pub validation: bool,
@@ -24,6 +26,8 @@ pub struct ViewportTriangle {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewportScene {
     pub background: [f64; 3],
+    /// Faces of the last valid shape of a feature that does not build now. Their edges are dotted.
+    pub dotted_faces: BTreeSet<usize>,
     pub triangles: Vec<ViewportTriangle>,
 }
 impl ViewportScene {
