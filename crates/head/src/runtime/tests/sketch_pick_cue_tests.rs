@@ -217,6 +217,32 @@ fn a_hidden_coincident_relation_is_one_candidate_at_its_point() {
     }
 }
 
+/// Scenario "Choose a constraint at a planar rectangle corner with glyphs hidden" (#4405): the sides
+/// have one common point, thus the corner has no Coincident relation.
+#[test]
+fn a_corner_of_a_drawn_rectangle_offers_one_relation_of_its_sides() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [1.0, 1.0]);
+    click(&mut rt, [4.0, 3.0]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    rt.start_command("Sketch.HideAllConstraints").expect("hide");
+    frame(&mut rt);
+    click(&mut rt, [1.0, 3.0]);
+    let names = cue(&rt).expect("cue").candidates;
+    let wanted = [
+        "1. Point (Sketch1)",
+        "2. Constraint",
+        "3. Curve (Sketch1)",
+        "4. Curve (Sketch1)",
+    ];
+    assert_eq!(names, wanted);
+    give(&mut rt, GuiPickCueChoice::Choose(1));
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+}
+
 #[test]
 fn a_hidden_coincident_relation_offers_hide_and_a_gray_delete() {
     let _lease = crate::test_context::acquire();

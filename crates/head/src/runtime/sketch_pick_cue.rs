@@ -182,7 +182,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         covering: &[(PickedItem, String)],
     ) -> Vec<(PickedItem, String)> {
         let mut beside = Vec::new();
-        for id in self.relations_at(pixel, entities) {
+        let mut relations = self.relations_at(pixel, entities);
+        if relations.is_empty() && covering.is_empty() {
+            relations.extend(self.relation_of_corner(pixel, entities));
+        }
+        for id in relations {
             let found = mark_pick_item(id, false);
             if id != 0 && !covering.contains(&found) && !beside.contains(&found) {
                 beside.push(found);
