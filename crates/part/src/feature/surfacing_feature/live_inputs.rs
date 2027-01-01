@@ -178,6 +178,29 @@ impl SurfacingFeatureDefinition {
         curves.filter(|reference| edge_identity(reference).is_some())
     }
 
+    /// The names of the features, as the author picked them, whose geometry this feature reads.
+    pub(crate) fn feature_references(&self) -> impl Iterator<Item = &str> {
+        let refs = self.input_refs();
+        let boundary = self.boundary_options().into_iter();
+        let boundary = boundary.flat_map(|options| {
+            let masters = options.constraints.iter();
+            let masters = masters.filter_map(|side| side.master_ref.as_ref());
+            let sides = options.side_curve_refs.iter().map(|side| &side.curve_ref);
+            masters.chain(&options.guide_rail_refs).chain(sides)
+        });
+        let inputs = refs.sketch_curve_refs.iter().chain(&refs.body_refs);
+        let all = inputs.chain(&refs.face_refs).chain(boundary);
+        all.filter_map(|reference| match reference {
+            SurfacingGeometryRef::WorkPlane { plane, .. } => Some(plane.as_str()),
+            other => other.body_feature_name(),
+        })
+    }
+
+    /// Whether the feature reads the geometry of another feature.
+    pub(crate) fn is_reader(&self) -> bool {
+        self.feature_references().next().is_some()
+    }
+
     /// Whether the result can take the place of the body of `target`. A curve replaces only a
     /// curve: the solid whose edge it follows stays in the part.
     pub(crate) fn can_replace(&self, target: &PartFeatureDefinition) -> bool {

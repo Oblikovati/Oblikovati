@@ -16,6 +16,7 @@ use crate::{
     },
     world::BddWorld,
 };
+use oblikovati_bdd_core::steps::part::panel_scroll::reveal;
 
 const PANEL: &str = "Overlay View";
 /// The drawing gives the next identifier after the base view "VIEW:1".
@@ -55,9 +56,21 @@ fn open_editor(world: &mut BddWorld) {
 
 /// Click a check box when it does not have the state.
 fn set_checked(world: &mut BddWorld, label: &str, checked: bool) {
+    reveal(world, label);
     let node = crate::steps::drawing::helpers::wait_for_widget(world, label);
     if node.checked != checked {
         click_control(world, label);
     }
+    expect_checked(world, label, checked);
+}
+
+/// The panel is longer than its window, thus the user scrolls to the last boxes (#4405).
+fn expect_checked(world: &mut BddWorld, label: &str, checked: bool) {
+    reveal(world, label);
     expect::widget_checked(world, &[label], checked);
+}
+
+fn expect_foreshortened_enabled(world: &mut BddWorld, enabled: bool) {
+    reveal(world, FORESHORTENED);
+    expect::widget_enabled(world, &[FORESHORTENED], enabled);
 }

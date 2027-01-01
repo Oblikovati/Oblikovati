@@ -123,6 +123,9 @@ pub(super) fn set_switch(world: &mut BddWorld, name: &str, on: bool) {
     if curve_format::menu_row(world, name).checked == on {
         dismiss_menu(world);
     } else {
+        // Offset keeps the switches for the next use, thus a kept window gives them to the next
+        // scenario, whose first Offset must take loops (#4405).
+        world.shell.isolated_profile = true;
         curve_format::choose_row(world, name);
     }
 }

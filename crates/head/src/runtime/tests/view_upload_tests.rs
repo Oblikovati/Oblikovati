@@ -61,3 +61,30 @@ fn the_debug_colors_of_the_api_are_in_the_picture() {
     call_wire(&mut rt, METHOD_VIEWPORT_SET_MESH_COLORS, off);
     assert_eq!(changed(&usual, &picture(&mut view, &mut rt)), 0);
 }
+
+/// A large mesh takes seconds in the graphics driver, and its triangles are the same after this.
+#[test]
+fn a_new_feature_name_does_not_upload_the_triangles_again() {
+    let _guard = lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    author_extruded_part(&mut rt, "Plate", "10 mm");
+    rt.sync_display_from_workspace().unwrap();
+    assert!(rt.take_scene_dirty(), "the first picture of the part");
+    rt.refresh_document_projection();
+    let id = rt.frame.projection.browser_features()[0].id;
+
+    call_wire(
+        &mut rt,
+        "features.rename",
+        json!({"id": id, "name": "Base"}),
+    );
+    assert!(rt.sync_display_from_workspace().unwrap());
+    let names = rt.frame.browser_rows.iter().map(|row| row.name.as_str());
+    assert!(names.into_iter().any(|name| name == "Base"));
+    assert!(!rt.take_scene_dirty());
+
+    let hide = json!({"id": id, "suppressed": true});
+    call_wire(&mut rt, "features.setSuppressed", hide);
+    rt.sync_display_from_workspace().unwrap();
+    assert!(rt.take_scene_dirty(), "the body is not there now");
+}

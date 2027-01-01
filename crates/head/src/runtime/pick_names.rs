@@ -139,7 +139,7 @@ impl KnownNames<'_> {
         let part = self.part_of_sketch(text);
         part.or_else(|| self.iso_curve(text))
             .or_else(|| self.bare_key(text))
-            .unwrap_or_else(|| text.to_owned())
+            .unwrap_or_else(|| unknown_name(text))
     }
 
     /// `iso:u:0.5:<face key>`, a curve inside a surface.
@@ -151,9 +151,9 @@ impl KnownNames<'_> {
         Some(format!("{surface}: Isoparametric {direction} {at}"))
     }
 
-    /// Some features keep the key of an edge or a face without its kind.
+    /// Some features keep the key of an edge, a face, or a body without its kind.
     fn bare_key(&self, key: &str) -> Option<String> {
-        let kinds = [GeometryKind::Edge, GeometryKind::Face];
+        let kinds = [GeometryKind::Edge, GeometryKind::Face, GeometryKind::Body];
         let mut parts = kinds.map(|kind| (kind, key)).into_iter();
         let is_known =
             |it: &(GeometryKind, &str)| self.bodies.iter().any(|b| place_in(b, *it).is_some());
@@ -171,6 +171,16 @@ impl KnownNames<'_> {
             _ => format!("{name}: {kind} {number}"),
         })
     }
+}
+
+/// An open feature can hold the key of an item that it changed itself, and then no body of the part
+/// has this key. The digits of a key tell nothing to the user, and their long line moved the fields
+/// of Move Bodies out of the panel (#4405).
+fn unknown_name(text: &str) -> String {
+    /// No name that a user gives is as long as the shortest key.
+    const KEY_DIGITS: usize = 32;
+    let is_key = text.len() >= KEY_DIGITS && text.bytes().all(|digit| digit.is_ascii_hexdigit());
+    if is_key { "Geometry" } else { text }.to_owned()
 }
 
 fn name_in_tree(rows: &[GuiBrowserOccurrence], path: &GuiOccurrencePath) -> Option<String> {

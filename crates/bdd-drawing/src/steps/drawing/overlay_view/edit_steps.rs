@@ -2,7 +2,8 @@
 //! The user changes the display, the layer, and the label of an overlay.
 
 use super::{
-    FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, open_editor, set_checked,
+    FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, expect_checked, open_editor,
+    set_checked,
 };
 use crate::{
     steps::{
@@ -22,8 +23,10 @@ const LAYERS: [&str; 2] = ["As Overlay", "As Parts"];
 /// The label of an overlay of the primary model state.
 const STATE_LABEL: &str = "[Primary]";
 
-fn edges_are_checked(world: &BddWorld) {
-    expect::widget_checked(world, &[TANGENT, FORESHORTENED], true);
+fn edges_are_checked(world: &mut BddWorld) {
+    for label in [TANGENT, FORESHORTENED] {
+        expect_checked(world, label, true);
+    }
 }
 
 #[given("the user opens the overlay editor from its browser entry")]

@@ -9,7 +9,7 @@ const GREEN: [u8; 3] = [92, 150, 110];
 fn a_changed_face_gives_its_area_and_a_thin_line_does_not() {
     let (width, height) = (40, 20);
     let mut pixels = vec![GREY; width * height];
-    for y in 5..9 {
+    for y in 5..11 {
         pixels[y * width + 10..y * width + 30].fill(GREEN);
     }
     // The green axis of the triad.
@@ -18,14 +18,24 @@ fn a_changed_face_gives_its_area_and_a_thin_line_does_not() {
     }
     let area = changed_area(width, &pixels);
     let expected = PreviewArea {
-        pixels: 80,
+        pixels: 120,
         left: 10,
         top: 5,
         right: 30,
-        bottom: 9,
+        bottom: 11,
     };
     assert_eq!(area, expected);
-    assert_eq!((area.right - area.left, area.bottom - area.top), (20, 4));
+    assert_eq!((area.right - area.left, area.bottom - area.top), (20, 6));
+}
+
+/// The edge of a selected sketch along the block was a preview that did not go away (#4405).
+#[test]
+fn a_line_along_a_row_is_no_preview() {
+    const EDGE: [u8; 3] = [64, 212, 180];
+    let (width, height) = (240, 20);
+    let mut pixels = vec![GREY; width * height];
+    pixels[8 * width..10 * width].fill(EDGE);
+    assert_eq!(changed_area(width, &pixels), PreviewArea::default());
 }
 
 /// The highlight of a selected sketch plane was a preview that did not go away (#4432).

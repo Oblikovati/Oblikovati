@@ -14,9 +14,10 @@ use crate::{
         wire_surfacing::build_feature_outputs,
     },
 };
-use oblikovati_api::wire::{FeatureInfo, FeatureOutputs};
+use oblikovati_api::wire::{FeatureInfo, FeatureOutputs, SurfaceReport};
 use oblikovati_foundation::DomainError;
 use serde::Serialize;
+use std::cell::OnceCell;
 
 pub(super) fn refuse_wrapped(doc: &mut PartDocument, id: FeatureId, health: String) -> DomainError {
     let _ = doc.delete_feature(id);
@@ -64,16 +65,26 @@ pub(super) fn measured_outputs(
     if !evaluated.feature_health_summary(id).is_empty() || doc.feature_suppressed(id).ok()? {
         return None;
     }
-    let made = build_feature_outputs(id, evaluated);
-    let keys = made.edge_keys.as_deref().unwrap_or_default();
-    let report = section_report(doc, evaluated, id, keys)
-        .or_else(|| curve_report(doc, evaluated, id))
-        .or_else(|| transforms_report(doc, evaluated, id))
-        .or_else(|| surface_report(doc, evaluated, id))?;
+    // A mesh has millions of keys and no report, thus only a report makes the keys.
+    let made = OnceCell::new();
+    let outputs = || made.get_or_init(|| build_feature_outputs(id, evaluated));
+    let edge_keys = || outputs().edge_keys.as_deref().unwrap_or_default();
+    let report = section_report(doc, evaluated, id, edge_keys);
+    let report = report.or_else(|| other_report(doc, evaluated, id))?;
     Some(Box::new(FeatureOutputs {
         surface_report: Some(Box::new(report)),
-        ..made
+        ..outputs().clone()
     }))
+}
+
+fn other_report(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<SurfaceReport> {
+    curve_report(doc, evaluated, id)
+        .or_else(|| transforms_report(doc, evaluated, id))
+        .or_else(|| surface_report(doc, evaluated, id))
 }
 
 fn active_feature_info(id: FeatureId, name: String, kind: String, health: String) -> FeatureInfo {
