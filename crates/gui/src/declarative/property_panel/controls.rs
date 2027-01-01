@@ -70,6 +70,7 @@ pub(super) fn draw_controls(
             custom_drawer,
             events,
         );
+        super::slider::draw_slider(ui, control, fields, events);
         fields.hints.hold(ui, control.id(), top);
     }
 }

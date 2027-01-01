@@ -4,6 +4,9 @@
 
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
+    captured_number::{in_panel_units, number},
+    captured_options::missing_options,
+    captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::read_switched,
     captured_toolbox::toolbox_tools,
 };
@@ -11,7 +14,7 @@ use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, 
 use std::time::Duration;
 
 /// Time in which a panel shows all its controls after the start of its tool.
-const PANEL_OPENS: Duration = Duration::from_secs(3);
+pub(super) const PANEL_OPENS: Duration = Duration::from_secs(3);
 
 /// One fact of the captured panel.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +36,13 @@ enum Captured {
         name: String,
         value: f64,
     },
+    /// The slider of a field, at the number of the field.
+    Slider {
+        name: String,
+        value: f64,
+    },
+    /// A disabled field after the field with the same name.
+    Second(String),
     Choice {
         name: String,
         options: Vec<String>,
@@ -74,7 +84,40 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 }
 
 fn read_panel(text: &str) -> Vec<Captured> {
-    text.lines().flat_map(read_line).collect()
+    let mut read = Vec::new();
+    for line in text.lines() {
+        match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
+            Some(SliderLine::Each) => read.extend(sliders(&read)),
+            Some(SliderLine::One { field, has_second }) => {
+                let fields = read_part(&field);
+                read.extend(sliders(&fields));
+                let second = fields.iter().filter(|_| has_second).filter_map(number_name);
+                read.extend(second.map(Captured::Second));
+                read.extend(fields);
+            }
+            None => read.extend(read_line(line)),
+        }
+    }
+    read
+}
+
+fn number_name(field: &Captured) -> Option<String> {
+    match field {
+        Captured::Number { name, .. } => Some(name.clone()),
+        _ => None,
+    }
+}
+
+/// A slider for each number of `fields`.
+fn sliders(fields: &[Captured]) -> Vec<Captured> {
+    let slider = |field: &Captured| match field {
+        Captured::Number { name, value } => Some(Captured::Slider {
+            name: name.clone(),
+            value: *value,
+        }),
+        _ => None,
+    };
+    fields.iter().filter_map(slider).collect()
 }
 
 fn read_line(line: &str) -> Vec<Captured> {
@@ -273,16 +316,6 @@ fn value_of(text: &str) -> Option<Captured> {
     })
 }
 
-/// The number of a text such as "0.1000 mm". A text with other words has none.
-fn number(text: &str) -> Option<f64> {
-    let mut words = text.split_whitespace();
-    let value = words.next()?.parse().ok()?;
-    let has_unit = words
-        .next()
-        .is_none_or(|unit| ["mm", "deg", "cm", "%"].contains(&unit));
-    (has_unit && words.next().is_none()).then_some(value)
-}
-
 /// The value after "Name: ", or the first control of a group with this name.
 fn named_value(name: &str, value: &str) -> Vec<Captured> {
     let name: String = name.into();
@@ -377,33 +410,6 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
     (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))
 }
 
-/// The options that the open list `name` does not have.
-fn missing_options(
-    world: &mut BddWorld,
-    shown: &[A11yNode],
-    name: &str,
-    options: &[String],
-) -> Option<String> {
-    let absent = |nodes: &[A11yNode]| -> Vec<String> {
-        let is_absent = |option: &&String| named(nodes, option).is_none();
-        options.iter().filter(is_absent).cloned().collect()
-    };
-    if options.len() < 2 || absent(shown).is_empty() {
-        return None;
-    }
-    if let Err(cause) = world.click_widget(name) {
-        return Some(format!("{name:?}: the list does not open: {cause}"));
-    }
-    // The list shows its options some frames after the click.
-    let is_open = || absent(&nodes(world)).is_empty().then_some(());
-    let missing = match wait_for(PANEL_OPENS, is_open) {
-        Some(()) => Vec::new(),
-        None => absent(&nodes(world)),
-    };
-    super::shared::send_key(world, "Escape");
-    (!missing.is_empty()).then(|| format!("{name:?}: the list has no {missing:?}"))
-}
-
 /// The difference of an item that needs no action in the window.
 fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
     match item {
@@ -418,6 +424,8 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         Captured::Accept(name) => accept_difference(shown, name),
         Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
         Captured::Number { name, value } => number_difference(shown, name, *value),
+        Captured::Slider { name, value } => slider_difference(shown, name, *value),
+        Captured::Second(name) => second_difference(shown, name),
         Captured::Choice { .. } => choice_difference(shown, item),
     }
 }
@@ -455,19 +463,7 @@ fn number_difference(shown: &[A11yNode], name: &str, expected: f64) -> Option<St
     (!is_same).then(|| format!("{name:?}: expected {expected}, got {:?}", node.value))
 }
 
-/// The number of a field. The captured lengths are in mm, but a field can show another unit.
-fn in_panel_units(text: &str) -> Option<f64> {
-    let mut words = text.split_whitespace();
-    let value: f64 = words.next()?.parse().ok()?;
-    let scale = match words.next() {
-        Some("cm") => 10.0,
-        Some("m") => 1000.0,
-        _ => 1.0,
-    };
-    Some(value * scale)
-}
-
-fn same(a: &str, b: &str) -> bool {
+pub(super) fn same(a: &str, b: &str) -> bool {
     a.trim()
         .trim_end_matches(':')
         .eq_ignore_ascii_case(b.trim())
@@ -475,7 +471,7 @@ fn same(a: &str, b: &str) -> bool {
 
 /// A control with the name `name`. A label with the same text is not the control, and the caption
 /// of a field has no value.
-fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
+pub(super) fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
     let is_control = |node: &&A11yNode| node.role != "label" && same(&node.name, name);
     let mut controls = shown.iter().filter(is_control);
     let first = controls.next()?;
