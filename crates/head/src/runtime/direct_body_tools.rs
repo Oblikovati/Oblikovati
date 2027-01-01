@@ -110,7 +110,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn picked_keys(&mut self) -> Result<Vec<String>, String> {
+    pub(super) fn picked_keys(&mut self) -> Result<Vec<String>, String> {
         let picked = self.picked_bodies()?.into_iter();
         Ok(picked.map(|body| body.key).collect())
     }

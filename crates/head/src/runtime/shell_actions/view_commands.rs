@@ -53,10 +53,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_template_command(command)?
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
-            || self.try_scene_delete_command(command)?
-            || self.try_clean_up_command(command)?
+            || self.try_scene_list_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
+    }
+
+    /// Commands for the layers, the sets and the unused objects of the part.
+    fn try_scene_list_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_scene_delete_command(command)?
+            || self.try_clean_up_command(command)?
+            || self.try_layer_command(command)?
+            || self.try_selection_set_command(command)?)
     }
 
     fn try_curve_point_command(&mut self, command: &str) -> Result<bool, String> {

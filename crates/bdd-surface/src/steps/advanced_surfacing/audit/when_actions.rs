@@ -17,7 +17,6 @@ use super::actions::{
     delete_round_feature, edit_align_p2_to_g0, open_audit_properties_panel,
     rebuild_blend_deg5_to_deg7_3spans, snap_free_curve_to_ref_g0,
 };
-use super::collections::{create_exclusive_roof_from_surface, rename_panel_to_panel_lh};
 use super::curve_checks::arc_points;
 use super::notes::start_not_made;
 use super::reopened_surfaces::edit_last_feature;
@@ -54,8 +53,7 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature, change Continuity to G0 and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
-    I choose Edit Feature, turn Bridge Curve off and accept|\
-    I clear the layer colours, save the document and reopen it\
+    I choose Edit Feature, turn Bridge Curve off and accept\
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
@@ -76,11 +74,9 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I create a tube flange on the curve with Create Flange on|\
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
-    I create an exclusive selection set named \"roof\" from that surface|\
     I delete the corner blend feature|\
     I delete the round feature|\
     I divide the patch along the crossing curve|\
-    I duplicate the set|\
     I edit the alignment\
     )$")]
 fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
@@ -92,10 +88,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     if step.value == "I create an arc with a sweep of 200 degrees" {
         let through = arc_points(1.5, 200.0, 3);
         create_keypoint_arc(world, "AuditKpArc200", [through[0], through[1], through[2]]);
-        return;
-    }
-    if step.value == "I create an exclusive selection set named \"roof\" from that surface" {
-        create_exclusive_roof_from_surface(world);
         return;
     }
     if step.value == "I edit the alignment" {
@@ -190,7 +182,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I rename the surface to \"panel_lh\"|\
     I rename the surface to \"trim_b\" and restore the variant|\
     I round that edge with radius 1 mm and build|\
     I run Set Local Axes with Method Reset on it|\
@@ -210,10 +201,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     )$")]
 fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);
-    if step.value == "I rename the surface to \"panel_lh\"" {
-        rename_panel_to_panel_lh(world);
-        return;
-    }
     if step.value == "I round that edge with radius 1 mm and build" {
         add_live_surface_fillet(
             world,

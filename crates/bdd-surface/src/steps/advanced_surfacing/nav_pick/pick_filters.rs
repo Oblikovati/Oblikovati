@@ -2,7 +2,7 @@
 //! Picks with a tool that takes only some objects: components, sets, visible objects, templates,
 //! references, locators, and scans (#4304, review of #4453).
 
-use super::pick_objects::{OVERLAPPED, add_overlapped};
+use super::pick_objects::{OVERLAPPED, THREE, add_overlapped};
 use super::view_pick::{
     assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs, start_pick,
 };
@@ -10,9 +10,7 @@ use crate::steps::{
     advanced_surfacing::{
         audit::{
             body_groups::create_group_of_panels,
-            collections::{
-                add_flat_patch, body_box, body_keys, create_collection, create_set_of_panels,
-            },
+            collections::{add_flat_patch, body_box},
             drawn_panels::{click_panel, click_place, look_down_at},
             saved_clouds::attach_cloud,
         },
@@ -20,6 +18,7 @@ use crate::steps::{
         eval::blackbox::set_viewport_display_mode,
         eval_ext2::locators::{add_points, measure},
         geometry_probe::Point3,
+        selection_sets::{choose_radio, create_set, create_set_of_surfaces},
         shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
         surfaces_ext::faces::add_cube,
         tree_rows::shown_rows,
@@ -72,16 +71,16 @@ fn given_all_filters_off(world: &mut BddWorld) {
 
 #[given("a selection set containing three surfaces")]
 fn given_selection_set_three(world: &mut BddWorld) {
-    create_set_of_panels(world, "SelectionSet1", &MEMBERS);
+    create_set_of_surfaces(world, "SelectionSet1", &THREE);
 }
 
 #[given(regex = r#"^a surface in sets "([^"]+)" and "([^"]+)"$"#)]
 fn given_surface_in_two_sets(world: &mut BddWorld, first: String, second: String) {
     add_flat_patch(world, SHARED, [0.0, 10.0], [0.0, 10.0]);
     for set in [first, second] {
-        let keys = body_keys(world, &[SHARED]);
-        create_collection(world, &set, None, Some(keys));
+        create_set(world, &set, "Multiple", &[SHARED]);
     }
+    start_named_tool(world, "Pick Nothing");
 }
 
 #[given("a shaded view in which a front surface hides a back surface")]
@@ -159,7 +158,7 @@ fn when_pick_one_surface_component(world: &mut BddWorld) {
 
 #[when("I click one of them with Pick Selection Set")]
 fn when_click_pick_selection_set(world: &mut BddWorld) {
-    pick_with(world, "Pick Selection Set", MEMBERS[0]);
+    pick_with(world, "Pick Selection Set", THREE[0]);
 }
 
 #[when("I click it with Pick Selection Set")]
@@ -234,8 +233,12 @@ fn then_only_that_surface_not_group(world: &mut BddWorld) {
 
 #[then(regex = r#"^a chooser lists "([^"]+)" and "([^"]+)"$"#)]
 fn then_chooser_lists_two(world: &mut BddWorld, first: String, second: String) {
-    expect::menu_open(world, true);
-    expect::text_shown(world, &[&first, &second]);
+    expect::panel_open(world, &["Choose Selection Set"], true);
+    for set in [&first, &second] {
+        choose_radio(world, set);
+    }
+    click_ui_widget(world, "OK");
+    assert_picked(world, &[SHARED]);
 }
 
 #[then("only the front surface is picked")]

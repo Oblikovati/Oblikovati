@@ -223,7 +223,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.request_reply(&clear).map(drop)
     }
 
-    fn set_body_state(&mut self, body: &BodyInfo, visible: bool) -> Result<(), String> {
+    pub(super) fn set_body_state(&mut self, body: &BodyInfo, visible: bool) -> Result<(), String> {
         self.record_body_visibility_in_active_view(&body.key, visible)?;
         let args = BodySetVisibleArgs {
             body_index: body.index,

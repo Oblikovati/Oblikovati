@@ -3,6 +3,9 @@
 
 pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Pick by Layer", "Select.PickByLayer"),
+    ("Pick Selection Set", "Select.PickSet"),
+    ("Create Selection Set", "Select.CreateSet"),
+    ("Selection Sets", "Select.SelectionSets"),
     ("Pick All Objects", "Select.PickAllObjects"),
     ("Pick Nothing", "Select.PickNothing"),
     ("Grow Current Selection", "Select.Grow"),

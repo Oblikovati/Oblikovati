@@ -2,15 +2,21 @@
 //! The points that the user types on the command line for a selector of a part tool (#4405).
 
 use super::PartInteractiveTool;
-use crate::features::panel_input::{point_of_text, point_text};
+use crate::{
+    features::panel_input::{point_of_text, point_text},
+    tolerances::SPATIAL_CLOSURE_TOL_CM,
+    vec3::dist,
+};
 use oblikovati_command_core::{CommandCoord, PanelValue, ToolStepOutcome};
 use oblikovati_foundation::Dimension;
+
+const EDIT_POINT_CURVE: &str = "Surface.EditPointCurve";
 
 /// The selectors that take a place without an entity: (command, field). Each other selector for
 /// vertices makes a link to an entity, or changes the entity, thus it needs one.
 const FREE_POINTS: &[(&str, &str)] = &[
     ("Surface.CvCurve", "points"),
-    ("Surface.EditPointCurve", "points"),
+    (EDIT_POINT_CURVE, "points"),
     ("Surface.KeypointCurve", "points"),
     ("Surface.Primitive", "position"),
     ("Surface.Deform", "axisOrigin"),
@@ -80,6 +86,9 @@ impl PartInteractiveTool {
             Some(PanelValue::Selection(items)) => items.clone(),
             _ => Vec::new(),
         };
+        if self.repeats_edit_point(&items, at) {
+            return self.ignore_duplicate(field);
+        }
         items.push(point_text(at));
         self.values
             .insert(field.into(), PanelValue::Selection(items));
@@ -90,6 +99,19 @@ impl PartInteractiveTool {
             ToolStepOutcome::Continue { .. } => self.continue_with("Recorded a point"),
             refused => refused,
         }
+    }
+
+    /// A curve cannot go through the same place two times in sequence. It can come back later.
+    fn repeats_edit_point(&self, items: &[String], at: [f64; 3]) -> bool {
+        let last = items.last().and_then(|last| point_of_text(last));
+        self.spec.meta.command_id == EDIT_POINT_CURVE
+            && last.is_some_and(|last| dist(last, at) <= SPATIAL_CLOSURE_TOL_CM)
+    }
+
+    fn ignore_duplicate(&mut self, field: &str) -> ToolStepOutcome {
+        let (prompt, count) = (self.spec.meta.prompt, self.selection_len(field));
+        self.step_prompt = format!("{prompt} (duplicate point ignored, selected: {count})");
+        self.continue_with("Ignored a duplicate point")
     }
 
     /// A point does not tell which entity the user wants.
