@@ -11,22 +11,18 @@ pub(in crate::features) fn implied(order: ContinuityOrder) -> Option<ContinuityO
     matches!(order, ImpliedTangent | ImpliedCurvature).then_some(order)
 }
 
-/// Refuse a continuity that has no effect at its boundary.
-pub(super) fn require_effect(edges: &[BoundaryLoopEdge]) -> Result<(), DomainError> {
-    for (index, edge) in edges.iter().enumerate() {
-        let is_implied = implied(edge.continuity).is_some();
-        let expected = match (edge.adjacent.is_some(), is_implied) {
-            (true, true) => "g0, g1, g2, or g3 at the edge of a surface",
-            (false, false) if edge.continuity != ContinuityOrder::G0Position => {
-                "g0, impliedTangent, or impliedCurvature at a free curve"
-            }
-            _ => continue,
-        };
-        let subject = format!(
-            "boundaryPatch.boundaryContinuities[{index}] {:?}",
-            edge.continuity
-        );
-        return Err(wire_err(subject, expected));
-    }
-    Ok(())
+/// Refuse an implied continuity at the edge of a surface. A free curve takes "g1" to "g3" as a
+/// position: the contract always accepted them there, and clients send them.
+pub(super) fn require_free_curves(edges: &[BoundaryLoopEdge]) -> Result<(), DomainError> {
+    let is_wrong =
+        |edge: &BoundaryLoopEdge| edge.adjacent.is_some() && implied(edge.continuity).is_some();
+    let Some(index) = edges.iter().position(is_wrong) else {
+        return Ok(());
+    };
+    let order = edges[index].continuity;
+    let subject = format!("boundaryPatch.boundaryContinuities[{index}] {order:?}");
+    Err(wire_err(
+        subject,
+        "g0, g1, g2, or g3 at the edge of a surface",
+    ))
 }

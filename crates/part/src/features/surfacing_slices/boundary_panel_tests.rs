@@ -111,22 +111,19 @@ fn a_free_boundary_beside_the_symmetry_plane_has_no_implied_tangent() {
     part.assert_panel_refused(Kind::BoundaryPatch, &values, reason);
 }
 
+/// A client of the contract can send "g1" for a free curve, and the patch keeps the position there.
 #[test]
-fn a_boundary_refuses_a_continuity_without_effect() {
+fn only_an_implied_continuity_is_refused_at_the_edge_of_a_surface() {
     let mut part = fixture();
-    let edges = sides(&mut part);
-    let keys: Vec<_> = edges.clone();
-    let mut refused = |orders: [&str; 4], expected: &str| {
+    let keys = sides(&mut part);
+    let mut add = |orders: [&str; 4]| {
         let args = json!({ "sketchIndex": 0, "profileIndex": 0, "edgeLoopRefs": keys,
             "boundaryContinuities": orders, "condition": "" });
-        let error = part.try_add(KIND_BOUNDARY_PATCH, args).unwrap_err();
-        assert!(error.contains(expected), "{error}");
+        part.try_add(KIND_BOUNDARY_PATCH, args)
     };
-    refused(["g1", "g0", "g0", "g0"], "at a free curve");
-    refused(
-        ["g0", "g0", "impliedTangent", "g0"],
-        "at the edge of a surface",
-    );
+    let error = add(["g0", "g0", "impliedTangent", "g0"]).unwrap_err();
+    assert!(error.contains("at the edge of a surface"), "{error}");
+    add(["g1", "g0", "g0", "g0"]).unwrap();
 }
 
 #[test]

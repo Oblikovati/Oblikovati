@@ -70,7 +70,7 @@ pub(super) fn build_edge_loop_patch(
     let weight = parse_tangent_weight(args.tangent_weight)?;
     let edges = resolve_loop_edges(doc, eval, edge_refs, &conts, weight)?;
     if own.is_some() {
-        kinds::require_effect(&edges)?;
+        kinds::require_free_curves(&edges)?;
     }
     let (rails, rail_refs) = resolve_guide_rails(doc, eval, args.guide_rail_refs.as_deref())?;
     finalize_edge_loop_patch(doc, edges, crown, rails, rail_refs)
