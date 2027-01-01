@@ -187,6 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.release_section(position);
         self.release_locator_label(position);
         self.release_locator_marker();
+        self.release_ruler_end(position);
     }
 
     /// Give a click to the running tool that evaluates the model. With `extends`, the user holds
@@ -342,6 +343,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_clean_up_panel(field_id, value)
             || self.edit_canvas_lister(field_id)
             || self.edit_file_panel(field_id, value)
+            || self.edit_studio_panel(field_id, value)
             || self.edit_category_panel(field_id, value)
             || self.edit_section_panel(field_id, value)
             || self.edit_section_editor(field_id, value)

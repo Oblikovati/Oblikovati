@@ -33,6 +33,11 @@ pub(crate) fn edge_lengths(face: &Shape) -> Result<Vec<(f64, Vec3)>, String> {
     sized.chain(points).collect()
 }
 
+/// The edges of a face that have a length.
+pub(crate) fn border_shapes(face: &Shape) -> Result<Vec<Shape>, String> {
+    edges_of(face)
+}
+
 /// The places of the edges that are only a point, such as the tip of a cone.
 fn point_edges(face: &Shape) -> Result<Vec<Vec3>, String> {
     let edges = Explorer::new(face, ShapeEnum::Edge, ShapeEnum::Shape).map_err(text)?;

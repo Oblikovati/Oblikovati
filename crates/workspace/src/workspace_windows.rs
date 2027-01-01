@@ -60,6 +60,19 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.document_windows()
     }
 
+    /// The names of the cameras that the active document keeps, in the order of the alphabet.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).camera_names().is_empty());
+    /// ```
+    pub fn camera_names(&self) -> Vec<String> {
+        let known = &self.state.shell.stores.document_views;
+        let views = self.active_document_id().and_then(|id| known.get(&id));
+        views.map_or_else(Vec::new, |it| it.named.keys().cloned().collect())
+    }
+
     /// Open one more window on the active document, with the camera of the window in front.
     ///
     /// # Example
@@ -329,7 +342,7 @@ impl WorkspaceState {
         camera_view(&camera, projection)
     }
 
-    fn set_document_camera_view(&mut self, document: DocumentId, view: &CameraView) {
+    pub(crate) fn set_document_camera_view(&mut self, document: DocumentId, view: &CameraView) {
         if self.active_document_id() == Some(document) {
             apply_camera_view(self, view);
             return;

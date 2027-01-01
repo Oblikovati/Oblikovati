@@ -155,8 +155,8 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
-        place_tool::COMMAND => Some(place_tool::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::fit::prompt(values),
+        place_tool::COMMAND => Some(place_tool::prompt(values)),
         _ => None,
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluation diagnostics and analysis steps (#4304).
 
+use crate::a11y::A11yNode;
 use crate::steps::{
     advanced_surfacing::{
         audit::{
@@ -18,6 +19,7 @@ use crate::steps::{
     },
     drawing::frame_probe::pictures_at,
     expect,
+    part::panel::press,
     shell::live_controls::eventually,
 };
 use crate::world::BddWorld;
@@ -144,7 +146,7 @@ fn given_scene_multiknot_and_zero_edge(world: &mut BddWorld) {
 #[when("I run Check Model on all objects")]
 fn when_run_check_model_all(world: &mut BddWorld) {
     open_tool(world, CHECK_MODEL);
-    click_ui_widget(world, "Check");
+    press(world, "Check", "button");
 }
 
 #[then("the report lists both problems and identifies the affected surface")]
@@ -156,13 +158,21 @@ fn then_check_model_lists_both(world: &mut BddWorld) {
 fn given_surface_short_edge(world: &mut BddWorld, edge_mm: f64, thresh_mm: f64) {
     add_level_patch(world, CHECKED, [[0.0, edge_mm / 10.0], [0.0, 5.0]], 0.0);
     open_tool(world, CHECK_MODEL);
+    // The field is below the visible part of the panel.
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_field = |node: &A11yNode| node.role == "text" && node.name == "Short Edges";
+    let found = nodes.into_iter().find(is_field);
+    let found = found.expect("expected the field \"Short Edges\" in the panel");
+    let shown = world.scroll_into_view(found);
+    shown.unwrap_or_else(|cause| panic!("the field \"Short Edges\": {cause}"));
     fill_field(world, "Short Edges", &thresh_mm.to_string());
     expect::widget_checked(world, &["Short Edges"], true);
 }
 
 #[when("I click Check")]
 fn when_click_check(world: &mut BddWorld) {
-    click_ui_widget(world, "Check");
+    // The panel also has a list with this name.
+    press(world, "Check", "button");
 }
 
 #[then(regex = r"^the results list shows a Short Edge row with value ([0-9.]+)$")]

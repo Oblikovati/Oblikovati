@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The numbers that a user types in the panel of a locator (#4405).
 
-use super::{LocatorOptions, document::refused, pick::amount_text};
+use super::{
+    LocatorOptions, document::refused, model_check_fields::check_number, pick::amount_text,
+    table_fields::table_field,
+};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
 
 /// A number with its usual value and its limits. A length is in centimeters.
 pub(super) struct NumberField {
     pub(super) id: &'static str,
-    label: &'static str,
-    dimension: Dimension,
+    pub(super) label: &'static str,
+    pub(super) dimension: Dimension,
     /// Only a whole number is correct.
-    is_count: bool,
-    usual: f64,
-    limits: [f64; 2],
+    pub(super) is_count: bool,
+    pub(super) usual: f64,
+    pub(super) limits: [f64; 2],
 }
 
 pub(super) const RADIUS: NumberField = NumberField {
@@ -298,18 +301,11 @@ pub(super) const MOST_SPANS: NumberField = NumberField {
     limits: [1.0, 10_000.0],
     ..MOST_DEGREE
 };
-pub(super) const CHECK_ANGLE: NumberField = NumberField {
-    id: "checkAngle",
-    label: "Tangent Angle G1",
-    ..ANGLE_LIMIT
-};
-
-const FIELDS: [&NumberField; 38] = [
+const FIELDS: [&NumberField; 37] = [
     &SHORT_EDGE,
     &INDISTINCT_KNOTS,
     &MOST_DEGREE,
     &MOST_SPANS,
-    &CHECK_ANGLE,
     &CURVATURE_VALUE,
     &SUBDIVISIONS,
     EYE[0],
@@ -347,7 +343,8 @@ const FIELDS: [&NumberField; 38] = [
 
 /// The field with this identity in a panel; `None` for a field that has no number.
 pub(super) fn number_field(id: &str) -> Option<&'static NumberField> {
-    FIELDS.into_iter().find(|field| field.id == id)
+    let found = FIELDS.into_iter().find(|field| field.id == id);
+    found.or_else(|| table_field(id).or_else(|| check_number(id)))
 }
 
 impl NumberField {

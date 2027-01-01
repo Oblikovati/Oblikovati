@@ -156,19 +156,3 @@ fn then_confirm_destination_before_upload(world: &mut BddWorld) {
     expect::field_enabled(world, "Destination", true);
     expect::text_absent(world, &["http"]);
 }
-
-#[given("a PNG with transparency")]
-fn given_png_with_alpha(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[then("an image viewer window displays it")]
-fn then_image_viewer_displays(world: &mut BddWorld) {
-    expect::panel_open(world, &["Image Viewer"], true);
-}
-
-#[then("transparent areas display a checkerboard")]
-fn then_checkerboard_displayed(world: &mut BddWorld) {
-    // The view of the part is always there, thus it is no proof of a shown image.
-    expect::panel_open(world, &["Image Viewer"], true);
-}

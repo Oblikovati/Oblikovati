@@ -42,6 +42,7 @@ impl EvaluatedPart {
 fn edge_station(found: &KnotStation) -> EdgeStation {
     EdgeStation {
         at: found.at,
+        other: found.at,
         gap_mm: found.gap_cm * super::continuity::MM_PER_CM,
         angle_deg: found.joint.angle_deg,
         curvature_ratio: found.joint.curvature_ratio,

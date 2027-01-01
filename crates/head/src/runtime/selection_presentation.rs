@@ -9,6 +9,8 @@ use super::{
     locators::LOCATOR,
     pick_tools::{LIGHT, is_cv},
 };
+use oblikovati_api::types::WIREFRAME_NO_HIDDEN_EDGES;
+use oblikovati_command_core::ModelItem;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_workspace::DocumentFiles;
@@ -46,6 +48,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let known = &mut self.frame.outlines.lines;
         known.insert(item.to_owned(), lines.clone());
         lines
+    }
+
+    /// Hidden Line draws no color of a face, and the edge of the body would hide the outline.
+    pub(super) fn lifts_outline(&self, item: &str) -> bool {
+        let is_bare = self.workspace.display_mode() == WIREFRAME_NO_HIDDEN_EDGES;
+        is_cv(item) || is_bare && ModelItem::of(item).is_own_face()
     }
 
     /// A control vertex is a point, a light has no place in the view, and a locator draws itself.

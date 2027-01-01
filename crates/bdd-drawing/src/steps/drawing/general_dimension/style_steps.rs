@@ -169,9 +169,19 @@ fn given_style_editor_has_local_style(world: &mut BddWorld) {
     let _ = wait_for_widget(world, "Unit String");
 }
 
+/// The style editor has a button with this name. Without that editor, New is the word of the
+/// command line that starts a new document (#4405).
 #[when("I choose New")]
-fn when_choose_new_local_style(world: &mut BddWorld) {
-    click_dialog_button(world, "New");
+fn when_choose_new(world: &mut BddWorld) {
+    let nodes = oblikovati_bdd_core::steps::shell::live_controls::nodes(world);
+    if nodes
+        .iter()
+        .any(|node| node.name == "Style and Standard Editor")
+    {
+        click_dialog_button(world, "New");
+    } else {
+        oblikovati_bdd_core::steps::advanced_surfacing::shared::submit_line(world, "NEW");
+    }
 }
 
 #[then("a New Local Style dialog opens with a suggested copy name selected")]

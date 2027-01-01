@@ -3,6 +3,7 @@
 
 use super::{
     Locator, LocatorAnchor,
+    comb_density::with_density,
     deviation::{COMB, comb_lines, limits_reading},
     measurement::{LocatorReading, Resolved, wrong_items},
 };
@@ -70,7 +71,10 @@ impl EvaluatedPart {
             return Err(wrong_items(locator.kind, &locator.anchors));
         };
         let found = mesh_deviation(&mesh_vertices(mesh)?, face)?;
-        let found = found.ok_or("No overlap: expected a mesh near the surface")?;
+        let mut found = found.ok_or("No overlap: expected a mesh near the surface")?;
+        // The comb has each corner of the mesh already.
+        let all = found.comb.clone();
+        found.comb = with_density(&locator.options, found.comb, |_| Ok(all))?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
             reading.needles = comb_lines(&locator.options, &found.comb, None)?;

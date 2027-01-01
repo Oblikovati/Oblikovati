@@ -23,7 +23,7 @@ use oblikovati_api::wire::{
 };
 
 mod adjacent_boundary;
-mod bezier_pieces;
+pub(crate) mod bezier_pieces;
 pub(crate) mod border_edges;
 pub(crate) mod curvature_range;
 mod curvature_rate;
@@ -49,6 +49,7 @@ pub(crate) mod face_samples;
 mod facets;
 #[cfg(test)]
 pub(crate) use facets::tessellate_shape;
+pub(crate) mod face_borders;
 pub(crate) mod gap_sections;
 mod geometry_readback;
 mod hex_key;
@@ -63,6 +64,7 @@ pub(crate) mod mesh_triangles;
 pub(crate) mod nurbs_extract;
 mod range_box;
 pub(crate) mod sheet_sections;
+pub(crate) mod span_sizes;
 mod spatial;
 mod spatial_helpers;
 mod strokes;

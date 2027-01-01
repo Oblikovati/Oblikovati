@@ -413,7 +413,8 @@ fn vec3([x, y, z]: [f64; 3]) -> Vector {
     Vector { x, y, z }
 }
 
-fn orientation_frame(
+/// The view of the origin from one side, at a distance of 10.
+pub(crate) fn orientation_frame(
     orientation: ViewOrientationTypeEnum,
     current: &CameraView,
 ) -> Option<CameraView> {

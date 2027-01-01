@@ -17,6 +17,9 @@ const TICK: f64 = 6.0;
 /// Two ticks are at least this far from each other in pixels, thus their numbers stay free.
 const LEAST_TICK_SPACE: f64 = 45.0;
 
+/// The pointer holds an end up to this distance in pixels.
+const END_REACH: f64 = 8.0;
+
 /// Two places in the plane of the screen, in centimeters.
 type Ends = [[f64; 3]; 2];
 
@@ -26,6 +29,16 @@ pub(super) struct RulerTool {
     placed: Vec<Ends>,
     /// The crosshair, and the place of the pointer after it moved.
     open: Option<([f64; 3], Option<[f64; 3]>)>,
+    /// The end that the mouse holds.
+    held: Option<HeldEnd>,
+}
+
+/// An end of a ruler: the index of the ruler, and 0 or 1.
+struct HeldEnd {
+    ruler: usize,
+    end: usize,
+    pressed: [i32; 2],
+    has_moved: bool,
 }
 
 impl RulerTool {
@@ -48,6 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             document,
             placed: Vec::new(),
             open: None,
+            held: None,
         });
         self.status_message = FIRST.into();
         Ok(true)
@@ -59,17 +73,69 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tool.filter(|tool| Some(tool.document) == front)
     }
 
-    /// The first click makes the crosshair, and the second one the ruler. `false` when the tool does
-    /// not run.
+    /// The first click makes the crosshair, and the second one the ruler. A press on the end of a ruler
+    /// holds it. `false` when the tool does not run.
     pub(super) fn press_ruler(&mut self, position: [i32; 2]) -> bool {
         if self.running_ruler().is_none() {
             return false;
         }
+        let held = self.ruler_end_at(position);
+        match &mut self.frame.locators.ruler {
+            Some(tool) if held.is_some() => tool.held = held,
+            _ => self.click_ruler(position),
+        }
+        true
+    }
+
+    fn click_ruler(&mut self, position: [i32; 2]) {
         match self.ruler_place(position) {
             Ok(at) => self.place_ruler_end(at),
             Err(reason) => self.status_message = reason,
         }
-        true
+    }
+
+    /// The nearest end below the pointer. An open ruler gets its second end and holds no other one.
+    fn ruler_end_at(&self, pressed: [i32; 2]) -> Option<HeldEnd> {
+        let tool = self.running_ruler().filter(|tool| tool.open.is_none())?;
+        let rulers = tool.placed.iter().enumerate();
+        let ends = rulers.flat_map(|(ruler, ends)| [0, 1].map(|end| (ruler, end, ends[end])));
+        let far = ends.map(|(ruler, end, at)| (self.pixels_to(at, pressed), ruler, end));
+        let near = far.filter(|(far, ..)| *far <= END_REACH);
+        let (_, ruler, end) = near.min_by(|a, b| a.0.total_cmp(&b.0))?;
+        Some(HeldEnd {
+            ruler,
+            end,
+            pressed,
+            has_moved: false,
+        })
+    }
+
+    /// The held end stays in the plane of the screen through the other end.
+    fn drag_ruler_end(&mut self, position: [i32; 2]) -> Option<()> {
+        let tool = self.running_ruler()?;
+        let held = tool.held.as_ref()?;
+        if !held.has_moved && held.pressed == position {
+            return None;
+        }
+        let (ruler, end) = (held.ruler, held.end);
+        let other = tool.placed.get(ruler)?[1 - end];
+        let place = self.place_beside(other, position).ok()?;
+        let tool = self.frame.locators.ruler.as_mut()?;
+        tool.placed[ruler][end] = place;
+        tool.held.as_mut()?.has_moved = true;
+        Some(())
+    }
+
+    /// A click on an end, without a motion, starts a new ruler there.
+    pub(in crate::runtime) fn release_ruler_end(&mut self, position: [i32; 2]) {
+        self.drag_ruler_end(position);
+        let tool = self.frame.locators.ruler.as_mut();
+        let Some(held) = tool.and_then(|tool| tool.held.take()) else {
+            return;
+        };
+        if !held.has_moved {
+            self.click_ruler(position);
+        }
     }
 
     fn place_ruler_end(&mut self, at: [f64; 3]) {
@@ -95,8 +161,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.place_beside(from, position)
     }
 
-    /// The ruler follows the pointer until the second click.
+    /// The ruler follows the pointer until the second click, and so does a held end.
     pub(in crate::runtime) fn move_ruler(&mut self, position: [i32; 2]) {
+        self.drag_ruler_end(position);
         if self.running_ruler().is_none_or(|tool| tool.open.is_none()) {
             return;
         }
@@ -116,7 +183,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         if let Some(tool) = &mut self.frame.locators.ruler {
-            (tool.placed, tool.open) = (Vec::new(), None);
+            (tool.placed, tool.open, tool.held) = (Vec::new(), None, None);
         }
         self.status_message = FIRST.into();
         true
