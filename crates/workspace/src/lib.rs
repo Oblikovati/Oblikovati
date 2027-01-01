@@ -105,6 +105,7 @@ mod workspace_keymap;
 mod workspace_line_chain;
 mod workspace_locators;
 mod workspace_object_clipboard;
+mod workspace_object_pivots;
 mod workspace_parameters;
 mod workspace_path_text;
 mod workspace_pick;

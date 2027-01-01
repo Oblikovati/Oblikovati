@@ -300,6 +300,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.PickBlendPoint", "Pick Blend Point"),
     ("Surface.Scale", "Scale"),
     ("Surface.Move", "Move"),
+    ("Surface.SetPivot", "Set Pivot"),
+    ("Surface.CenterPivot", "Center Pivot"),
     ("Surface.MoveCv", "Move CV"),
     ("Surface.MoveCvNormal", "Move CV Normal"),
     ("Surface.DragKeypoints", "Drag Keypoints"),

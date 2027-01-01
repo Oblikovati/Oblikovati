@@ -4,6 +4,7 @@
 
 pub(super) mod cv_moves;
 pub(super) mod object_move;
+pub(super) mod object_pivot;
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};
