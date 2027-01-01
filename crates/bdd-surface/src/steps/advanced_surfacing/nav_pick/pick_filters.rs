@@ -4,7 +4,7 @@
 
 use super::pick_objects::{OVERLAPPED, add_overlapped};
 use super::view_pick::{
-    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs,
+    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs, start_pick,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -153,9 +153,7 @@ fn given_point_cloud(world: &mut BddWorld) {
 
 #[when("I pick one surface with Pick Component")]
 fn when_pick_one_surface_component(world: &mut BddWorld) {
-    start_named_tool(world, "Pick Component");
-    // OK closes the panel, which covers a part of the view, and the tool goes on.
-    click_ui_widget(world, "OK");
+    start_pick(world, "Pick Component");
     click_panel(world, MEMBERS[0]);
 }
 
