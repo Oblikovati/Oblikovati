@@ -49,7 +49,7 @@ impl SubdCage {
     }
 
     /// The mean direction of the faces around each vertex.
-    fn vertex_normals(&self) -> Result<Vec<Vector>, SubdError> {
+    pub(super) fn vertex_normals(&self) -> Result<Vec<Vector>, SubdError> {
         let mut sums = vec![[0.0; 3]; self.vertices.len()];
         for face in &self.faces {
             for (at, vertex) in face.iter().enumerate() {

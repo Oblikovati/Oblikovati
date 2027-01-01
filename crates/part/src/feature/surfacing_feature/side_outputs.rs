@@ -130,7 +130,7 @@ impl SurfacingFeatureDefinition {
             SurfacingOperation::ContourSections { .. } | SurfacingOperation::CurveOnSurface { .. }
         );
         !self.side_roles().is_empty()
-            || self.attach().is_some()
+            || self.joins_sources()
             || is_on_surface
             || self.reads_side_output()
             || self.has_implied_side()
@@ -163,12 +163,12 @@ impl SurfacingFeatureDefinition {
     }
 
     /// Each body that this feature replaces, with the role of the output that takes its place.
-    /// The first body of the feature has no role, and it can replace two bodies.
+    /// The first body of the feature has no role, and it can replace several bodies.
     pub(crate) fn replacements(
         &self,
     ) -> impl Iterator<Item = (Option<OutputRole>, &SurfacingGeometryRef)> {
         let first = self.replaced_source().into_iter();
-        let first = first.chain(self.second_replaced_source());
+        let first = first.chain(self.other_replaced_sources());
         let first = first.map(|source| (None, source));
         let sides = self.side_roles().iter();
         let sides = sides.filter_map(|role| Some((Some(*role), self.replaced_by(*role)?)));

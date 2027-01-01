@@ -15,6 +15,9 @@ use oblikovati_workspace::DocumentFiles;
 /// A click beside the surface at most this far from a border of the cage selects the border.
 const BORDER_PIXELS: f64 = 8.0;
 
+/// The panel of the subdivision tools.
+const EDIT_SUBDIV: &str = "Surface.EditSubdiv";
+
 /// Where a click is: on the surface in cm, or beside it in pixels of the window.
 enum Place {
     Surface([f64; 3]),
@@ -64,24 +67,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((*kind, is_other))
     }
 
-    /// The item at a pixel, or the nearest vertex of a form when the field takes one.
+    /// The item at a pixel, or the nearest part of a form when the field takes one.
     pub(in crate::runtime) fn cage_vertex_or_item_at(
         &mut self,
         field: &SelectorField,
         pixel: [i32; 2],
     ) -> Result<Option<String>, String> {
-        match self.takes_cage_vertex(field) {
-            true => self.cage_part_at(SelectorKind::Vertex, pixel),
-            false => self.item_at(field.kind, pixel),
+        match self.cage_kind(field) {
+            Some(kind) => self.cage_part_at(kind, pixel),
+            None => self.item_at(field.kind, pixel),
         }
     }
 
-    /// Whether the field takes a vertex of a form, which the view does not draw.
-    fn takes_cage_vertex(&self, field: &SelectorField) -> bool {
-        let spec = self.shell.property_panel().active_spec();
-        let is_align = spec.is_some_and(|spec| spec.command_id == ALIGN_FORM);
-        let mode = spec.and_then(|spec| shown_choice(spec, "mode"));
-        is_align && field.id == "geometry" && mode == Some("Vertex")
+    /// The part of a form that the field takes, which the view does not draw.
+    fn cage_kind(&self, field: &SelectorField) -> Option<SelectorKind> {
+        let spec = self.shell.property_panel().active_spec()?;
+        match spec.command_id.as_str() {
+            EDIT_SUBDIV => Some(field.kind),
+            ALIGN_FORM if field.id == "geometry" => {
+                let is_vertex = shown_choice(spec, "mode") == Some("Vertex");
+                is_vertex.then_some(SelectorKind::Vertex)
+            }
+            _ => None,
+        }
     }
 
     /// The part of a form that is nearest to a click.

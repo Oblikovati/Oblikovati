@@ -141,7 +141,11 @@ fn each_operation_has_its_title_its_prompt_and_only_its_fields() {
         assert_eq!(tool.prompt(), operation.prompt);
         let controls = panel.sections.iter().flat_map(|it| &it.controls);
         let shown: Vec<&str> = controls.map(PanelControlSpec::id).collect();
-        let expected = [&["surfaces", "operation"], operation.fields].concat();
+        let button: &[&str] = match operation.button {
+            "" => &[],
+            _ => &[PanelControlSpec::ACCEPT],
+        };
+        let expected = [&["surfaces", "operation"], operation.fields, button].concat();
         assert_eq!(
             shown.len(),
             expected.len(),
@@ -160,4 +164,19 @@ fn reset_keeps_the_operation_and_the_mesh() {
     tool.on_panel_edit("reset", PanelValue::Toggle(true));
     let kept = tool.commit_values();
     assert_eq!(kept.keys().collect::<Vec<_>>(), ["operation", "surfaces"]);
+}
+
+#[test]
+fn the_merge_button_has_its_name_and_the_merge_needs_two_meshes() {
+    let (tool, _) = tool_with("Merge");
+    let panel = tool.panel_spec();
+    let mut controls = panel.sections.iter().flat_map(|it| &it.controls);
+    let is_button = |it: &&PanelControlSpec| it.id() == PanelControlSpec::ACCEPT;
+    let Some(PanelControlSpec::Button { label, .. }) = controls.clone().find(is_button) else {
+        panic!("expected a button in {panel:?}");
+    };
+    assert_eq!(label, "Merge");
+    let needs_two =
+        |it: &PanelControlSpec| matches!(it, PanelControlSpec::Selector { min_count: 2, .. });
+    assert!(controls.any(needs_two), "{panel:?}");
 }

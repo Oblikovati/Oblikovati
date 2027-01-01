@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Attach: one curve or one surface takes the place of two (#4405).
 use super::{
-    SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation,
-    inputs_resolve::resolve_curve_ref_before, resolve_offset::surface_and_trim,
+    CageEdit, CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition,
+    SurfacingGeometryRef, SurfacingOperation, inputs_resolve::resolve_curve_ref_before,
+    resolve_offset::surface_and_trim,
 };
 use crate::{
     feature::{FeatureId, non_parametric_base::BrepBodyModel},
@@ -69,13 +70,24 @@ impl SurfacingFeatureDefinition {
         self.detach().is_some() || self.attach().is_some()
     }
 
-    /// The second body whose place the first body of this feature takes.
-    pub(super) fn second_replaced_source(&self) -> Option<&SurfacingGeometryRef> {
-        if self.recipe.keeps_source || self.attach().is_none() {
-            return None;
-        }
+    /// The other bodies whose place the first body of this feature also takes.
+    pub(super) fn other_replaced_sources(&self) -> &[SurfacingGeometryRef] {
         let refs = self.input_refs();
-        refs.body_refs.iter().chain(&refs.sketch_curve_refs).nth(1)
+        let sources = match self.curve_edit_recipe() {
+            _ if self.recipe.keeps_source => return &[],
+            _ if self.attach().is_some() && refs.body_refs.is_empty() => &refs.sketch_curve_refs,
+            Some(CurveEditRecipe::CageEdit {
+                edit: CageEdit::Tool { .. },
+            }) => &refs.body_refs,
+            _ if self.attach().is_some() => &refs.body_refs,
+            _ => return &[],
+        };
+        sources.get(1..).unwrap_or_default()
+    }
+
+    /// Whether one body takes the place of several.
+    pub(crate) fn joins_sources(&self) -> bool {
+        self.attach().is_some() || !self.other_replaced_sources().is_empty()
     }
 
     /// Join the current sources, before `self_id`.
