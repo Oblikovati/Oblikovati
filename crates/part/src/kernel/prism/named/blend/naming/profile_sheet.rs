@@ -38,6 +38,19 @@ impl BlendNamedTopology {
         let target = SectionBodyTarget::new(context, body, sheet.shell, resolution, achieved);
         bind_named_faces_and_edges_section_body(target, faces, edges)
     }
+
+    /// The name of the face that `curve` of `sketch` makes in the extruded surface `feature`.
+    ///
+    /// # Example
+    /// `BlendNamedTopology::profile_sheet_face_key(document, FeatureId(1), sketch, curve)?`
+    pub(crate) fn profile_sheet_face_key(
+        document: DocumentGuid,
+        feature: FeatureId,
+        sketch: u64,
+        curve: u64,
+    ) -> Result<Vec<u8>, String> {
+        SheetNames::new(document, feature, sketch).key(FACE, "side", &[curve])
+    }
 }
 
 impl SheetNames {

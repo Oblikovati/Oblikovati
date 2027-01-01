@@ -5,7 +5,7 @@ mod actions;
 pub(super) mod blend_points;
 pub(super) mod body_groups;
 mod built_surfaces;
-mod checks;
+pub(super) mod checks;
 pub(super) mod collections;
 mod curve_checks;
 pub(super) mod deviation_places;

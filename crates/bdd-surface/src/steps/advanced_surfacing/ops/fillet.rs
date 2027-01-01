@@ -106,7 +106,10 @@ pub(crate) fn add_fillet_on(
     args["setA"] = json!([{ "referenceKey": key_a }]);
     args["setB"] = json!([{ "referenceKey": key_b }]);
     args["flipNormalA"] = json!(false);
-    args["flipNormalB"] = json!(true);
+    // The side is correct for the two sets of this file, and other sets can give their own.
+    if args["flipNormalB"].is_null() {
+        args["flipNormalB"] = json!(true);
+    }
     add_named_feature(world, "surfaceFillet", args, name);
 }
 
