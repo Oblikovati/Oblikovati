@@ -5,13 +5,15 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        assertions::live_bodies,
         geometry_probe::{Point3, distance, feature_id},
-        shared::{add_named_feature, list_model_features},
+        shared::add_named_feature,
+        tool_picks::new_features,
     },
     world::BddWorld,
 };
 use oblikovati_api::wire::{
-    CreaseFreeformEdgesArgs, FeatureInfo, FreeformGetCageArgs, MoveFreeformVerticesArgs,
+    CreaseFreeformEdgesArgs, FreeformGetCageArgs, MoveFreeformVerticesArgs,
 };
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -127,22 +129,32 @@ fn read_cage(world: &BddWorld, id: u64) -> Result<Cage, String> {
     })
 }
 
-/// The cages of all freeform bodies of the part. A surface tool can also make such a body, and the
-/// list of features then gives the kind "surfacing".
+/// The cages of the bodies that the last tool made. The part has no other body, thus the tool
+/// replaced its sources. The cage of a replaced body stays in the list of features.
 ///
 /// # Example
-/// `assert_eq!(cages(world).len(), 2);`
-pub(super) fn cages(world: &BddWorld) -> Vec<Cage> {
-    let features = list_model_features(world).into_iter();
-    let cage = |feature: FeatureInfo| match feature.kind.to_ascii_lowercase() {
-        kind if kind.contains("freeform") => Some(cage_of(world, &feature.name)),
-        kind if kind == "surfacing" => read_cage(world, feature.id).ok(),
-        _ => None,
-    };
-    features.filter_map(cage).collect()
+/// `assert_eq!(made_cages(world).len(), 2);`
+pub(super) fn made_cages(world: &BddWorld) -> Vec<Cage> {
+    let made = new_features(world);
+    assert_eq!(
+        live_bodies(world).len(),
+        made.len(),
+        "bodies of the part, and the features of the tool: {made:?}"
+    );
+    made.iter().map(|name| cage_of(world, name)).collect()
 }
 
-/// Add a cube of 10 cm with one cage face for each side.
+/// The cage of the one body that the last tool left in the part.
+///
+/// # Example
+/// `let cage = made_cage(world);`
+pub(super) fn made_cage(world: &BddWorld) -> Cage {
+    let mut cages = made_cages(world);
+    assert_eq!(cages.len(), 1, "bodies that the tool made");
+    cages.remove(0)
+}
+
+/// Add a cube of 10 cm with 2 x 2 cage faces for each side.
 ///
 /// # Example
 /// `add_cube_cage(world, "BaseSubD");`

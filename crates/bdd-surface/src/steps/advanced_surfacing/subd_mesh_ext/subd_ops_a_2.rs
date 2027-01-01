@@ -3,7 +3,7 @@
 //! panel has no weight (#4304, review of #4453).
 
 use super::{
-    cages::{BODY, add_cube_cage, add_sheet, cage_of, cages, crease_near},
+    cages::{BODY, add_cube_cage, add_sheet, cage_of, crease_near, made_cages},
     meshes::{fold_near, nearest_corner, triangles_of},
 };
 use crate::{
@@ -256,7 +256,10 @@ fn when_extract_as_separate_body(world: &mut BddWorld) {
 }
 
 fn assert_face_counts(world: &BddWorld, expected: &[usize]) {
-    let mut counts: Vec<usize> = cages(world).iter().map(|cage| cage.faces.len()).collect();
+    let mut counts: Vec<usize> = made_cages(world)
+        .iter()
+        .map(|cage| cage.faces.len())
+        .collect();
     counts.sort_unstable();
     assert_eq!(counts, expected, "cage faces of each body");
 }
