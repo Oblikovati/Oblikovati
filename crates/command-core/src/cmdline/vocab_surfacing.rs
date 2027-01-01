@@ -90,6 +90,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.MeshRepair", "MESHREPAIR", &[], CommandCategory::Surface, CommandContext::Part, "Find and repair the problems of a mesh.", "MESHREPAIR (mesh)"),
     CommandSpec::new("Surface.MeshPatch", "MESHPATCH", &[], CommandCategory::Surface, CommandContext::Part, "Fill the holes of a mesh with triangles of a limited size.", "MESHPATCH (mesh)"),
     CommandSpec::new("Surface.MeshCut", "MESHCUT", &[], CommandCategory::Surface, CommandContext::Part, "Divide a mesh along a curve of degree 1 on it.", "MESHCUT (mesh) (curve)"),
+    CommandSpec::new("Surface.MeshSubset", "MESHSUBSET", &[], CommandCategory::Surface, CommandContext::Part, "Split a region of triangles off a mesh.", "MESHSUBSET (mesh)"),
     CommandSpec::new("Surface.MeshIntersect", "MESHINTERSECT", &[], CommandCategory::Surface, CommandContext::Part, "Make the curves in which two meshes or surfaces cross.", "MESHINTERSECT (mesh) (mesh)"),
     CommandSpec::new("Surface.SubdivBevel", "SUBDIVBEVEL", &[], CommandCategory::Surface, CommandContext::Part, "Replace subdivision edges by strips of faces.", "SUBDIVBEVEL (edges) [distance]"),
     CommandSpec::new("Surface.SubdivBridge", "SUBDIVBRIDGE", &[], CommandCategory::Surface, CommandContext::Part, "Connect two sides of subdivision bodies with new faces.", "SUBDIVBRIDGE (side) (side)"),

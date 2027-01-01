@@ -252,11 +252,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "operation",
         "Patch",
     ),
+    ("Surface.MeshCut", "Surface.EditMesh", "operation", "Cut"),
     (
-        "Surface.MeshCut",
+        "Surface.MeshSubset",
         "Surface.EditMesh",
         "operation",
-        "Cut",
+        "Subset",
     ),
     (
         "Surface.MeshIntersect",
