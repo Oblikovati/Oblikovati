@@ -92,6 +92,9 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
     let label = input.choice("shape")?;
     let shape = SHAPES.iter().find(|shape| shape.label == label);
     let shape = shape.ok_or_else(|| input.refuse("shape", "a shape of the list"))?;
+    if shape.name == "torus" {
+        check_torus(input)?;
+    }
     let sphere_type = input.choice("sphereType")?;
     let mut args = json!({ "shape": shape.name, "position": position(input)? });
     args[HISTORY] = json!(input.toggle(HISTORY)?);
@@ -102,6 +105,21 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
         }
     }
     Ok(PanelRequest::feature(KIND_PRIMITIVE, args))
+}
+
+/// A tube as thick as the ring has no surface. The panel then tells the reason and stops OK.
+fn check_torus(input: &mut PanelInput<'_>) -> Result<(), DomainError> {
+    let [major, minor] = [
+        input.length_cm("majorRadius")?,
+        input.length_cm("minorRadius")?,
+    ];
+    match minor < major {
+        true => Ok(()),
+        false => Err(input.refuse(
+            "minorRadius",
+            "a value below the major radius: the minor radius must be smaller",
+        )),
+    }
 }
 
 fn field_value(input: &mut PanelInput<'_>, field: &'static str) -> Result<Value, DomainError> {

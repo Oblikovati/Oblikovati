@@ -6,7 +6,7 @@ use crate::{
         surfacing_feature::SurfacingFeatureDefinition,
     },
     features::{
-        PartFeatureKind as Kind, shown_fields,
+        PartFeatureKind as Kind, PartFeatureSlice, shown_fields,
         test_args_fixture::{Fixture, chosen, fixture, selected, typed},
     },
 };
@@ -195,5 +195,23 @@ fn only_a_primitive_with_history_keeps_its_sizes() {
         let base = matches!(part.last(), PartFeatureDefinition::NonParametricBase(_));
         assert_eq!(base, !with_history);
         assert_eq!(part.doc.parameters().find("d0").is_some(), with_history);
+    }
+}
+
+/// The kernel refused a thick tube only after OK, thus the panel permitted OK (#4405).
+#[test]
+fn a_tube_as_thick_as_its_ring_stops_ok() {
+    let mut part = fixture();
+    for (minor, is_refused) in [("0.5", true), ("0.4", true), ("0.3", false)] {
+        let sizes = [
+            ("majorRadius", "0.4 mm".to_owned()),
+            ("minorRadius", format!("{minor} mm")),
+        ];
+        let sizes = sizes.map(|(id, size)| (id.to_owned(), PanelValue::Expression(size)));
+        let mut values = std::collections::BTreeMap::from(sizes);
+        values.insert("shape".to_owned(), chosen("Torus"));
+        let slice = PartFeatureSlice::new(Kind::SurfacePrimitive);
+        let refusal = slice.panel_refusal(&mut part.doc, &mut part.eval, &values);
+        assert_eq!(refusal.is_some(), is_refused, "{minor} mm: {refusal:?}");
     }
 }
