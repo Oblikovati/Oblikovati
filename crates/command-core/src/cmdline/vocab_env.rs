@@ -147,6 +147,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("File.SaveNextVersion", "INCREMENTSAVE", &[], CommandCategory::View, CommandContext::Global, "Save a copy of the document under the next version number.", "INCREMENTSAVE"),
     CommandSpec::new("File.Checkpoint", "CHECKPOINT", &[], CommandCategory::View, CommandContext::Global, "Save a state of the document, or open a saved state again.", "CHECKPOINT"),
     CommandSpec::new("File.NewFromTemplate", "FILENEW", &[], CommandCategory::View, CommandContext::Global, "Start a new part, or a copy of the template file.", "FILENEW"),
+    CommandSpec::new("File.ShowImage", "SHOWIMAGE", &[], CommandCategory::View, CommandContext::Global, "Show a picture file in a window of its own.", "SHOWIMAGE"),
+    CommandSpec::new("File.ExportWindow", "EXPORTWINDOW", &[], CommandCategory::View, CommandContext::Global, "Write a picture of the view to a file.", "EXPORTWINDOW"),
     CommandSpec::new("File.SaveAutomaticCheckpoint", "AUTOCHECKPOINT", &[], CommandCategory::View, CommandContext::Global, "Save an automatic checkpoint; the oldest one goes away at the limit.", "AUTOCHECKPOINT"),
     CommandSpec::new("File.ExportActive", "EXPORTACTIVE", &[], CommandCategory::View, CommandContext::Global, "Export the picked objects to an exchange format.", "EXPORTACTIVE"),
     CommandSpec::new("File.ExportPrototype", "EXPORTPROTOTYPE", &[], CommandCategory::View, CommandContext::Global, "Export the picked objects as a closed mesh for rapid prototyping.", "EXPORTPROTOTYPE"),

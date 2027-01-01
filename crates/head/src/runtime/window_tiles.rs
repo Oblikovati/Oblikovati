@@ -71,6 +71,14 @@ struct OverlayState {
     grid: Option<PartGrid>,
 }
 
+impl PictureState {
+    /// The same view in front of another background.
+    pub(super) fn with_background(mut self, background: ViewportBackground) -> Self {
+        self.background = Some(background);
+        self
+    }
+}
+
 impl TiledWindows {
     /// The documents in view, which include drawings that are not in front.
     pub(super) fn documents(&self) -> impl Iterator<Item = u64> + '_ {

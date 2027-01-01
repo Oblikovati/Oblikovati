@@ -92,6 +92,8 @@ pub(super) struct RuntimeFrameState {
     /// The window has a renderer that can draw a picture of the model.
     pub(super) takes_pictures: bool,
     pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
+    /// The pictures of the view that the native window must write.
+    pub(super) window_images: Vec<shell_actions::file_tools::window_image::WindowImage>,
     /// The last answers of File New.
     pub(super) new_file: shell_actions::file_tools::new_file::NewFileOptions,
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,
@@ -187,6 +189,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
     pub(super) sheet_notice: Option<oblikovati_gui::GuiSheetNotice>,
+    pub(super) image_view: Option<oblikovati_gui::GuiImageView>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,

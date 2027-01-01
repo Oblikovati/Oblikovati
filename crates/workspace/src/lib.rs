@@ -109,6 +109,7 @@ mod workspace_parameters;
 mod workspace_path_text;
 mod workspace_pick;
 mod workspace_picture_links;
+mod workspace_picture_pixels;
 mod workspace_project_file;
 mod workspace_projection_pick;
 mod workspace_projection_sync;

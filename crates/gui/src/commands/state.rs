@@ -138,6 +138,8 @@ pub struct GuiCommandState {
     pub only_sketch_shown: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
+    /// The picture in the open window of Show Image.
+    pub image_view: Option<crate::GuiImageView>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.

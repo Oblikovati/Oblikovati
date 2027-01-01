@@ -77,4 +77,6 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Toggle Unused Layers in Layer Bar", Glyph::Select),
     ("Layer Bar", Glyph::Select),
     ("File New", Glyph::TemplateDocument),
+    ("Export Current Window", Glyph::Save),
+    ("Show Image", Glyph::Open),
 ];

@@ -76,7 +76,7 @@ mod keymap_tests;
 mod line_menu_tests;
 mod live_clipping_tests;
 mod marking_menu_tests;
-mod model_pictures_tests;
+pub(super) mod model_pictures_tests;
 mod model_selection_tests;
 mod native_loop_tests;
 mod navigation_tests;
@@ -381,8 +381,12 @@ impl DisplaySurface for DummySurface {
 }
 
 fn decode_png_rgba(path: &Path) -> (u32, u32, Vec<u8>) {
-    let file = std::fs::File::open(path).expect("open captured png");
-    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
+    decode_png_rgba_bytes(&std::fs::read(path).expect("read captured png"))
+}
+
+/// The width, the height, and the bytes of the pixels of a PNG file.
+pub(super) fn decode_png_rgba_bytes(file: &[u8]) -> (u32, u32, Vec<u8>) {
+    let mut reader = png::Decoder::new(std::io::Cursor::new(file))
         .read_info()
         .expect("read png header");
     let mut buf = vec![0; reader.output_buffer_size().expect("png buffer size")];
