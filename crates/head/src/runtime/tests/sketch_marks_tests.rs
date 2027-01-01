@@ -221,3 +221,22 @@ fn the_hide_of_a_relation_takes_only_the_relation_out_of_the_selection() {
     assert_eq!(rt.workspace().selected_sketch_entities(), [end]);
     assert_eq!(rt.status_message(), "The constraint mark is hidden");
 }
+
+/// Scenario "Hide a selected single-edge relation without hiding other glyphs" (#4405): the mark of
+/// Perpendicular covered the mark of Horizontal, and took its clicks.
+#[test]
+fn each_relation_of_a_drawn_edge_has_a_mark_that_takes_a_click() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [1.0, 1.0]);
+    click(&mut rt, [4.0, 3.0]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    for text in ["H", "Perp"] {
+        let wanted = mark(&rt, text);
+        click_mark(&mut rt, wanted);
+        let selected = rt.workspace().selected_sketch_constraints();
+        assert_eq!(selected, [wanted.constraint], "{text}");
+    }
+}
