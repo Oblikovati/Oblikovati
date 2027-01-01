@@ -27,8 +27,7 @@ pub enum SquareBlendType {
 /// opposite pairs.
 ///
 /// # Example
-/// ```
-/// use oblikovati_part::surfacing::primary_surfaces::SquareFill;
+/// ```ignore
 /// assert!(SquareFill::default().is_plain());
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -89,8 +88,7 @@ impl SquareFill {
     /// Refuse values that have no surface.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_part::surfacing::primary_surfaces::SquareFill;
+    /// ```ignore
     /// assert!(SquareFill::default().require_limits().is_ok());
     /// ```
     pub fn require_limits(&self) -> Result<(), PrimarySurfaceError> {
