@@ -103,7 +103,7 @@ fn only_edge(args: &Extend) -> Result<&str, DomainError> {
     }
 }
 
-fn parse_side(name: &str) -> Option<SurfaceBoundaryEdge> {
+pub(super) fn parse_side(name: &str) -> Option<SurfaceBoundaryEdge> {
     let is_same = |side: &SurfaceBoundaryEdge| format!("{side:?}").eq_ignore_ascii_case(name);
     SIDES.into_iter().find(is_same)
 }
@@ -135,6 +135,19 @@ fn side_of_edge(
     let expected = "an edge on a side of an untrimmed surface";
     let (surface, side) = found.ok_or_else(|| wire_err(format!("{label} {key:?}"), expected))?;
     Ok((surface, side, Some(edge)))
+}
+
+/// The side of `patch` that is the edge with this key, or nothing when no body has the edge.
+pub(super) fn side_with_edge(
+    part: &EvaluatedPart,
+    patch: &NurbsSurfacePatch,
+    (key, label): (&str, &str),
+) -> Result<Option<SurfaceBoundaryEdge>, DomainError> {
+    let Ok((_, solid, _)) = find_edge_owner(part, key, label) else {
+        return Ok(None);
+    };
+    let edge = edge_points(solid, part, key, label)?;
+    Ok(natural_side(patch, edge))
 }
 
 /// The first of the `faces` at an edge that has the edge as a side. The body can have other

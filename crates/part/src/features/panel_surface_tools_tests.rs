@@ -317,7 +317,12 @@ fn a_curve_is_rebuilt_and_faired() {
     );
     let base = ("curve", selected([&source]));
     let before = part.clone_of();
-    let rebuild = [base.clone(), ("spans", typed("6"))];
+    let rebuild = [
+        base.clone(),
+        ("rebuildType", chosen("Uniform Knots")),
+        ("changeCvs", ON),
+        ("cvs", typed("9")),
+    ];
     part.panel(Kind::RebuildCurve, &rebuild);
     assert_eq!(curve(&part).control_points.len(), 9);
     assert_shows_deviation(&part, true);

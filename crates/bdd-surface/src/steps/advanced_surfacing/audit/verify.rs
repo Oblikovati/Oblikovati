@@ -20,6 +20,7 @@ use crate::{
         advanced_surfacing::{
             assertions::{assert_bodies_finite, assert_no_bodies},
             curves_ext::{
+                curve_refit::assert_matched_curve,
                 keypoint_ellipse::assert_quarter_points,
                 keypoint_marks::{
                     assert_line_keypoints, assert_middle_keypoint, assert_no_late_keypoint,
@@ -73,6 +74,9 @@ fn assert_same_keypoints(world: &BddWorld) {
 pub(super) fn assert_audit_feature_readback(world: &mut BddWorld, step: &str) {
     match step {
         "Edit Feature is not offered for the sphere" => assert_primitive_not_editable(world),
+        "Edit Feature shows Rebuild Type Match Knots and the same reference curve" => {
+            assert_matched_curve(world);
+        }
         "it has the same keypoints as before" => assert_same_keypoints(world),
         "it has a keypoint at a quarter turn and at a half turn from its start" => {
             assert_quarter_keypoints(world, &[1, 2]);

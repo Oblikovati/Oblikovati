@@ -54,10 +54,10 @@ const SENSITIVITY: &str = "Mouse sensitivity";
 const USUAL_SENSITIVITY: &str = "0.0250";
 const RESET: &str = "Reset";
 const NO_STEP: &str = "0 mm";
-const REFERENCE: &str = "a reference cannot change here; edit its source document";
+pub(super) const REFERENCE: &str = "a reference cannot change here; edit its source document";
 
 /// The steps along the three directions of the frame, as expressions.
-type Steps = [String; 3];
+pub(super) type Steps = [String; 3];
 /// The picked row and column of the CVs of each face.
 type PickedCvs = BTreeMap<String, Vec<[u32; 2]>>;
 
@@ -154,20 +154,37 @@ fn no_steps() -> Steps {
     AXES.map(|_| NO_STEP.into())
 }
 
+/// The key of the face of a CV, and its row and column; `None` for another item.
+pub(super) fn cv_parts(item: &str) -> Option<(&str, [u32; 2])> {
+    let words: Vec<&str> = item.split(':').collect();
+    let ["cv", _, face, row, column] = words.as_slice() else {
+        return None;
+    };
+    Some((*face, [row.parse().ok()?, column.parse().ok()?]))
+}
+
 /// The CVs in the selection. Other items do not count.
 fn picked_cvs(items: &[String]) -> PickedCvs {
     let mut picked = PickedCvs::new();
-    for item in items {
-        let words: Vec<&str> = item.split(':').collect();
-        let ["cv", _, face, row, column] = words.as_slice() else {
-            continue;
-        };
-        if let (Ok(row), Ok(column)) = (row.parse(), column.parse()) {
-            let of_face = picked.entry((*face).to_owned()).or_default();
-            of_face.push([row, column]);
-        }
+    for (face, cell) in items.iter().filter_map(|item| cv_parts(item)) {
+        picked.entry(face.to_owned()).or_default().push(cell);
     }
     picked
+}
+
+/// The item of a CV and its step. A CV that only follows is not in the selection.
+pub(super) struct CvStep {
+    pub(super) item: String,
+    pub(super) by: Steps,
+    pub(super) is_picked: bool,
+}
+
+/// The first face in the sequence of the keys, thus the features are always in one sequence.
+fn first_face(steps: &[CvStep]) -> Option<String> {
+    let faces = steps
+        .iter()
+        .filter_map(|step| Some(cv_parts(&step.item)?.0));
+    faces.min().map(str::to_owned)
 }
 
 fn is_on(item: &str, face: &str) -> bool {
@@ -184,13 +201,14 @@ fn cv_starts(body: &BodyInfo) -> Vec<String> {
     faces(body).iter().map(of_face).collect()
 }
 
-fn renamed(items: Vec<String>, renames: &Renames) -> Vec<String> {
-    let rename = |item: String| {
+fn rename(steps: &mut [CvStep], renames: &Renames) {
+    for CvStep { item, .. } in steps {
         let mut ends = renames.iter();
         let found = ends.find_map(|(old, new)| Some(format!("{new}{}", item.strip_prefix(old)?)));
-        found.unwrap_or(item)
-    };
-    items.into_iter().map(rename).collect()
+        if let Some(found) = found {
+            *item = found;
+        }
+    }
 }
 
 /// The step for each direction of the request, in mm. A number that is not typed is 0.
@@ -206,14 +224,15 @@ fn typed_steps(tool: &CvMoveTool, typed: &TypedNumbers) -> Result<Steps, String>
     Ok(steps)
 }
 
-fn sculpt_request(tool: &CvMoveTool, face: &str, cvs: &[[u32; 2]], steps: &Steps) -> Value {
-    let moved = cvs
-        .iter()
-        .map(|[u, v]| json!({ "u": u, "v": v, "delta": [0.0, 0.0, 0.0], "deltaExpr": steps }));
+fn sculpt_request(frame: &str, face: &str, steps: &[CvStep]) -> Value {
+    let moved = steps.iter().filter_map(|step| {
+        let (_, [u, v]) = cv_parts(&step.item)?;
+        Some(json!({ "u": u, "v": v, "delta": [0.0, 0.0, 0.0], "deltaExpr": step.by }))
+    });
     let moved: Vec<Value> = moved.collect();
     json!({
         "kind": KIND_CV_SCULPT,
-        "args": { "targetFaceKey": face, "frame": tool.frame, "deltas": moved },
+        "args": { "targetFaceKey": face, "frame": frame, "deltas": moved },
     })
 }
 
@@ -298,34 +317,56 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The moved CVs stay picked, thus the user can move them again.
     fn move_picked_cvs(&mut self, tool: &CvMoveTool, steps: &Steps) -> Result<(), String> {
-        let picks = self.selected_model_items().to_vec();
-        let count: usize = picked_cvs(&picks).values().map(Vec::len).sum();
+        let picks = self.selected_model_items().iter();
+        let picks = picks.filter(|item| cv_parts(item).is_some());
+        let steps = picks.map(|item| CvStep {
+            item: item.clone(),
+            by: steps.clone(),
+            is_picked: true,
+        });
+        let steps: Vec<_> = steps.collect();
+        let count = steps.len();
         if count == 0 {
             return Err(format!("{}: pick CVs first with Pick CV", tool.name));
         }
-        let mut moved = Vec::new();
-        self.in_one_step(tool.name, |rt| {
-            moved = rt.sculpt_each_face(tool, steps, picks)?;
-            Ok(())
-        })?;
-        self.select_items(moved);
+        self.sculpt_picked(tool.name, tool.frame, steps)?;
         self.status_message = format!("{}: {count} moved", tool.name);
         Ok(())
     }
 
-    /// The items of the moved CVs. The result of one face gives new keys to the other faces.
+    /// Move the CVs as one undo step with the name `label`. The picked ones stay picked.
+    pub(super) fn sculpt_picked(
+        &mut self,
+        label: &str,
+        frame: &str,
+        steps: Vec<CvStep>,
+    ) -> Result<(), String> {
+        let mut moved = Vec::new();
+        self.in_one_step(label, |rt| {
+            moved = rt.sculpt_each_face(frame, steps)?;
+            Ok(())
+        })?;
+        let picked = moved.into_iter().filter(|step| step.is_picked);
+        self.select_items(picked.map(|step| step.item).collect());
+        Ok(())
+    }
+
+    /// The moved CVs with their new items. The result of one face gives new keys to the other faces.
     fn sculpt_each_face(
         &mut self,
-        tool: &CvMoveTool,
-        steps: &Steps,
-        mut waiting: Vec<String>,
-    ) -> Result<Vec<String>, String> {
+        frame: &str,
+        mut waiting: Vec<CvStep>,
+    ) -> Result<Vec<CvStep>, String> {
         let mut moved = Vec::new();
-        while let Some((face, cvs)) = picked_cvs(&waiting).pop_first() {
-            let renames = self.sculpt_face(&sculpt_request(tool, &face, &cvs, steps), &face)?;
-            let (own, others) = waiting.into_iter().partition(|item| is_on(item, &face));
-            moved.extend(renamed(own, &renames));
-            waiting = renamed(others, &renames);
+        while let Some(face) = first_face(&waiting) {
+            let (mut own, mut others): (Vec<_>, Vec<_>) = waiting
+                .into_iter()
+                .partition(|step| is_on(&step.item, &face));
+            let renames = self.sculpt_face(&sculpt_request(frame, &face, &own), &face)?;
+            rename(&mut own, &renames);
+            rename(&mut others, &renames);
+            moved.extend(own);
+            waiting = others;
         }
         Ok(moved)
     }

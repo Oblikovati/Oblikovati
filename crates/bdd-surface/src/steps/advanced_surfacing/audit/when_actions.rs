@@ -131,7 +131,6 @@ fn when_audit_group_4(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I move one end CV so that the CVs span 0 to 200 in X|\
     I move the active CV by 10 mm|\
     I move the control vertex of the free curve back by 5 mm|\
     I move the reference by \"100 0 0\" and save the scene|\
@@ -310,7 +309,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees on the second profile|\
     I set Variable back to Radius|\
     I set Variable to Length and add a length station of 12 mm at the middle of the curve|\
-    I set both pivots to \"10 10 0\"|\
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\

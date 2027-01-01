@@ -4,7 +4,7 @@
 
 use crate::{
     document::PartDocument,
-    eval::PartEvaluationService,
+    eval::{EvaluatedPart, PartEvaluationService},
     feature::{
         part::PartFeatureDefinition,
         surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
@@ -18,12 +18,14 @@ use crate::{
             resolve_canonical_surface, single_body_refs,
         },
         wire_surfacing_selected::resolve_latest_surface_input,
+        wire_surfacing_side::{parse_side, side_with_edge},
     },
     surfacing::{
         ContinuityOrder,
         align_rebuild::{
             AlignDirection, AlignIntersection, AlignModifyMode, AlignStructure, AlignSurfaceOptions,
         },
+        primary_surfaces::NurbsSurfacePatch,
         symmetry::SurfaceBoundaryEdge,
     },
 };
@@ -49,7 +51,8 @@ pub(crate) fn wire_add_align_surface(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_ALIGN_SURFACE, e))?;
     let args = with_moved_slave(args);
     let (master, slave) = resolve_align_pair(doc, eval, &args)?;
-    let op = build_align_op(doc, &args, master.patch, slave.patch)?;
+    let part = eval.evaluate(doc)?;
+    let op = build_align_op((doc, &part), &args, [master.patch, slave.patch])?;
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([master.geom_ref, slave.geom_ref]),
         ..Default::default()
@@ -99,37 +102,41 @@ fn resolve_align_side(
 }
 
 fn build_align_op(
-    doc: &PartDocument,
+    (doc, part): (&PartDocument, &EvaluatedPart),
     args: &AlignSurface,
-    master_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
-    slave_surface: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    [master_surface, slave_surface]: [NurbsSurfacePatch; 2],
 ) -> Result<SurfacingOperation, DomainError> {
+    let master = (args.master_edge_key.as_str(), SurfaceBoundaryEdge::UMax);
+    let slave = (args.slave_edge_key.as_str(), SurfaceBoundaryEdge::UMin);
+    let master_edge = parse_boundary_edge(part, &master_surface, master)?;
+    let slave_edge = parse_boundary_edge(part, &slave_surface, slave)?;
     Ok(SurfacingOperation::AlignSurface {
         master_surface,
-        master_edge: parse_boundary_edge(&args.master_edge_key, SurfaceBoundaryEdge::UMax)?,
+        master_edge,
         slave_surface,
-        slave_edge: parse_boundary_edge(&args.slave_edge_key, SurfaceBoundaryEdge::UMin)?,
+        slave_edge,
         continuity: parse_continuity_str(&args.continuity, "alignSurface.continuity")?,
         gap: None,
         options: parse_align_options(doc, args)?,
     })
 }
 
+/// The name of a side, or the reference key of an edge that is a side of `patch`.
 fn parse_boundary_edge(
-    key: &str,
-    default: SurfaceBoundaryEdge,
+    part: &EvaluatedPart,
+    patch: &NurbsSurfacePatch,
+    (key, default): (&str, SurfaceBoundaryEdge),
 ) -> Result<SurfaceBoundaryEdge, DomainError> {
-    match key.trim().to_ascii_lowercase().as_str() {
-        "" => Ok(default),
-        "umin" => Ok(SurfaceBoundaryEdge::UMin),
-        "umax" => Ok(SurfaceBoundaryEdge::UMax),
-        "vmin" => Ok(SurfaceBoundaryEdge::VMin),
-        "vmax" => Ok(SurfaceBoundaryEdge::VMax),
-        _ => Err(wire_err(
-            format!("alignSurface edge {key:?}"),
-            "uMin, uMax, vMin, or vMax",
-        )),
+    let key = key.trim();
+    if key.is_empty() {
+        return Ok(default);
     }
+    if let Some(side) = parse_side(key) {
+        return Ok(side);
+    }
+    let side = side_with_edge(part, patch, (key, "alignSurface edge"))?;
+    let expected = "uMin, uMax, vMin, vMax, or the key of an edge on a side of the surface";
+    side.ok_or_else(|| wire_err(format!("alignSurface edge {key:?}"), expected))
 }
 
 fn parse_align_options(

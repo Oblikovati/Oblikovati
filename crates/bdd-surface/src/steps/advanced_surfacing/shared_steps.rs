@@ -15,6 +15,7 @@ use super::{
     nav_pick::view_pick::assert_reported,
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
     surfaces_ext::{faces::add_box, shells},
+    transform::transform_cv::assert_transform_panel,
 };
 use crate::{
     steps::{expect, shell::live_controls::nodes},
@@ -289,7 +290,10 @@ fn when_start_pencil_tool(world: &mut BddWorld) {
 #[then("its ribbon entry and dockable Properties panel expose the captured settings:")]
 fn then_shows_controls_with_defaults(world: &mut BddWorld, step: &Step) {
     let text = step.docstring.as_deref();
-    assert_captured(world, text.expect("the captured controls below the step"));
+    let text = text.expect("the captured controls below the step");
+    if !assert_transform_panel(world, text) {
+        assert_captured(world, text);
+    }
 }
 
 #[then("no option window opens and the tool starts directly")]

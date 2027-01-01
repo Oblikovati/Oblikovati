@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod assign;
 mod material_metadata;
+mod merge;
 mod usage;
 use super::{AppearanceAsset, AssetAssignments, AssetCollection, MaterialAsset};
 pub use assign::{AppearanceAssignmentTarget, MaterialAssignmentTarget};

@@ -123,7 +123,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     the curve is still a keypoint line with the same start, end and middle keypoints|\
     the curve is still closed with the same continuity at its seam|\
-    the curve reports the scale 2 1 1 along the axes of the construction plane|\
     the curve-on-surface of the trim boundary is deleted|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
@@ -178,7 +177,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the folder is Reference and layer A is stored as Pickable|\
-    the free point is at 100 50 0 and the other point is still attached to the curve|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\

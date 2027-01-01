@@ -21,6 +21,7 @@ mod pixel_window;
 mod press;
 mod references;
 mod sets;
+mod shaders;
 mod spline_points;
 mod steps;
 mod surface_curves;
@@ -60,6 +61,8 @@ enum BodyKind {
     Subdivision,
     /// A body with faces, and with it all bodies on its layer.
     Layer,
+    /// A body with faces, and with it all bodies with the same appearance.
+    Shader,
     /// Each body that is not a template, and with it all bodies of its selection set.
     Set,
     /// A body that the filters of Pick Component let through, also in a group.
@@ -115,7 +118,7 @@ const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTo
     }
 }
 
-const TOOLS: [PickTool; 18] = [
+const TOOLS: [PickTool; 19] = [
     tool("Select.PickChain", "Pick Chain", Takes::Chain),
     tool(
         "Select.PickComponent",
@@ -161,6 +164,11 @@ const TOOLS: [PickTool; 18] = [
         "Select.PickByLayer",
         "Pick by Layer",
         Takes::Bodies(BodyKind::Layer),
+    ),
+    tool(
+        "Select.PickByShader",
+        "Pick by Shader",
+        Takes::Bodies(BodyKind::Shader),
     ),
     tool(
         "Select.PickSet",
@@ -275,12 +283,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.frame.pick_tools.tool = Some(tool);
         self.open_pick_panel(tool);
-        let prompt = if tool.takes == Takes::Bodies(BodyKind::Layer) {
+        let has_faces = [BodyKind::Layer, BodyKind::Shader].map(Takes::Bodies);
+        let prompt = if has_faces.contains(&tool.takes) {
             FACES_PROMPT
         } else {
             PROMPT
         };
         self.status_message = format!("{}: {prompt}", tool.name);
+    }
+
+    /// Let the clicks pick as the selection tool `command`, for a tool that has its own panel.
+    pub(super) fn pick_as(&mut self, command: &str) {
+        self.frame.pick_tools.stop();
+        self.frame.pick_tools.tool = TOOLS.iter().find(|tool| tool.command == command);
     }
 
     /// Change the selection of the window by the items of one hit.

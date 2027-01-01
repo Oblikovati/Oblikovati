@@ -316,13 +316,9 @@ fn named_value(name: &str, value: &str) -> Vec<Captured> {
     let name: String = name.into();
     let (word, _) = split_remark(value);
     let own = match word.as_str() {
-        "on" => Some(Captured::Switch {
+        "on" | "off" => Some(Captured::Switch {
             name: name.clone(),
-            is_on: true,
-        }),
-        "off" => Some(Captured::Switch {
-            name: name.clone(),
-            is_on: false,
+            is_on: word == "on",
         }),
         _ => number(&word).map(|value| Captured::Number {
             name: name.clone(),

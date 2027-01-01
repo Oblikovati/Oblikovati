@@ -4,6 +4,7 @@
 use super::{
     captured_number::number,
     captured_panel::{Captured, control, split_remark},
+    captured_presets::short_form,
 };
 
 /// The words after the name of a vector that has one field for each axis.
@@ -15,6 +16,9 @@ const EACH_AXIS: &str = " x/y/z";
 /// # Example
 /// `assert_eq!(axis_fields("Trim on"), None);`
 pub(super) fn axis_fields(part: &str) -> Option<Vec<Captured>> {
+    if let Some(read) = short_form(part) {
+        return Some(read);
+    }
     let (text, _) = split_remark(part);
     let (names, values) = text.split_once(": ").unwrap_or((text.as_str(), ""));
     let names = names.replace(" and ", ", ");

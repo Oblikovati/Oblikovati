@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 
-fn panel(command: &str, boxes: [bool; 4], mode: &str) -> PropertyPanelSpec {
+fn panel(command: &str, boxes: [bool; 5], mode: &str) -> PropertyPanelSpec {
     let kinds = ShownKind::ALL.into_iter().zip(boxes);
     let mut controls: Vec<_> = kinds
         .map(|(kind, on)| check_box(kind.label(), on))
@@ -13,7 +13,7 @@ fn panel(command: &str, boxes: [bool; 4], mode: &str) -> PropertyPanelSpec {
 #[test]
 fn toggles_changes_only_the_boxes_that_the_user_clicked() {
     let now = Kinds::from([ShownKind::Model, ShownKind::Curves]);
-    let clicked = panel(TOGGLES, [true, false, true, false], MODE_SHOW);
+    let clicked = panel(TOGGLES, [true, false, true, false, false], MODE_SHOW);
     let expected = [(ShownKind::Curves, false), (ShownKind::Grid, true)];
     assert_eq!(changes(&clicked, &now), expected);
 }
@@ -21,7 +21,7 @@ fn toggles_changes_only_the_boxes_that_the_user_clicked() {
 #[test]
 fn show_sets_each_kind_and_its_toggle_mode_swaps_the_checked_ones() {
     let now = Kinds::from([ShownKind::Model, ShownKind::Curves]);
-    let boxes = [true, false, false, true];
+    let boxes = [true, false, false, true, false];
     let all = changes(&panel(SHOW, boxes, MODE_SHOW), &now);
     let states: Vec<bool> = all.iter().map(|(_, is_shown)| *is_shown).collect();
     assert_eq!(states, boxes);

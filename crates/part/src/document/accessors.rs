@@ -190,7 +190,7 @@ impl PartDocument {
     /// let _views = doc.named_views();
     /// ```
     pub fn named_views(&self) -> &NamedViews {
-        &self.extras.named_views
+        &self.base.metadata().named_views
     }
 
     /// Borrow the map of reference-key hex strings to custom body display names.

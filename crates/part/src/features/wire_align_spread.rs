@@ -78,7 +78,7 @@ pub(crate) fn panel_tangent_lines(
     };
     let fixed = surface(args.master_feature_id, &args.master_face_key)?;
     let moved = surface(args.slave_feature_id, &args.slave_face_key)?;
-    lines_of(&build_align_op(place.0, &args, fixed, moved)?)
+    lines_of(&build_align_op(place, &args, [fixed, moved])?)
 }
 
 fn lines_of(operation: &SurfacingOperation) -> Result<Vec<TangentLine>, DomainError> {

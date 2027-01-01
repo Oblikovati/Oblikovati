@@ -13,4 +13,14 @@ pub(super) const NAMES: &[(&str, &str)] = &[
     ("File.ShowImage", "Show Image"),
     ("View.FourView", "Four View"),
     ("View.NewCamera", "New Camera"),
+    ("View.DiagnosticShading", "Diagnostic Shading"),
+    ("View.ApplyShaders", "Apply Shaders"),
+    ("View.ShaderLister", "Shader Lister"),
+    ("View.ShaderLibrary", "Shader Library"),
+    ("Analysis.DiagnosticColor", "Diagnostic Color"),
+    (
+        "Analysis.AssignDiagnosticColor",
+        "Assign Diagnostic Color as Hardware Shader",
+    ),
+    ("Select.PickByShader", "Pick by Shader"),
 ];

@@ -82,6 +82,28 @@ fn share_and_undo(mut rt: Runtime) {
     assert!(!only_sketch(&mut rt).is_shared());
 }
 
+fn rename_and_undo(mut rt: Runtime) {
+    let before = only_sketch(&mut rt);
+    let (sketch, name) = (before.id, "Nose Profile".to_owned());
+    let document = rt.active_document_number().expect("document");
+    let choice = GuiBrowserChoice::RenameSketch { sketch, name };
+    rt.run_action(&GuiShellAction::BrowserChoice { document, choice })
+        .expect("rename");
+    assert_eq!(only_sketch(&mut rt).name, "Nose Profile");
+    call_wire(&mut rt, METHOD_TRANSACTION_UNDO, Value::Null);
+    assert_eq!(only_sketch(&mut rt).name, before.name);
+}
+
+#[test]
+fn a_2d_and_a_3d_sketch_can_get_a_new_name() {
+    let _lease = crate::test_context::acquire();
+    rename_and_undo(lofted_part());
+    let mut rt = runtime();
+    author_extruded_part(&mut rt, "Box", "2 cm");
+    rt.sync_display_from_workspace().expect("display");
+    rename_and_undo(rt);
+}
+
 #[test]
 fn a_3d_sketch_of_a_loft_can_be_shared() {
     let _lease = crate::test_context::acquire();

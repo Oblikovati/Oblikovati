@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     kernel::body_queries::{
-        curvature_range::{CurvatureType, curvature_range},
+        curvature_range::{CurvatureType, curvature_ranges},
         edge_stations::edge_stations,
         face_borders::face_borders,
         locator_geometry::nearest_place,
@@ -56,11 +56,11 @@ impl ModelCheck<'_> {
         let borders = edge_lengths(face)?.into_iter();
         let collapsed = borders.filter(|(length, _)| *length <= COLLAPSED);
         found.extend(collapsed.map(|(length, at)| {
-            let problem = format!("Degenerate Edge {}", self.length(length));
-            (problem, self.length(COLLAPSED), at)
+            let texts = [length, COLLAPSED].map(|it| self.length(it));
+            Found::new(Check::Degenerate, "Degenerate Edge", texts, at)
         }));
         let empty = spans.iter().filter(|it| is_empty(it));
-        found.extend(empty.map(|it| ("Degenerate Span".into(), "an area".into(), it.at)));
+        found.extend(empty.map(|it| empty_span(it.at)));
         Ok(found)
     }
 
@@ -71,8 +71,8 @@ impl ModelCheck<'_> {
         let tiny = shortest.filter(|(length, _)| *length < least);
         let tiny = tiny.filter(|_| Check::TinySpans.is_on(self.options));
         tiny.map(|(length, at)| {
-            let problem = format!("Tiny Span {}", self.length(length));
-            (problem, self.length(least), at)
+            let texts = [length, least].map(|it| self.length(it));
+            Found::new(Check::TinySpans, "Tiny Span", texts, at).worse_by(least / length)
         })
     }
 
@@ -80,8 +80,9 @@ impl ModelCheck<'_> {
     pub(super) fn small_radius(&self, (curvature, at): (f64, Vec3)) -> Option<Found> {
         let least = LEAST_RADIUS.of(self.options);
         (curvature * least > 1.0).then(|| {
-            let problem = format!("Small Radius {}", self.length(1.0 / curvature));
-            (problem, self.length(least), at)
+            let texts = [1.0 / curvature, least].map(|it| self.length(it));
+            let found = Found::new(Check::SmallRadius, "Small Radius", texts, at);
+            found.worse_by(curvature * least)
         })
     }
 
@@ -102,14 +103,16 @@ impl ModelCheck<'_> {
             .filter_map(|(name, gap)| Some((name, gap?)));
         let wide = gaps.filter(|(_, (gap, _))| *gap > limit);
         let defect = |(name, (gap, at)): (&str, (f64, Vec3))| {
-            (
-                format!("{name} {}", self.length(gap)),
-                self.length(limit),
-                at,
-            )
+            let texts = [gap, limit].map(|it| self.length(it));
+            Found::new(Check::TrimBoundary, name, texts, at).worse_by(gap / limit)
         };
         wide.map(defect).collect()
     }
+}
+
+fn empty_span(at: Vec3) -> Found {
+    let texts = ["Span".into(), "an area".into()];
+    Found::new(Check::Degenerate, "Degenerate", texts, at)
 }
 
 /// A product of two lengths hides a span that is only a line, thus its area decides.
@@ -124,8 +127,8 @@ fn largest(sizes: Vec<(f64, Vec3)>) -> Option<(f64, Vec3)> {
 /// The largest curvature (1/cm) of both principal directions, without its sign.
 fn largest_curvature(face: &Shape) -> Result<(f64, Vec3), String> {
     let mut found = (0.0, [0.0; 3]);
-    for kind in [CurvatureType::PrincipalMin, CurvatureType::PrincipalMax] {
-        let range = curvature_range(std::slice::from_ref(face), kind)?;
+    let kinds = [CurvatureType::PrincipalMin, CurvatureType::PrincipalMax];
+    for range in curvature_ranges(std::slice::from_ref(face), kinds)? {
         for place in [range.least, range.most] {
             if place.value.abs() > found.0 {
                 found = (place.value.abs(), place.at);

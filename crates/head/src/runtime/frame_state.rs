@@ -191,6 +191,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
     pub(super) sheet_notice: Option<oblikovati_gui::GuiSheetNotice>,
     pub(super) image_view: Option<oblikovati_gui::GuiImageView>,
+    /// The pixels of the file for the channel buttons of `image_view`.
+    pub(super) shown_picture: Option<shell_actions::file_tools::show_image::PicturePixels>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,
@@ -224,7 +226,11 @@ pub(super) struct RuntimeFrameState {
     /// The input curves of the feature that Query Edit opened.
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
+    pub(super) cv_transform: super::direct_body_tools::cv_transform::CvTransform,
     pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
+    pub(super) construction_vector:
+        super::direct_body_tools::construction_vector::ConstructionVector,
+    pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
@@ -276,6 +282,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) clean_up: super::shell_actions::clean_up::CleanUpChoice,
+    pub(super) shader_folders: super::shell_actions::studio_tools::ShaderFolders,
     pub(super) checkpoints: super::shell_actions::file_tools::checkpoints::CheckpointOptions,
     /// The graphics card that draws the view, with its driver.
     pub(super) graphics: super::shell_actions::file_tools::system_report::GraphicsAdapter,
@@ -321,7 +328,10 @@ impl RuntimeFrameState {
         self.direct_body_pick.stop();
         self.query_edit = None;
         self.cv_moves.stop();
+        self.cv_transform.stop();
         self.object_move.stop();
+        self.object_pivot.stop();
+        self.construction_vector.stop();
         self.keypoint_drags.stop();
     }
 

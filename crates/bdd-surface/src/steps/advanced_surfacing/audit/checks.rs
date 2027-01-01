@@ -19,11 +19,11 @@ use super::{
 use crate::{steps::expect, world::BddWorld};
 use oblikovati_api::wire::EDGE_EVAL_CURVATURE;
 
-/// Verify a curve feature is healthy and its live Edit Feature panel shows `degree`.
+/// Verify a curve feature is healthy and `degree` is the chosen Curve Degree of its edit panel.
 pub(super) fn assert_curve_edit_degree(world: &mut BddWorld, name: &str, degree: &str) {
     assert_feature_healthy(world, name);
     edit_panel::open(world, name);
-    expect::field_value(world, "Degree", degree);
+    expect::radio_chosen(world, degree);
     edit_panel::close_with(world, "Cancel");
 }
 
@@ -45,7 +45,7 @@ pub(super) fn assert_curve_edit_degree_and_spans(
     edit_panel::close_with(world, "Cancel");
 }
 
-/// Verify a curve feature is healthy and its Edit Feature panel shows `degree` & `param`.
+/// Verify a curve feature is healthy and its edit panel has `degree` and `param` as the chosen options.
 pub(super) fn assert_curve_edit_degree_and_param(
     world: &mut BddWorld,
     name: &str,
@@ -54,16 +54,17 @@ pub(super) fn assert_curve_edit_degree_and_param(
 ) {
     assert_feature_healthy(world, name);
     edit_panel::open(world, name);
-    expect::field_value(world, "Degree", degree);
-    expect::text_shown(world, &[param]);
+    expect::radio_chosen(world, degree);
+    expect::radio_chosen(world, param);
     edit_panel::close_with(world, "Cancel");
 }
 
-/// Verify a curve feature is healthy and its Edit Feature panel shows parametrization `param`.
+/// Verify a curve feature is healthy and `param` is the chosen Knot Spacing of its edit panel. The panel
+/// shows each of the options, thus the text alone proves nothing.
 pub(super) fn assert_curve_edit_param(world: &mut BddWorld, name: &str, param: &str) {
     assert_feature_healthy(world, name);
     edit_panel::open(world, name);
-    expect::text_shown(world, &[param]);
+    expect::radio_chosen(world, param);
     edit_panel::close_with(world, "Cancel");
 }
 
@@ -164,7 +165,10 @@ pub(super) fn assert_edge_fillet(world: &BddWorld) {
 }
 
 /// The unit tangent and the curvature (1/cm) of the edge of `name` at its start or its end.
-fn bend_at(world: &BddWorld, name: &str, at_end: bool) -> (Point3, f64) {
+///
+/// # Example
+/// `let (tangent, curvature) = bend_at(world, "Blend1", true);`
+pub(crate) fn bend_at(world: &BddWorld, name: &str, at_end: bool) -> (Point3, f64) {
     let range = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![]).param_range;
     let at = range[usize::from(at_end)];
     let bend = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![at]);

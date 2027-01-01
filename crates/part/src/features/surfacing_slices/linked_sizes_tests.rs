@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A surface tool follows the parameter in its expression, also after an edit (#4405).
+use crate::surfacing::primary_surfaces::SkinCrownMode;
 use crate::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
@@ -93,4 +94,34 @@ fn the_details_give_the_expression_of_the_size() {
         (size["value"].as_f64().unwrap() - 0.6).abs() < 1e-9,
         "{size}"
     );
+}
+
+fn skin_crown(part: &Fixture) -> SkinCrownMode {
+    let PartFeatureDefinition::Surfacing(surface) = part.last() else {
+        panic!("expected a surface, got {:?}", part.last());
+    };
+    let snapshot = part.doc.to_eval_snapshot();
+    match surface.resolve_with_snapshot(&snapshot, None).unwrap() {
+        SurfacingOperation::Skin { options, .. } => options.expect("options").crown,
+        other => panic!("expected a skin, got {other:?}"),
+    }
+}
+
+/// Before the correction the height of the crown stayed at the value of the first evaluation.
+#[test]
+fn the_crown_of_a_skin_follows_the_parameter_in_its_expression() {
+    let mut part = fixture();
+    part.doc.add_user_parameter("width", "400 mm").unwrap();
+    let line = |y: f64| json!([[0.0, y, 0.0], [5.0, y, 0.0], [10.0, y, 0.0]]);
+    let args = json!({
+        "uCurves": [line(0.0), line(10.0)], "crownMode": "absolute", "crownValue": "0.05 * width"
+    });
+    part.add("networkSurface", args);
+    assert_eq!(skin_crown(&part), SkinCrownMode::Absolute(2.0));
+    let text = PanelValue::Expression("0.05 * width".into());
+    assert_eq!(part.shown("crownHeight"), text);
+    part.doc
+        .set_parameter_expression("width", "500 mm")
+        .unwrap();
+    assert_eq!(skin_crown(&part), SkinCrownMode::Absolute(2.5));
 }

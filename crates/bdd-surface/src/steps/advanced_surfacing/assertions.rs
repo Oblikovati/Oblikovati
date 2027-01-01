@@ -7,7 +7,7 @@ use oblikovati_api::{
     client::Client,
     json::EmptyObject,
     types::DisplayModeEnum,
-    wire::{BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs, ModelHealthArgs},
+    wire::{BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs},
 };
 
 fn cli(world: &BddWorld) -> Client<&WireCaller> {
@@ -118,21 +118,6 @@ pub(crate) fn assert_body_topology_min(world: &BddWorld, min_faces: i64, min_edg
     );
 }
 
-/// Assert at least `min` work surfaces exist in `work_surfaces.list`.
-pub(crate) fn assert_work_surfaces_min(world: &BddWorld, min: usize) {
-    let surfaces = cli(world)
-        .work_surfaces()
-        .list()
-        .expect("work_surfaces.list")
-        .surfaces
-        .unwrap_or_default();
-    assert!(
-        surfaces.len() >= min,
-        "expected >= {min} work surfaces, got {}",
-        surfaces.len()
-    );
-}
-
 /// Assert the latest freeform feature has a valid cage with at least `min_faces` faces.
 pub(crate) fn assert_freeform_cage_min_faces(world: &BddWorld, min_faces: usize) {
     let features = list_model_features(world);
@@ -153,17 +138,6 @@ pub(crate) fn assert_freeform_cage_min_faces(world: &BddWorld, min_faces: usize)
         verts.len(),
         faces.len()
     );
-}
-
-/// Assert `analysis.model_health` is ok with zero sick features and at least `min_bodies` finite bodies.
-pub(crate) fn assert_surface_health_and_bodies(world: &BddWorld, min_bodies: usize) {
-    let health = cli(world)
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.model_health");
-    assert_eq!(health.overall, "ok", "expected ok model health: {health:?}");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features: {health:?}");
-    assert_bodies_finite(world, min_bodies);
 }
 
 /// Assert `model.reference_keys` reports at least `min_bodies` body reference keys.
@@ -287,21 +261,6 @@ pub(crate) fn assert_appearances_state(world: &BddWorld, min: usize, needle: Opt
             items.len()
         );
     }
-}
-
-/// Assert `work_points.list` returns at least `min` work points.
-pub(crate) fn assert_work_points_min(world: &BddWorld, min: usize) {
-    let pts = cli(world)
-        .work_points()
-        .list()
-        .expect("work_points.list")
-        .points
-        .unwrap_or_default();
-    assert!(
-        pts.len() >= min,
-        "expected >= {min} work points, got {}",
-        pts.len()
-    );
 }
 
 pub(crate) use super::domain_checks::{

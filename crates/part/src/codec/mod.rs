@@ -54,7 +54,6 @@ impl DocumentPackageCodec for PartDocument {
         let mut pkg = metadata::capture_from_base(
             &pkg,
             (self.base(), &shown),
-            self.named_views(),
             self.preview_picture(),
             self.preview_picture_raw(),
         )?;
@@ -316,7 +315,6 @@ fn apply_meta_sections(
     preserved: RawDocumentPackage,
     extras: &mut PartExtras,
 ) {
-    extras.named_views = meta.named_views;
     extras.preview_picture = meta.preview_picture;
     extras.preview_picture_raw = meta.preview_picture_raw;
     extras.preserved_package = Some(preserved);

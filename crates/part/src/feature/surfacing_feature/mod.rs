@@ -13,6 +13,7 @@ mod cage_thicken;
 mod cage_tool;
 mod checked_body;
 mod contour_sections;
+mod curve_edit_recipe;
 mod curve_kind;
 mod curve_parents;
 mod curve_projection;
@@ -77,6 +78,7 @@ pub(crate) use cage_thicken::source_cage;
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
+pub use curve_edit_recipe::CurveEditRecipe;
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
@@ -99,8 +101,8 @@ pub use inputs::{
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
-    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint,
-    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
+    CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
+    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
@@ -114,7 +116,7 @@ pub(crate) use resolve_mesh_subd::CageTuple;
 pub(crate) use resolve_mesh_subd::{faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
 pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
-pub(crate) use sketch_curves::sketch2d_curves;
+pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -391,6 +393,12 @@ pub enum SurfacingOperation {
         body: Box<BrepBodyModel>,
         placement: crate::surfacing::object_placement::ObjectPlacement,
         pivot: [f64; 3],
+        /// The place of the turn when it is not the place of the scale.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rotate_pivot: Option<[f64; 3]>,
+        /// The construction plane that was active; without it the axes of the part.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axes: Option<crate::surfacing::object_change::ScaleAxes>,
     },
     /// The same surface with other directions of U and V.
     ReverseUv {

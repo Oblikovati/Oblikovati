@@ -35,6 +35,7 @@ const EXTRUDE_COMMAND: &str = "Create.Extrude";
 const SURFACE_OUTPUT: &str = "surface";
 const SHELL_COMMAND: &str = "Modify.Shell";
 const FLANGE_COMMAND: &str = "Surface.RuledSurface";
+const NETWORK_FIELDS: [&str; 2] = ["uCurves", "vCurves"];
 /// The start of the reference of a curve inside a surface.
 const ISO_CURVE: &str = "iso:";
 const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
@@ -91,6 +92,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.takes_iso_curve(field) && matches!(item, Ok(None)) {
             return self.iso_curve_at(at);
+        }
+        if is_network_curves(field) && matches!(item, Ok(None)) {
+            return self.item_at(SelectorKind::SketchEntity, at);
         }
         if self.takes_open_curve(field) {
             return self.open_curve_at(at, item);
@@ -398,6 +402,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
         controls.find(|control| control.id() == id)
     }
+}
+
+/// The sections and the guides of Skin and Network Surface are edges or curves of sketches (#4405).
+fn is_network_curves(field: &SelectorField) -> bool {
+    field.kind == SelectorKind::Edge && NETWORK_FIELDS.contains(&field.id.as_str())
 }
 
 fn has_iso_curve(items: &[String]) -> bool {

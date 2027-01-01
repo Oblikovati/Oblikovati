@@ -2,6 +2,7 @@
 //! Read the `features.add` arguments of Zero Transforms.
 use super::TARGETS;
 use crate::{
+    document::object_pivots::ObjectPivots,
     eval::EvaluatedPart,
     feature::zero_transforms::ZeroTransformsDefinition,
     features::{
@@ -24,7 +25,7 @@ pub(crate) const ZERO_TRANSFORMS_ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-/// Forget the motions of bodies of the part.
+/// Forget the motions of bodies of the part. Their pivots are then at the origin.
 pub(crate) fn add_zero_transforms(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -35,14 +36,38 @@ pub(crate) fn add_zero_transforms(
     let request: ZeroTransforms = request.map_err(|cause| wire_err(kind, cause))?;
     let part = eval.evaluate(doc)?;
     let targets = request.targets.unwrap_or_default();
-    let keys = targets.iter().enumerate().map(|(place, target)| {
-        let label = format!("{kind}.{TARGETS}[{place}]");
-        target_key(&part, target, &label)
-    });
-    let zero = ZeroTransformsDefinition::new(keys.collect::<Result<_, _>>()?);
+    let keys = target_keys(&part, &targets)?;
+    reset_pivots(doc, &part, &keys)?;
+    let zero = ZeroTransformsDefinition::new(keys);
     let zero = zero.map_err(|cause| wire_err(format!("{kind}.{TARGETS}"), cause))?;
     let zero = PartFeatureDefinition::ZeroTransforms(Box::new(zero));
     Ok((NAME.into(), zero))
+}
+
+fn target_keys(
+    part: &EvaluatedPart,
+    targets: &[SurfacingEntityRef],
+) -> Result<Vec<Vec<u8>>, DomainError> {
+    let keys = targets.iter().enumerate().map(|(place, target)| {
+        let label = format!("{KIND_ZERO_TRANSFORMS}.{TARGETS}[{place}]");
+        target_key(part, target, &label)
+    });
+    keys.collect()
+}
+
+fn reset_pivots(
+    doc: &mut PartDocument,
+    part: &EvaluatedPart,
+    keys: &[Vec<u8>],
+) -> Result<(), DomainError> {
+    for (slot, body) in part.evaluation().ordered_body_slots() {
+        let (key, _) = body_key_and_topo(body, part, KIND_ZERO_TRANSFORMS)?;
+        let has_pivots = part.local_pivots(doc, slot) != ObjectPivots::default();
+        if has_pivots && keys.iter().any(|it| it[..] == key[..]) {
+            doc.store_object_pivots(slot.0, ObjectPivots::default());
+        }
+    }
+    Ok(())
 }
 
 /// The reference key of the body that `target` names.

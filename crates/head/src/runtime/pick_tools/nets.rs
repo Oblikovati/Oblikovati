@@ -159,6 +159,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .ok_or_else(|| format!("{item}: expected a control vertex of a visible object"))
     }
 
+    /// All control vertices of the object that has `item`, with their places in cm.
+    pub(in crate::runtime) fn vertices_beside(
+        &mut self,
+        item: &str,
+    ) -> Result<Vec<(String, Place)>, String> {
+        let nets = self.cv_nets()?;
+        let net = nets.iter().find(|net| net.cell_of(item).is_some());
+        let cells = net.into_iter().flat_map(|net| {
+            let cells = net.cells().into_iter();
+            cells.map(|cell| (net.item(cell), net.place(cell)))
+        });
+        Ok(cells.collect())
+    }
+
     /// Change the picked CVs of each net by `rule`. Each other picked item stays.
     pub(super) fn regroup_vertices(&mut self, rule: Regroup) -> Result<(), String> {
         let selected = self.selected_model_items().to_vec();

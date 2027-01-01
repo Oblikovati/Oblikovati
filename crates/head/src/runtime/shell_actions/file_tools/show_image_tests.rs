@@ -6,6 +6,7 @@ use oblikovati_command_core::PanelValue;
 
 fn picture(extent: [u32; 2], pixel: [u8; 4]) -> PicturePixels {
     PicturePixels {
+        caption: "p".into(),
         extent,
         file_extent: extent,
         rgba: vec![pixel; (extent[0] * extent[1]) as usize],
@@ -34,6 +35,30 @@ fn a_small_picture_gets_large_pixels_and_a_large_one_stays() {
     assert_eq!(large.rgba[512 * 256 - 1], [2; 4]);
     let wide = picture([600, 1], [3; 4]);
     assert_eq!(with_large_pixels(&wide), wide);
+}
+
+#[test]
+fn a_channel_button_shows_one_part_of_each_pixel_as_gray() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command(GuiImageChannel::Red.command()).unwrap();
+    assert!(rt.frame.image_view.is_none(), "no picture is open");
+    rt.frame.shown_picture = Some(picture([1, 1], [10, 20, 30, 0]));
+    let parts = [
+        (GuiImageChannel::Red, 10),
+        (GuiImageChannel::Green, 20),
+        (GuiImageChannel::Blue, 30),
+        (GuiImageChannel::Alpha, 0),
+    ];
+    for (channel, level) in parts {
+        rt.start_command(channel.command()).unwrap();
+        let view = rt.frame.image_view.as_ref().unwrap();
+        assert_eq!(view.channel, channel);
+        assert_eq!(view.picture.rgba[0], [level, level, level, 255]);
+    }
+    rt.start_command(GuiImageChannel::All.command()).unwrap();
+    let view = rt.frame.image_view.as_ref().unwrap();
+    assert_eq!(view.picture.rgba[0], [204, 204, 204, 255], "the board");
 }
 
 #[test]

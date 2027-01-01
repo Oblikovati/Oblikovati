@@ -3,11 +3,11 @@
 use super::measurements::temporary_geometry;
 use super::{
     PanelDrawContext, RibbonPanel, RibbonPanelLayout, additional, builtin, draw_row, group_key_tip,
-    temporary_content_height,
 };
 use crate::application::ribbon_display::{RibbonDisplay, RibbonDisplayState, TemporaryPanel};
 use crate::declarative::ribbon::panel_caption::{place_group_caption, retain_caption_width};
 use crate::ribbon::RibbonTab;
+use crate::ribbon_list_scroll::wheel_moves_sideways;
 use crate::ribbon_panel_contents::highlight_new;
 use imgui::Ui;
 
@@ -117,14 +117,18 @@ fn temporary_contents(
     shown: TemporaryPanel,
     display: &mut RibbonDisplayState,
 ) -> bool {
-    let avail = ctx.ui.content_region_avail()[0].max(1.);
+    let ui = ctx.ui;
+    let [avail, height] = ui.content_region_avail().map(|length| length.max(1.));
     let floating = is_floating_notes(display, shown);
-    let h = temp_scroll_height(ctx.owners.icons, floating);
-    let region = crate::widget_abi::scroll_region(ctx.ui, "##temporary-contents", [avail, h]);
+    // Each panel has its own list, thus the place of one list does not hide the start of the next.
+    let identity = format!("##temporary-contents-{shown:?}");
+    let region = crate::widget_abi::scroll_region(ui, &identity, [avail, height]);
     if !region.visible {
         return false;
     }
-    draw_temporary_body(ctx, tab, layout, shown, display, (floating, avail))
+    let local = draw_temporary_body(ctx, tab, layout, shown, display, (floating, avail));
+    layout.pending_layout |= wheel_moves_sideways(ui, ctx.owners.icons.layout_factor());
+    local
 }
 
 fn draw_temporary_body(
@@ -143,10 +147,6 @@ fn draw_temporary_body(
         TemporaryPanel::Group(panel) => draw_temporary_group(ctx, (tab, panel), layout, display),
         TemporaryPanel::WholeTab => draw_row(ctx, tab, layout, display, avail),
     }
-}
-
-fn temp_scroll_height(icons: &crate::icons::GuiRibbonIcons, floating: bool) -> f32 {
-    6. + temporary_content_height(icons.appearance, floating) * icons.layout_factor()
 }
 
 fn is_floating_notes(display: &RibbonDisplayState, shown: TemporaryPanel) -> bool {

@@ -180,20 +180,6 @@ fn then_no_edit_point_added(world: &mut BddWorld) {
     assert_live_ui_text(world, "duplicate point ignored, selected: 1");
 }
 
-#[given("a CV row of a patch is picked")]
-#[given("three picked CVs with one active")]
-fn given_picked_cv_on_patch(world: &mut BddWorld) {
-    create_sculptable_patch(world, "CvEditPatch1");
-    exec_cmd(world, "Surface.EditCvs");
-}
-
-#[when("I move the row along the surface normal by 2 mm")]
-fn when_move_row_along_normal_2mm(world: &mut BddWorld) {
-    apply_cv_sculpt(world, [0.0, 0.0, 0.2], "CV Sculpt1");
-}
-
-#[then("each CV moves 2 mm along its local normal direction")]
-#[then("all three move 5 mm along the active CV's normal")]
 #[then("it moves only within the plane")]
 fn then_cv_move_applied(world: &mut BddWorld) {
     assert_feature_healthy(world, "CV Sculpt");
@@ -204,11 +190,6 @@ fn then_cv_move_applied(world: &mut BddWorld) {
 fn then_mirrored_cv_moves_5mm(world: &mut BddWorld) {
     assert_min_features(world, 1);
     assert_bodies_finite(world, 1);
-}
-
-#[when("I move 5 along N in Parallel mode")]
-fn when_move_5_along_n_parallel(world: &mut BddWorld) {
-    apply_cv_sculpt(world, [0.0, 0.0, 0.5], "CV Sculpt1");
 }
 
 /// CVs in cm of the first line of a curve fillet.

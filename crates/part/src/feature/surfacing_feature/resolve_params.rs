@@ -74,7 +74,9 @@ fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {
 
 fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
     match (&mut *op, key) {
-        (SurfacingOperation::Skin { options, .. }, "crown") => apply_skin_crown(options, qty, cm),
+        (SurfacingOperation::Skin { options, .. }, "crown" | "crownValue") => {
+            apply_skin_crown(options, qty, cm);
+        }
         (SurfacingOperation::Rail { crown, .. }, "crown")
         | (SurfacingOperation::Network { crown, .. }, "crown")
         | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,

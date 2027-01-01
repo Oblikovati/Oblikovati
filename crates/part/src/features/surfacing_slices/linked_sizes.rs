@@ -80,17 +80,25 @@ pub(crate) fn show(
         return;
     };
     for (size, id) in surface.parameter_links() {
-        if let (Some(PanelValue::Expression(text)), Some(state)) = (
-            shown.get_mut(panel_field(surface.operation(), size)),
-            parameters.get(*id),
-        ) {
+        let field = panel_field(surface.operation(), size, shown);
+        if let (Some(PanelValue::Expression(text)), Some(state)) =
+            (shown.get_mut(field), parameters.get(*id))
+        {
             text.clone_from(&state.name);
         }
     }
 }
 
-/// The field of the panel that shows `size`. Most panels name a field as its argument.
-fn panel_field<'a>(operation: &SurfacingOperation, size: &'a str) -> &'a str {
+/// The panel field of an argument. Most panels name a field as its argument. A skin has one field for
+/// each crown mode, and the height has the argument `crownValue`.
+fn panel_field<'a>(
+    operation: &SurfacingOperation,
+    size: &'a str,
+    shown: &InitialPanelValues,
+) -> &'a str {
+    if size == "crownValue" && shown.contains_key("crownHeight") {
+        return "crownHeight";
+    }
     mesh_size_field(operation, size).unwrap_or(size)
 }
 

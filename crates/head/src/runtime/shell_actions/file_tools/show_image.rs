@@ -4,7 +4,7 @@
 use super::{DesktopRuntime, FILE_NAME, text_field};
 use crate::runtime::object_looks;
 use oblikovati_command_core::PropertyPanelSpec;
-use oblikovati_gui::{GuiAtlas, GuiImageView};
+use oblikovati_gui::{GuiAtlas, GuiImageChannel, GuiImageView};
 use oblikovati_workspace::DocumentFiles;
 use std::{path::Path, sync::Arc};
 
@@ -23,7 +23,8 @@ const DARK: u32 = 128;
 
 /// The rows of a picture from the top, with red, green, blue, and alpha.
 #[derive(Clone, Debug, PartialEq)]
-struct PicturePixels {
+pub(in crate::runtime) struct PicturePixels {
+    caption: String,
     /// The width and the height of `rgba`.
     extent: [u32; 2],
     /// The width and the height of the picture in the file.
@@ -43,6 +44,7 @@ fn with_large_pixels(picture: &PicturePixels) -> PicturePixels {
     let places = (0..extent[1]).flat_map(|y| (0..extent[0]).map(move |x| (x, y)));
     let index = |(x, y): (u32, u32)| (y / times * width + x / times) as usize;
     PicturePixels {
+        caption: picture.caption.clone(),
         extent,
         file_extent: picture.file_extent,
         rgba: places.map(|place| picture.rgba[index(place)]).collect(),
@@ -65,15 +67,39 @@ fn over_checkerboard(picture: &PicturePixels) -> GuiAtlas {
     }
 }
 
+/// One channel as a gray picture without clear parts.
+fn only(picture: &PicturePixels, channel: GuiImageChannel) -> PicturePixels {
+    let part = match channel {
+        GuiImageChannel::All => return picture.clone(),
+        GuiImageChannel::Red => 0,
+        GuiImageChannel::Green => 1,
+        GuiImageChannel::Blue => 2,
+        GuiImageChannel::Alpha => 3,
+    };
+    let gray = |pixel: &[u8; 4]| [pixel[part], pixel[part], pixel[part], 255];
+    PicturePixels {
+        rgba: picture.rgba.iter().map(gray).collect(),
+        ..picture.clone()
+    }
+}
+
+fn view_of(picture: &PicturePixels, channel: GuiImageChannel) -> GuiImageView {
+    GuiImageView {
+        caption: picture.caption.clone(),
+        picture: over_checkerboard(&with_large_pixels(&only(picture, channel))),
+        channel,
+    }
+}
+
 fn over([red, green, blue, alpha]: [u8; 4], below: u32) -> [u8; 4] {
     let alpha = u32::from(alpha);
     let mix = |part: u8| ((u32::from(part) * alpha + below * (255 - alpha) + 127) / 255) as u8;
     [mix(red), mix(green), mix(blue), 255]
 }
 
-fn caption_of(name: &str, picture: &PicturePixels) -> String {
-    let [width, height] = picture.file_extent;
-    let note = match picture.extent == picture.file_extent {
+fn caption_of(name: &str, extent: [u32; 2], file_extent: [u32; 2]) -> String {
+    let [width, height] = file_extent;
+    let note = match extent == file_extent {
         true => "",
         false => " (shown smaller)",
     };
@@ -90,15 +116,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let read = self.workspace.picture_pixels(Path::new(name), LARGEST_SIDE);
         let (rgba, [extent, file_extent]) = read.map_err(|cause| format!("{TITLE}: {cause}"))?;
         let picture = PicturePixels {
+            caption: caption_of(name, extent, file_extent),
             extent,
             file_extent,
             rgba,
         };
-        self.frame.image_view = Some(GuiImageView {
-            caption: caption_of(name, &picture),
-            picture: over_checkerboard(&with_large_pixels(&picture)),
-        });
+        self.frame.image_view = Some(view_of(&picture, GuiImageChannel::All));
+        self.frame.shown_picture = Some(picture);
         Ok(format!("Showing {name}"))
+    }
+
+    pub(super) fn close_image(&mut self) {
+        (self.frame.image_view, self.frame.shown_picture) = (None, None);
+    }
+
+    /// Show one channel, or all; `false` when `command` is another command.
+    pub(super) fn try_image_channel(&mut self, command: &str) -> bool {
+        let mut known = GuiImageChannel::EACH.into_iter();
+        let Some(channel) = known.find(|it| it.command() == command) else {
+            return false;
+        };
+        if let Some(picture) = &self.frame.shown_picture {
+            self.frame.image_view = Some(view_of(picture, channel));
+        }
+        true
     }
 }
 

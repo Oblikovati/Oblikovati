@@ -3,7 +3,7 @@
 
 use super::{new_sketch_tool, ops, projection_tool, region_tool};
 use crate::steps::expect;
-use crate::steps::sketch::trace;
+use crate::steps::sketch::{sheet_metal_tool, trace};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -11,14 +11,14 @@ use cucumber::{given, then, when};
     "the user adds a 30 mm flange at 90 degrees with a 1 mm bend radius along the profile edge from (0, 0) to (120, 0) mm"
 )]
 fn given_adds_30mm_flange(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    sheet_metal_tool::add_flange(world);
 }
 
 #[given(
     "the user creates a sketch on the base face and creates a Flat Pattern before returning to the folded part"
 )]
 fn given_creates_sketch_and_flat_pattern(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    sheet_metal_tool::create_flat_pattern(world);
 }
 
 #[given(

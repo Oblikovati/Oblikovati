@@ -36,7 +36,11 @@ fn a_new_curve_has_its_pivot_at_the_chosen_place() {
         (BOX_CENTER, [3.0, 1.125, 0.0]),
     ] {
         let (part, id) = drawn(pivot);
-        assert_near(part.doc.object_pivot(id), wanted, pivot);
+        assert_near(
+            part.doc.stored_object_pivots(id).unwrap_or_default().scale,
+            wanted,
+            pivot,
+        );
     }
 }
 
@@ -45,7 +49,8 @@ fn the_pivot_stays_in_the_file_until_its_curve_goes() {
     let (mut part, id) = drawn("Last CV");
     let saved = PartCodec::save_opd(&part.doc).unwrap();
     let opened = PartCodec::load_opd(&saved).unwrap();
-    assert_eq!(opened.object_pivot(id), [5.0, 0.0, 0.0]);
+    let wanted = ObjectPivots::at([5.0, 0.0, 0.0]);
+    assert_eq!(opened.stored_object_pivots(id), Some(wanted));
     part.doc.delete_feature(id).unwrap();
     assert!(part.doc.saved_object_pivots().is_empty());
 }

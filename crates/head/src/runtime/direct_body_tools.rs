@@ -2,8 +2,11 @@
 //! Tools without options: they change the selected bodies at once, or each body that the user
 //! clicks (#4405).
 
+pub(super) mod construction_vector;
 pub(super) mod cv_moves;
+pub(super) mod cv_transform;
 pub(super) mod object_move;
+pub(super) mod object_pivot;
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{
@@ -172,20 +175,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("{}: expected no numbers", tool.name));
         };
         let scales = entry.factors(typed)?;
+        let plane = self.working_plane_reference();
         let picked = self.picked_keys()?;
         if picked.is_empty() {
             return Err(format!("{}: select surfaces or curves first", tool.name));
         }
         self.in_one_step(tool.name, |rt| {
             let mut picked = picked.iter();
-            picked.try_for_each(|key| rt.scale_body(key, &scales))
+            picked.try_for_each(|key| rt.scale_body(key, &scales, plane.as_deref()))
         })?;
         self.status_message = tool.request();
         Ok(())
     }
 
-    fn scale_body(&mut self, key: &str, scales: &[String; 3]) -> Result<(), String> {
-        let args = json!({ "source": { "referenceKey": key }, "scale": scales });
+    /// The factors are along the axes of the construction plane when one is active.
+    fn scale_body(
+        &mut self,
+        key: &str,
+        scales: &[String; 3],
+        plane: Option<&str>,
+    ) -> Result<(), String> {
+        let source = json!({ "referenceKey": key });
+        let args = json!({ "source": source, "scale": scales, "axisPlane": plane });
         let request = json!({ "kind": KIND_SCALE, "args": args });
         self.run_request(&WireRequest::new(METHOD_FEATURES_ADD, &request)?)
     }

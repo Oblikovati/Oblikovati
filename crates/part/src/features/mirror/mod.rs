@@ -466,3 +466,6 @@ pub(super) fn unit_normal(normal: [f64; 3]) -> [f64; 3] {
     }
     [1.0, 0.0, 0.0]
 }
+
+#[cfg(test)]
+mod plate_tests;

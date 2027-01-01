@@ -26,6 +26,7 @@ pub(crate) mod browser_layers;
 pub(crate) mod browser_locators;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
+pub(crate) mod browser_rename_field;
 pub(crate) mod browser_representations;
 pub(crate) mod browser_representations_dialogs;
 pub(crate) mod browser_scans;
@@ -154,7 +155,7 @@ pub use operation_dialogs::format_text::{
     GuiTextRun,
     path_text::{GuiPathFollow, GuiPathTextAction, GuiPathTextChoice, GuiPathTextWindow},
 };
-pub use operation_dialogs::image_viewer::GuiImageView;
+pub use operation_dialogs::image_viewer::{GuiImageChannel, GuiImageView};
 pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;
