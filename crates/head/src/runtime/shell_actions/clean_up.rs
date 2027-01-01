@@ -210,7 +210,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Without an options file the switches stay in effect for this session.
-    fn keep_clean_up_choice(&self) -> Result<(), String> {
+    pub(super) fn keep_clean_up_choice(&self) -> Result<(), String> {
         let Some(options) = &self.frame.prompt_prefs_path else {
             return Ok(());
         };

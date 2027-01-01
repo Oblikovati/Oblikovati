@@ -259,6 +259,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) clean_up: super::shell_actions::clean_up::CleanUpChoice,
+    pub(super) checkpoints: super::shell_actions::file_tools::checkpoints::CheckpointOptions,
+    /// The graphics card that draws the view, with its driver.
+    pub(super) graphics: super::shell_actions::file_tools::system_report::GraphicsAdapter,
     pub(super) layer_bar: super::shell_actions::layer_tools::LayerBar,
     pub(super) set_lister: super::shell_actions::selection_sets::SetLister,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
