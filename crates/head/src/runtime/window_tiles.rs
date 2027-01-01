@@ -13,7 +13,7 @@ use oblikovati_gui::{GuiAtlas, GuiFrameOutput, GuiWindowTile};
 use oblikovati_viewport::{
     Viewport, ViewportBackground, ViewportCapture, ViewportLook, ViewportRuntime,
 };
-use oblikovati_workspace::{CameraState, DocumentFiles, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{CameraState, DocumentFiles, ViewLooks, WorkspaceDisplaySnapshot};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -66,6 +66,7 @@ struct OverlayState {
     visible: ObjectVisibilityView,
     theme: Option<u64>,
     graphics: u64,
+    looks: ViewLooks,
     hidden: BTreeSet<ShownKind>,
     grid: Option<PartGrid>,
 }
@@ -172,6 +173,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             visible: self.workspace.object_visibility().clone(),
             theme: self.frame.theme_revision,
             graphics: self.workspace.client_graphics_revision(),
+            looks: self.workspace.view_looks(),
             hidden: self.frame.object_looks.shown_kinds.hidden_in(window),
             grid: self.window_grid(window, camera),
         }

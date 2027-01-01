@@ -7,6 +7,7 @@ use super::{
     shell_actions::requests::WireRequest,
 };
 use anti_alias::{SHADED, WIREFRAME};
+use draw_precision::PRECISION;
 use fields::{color_of, color_text, looks_panel};
 pub(super) use fields::{is_checked, number_of, options_panel, text_of};
 use oblikovati_api::{
@@ -21,6 +22,7 @@ use shown_kinds::{SHOW, ShownKind, TOGGLES};
 use std::collections::BTreeSet;
 
 mod anti_alias;
+mod draw_precision;
 mod fields;
 pub(super) mod shown_kinds;
 
@@ -28,7 +30,15 @@ const BOUNDING_BOX: &str = "View.BoundingBox";
 const TRANSPARENCY: &str = "View.Transparency";
 const DRAW_STYLE: &str = "View.DrawStyle";
 /// The commands that open a panel of this module.
-const PANELS: [&str; 6] = [TRANSPARENCY, DRAW_STYLE, SHADED, WIREFRAME, TOGGLES, SHOW];
+const PANELS: [&str; 7] = [
+    TRANSPARENCY,
+    DRAW_STYLE,
+    PRECISION,
+    SHADED,
+    WIREFRAME,
+    TOGGLES,
+    SHOW,
+];
 /// The labels of the fields, which are also their names.
 const SURFACES: &str = "Surfaces";
 const LINE_WIDTH: &str = "Curve Line Width";
@@ -236,6 +246,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let color = (COLOR, color_text(&looks.reference));
                 Some(looks_panel(command, "Draw Style", &[width, color]))
             }
+            PRECISION => Some(self.draw_precision_panel()),
             TOGGLES | SHOW => self.shown_kinds_panel(command),
             _ => self.anti_alias_panel(command),
         }
@@ -289,6 +300,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 looks.reference = color_of(panel, COLOR)?;
                 looks.curve_width = width;
             }
+            PRECISION => return self.apply_draw_precision(panel),
             TOGGLES | SHOW => return self.apply_shown_kinds(panel),
             _ => return self.apply_anti_alias(panel),
         }

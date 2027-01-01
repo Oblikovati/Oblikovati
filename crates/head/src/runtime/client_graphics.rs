@@ -23,6 +23,8 @@ use oblikovati_workspace::{
 /// What the graphics and the legends depend on.
 #[derive(Clone, Debug, PartialEq)]
 struct GraphicsKey {
+    /// A map on a face has the mesh of the view.
+    precision: f64,
     document: Option<(DocumentId, u64)>,
     revision: u64,
     theme: Option<u64>,
@@ -97,6 +99,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn graphics_key(&self) -> GraphicsKey {
         let document = self.workspace.active_document();
         GraphicsKey {
+            precision: self.workspace.view_looks().draw_precision,
             document: document.map(|document| (document.id(), document.generation())),
             revision: self.workspace.client_graphics_revision(),
             theme: self.frame.theme_revision,
