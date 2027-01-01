@@ -73,11 +73,11 @@ fn step_for(pixel: f64) -> f64 {
     fits.unwrap_or(10.0 * decade)
 }
 
-/// The number of units in a centimeter, the unit, and the word before the size.
-const fn shown_unit(is_length: bool) -> (f64, &'static str, &'static str) {
+/// The number of units in a centimeter, and the unit.
+const fn shown_unit(is_length: bool) -> (f64, &'static str) {
     match is_length {
-        true => (MM_PER_CM, " mm", ""),
-        false => (1.0, "", "Tangent "),
+        true => (MM_PER_CM, " mm"),
+        false => (1.0, ""),
     }
 }
 
@@ -135,7 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document()?.as_part()?.document();
         let handles = part.distance_handles(document, &key.command, &key.values);
         let arrows = handles.into_iter().map(|handle| {
-            let (factor, suffix, word) = shown_unit(handle.has_unit());
+            let (factor, suffix) = shown_unit(handle.has_unit());
             Arrow {
                 field: handle.field,
                 base: handle.base,
@@ -143,7 +143,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 length: handle.length,
                 ratio: handle.ratio * factor,
                 suffix,
-                word,
+                word: handle.word(),
             }
         });
         Some(arrows.collect())

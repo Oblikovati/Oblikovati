@@ -72,6 +72,12 @@ pub(super) fn blend_fillet_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let mut entries = surface_change_entries();
+    entries.extend(object_change_entries());
+    entries
+}
+
+fn surface_change_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Trim", "Surface.Trim"),
         entry("Untrim", "Surface.Untrim"),
@@ -84,7 +90,15 @@ pub(super) fn modify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Reverse Surface UV", "Surface.ReverseUv"),
         entry("Geometric Orientation", "Surface.GeometricOrientation"),
         entry("Symmetry Plane Align", "Surface.SymmetryPlaneAlign"),
+    ]
+}
+
+/// The tools that change or copy a complete object.
+fn object_change_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("Zero Transforms", "Surface.ZeroTransforms"),
+        entry("Non-p Scale", "Surface.ScaleNonProportional"),
+        entry("Rotational Scale", "Surface.RotationalScale"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),

@@ -11,9 +11,12 @@ use super::{
     resolve::ResolveCtx,
 };
 use crate::{
-    feature::{FeatureId, non_parametric_base::BrepBodyModel},
+    feature::{
+        FeatureId,
+        non_parametric_base::{BrepBodyModel, BsplineCurveModel},
+    },
     history::DocumentSnapshot,
-    surfacing::object_placement::ObjectPlacement,
+    surfacing::{NurbsCurve3D, object_placement::ObjectPlacement},
 };
 
 impl SurfacingFeatureDefinition {
@@ -25,6 +28,42 @@ impl SurfacingFeatureDefinition {
         let is_placed = matches!(self.operation(), SurfacingOperation::PlacedCopy { .. });
         is_placed && !self.input_refs().body_refs.is_empty()
     }
+}
+
+impl SurfacingOperation {
+    /// The curve that this operation makes, for a tool that reads a curve. `None` for a surface
+    /// and for several curves.
+    ///
+    /// # Example
+    /// `let curve = operation.single_curve().transpose()?;`
+    pub(crate) fn single_curve(&self) -> Option<Result<NurbsCurve3D, String>> {
+        match self {
+            Self::Curve3D { curve, .. } => Some(Ok(curve.clone())),
+            Self::SymmetryAlignCurve { .. } => {
+                let aligned = self.mirror_aligned_curve()?;
+                Some(aligned.map(|(curve, _)| curve))
+            }
+            Self::PlacedCopy { body, .. } | Self::ScaledObject { body, .. } => {
+                only_spline(body)?;
+                let placed = self.build_body_model();
+                Some(placed.and_then(|body| body_curve(&body)))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// The NURBS curve of a body that is one curve.
+fn only_spline(body: &BrepBodyModel) -> Option<&BsplineCurveModel> {
+    match (body.faces.as_slice(), body.edges.as_slice()) {
+        ([], [edge]) => edge.curve.bspline.as_ref(),
+        _ => None,
+    }
+}
+
+fn body_curve(body: &BrepBodyModel) -> Result<NurbsCurve3D, String> {
+    let spline = only_spline(body).ok_or("a changed curve: expected one NURBS curve")?;
+    nurbs_from_bspline_curve(spline)
 }
 
 /// The full body of `source`: each face with its trims, or each curve.
@@ -73,15 +112,10 @@ pub(crate) fn copy_operation(
     body: BrepBodyModel,
     placement: ObjectPlacement,
 ) -> Result<SurfacingOperation, String> {
-    if let ([], [edge]) = (body.faces.as_slice(), body.edges.as_slice())
-        && edge.curve.bspline.is_some()
-    {
-        let placed = placement.place(&body)?;
-        let spline = placed.edges[0].curve.bspline.as_ref();
-        let spline = spline.ok_or("the copy of a curve: expected a NURBS curve")?;
+    if only_spline(&body).is_some() {
         return Ok(SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::CvCurve,
-            curve: nurbs_from_bspline_curve(spline)?,
+            curve: body_curve(&placement.place(&body)?)?,
         });
     }
     Ok(SurfacingOperation::PlacedCopy {

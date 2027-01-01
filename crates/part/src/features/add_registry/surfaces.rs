@@ -6,9 +6,9 @@ use crate::features::{
     surfacing_slices::{
         attach, contour, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge,
         freeform_edits, freeform_face, freeform_mirror, freeform_round, freeform_thicken,
-        keypoint_curve, object_copy, planarize, project_curve, reverse_uv, subdiv_revolve,
-        surface_curve, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
-        zero_transforms,
+        keypoint_curve, object_copy, object_scale, planarize, project_curve, reverse_uv,
+        subdiv_revolve, surface_curve, surface_primitive, surface_repair, symmetric_fillet,
+        symmetry_align, zero_transforms,
     },
     wire_ext, wire_surfacing, wire_surfacing_align, wire_surfacing_curves, wire_surfacing_deform,
     wire_surfacing_fill, wire_surfacing_fillets, wire_surfacing_mesh, wire_surfacing_network,
@@ -250,6 +250,18 @@ pub(super) const KINDS: &[AddKind] = &[
         "Make the image of a surface or a curve at an origin plane.",
         &object_copy::OBJECT_MIRROR_ARGS,
         object_copy::add_object_mirror,
+    ),
+    kind(
+        object_scale::KIND_AXIS_SCALE,
+        "Change the size of a surface or a curve in X, Y and Z about a pivot.",
+        &object_scale::AXIS_SCALE_ARGS,
+        object_scale::add_axis_scale,
+    ),
+    kind(
+        object_scale::KIND_ROTATIONAL_SCALE,
+        "Change the size of a surface or a curve in a plane and turn it about a pivot.",
+        &object_scale::ROTATIONAL_SCALE_ARGS,
+        object_scale::add_rotational_scale,
     ),
     kind(
         curve_edit::KIND_EDIT_CURVE,

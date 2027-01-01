@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! The panels of Non-p Scale and Rotational Scale.
+use super::{
+    super::panel_parts::{RESET, choice, number, operation, quantity, shown_surfaces},
+    ANGLE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES, PIVOT, PLANE,
+    PLANES, SCALES, SOURCE, STEP,
+};
+use crate::{
+    feature::surfacing_feature::SurfacingOperation,
+    features::{
+        field::picks,
+        panel_input::{PanelInput, PanelRequest, fixed_point_text},
+        spec::{open_section, prelude::*},
+    },
+    surfacing::object_placement::ObjectPlacement,
+};
+use serde_json::{Value, json};
+
+pub(super) const OBJECTS: &str = "objects";
+const AXIS_SCALES: [&str; 3] = ["scaleX", "scaleY", "scaleZ"];
+const INPUT_TYPE: &str = "inputType";
+const INPUT_TYPES: [&str; 2] = ["Scale", "Number Of Divisions"];
+const MOST_DIVISIONS: u32 = 1000;
+
+const fn factor(id: &'static str, label: &'static str) -> FieldBlueprint {
+    quantity(id, label, Dimension::Unitless, "1")
+}
+
+const OBJECT_ROW: FieldBlueprint = picks(OBJECTS, "Objects", SelectorKind::Body, 1, None);
+/// Without a pivot the origin of the part keeps its place.
+const PIVOT_ROW: FieldBlueprint = picks(PIVOT, "Pivot", SelectorKind::Vertex, 0, Some(1));
+
+pub(super) const AXIS_SECTIONS: &[SectionBlueprint] = &[open_section(
+    "scale_non_proportional",
+    "Non-p Scale",
+    &[
+        OBJECT_ROW,
+        factor(AXIS_SCALES[0], "Scale X"),
+        factor(AXIS_SCALES[1], "Scale Y"),
+        factor(AXIS_SCALES[2], "Scale Z"),
+        PIVOT_ROW,
+        RESET,
+    ],
+)];
+
+pub(super) const ROTATIONAL_SECTIONS: &[SectionBlueprint] = &[open_section(
+    "rotational_scale",
+    "Rotational Scale Options",
+    &[
+        OBJECT_ROW,
+        PIVOT_ROW,
+        choice(INPUT_TYPE, "Type of Input", &INPUT_TYPES, INPUT_TYPES[0]),
+        factor(FACTOR, "Scale Factor"),
+        quantity(ANGLE, "Angle", Dimension::Angle, "0 deg"),
+        quantity(DIVISIONS, "Divisions", Dimension::Unitless, "4"),
+        choice(
+            PLANE,
+            "Plane",
+            &[PLANES[0].0, PLANES[1].0, PLANES[2].0],
+            PLANES[0].0,
+        ),
+        RESET,
+    ],
+)];
+
+/// The number of divisions has an effect only when it is the type of input.
+pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    field != DIVISIONS || values.get(INPUT_TYPE) == Some(&choice_value(INPUT_TYPES[1]))
+}
+
+pub(super) fn axis_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let scales = AXIS_SCALES.map(|id| nonzero(input, id));
+    let scales: Vec<String> = scales.into_iter().collect::<Result<_, _>>()?;
+    let args = json!({ SCALES: scales, PIVOT: pivot(input)? });
+    let objects = objects(input)?.into_iter();
+    let made = objects.map(|object| PanelRequest::feature(KIND_AXIS_SCALE, with(&args, object)));
+    first_and_rest(made.collect())
+}
+
+pub(super) fn rotational_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let args = json!({
+        FACTOR: nonzero(input, FACTOR)?,
+        ANGLE: input.expression(ANGLE)?,
+        PLANE: input.choice_as(PLANE, &PLANES)?,
+        PIVOT: pivot(input)?,
+    });
+    let divisions = divisions(input)?;
+    let mut made = Vec::new();
+    for object in objects(input)? {
+        // The copies read the object before the last request changes it.
+        let steps = (1..divisions).chain([0]);
+        made.extend(steps.map(|step| spiral_step(with(&args, object.clone()), step, divisions)));
+    }
+    first_and_rest(made)
+}
+
+/// Step 0 is the change of the object itself.
+fn spiral_step(mut args: Value, step: u32, divisions: u32) -> PanelRequest {
+    if step != 0 {
+        (args[STEP], args[DIVISIONS]) = (json!(step), json!(divisions));
+    }
+    PanelRequest::feature(KIND_ROTATIONAL_SCALE, args)
+}
+
+fn nonzero(input: &mut PanelInput<'_>, id: &'static str) -> Result<String, DomainError> {
+    match input.number(id)? == 0.0 {
+        true => Err(input.refuse(id, "a scale that is not 0")),
+        false => input.expression(id),
+    }
+}
+
+/// One division is the object itself, without a copy.
+fn divisions(input: &mut PanelInput<'_>) -> Result<u32, DomainError> {
+    if input.choice(INPUT_TYPE)? == INPUT_TYPES[0] {
+        input.not_applicable(&[DIVISIONS]);
+        return Ok(1);
+    }
+    let number = input.count(DIVISIONS)?;
+    match (2..=MOST_DIVISIONS).contains(&number) {
+        true => Ok(number),
+        false => Err(input.refuse(DIVISIONS, format!("a number from 2 to {MOST_DIVISIONS}"))),
+    }
+}
+
+fn pivot(input: &mut PanelInput<'_>) -> Result<Option<[f64; 3]>, DomainError> {
+    Ok(input.points(PIVOT)?.pop())
+}
+
+fn objects(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
+    input.required_picks(OBJECTS)?;
+    let keys = input.body_keys(OBJECTS)?.into_iter();
+    Ok(keys.map(|key| json!({ "referenceKey": key })).collect())
+}
+
+fn with(args: &Value, object: Value) -> Value {
+    let mut args = args.clone();
+    args[SOURCE] = object;
+    args
+}
+
+fn first_and_rest(mut made: Vec<PanelRequest>) -> Result<PanelRequest, DomainError> {
+    let first = made.remove(0);
+    Ok(first.and(made))
+}
+
+fn scaled(def: &PartFeatureDefinition) -> Option<(&ObjectPlacement, [f64; 3])> {
+    match operation(def)? {
+        SurfacingOperation::ScaledObject {
+            placement, pivot, ..
+        } => Some((placement, *pivot)),
+        _ => None,
+    }
+}
+
+pub(super) fn show_axis(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let Some((placement, pivot)) = scaled(def) else {
+        return InitialPanelValues::new();
+    };
+    let mut values = shown_inputs(def, pivot);
+    let scales = AXIS_SCALES.into_iter().zip(placement.scale);
+    values.extend(scales.map(|(id, scale)| (id.to_owned(), number(scale))));
+    values
+}
+
+fn shown_inputs(def: &PartFeatureDefinition, pivot: [f64; 3]) -> InitialPanelValues {
+    panel_map([
+        (OBJECTS, shown_surfaces(def)),
+        (PIVOT, sel_val(vec![fixed_point_text(pivot)])),
+    ])
+}
+
+pub(super) fn show_rotational(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
+    let Some((placement, pivot)) = scaled(def) else {
+        return InitialPanelValues::new();
+    };
+    let plane = plane_of(placement);
+    let normal = NORMAL_AXES[plane];
+    let mut values = shown_inputs(def, pivot);
+    values.extend(panel_map([
+        (INPUT_TYPE, choice_value(INPUT_TYPES[0])),
+        (FACTOR, number(placement.scale[(normal + 1) % 3])),
+        (ANGLE, expr_val(placement.rotation[normal], "deg")),
+        (PLANE, choice_value(PLANES[plane].0)),
+    ]));
+    values
+}
+
+/// The plane of the change: its normal is the axis of the turn, and has the scale 1.
+fn plane_of(placement: &ObjectPlacement) -> usize {
+    let turns = |plane: &usize| placement.rotation[NORMAL_AXES[*plane]] != 0.0;
+    let keeps = |plane: &usize| placement.scale[NORMAL_AXES[*plane]] == 1.0;
+    let found = (0..PLANES.len()).find(turns);
+    found.or_else(|| (0..PLANES.len()).find(keeps)).unwrap_or(0)
+}

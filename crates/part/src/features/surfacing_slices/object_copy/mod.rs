@@ -10,9 +10,11 @@ mod wire_add;
 use super::{SurfacingSliceConfig, surfacing_slice_spec};
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
 pub(crate) use panel::is_shown;
+pub(super) use source::ObjectSource;
 pub(crate) use wire_add::{
     OBJECT_COPY_ARGS, OBJECT_MIRROR_ARGS, add_object_copy, add_object_mirror,
 };
+pub(super) use wire_add::{scale_factor, three};
 
 /// The contract has no name for these two kinds.
 pub(crate) const KIND_OBJECT_COPY: &str = "duplicateObject";
