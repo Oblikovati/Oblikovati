@@ -33,6 +33,7 @@ mod feature_args;
 mod field;
 mod fillet;
 mod finish;
+mod first_solid;
 mod fit_mesh_face;
 mod hole;
 mod imate;
@@ -96,6 +97,7 @@ mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;
 mod wire_plane_ref;
+mod wire_silhouette_links;
 mod wire_sketch_frame;
 mod wire_surfacing;
 mod wire_surfacing_align;
@@ -434,14 +436,6 @@ impl PartFeatureSlice {
         file: Vec<u8>,
     ) -> Result<String, DomainError> {
         wire_documents::import::handle_import(doc, eval, request_json, file)
-    }
-
-    /// Synchronize associative `CutEdge` sketch projections in place without disturbing authored geometry.
-    pub fn sync_cut_edge_projections(
-        doc: &mut PartDocument,
-        eval: &mut PartEvaluationService,
-    ) -> Result<bool, DomainError> {
-        wire_cut_edges::sync_cut_edge_projections(doc, eval)
     }
 }
 

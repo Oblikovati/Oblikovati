@@ -4,6 +4,7 @@
 mod panel;
 
 use crate::{
+    eval::EvaluatedPart,
     feature::thicken_offset::{
         ThickenApproximationTolerance, ThickenApproximationType, ThickenBoolean, ThickenDirection,
         ThickenOffsetDefinition, ThickenOffsetRecipe, ThickenOutputMode,
@@ -136,12 +137,19 @@ pub(crate) fn wire_add(
         Some(first) => owner_body_for_face(&evaluated, first, "faceRefs")?,
         None => last_solid_body_key(&evaluated, "thicken target")?,
     };
-    let recipe = build_thicken_recipe(doc, target_body, faces, &args, v)?;
+    let first = first_boolean(&args, &evaluated);
+    let recipe = build_thicken_recipe(doc, (target_body, faces), (&args, first), v)?;
     let def = ThickenOffsetDefinition::from_recipe(recipe).map_err(|e| wire_err("thicken", e))?;
     Ok((
         json_name(v, default_name(&def)),
         PartFeatureDefinition::ThickenOffset(Box::new(def)),
     ))
+}
+
+/// A request without an operation has the first operation of the panel.
+fn first_boolean(args: &featureargs::Thicken, evaluated: &EvaluatedPart) -> Option<ThickenBoolean> {
+    let is_first = args.operation.trim().is_empty() && !evaluated.has_solid();
+    is_first.then_some(ThickenBoolean::NewSolid)
 }
 
 fn default_name(def: &ThickenOffsetDefinition) -> &'static str {
@@ -153,12 +161,12 @@ fn default_name(def: &ThickenOffsetDefinition) -> &'static str {
 
 fn build_thicken_recipe(
     doc: &PartDocument,
-    target_body: Vec<u8>,
-    faces: Vec<Vec<u8>>,
-    args: &featureargs::Thicken,
+    (target_body, faces): (Vec<u8>, Vec<Vec<u8>>),
+    (args, first): (&featureargs::Thicken, Option<ThickenBoolean>),
     v: &Value,
 ) -> Result<ThickenOffsetRecipe, DomainError> {
     let (output, boolean) = parse_operation(&args.operation)?;
+    let boolean = first.unwrap_or(boolean);
     let distance = eval_length_expr_cm(doc, &args.thickness, "thickness", 0.2)?;
     let direction = parse_direction(&args.direction)?;
     let mut recipe =

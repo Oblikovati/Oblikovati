@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{super::tests::curve, *};
 use crate::features::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, chosen as pick, fixture, typed},
 };
 
@@ -79,4 +79,32 @@ fn a_setting_of_a_different_type_or_out_of_range_is_refused() {
         let error = part.try_add("editCurve", args).unwrap_err();
         assert!(error.contains(key), "{error}");
     }
+}
+
+/// The result of a rebuild that the limit of the spans stops is a curve with a message (#4405).
+#[test]
+fn a_rebuild_over_its_tolerance_tells_the_real_deviation() {
+    let mut part = fixture();
+    // One straight span cannot have the shape of a wave.
+    let limits = |tolerance| {
+        [
+            ("degree", typed("1")),
+            ("maxSpans", typed("1")),
+            ("tolerance", typed(tolerance)),
+        ]
+    };
+    rebuild(&mut part, TYPES[1].0, &limits("0.001 mm"));
+    let fault = PartFeatureSlice::result_fault(&part.doc, None).expect("a large deviation");
+    assert!(
+        fault.contains("more than the tolerance 0.001 mm"),
+        "{fault}"
+    );
+    rebuild(&mut part, TYPES[1].0, &limits("50 mm"));
+    assert_eq!(PartFeatureSlice::result_fault(&part.doc, None), None);
+    rebuild(&mut part, TYPES[3].0, &[]);
+    assert_eq!(
+        PartFeatureSlice::result_fault(&part.doc, None),
+        None,
+        "no tolerance"
+    );
 }

@@ -91,7 +91,7 @@ fn collect_projected_refs(
     Ok((created, projections, all_ok))
 }
 
-fn ground_projected_batch(
+pub(super) fn ground_projected_batch(
     allocator: &mut oblikovati_foundation::RecipeIdAllocator,
     geom: &mut Sketch2D,
     ids: &[u64],

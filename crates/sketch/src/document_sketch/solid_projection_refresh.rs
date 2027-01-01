@@ -43,7 +43,8 @@ impl DocumentSketches {
     pub fn count_linked_sketches(&self) -> usize {
         let is_linked = |link: &SketchGeometryProjection| {
             let to_sketch = matches!(link.source, SketchProjectionSource::SketchEntity { .. });
-            to_sketch || solid_ref(link).is_some()
+            let to_outline = matches!(link.source, SketchProjectionSource::Silhouette { .. });
+            to_sketch || to_outline || solid_ref(link).is_some()
         };
         let sketches = self.sketches.iter();
         sketches

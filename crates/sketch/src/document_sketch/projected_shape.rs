@@ -186,7 +186,7 @@ fn arc_sweep(center: Place, start: Place, end: Place, counter_clockwise: bool) -
     sweep
 }
 
-fn line_or_point(ends: [Place; 2]) -> ProjectedShape {
+pub(super) fn line_or_point(ends: [Place; 2]) -> ProjectedShape {
     if distance(ends[0], ends[1]) < PROJ_MIN_LEN_CM {
         return ProjectedShape::Point(ends[0]);
     }

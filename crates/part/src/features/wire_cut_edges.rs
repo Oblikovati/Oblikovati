@@ -4,14 +4,13 @@
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
-    feature::{FeatureId, FeatureReadKey, part::feature_referenced_sketches},
-    features::wire_helpers::wire_err,
+    feature::{FeatureId, part::feature_referenced_sketches},
+    features::wire_helpers::{dto::evaluate_before_feature, wire_err},
     kernel::CutEdgeCurve2D,
 };
 use oblikovati_api::wire::{ProjectCutEdgesArgs, ProjectGeometryResult};
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPlane};
-use std::collections::BTreeSet;
 
 // tol:geometric — 2D sketch coincidence window (cm) for matching existing projected cut edges.
 const CUT_EDGE_MATCH_TOL_CM: f64 = 1.0e-4;
@@ -34,7 +33,8 @@ pub(crate) fn project_cut_edges(
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
     let evaluated = eval.evaluate(doc)?;
     let plane = evaluated.sketch_plane(doc, sketch_id).map_err(cut_err)?;
-    let curves = collect_section_curves(doc, &evaluated, (sketch_id, plane))?;
+    let source = section_source(doc, eval, sketch_id, &evaluated)?;
+    let curves = collect_section_curves(&source, plane)?;
     if curves.is_empty() {
         return Err(cut_err("the sketch plane cuts no solid or surface body"));
     }
@@ -63,27 +63,55 @@ pub(crate) fn sync_cut_edge_projections(
     let evaluated = eval.evaluate(doc)?;
     let mut changed = false;
     for sketch_id in targets {
-        if let Ok(plane) = evaluated.sketch_plane(doc, sketch_id) {
-            let curves = collect_section_curves(doc, &evaluated, (sketch_id, plane))?;
-            changed |= sync_single_sketch(doc, sketch_id, &curves)?;
+        if evaluated.sketch_plane(doc, sketch_id).is_ok() {
+            let updated = follow_section(doc, eval, sketch_id, &evaluated);
+            changed |= record_followed(doc, (sketch_id, "cut edges"), updated)?;
         }
     }
     Ok(changed)
 }
 
-/// The features that read the sketch, and the features that read one of them.
-fn features_made_from(doc: &PartDocument, sketch: DocumentSketchId) -> BTreeSet<FeatureId> {
-    let mut found = BTreeSet::new();
-    // A feature reads only features that are before it, thus one pass is sufficient.
-    for feature in doc.features().features() {
-        let mut keys = feature.reads().keys().iter();
-        let reads_found =
-            keys.any(|key| matches!(key, FeatureReadKey::Feature(id) if found.contains(id)));
-        if reads_found || feature_referenced_sketches(feature).any(|id| id == sketch) {
-            found.insert(feature.id());
-        }
+fn follow_section(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    sketch: DocumentSketchId,
+    evaluated: &EvaluatedPart,
+) -> Result<bool, DomainError> {
+    let plane = evaluated.sketch_plane(doc, sketch).map_err(cut_err)?;
+    let source = section_source(doc, eval, sketch, evaluated)?;
+    sync_single_sketch(doc, sketch, &collect_section_curves(&source, plane)?)
+}
+
+/// Keep the cause on a sketch whose linked geometry did not follow, and remove it when the
+/// geometry follows again. Returns true when the part changed.
+pub(super) fn record_followed(
+    doc: &mut PartDocument,
+    link: (DocumentSketchId, &'static str),
+    followed: Result<bool, DomainError>,
+) -> Result<bool, DomainError> {
+    match followed {
+        Ok(is_moved) => Ok(doc.set_sketch_source_failure(link, None)? || is_moved),
+        Err(cause) => doc.set_sketch_source_failure(link, Some(cause)),
     }
-    found
+}
+
+/// The model that the plane of the sketch cuts: the state before the first feature that reads the
+/// sketch. A later feature can put the profile of the sketch into an older body, and the section of
+/// that body would then put the profile into the sketch again (#4405).
+pub(super) fn section_source(
+    doc: &PartDocument,
+    eval: &mut PartEvaluationService,
+    sketch: DocumentSketchId,
+    evaluated: &EvaluatedPart,
+) -> Result<EvaluatedPart, DomainError> {
+    let active = doc.features().effective_end();
+    let mut features = doc.features().features().iter().take(active);
+    let reader =
+        features.find(|feature| feature_referenced_sketches(feature).any(|id| id == sketch));
+    match reader {
+        Some(reader) => evaluate_before_feature(doc, eval, reader.id(), "projectCutEdges"),
+        None => Ok(evaluated.clone()),
+    }
 }
 
 fn cut_edge_sketch_ids(doc: &PartDocument) -> Vec<DocumentSketchId> {
@@ -100,17 +128,12 @@ fn resolve_sketch_id(doc: &PartDocument, raw: i64) -> Result<DocumentSketchId, D
     sketch.map(|item| item.id()).map_err(cut_err)
 }
 
-/// The section of each body that does not come from the sketch itself. A rib that starts on the
-/// sketch plane would otherwise put its own profile into the sketch again (#4405).
 fn collect_section_curves(
-    doc: &PartDocument,
     evaluated: &EvaluatedPart,
-    (sketch, plane): (DocumentSketchId, SketchPlane),
+    plane: SketchPlane,
 ) -> Result<Vec<(FeatureId, CutEdgeCurve2D)>, DomainError> {
-    let made_from_sketch = features_made_from(doc, sketch);
     let mut out = Vec::new();
-    let slots = evaluated.evaluation().ordered_body_slots();
-    for ((fid, _), solid) in slots.filter(|((fid, _), _)| !made_from_sketch.contains(fid)) {
+    for ((fid, _), solid) in evaluated.evaluation().ordered_body_slots() {
         let curves = solid
             .section_curves_on_plane(evaluated.scope(), evaluated.document_guid(), plane)
             .map_err(cut_err)?;
@@ -165,10 +188,10 @@ fn sync_single_sketch(
         return Ok(false);
     }
     let mut geom = placed.geometry().clone();
-    let old_ids = placed.cut_edge_owned_entities();
-    if !old_ids.is_empty() {
-        let _ = geom.delete_entities(&old_ids);
-    }
+    // The user can delete one projected curve, and its record stays until the next update.
+    let mut old_ids = placed.cut_edge_owned_entities();
+    old_ids.retain(|id| geom.entity_kind(*id).is_ok());
+    geom.delete_entities(&old_ids).map_err(cut_err)?;
     let records = insert_all_cut_edges(doc, &mut geom, curves)?;
     doc.sync_sketch_cut_edges_in_place(sketch_id, geom, records)?;
     Ok(true)

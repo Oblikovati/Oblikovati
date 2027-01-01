@@ -10,6 +10,8 @@ mod promoted_cylinder;
 mod renamed_sources;
 mod section_sketches;
 mod shared_commands;
+mod silhouette_sketch;
 mod skin_history;
 mod stitched_shells;
+mod subd_nurbs;
 mod workflows;

@@ -64,6 +64,9 @@ impl PlacedSketch {
         &'a self,
         parameters: &ParameterCollection<u64>,
     ) -> PlacedSketchHealth<'a> {
+        if let Some(failure) = self.source_failures.values().next() {
+            return PlacedSketchHealth::Current(failure);
+        }
         let Some(stamp) = &self.evaluation else {
             return PlacedSketchHealth::Unevaluated;
         };

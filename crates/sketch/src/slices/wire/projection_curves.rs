@@ -16,7 +16,7 @@ use crate::{
 use oblikovati_api::Error;
 
 pub(super) use crate::document_sketch::solid_projection_refresh::{
-    PROJ_COLLINEAR_TOL_CM, PROJ_MIN_LEN_CM, distance as dist2,
+    PROJ_MIN_LEN_CM, distance as dist2,
 };
 
 pub(super) fn project_single_ref(
@@ -110,7 +110,7 @@ fn project_brep_polylines(
     Ok(created)
 }
 
-fn insert_shape(
+pub(super) fn insert_shape(
     ctx: &mut SketchWireContext<'_>,
     dst: &mut Sketch2D,
     shape: ProjectedShape,

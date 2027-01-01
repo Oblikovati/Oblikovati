@@ -31,7 +31,7 @@ const APPROX_TOLERANCES: &[(&str, &str)] =
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = json!({
-        "operation": input.choice_as(super::OUTPUT, OUTPUTS)?,
+        "operation": input.material_operation(super::OUTPUT, OUTPUTS)?,
         "automaticFaceChain": input.toggle("automatic_face_chain")?,
         "automaticBlending": input.toggle("automatic_blending")?,
         "faceRefs": input.faces("faces")?,

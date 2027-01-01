@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! What the window draws for one face, and what the Model Browser shows for one feature.
+//! What the window draws for one face, and what the Model Browser and the panel show for one feature.
 use oblikovati_foundation::FeatureId;
 
 /// Plain tessellated face mesh emitted by [`Workspace::active_display_snapshot`] for viewport upload.
@@ -27,4 +27,13 @@ pub struct WorkspaceBrowserItem {
     pub health_summary: String,
     /// What the browser adds to the name while Show Extended Names is on.
     pub extended_name: Option<String>,
+}
+
+/// The texts about a previewed feature.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ResultNotes {
+    /// One text for each line.
+    pub lines: Vec<String>,
+    /// The demand of the panel that the feature does not obey.
+    pub fault: Option<String>,
 }

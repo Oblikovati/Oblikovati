@@ -11,7 +11,7 @@ use crate::{
     workspace_desktop::{
         WorkspaceDisplaySnapshot, collect_part_browser_items, collect_part_face_meshes,
     },
-    workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh},
+    workspace_face_mesh::{ResultNotes, WorkspaceBrowserItem, WorkspaceFaceMesh},
 };
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
@@ -54,10 +54,10 @@ impl WorkspaceDisplaySnapshot {
     }
 }
 
-/// The faces of the previewed part, its result lines, and the health of its features.
+/// The faces of the previewed part, the texts about its result, and the health of its features.
 type PreviewedFaces = (
     Vec<WorkspaceFaceMesh>,
-    Vec<String>,
+    ResultNotes,
     Option<ShownLocator>,
     Vec<WorkspaceBrowserItem>,
 );
@@ -71,6 +71,7 @@ pub(crate) struct PreviewRequest {
 }
 
 impl PreviewRequest {
+    /// The feature that the panel changes; `None` for a new one.
     fn edited_feature(&self) -> Option<DatumFeatureId> {
         match self.mode {
             ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
@@ -96,7 +97,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(mut snapshot) = self.active_display_snapshot()? else {
             return Ok(None);
         };
-        let (mut faces, lines, display, rows) = self.previewed_faces(&request)?;
+        let (mut faces, notes, display, rows) = self.previewed_faces(&request)?;
         let color = change_color(&request.values);
         tint_changes(&snapshot.faces, &mut faces, color);
         if let ToolLaunchMode::Edit { target_id } = request.mode {
@@ -105,7 +106,7 @@ impl<F: DocumentFiles> Workspace<F> {
         if !faces.iter().any(|face| face.color.is_some()) {
             self.mark_against_baseline(&request, &snapshot.faces, &mut faces)?;
         }
-        (snapshot.faces, snapshot.result_lines) = (faces, lines);
+        (snapshot.faces, snapshot.result_notes) = (faces, notes);
         (snapshot.result_display, snapshot.browser_features) = (display, rows);
         Ok(Some(snapshot))
     }
@@ -263,12 +264,13 @@ impl<F: DocumentFiles> Workspace<F> {
             append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
         }
         let edited = request.edited_feature();
-        Ok((
-            faces,
-            PartFeatureSlice::result_lines(&copy, &evaluated, edited),
-            PartFeatureSlice::result_display(&copy, &evaluated, edited, &request.values),
-            collect_part_browser_items(&copy, &evaluated),
-        ))
+        let notes = ResultNotes {
+            lines: PartFeatureSlice::result_lines(&copy, &evaluated, edited),
+            fault: PartFeatureSlice::result_fault(&copy, edited),
+        };
+        let display = PartFeatureSlice::result_display(&copy, &evaluated, edited, &request.values);
+        let rows = collect_part_browser_items(&copy, &evaluated);
+        Ok((faces, notes, display, rows))
     }
 
     /// A copy of the part that has the feature of the panel, and its result.

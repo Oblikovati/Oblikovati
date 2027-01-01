@@ -40,6 +40,8 @@ pub(super) struct FeaturePreviewState {
     defects: Vec<Defect>,
     /// What the user must know of the previewed result.
     result_lines: Vec<String>,
+    /// The demand of the panel that the previewed result does not obey.
+    result_fault: Option<String>,
     /// The fields that are red because of `defects`.
     marked_fields: BTreeSet<String>,
 }
@@ -74,6 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let state = &mut self.frame.feature_preview;
         let panel = self.shell.property_panel_mut();
         panel.set_result_lines(&state.result_lines);
+        panel.set_result_fault(state.result_fault.as_deref());
         panel.set_defects(&state.defects, fields, &mut state.marked_fields);
         drawn
     }
@@ -235,9 +238,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Keep what the feature measured, and what the view shows beside it.
     fn keep_result(&mut self, shown: Option<&WorkspaceDisplaySnapshot>) {
-        let result = shown.map(|it| (it.result_lines.clone(), it.result_display.clone()));
-        let (lines, display) = result.unwrap_or_default();
-        self.frame.feature_preview.result_lines = lines;
+        let result = shown.map(|it| (it.result_notes.clone(), it.result_display.clone()));
+        let (notes, display) = result.unwrap_or_default();
+        let state = &mut self.frame.feature_preview;
+        (state.result_lines, state.result_fault) = (notes.lines, notes.fault);
         self.show_result_display(display);
     }
 

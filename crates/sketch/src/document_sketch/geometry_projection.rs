@@ -31,6 +31,13 @@ pub enum SketchProjectionSource {
         key: Vec<u8>,
         index: u32,
     },
+    /// One curve of a silhouette: the request as JSON, the position of the curve in the outline, and
+    /// the number of curves of that outline (#4405).
+    Silhouette {
+        request: String,
+        index: u32,
+        count: u32,
+    },
 }
 
 /// Authored association for one projected 2D sketch entity and its owned points.
