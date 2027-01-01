@@ -78,5 +78,11 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Layer Bar", Glyph::Select),
     ("File New", Glyph::TemplateDocument),
     ("Export Current Window", Glyph::Save),
+    ("Hidden Line", Glyph::Line),
+    ("Camera Editor", Glyph::NavZoom),
+    ("Light Lister", Glyph::AppearanceBrowser),
+    ("Light Editor", Glyph::AppearanceBrowser),
+    ("Delete All Lights", Glyph::Delete),
+    ("Hardware Shade Options", Glyph::AppearanceBrowser),
     ("Show Image", Glyph::Open),
 ];

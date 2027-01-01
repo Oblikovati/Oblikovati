@@ -47,9 +47,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let strength = style.brightness * style.exposure / FULL_INTENSITY;
         let lights = self
-            .workspace
-            .lights()
-            .iter()
+            .shading_lights()
+            .into_iter()
             .filter(|light| light.on)
             .map(|light| view_light(light, strength, shadow))
             .collect();

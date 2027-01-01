@@ -94,6 +94,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) picture_requests: Vec<shell_actions::pictures::ModelPicture>,
     /// The pictures of the view that the native window must write.
     pub(super) window_images: Vec<shell_actions::file_tools::window_image::WindowImage>,
+    pub(super) studio_tools: shell_actions::studio_tools::StudioTools,
     /// The last answers of File New.
     pub(super) new_file: shell_actions::file_tools::new_file::NewFileOptions,
     pub(super) theme_files: Option<super::theme_files::ThemeFiles>,

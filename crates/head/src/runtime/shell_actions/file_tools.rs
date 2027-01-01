@@ -116,9 +116,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_property_panel(panel);
     }
 
-    /// The panels that read or write the files of the scene.
+    /// The panels that read or write the files of the scene, or change the picture of the view.
     pub(in crate::runtime) fn scene_file_panel_is_open(&self) -> bool {
-        self.canvas_panel_is_open() || self.file_panel_is_open()
+        self.canvas_panel_is_open() || self.file_panel_is_open() || self.studio_panel_is_open()
     }
 
     pub(in crate::runtime) fn file_panel_is_open(&self) -> bool {
