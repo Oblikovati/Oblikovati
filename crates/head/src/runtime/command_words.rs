@@ -68,9 +68,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give the numbers of the line to the running tool. The text is the reason of a
     /// refusal; `None` leaves the line to the commands.
     fn try_tool_numbers(&mut self, line: &str) -> Option<String> {
-        let typed = self.numbers_for_tool(line)?;
+        let error = match self.type_precision(line) {
+            Some(error) => error,
+            None => {
+                let typed = self.numbers_for_tool(line)?;
+                self.type_in_tool(&typed).err().unwrap_or_default()
+            }
+        };
         self.workspace.repl_mut().window_mut().append_echo(line);
-        let error = self.type_in_tool(&typed).err().unwrap_or_default();
         self.report_command_word(&error);
         Some(error)
     }

@@ -108,19 +108,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
-        let ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key,
-            pressed,
-            modifiers,
-            ..
-        }) = event
-        else {
-            return false;
-        };
-        self.route_physical_key(*key, *modifiers, *pressed)
-    }
-
     pub(super) fn handle_gui_event(&mut self, event: &DeclarativeGuiEvent) {
         if self.handle_update_gui_event(event) || self.handle_chrome_gui_event(event) {
             return;

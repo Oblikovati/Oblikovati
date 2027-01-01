@@ -7,6 +7,7 @@ use crate::steps::advanced_surfacing::{
         drawn_panels::{click_panel, look_down_at, pixel_of},
         notes::{recall, remember},
     },
+    drawn_marks::{assert_marks_here, remember_marks_here},
     edit_panel::set_open_choice,
     eval::blackbox::{tap_named_key, type_ui_text},
     geometry_probe::{Point3, distance, feature_body, surface_at},
@@ -60,6 +61,40 @@ fn then_surface_edges_keep_pos_tangent(world: &mut BddWorld) {
     assert!(is_kept, "sides: expected {before:?}, got {after:?}");
 }
 
+/// The numbers of isoparms that the scenarios of Patch Precision expect.
+const ISOPARMS: [u8; 2] = [4, 5];
+/// The surface "BasePatch" goes from -6 cm to 6 cm along X and along Y.
+const PATCH_SIDE: f64 = 12.0;
+
+/// The places in cm on the curves of constant X of a surface with one span, and the places between
+/// them. All are between its first two curves of constant Y.
+fn isoparm_places(count: u8) -> [Vec<Point3>; 2] {
+    let step = PATCH_SIDE / f64::from(count);
+    let along = |steps: f64| steps * step - PATCH_SIDE / 2.0;
+    let curves = (1..count).map(|index| [along(f64::from(index)), along(0.5), 0.0]);
+    let between = (0..count).map(|index| [along(f64::from(index) + 0.5), along(0.5), 0.0]);
+    [curves.collect(), between.collect()]
+}
+
+/// Add the surface, and keep its picture without isoparms.
+fn add_surface_without_isoparms(world: &mut BddWorld) {
+    add_centred_patch(world, "BasePatch");
+    look_down_at(world, [0.0; 3]);
+    for count in ISOPARMS {
+        let [curves, between] = isoparm_places(count);
+        remember_marks_here(world, &format!("curves-{count}"), &curves);
+        remember_marks_here(world, &format!("between-{count}"), &between);
+    }
+}
+
+/// The view shows the label and the curves of `count` isoparms, and nothing between them.
+fn assert_isoparms(world: &mut BddWorld, count: u8) {
+    expect::text_shown(world, &[&format!("{count} isoparms per span")]);
+    let [curves, between] = isoparm_places(count);
+    assert_marks_here(world, &format!("curves-{count}"), &curves, true);
+    assert_marks_here(world, &format!("between-{count}"), &between, false);
+}
+
 /// Answer the prompt of the Patch Precision tool for the surface "BasePatch".
 fn enter_patch_precision(world: &mut BddWorld, entry: &str) {
     start_named_tool(world, "Patch Precision");
@@ -70,7 +105,7 @@ fn enter_patch_precision(world: &mut BddWorld, entry: &str) {
 
 #[given("a surface showing one isoparm per span")]
 fn given_surface_one_isoparm(world: &mut BddWorld) {
-    add_centred_patch(world, "BasePatch");
+    add_surface_without_isoparms(world);
     enter_patch_precision(world, "1");
     let corners = body_box(world, "BasePatch").concat();
     remember(world, "patch-box", &corners);
@@ -78,7 +113,7 @@ fn given_surface_one_isoparm(world: &mut BddWorld) {
 
 #[given(regex = r#"^a surface with patch precision (\d+)$"#)]
 fn given_surface_patch_precision(world: &mut BddWorld, n: u8) {
-    add_centred_patch(world, "BasePatch");
+    add_surface_without_isoparms(world);
     enter_patch_precision(world, &n.to_string());
 }
 
@@ -94,7 +129,7 @@ fn when_enter_rel_precision(world: &mut BddWorld, delta: u8) {
 
 #[then("four isoparms are drawn per span and the surface geometry is unchanged")]
 fn then_four_isoparms_unchanged(world: &mut BddWorld) {
-    expect::text_shown(world, &["4 isoparms per span"]);
+    assert_isoparms(world, 4);
     let corners = body_box(world, "BasePatch").concat();
     assert_eq!(
         corners,
@@ -105,7 +140,7 @@ fn then_four_isoparms_unchanged(world: &mut BddWorld) {
 
 #[then(regex = r#"^the surface shows (\d+) isoparms per span$"#)]
 fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
-    expect::text_shown(world, &[&format!("{expected} isoparms per span")]);
+    assert_isoparms(world, expected);
 }
 
 #[given("a skin surface committed in the Model Browser")]

@@ -45,6 +45,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) want_text_input: bool,
     /// The frame in which the user pressed a text field; the field takes the keys some frames later.
     pub(super) text_press: Option<u64>,
+    /// The Command Window already has the character of the last key.
+    pub(super) line_has_text: bool,
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
     /// Dynamic dimension input fields are enabled while sketching in 3D.

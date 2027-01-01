@@ -171,6 +171,6 @@ fn coordinates(point: &Point3) -> Vec3 {
     [point.x(), point.y(), point.z()]
 }
 
-fn text(cause: impl std::fmt::Display) -> String {
+pub(super) fn text(cause: impl std::fmt::Display) -> String {
     cause.to_string()
 }

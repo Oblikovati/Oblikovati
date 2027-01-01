@@ -134,6 +134,7 @@ impl EvaluatedPart {
             LocatorKind::MinMaxCurvature => self.min_max_curvature_reading(locator),
             LocatorKind::DeviationMap => self.deviation_map_reading(locator),
             LocatorKind::ContactAnalysis => self.contact_reading(locator),
+            LocatorKind::PatchPrecision => self.patch_precision_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }
