@@ -325,7 +325,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         match self.frame.navigation.history.pop() {
-            Some(camera) => self.show_view(camera),
+            Some(camera) => self.show_view(self.with_present_xray(camera)),
             None => self.status_message = "View Previous: there is no earlier view".into(),
         }
     }
@@ -334,7 +334,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.frame.navigation.marked.clone() {
             Some(camera) => {
                 self.remember_view();
-                self.show_view(camera);
+                self.show_view(self.with_present_xray(camera));
             }
             None => self.status_message = "Restore View: no view is marked".into(),
         }

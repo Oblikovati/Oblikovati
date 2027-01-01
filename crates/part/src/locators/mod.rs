@@ -18,6 +18,10 @@ mod cache_tests;
 mod cleanup;
 #[cfg(test)]
 mod cleanup_tests;
+mod comb_needles;
+mod comb_options;
+#[cfg(test)]
+mod comb_options_tests;
 mod comb_stations;
 mod continuity;
 #[cfg(test)]
@@ -160,7 +164,7 @@ impl Locator {
                 curve_continuity::curve_continuity_rows(&self.options, units)
             }
             LocatorKind::CurveDeviation => curve_deviation::curve_deviation_rows(&self.options),
-            LocatorKind::CurveCurvature => curve_curvature::comb_rows(&self.options, units),
+            LocatorKind::CurveCurvature => comb_options::comb_rows(&self.options, units),
             LocatorKind::AngularDeviation => angular::angular_rows(&self.options, units),
             LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),
             _ => Vec::new(),

@@ -72,6 +72,29 @@ pub(super) const COMB_SCALE: NumberField = NumberField {
     usual: 1.0,
     limits: [0.001, 1000.0], // tol:input-range — a scale without a unit
 };
+/// The smallest radius that a comb shows.
+pub(super) const RADIUS_MIN: NumberField = NumberField {
+    id: "radiusMinimum",
+    label: "Min. Radius Limit",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.1,
+    limits: [0.000_1, 10_000.0], // tol:input-range — 0.001 mm to 100 m
+};
+/// The largest radius that a comb shows.
+pub(super) const RADIUS_MAX: NumberField = NumberField {
+    id: "radiusMaximum",
+    label: "Max. Radius Limit",
+    usual: 100.0,
+    ..RADIUS_MIN
+};
+/// The length of the longest needle of a comb.
+pub(super) const CUTOFF: NumberField = NumberField {
+    id: "combCutoff",
+    label: "Cutoff Value",
+    usual: 1.0,
+    ..RADIUS_MIN
+};
 /// The usual tolerances are the ones of the class-A tools: 0.01 mm, 0.1 degrees, and 10 %.
 pub(super) const GAP_LIMIT: NumberField = NumberField {
     id: "gapTolerance",
@@ -142,7 +165,7 @@ pub(super) const MOST_SHOWN: NumberField = NumberField {
     ..LEAST_SHOWN
 };
 
-const FIELDS: [&NumberField; 15] = [
+const FIELDS: [&NumberField; 18] = [
     &DEVIATION_SCALE,
     &LEAST_SHOWN,
     &MOST_SHOWN,
@@ -158,6 +181,9 @@ const FIELDS: [&NumberField; 15] = [
     &ANGLE_STEP,
     &COMB_SCALE,
     &COMB_SAMPLES,
+    &RADIUS_MIN,
+    &RADIUS_MAX,
+    &CUTOFF,
 ];
 
 /// The field with this identity in a panel; `None` for a field that has no number.

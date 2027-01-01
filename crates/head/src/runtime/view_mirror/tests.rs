@@ -4,6 +4,7 @@ use super::*;
 fn scene() -> ViewportScene {
     ViewportScene {
         background: [0.0; 3],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             positions: [[0.0, 1.0, 0.0], [2.0, 1.0, 0.0], [0.0, 3.0, 0.0]],
             normals: Some([[0.0, 0.6, 0.8]; 3]),

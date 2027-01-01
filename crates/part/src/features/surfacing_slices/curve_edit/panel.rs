@@ -17,7 +17,6 @@ use serde_json::{Value, json};
 
 const LABELS: &[&str] = &[
     TOOLS[0].label,
-    TOOLS[1].label,
     TOOLS[2].label,
     TOOLS[3].label,
     TOOLS[4].label,
@@ -64,8 +63,6 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     picks("surfaces", "Surface", SelectorKind::Face, 0, Some(1)),
     picks("plane", "Plane", SelectorKind::WorkPlane, 0, Some(1)),
     quantity("distance", "Distance", Dimension::Length, "1 cm"),
-    quantity("degree", "Degree", Dimension::Unitless, "3"),
-    quantity("spans", "Spans", Dimension::Unitless, "4"),
     quantity("smoothing", "Smoothing", Dimension::Unitless, "0.5"),
     quantity("iterations", "Iterations", Dimension::Unitless, "10"),
     toggle("lockEnds", "Keep End Tangents", true),
@@ -85,12 +82,10 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
 ];
 
 /// The fields other than the curve and the operation: panel field and argument.
-const FIELDS: [(&str, &str); 17] = [
+const FIELDS: [(&str, &str); 15] = [
     ("surfaces", "surface"),
     ("plane", "plane"),
     ("distance", "distance"),
-    ("degree", "degree"),
-    ("spans", "spans"),
     ("smoothing", "smoothing"),
     ("iterations", "iterations"),
     ("lockEnds", "lockEnds"),
@@ -166,7 +161,7 @@ fn field_value(input: &mut PanelInput<'_>, field: &'static str) -> Result<Value,
         }
         "keep" => json!(input.choice_as(field, &KEPT_PARTS)?),
         "smoothing" => json!(input.number(field)?),
-        "degree" | "spans" | "iterations" | "solution" => json!(input.count(field)?),
+        "iterations" | "solution" => json!(input.count(field)?),
         _ => json!(input.expression(field)?),
     })
 }

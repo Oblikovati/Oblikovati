@@ -10,9 +10,45 @@ use oblikovati_api::{
     },
 };
 use oblikovati_workspace::DocumentFiles;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const ATTRIBUTE_SET: &str = "oblikovati.display";
+
+/// The set and the name of an attribute of a body.
+pub(super) type BodyAttribute = [&'static str; 2];
+
+fn set_request(
+    document: u64,
+    [set, name]: BodyAttribute,
+    target: String,
+    value: VariantValue,
+) -> Result<WireRequest, String> {
+    let args = SetAttributeArgs {
+        document,
+        set: set.into(),
+        name: name.into(),
+        value: Variant {
+            value,
+            unit: String::new(),
+        },
+        target,
+    };
+    WireRequest::new(METHOD_ATTRIBUTES_SET, &args)
+}
+
+fn delete_request(
+    document: u64,
+    [set, name]: BodyAttribute,
+    target: String,
+) -> Result<WireRequest, String> {
+    let args = DeleteAttributeArgs {
+        document,
+        set: set.into(),
+        name: name.into(),
+        target,
+    };
+    WireRequest::new(METHOD_ATTRIBUTES_DELETE, &args)
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum BodyFlag {
@@ -25,37 +61,13 @@ pub(super) enum BodyFlag {
 }
 
 impl BodyFlag {
-    const fn attribute(self) -> &'static str {
-        match self {
+    const fn attribute(self) -> BodyAttribute {
+        let name = match self {
             Self::Template => "template",
             Self::ControlVertices => "cvs",
             Self::Hulls => "hulls",
-        }
-    }
-
-    fn set_request(self, document: u64, target: String) -> Result<WireRequest, String> {
-        let value = Variant {
-            value: VariantValue::Boolean(true),
-            unit: String::new(),
         };
-        let args = SetAttributeArgs {
-            document,
-            set: ATTRIBUTE_SET.into(),
-            name: self.attribute().into(),
-            value,
-            target,
-        };
-        WireRequest::new(METHOD_ATTRIBUTES_SET, &args)
-    }
-
-    fn delete_request(self, document: u64, target: String) -> Result<WireRequest, String> {
-        let args = DeleteAttributeArgs {
-            document,
-            set: ATTRIBUTE_SET.into(),
-            name: self.attribute().into(),
-            target,
-        };
-        WireRequest::new(METHOD_ATTRIBUTES_DELETE, &args)
+        [ATTRIBUTE_SET, name]
     }
 }
 
@@ -67,35 +79,57 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         keys: &BTreeSet<String>,
         is_on: bool,
     ) -> Result<(), String> {
-        let document = self.workspace.active_document_id();
-        let document = document.ok_or("Display of a body: expected an open part")?;
         let flagged = self.flagged_bodies(flag)?;
         for key in keys.iter().filter(|key| flagged.contains(*key) != is_on) {
-            let request = if is_on {
-                flag.set_request(document.raw(), key.clone())
-            } else {
-                flag.delete_request(document.raw(), key.clone())
-            };
-            self.request_reply(&request?)?;
+            let value = is_on.then_some(VariantValue::Boolean(true));
+            self.write_body_attribute(flag.attribute(), key, value)?;
         }
         Ok(())
     }
 
+    /// Give the body `key` a value of the attribute, or delete it with `None`.
+    pub(super) fn write_body_attribute(
+        &mut self,
+        attribute: BodyAttribute,
+        key: &str,
+        value: Option<VariantValue>,
+    ) -> Result<(), String> {
+        let document = self.workspace.active_document_id();
+        let document = document.ok_or("attribute of a body: expected an open part")?;
+        let request = match value {
+            Some(value) => set_request(document.raw(), attribute, key.into(), value),
+            None => delete_request(document.raw(), attribute, key.into()),
+        };
+        self.request_reply(&request?).map(|_| ())
+    }
+
     /// The keys of the bodies of the active document that have the flag.
     pub(super) fn flagged_bodies(&mut self, flag: BodyFlag) -> Result<BTreeSet<String>, String> {
+        Ok(self
+            .body_attributes(flag.attribute())?
+            .into_keys()
+            .collect())
+    }
+
+    /// The value of the attribute for each body of the active document that has it.
+    pub(super) fn body_attributes(
+        &mut self,
+        [set, name]: BodyAttribute,
+    ) -> Result<BTreeMap<String, VariantValue>, String> {
         let Some(document) = self.workspace.active_document_id() else {
-            return Ok(BTreeSet::new());
+            return Ok(BTreeMap::new());
         };
         let method = METHOD_ATTRIBUTES_FIND;
         let args = FindByAttributeArgs {
-            set: ATTRIBUTE_SET.into(),
-            name: flag.attribute().into(),
+            set: set.into(),
+            name: name.into(),
         };
         let reply = self.request_reply(&WireRequest::new(method, &args)?)?;
         let reply: FindByAttributeResult = serde_json::from_slice(&reply)
             .map_err(|cause| format!("{method} reply: expected its API result: {cause}"))?;
         let matches = reply.matches.unwrap_or_default().into_iter();
         let own = matches.filter(|found| found.document == document.raw());
-        Ok(own.map(|found| found.attribute.target).collect())
+        let own = own.map(|found| (found.attribute.target, found.attribute.value.value));
+        Ok(own.collect())
     }
 }

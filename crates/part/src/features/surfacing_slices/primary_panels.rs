@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the boundary, ruled, network, and fit surfaces as API arguments (#4308).
 use super::{
-    edge_loops::with_complete_loops,
-    panel_parts::{choice, continuity, number, operation, quantity, toggle},
+    panel_parts::{choice, number, operation, quantity, toggle},
     primary_values::RULINGS,
-    sketch_loop::sketch_loop,
 };
 use crate::{
     feature::{
@@ -18,38 +16,11 @@ use crate::{
     kernel::body_queries::hex_key,
 };
 use oblikovati_api::wire::featureargs::{
-    KIND_BOUNDARY_PATCH, KIND_FIT_SURFACE, KIND_NETWORK_SURFACE, KIND_RULED_SURFACE,
+    KIND_FIT_SURFACE, KIND_NETWORK_SURFACE, KIND_RULED_SURFACE,
 };
 use serde_json::json;
 
 pub(super) const RULING_OPTS: &[&str] = &["Normal", "Tangent", "Sweep"];
-
-pub(super) const BOUNDARY_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "boundary_patch",
-    title: "Boundary Patch",
-    collapsed: false,
-    fields: &[
-        FieldBlueprint::Selector {
-            id: "edges",
-            label: "Edges or Profile",
-            kind: SelectorKind::AnyEntity,
-            min_count: 1,
-            max_count: None,
-        },
-        toggle("automaticEdgeChain", "Automatic Edge Chain", true),
-        continuity("condition", "Continuity", "G0"),
-        quantity("weight", "Tangent Weight", Dimension::Unitless, "1.0"),
-        quantity("crown", "Crown", Dimension::Length, "0 cm"),
-        FieldBlueprint::Selector {
-            id: "guideRails",
-            label: "Guide Rails",
-            // As the boundary, a rail is an edge or a curve of a sketch (#4432).
-            kind: SelectorKind::AnyEntity,
-            min_count: 0,
-            max_count: None,
-        },
-    ],
-}];
 
 pub(super) const RULED_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "ruled_surface",
@@ -120,37 +91,6 @@ pub(super) const FIT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         quantity("nv", "Control Vertices V", Dimension::Unitless, "4"),
     ],
 }];
-
-fn boundary_edges_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
-    let chained = input.toggle("automaticEdgeChain")?;
-    if let Some(profile) = sketch_loop(input, "edges", chained)? {
-        return Ok(profile);
-    }
-    match input.sketch_profile("edges")? {
-        Some(profile) => Ok(profile),
-        None => {
-            let mut edges = input.edges("edges")?;
-            if chained {
-                edges = with_complete_loops(input.part, edges);
-            }
-            Ok(json!({ "sketchIndex": 0, "profileIndex": 0, "edgeLoopRefs": edges }))
-        }
-    }
-}
-
-pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut args = boundary_edges_args(input)?;
-    let rails = input.edge_or_curve_refs("guideRails")?;
-    // The patch of one closed profile has no sides that a rail can go between.
-    if !rails.is_empty() && args.get("edgeLoopRefs").is_none() {
-        return Err(input.refuse("guideRails", "no rail in a patch of one closed profile"));
-    }
-    args["condition"] = json!(input.choice("condition")?.to_lowercase());
-    args["tangentWeight"] = json!(input.number("weight")?);
-    args["crown"] = json!(input.expression("crown")?);
-    args["guideRailRefs"] = json!(rails);
-    Ok(PanelRequest::feature(KIND_BOUNDARY_PATCH, args))
-}
 
 pub(super) fn ruled_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = match input.sketch_profile("edges")? {

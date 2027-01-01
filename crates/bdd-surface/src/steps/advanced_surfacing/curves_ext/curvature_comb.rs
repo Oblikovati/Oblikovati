@@ -244,13 +244,20 @@ fn then_radius_settings(world: &mut BddWorld) {
     assert_radius_rows(world);
 }
 
+/// The range is below the shown part of the panel, thus the wheel of the mouse shows it first.
+fn fill_scrolled(world: &mut BddWorld, field: &str, value: &str) {
+    let shown = world.hover_widget(field);
+    shown.unwrap_or_else(|cause| panic!("the field {field:?}: {cause}"));
+    fill_field(world, field, value);
+}
+
 #[given("a curvature comb whose range is limited to Start 0.25 and End 0.75")]
 fn given_limited_comb(world: &mut BddWorld) {
     given_degree_3_curve(world);
     keep_arch_comb(world, |world| {
         type_scale(world, SCALE);
-        fill_field(world, "Start", "0.25");
-        fill_field(world, "End", "0.75");
+        fill_scrolled(world, "Start", "0.25");
+        fill_scrolled(world, "End", "0.75");
     });
     assert_limited_comb(world);
 }

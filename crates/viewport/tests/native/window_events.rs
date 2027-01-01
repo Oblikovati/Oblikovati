@@ -97,6 +97,7 @@ fn a_closed_window_leaves_the_screen_while_the_renderer_continues() {
     drawing
         .submit(&ViewportScene {
             background: [0.; 3],
+            dotted_faces: Default::default(),
             triangles: Vec::new(),
         })
         .unwrap();

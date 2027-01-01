@@ -31,6 +31,7 @@ fn large_workplane() -> ViewportDatumPlane {
 fn solid_scene() -> ViewportScene {
     ViewportScene {
         background: [0.1, 0.1, 0.12],
+        dotted_faces: Default::default(),
         triangles: vec![
             ViewportTriangle {
                 face_index: Some(0),

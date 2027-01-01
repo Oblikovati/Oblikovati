@@ -9,6 +9,7 @@ use super::view_pick::{
 use crate::steps::{
     advanced_surfacing::{
         audit::{
+            body_groups::create_group_of_panels,
             collections::{
                 add_flat_patch, body_box, body_keys, create_collection, create_set_of_panels,
             },
@@ -52,7 +53,7 @@ const LOCATOR: &str = "Distance1";
 
 #[given("a group containing two surfaces")]
 fn given_group_two_surfaces(world: &mut BddWorld) {
-    create_set_of_panels(world, "Group1", &MEMBERS[..2]);
+    create_group_of_panels(world, "Group1", &MEMBERS[..2]);
 }
 
 #[given("all object type filters are off")]

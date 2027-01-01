@@ -32,6 +32,7 @@ fn datum_fill_blends_and_removes_without_changing_the_solid_scene() {
     let mut view = runtime.open_offscreen([320, 240]).unwrap();
     view.submit(&ViewportScene {
         background: [0., 0., 1.],
+        dotted_faces: Default::default(),
         triangles: Vec::new(),
     })
     .unwrap();
@@ -55,6 +56,7 @@ fn solid_in_front_of_datum_occludes_its_fill() {
     let mut view = runtime.open_offscreen([320, 240]).unwrap();
     let scene = ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             face_index: None,
             positions: [[-8., -8., 1.], [8., -8., 1.], [0., 8., 1.]],
@@ -76,6 +78,7 @@ fn datum_in_front_blends_with_the_solid_behind_it() {
     let mut view = runtime.open_offscreen([320, 240]).unwrap();
     let scene = ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             face_index: None,
             positions: [[-8., -8., 0.], [8., -8., 0.], [0., 8., 0.]],

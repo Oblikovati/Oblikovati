@@ -24,12 +24,13 @@ pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, Gu
 mod browser;
 pub use browser::{
     GuiAssemblyFeature, GuiAssemblyFeatureChoice, GuiBrowserBlockInstance, GuiBrowserBody,
-    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserImage,
-    GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch,
-    GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserRow, GuiBrowserSilhouetteCurve,
-    GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern, GuiEditedLevel, GuiFoundRow,
-    GuiJointGuards, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
-    GuiPatternChoice, GuiPatternElement, GuiRelationshipChoice, GuiRelationshipId,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserGroup,
+    GuiBrowserImage, GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence,
+    GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserRow,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern,
+    GuiEditedLevel, GuiFoundRow, GuiJointGuards, GuiMaterialChoice, GuiModelBrowser,
+    GuiOccurrencePath, GuiPartSelectOther, GuiPatternChoice, GuiPatternElement,
+    GuiRelationshipChoice, GuiRelationshipId,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;

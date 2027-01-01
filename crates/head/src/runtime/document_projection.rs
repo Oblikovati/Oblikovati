@@ -85,6 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_document_projection(&mut self) {
         self.drop_hidden_dimensions();
         self.follow_document_state();
+        self.refresh_construction_plane();
         self.follow_feature_dimensions();
     }
 
@@ -224,6 +225,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The rows of a part that are not sketches, features or bodies.
     fn read_part_extras(&mut self, browser: &mut GuiModelBrowser, issues: &mut Vec<String>) {
+        if let Err(issue) = self.nest_group_rows(browser) {
+            issues.push(issue);
+        }
         browser.scans = self.scan_rows(issues);
         browser.layers = self.layer_rows();
         self.read_part_assets(browser, issues);

@@ -63,7 +63,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(SectionPlaneDraft::on_axes([origin, normal, x_axis]))
     }
 
-    fn resolve_work_plane_ref(&self, row: &str) -> Option<String> {
+    pub(super) fn resolve_work_plane_ref(&self, row: &str) -> Option<String> {
         let trimmed = row.trim();
         if let Some(id) = parse_prefixed_work_plane_id(trimmed) {
             return Some(format!("plane/{id}"));

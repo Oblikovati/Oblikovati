@@ -6,7 +6,7 @@ use super::{DesktopRuntime, view_tools::grid::PartGrid};
 use oblikovati_api::types::{Rgba, SketchSettings};
 use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_gui::GuiCommandState;
-use oblikovati_viewport::{ViewportGridLines, ViewportPlaneFrame};
+use oblikovati_viewport::{ViewportBackground, ViewportGridLines, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
 
 /// The grid shows this many major cells on each side of the origin.
@@ -18,8 +18,16 @@ const AXIS_STEPS_PER_SIDE: f64 = 20.0;
 
 // Match the global orientation triad so an axis keeps its identity (#4148).
 const AXIS_COLORS: [Rgba; 2] = [rgba([0.92, 0.18, 0.18, 1.]), rgba([0.20, 0.80, 0.28, 1.])];
-const MINOR_COLOR: Rgba = rgba([0.58, 0.64, 0.72, 0.18]);
-const MAJOR_COLOR: Rgba = rgba([0.68, 0.76, 0.86, 0.35]);
+/// The minor and the major lines on a dark background.
+const LIGHT_LINES: [Rgba; 2] = [
+    rgba([0.58, 0.64, 0.72, 0.18]),
+    rgba([0.68, 0.76, 0.86, 0.35]),
+];
+/// As `LIGHT_LINES`, on a light background, where light lines are not visible.
+const DARK_LINES: [Rgba; 2] = [
+    rgba([0.20, 0.25, 0.32, 0.25]),
+    rgba([0.12, 0.16, 0.22, 0.50]),
+];
 
 pub(super) type Segment = [[f64; 2]; 2];
 
@@ -54,21 +62,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             options: self.workspace.sketch_options().clone(),
             settings: self.active_sketch_settings(),
         });
-        let key = sketch.or_else(|| self.part_grid().map(GridKey::Part));
+        let grid = sketch.or_else(|| self.part_grid().map(GridKey::Part));
+        let scheme = self.color_scheme();
+        let is_light = scheme.is_ok_and(|scheme| is_light(scheme.background()));
+        let key = grid.map(|grid| (grid, is_light));
         if self.frame.sketch_grid == key {
             return None;
         }
-        let grid = key.as_ref().map_or_else(Vec::new, grid_lines);
+        let grid = key.as_ref().map_or_else(Vec::new, |(grid, is_light)| {
+            let colors = if *is_light { &DARK_LINES } else { &LIGHT_LINES };
+            grid_lines(grid, colors)
+        });
         self.frame.sketch_grid = key;
         Some(grid)
     }
 }
 
-fn grid_lines(key: &GridKey) -> Vec<ViewportGridLines> {
+/// The middle of the background is nearer to white than to black.
+fn is_light(background: ViewportBackground) -> bool {
+    let [top, bottom] = match background {
+        ViewportBackground::Solid(color) => [color; 2],
+        ViewportBackground::VerticalGradient { top, bottom } => [top, bottom],
+    };
+    let parts = top.into_iter().chain(bottom).map(u32::from);
+    parts.sum::<u32>() > 6 * 128
+}
+
+fn grid_lines(key: &GridKey, colors: &[Rgba; 2]) -> Vec<ViewportGridLines> {
     match key {
         GridKey::Part(grid) => {
             let [minor, major] = grid.segments();
-            line_batches(grid.plane, [&minor, &major], &[])
+            line_batches(grid.plane, ([&minor, &major], colors), &[])
         }
         GridKey::Sketch {
             plane,
@@ -77,7 +101,7 @@ fn grid_lines(key: &GridKey) -> Vec<ViewportGridLines> {
         } => {
             let steps = GridSteps::of(options, settings.as_ref());
             let [minor, major] = [steps.minor_segments(options), steps.major_segments(options)];
-            line_batches(*plane, [&minor, &major], &axis_segments(options))
+            line_batches(*plane, ([&minor, &major], colors), &axis_segments(options))
         }
     }
 }
@@ -85,7 +109,7 @@ fn grid_lines(key: &GridKey) -> Vec<ViewportGridLines> {
 /// The axes come last, thus they are over the grid.
 fn line_batches(
     plane: ViewportPlaneFrame,
-    [minor, major]: [&[Segment]; 2],
+    (segments, colors): ([&[Segment]; 2], &[Rgba; 2]),
     axes: &[Segment],
 ) -> Vec<ViewportGridLines> {
     let batch = |color: &Rgba, segments: &[Segment]| ViewportGridLines {
@@ -95,7 +119,8 @@ fn line_batches(
             .filter_map(|it| in_model(plane, it))
             .collect(),
     };
-    let mut lines = vec![batch(&MINOR_COLOR, minor), batch(&MAJOR_COLOR, major)];
+    let lines = colors.iter().zip(segments);
+    let mut lines: Vec<_> = lines.map(|(color, it)| batch(color, it)).collect();
     let axes = axes.chunks(1).zip(&AXIS_COLORS);
     lines.extend(axes.map(|(axis, color)| batch(color, axis)));
     lines

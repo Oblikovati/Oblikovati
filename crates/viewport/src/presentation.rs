@@ -55,6 +55,7 @@ impl ViewportScene {
         triangles: Vec<ViewportTriangle>,
     ) -> Result<Self, String> {
         let scene = Self {
+            dotted_faces: Default::default(),
             background,
             triangles,
         };

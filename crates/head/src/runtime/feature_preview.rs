@@ -27,6 +27,8 @@ struct PreviewKey {
 pub(super) struct FeaturePreviewState {
     key: Option<PreviewKey>,
     drawn_for: Option<(DocumentId, String, ToolLaunchMode)>,
+    /// The drawn faces that the feature makes or changes.
+    changed_faces: BTreeSet<usize>,
     changed_at: Option<Instant>,
     is_stale: bool,
     is_drawn: bool,
@@ -153,6 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         if self.keeps_preceding_preview() {
+            self.dot_preceding_preview();
             return Ok(());
         }
         let was_drawn = std::mem::replace(&mut self.frame.feature_preview.is_drawn, false);
@@ -171,7 +174,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .key
             .as_ref()
             .map(|k| (k.document.0, k.command.clone(), k.mode));
+        self.frame.feature_preview.changed_faces = changed_faces(snapshot);
         self.show_scene_of(snapshot);
+    }
+
+    /// The view keeps the last valid result, and its edges are dotted, because the values of the
+    /// panel do not make it (#4405).
+    fn dot_preceding_preview(&mut self) {
+        let old = self.frame.feature_preview.changed_faces.iter();
+        self.current_scene.dotted_faces.extend(old);
+        self.frame.scene_dirty = true;
     }
 
     /// Keep the preceding valid preview visible while the same open panel only has a refused
@@ -251,6 +263,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.last_scene_stamp = None;
         self.sync_display_from_workspace().map(drop)
     }
+}
+
+fn changed_faces(snapshot: &WorkspaceDisplaySnapshot) -> BTreeSet<usize> {
+    let faces = snapshot.faces.iter().enumerate();
+    let changed = faces.filter(|(_, face)| WorkspaceDisplaySnapshot::is_changed_face(face));
+    changed.map(|(index, _)| index).collect()
 }
 
 /// A field can have the reference key of an edge with or without the kind before it.

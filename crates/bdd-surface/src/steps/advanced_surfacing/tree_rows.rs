@@ -112,6 +112,75 @@ pub(super) fn assert_child_count(world: &BddWorld, parent: &str, count: usize) {
     });
 }
 
+/// The direct children of the row `parent` are `wanted` in this order, and no other.
+///
+/// # Example
+/// `assert_children(world, "grp2", &["k1", "k2"]);`
+pub(super) fn assert_children(world: &BddWorld, parent: &str, wanted: &[&str]) {
+    eventually("children of a row", || {
+        let rows = shown_rows(world);
+        let at = rows.iter().position(|row| row.name == parent);
+        let read = at.map(|at| children(&rows, at));
+        let message = || {
+            let shown = described(&rows);
+            format!("expected {wanted:?} below {parent:?}, got {read:?} in {shown:?}")
+        };
+        (read.as_deref() == Some(wanted))
+            .then_some(())
+            .ok_or_else(message)
+    });
+}
+
+/// The row `name` is on the same level as the folders of the document.
+///
+/// # Example
+/// `assert_top_level(world, "grp2");`
+pub(super) fn assert_top_level(world: &BddWorld, name: &str) {
+    eventually("a row of the top level", || {
+        let rows = shown_rows(world);
+        let level = |name: &str| rows.iter().find(|row| row.name == name).map(|it| it.parent);
+        let [row, folder] = [name, "Features"].map(level);
+        let message = || {
+            let shown = described(&rows);
+            format!("expected {name:?} beside the row \"Features\", got {shown:?}")
+        };
+        (row.is_some() && row == folder)
+            .then_some(())
+            .ok_or_else(message)
+    });
+}
+
+/// The Model Browser has no row `name`.
+///
+/// # Example
+/// `assert_no_row(world, "Group1");`
+pub(super) fn assert_no_row(world: &BddWorld, name: &str) {
+    eventually("rows of the Model Browser", || {
+        let rows = shown_rows(world);
+        let is_away = !rows.is_empty() && rows.iter().all(|row| row.name != name);
+        let message = || format!("expected no row {name:?}, got {:?}", described(&rows));
+        is_away.then_some(()).ok_or_else(message)
+    });
+}
+
+/// The rows `names` have one parent and come in this order.
+///
+/// # Example
+/// `assert_order(world, &["k1", "k2"]);`
+pub(super) fn assert_order(world: &BddWorld, names: &[&str]) {
+    eventually("order of the rows", || {
+        let rows = shown_rows(world);
+        let mut parents = rows.iter().filter(|row| row.name == names[0]);
+        let siblings = parents.any(|row| {
+            let all = row.parent.map_or_else(Vec::new, |at| children(&rows, at));
+            let own: Vec<_> = all.into_iter().filter(|it| names.contains(it)).collect();
+            own == names
+        });
+        let message = || format!("expected {names:?} in order, got {:?}", described(&rows));
+        siblings.then_some(()).ok_or_else(message)
+    });
+}
+
 /// The row `top` has a direct child, which has the direct children `members`.
 fn has_group_below(rows: &[TreeRow], top: &str, members: &[&str]) -> bool {
     let is_top = |at: usize| rows[at].name == top;

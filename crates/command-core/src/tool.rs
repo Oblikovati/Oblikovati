@@ -45,6 +45,9 @@ pub trait InteractiveTool {
     fn on_enter(&mut self) -> ToolStepOutcome;
     fn on_escape(&mut self) -> ToolStepOutcome;
 
+    /// Tell the tool which selector of its panel the user activated.
+    fn focus_selector(&mut self, _field_id: Option<&str>) {}
+
     /// Report whether this tool currently owns a focused in-canvas dimension input box
     /// so [`crate::KeyboardRouter`] routes typed digits, `Tab`, and `Enter` here before the Command Bar.
     fn dimension_input_focused(&self) -> bool {

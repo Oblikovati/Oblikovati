@@ -5,6 +5,7 @@
 //! keeps the items here and draws their outlines.
 
 mod api_selection;
+mod document_items;
 pub(super) mod tool_clicks;
 mod wire_bodies;
 
@@ -251,11 +252,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {
         let item = self.filtered_item_at(pixel)?;
-        let read = item.as_deref().map(ModelItem::of);
         // Commands that the keys opened stay open over a selected face (#4099).
+        let read = item.as_deref().map(ModelItem::of);
         let is_face = read.is_some_and(|it| it.is_own_face());
         self.shell.resolve_ribbon_model_pick(is_face);
         match item {
+            Some(item) if self.pick_group_of(&item, mode)? => {}
             Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
@@ -321,37 +323,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut sketches = self.model_selection().numbers("sketch:");
         let only = sketches.next()?;
         sketches.next().is_none().then_some(only)
-    }
-
-    pub(super) fn select_whole_document(&mut self) {
-        self.clear_model_items();
-        self.model_selection().whole_document = true;
-        self.follow_document_items();
-    }
-
-    /// The root row stands for each visible body of a part or component of an assembly. A change
-    /// of the document can bring others.
-    pub(super) fn follow_document_items(&mut self) {
-        if !self.model_selection().whole_document {
-            return;
-        }
-        let items = match self.is_active_part() {
-            true => self.visible_body_items(),
-            false => self.component_items(),
-        };
-        self.model_selection().document_items = items;
-    }
-
-    fn visible_body_items(&mut self) -> Vec<String> {
-        // The Model Browser reports a part whose bodies cannot be read.
-        let bodies = self.active_body_rows().unwrap_or_default().into_iter();
-        let shown = bodies.filter(|body| body.visible);
-        shown.map(|body| format!("body/{}", body.index)).collect()
-    }
-
-    fn component_items(&self) -> Vec<String> {
-        let components = self.frame.projection.components().iter();
-        components.map(|(item, _)| item.clone()).collect()
     }
 
     /// Show one item in the view and in the browser as the selected one.

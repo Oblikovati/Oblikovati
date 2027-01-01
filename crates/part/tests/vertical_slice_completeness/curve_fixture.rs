@@ -47,6 +47,13 @@ impl PartFixture {
                 });
                 ("editCurve", args)
             }
+            PartFeatureKind::RebuildCurve => {
+                let curve = self.line([0, 0, 0], [6, 0, 0]);
+                (
+                    "editCurve",
+                    json!({ "curve": curve, "operation": "rebuild", "spans": 2 }),
+                )
+            }
             PartFeatureKind::PlanarizeCurve => {
                 let curve = self.line([0, 0, 0], [6, 1, 2]);
                 let args = json!({ "curve": curve, "projection": "axis", "principalPlane": "xy" });
@@ -234,6 +241,7 @@ impl PartFixture {
             }
             PartFeatureKind::RevolvedSurface => json!({ "angle": "90 deg" }),
             PartFeatureKind::EditCurve => json!({ "distance": "2 cm" }),
+            PartFeatureKind::RebuildCurve => json!({ "spans": 3 }),
             PartFeatureKind::PlanarizeCurve => json!({ "principalPlane": "yz" }),
             PartFeatureKind::ProjectCurve => json!({ "create": "curves" }),
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),

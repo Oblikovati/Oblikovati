@@ -67,6 +67,19 @@ fn a_fillet_that_does_not_fit_tells_the_place_and_not_the_solver() {
     assert!(!told.contains("converge") && !told.contains("t="), "{told}");
 }
 
+/// Another normal cannot help when one surface is far from the other one (#4405).
+#[test]
+fn surfaces_that_are_apart_have_no_intersection() {
+    let (floor, mut wall) = orthogonal_planes();
+    for at in wall.cv_grid.iter_mut().flatten() {
+        at[2] += 50.0;
+    }
+    let spec = base_fillet_spec(floor, wall, SurfaceFilletMode::Circular, 1.5);
+    let told = spec.build().expect_err("the wall is above the floor");
+    assert!(told.contains("sets do not meet within radius"), "{told}");
+    assert!(told.contains("no intersection between sets"), "{told}");
+}
+
 #[test]
 fn circular_fillet_has_exact_radius() {
     let (plane_a, plane_b) = orthogonal_planes();

@@ -5,6 +5,7 @@
 use crate::{
     steps::advanced_surfacing::{
         domain_checks::{create_keypoint_line, live_feature_detail},
+        drawn_marks::line_ink,
         edit_panel,
         geometry_probe::{
             Point3, edge_degree, edge_samples, edit_arguments, face_key, feature_body, feature_id,
@@ -15,7 +16,6 @@ use crate::{
         },
         shared::{add_named_feature, click_ui_widget},
     },
-    steps::expect,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -152,6 +152,20 @@ fn given_fillet_between_two_surfaces(world: &mut BddWorld) {
     add_named_feature(world, "square", square, "SetB");
     add_kept_fillet(world);
     assert_circular_sections(world, KEPT_FILLET, MADE_SETS, 0.8);
+    assert_solid_contact_line(world);
+}
+
+/// The part of the contact line on set A that has ink.
+fn contact_line_ink(world: &mut BddWorld) -> f64 {
+    line_ink(world, [5.0, 0.8, 0.0])
+}
+
+fn assert_solid_contact_line(world: &mut BddWorld) {
+    let ink = contact_line_ink(world);
+    assert!(
+        ink > 0.95,
+        "expected a solid line, got ink in {ink} of the line"
+    );
 }
 
 fn add_kept_fillet(world: &mut BddWorld) {
@@ -172,8 +186,11 @@ fn then_fillet_keeps_last_valid_shape(world: &mut BddWorld) {
     let health = live_feature_detail(world, KEPT_FILLET).feature_info.health;
     assert!(!health.is_empty(), "expected a failed {KEPT_FILLET}");
     assert_circular_sections(world, KEPT_FILLET, MADE_SETS, 0.8);
-    // The wire API gives no line style, thus the shape alone does not prove this step.
-    expect::not_implemented("the last valid shape is drawn dotted");
+    let ink = contact_line_ink(world);
+    assert!(
+        (0.15..0.8).contains(&ink),
+        "expected a dotted line, got ink in {ink} of the line"
+    );
 }
 
 #[when("I move the input back")]
@@ -186,6 +203,7 @@ fn then_fillet_rebuilds_and_clears(world: &mut BddWorld) {
     let health = live_feature_detail(world, KEPT_FILLET).feature_info.health;
     assert_eq!(health, "", "expected {KEPT_FILLET} without a failure");
     assert_circular_sections(world, KEPT_FILLET, MADE_SETS, 0.8);
+    assert_solid_contact_line(world);
 }
 
 #[cfg(test)]

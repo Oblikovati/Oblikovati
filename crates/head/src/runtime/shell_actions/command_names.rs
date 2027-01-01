@@ -126,12 +126,6 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Reverse",
     ),
     (
-        "Surface.RebuildCurve",
-        "Surface.EditCurve",
-        "operation",
-        "Rebuild",
-    ),
-    (
         "Surface.OffsetCurve",
         "Surface.EditCurve",
         "operation",
@@ -233,7 +227,6 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "View.MateGlyphs",
     "Work.Plane.Geom",
     "Work.Plane.Slice",
-    "Work.Plane.Toggle",
     "Work.Plane.View",
 ];
 

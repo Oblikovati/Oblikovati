@@ -20,6 +20,19 @@ fn set_options(rt: &mut super::sketch_tool_input_tests::Runtime, change: serde_j
     frame(rt);
 }
 
+/// Light lines are not visible on a light background.
+#[test]
+fn the_grid_has_dark_lines_on_a_light_background() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let light = rt.take_sketch_grid().expect("a new grid");
+    let scheme = json!({"name": "Presentation"});
+    call_wire(&mut rt, METHOD_COLOR_SCHEMES_SET_ACTIVE, scheme);
+    let grid = rt.take_sketch_grid().expect("the lines for the background");
+    assert!(light[1].color.r > 0.5 && grid[1].color.r < 0.2);
+    assert_eq!(light[1].lines, grid[1].lines);
+}
+
 /// The lines of one batch: the minor grid, the major grid, the x axis, or the y axis.
 fn has_line(batch: &ViewportGridLines, wanted: [[f64; 2]; 2]) -> bool {
     let wanted = wanted.map(|[x, y]| [x, y, 0.0]);

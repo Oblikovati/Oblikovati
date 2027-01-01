@@ -192,6 +192,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (extends && self.try_extend_locator(position))
             || self.try_route_locator_click(position)
             || self.try_route_section_click(position)
+            || self.try_route_plane_click(position)
             || self.try_route_direct_body_click(position)
     }
 

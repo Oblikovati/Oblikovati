@@ -58,6 +58,7 @@ fn part_view_camera_round_trip_preserves_every_viewport_field() {
 fn presentation_coordinates_and_channels_decline_nonfinite_and_out_of_range_values() {
     let mut scene = ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             face_index: None,
             positions: [[0.; 3]; 3],

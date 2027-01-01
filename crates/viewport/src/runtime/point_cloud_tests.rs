@@ -70,6 +70,7 @@ fn a_scan_shows_its_colors_and_a_face_in_front_hides_it() {
     };
     let scene = ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![face],
     };
     view.submit(&scene).unwrap();

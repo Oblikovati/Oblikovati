@@ -4,6 +4,7 @@
 use super::{RenderView, lighting::LightOverlay, sketch_structure::SketchStructure};
 use crate::{
     ViewportBackground, ViewportEdges, ViewportFaces, ViewportLook, ViewportScene,
+    ViewportTriangle,
     scene::{FacePaint, MeshDebug, SolidStyle, face_edges},
 };
 use martensite_tkernel::{
@@ -28,6 +29,8 @@ const VISIBLE_WIDTH: f64 = 1.5;
 const HIDDEN_WIDTH: f64 = 1.;
 /// An edge is on its faces, thus it must win at equal depth.
 const DEPTH_STEPS: f32 = -1.;
+
+type Line = [[f32; 3]; 2];
 
 #[derive(Default)]
 pub(super) struct SolidLook {
@@ -138,18 +141,23 @@ impl RenderView {
         if shown == ViewportEdges::Hidden || scene.triangles.is_empty() {
             return Ok(Vec::new());
         }
-        let edges = face_edges(&scene.triangles);
-        if edges.is_empty() {
-            return Ok(Vec::new());
-        }
+        let [current, old] = current_and_old_edges(scene);
         let layers = self.edge_layers()?;
-        let [visible, dashed] = self.edge_colors(scene)?;
-        self.build_edge_structures(&edges, layers, [visible, dashed], shown)
+        let colors = self.edge_colors(scene)?;
+        let mut built = Vec::new();
+        if !current.is_empty() {
+            built = self.build_edge_structures(&current, layers, colors, shown)?;
+        }
+        if !old.is_empty() {
+            let style = EdgeLineStyle::dotted(colors[0]);
+            built.push(lines(&self.viewer, &old, layers.visible, style)?);
+        }
+        Ok(built)
     }
 
     fn build_edge_structures(
         &self,
-        edges: &[[[f32; 3]; 2]],
+        edges: &[Line],
         layers: EdgeLayers,
         [visible, dashed]: [[f64; 3]; 2],
         shown: ViewportEdges,
@@ -207,6 +215,19 @@ impl RenderView {
     }
 }
 
+/// The edges of the model, and the edges of the shapes that stay from a feature that fails now.
+fn current_and_old_edges(scene: &ViewportScene) -> [Vec<Line>; 2] {
+    if scene.dotted_faces.is_empty() {
+        return [face_edges(&scene.triangles), Vec::new()];
+    }
+    let is_old = |triangle: &ViewportTriangle| {
+        let face = triangle.face_index;
+        face.is_some_and(|face| scene.dotted_faces.contains(&face))
+    };
+    let (old, current): (Vec<_>, Vec<_>) = scene.triangles.iter().copied().partition(is_old);
+    [current, old].map(|faces: Vec<ViewportTriangle>| face_edges(&faces))
+}
+
 fn add_layer(
     viewer: &V3dViewer,
     after: Graphic3dZLayerId,
@@ -244,6 +265,12 @@ impl EdgeLineStyle {
             width: VISIBLE_WIDTH,
         }
     }
+    fn dotted(color: [f64; 3]) -> Self {
+        Self {
+            kind: AspectTypeOfLine::Dot,
+            ..Self::visible(color)
+        }
+    }
     fn dashed(color: [f64; 3]) -> Self {
         Self {
             color,
@@ -255,7 +282,7 @@ impl EdgeLineStyle {
 
 fn lines(
     viewer: &V3dViewer,
-    edges: &[[[f32; 3]; 2]],
+    edges: &[Line],
     layer: Graphic3dZLayerId,
     look: EdgeLineStyle,
 ) -> Result<SketchStructure, String> {
@@ -274,7 +301,7 @@ fn lines(
     Ok(structure)
 }
 
-fn segments(edges: &[[[f32; 3]; 2]]) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
+fn segments(edges: &[Line]) -> Result<Handle<Graphic3dArrayOfPrimitives>, String> {
     let count = i32::try_from(edges.len() * 2)
         .map_err(|_| format!("{} edge lines: expected a 32-bit count", edges.len()))?;
     let kind = Graphic3dTypeOfPrimitiveArray::Segments;

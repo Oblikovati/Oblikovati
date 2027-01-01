@@ -74,7 +74,6 @@ pub(super) struct ObjectLooks {
     drawn: Vec<DrawnItem>,
     /// The templates in the picture as items of the browser.
     templates: BTreeSet<String>,
-    pub(super) xray: super::xray::XrayLook,
 }
 
 impl Default for ObjectLooks {
@@ -86,7 +85,6 @@ impl Default for ObjectLooks {
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
             templates: BTreeSet::new(),
-            xray: super::xray::XrayLook::default(),
         }
     }
 }
@@ -124,14 +122,19 @@ impl ObjectLooks {
         }
     }
 
-    /// Full transparency removes the faces, because the view cannot draw them.
-    fn fade(&self, scene: &mut ViewportScene, form_opacity: f32) {
-        let opacity = form_opacity * (1.0 - self.transparency / 100.0);
+    /// Toggle Translucent fades only `forms`, the faces of the freeform bodies. Full transparency
+    /// removes the faces, because the view cannot draw them.
+    fn fade(&self, scene: &mut ViewportScene, forms: &BTreeSet<usize>) {
+        let opacity = 1.0 - self.transparency / 100.0;
         if opacity <= 0.0 {
             scene.triangles.retain(|it| it.face_index.is_none());
         }
         for triangle in &mut scene.triangles {
-            triangle.color[3] *= opacity;
+            let is_form = triangle
+                .face_index
+                .is_some_and(|face| forms.contains(&face));
+            let form_opacity = if is_form { TRANSLUCENT_FORM } else { 1.0 };
+            triangle.color[3] *= opacity * form_opacity;
         }
     }
 }
@@ -207,7 +210,7 @@ pub(super) fn options_panel(
     panel
 }
 
-fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
+pub(super) fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
     let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
     let found = controls.find_map(|control| match control {
         PanelControlSpec::TextInput { id, value, .. } if id == field => Some(value.trim()),
@@ -323,11 +326,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut scene = scene_upload::build_viewport_scene(snapshot);
         let templates = self.template_bodies();
         let boxed = self.boxed_bodies();
-        let form_opacity = if self.shows_translucent_form() {
-            TRANSLUCENT_FORM
-        } else {
-            1.0
-        };
+        let forms = faces_of(&self.translucent_forms(), snapshot);
         let looks = &mut self.frame.object_looks;
         looks.color_templates(&mut scene, &faces_of(&templates, snapshot));
         looks.templates = templates.iter().map(row_of).collect();
@@ -335,9 +334,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_boxed = |face| faces.contains(&face);
         let triangles = &mut scene.triangles;
         triangles.retain(|triangle| !triangle.face_index.is_some_and(is_boxed));
-        looks.fade(&mut scene, form_opacity);
+        looks.fade(&mut scene, &forms);
         self.frame.object_looks.drawn = self.boxes_of(&boxed);
         self.clip_display_scene(scene)
+    }
+
+    /// The freeform bodies while Toggle Translucent is on.
+    fn translucent_forms(&mut self) -> Vec<BodyInfo> {
+        if !self.shows_translucent_form() {
+            return Vec::new();
+        }
+        let bodies = self.listed_bodies().unwrap_or_else(|cause| {
+            self.status_message = format!("Toggle Translucent: {cause}");
+            Vec::new()
+        });
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let features = part.map(|part| part.document().features().features());
+        let forms = features.into_iter().flatten();
+        let forms = forms.filter(|it| it.definition().kind() == "freeform");
+        let forms: BTreeSet<u64> = forms.map(|it| it.id().0).collect();
+        let is_form = |body: &BodyInfo| forms.contains(&body.feature_id);
+        bodies.into_iter().filter(is_form).collect()
     }
 
     /// The visible bodies that have a box now. Without one, the view does not list the bodies.
