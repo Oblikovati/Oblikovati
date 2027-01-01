@@ -443,3 +443,26 @@ fn move_asks_for_the_geometry_again_when_its_list_got_no_answer() {
     give(&mut rt, GuiPickCueChoice::Choose(0));
     assert_eq!(choose_base(&mut rt), GuiSketchMoveStage::Target);
 }
+
+/// Scenario "Pick and clear a rectangle edge in an editable sketch" (#4405): the edge is selected, and
+/// the cue beside the click names the mark that is there also. A choice from the list names the edge.
+#[test]
+fn the_cue_names_the_mark_beside_a_selected_side() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_hidden_marks();
+    rt.start_command("Sketch.ShowAllConstraints").expect("show");
+    frame(&mut rt);
+    let places = (11..40).map(|step| [f64::from(step) / 10.0, 1.0]);
+    let shown = places.into_iter().find_map(|place| {
+        click(&mut rt, place);
+        let is_side = rt.workspace.selected_sketch_entities().len() == 1;
+        cue(&rt).filter(|cue| is_side && cue.candidates[0] == "1. Constraint")
+    });
+    let shown = shown.expect("a mark beside the side");
+    assert_eq!(shown.active, 0, "{shown:?}");
+    give(&mut rt, GuiPickCueChoice::ShowList(true));
+    let side = cue(&rt).expect("cue").active;
+    assert!(side > 0, "the open list marks the selected side");
+    give(&mut rt, GuiPickCueChoice::Choose(side));
+    assert_eq!(cue(&rt).expect("cue").active, side);
+}
