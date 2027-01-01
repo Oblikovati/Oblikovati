@@ -37,6 +37,7 @@ mod material_editing;
 mod model_state_editing;
 mod new_window_options;
 mod open_document;
+mod outdated_pictures;
 mod panel_body_name;
 mod panel_values;
 mod part_panel_commit;

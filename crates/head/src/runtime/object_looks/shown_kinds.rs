@@ -4,7 +4,7 @@
 //! The settings are a filter for the picture of a window. They never show an object that is hidden
 //! itself or through its layer.
 
-use super::{DesktopRuntime, ShownLines, options_panel};
+use super::{DesktopRuntime, ShownLines, is_checked, options_panel};
 use oblikovati_api::wire::ObjectVisibilityView;
 use oblikovati_command_core::{ModelItem, PanelControlSpec, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
@@ -88,12 +88,6 @@ fn changes(panel: &PropertyPanelSpec, now: &Kinds) -> Vec<(ShownKind, bool)> {
         }
     };
     ShownKind::ALL.into_iter().filter_map(change).collect()
-}
-
-fn is_checked(panel: &PropertyPanelSpec, field: &str) -> bool {
-    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-    controls
-        .any(|it| matches!(it, PanelControlSpec::Toggle { id, checked: true, .. } if id == field))
 }
 
 fn chosen<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Option<&'a str> {

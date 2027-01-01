@@ -8,7 +8,7 @@ use super::{
 };
 use anti_alias::{SHADED, WIREFRAME};
 use fields::{color_of, color_text, looks_panel};
-pub(super) use fields::{number_of, options_panel, text_of};
+pub(super) use fields::{is_checked, number_of, options_panel, text_of};
 use oblikovati_api::{
     types::Rgba,
     wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX},

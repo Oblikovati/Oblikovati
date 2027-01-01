@@ -231,6 +231,12 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.DeleteModel", "Delete Model"),
     ("Edit.DeleteNullNodes", "Delete Null Nodes"),
     ("Edit.CleanUp", "Clean Up"),
+    ("File.ImportCanvas", "Import Canvas"),
+    ("View.CanvasLister", "Canvas Lister"),
+    (
+        "Edit.DeleteCanvases",
+        "Delete Canvases from Construction Plane",
+    ),
     ("Layers.NewFolder", "New Layer Folder"),
     ("Layers.SetColors", "Layer Set Colors"),
     ("Layers.Select", "Select Layers"),

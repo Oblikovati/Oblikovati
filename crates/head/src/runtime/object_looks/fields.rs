@@ -45,6 +45,13 @@ pub(in crate::runtime) fn text_of<'a>(
     found.ok_or_else(|| format!("{}: expected the field {field:?}", panel.title))
 }
 
+/// The check box `field` is on.
+pub(in crate::runtime) fn is_checked(panel: &PropertyPanelSpec, field: &str) -> bool {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls
+        .any(|it| matches!(it, PanelControlSpec::Toggle { id, checked: true, .. } if id == field))
+}
+
 pub(in crate::runtime) fn number_of(
     panel: &PropertyPanelSpec,
     field: &str,

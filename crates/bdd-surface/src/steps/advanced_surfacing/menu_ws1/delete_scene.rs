@@ -9,10 +9,10 @@ use crate::steps::advanced_surfacing::{
         notes::{recall, remember},
         saved_planes::create_named_plane,
     },
+    canvas_marks::{CanvasFile, assert_canvas_at, import_canvas},
     curves_ext::drawn_on_surface::draw_on_flat_patch,
     domain_checks::create_keypoint_line,
     eval::blackbox::{create_studio_appearance, ensure_part_doc, tap_named_key},
-    eval_ext2::canvas_picture::make_canvas,
     geometry_probe::{edge_samples, feature_body, largest},
     shared::{click_ui_widget, start_named_tool},
     surfaces_ext::surface_results::{SIDE_CURVES, create_surface_from_boundaries, lift_first_side},
@@ -36,6 +36,13 @@ const CLEAN_UP_CATEGORIES: [&str; 4] = [
 ];
 const UNUSED_SHADER: &str = "StudioShader";
 const CANVAS_PLANE: &str = "CanvasPlane";
+const CANVAS: CanvasFile = CanvasFile {
+    name: "plane-view",
+    side: 256,
+    ink: [220, 60, 20],
+};
+/// A place in the picture that is not on an axis of the part.
+const IN_CANVAS: [f64; 3] = [2.0, 1.5, 0.0];
 const HISTORY_SURFACE: &str = "HistorySrf";
 
 fn list_scene_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
@@ -171,23 +178,18 @@ fn then_object_stays_at_x_5(world: &mut BddWorld) {
 #[given("a construction plane with a canvas image")]
 fn given_canvas_plane_with_image(world: &mut BddWorld) {
     create_named_plane(world, CANVAS_PLANE, 0.0);
-    make_canvas(world);
-    expect::browser_rows(world, &[CANVAS_PLANE, "Canvas"], true);
+    click_ui_widget(world, CANVAS_PLANE);
+    import_canvas(world, &CANVAS);
+    expect::browser_rows(world, &[CANVAS_PLANE, CANVAS.name], true);
+    assert_canvas_at(world, &CANVAS, IN_CANVAS, true);
 }
 
-fn delete_canvases(world: &mut BddWorld) {
+/// The command always asks, because it removes the pictures of the plane.
+#[when("I delete its canvas")]
+#[when("I delete canvases from it and confirm")]
+fn when_delete_canvases(world: &mut BddWorld) {
     click_ui_widget(world, CANVAS_PLANE);
     start_named_tool(world, "Delete Canvases from Construction Plane");
-}
-
-#[when("I delete its canvas")]
-fn when_delete_its_canvas(world: &mut BddWorld) {
-    delete_canvases(world);
-}
-
-#[when("I delete canvases from it and confirm")]
-fn when_delete_canvases_from_it_and_confirm(world: &mut BddWorld) {
-    delete_canvases(world);
     expect::dialog_open(world, true);
     click_ui_widget(world, "OK");
 }
@@ -196,7 +198,8 @@ fn when_delete_canvases_from_it_and_confirm(world: &mut BddWorld) {
 #[then("the construction plane remains without image data")]
 fn then_plane_remains_without_image(world: &mut BddWorld) {
     expect::browser_rows(world, &[CANVAS_PLANE], true);
-    expect::browser_rows(world, &["Canvas"], false);
+    expect::browser_rows(world, &[CANVAS.name], false);
+    assert_canvas_at(world, &CANVAS, IN_CANVAS, false);
 }
 
 #[given("a scene with an empty layer and an unused shader")]

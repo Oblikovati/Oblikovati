@@ -62,6 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_scene_list_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_scene_delete_command(command)?
             || self.try_clean_up_command(command)?
+            || self.try_canvas_command(command)?
             || self.try_layer_command(command)?
             || self.try_selection_set_command(command)?)
     }
