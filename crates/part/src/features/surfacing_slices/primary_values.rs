@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The values that the boundary, ruled, and network panels show for a feature (#4308).
-use super::panel_parts::{number, shown_choice, shown_continuity, shown_reference};
+use super::panel_parts::{number, shown_choice, shown_reference};
 use crate::{
     feature::{
         part::PartFeatureDefinition,
         ruled_surface::{RuledSurfaceDefinition, RuledSurfaceType},
-        surfacing_feature::{
-            SquareBoundaryOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
-            SurfacingOperation,
-        },
+        surfacing_feature::{SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation},
     },
     features::{
         panel_values::axis_values, spec::prelude::*,
@@ -18,7 +15,6 @@ use crate::{
     surfacing::{
         fillets_blends::{FlangeDirection, FlangeSpec},
         iso_curve::IsoCurve,
-        tool_contract::ContinuityOrder,
     },
     vec3,
 };
@@ -50,7 +46,7 @@ fn profile_text(sketch: DocumentSketchId, index: usize) -> String {
     format!("sketch:{}/profile/{index}", sketch.0)
 }
 
-fn shown_list(references: &[SurfacingGeometryRef]) -> PanelValue {
+pub(super) fn shown_list(references: &[SurfacingGeometryRef]) -> PanelValue {
     sel_val(references.iter().filter_map(shown_reference).collect())
 }
 
@@ -60,7 +56,7 @@ pub(super) fn hydrate_boundary(
 ) -> InitialPanelValues {
     match def {
         PartFeatureDefinition::BoundaryPatch(patch) => hydrate_sketch_boundary(patch, doc),
-        PartFeatureDefinition::Surfacing(surface) => boundary_of_edges(surface),
+        PartFeatureDefinition::Surfacing(surface) => super::boundary_panel::shown_edges(surface),
         _ => InitialPanelValues::new(),
     }
 }
@@ -97,21 +93,7 @@ fn hydrate_sketch_boundary(
     ])
 }
 
-fn uniform_boundary_condition(options: &SquareBoundaryOptions) -> Option<(ContinuityOrder, f64)> {
-    let at = |index: usize| {
-        options
-            .constraints
-            .get(index)
-            .map_or((ContinuityOrder::G0Position, 1.0), |c| {
-                (c.continuity, c.tangent_scale)
-            })
-    };
-    let first = at(0);
-    let same = (0..options.constraints.len()).all(|index| at(index) == first);
-    same.then_some(first)
-}
-
-fn boundary_edge_refs(
+pub(super) fn boundary_edge_refs(
     surface: &SurfacingFeatureDefinition,
     rail_count: usize,
 ) -> Vec<SurfacingGeometryRef> {
@@ -120,27 +102,6 @@ fn boundary_edge_refs(
     let mut edges = all[..all.len().saturating_sub(rail_count)].to_vec();
     edges.dedup();
     edges
-}
-
-/// Edges with different conditions show nothing, and the edit then refuses the feature.
-fn boundary_of_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelValues {
-    let options = surface.boundary_options().cloned().unwrap_or_default();
-    let Some((continuity, weight)) = uniform_boundary_condition(&options) else {
-        return InitialPanelValues::new();
-    };
-    let edges = boundary_edge_refs(surface, options.guide_rail_refs.len());
-    let crown = match surface.operation() {
-        SurfacingOperation::Square { crown, .. } => *crown,
-        _ => 0.0,
-    };
-    panel_map([
-        ("edges", shown_list(&edges)),
-        ("automaticEdgeChain", PanelValue::Toggle(true)),
-        ("condition", shown_continuity(continuity)),
-        ("weight", number(weight)),
-        ("crown", expr_val(crown, "cm")),
-        ("guideRails", shown_list(&options.guide_rail_refs)),
-    ])
 }
 
 pub(super) fn hydrate_ruled(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {

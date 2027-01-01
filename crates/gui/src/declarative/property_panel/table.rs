@@ -2,10 +2,11 @@
 //! The button and the table of a property panel (#4424).
 
 use super::PropertyPanelEvent;
+use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{TableFlags, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
-use std::cell::Cell;
+use std::{cell::Cell, collections::BTreeSet};
 
 thread_local! {
     static FRAME_TABLE_CELL_ACTIVE: Cell<bool> = const { Cell::new(false) };
@@ -23,7 +24,7 @@ pub(super) fn frame_cell_active() -> bool {
 const VISIBLE_ROWS: usize = 12;
 const COLUMN_WIDTH: f32 = 120.;
 
-pub(super) fn draw_button_or_table(
+pub(super) fn draw_button_or_note(
     ui: &Ui,
     control: &mut PanelControlSpec,
     events: &mut Vec<PropertyPanelEvent>,
@@ -33,14 +34,28 @@ pub(super) fn draw_button_or_table(
             draw_button(ui, id, label, *enabled, events)
         }
         PanelControlSpec::Note { text, .. } => ui.plain_text_wrapped(&*text),
-        PanelControlSpec::Table {
-            id,
-            columns,
-            rows,
-            row_actions,
-        } => draw_table(ui, (id, columns), rows, row_actions, events),
         _ => {}
     }
+}
+
+/// A table draws its cells itself, thus it must know which of them are disabled (#4405).
+pub(super) fn draw_table_control(
+    ui: &Ui,
+    control: &mut PanelControlSpec,
+    disabled: &BTreeSet<String>,
+    events: &mut Vec<PropertyPanelEvent>,
+) -> bool {
+    let PanelControlSpec::Table {
+        id,
+        columns,
+        rows,
+        row_actions,
+    } = control
+    else {
+        return false;
+    };
+    draw_table(ui, (id, columns), rows, (row_actions, disabled), events);
+    true
 }
 
 fn draw_button(
@@ -60,7 +75,7 @@ fn draw_table(
     ui: &Ui,
     (id, columns): (&str, &[String]),
     rows: &mut [(String, Vec<PanelControlSpec>)],
-    actions: &[String],
+    states: (&[String], &BTreeSet<String>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let Some(_table) = begin_property_table(ui, id, columns.len(), rows.len()) else {
@@ -71,7 +86,7 @@ fn draw_table(
         ui.table_setup_column(column);
     }
     ui.table_headers_row();
-    draw_rows(ui, columns, rows, actions, events);
+    draw_rows(ui, columns, rows, states, events);
 }
 
 fn begin_property_table<'ui>(
@@ -95,7 +110,7 @@ fn draw_rows(
     ui: &Ui,
     columns: &[String],
     rows: &mut [(String, Vec<PanelControlSpec>)],
-    actions: &[String],
+    (actions, disabled): (&[String], &BTreeSet<String>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     for (row, cells) in rows {
@@ -105,7 +120,7 @@ fn draw_rows(
             if let PanelControlSpec::Note { id, text } = &*cell {
                 draw_note_cell(ui, (row, id), text, actions, events);
             } else {
-                draw_cell(ui, title, cell, events);
+                draw_cell(ui, (title, !disabled.contains(cell.id())), cell, events);
             }
             draw_row_menu(ui, (row, cell.id()), actions, events);
         }
@@ -116,36 +131,37 @@ fn draw_rows(
 /// name of the cell for assistive technology.
 fn draw_cell(
     ui: &Ui,
-    title: &str,
+    (title, is_enabled): (&str, bool),
     cell: &mut PanelControlSpec,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    ui.set_next_item_width(COLUMN_WIDTH);
-    if let PanelControlSpec::TextInput { id, value, .. } = cell {
-        draw_text_cell(ui, (id, title), value, events);
-    } else if let PanelControlSpec::EnumChoice {
-        id,
-        options,
-        selected,
-        ..
-    } = cell
-        && let Some(chosen) = draw_choice_cell(ui, (id, title), options, selected)
-    {
-        events.push(PropertyPanelEvent::changed(id, PanelValue::Choice(chosen)));
+    let _off = ui.begin_disabled(!is_enabled);
+    match cell {
+        PanelControlSpec::TextInput { id, value, .. } => {
+            draw_text_cell(ui, (id, title, is_enabled), value, events);
+        }
+        PanelControlSpec::EnumChoice {
+            id,
+            options,
+            selected,
+            ..
+        } => draw_choice_cell(ui, (id, title, is_enabled), (options, selected), events),
+        _ => {}
     }
 }
 
 fn draw_text_cell(
     ui: &Ui,
-    (id, title): (&str, &str),
+    (id, title, is_enabled): (&str, &str, bool),
     value: &mut String,
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    ui.set_next_item_width(COLUMN_WIDTH);
     let edited = ui.input_text(format!("##{id}"), value).build();
     if ui.is_item_activated() {
         FRAME_TABLE_CELL_ACTIVE.with(|flag| flag.set(true));
     }
-    ui.tell_field(title, value);
+    record_input(ui, title, value, is_enabled);
     if edited {
         let text = PanelValue::Text(value.clone());
         events.push(PropertyPanelEvent::changed(id, text));
@@ -171,19 +187,22 @@ fn draw_note_cell(
 
 fn draw_choice_cell(
     ui: &Ui,
-    (id, title): (&str, &str),
-    options: &[String],
-    selected: &str,
-) -> Option<String> {
+    (id, title, is_enabled): (&str, &str, bool),
+    (options, selected): (&[String], &str),
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    ui.set_next_item_width(COLUMN_WIDTH);
     let list = ui.drop_list(format!("##{id}"), selected).name(title);
-    let _list = list.open()?;
-    let mut chosen = None;
+    let Some(_list) = list.enabled(is_enabled).open() else {
+        return;
+    };
     for option in options {
-        if crate::accessibility::menu_item_enabled(ui, option, true) {
-            chosen = Some(option.clone());
+        let is_chosen = crate::accessibility::menu_item_enabled(ui, option, true);
+        if is_chosen && option != selected {
+            let chosen = PanelValue::Choice(option.clone());
+            events.push(PropertyPanelEvent::changed(id, chosen));
         }
     }
-    chosen.filter(|option| option != selected)
 }
 
 fn draw_row_menu(

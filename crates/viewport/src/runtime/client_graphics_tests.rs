@@ -43,6 +43,7 @@ pub(super) fn floor(z: f32) -> ViewportScene {
     };
     ViewportScene {
         background: [0.; 3],
+        dotted_faces: Default::default(),
         triangles: vec![face([a, b, c]), face([a, c, d])],
     }
 }

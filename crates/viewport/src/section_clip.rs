@@ -100,20 +100,24 @@ pub fn clip_scene_with_section(
     mode: SectionClipMode,
     planes: &[SectionClipPlane],
 ) -> ClippedScene {
-    let whole = &scene.triangles;
-    let (triangles, defects) = match (mode, planes) {
-        (_, []) => (whole.clone(), Vec::new()),
+    let (triangles, defects) = cut(&scene.triangles, mode, planes);
+    let scene = ViewportScene {
+        background: scene.background,
+        dotted_faces: scene.dotted_faces.clone(),
+        triangles,
+    };
+    ClippedScene { scene, defects }
+}
+
+fn cut(whole: &[ViewportTriangle], mode: SectionClipMode, planes: &[SectionClipPlane]) -> Cut {
+    match (mode, planes) {
+        (_, []) => (whole.to_vec(), Vec::new()),
         (SectionClipMode::Half, [first, ..]) | (_, [first]) => half_section(whole, *first),
         (SectionClipMode::Quarter, [first, second, ..]) => quarter(whole, [*first, *second]),
         (SectionClipMode::ThreeQuarter, [first, second, ..]) => {
             three_quarters(whole, [*first, *second])
         }
-    };
-    let scene = ViewportScene {
-        background: scene.background,
-        triangles,
-    };
-    ClippedScene { scene, defects }
+    }
 }
 
 fn half_section(whole: &[ViewportTriangle], first: SectionClipPlane) -> Cut {

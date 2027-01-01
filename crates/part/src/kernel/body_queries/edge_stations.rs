@@ -14,6 +14,8 @@ use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::adaptor3d::Adaptor3dCurve;
 
 type Vec3 = [f64; 3];
+/// The place at a part (0 to 1) of the range of a curve.
+type PlaceAt<'a> = dyn Fn(f64) -> Result<Vec3, String> + 'a;
 
 /// The chords that measure the length of an edge. Their sum is shorter than an arc of a full turn by
 /// less than one part in 100 000.
@@ -34,7 +36,7 @@ pub(crate) fn edge_stations(
     count: usize,
     guide: Option<&Shape>,
 ) -> Result<Vec<EdgeStation>, String> {
-    let (lengths, _) = lengths_to(edge)?;
+    let (lengths, _) = lengths_to(&|part| edge_place(edge, part))?;
     let [low, high] = guide.map_or(Ok([0.0, 1.0]), |guide| beside(edge, guide, &lengths))?;
     let [start, end] = range.map(|part| low + (high - low) * part);
     let last = count.saturating_sub(1).max(1) as f64;
@@ -60,19 +62,29 @@ const MOST_STATIONS: usize = 5000;
 
 /// The parts (0 to 1) of the parameter range of an edge where a check measures.
 pub(crate) fn station_parts(edge: &Shape, spacing: Spacing) -> Result<Vec<f64>, String> {
+    let spans = match spacing {
+        Spacing::PerSpan(_) => edge_pieces(edge, [0.0, 1.0])?.len(),
+        _ => 1,
+    };
+    parts_along(&|part| edge_place(edge, part), spans, spacing)
+}
+
+/// As [`station_parts`], for a curve of `spans` spans that has `place` at each part of its range.
+pub(super) fn parts_along(
+    place: &PlaceAt<'_>,
+    spans: usize,
+    spacing: Spacing,
+) -> Result<Vec<f64>, String> {
     let equal = |count: usize| {
         let count = count.clamp(2, MOST_STATIONS);
         (0..count).map(move |index| index as f64 / (count - 1) as f64)
     };
     let length = match spacing {
         Spacing::Count(count) => return Ok(equal(count).collect()),
-        Spacing::PerSpan(count) => {
-            let spans = edge_pieces(edge, [0.0, 1.0])?.len();
-            return Ok(equal(spans * count).collect());
-        }
+        Spacing::PerSpan(count) => return Ok(equal(spans * count).collect()),
         Spacing::Length(length) => length,
     };
-    let (lengths, full) = lengths_to(edge)?;
+    let (lengths, full) = lengths_to(place)?;
     let steps = (full / length).ceil() as usize;
     Ok(equal(steps + 1)
         .map(|part| parameter_at(&lengths, part))
@@ -80,11 +92,11 @@ pub(crate) fn station_parts(edge: &Shape, spacing: Spacing) -> Result<Vec<f64>, 
 }
 
 /// The part of the full length at each of the equal steps of the parameter, and that length in cm.
-fn lengths_to(edge: &Shape) -> Result<(Vec<f64>, f64), String> {
+fn lengths_to(place: &PlaceAt<'_>) -> Result<(Vec<f64>, f64), String> {
     let mut sums = vec![0.0];
-    let mut from = edge_place(edge, 0.0)?;
+    let mut from = place(0.0)?;
     for step in 1..=CHORDS {
-        let to = edge_place(edge, step as f64 / CHORDS as f64)?;
+        let to = place(step as f64 / CHORDS as f64)?;
         sums.push(sums[step - 1] + dist(from, to));
         from = to;
     }

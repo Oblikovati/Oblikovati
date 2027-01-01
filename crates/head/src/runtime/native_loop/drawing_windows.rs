@@ -156,6 +156,7 @@ impl DrawingWindow {
         let (mut view, accessibility) = open_drawing_viewport(renderer, title, NEW_WINDOW_EXTENT)?;
         view.submit(&ViewportScene {
             background: [0.; 3],
+            dotted_faces: Default::default(),
             triangles: Vec::new(),
         })?;
         Ok(Self {

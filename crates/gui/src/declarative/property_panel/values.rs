@@ -19,6 +19,11 @@ fn apply_value_to_control(
     field_id: &str,
     value: &PanelValue,
 ) -> bool {
+    if let PanelControlSpec::Table { rows, .. } = control {
+        // A typed cell went back to its earlier text, and the command did not get it (#4405).
+        let mut cells = rows.iter_mut().flat_map(|(_, cells)| cells);
+        return cells.any(|cell| apply_value_to_control(cell, field_id, value));
+    }
     if control.id() != field_id {
         return false;
     }

@@ -47,9 +47,12 @@ mod facets;
 pub(crate) use facets::tessellate_shape;
 pub(crate) mod gap_sections;
 mod geometry_readback;
+mod hex_key;
 #[cfg(test)]
 mod hex_key_tests;
 pub(crate) mod iso_curves;
+pub(crate) mod joined_faces;
+pub(crate) mod knot_lines;
 pub(crate) mod locator_geometry;
 pub(crate) mod mesh_deviation;
 pub(crate) mod nurbs_extract;
@@ -76,6 +79,7 @@ pub use differential::{
 };
 pub(crate) use geometry_readback::extract_edge_geometry;
 pub use geometry_readback::{BodyEdgeGeometryOutput, BodyFaceGeometryOutput};
+pub(crate) use hex_key::{hex_key, hex_keys};
 pub(crate) use spatial::shape_distance_cm;
 pub(crate) use strokes::{decode_hex_key, sample_edge_polyline};
 
@@ -447,14 +451,4 @@ pub(crate) fn require_finite_point(p: [f64; 3], label: &str) -> Result<(), Strin
         return Err(format!("{label} {p:?}: expected three finite coordinates"));
     }
     Ok(())
-}
-
-/// Encode raw reference key bytes as lowercase hexadecimal text. A large mesh has millions of keys.
-pub(crate) fn hex_key(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut digits = vec![0; bytes.len() * 2];
-    for (pair, byte) in digits.as_chunks_mut::<2>().0.iter_mut().zip(bytes) {
-        *pair = [byte >> 4, byte & 0x0f].map(|half| HEX[usize::from(half)]);
-    }
-    String::from_utf8(digits).expect("hexadecimal digits are ASCII")
 }

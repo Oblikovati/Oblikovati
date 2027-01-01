@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve editing (part B: offset, fillet, rebuild) black-box steps (#4304).
 
+use super::curve_results::drag_stretched_end;
 use crate::{
     steps::advanced_surfacing::{
         assertions::live_bodies,
         audit::collections::add_centred_patch,
-        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        eval::blackbox::ensure_cv_curve,
         geometry_probe::{edge_degree, edge_spans},
         nav_pick::view_pick::pick_place_with,
         shared::{
@@ -25,7 +26,7 @@ fn given_curve_edit_b(world: &mut BddWorld) {
 
 #[when("I drag one end handle outward by 10 mm")]
 fn when_drag_stretch_handle_10mm(world: &mut BddWorld) {
-    rebuild_live_document(world);
+    drag_stretched_end(world, [10.0, 0.0, 0.0], [11.0, 0.0, 0.0]);
 }
 
 #[then("the curve becomes longer and its shape is scaled smoothly along its length")]

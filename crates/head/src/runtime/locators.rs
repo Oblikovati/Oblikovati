@@ -75,6 +75,18 @@ pub(super) struct Locators {
     drawn: Vec<DrawnLocator>,
 }
 
+/// The button of a comb that moves it to its other side. A second press moves it back.
+const INVERT: &str = "Invert Comb";
+
+/// The button was pressed after the last Reset.
+fn is_pressed(options: &[(String, PanelValue)], button: &str) -> bool {
+    let last = options
+        .iter()
+        .rev()
+        .find(|(id, _)| id == button || id == "reset");
+    last.is_some_and(|(id, _)| id == button)
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
         if self.try_move_locator_command(command)? || self.try_locator_types_command(command)? {
@@ -106,7 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let (part, command) = (part.document(), tool.command.as_str());
             [
                 part.locator_takes_no_item(command, &tool.options),
-                part.locator_takes_more_items(command),
+                part.locator_takes_more_items(command, &tool.options),
             ]
         })
     }
@@ -296,8 +308,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(tool) = &mut self.frame.locators.tool else {
             return Ok(());
         };
+        let is_second_press = field == INVERT && is_pressed(&tool.options, field);
         tool.options.retain(|(id, _)| id != field);
-        tool.options.push((field.to_owned(), value.clone()));
+        if !is_second_press {
+            tool.options.push((field.to_owned(), value.clone()));
+        }
         self.follow_locator_choice();
         self.show_locator_options();
         self.frame.locators.key = None;

@@ -104,6 +104,7 @@ mod tests {
         let mut view = runtime.open_offscreen([128, 96]).unwrap();
         let scene = ViewportScene {
             background: [0.05, 0.08, 0.12],
+            dotted_faces: Default::default(),
             triangles: vec![ViewportTriangle {
                 positions: [[-5.0, -5.0, 0.0], [5.0, -5.0, 0.0], [0.0, 5.0, 0.0]],
                 normals: Some([[0.0, 0.0, 1.0]; 3]),

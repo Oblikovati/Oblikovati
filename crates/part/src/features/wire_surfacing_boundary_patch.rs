@@ -3,10 +3,13 @@
 
 #[path = "wire_surfacing_boundary_chain.rs"]
 mod chain;
+#[path = "wire_surfacing_boundary_kinds.rs"]
+mod kinds;
 #[path = "wire_surfacing_loop_close.rs"]
 mod loop_close;
 
 pub(super) use chain::loop_edges_to_square;
+pub(super) use kinds::implied;
 pub(super) use loop_close::close_loop_edges;
 
 use crate::{
@@ -61,14 +64,14 @@ pub(super) fn build_edge_loop_patch(
     edge_refs: &[String],
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let default_cont = parse_boundary_continuity(&args.condition, "boundaryPatch.condition")?;
-    let conts = resolve_per_edge_conts(
-        args.boundary_continuities.as_deref(),
-        edge_refs.len(),
-        default_cont,
-    )?;
+    let own = args.boundary_continuities.as_deref();
+    let conts = resolve_per_edge_conts(own, edge_refs.len(), default_cont)?;
     let crown = eval_length_expr_or(doc, &args.crown, 0.0, "boundaryPatch.crown")?;
     let weight = parse_tangent_weight(args.tangent_weight)?;
     let edges = resolve_loop_edges(doc, eval, edge_refs, &conts, weight)?;
+    if own.is_some() {
+        kinds::require_free_curves(&edges)?;
+    }
     let (rails, rail_refs) = resolve_guide_rails(doc, eval, args.guide_rail_refs.as_deref())?;
     finalize_edge_loop_patch(doc, edges, crown, rails, rail_refs)
 }
@@ -87,9 +90,11 @@ fn finalize_edge_loop_patch(
     let ordered = order_loop_for_patch(edges)?;
     let rrefs = collect_refs(rail_refs);
     let refs = build_square_input_refs(&ordered, &rrefs, single);
-    let (op, b) = loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
-    let opts = boundary_eval_options(b);
-    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, op, refs, opts)
+    let orders = edge_orders(&ordered, &refs);
+    let (op, mut b) =
+        loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
+    b.edge_orders = orders;
+    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, op, refs, boundary_eval_options(b))
 }
 
 fn boundary_eval_options(
@@ -145,6 +150,17 @@ fn build_square_input_refs(
         body_refs: all,
         ..Default::default()
     }
+}
+
+/// The continuity of each edge in the order that the references of the feature have.
+fn edge_orders(ordered: &[BoundaryLoopEdge], refs: &SurfacingInputRefs) -> Vec<ContinuityOrder> {
+    let all = refs.sketch_curve_refs.iter().chain(&refs.body_refs);
+    let of = |reference: &SurfacingGeometryRef| {
+        let mut edges = ordered.iter();
+        let edge = edges.find(|edge| edge.geom_ref.as_ref() == Some(reference));
+        edge.map(|edge| edge.continuity)
+    };
+    all.map_while(of).collect()
 }
 
 fn quad_sketch_curve_refs(
@@ -205,6 +221,8 @@ fn planar_loops(
     Ok((is_disc || !others.is_empty()).then_some((first, others)))
 }
 
+const CONTINUITIES: &str = "free|g0|tangent|g1|curvature|g2|g3|impliedTangent|impliedCurvature";
+
 pub(super) fn parse_boundary_continuity(
     raw: &str,
     label: &str,
@@ -216,10 +234,9 @@ pub(super) fn parse_boundary_continuity(
             Ok(ContinuityOrder::G2Curvature)
         }
         "g3" | "g3curvaturerate" => Ok(ContinuityOrder::G3CurvatureRate),
-        other => Err(wire_err(
-            label,
-            format!("free|g0|tangent|g1|curvature|g2|g3, got {other:?}"),
-        )),
+        "impliedtangent" => Ok(ContinuityOrder::ImpliedTangent),
+        "impliedcurvature" => Ok(ContinuityOrder::ImpliedCurvature),
+        other => Err(wire_err(label, format!("{CONTINUITIES}, got {other:?}"))),
     }
 }
 

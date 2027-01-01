@@ -126,12 +126,6 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Reverse",
     ),
     (
-        "Surface.RebuildCurve",
-        "Surface.EditCurve",
-        "operation",
-        "Rebuild",
-    ),
-    (
         "Surface.OffsetCurve",
         "Surface.EditCurve",
         "operation",

@@ -78,3 +78,29 @@ pub(crate) fn set_open_choice(world: &mut BddWorld, field: &str, option: &str) {
     click(world, &node.role, option);
     expect::field_value(world, field, option);
 }
+
+/// The options of the list `field` in the open panel, in the order of the window. The list closes.
+///
+/// # Example
+/// `edit_panel::options_of(world, "Continuity");`
+pub(crate) fn options_of(world: &mut BddWorld, field: &str) -> Vec<String> {
+    show_field(world, field);
+    let before = list_items(world);
+    let clicked = world.click_widget(field);
+    clicked.unwrap_or_else(|cause| panic!("the list {field:?} does not open: {cause}"));
+    let options = eventually("options of the list", || {
+        let mut shown = list_items(world);
+        shown.retain(|name| !before.contains(name));
+        (!shown.is_empty())
+            .then_some(shown)
+            .ok_or_else(|| format!("{field:?}: expected a list with options"))
+    });
+    super::shared::send_key(world, "Escape");
+    options
+}
+
+fn list_items(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().expect("query widgets");
+    let items = nodes.into_iter().filter(|node| node.role == "list item");
+    items.map(|node| node.name).collect()
+}

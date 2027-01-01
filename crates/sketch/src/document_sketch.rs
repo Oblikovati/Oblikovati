@@ -19,6 +19,7 @@ mod edited_distance;
 mod entity_format;
 mod entity_infos;
 mod health;
+mod helix_rows;
 mod image_frame;
 mod images;
 mod measured_geometry;
@@ -317,6 +318,7 @@ impl DocumentSketches {
         }
         restored.restore_spatial_sketches(&recipe.spatial_sketches)?;
         restored.restore_shared(recipe)?;
+        restored.check_helix_version(recipe.version)?;
         Ok(restored)
     }
     fn restore_placed_sketch(
@@ -414,9 +416,9 @@ fn geometry_ids(geometry: &Sketch2D) -> Vec<u64> {
         .collect()
 }
 fn validate_document_recipe_version(recipe: &DocumentSketchRecipe) -> Result<(), SketchError> {
-    if !matches!(recipe.version, 1..=sharing::SHARING_RECIPE_VERSION) {
+    if !matches!(recipe.version, 1..=helix_rows::HELIX_ROWS_RECIPE_VERSION) {
         return Err(SketchError::Definition(format!(
-            "document sketch recipe version {}: expected 1 through 24",
+            "document sketch recipe version {}: expected 1 through 25",
             recipe.version
         )));
     }

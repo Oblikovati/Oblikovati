@@ -10,7 +10,10 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::FeatureId,
-    kernel::{NamedSolid, TopologySummary, body_queries::hex_key},
+    kernel::{
+        NamedSolid, TopologySummary,
+        body_queries::{hex_key, hex_keys},
+    },
 };
 use oblikovati_api::wire::{BodyInfo, BodyListResult, METHOD_BODY_LIST};
 use oblikovati_foundation::DomainError;
@@ -94,5 +97,5 @@ fn body_kind(body: &NamedSolid, topo: &TopologySummary) -> &'static str {
 }
 
 fn some_keys(keys: &[Vec<u8>]) -> Option<Vec<String>> {
-    (!keys.is_empty()).then(|| keys.iter().map(|key| hex_key(key)).collect())
+    (!keys.is_empty()).then(|| hex_keys(keys))
 }

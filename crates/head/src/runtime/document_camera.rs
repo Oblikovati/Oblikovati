@@ -77,8 +77,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn apply_loaded_display_snapshot(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
-        self.current_scene = self.dressed_scene(snapshot);
-        self.frame.scene_bounds = super::origin_items::scene_bounds(&self.current_scene);
+        self.show_scene(snapshot);
         self.frame.sketches.show(snapshot.sketches.clone());
         self.refresh_sketch_annotations();
         self.refresh_measure_report();
@@ -86,6 +85,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_analysis_browser_row();
         self.frame.window_title = format!("{} - Oblikovati", snapshot.title);
         self.name_front_window();
+    }
+
+    /// A new name, or a change that no face shows, gives the same triangles. They stay in the view,
+    /// because a mesh can have a million of them (#4405).
+    fn show_scene(&mut self, snapshot: &WorkspaceDisplaySnapshot) {
+        let scene = self.dressed_scene(snapshot);
+        if scene == self.current_scene {
+            return;
+        }
+        self.frame.scene_bounds = super::origin_items::scene_bounds(&scene);
+        self.current_scene = scene;
         self.frame.scene_dirty = true;
     }
 

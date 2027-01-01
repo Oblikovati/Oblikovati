@@ -5,11 +5,11 @@ use crate::steps::advanced_surfacing::{
     audit::{collections::add_level_patch, drawn_panels::look_down_at},
     domain_checks::create_keypoint_line,
     drawn_marks::{StationMark, assert_station_mark},
-    edit_panel::set_open_choice,
+    edit_panel::{options_of, set_open_choice},
     eval::blackbox::{ensure_part_doc, failed_feature},
     geometry_probe::Point3,
     locator_text::{DEGREES, assert_label_at, assert_value_shown},
-    shared::{add_named_feature, exec_cmd, start_named_tool},
+    shared::{add_named_feature, click_ui_widget, exec_cmd, start_named_tool},
     tool_picks::pick_at,
 };
 use crate::steps::expect;
@@ -18,6 +18,9 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 const BADGES: &str = "Edge Continuity Badges";
+/// The continuity of the free curve, and the one of the surface edge, in the order of the picks.
+const FREE_BOUNDARY: &str = "Boundary 1 Continuity";
+const SURFACE_BOUNDARY: &str = "Boundary 2 Continuity";
 /// Ends in cm of the free curve.
 const FREE_LINE: [Point3; 2] = [[0.0, -3.0, 0.0], [10.0, -3.0, 0.0]];
 /// Places along X in cm where two strips meet.
@@ -39,24 +42,35 @@ fn when_select_free_curve_and_surface_edge(world: &mut BddWorld) {
     for at in [[5.0, FREE_LINE[0][1], 0.0], on_edge] {
         pick_at(world, "Edges or Profile", at);
     }
+    click_ui_widget(world, "Continuity per Boundary");
 }
 
 #[then("the free-curve boundary offers only G0 Position, Implied Tangent and Implied Curvature")]
 fn then_free_curve_offers_only(world: &mut BddWorld) {
-    expect::text_shown(
-        world,
-        &["G0 Position", "Implied Tangent", "Implied Curvature"],
-    );
+    let offered = options_of(world, FREE_BOUNDARY);
+    let expected = ["G0 Position", "Implied Tangent", "Implied Curvature"];
+    assert_eq!(offered, expected, "{FREE_BOUNDARY}");
 }
 
 #[then("the surface-edge boundary offers at least G0 Position, G1 Tangent and G2 Curvature")]
 fn then_surface_edge_offers_at_least(world: &mut BddWorld) {
-    expect::text_shown(world, &["G0 Position", "G1 Tangent", "G2 Curvature"]);
+    let offered = options_of(world, SURFACE_BOUNDARY);
+    let has = |option: &&str| offered.iter().any(|name| name == option);
+    let expected = ["G0 Position", "G1 Tangent", "G2 Curvature"];
+    assert!(
+        expected.iter().all(has),
+        "{SURFACE_BOUNDARY}: expected {expected:?}, got {offered:?}"
+    );
 }
 
+/// The Boundary Patch makes a G3 side at a surface, thus this list has it. No tool can continue a
+/// free curve with G3.
 #[then("G3 Curvature is offered only by tools that support it")]
 fn then_g3_offered_only_by_supporting_tools(world: &mut BddWorld) {
-    expect::text_shown(world, &["G2 Curvature"]);
+    let offers_g3 = |options: Vec<String>| options.iter().any(|name| name.starts_with("G3"));
+    assert!(!offers_g3(options_of(world, FREE_BOUNDARY)));
+    assert!(offers_g3(options_of(world, SURFACE_BOUNDARY)));
+    set_open_choice(world, SURFACE_BOUNDARY, "G3 Curvature");
 }
 
 /// The first two strips are tangent, and the third one has a slope of 3 degrees.

@@ -231,5 +231,25 @@ fn the_panel_shows_only_the_fields_of_the_operation() {
     let of = |tool: &str| InitialPanelValues::from([("operation".to_owned(), chosen(tool))]);
     assert!(is_shown("cutter", &of("Trim")) && !is_shown("distance", &of("Trim")));
     assert!(is_shown("cutLoops", &of("Offset")) && !is_shown("cutter", &of("Offset")));
-    assert!(is_shown("curve", &of("Reverse")) && !is_shown("spans", &InitialPanelValues::new()));
+    assert!(
+        is_shown("curve", &of("Reverse")) && !is_shown("smoothing", &InitialPanelValues::new())
+    );
+}
+
+#[test]
+fn a_rebuild_has_its_own_panel_and_can_replace_its_curve() {
+    let mut part = fixture();
+    let line = curve(&mut part, ["0,0,0", "1,2,0", "3,-2,0", "4,0,0"]);
+    let picks = [
+        ("curve", line),
+        ("degree", typed("4")),
+        ("spans", typed("2")),
+    ];
+    part.panel(Kind::RebuildCurve, &picks);
+    assert_eq!(part.body_count(), 2, "the original stays");
+    assert_eq!(part.shown("degree"), typed("4"));
+    assert_eq!(part.shown("spans"), typed("2"));
+    assert_eq!(part.shown("keepOriginals"), ON);
+    part.panel(Kind::RebuildCurve, &with(&picks, &[("keepOriginals", OFF)]));
+    assert_eq!(part.shown("keepOriginals"), OFF);
 }

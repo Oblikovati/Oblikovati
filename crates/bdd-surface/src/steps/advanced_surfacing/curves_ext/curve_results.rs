@@ -3,13 +3,16 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        audit::drawn_panels::look_down_at,
         domain_checks::create_keypoint_line,
         edit_panel,
         geometry_probe::{
-            Point3, SAME_POINT_CM, chord_params, cubic_point, edge_samples, edit_arguments,
-            edit_first_scalar, gaps, largest, nearest_on_edge,
+            Point3, SAME_POINT_CM, chord_params, cubic_point, edge_samples, edit_first_scalar,
+            gaps, largest, nearest_on_edge,
         },
-        shared::{add_named_feature, create_cv_curve},
+        nav_pick::view_pick::drag_places,
+        shared::{add_named_feature, create_cv_curve, start_named_tool},
+        tool_picks::accept,
     },
     world::BddWorld,
 };
@@ -119,8 +122,16 @@ fn given_straight_10mm_curve(world: &mut BddWorld) {
 
 #[when("I drag the end at 10 0 0 to 20 0 0")]
 fn when_drag_line_end_to_20(world: &mut BddWorld) {
-    let points = json!({"points": [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]]});
-    edit_arguments(world, STRETCH_LINE, &points);
+    drag_stretched_end(world, [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
+}
+
+/// Start Stretch as a user does, and drag the end of a curve. A new end that comes from the wire
+/// would show nothing about the tool.
+pub(super) fn drag_stretched_end(world: &mut BddWorld, from: Point3, to: Point3) {
+    start_named_tool(world, "Stretch");
+    look_down_at(world, from);
+    drag_places(world, from, to);
+    accept(world);
 }
 
 #[then("the curve runs from 0 0 0 to 20 0 0 and keeps its shape scaled")]

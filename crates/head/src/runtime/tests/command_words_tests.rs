@@ -66,6 +66,15 @@ fn a_curve_word_opens_the_curve_panel_with_its_operation() {
     }
 }
 
+/// A rebuild has a panel of its own and not the one of Edit Curve (#4405).
+#[test]
+fn the_word_of_a_rebuild_opens_its_own_panel() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    assert_eq!(rt.submit_repl_line("REBUILDCURVE").error, "");
+    assert_eq!(active_tool(&rt), Some("Surface.RebuildCurve"));
+}
+
 #[test]
 fn sketch_words_work_only_while_a_sketch_is_open() {
     let _guard = lock_gui_runtime();

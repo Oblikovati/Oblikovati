@@ -136,7 +136,7 @@ impl FeatureSequence<WorkPlaneDefinition> {
                 .features
                 .iter()
                 .zip(other.features.iter())
-                .all(|(first, second)| same_feature(first, second))
+                .all(|(first, second)| first.name == second.name && same_feature(first, second))
     }
 }
 
@@ -145,7 +145,6 @@ fn same_feature(
     second: &AuthoredFeature<WorkPlaneDefinition>,
 ) -> bool {
     first.id == second.id
-        && first.name == second.name
         && first.suppressed == second.suppressed
         && first.construction_datum == second.construction_datum
         && first.datum_visible == second.datum_visible
@@ -170,6 +169,7 @@ fn same_condition(
 }
 
 impl AuthoredFeature<WorkPlaneDefinition> {
+    /// The name is not a part of it: `RenamedFeatures` tells which features read a name (#4405).
     pub(crate) fn same_replay_recipe(&self, other: &Self) -> bool {
         same_feature(self, other)
     }

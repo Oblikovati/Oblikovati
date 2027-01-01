@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use crate::surfacing::surface_joint::JointDifference;
 use oblikovati_api::wire::ContinuitySample;
 
 /// A sample with the gap 0 and these differences: angle, curvature, and ratio of the rates.
@@ -10,7 +11,14 @@ fn sample([g1_angle_deg, g2_curv_diff, rate_ratio]: [f64; 3]) -> RatedSample {
         g3_rate_diff: 0.2 * rate_ratio,
         ..ContinuitySample::default()
     };
-    (sample, rate_ratio)
+    RatedSample {
+        sample,
+        joint: JointDifference {
+            rate_ratio,
+            ..JointDifference::default()
+        },
+        ..RatedSample::default()
+    }
 }
 
 /// The rate was sent, but no result told that the surfaces are G3.
