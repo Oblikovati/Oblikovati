@@ -5,8 +5,6 @@ use crate::{driver::AppProcess, input::OsWindowInfo, world::BddWorld};
 
 impl BddWorld {
     /// Ask the window manager for a new size of the main window, in points of the screen.
-    /// The process then does not go back to the pool, because the next scenario expects a window
-    /// with the first size.
     ///
     /// # Example
     /// ```
@@ -18,7 +16,6 @@ impl BddWorld {
         let window = window
             .ok_or_else(|| format!("size {size:?}: expected an open window, got none"))?
             .window_id;
-        self.shell.isolated_profile = true;
         configure_size(window, size)
     }
 

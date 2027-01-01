@@ -5,7 +5,7 @@
 pub use crate::binary_locator::resolve_oblikovati_binary;
 pub use crate::driver_transport::WireCaller;
 pub use crate::driver_transport::poll_child_exit;
-use crate::driver_transport::{TransportIo, connect_tcp_io};
+use crate::driver_transport::{TransportIo, connect_tcp_io, terminate_running_child};
 #[cfg(target_os = "linux")]
 use crate::input::{NativeOsInput, OsWindowInfo};
 use crate::wait::{PumpOutcome, pump_until};
@@ -305,6 +305,18 @@ impl AppProcess {
             .map_err(|e| format!("wait for exit of pid {pid}: {e}"))
     }
 
+    /// End the process at once: nobody reads its temporary profile again.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd_core::{AppProcess, LaunchMode};
+    /// AppProcess::spawn(LaunchMode::LiveWindowTcp, &[]).unwrap().discard();
+    /// ```
+    pub fn discard(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+
     /// Gracefully shut down the spawned `oblikovati` process (OS close + bounded wait before kill).
     ///
     /// # Example
@@ -320,8 +332,7 @@ impl AppProcess {
             .flatten()
             .is_none()
         {
-            let _ = self.child.kill();
-            let _ = self.child.wait();
+            self.discard();
         }
     }
 
@@ -384,18 +395,6 @@ fn connect_live_automation(
         Ok(io) => Ok((io, drain)),
         Err(err) => abort_spawn(child, &err),
     }
-}
-
-fn terminate_running_child(child: &mut Child) {
-    if child.try_wait().ok().flatten().is_some() {
-        return;
-    }
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
-    let _ = Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status();
-    #[cfg(target_os = "windows")]
-    let _ = child.kill();
 }
 
 fn abort_spawn<T>(child: &mut Child, err: &str) -> Result<T, String> {

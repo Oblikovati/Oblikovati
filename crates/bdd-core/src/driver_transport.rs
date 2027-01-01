@@ -166,3 +166,16 @@ pub fn poll_child_exit(
         std::thread::sleep(CLEAN_EXIT_POLL);
     }
 }
+
+/// Ask a running application to end; Windows has no such signal.
+pub(crate) fn terminate_running_child(child: &mut std::process::Child) {
+    if child.try_wait().ok().flatten().is_some() {
+        return;
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _ = std::process::Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    #[cfg(target_os = "windows")]
+    let _ = child.kill();
+}

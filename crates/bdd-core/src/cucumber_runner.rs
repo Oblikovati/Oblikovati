@@ -146,13 +146,7 @@ where
         .with_writer(writer)
         .with_default_cli()
         .fail_on_skipped()
-        .after(move |feature, _, sc, finished, mut world| {
-            if !matches!(finished, cucumber::event::ScenarioFinished::StepPassed)
-                && let Some(world) = world.as_deref_mut()
-            {
-                // Its open dialog or changed view would make the next scenarios fail too.
-                world.shell.isolated_profile = true;
-            }
+        .after(move |feature, _, sc, _, world| {
             let meta = (
                 feature
                     .path
@@ -219,7 +213,7 @@ fn finalize_world(
     {
         *guard = Some(err);
     }
-    w.recycle_app();
+    w.discard_app();
     // A failed step keeps the world for the report, and the next scenario needs the slot.
     w.machine_slot = None;
 }

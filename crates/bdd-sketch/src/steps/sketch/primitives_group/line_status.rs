@@ -30,7 +30,6 @@ pub(super) fn start_without_display(world: &mut BddWorld) {
     // The end of the recorded drag is not on the grid.
     snap_tool::turn(world, false);
     line_arc_history::set_hud(world, false);
-    world.shell.isolated_profile = true;
     let [source, end] = drag_places(world);
     let middle = [0, 1].map(|axis| (source[axis] + end[axis]) / 2.0);
     pick::look_at_area(world, middle, VIEW);

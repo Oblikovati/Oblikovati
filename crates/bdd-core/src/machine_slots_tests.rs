@@ -7,25 +7,23 @@ use std::time::Duration;
 #[test]
 fn a_slot_is_free_again_only_after_its_owner_lets_it_go() {
     let folder = tempfile::tempdir().unwrap();
-    let first = acquire(folder.path(), 2, || ()).unwrap();
-    let _second = acquire(folder.path(), 2, || ()).unwrap();
+    let first = acquire(folder.path(), 2).unwrap();
+    let _second = acquire(folder.path(), 2).unwrap();
     assert!(free_slot(folder.path(), 2).unwrap().is_none());
     drop(first);
     assert!(free_slot(folder.path(), 2).unwrap().is_some());
 }
 
 #[test]
-fn a_request_closes_its_application_and_waits_until_a_slot_is_free() {
+fn a_request_waits_until_a_slot_is_free() {
     let folder = tempfile::tempdir().unwrap();
-    let held = acquire(folder.path(), 1, || panic!("a free slot needs no wait")).unwrap();
+    let held = acquire(folder.path(), 1).unwrap();
     let path = folder.path().to_path_buf();
-    let (closed, is_closed) = std::sync::mpsc::channel();
-    let close = move || closed.send(()).unwrap();
-    let waiter = std::thread::spawn(move || acquire(&path, 1, close).map(drop));
-    is_closed.recv_timeout(Duration::from_secs(10)).unwrap();
-    assert!(!waiter.is_finished());
+    let (sender, slot) = std::sync::mpsc::channel();
+    std::thread::spawn(move || sender.send(acquire(&path, 1).map(drop)));
+    assert!(slot.recv_timeout(Duration::from_millis(200)).is_err());
     drop(held);
-    waiter.join().unwrap().unwrap();
+    slot.recv_timeout(Duration::from_secs(10)).unwrap().unwrap();
 }
 
 #[test]
