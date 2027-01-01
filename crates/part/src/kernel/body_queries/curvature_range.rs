@@ -20,6 +20,8 @@ pub(crate) use curvature_forms::CurvatureType;
 use martensite_tkbrep::topods::Shape;
 use martensite_tkg3d::top_abs::Orientation;
 
+use std::collections::BTreeMap;
+
 type Vec3 = [f64; 3];
 
 /// A search stops at this part of the largest curvature.
@@ -55,17 +57,44 @@ pub(crate) fn curvature_range(
     faces: &[Shape],
     kind: CurvatureType,
 ) -> Result<CurvatureRange, String> {
-    let mut search = CurvatureSearch {
-        faces,
-        kind,
-        open: Vec::new(),
-        best: None,
-        count: 0,
-    };
-    for (index, face) in faces.iter().enumerate() {
-        search.start(index, face)?;
+    CurvatureSearch::new(faces, kind, &mut BorderDistances::default())?.run()
+}
+
+/// The ranges of more than one `kinds`. They ask for the same places, thus this is faster than
+/// [`curvature_range`] for each kind.
+pub(crate) fn curvature_ranges<const N: usize>(
+    faces: &[Shape],
+    kinds: [CurvatureType; N],
+) -> Result<Vec<CurvatureRange>, String> {
+    let mut distances = BorderDistances::default();
+    let range = |kind| CurvatureSearch::new(faces, kind, &mut distances)?.run();
+    kinds.into_iter().map(range).collect()
+}
+
+/// The distances from the corners of the pieces to their faces with the borders.
+///
+/// The closest point on a face is slow, and the pieces beside each other have the same corners. A
+/// face and the exact parameters of a corner are its identity (#4405).
+#[derive(Default)]
+struct BorderDistances {
+    known: BTreeMap<(usize, [u64; 2]), f64>,
+}
+
+impl BorderDistances {
+    fn of(
+        &mut self,
+        faces: &[Shape],
+        (face, corner): (usize, [f64; 2]),
+        at: Vec3,
+    ) -> Result<f64, String> {
+        let key = (face, corner.map(f64::to_bits));
+        if let Some(known) = self.known.get(&key) {
+            return Ok(*known);
+        }
+        let distance = dist(nearest_place(&faces[face], at)?, at);
+        self.known.insert(key, distance);
+        Ok(distance)
     }
-    search.run()
 }
 
 /// The place of a constant curvature: the middle of the parameters of the first face, or the place
@@ -112,9 +141,29 @@ struct CurvatureSearch<'a> {
     open: Vec<OpenPiece>,
     best: Option<[CurvaturePlace; 2]>,
     count: usize,
+    distances: &'a mut BorderDistances,
 }
 
-impl CurvatureSearch<'_> {
+impl<'a> CurvatureSearch<'a> {
+    fn new(
+        faces: &'a [Shape],
+        kind: CurvatureType,
+        distances: &'a mut BorderDistances,
+    ) -> Result<Self, String> {
+        let mut search = Self {
+            faces,
+            kind,
+            open: Vec::new(),
+            best: None,
+            count: 0,
+            distances,
+        };
+        for (index, face) in faces.iter().enumerate() {
+            search.start(index, face)?;
+        }
+        Ok(search)
+    }
+
     fn start(&mut self, face: usize, shape: &Shape) -> Result<(), String> {
         let pieces = start_pieces(shape)?;
         // The two principal curvatures of a sphere are the same, and there the limits are not near.
@@ -188,7 +237,7 @@ impl CurvatureSearch<'_> {
                 is_before(place.value, most.value, (&place, &most)),
             ]
         });
-        if is_better == [false; 2] || !self.is_inside(place.order.0, place.at)? {
+        if is_better == [false; 2] || !self.is_inside(&place)? {
             return Ok(());
         }
         let best = self.best.get_or_insert([place; 2]);
@@ -200,8 +249,9 @@ impl CurvatureSearch<'_> {
         Ok(())
     }
 
-    fn is_inside(&self, face: usize, at: Vec3) -> Result<bool, String> {
-        Ok(dist(nearest_place(&self.faces[face], at)?, at) <= CONFUSION_TOL)
+    fn is_inside(&mut self, place: &CurvaturePlace) -> Result<bool, String> {
+        let distance = self.distances.of(self.faces, place.order, place.at)?;
+        Ok(distance <= CONFUSION_TOL)
     }
 
     /// How much better than the best values the values on a piece can be.
@@ -247,7 +297,7 @@ impl CurvatureSearch<'_> {
         (low_end[axis], high_start[axis]) = (middle, middle);
         let [low, high] = piece.forms.split(along);
         for (forms, parameters) in [(low, [first, low_end]), (high, [high_start, last])] {
-            if self.can_be_inside(piece.face, &forms)? {
+            if self.can_be_inside((piece.face, parameters[0]), &forms)? {
                 self.open(piece.face, forms, parameters)?;
             }
         }
@@ -255,9 +305,13 @@ impl CurvatureSearch<'_> {
     }
 
     /// Whether a part of the piece can be inside the borders of its face.
-    fn can_be_inside(&self, face: usize, forms: &CurvatureForms) -> Result<bool, String> {
+    fn can_be_inside(
+        &mut self,
+        corner: (usize, [f64; 2]),
+        forms: &CurvatureForms,
+    ) -> Result<bool, String> {
         let [first, ..] = forms.corner_places();
-        let outside = dist(nearest_place(&self.faces[face], first)?, first);
+        let outside = self.distances.of(self.faces, corner, first)?;
         Ok(outside <= forms.reach() + CONFUSION_TOL)
     }
 

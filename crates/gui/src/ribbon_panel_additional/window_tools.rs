@@ -13,4 +13,13 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Show Image", "File.ShowImage"),
     ("Four View", "View.FourView"),
     ("New Camera", "View.NewCamera"),
+    ("Diagnostic Shading", "View.DiagnosticShading"),
+    ("Apply Shaders", "View.ApplyShaders"),
+    ("Shader Lister", "View.ShaderLister"),
+    ("Shader Library", "View.ShaderLibrary"),
+    ("Diagnostic Color", "Analysis.DiagnosticColor"),
+    (
+        "Assign Diagnostic Color as Hardware Shader",
+        "Analysis.AssignDiagnosticColor",
+    ),
 ];

@@ -19,6 +19,7 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Pick Edit Point", Glyph::Select),
     ("Pick Visible", Glyph::Select),
     ("Pick by Layer", Glyph::Select),
+    ("Pick by Shader", Glyph::Select),
     ("Pick Selection Set", Glyph::Select),
     ("Create Selection Set", Glyph::Select),
     ("Selection Sets", Glyph::Select),
@@ -87,4 +88,13 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Show Image", Glyph::Open),
     ("Four View", Glyph::Select),
     ("New Camera", Glyph::NavZoom),
+    ("Diagnostic Shading", Glyph::AppearanceBrowser),
+    ("Apply Shaders", Glyph::AppearanceBrowser),
+    ("Shader Lister", Glyph::AppearanceBrowser),
+    ("Shader Library", Glyph::Open),
+    ("Diagnostic Color", Glyph::AppearanceBrowser),
+    (
+        "Assign Diagnostic Color as Hardware Shader",
+        Glyph::AppearanceBrowser,
+    ),
 ];

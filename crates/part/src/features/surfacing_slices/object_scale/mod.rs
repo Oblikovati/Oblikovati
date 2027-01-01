@@ -21,6 +21,10 @@ pub(crate) const ROTATIONAL_COMMAND: &str = "Surface.RotationalScale";
 const SOURCE: &str = "source";
 /// Three numbers in cm.
 const PIVOT: &str = "pivot";
+/// The place of the turn, when it is not the pivot.
+const ROTATE_PIVOT: &str = "rotatePivot";
+/// The reference of the plane that gives the axes of the scale, such as `plane/4`.
+const AXIS_PLANE: &str = "axisPlane";
 /// Three expressions, for X, Y and Z.
 const SCALES: &str = "scale";
 const FACTOR: &str = "factor";

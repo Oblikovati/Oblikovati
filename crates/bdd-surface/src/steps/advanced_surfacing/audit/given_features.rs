@@ -48,8 +48,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     Rail is active with 1 generation curve and 2 rails|\
     Rebuild is off for the rail|\
     Scale target to full axis length is off|\
-    Scaling is off|\
-    Scaling pivot is off|\
     Square is active and four boundaries are selected|\
     Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
     Surface U axis is X and Surface V axis is Y|\
@@ -204,7 +202,6 @@ fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
     a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\
@@ -218,11 +215,9 @@ fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a curve projected onto a surface along a picked construction vector|\
     a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history|\
     a curve that spans the XZ plane with symmetric modelling enabled on it|\
     a curve trimmed with Trim Type Range, Segment on and Display Original Template|\
-    a curve whose CVs span 0 to 100 in X with both pivots at the origin|\
     a curve whose end lies near the symmetry plane|\
     a curve-on-surface on a patch|\
     a degree 5 blend curve with four blend points\
@@ -254,7 +249,6 @@ fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a free Work Point at 100 50 0 and a Work Point attached to a curve|\
     a free curve and Offset Mode Explicit with Degree 3 and Spans 1|\
     a free curve whose end lies near the end of a second free curve|\
     a freeform curve blend preview with Blend Control Shape, Side 1 Shape 2\\.0 and Side 2 Shape 0\\.5\

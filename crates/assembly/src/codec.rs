@@ -45,6 +45,8 @@ impl AssemblyCodec {
         write_exposed_properties(&mut pkg, doc)?;
         pkg.write_document_attributes(&doc.base().metadata().attributes)
             .map_err(|e| codec_err("attributes", e))?;
+        pkg.write_named_views(&doc.base().metadata().named_views)
+            .map_err(|e| codec_err("namedViews", e))?;
         write_express_stream(pkg, doc.express_view())
     }
 
@@ -151,6 +153,9 @@ fn restored_base(id: DocumentId, pkg: &RawDocumentPackage) -> Result<DocumentBas
     base.metadata_mut().attributes = pkg
         .read_document_attributes()
         .map_err(|e| codec_err("attributes", e))?;
+    base.metadata_mut().named_views = pkg
+        .read_named_views()
+        .map_err(|e| codec_err("namedViews", e))?;
     base.mark_clean();
     Ok(base)
 }

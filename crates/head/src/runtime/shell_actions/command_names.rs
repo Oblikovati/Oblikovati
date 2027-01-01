@@ -358,9 +358,7 @@ pub(in crate::runtime) const UNAVAILABLE_COMMANDS: &[&str] = &[
     "Sketch3D.Move",
     "Sketch3D.Split",
     "Surface.AlignCPlane",
-    "Surface.CenterPivot",
     "Surface.LocalAxes",
-    "Surface.SetPivot",
     "Surface.Subd",
     "View.MateGlyphs",
     "Work.Plane.Geom",
@@ -379,12 +377,10 @@ const REASONS: &[(&str, &str)] = &[
     ("Manage.InsertIFeature", NO_IFEATURE),
     ("Part.ExtractIFeature", NO_IFEATURE),
     ("Part.InsertIFeature", NO_IFEATURE),
-    ("Surface.CenterPivot", NO_PIVOT),
-    ("Surface.LocalAxes", NO_PIVOT),
-    ("Surface.SetPivot", NO_PIVOT),
+    ("Surface.LocalAxes", NO_LOCAL_AXES),
 ];
 const NO_IFEATURE: &str = "parts have no iFeature files";
-const NO_PIVOT: &str = "the transform manipulator of a surface has no pivot that can move";
+const NO_LOCAL_AXES: &str = "an object has no local axes that can turn";
 
 fn reason(command: &str) -> String {
     let found = REASONS.iter().find(|(name, _)| *name == command);

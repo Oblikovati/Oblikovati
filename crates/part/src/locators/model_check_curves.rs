@@ -53,10 +53,7 @@ impl ModelCheck<'_> {
         edge: &Shape,
         form: &BsplineCurveModel,
     ) -> Result<Vec<Found>, String> {
-        let found = self.knot_defects(&form.knots).into_iter();
-        let place = |part| edge_place(edge, part);
-        let found = found.map(|(problem, limit, part)| Ok((problem, limit, place(part)?)));
-        found.collect()
+        self.knot_defects(&form.knots, |part| edge_place(edge, part))
     }
 
     /// The problems of the full curve, which have its middle as their place.
@@ -100,11 +97,9 @@ impl ModelCheck<'_> {
         let limit = PLANE_FACTOR.of(self.options) * self.limits[0];
         let found = farthest.filter(|(distance, _)| *distance > limit);
         Ok(found.map(|(distance, at)| {
-            (
-                format!("Not Planar {}", self.length(distance)),
-                self.length(limit),
-                at,
-            )
+            let texts = [distance, limit].map(|it| self.length(it));
+            let found = Found::new(Check::Planar, "Not Planar", texts, at);
+            found.worse_by(distance / limit)
         }))
     }
 }

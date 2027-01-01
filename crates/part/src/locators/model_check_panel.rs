@@ -4,25 +4,25 @@
 use super::{
     LocatorOptions,
     list_field::OBJECTS,
-    model_check::ModelDefect,
     model_check_fields::{
         ALWAYS_OPEN, CHECK_ANGLE, CHECK_GAP, CHECK_RATIO, CUSTOM, DUPLICATES, KINDS, LEAST_RADIUS,
         PLANE_FACTOR, REPORT, TINY_SPAN, TRIM_GAP,
     },
     number_field::{INDISTINCT_KNOTS, MOST_DEGREE, MOST_SPANS, NumberField, SHORT_EDGE},
     panel::{button, reset_button, section, switch},
-    pick::amount_text,
+    table_view::note,
 };
 use crate::PartDocument;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
-use oblikovati_foundation::{Dimension, UnitsOfMeasure};
+use oblikovati_foundation::UnitsOfMeasure;
 
 const TOLERANCES: [&NumberField; 3] = [&CHECK_GAP, &CHECK_ANGLE, &CHECK_RATIO];
-const COLUMNS: [&str; 4] = ["Problem", "Object", "Limit", "Location"];
 
 /// One check that the user can switch on.
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Check {
+    /// Its list is not a switch.
+    Duplicates,
     Rationals,
     Periodics,
     TrimRegions,
@@ -178,6 +178,20 @@ pub(super) fn is_check_switch(item: &str) -> bool {
     [CUSTOM, ALWAYS_OPEN].contains(&item) || all_checks().any(|(_, id, ..)| *id == item)
 }
 
+/// The chosen checks with the titles of their columns, each with its limit.
+pub(super) fn chosen_checks(
+    options: &LocatorOptions,
+    units: &UnitsOfMeasure,
+) -> Vec<(Check, String)> {
+    let copies = (DUPLICATES.of(options) != 2).then(|| (Check::Duplicates, "Copies".to_owned()));
+    let chosen = all_checks().filter(|(check, ..)| check.is_on(options));
+    let titled = chosen.map(|(check, _, name, _, limit)| {
+        let limit = limit.map(|limit| format!(" ({})", limit.shown(limit.of(options), units)));
+        (*check, format!("{name}{}", limit.unwrap_or_default()))
+    });
+    copies.into_iter().chain(titled).collect()
+}
+
 impl Check {
     pub(super) fn is_on(self, options: &LocatorOptions) -> bool {
         let found = all_checks().find(|(check, ..)| *check == self);
@@ -256,45 +270,6 @@ fn waiting_fields(options: &LocatorOptions) -> impl Iterator<Item = &'static str
     normals.chain(tolerances.filter(move |_| is_usual))
 }
 
-/// The rows of the problems, or a text when the check found none.
-fn defect_list(defects: &[ModelDefect], units: &UnitsOfMeasure) -> PanelControlSpec {
-    if defects.is_empty() {
-        return note("none".into(), "No problems found".into());
-    }
-    let rows = defects.iter().enumerate();
-    PanelControlSpec::Table {
-        id: "defects".into(),
-        columns: COLUMNS.map(String::from).to_vec(),
-        rows: rows
-            .map(|(index, it)| defect_row(index, it, units))
-            .collect(),
-        row_actions: vec!["Show".into()],
-    }
-}
-
-fn note(id: String, text: String) -> PanelControlSpec {
-    PanelControlSpec::Note { id, text }
-}
-
-fn defect_row(
-    index: usize,
-    defect: &ModelDefect,
-    units: &UnitsOfMeasure,
-) -> (String, Vec<PanelControlSpec>) {
-    let at = defect
-        .at
-        .map(|part| amount_text(part, Dimension::Length, units));
-    let texts = [
-        defect.problem.clone(),
-        defect.object.clone(),
-        defect.limit.clone(),
-        at.join(", "),
-    ];
-    let cells = COLUMNS.into_iter().zip(texts);
-    let cells = cells.map(|(column, text)| note(format!("{index}/{column}"), text));
-    (index.to_string(), cells.collect())
-}
-
 impl PartDocument {
     /// The options of Check Model with the changed `fields`.
     ///
@@ -316,27 +291,6 @@ impl PartDocument {
         let mut panel = PropertyPanelSpec::new(command, "Check Model Options");
         panel.sections = option_sections(&options, units);
         panel.disabled_fields = waiting_fields(&options).map(str::to_owned).collect();
-        panel.actions.can_apply = false;
-        panel
-    }
-
-    /// The list of the `defects`. The action of a row has the index of its problem.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::PartDocument;
-    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// let panel = doc.model_check_results("Inspect.CheckModel", &[]);
-    /// assert_eq!(panel.title, "Check Model Results");
-    /// ```
-    pub fn model_check_results(&self, command: &str, defects: &[ModelDefect]) -> PropertyPanelSpec {
-        let list = defect_list(defects, self.parameters().units());
-        let mut panel = PropertyPanelSpec::new(command, "Check Model Results");
-        let back = button("options", "Options", true);
-        panel.sections = vec![section("results", "Results", vec![list, back])];
-        // A larger window would hide the mark in the view.
-        panel.has_small_tables = true;
         panel.actions.can_apply = false;
         panel
     }

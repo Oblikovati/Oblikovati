@@ -187,7 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn appearance_request(scope: &str, key: &str, id: &str) -> Result<WireRequest, String> {
+pub(super) fn appearance_request(scope: &str, key: &str, id: &str) -> Result<WireRequest, String> {
     let args = AssignAppearanceArgs {
         scope: scope.into(),
         key: key.into(),

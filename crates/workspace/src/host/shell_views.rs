@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Window frames, document tabs, per-document views, layouts, and named camera views
-//! wire handlers for [`crate::WorkspaceHost`].
+//! Window frames, document tabs, per-document views, and layouts wire handlers for [`crate::WorkspaceHost`].
 
-use super::{
-    commands_camera::camera_view_from, decode_wire_arguments, encode_wire_reply, ok_reply,
-    views_args::resolve_view_doc,
-};
-use crate::{
-    shell_state::DocumentViewsState, workspace_state::WorkspaceState,
-    workspace_windows::apply_camera_view,
-};
+use super::{decode_wire_arguments, encode_wire_reply, ok_reply, views_args::resolve_view_doc};
+use crate::{shell_state::DocumentViewsState, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::LAYOUT_SINGLE, wire::*};
 use oblikovati_foundation::DocumentId;
 
@@ -25,10 +18,6 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_VIEWS_RENAME,
     METHOD_VIEWS_GET_LAYOUT,
     METHOD_VIEWS_SET_LAYOUT,
-    METHOD_VIEWS_LIST_NAMED,
-    METHOD_VIEWS_CAPTURE_NAMED,
-    METHOD_VIEWS_RESTORE_NAMED,
-    METHOD_VIEWS_DELETE_NAMED,
 ];
 
 pub(super) fn try_dispatch(
@@ -111,10 +100,6 @@ fn try_views(
         METHOD_VIEWS_RENAME => views_rename(ws, request),
         METHOD_VIEWS_GET_LAYOUT => views_get_layout(ws, request),
         METHOD_VIEWS_SET_LAYOUT => views_set_layout(ws, request),
-        METHOD_VIEWS_LIST_NAMED => views_list_named(ws, request),
-        METHOD_VIEWS_CAPTURE_NAMED => views_capture_named(ws, request),
-        METHOD_VIEWS_RESTORE_NAMED => views_restore_named(ws, request),
-        METHOD_VIEWS_DELETE_NAMED => views_delete_named(ws, request),
         _ => return None,
     })
 }
@@ -219,71 +204,4 @@ fn views_set_layout(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, 
         document: doc_id.raw(),
         layout: state.layout,
     })
-}
-
-fn views_list_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: ListViewsArgs = decode_wire_arguments(METHOD_VIEWS_LIST_NAMED, request)?;
-    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_LIST_NAMED)?;
-    let views = ws
-        .document_views(doc_id)
-        .named
-        .iter()
-        .map(|(name, camera)| NamedViewInfo {
-            name: name.clone(),
-            camera: camera.clone(),
-        })
-        .collect();
-    encode_wire_reply(&NamedViewsResult { views: Some(views) })
-}
-
-fn views_capture_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: CaptureNamedViewArgs = decode_wire_arguments(METHOD_VIEWS_CAPTURE_NAMED, request)?;
-    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_CAPTURE_NAMED)?;
-    if args.name.trim().is_empty() {
-        return Err(Error(format!(
-            "views.captureNamed: name {:?}: expected non-empty view name",
-            args.name
-        )));
-    }
-    let camera = camera_view_from(ws);
-    ws.document_views(doc_id)
-        .named
-        .insert(args.name.clone(), camera.clone());
-    encode_wire_reply(&NamedViewInfo {
-        name: args.name,
-        camera,
-    })
-}
-
-fn views_restore_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_RESTORE_NAMED, request)?;
-    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_RESTORE_NAMED)?;
-    let camera = ws
-        .document_views(doc_id)
-        .named
-        .get(&args.name)
-        .cloned()
-        .ok_or_else(|| {
-            Error(format!(
-                "views.restoreNamed: view {:?}: expected a captured named view",
-                args.name
-            ))
-        })?;
-    apply_camera_view(ws, &camera);
-    encode_wire_reply(&camera)
-}
-
-fn views_delete_named(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
-    let args: NamedViewRefArgs = decode_wire_arguments(METHOD_VIEWS_DELETE_NAMED, request)?;
-    let doc_id = resolve_view_doc(ws, args.document, METHOD_VIEWS_DELETE_NAMED)?;
-    ws.document_views(doc_id)
-        .named
-        .remove(&args.name)
-        .ok_or_else(|| {
-            Error(format!(
-                "views.deleteNamed: view {:?}: expected a captured named view",
-                args.name
-            ))
-        })?;
-    ok_reply()
 }

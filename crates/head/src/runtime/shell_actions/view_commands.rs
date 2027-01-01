@@ -68,7 +68,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(self.try_direct_body_command(command)?
             || self.try_cv_move_command(command)?
             || self.try_cv_transform_command(command)?
-            || self.try_object_move_command(command))
+            || self.try_object_move_command(command)
+            || self.try_object_pivot_command(command)
+            || self.try_construction_vector_command(command))
     }
 
     /// Commands for the layers, the sets and the unused objects of the part.

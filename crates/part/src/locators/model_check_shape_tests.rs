@@ -230,7 +230,7 @@ fn a_trimmed_border_is_on_its_surface() {
     let (options, units) = (LocatorOptions::default(), UnitsOfMeasure::default());
     let check = ModelCheck::new(&options, &units);
     let found = check.wide_trim_gaps([Some((0.02, [1.0; 3])), Some((0.03, [2.0; 3]))]);
-    let texts: Vec<_> = found.iter().map(|it| it.0.as_str()).collect();
+    let texts: Vec<_> = found.iter().map(|it| it.problem.as_str()).collect();
     assert_eq!(
         texts,
         ["Trim Boundary Gap 0.2 mm", "Open Trim Boundary 0.3 mm"]

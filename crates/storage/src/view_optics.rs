@@ -29,6 +29,8 @@ pub struct HiddenKinds {
     pub grid: bool,
     /// The work planes, axes, and points.
     pub construction: bool,
+    /// The icons of the cameras of the document.
+    pub cameras: bool,
 }
 
 impl HiddenKinds {

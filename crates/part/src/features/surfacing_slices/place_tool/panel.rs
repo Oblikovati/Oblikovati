@@ -5,13 +5,10 @@ use super::{
     COMMAND, SPEC,
     motion::{steps, wrong_points},
 };
-use crate::{
-    feature::FeatureId,
-    features::{
-        field::{note, one_pick, picks},
-        panel_input::{PanelInput, PanelRequest, point_of_text},
-        spec::{open_section, prelude::*},
-    },
+use crate::features::{
+    field::{note, one_pick, picks},
+    panel_input::{PanelInput, PanelRequest, point_of_text},
+    spec::{open_section, prelude::*},
 };
 use oblikovati_api::{
     types::WORK_POINT_POSITION,
@@ -222,20 +219,15 @@ pub(crate) fn store_pivot(
     let part = eval.evaluate(doc)?;
     let mut input = PanelInput::new(doc, &part, &SPEC, values);
     let pivot = input.points(TO)?[0];
-    if let Some(id) = placed_object(&mut input)? {
-        doc.set_object_pivot(id, pivot);
-    }
-    Ok(())
+    let index = placed_object(&mut input)?;
+    doc.place_object_pivots(&part, index, [pivot; 3])
 }
 
-/// The feature that made the object, after the move: a kept original has its copy at the end.
-fn placed_object(input: &mut PanelInput<'_>) -> Result<Option<FeatureId>, DomainError> {
+/// The number of the object after the move: a kept original has its copy at the end.
+fn placed_object(input: &mut PanelInput<'_>) -> Result<usize, DomainError> {
     let index = input.body_index(OBJECT)?;
-    let is_copy = input.toggle(KEEP)?;
-    let mut slots = input.part.evaluation().ordered_body_slots();
-    let placed = match is_copy {
-        true => slots.last(),
-        false => slots.nth(index),
-    };
-    Ok(placed.map(|((id, _), _)| id))
+    Ok(match input.toggle(KEEP)? {
+        true => input.part.evaluation().ordered_body_slots().count() - 1,
+        false => index,
+    })
 }

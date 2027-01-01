@@ -28,6 +28,7 @@ mod constraint_settings_tests;
 mod coverage_render_tests;
 mod drawing_panels_tests;
 mod drawing_table_rows_tests;
+mod image_viewer_window_tests;
 mod motion_window_tests;
 mod overlay_colors_tests;
 mod panel_input_tests;

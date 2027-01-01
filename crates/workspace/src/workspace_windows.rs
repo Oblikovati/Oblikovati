@@ -12,7 +12,7 @@ use oblikovati_api::{
     },
     wire::{CameraView, ViewInfo},
 };
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, NamedViews};
 use oblikovati_storage::{DocumentFiles, ViewOptics};
 
 /// The number of a window is above the bits of its document in the window identity.
@@ -68,9 +68,21 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(oblikovati_workspace::Workspace::new(files).camera_names().is_empty());
     /// ```
     pub fn camera_names(&self) -> Vec<String> {
-        let known = &self.state.shell.stores.document_views;
-        let views = self.active_document_id().and_then(|id| known.get(&id));
-        views.map_or_else(Vec::new, |it| it.named.keys().cloned().collect())
+        let cameras = self.document_cameras().into_iter();
+        let cameras = cameras.flat_map(NamedViews::entries);
+        cameras.map(|(name, _)| name.to_owned()).collect()
+    }
+
+    /// The cameras that the active document keeps; `None` without a document.
+    ///
+    /// # Example
+    /// ```
+    /// let files = oblikovati_workspace::MemoryDocumentFiles::default();
+    /// assert!(oblikovati_workspace::Workspace::new(files).document_cameras().is_none());
+    /// ```
+    pub fn document_cameras(&self) -> Option<&NamedViews> {
+        let document = self.active_document()?;
+        Some(&document.metadata().named_views)
     }
 
     /// Open one more window on the active document, with the camera of the window in front.

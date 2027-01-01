@@ -228,3 +228,20 @@ fn where_used_names_the_body() {
     let count = |labels: &[String]| labels.iter().filter(|it| *it == "Solid1").count();
     assert_eq!(count(&after), count(&before) + 1, "{after:?}");
 }
+
+/// The first right click closes only the old menu when a row waits for the press (#4405).
+#[test]
+fn a_right_click_beside_an_open_menu_opens_the_menu_of_the_row() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = browser_over_part();
+    let [left, top, _, bottom] = probe.find("Ocean").bounds;
+    probe.press("Ocean", GuiPointerButton::Right);
+    probe.press("Where Used", LEFT);
+    for pressed in [true, false] {
+        let key = GuiKey::Escape;
+        probe.frame(vec![GuiInputEvent::Key { key, pressed }]);
+    }
+    let beside = [left + 8., (top + bottom) / 2.];
+    probe.press_at(beside, GuiPointerButton::Right);
+    assert!(probe.labels().iter().any(|it| it == "Where Used"));
+}

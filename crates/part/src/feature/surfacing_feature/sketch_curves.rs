@@ -103,30 +103,35 @@ fn spline2d_to_nurbs(
 pub(crate) fn extract_spatial_sketch_curves(
     spatial: &SpatialSketch,
 ) -> Result<Vec<NurbsCurve3D>, String> {
+    let curves = spatial_sketch_curves(spatial)?.into_iter();
+    Ok(curves.map(|(_, curve)| curve).collect())
+}
+
+type NamedCurves = Vec<(SketchEntityId, NurbsCurve3D)>;
+
+/// As [`extract_spatial_sketch_curves`], each with its entity ID.
+pub(crate) fn spatial_sketch_curves(spatial: &SpatialSketch) -> Result<NamedCurves, String> {
     let mut out = Vec::new();
     for line in spatial.lines() {
         if let Some((a, b)) = spatial.line_endpoints(line) {
-            out.push(NurbsCurve3D::line(a, b));
+            out.push((line.id, NurbsCurve3D::line(a, b)));
         }
     }
     push_spatial_splines(spatial, &mut out)?;
     push_spatial_arcs(spatial, &mut out)?;
     for c in spatial.circles() {
-        out.push(exact_rational_circle_3d(
-            c.center, c.normal, c.x_axis, c.radius,
-        )?);
+        let circle = exact_rational_circle_3d(c.center, c.normal, c.x_axis, c.radius)?;
+        out.push((c.id, circle));
     }
     Ok(out)
 }
 
-fn push_spatial_splines(
-    spatial: &SpatialSketch,
-    out: &mut Vec<NurbsCurve3D>,
-) -> Result<(), String> {
+fn push_spatial_splines(spatial: &SpatialSketch, out: &mut NamedCurves) -> Result<(), String> {
     for spline in spatial.splines() {
         let pts = spatial_spline_points(spatial, &spline.control_vertices)?;
         if pts.len() >= 2 {
-            out.push(NurbsCurve3D::from_cvs(3.min(pts.len() - 1), pts, None)?);
+            let curve = NurbsCurve3D::from_cvs(3.min(pts.len() - 1), pts, None)?;
+            out.push((spline.id, curve));
         }
     }
     Ok(())
@@ -146,18 +151,14 @@ fn spatial_spline_points(
         .collect()
 }
 
-fn push_spatial_arcs(spatial: &SpatialSketch, out: &mut Vec<NurbsCurve3D>) -> Result<(), String> {
+fn push_spatial_arcs(spatial: &SpatialSketch, out: &mut NamedCurves) -> Result<(), String> {
     for arc in spatial.arcs() {
         let c = spatial_pt(spatial, arc.center, "center")?;
         let s = spatial_pt(spatial, arc.start, "start")?;
         if let Some(x_axis) = vec3::normalize(vec3::sub(s, c), crate::tolerances::SINGULARITY_TOL) {
-            out.push(exact_rational_arc_3d(
-                c,
-                arc.normal,
-                x_axis,
-                arc.radius,
-                arc.sweep_radians,
-            )?);
+            let (normal, radius) = (arc.normal, arc.radius);
+            let curve = exact_rational_arc_3d(c, normal, x_axis, radius, arc.sweep_radians)?;
+            out.push((arc.id, curve));
         }
     }
     Ok(())

@@ -100,6 +100,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.cv_panel_is_open()
             || self.transform_panel_is_open()
             || self.move_panel_is_open()
+            || self.pivot_panel_is_open()
+            || self.vector_panel_is_open()
             || self.stroke_panel_is_open()
     }
 
@@ -130,6 +132,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_transform_panel(keep_open)
             || self.commit_move_panel(keep_open)
             || self.commit_stroke_panel(keep_open)
+            || self.commit_pivot_panel(keep_open)
+            || self.commit_vector_panel(keep_open)
             || self.commit_section_editor(keep_open)
             || self.commit_plane_editor(keep_open)
             || self.commit_settings_window(keep_open)

@@ -28,12 +28,12 @@ use cucumber::{given, then, when};
 use oblikovati_api::wire::UpdateDocumentArgs;
 
 pub(super) const PROJECT: &str = "Surface.ProjectCos";
-const VECTOR_OPTIONS: &str = "Vector Options";
+pub(super) const VECTOR_OPTIONS: &str = "Vector Options";
 const LIMITS_MM: [(&str, f64); 2] = [("Positive Distance", 17.5), ("Negative Distance", 18.5)];
 const DOWN: Point3 = [0.0, 0.0, -1.0];
 const SAMPLES: usize = 9;
 
-fn add_above(world: &mut BddWorld) {
+pub(super) fn add_above(world: &mut BddWorld) {
     add_arch(world);
     create_cv_curve(world, SOURCE, &ABOVE);
 }
@@ -93,7 +93,7 @@ fn moved_to_level(
     places.iter().map(moved).collect()
 }
 
-fn assert_below_source(world: &BddWorld) {
+pub(super) fn assert_below_source(world: &BddWorld) {
     let places = places_on_patch(world, &made(world));
     assert_projected_along(world, &places, DOWN, (2, ABOVE[0][2]));
 }
@@ -179,6 +179,11 @@ fn when_project(world: &mut BddWorld) {
 
 #[when("I project the curve along the picked vector object")]
 fn when_project_along_object(world: &mut BddWorld) {
+    project_along_object(world);
+}
+
+/// Project the source along the picked row of the vector.
+pub(super) fn project_along_object(world: &mut BddWorld) {
     begin(world, PROJECT);
     set_open_choice(world, VECTOR_OPTIONS, "Picked");
     pick_inputs(world);

@@ -13,7 +13,7 @@ pub(in crate::runtime) mod checkpoints;
 mod cloud_import;
 mod exports;
 pub(in crate::runtime) mod new_file;
-mod show_image;
+pub(in crate::runtime) mod show_image;
 pub(in crate::runtime) mod system_report;
 mod tool_resets;
 mod vector_file;
@@ -99,10 +99,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             window_image::COMMAND => self.open_file_panel(window_image::panel()),
             system_report::COMMAND => self.open_file_panel(self.system_report_panel()),
             show_image::COMMAND => self.open_file_panel(show_image::panel()),
-            show_image::CLOSE => self.frame.image_view = None,
+            show_image::CLOSE => self.close_image(),
             new_file::COMMAND => self.open_file_panel(self.new_file_panel()?),
             _ => {
-                return Ok(self.try_checkpoint_command(command)?
+                return Ok(self.try_image_channel(command)
+                    || self.try_checkpoint_command(command)?
                     || self.try_reset_command(command)?
                     || self.try_export_command(command)?);
             }

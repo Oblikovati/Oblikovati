@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The universal manipulator and Zero Transforms (#4304). The application has no manipulator and no
-//! scale tool, thus these steps fail at the first control that is absent (#4405).
+//! The universal manipulator and Zero Transforms (#4304). The application has no manipulator,
+//! thus its steps fail at the first control that is absent (#4405).
 
-use super::known_patch::{assert_each_cv, cvs, flat_patch, move_surface, turn_surface, turned};
+use super::known_patch::{
+    assert_each_cv, cvs, flat_patch, move_surface, scale_surface, turn_surface, turned,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
             audit::drawn_panels::{click_place, look_down_at},
             shared::start_named_tool,
-            tool_picks::accept,
             tool_windows::{fill_field, open_tool},
         },
         expect,
@@ -49,12 +50,6 @@ fn when_drag_z_ring_deg(world: &mut BddWorld, degrees: f64) {
 #[then(regex = r"^the picked object rotates (\d+(?:\.\d+)?) degrees about Z$")]
 fn then_object_rotates(world: &mut BddWorld, degrees: f64) {
     assert_each_cv(world, |start| turned(start, degrees));
-}
-
-fn scale_surface(world: &mut BddWorld, factor: f64) {
-    open_tool(world, "Scale Transform");
-    fill_field(world, "Scale", &factor.to_string());
-    accept(world);
 }
 
 #[given("a surface that has been moved, rotated and scaled")]

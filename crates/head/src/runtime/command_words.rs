@@ -88,6 +88,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.frame.cv_moves.typed(line))
             .or_else(|| self.frame.cv_transform.typed(line))
             .or_else(|| self.frame.object_move.typed(line))
+            .or_else(|| self.frame.object_pivot.typed(line))
+            .or_else(|| self.frame.construction_vector.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
@@ -99,6 +101,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.frame.object_move.is_running() {
             return self.type_in_move_tool(typed);
+        }
+        if self.frame.object_pivot.is_running() {
+            return self.type_in_pivot_tool(typed);
+        }
+        if self.frame.construction_vector.is_running() {
+            return self.type_in_vector_tool(typed);
         }
         match self.frame.direct_body_pick.is_running() {
             true => self.type_in_body_tool(typed),

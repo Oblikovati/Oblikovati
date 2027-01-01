@@ -41,8 +41,8 @@ fn press_of(ui: &Ui, is_chosen: bool) -> RowPress {
     if is_chosen {
         return RowPress::Choose;
     }
-    let is_menu = ui.is_item_hovered() && ui.is_mouse_clicked(MouseButton::Right);
-    if is_menu {
+    // The press closes a menu that is open on another row, thus only the release finds this row.
+    if ui.is_item_hovered() && ui.is_mouse_released(MouseButton::Right) {
         RowPress::Menu
     } else {
         RowPress::Nothing

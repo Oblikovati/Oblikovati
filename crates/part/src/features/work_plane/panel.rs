@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the work planes as `workPlanes.create` arguments.
 use super::direction::opposite;
-use crate::features::{
-    panel_input::{PanelInput, PanelRequest},
-    wire_helpers::{plane_ref, wire_err},
+use crate::{
+    features::{
+        panel_input::{PanelInput, PanelRequest},
+        wire_helpers::{plane_ref, wire_err},
+    },
+    tolerances::GEOMETRIC_COINCIDENCE_TOL,
+    vec3,
 };
 use oblikovati_api::{
     types::{
@@ -107,7 +111,24 @@ pub(super) fn ordered(
     Ok(json!(refs))
 }
 
+/// True when `c` is on the line through `a` and `b`, or when `a` and `b` are at the same place.
+fn on_one_line(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> bool {
+    let (along, to) = (vec3::sub(b, a), vec3::sub(c, a));
+    let normal = vec3::cross(along, to);
+    let limit = GEOMETRIC_COINCIDENCE_TOL;
+    vec3::dot(normal, normal) <= limit * limit * vec3::dot(along, along).max(limit * limit)
+}
+
 pub(super) fn three_points(input: &mut PanelInput<'_>) -> Request {
+    let places = input.points("points")?;
+    if let [a, b, c] = places[..]
+        && on_one_line(a, b, c)
+    {
+        return Err(wire_err(
+            "points are collinear",
+            "three points of a triangle",
+        ));
+    }
     let points = input.point_links("points")?;
     let refs = ordered(input, "normal", points)?;
     Ok(create(WORK_PLANE_THREE_POINTS.0.as_ref(), refs))
