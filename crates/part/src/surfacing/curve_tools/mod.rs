@@ -5,8 +5,10 @@
 mod combine;
 mod crossing;
 mod cut_loops;
+mod division;
 pub mod edit;
 pub mod fillet;
+mod inflection;
 pub mod keypoint_ext;
 mod math;
 mod sample_fit;
@@ -20,6 +22,8 @@ mod crossing_tests;
 #[cfg(test)]
 mod cut_loops_tests;
 #[cfg(test)]
+mod division_tests;
+#[cfg(test)]
 mod sample_fit_tests;
 #[cfg(test)]
 mod stroke_fit_tests;
@@ -28,6 +32,8 @@ mod tangent_line_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use division::{crossing_places, divisions};
+pub(crate) use inflection::inflections;
 pub(crate) use sample_fit::fit_through;
 pub(crate) use stroke_fit::{StrokeFit, fit_stroke};
 

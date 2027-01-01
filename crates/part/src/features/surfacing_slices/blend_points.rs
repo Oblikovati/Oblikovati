@@ -71,7 +71,7 @@ impl PartDocument {
         let Ok(PartFeatureDefinition::Surfacing(surface)) = found else {
             return Ok(None);
         };
-        if !goes_through_points(surface) {
+        if !surface.goes_through_points() {
             return Ok(None);
         }
         let live = surface.resolve_with_snapshot(&self.to_eval_snapshot(), Some(id));
@@ -93,14 +93,17 @@ impl PartDocument {
     }
 }
 
-fn goes_through_points(surface: &SurfacingFeatureDefinition) -> bool {
-    matches!(
-        surface.curve_edit_recipe(),
-        Some(CurveEditRecipe::Snapped {
-            is_edit_point: true,
-            ..
-        })
-    )
+impl SurfacingFeatureDefinition {
+    /// Whether the user gave the points of the curve, and not its CVs.
+    pub(super) fn goes_through_points(&self) -> bool {
+        matches!(
+            self.curve_edit_recipe(),
+            Some(CurveEditRecipe::Snapped {
+                is_edit_point: true,
+                ..
+            })
+        )
+    }
 }
 
 fn refused(cause: &str) -> DomainError {
