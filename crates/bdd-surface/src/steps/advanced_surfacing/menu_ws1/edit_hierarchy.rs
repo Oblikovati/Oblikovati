@@ -10,8 +10,7 @@ use crate::steps::advanced_surfacing::audit::{
     notes::{recall, remember, start_not_made},
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
-    assert_redo_disabled, ensure_cv_curve,
-    redo_live_transaction, undo_live_transaction,
+    assert_redo_disabled, ensure_cv_curve, redo_live_transaction, undo_live_transaction,
 };
 use crate::steps::advanced_surfacing::{
     menu_ws1::edit_clipboard::THREE_SURFACES,
