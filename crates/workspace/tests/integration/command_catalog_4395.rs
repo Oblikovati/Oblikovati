@@ -59,9 +59,7 @@ const ISSUE_4395_CANONICAL_IDS: &[&str] = &[
 const EXPLICITLY_UNAVAILABLE_BDD_COMMANDS: &[&str] = &[
     "Manage.ExtractIFeature",
     "Manage.InsertIFeature",
-    "Surface.CenterPivot",
     "Surface.LocalAxes",
-    "Surface.SetPivot",
 ];
 
 const COMMAND_FAMILIES: &[&str] = &[
@@ -312,6 +310,26 @@ fn part_4424_commands_are_in_vocabulary_catalog_and_resolve_aliases() {
     }
 }
 
+/// The search finds a tool of the window, and a host without a window does not tell that it ran.
+#[test]
+fn a_tool_of_the_window_is_in_the_catalog_and_tells_that_it_needs_the_window() {
+    let (mut ws, mut guids, _) = part_workspace("Part");
+    for (name, id) in [
+        ("Center Pivot", "Surface.CenterPivot"),
+        ("Set Pivot", "Surface.SetPivot"),
+        ("Construction Vector", "Surface.ConstructionVector"),
+    ] {
+        let found = ws.catalog().resolve_id_or_alias(name);
+        assert_eq!(found.map(|it| it.id.as_str()), Some(id), "{name}");
+        let host = oblikovati_workspace::WorkspaceHost::new(&mut ws, &mut guids, "test");
+        let request = serde_json::to_vec(&json!({ "id": id })).expect("encode execute");
+        let refused = host.call(METHOD_COMMANDS_EXECUTE, &request);
+        let text = refused.expect_err("no window").to_string();
+        let expected = format!("{id} needs the window of the application");
+        assert!(text.contains(&expected), "{text}");
+    }
+}
+
 #[test]
 fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
     let (mut ws, mut guids, _) = part_workspace("Part");
@@ -325,7 +343,6 @@ fn unimplemented_vocabulary_commands_are_not_enabled_or_silently_executed() {
     let commands = listed["commands"].as_array().expect("commands array");
 
     for id in [
-        "Surface.CenterPivot",
         "Surface.LocalAxes",
         "View.Realistic",
         "SheetMetal.Flange",
