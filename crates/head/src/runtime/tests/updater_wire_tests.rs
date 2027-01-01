@@ -174,11 +174,7 @@ fn refused_or_unimplemented_wire_commands_do_not_emit_false_command_ended_events
     );
     rt.workspace_mut().take_addin_events();
 
-    for id in [
-        "Surface.SetLocalAxes",
-        "Tools.MaterialBrowser",
-        "Sketch.Line",
-    ] {
+    for id in ["Surface.LocalAxes", "Tools.MaterialBrowser", "Sketch.Line"] {
         let args = serde_json::to_vec(&serde_json::json!({ "id": id })).unwrap();
         let mut capture = super::dummy_capture;
         let err = rt
