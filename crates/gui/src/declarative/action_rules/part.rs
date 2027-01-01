@@ -52,6 +52,8 @@ fn new_feature(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::OpenChamfer => ready,
         Action::OpenExtrude => extrude::open(state),
         Action::OpenFeatureEdit(feature) => can_edit_feature(state, *feature),
+        // The window stays open beside each tool, thus it does not wait for a transaction.
+        Action::SubdivCheck(_) => state.subdiv_check.is_some(),
         _ => return None,
     })
 }

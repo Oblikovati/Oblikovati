@@ -148,7 +148,7 @@ fn text(value: Option<Value>) -> PanelValue {
     PanelValue::Text(value.map_or_else(String::new, |value| value.to_string()))
 }
 
-fn settings_of(snap: CurveSnapRecipe) -> Value {
+pub(super) fn settings_of(snap: CurveSnapRecipe) -> Value {
     let mut settings = json!({
         "continuity": continuity_name(snap.continuity),
         "scale": snap.scale.to_string(),

@@ -71,8 +71,7 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the bend path of the rig is the same chain of two curves|\
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\
-    the blend curve has degree 7 and Uniform knot spacing|\
-    the blend point is at the same position as before the save and does not move with the surface\
+    the blend curve has degree 7 and Uniform knot spacing\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
