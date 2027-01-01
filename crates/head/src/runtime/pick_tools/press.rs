@@ -111,7 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             let kind = takes.unwrap_or(Takes::Bodies(BodyKind::Normal));
             let hit = self.items_in(kind, PixelWindow::of_drag(press.at, at))?;
-            let hit = self.with_layers(hit)?;
+            let hit = self.with_companions(hit)?;
             let change = takes.map_or(PickChange::Replace, |_| change_of(press.button));
             self.change_picks(hit, change);
             return Ok(());
@@ -129,7 +129,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn change_hit(&mut self, hit: Vec<String>, change: PickChange) -> Result<(), String> {
-        let hit = self.with_layers(hit)?;
+        let hit = self.with_companions(hit)?;
         if hit.is_empty() {
             self.status_message = "Nothing to pick at this place".into();
         } else {

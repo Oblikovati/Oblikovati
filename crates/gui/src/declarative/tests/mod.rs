@@ -10,6 +10,7 @@ mod assembly_simplify_tests;
 mod asset_panel_tests;
 mod base_feature_tests;
 mod bom_window_tests;
+mod browser_groups_tests;
 mod browser_layers_tests;
 mod browser_locators_tests;
 mod browser_representations_tests;

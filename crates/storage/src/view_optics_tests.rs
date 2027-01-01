@@ -11,6 +11,7 @@ fn section_view() -> ViewOptics {
         scales: None,
         kept_scales: Some([1.0, 5.0]),
         planes: Some([0.1, 30.0]),
+        xray: Some(0.5),
     }
 }
 
@@ -39,6 +40,16 @@ fn planes_in_the_wrong_order_are_refused() {
     };
     let refused = part().with_view_optics(&wrong).unwrap_err();
     assert!(refused.0.contains("expected scales"), "{refused:?}");
+}
+
+#[test]
+fn an_xray_opacity_above_one_is_refused() {
+    let wrong = ViewOptics {
+        xray: Some(2.0),
+        ..ViewOptics::default()
+    };
+    let refused = part().with_view_optics(&wrong).unwrap_err();
+    assert!(refused.0.contains("from 0 to 1"), "{refused:?}");
 }
 
 #[test]

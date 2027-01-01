@@ -3,6 +3,8 @@
 //! and a reopen of the document (#4405).
 
 use super::super::shared::create_cv_curve;
+use super::super::tree_rows::{assert_children, assert_top_level};
+use super::body_groups::group_bodies;
 use super::collections::{
     add_flat_patch, assert_collection_no_color, assert_collection_rgb, body_keys,
     create_collection, create_set_of_panels, find_collection, rename_collection, rgb,
@@ -97,18 +99,17 @@ fn given_grouped_curves(world: &mut BddWorld) {
         let cvs = [[0.0, y, 0.0], [3.0, y, 1.0], [6.0, y, 1.0], [9.0, y, 0.0]];
         create_cv_curve(world, name, &cvs);
     }
-    let keys = body_keys(world, &GROUPED_CURVES);
-    create_collection(world, "grp2", None, Some(keys));
+    group_bodies(world, "grp2", &GROUPED_CURVES);
 }
 
 #[then("the top level contains the group \"grp2\"")]
 fn then_group_exists(world: &mut BddWorld) {
-    let _ = find_collection(world, "grp2");
+    assert_top_level(world, "grp2");
 }
 
 #[then("the children of \"grp2\" are \"k1\" then \"k2\"")]
 fn then_group_children_in_order(world: &mut BddWorld) {
-    assert_members(world, "grp2", &GROUPED_CURVES);
+    assert_children(world, "grp2", &GROUPED_CURVES);
 }
 
 #[given("layer A has the colour red 200, green 40, blue 10")]
