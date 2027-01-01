@@ -125,12 +125,16 @@ fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
         .collect()
 }
 
+fn position(point: WorkPointInfo) -> Point3 {
+    let at = point.position.expect("a position");
+    at.try_into().expect("three coordinates")
+}
+
 /// The places in cm of the Work Points of the part, which must be good.
 fn places(world: &BddWorld) -> Vec<Point3> {
     let place = |point: WorkPointInfo| {
         assert!(point.healthy, "the point: {}", point.reason);
-        let at = point.position.expect("a position");
-        at.try_into().expect("three coordinates")
+        position(point)
     };
     points(world).into_iter().map(place).collect()
 }
@@ -280,10 +284,14 @@ fn when_delete_curve(world: &mut BddWorld) {
     expect::browser_rows(world, &[CURVE], false);
 }
 
+/// The point also tells which curve it lost.
 #[then("the point remains as a free point at the same position")]
 fn then_point_stays_free(world: &mut BddWorld) {
     let before = super::super::audit::notes::recall(world, LAST_PLACE);
-    let found = work_point(world);
+    let [point] = points(world).try_into().expect("one Work Point");
+    let tells_loss = !point.healthy && point.reason.contains(CURVE);
+    assert!(tells_loss, "expected the lost {CURVE}, got {point:?}");
+    let found = position(point);
     assert!(
         distance(found, [before[0], before[1], before[2]]) <= SAME_POINT_CM,
         "expected the point at {before:?} cm, got {found:?} cm"
