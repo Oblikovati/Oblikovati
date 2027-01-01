@@ -98,7 +98,8 @@ fn an_edit_of_the_output_keeps_the_mark() {
     let (mut part, sides, surface) = square();
     delete(&mut part, sides[0]).unwrap();
     let edit = json!({ "id": surface.0, "scalars": [{ "index": 0, "value": "2" }] });
-    part.request("features.edit", &edit).unwrap();
+    part.request(oblikovati_api::wire::METHOD_FEATURES_EDIT, &edit)
+        .unwrap();
     assert_eq!(health(&mut part, surface), "History broken");
 }
 
@@ -110,4 +111,57 @@ fn a_changed_name_refuses_the_deletion() {
     assert!(require_same_keys(FeatureId(3), &before, &before).is_ok());
     let refused = require_same_keys(FeatureId(3), &before, &after).unwrap_err();
     assert!(refused.to_string().contains("FeatureId(7)"), "{refused}");
+}
+
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
+}
+
+const BENT: [[f64; 3]; 4] = [[0.0; 3], [1.0, 3.0, 0.0], [5.0, 3.0, 1.0], [9.0, 0.0, 0.0]];
+
+/// The half of the length of the curve with the control points `BENT`, from many short lines.
+fn middle_of_bent(offset: f64) -> [f64; 3] {
+    let at = |step: u32| -> [f64; 3] {
+        let (t, s) = (f64::from(step) / 2.0e4, 1.0 - f64::from(step) / 2.0e4);
+        let parts = [s * s * s, 3.0 * s * s * t, 3.0 * s * t * t, t * t * t];
+        std::array::from_fn(|i| (0..4).map(|k| parts[k] * BENT[k][i]).sum())
+    };
+    let step = |k: u32| distance(at(k + 1), at(k));
+    let full: f64 = (0..20_000).map(step).sum();
+    let mut passed = 0.0;
+    let middle = (0..20_000).find(|k| {
+        passed += step(*k);
+        passed >= full / 2.0
+    });
+    let [x, y, z] = at(middle.unwrap());
+    [x, y, z + offset]
+}
+
+fn assert_point(part: &mut Fixture, point: FeatureId, expected: [f64; 3]) {
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let found = evaluated.datum_point(point).unwrap();
+    let gap = distance(found, expected);
+    assert!(gap < 1.0e-3, "{found:?}, expected {expected:?}"); // tol:test
+}
+
+/// A point at the middle of a free curve follows it, and stays after the deletion of the curve.
+#[test]
+fn a_point_on_a_deleted_curve_stays_as_a_free_point() {
+    use super::super::{PartFeatureKind, test_args_fixture::selected};
+    let mut part = fixture();
+    part.add("cvCurve", json!({"points": BENT, "degree": 3}));
+    let curve = newest(&part);
+    let edge = part.edges().remove(0).0;
+    let picked = [("edge", selected([&edge]))];
+    part.panel(PartFeatureKind::WorkPointFromGeometry, &picked);
+    let point = newest(&part);
+    assert_point(&mut part, point, middle_of_bent(0.0));
+    let moved = BENT.map(|[x, y, z]| [x, y, z + 2.0]);
+    let args = json!({"id": curve.0, "args": {"points": moved, "degree": 3}});
+    part.request(oblikovati_api::wire::METHOD_FEATURES_EDIT, &args)
+        .unwrap();
+    assert_point(&mut part, point, middle_of_bent(2.0));
+    delete(&mut part, curve).unwrap();
+    assert!(part.doc.features().get(curve).is_err());
+    assert_point(&mut part, point, middle_of_bent(2.0));
 }

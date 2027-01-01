@@ -97,3 +97,21 @@ fn the_direction_turns_the_offset_plane_around() {
     assert_eq!(part.shown("distance"), typed("4 mm"));
     assert_eq!(part.shown("direction"), chosen("Flip"));
 }
+
+#[test]
+fn three_points_on_one_line_make_no_plane() {
+    let mut part = fixture();
+    for x in [1.0, 2.0] {
+        let args = serde_json::json!({ "kind": "position", "at": [x, 0.0, 0.0] });
+        part.request("workPoints.create", &args).unwrap();
+    }
+    let ids = part.doc.features().features().iter().map(|it| it.id().0);
+    let mut points: Vec<String> = ids.map(|id| format!("point/{id}")).collect();
+    points.insert(0, "origin/point/center".into());
+    let [a, b, c] = &points[..] else {
+        panic!("expected three points, got {points:?}");
+    };
+    let points = [("points", selected([a, b, c]))];
+    let kind = Kind::WorkPlaneThroughThreePoints;
+    part.assert_panel_refused(kind, &points, "points are collinear");
+}
