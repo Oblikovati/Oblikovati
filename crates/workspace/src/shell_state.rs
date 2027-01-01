@@ -20,7 +20,7 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_storage::ViewOptics;
 use std::collections::BTreeMap;
 
-/// Per-document view tabs, layout, and named camera snapshots.
+/// Per-document view tabs and layout.
 #[derive(Clone, Debug)]
 pub(crate) struct DocumentViewsState {
     pub(crate) views: Vec<ViewInfo>,
@@ -30,7 +30,6 @@ pub(crate) struct DocumentViewsState {
     pub(crate) optics: Vec<ViewOptics>,
     pub(crate) active_index: usize,
     pub(crate) layout: ViewLayout,
-    pub(crate) named: BTreeMap<String, CameraView>,
 }
 
 impl DocumentViewsState {
@@ -44,7 +43,6 @@ impl DocumentViewsState {
             optics: vec![ViewOptics::default()],
             active_index: 0,
             layout: LAYOUT_SINGLE,
-            named: BTreeMap::new(),
         }
     }
 

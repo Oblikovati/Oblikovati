@@ -31,6 +31,7 @@ mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
+mod named_cameras;
 mod occurrence_tree;
 pub(crate) mod opposite_hand;
 mod option_checks;
@@ -290,6 +291,7 @@ fn insert_shell_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, shell_prefs::METHODS);
     insert_all(methods, shell_ui::METHODS);
     insert_all(methods, shell_views::METHODS);
+    insert_all(methods, named_cameras::METHODS);
     insert_all(methods, shell_documents::METHODS);
 }
 
@@ -348,6 +350,7 @@ fn dispatch_shell_ui(
         .or_else(|| in_place::try_dispatch(ws, method, request))
         .or_else(|| shell_prefs::try_dispatch(ws, method, request))
         .or_else(|| shell_ui::try_dispatch(ws, method, request))
+        .or_else(|| named_cameras::try_dispatch(ws, method, request))
         .or_else(|| shell_views::try_dispatch(ws, method, request))
         .or_else(|| views_selection::try_dispatch(ws, method, request))
 }

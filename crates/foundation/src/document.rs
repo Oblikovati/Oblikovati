@@ -9,6 +9,7 @@ use crate::{
     guid::DocumentGuid,
     ids::{DocumentId, ParameterId},
     interest::DocumentInterests,
+    named_view::NamedViews,
     property::DocumentProperties,
     resource::DocumentResource,
 };
@@ -61,6 +62,8 @@ pub struct DocumentMetadata {
     pub attributes: DocumentAttributes,
     pub attachments: DocumentAttachments,
     pub interests: DocumentInterests,
+    /// The cameras that the user keeps under a name.
+    pub named_views: NamedViews,
     pub resources: BTreeMap<String, DocumentResource>,
 }
 
