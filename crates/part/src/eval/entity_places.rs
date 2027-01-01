@@ -13,6 +13,8 @@ use std::{cell::RefCell, collections::BTreeMap};
 pub type EntityPlace = (usize, usize, usize);
 
 type Keys = Vec<Vec<u8>>;
+/// The keys of the faces, or of the edges for `true`, of the body with an index.
+type Lists = BTreeMap<(usize, bool), Keys>;
 
 impl EvaluatedPart {
     /// A search for faces and edges by their key. It gives the same place as the key lists of
@@ -31,26 +33,28 @@ impl EvaluatedPart {
     /// assert_eq!(place_of(GeometryKind::Face, "00"), None);
     /// ```
     pub fn entity_places(&self) -> impl Fn(GeometryKind, &str) -> Option<EntityPlace> + '_ {
-        let listed = RefCell::new(BTreeMap::<(usize, bool), Keys>::new());
+        let listed = RefCell::new(BTreeMap::new());
         move |kind, text| {
-            let key = decode_hex_key(text)
-                .ok()
-                .filter(|key| hex_key(key) == text)?;
+            let key = decode_hex_key(text).ok();
+            let key = key.filter(|key| hex_key(key) == text)?;
             let is_edge = match kind {
                 GeometryKind::Edge => true,
                 GeometryKind::Face => false,
                 GeometryKind::Vertex | GeometryKind::Body => return None,
             };
-            let bodies = self.evaluation().ordered_bodies().enumerate();
-            let mut owners = bodies.filter(|(_, body)| self.owns(body, &key, is_edge));
-            owners.find_map(|(index, body)| {
-                let mut listed = listed.borrow_mut();
-                let keys = listed.entry((index, is_edge));
-                let keys = keys.or_insert_with(|| self.keys_of(body, is_edge));
-                let at = keys.iter().position(|it| *it == key)?;
-                Some((index, at, keys.len()))
-            })
+            self.place_in_lists(&mut listed.borrow_mut(), &key, is_edge)
         }
+    }
+
+    fn place_in_lists(&self, listed: &mut Lists, key: &[u8], is_edge: bool) -> Option<EntityPlace> {
+        let bodies = self.evaluation().ordered_bodies().enumerate();
+        let mut owners = bodies.filter(|(_, body)| self.owns(body, key, is_edge));
+        owners.find_map(|(index, body)| {
+            let keys = listed.entry((index, is_edge));
+            let keys = keys.or_insert_with(|| self.keys_of(body, is_edge));
+            let at = keys.iter().position(|it| it == key)?;
+            Some((index, at, keys.len()))
+        })
     }
 
     fn owns(&self, body: &NamedSolid, key: &[u8], is_edge: bool) -> bool {

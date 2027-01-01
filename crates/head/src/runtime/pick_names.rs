@@ -62,17 +62,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let places = part.as_ref().map(|part| part.entity_places());
         self.refresh_document_projection();
         let projection = &self.frame.projection;
-        let known = KnownNames {
+        KnownNames {
             bodies: &bodies,
             place_of: &|kind, key| places.as_ref()?(kind, key),
             browser: projection.browser(),
             components: projection.components(),
-        };
-        let named = |items: &Vec<String>| items.iter().map(|item| known.of(item)).collect();
-        let picks = picks.iter();
-        picks
-            .map(|(id, items)| (id.clone(), named(items)))
-            .collect()
+        }
+        .of_all(picks)
     }
 }
 
@@ -87,6 +83,14 @@ struct KnownNames<'a> {
 }
 
 impl KnownNames<'_> {
+    fn of_all(&self, picks: &FieldPicks) -> FieldPicks {
+        let named = |items: &Vec<String>| items.iter().map(|item| self.of(item)).collect();
+        let picks = picks.iter();
+        picks
+            .map(|(id, items)| (id.clone(), named(items)))
+            .collect()
+    }
+
     fn of(&self, item: &str) -> String {
         match ModelItem::of(item) {
             ModelItem::Origin(origin) => origin.label().to_owned(),
