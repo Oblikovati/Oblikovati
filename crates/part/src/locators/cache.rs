@@ -8,13 +8,14 @@
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     measurement::{LocatorReading, Resolved},
+    model_check::ModelDefect,
     number_field::{LEAST_SHOWN, MOST_SHOWN},
     table_fields::PRECISION,
 };
 use crate::{eval::EvaluatedPart, kernel::body_queries::deviation_range::has_same_geometry};
 use std::{
     collections::BTreeMap,
-    sync::{MutexGuard, PoisonError},
+    sync::{Arc, MutexGuard, PoisonError},
 };
 
 /// The measurements that are correct until their own geometry or their own options change.
@@ -23,6 +24,8 @@ pub(crate) struct LocatorCache {
     /// The view shows a part of the values, and the Deviation Table has all of them. Thus a locator
     /// can have two measurements, and the second one is `true`.
     kept: BTreeMap<(u64, bool), Kept>,
+    /// The results of the last Check Model. Another sequence of its table checks nothing again.
+    pub(super) last_check: Arc<Vec<ModelDefect>>,
     #[cfg(test)]
     measurements: usize,
 }

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The places at the knots of a surface or a curve where it is not continuous (#4405).
 
-use super::{comb_stations::comb_pieces, pick::amount_text};
+use super::{comb_stations::comb_pieces, model_check_panel::Check, pick::amount_text};
 use crate::{
     kernel::{
         body_queries::{
@@ -18,8 +18,36 @@ use martensite_tkbrep::topods::Shape;
 use oblikovati_foundation::{Dimension, UnitsOfMeasure};
 
 type Vec3 = [f64; 3];
-/// The problem with its value, the limit, and the place.
-pub(super) type Found = (String, String, Vec3);
+
+/// A problem of an object, before its object is known.
+pub(super) struct Found {
+    pub(super) check: Check,
+    /// The type of the problem and its value.
+    pub(super) problem: String,
+    pub(super) value: String,
+    pub(super) limit: String,
+    pub(super) at: Vec3,
+    /// How many times worse than its limit the value is. The worst one is in the table of the objects.
+    pub(super) badness: f64,
+}
+
+impl Found {
+    /// A problem with a value, or only a name when the value is empty.
+    pub(super) fn new(check: Check, name: &str, [value, limit]: [String; 2], at: Vec3) -> Self {
+        Self {
+            check,
+            problem: format!("{name} {value}").trim_end().to_owned(),
+            value,
+            limit,
+            at,
+            badness: 1.0,
+        }
+    }
+
+    pub(super) fn worse_by(self, badness: f64) -> Self {
+        Self { badness, ..self }
+    }
+}
 
 /// The places of a check on a line of knots.
 const KNOT_STATIONS: Spacing = Spacing::PerSpan(5);
@@ -94,6 +122,15 @@ const NAMES: [&str; 3] = [
     "Internal Curvature Discontinuity",
 ];
 
+/// The table has one column for the three types, thus the value also tells its type.
+fn broken(level: usize, texts: [String; 2], at: Vec3) -> Found {
+    let found = Found::new(Check::TangentBreaks, NAMES[level], texts, at);
+    Found {
+        value: format!("G{level} {}", found.value),
+        ..found
+    }
+}
+
 /// The largest break of each type that is above its limit.
 pub(super) fn largest_breaks(
     breaks: &[KnotBreak],
@@ -108,8 +145,9 @@ pub(super) fn largest_breaks(
     let found = (0..3).filter_map(|level| {
         let sizes = breaks.iter().map(|it| (it.differences[level], it.at));
         let (value, at) = sizes.max_by(|a, b| a.0.total_cmp(&b.0))?;
-        let problem = format!("{} {}", NAMES[level], text(level, value));
-        (value > limits[level]).then(|| (problem, text(level, limits[level]), at))
+        let texts = [value, limits[level]].map(|it| text(level, it));
+        let found = || broken(level, texts, at).worse_by(value / limits[level]);
+        (value > limits[level]).then(found)
     });
     found.collect()
 }
