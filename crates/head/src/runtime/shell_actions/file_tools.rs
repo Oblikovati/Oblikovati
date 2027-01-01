@@ -10,6 +10,7 @@ use std::path::Path;
 
 mod cage_file;
 pub(in crate::runtime) mod checkpoints;
+mod cloud_import;
 mod exports;
 pub(in crate::runtime) mod system_report;
 mod tool_resets;
@@ -18,7 +19,8 @@ mod vector_file;
 const SAVE_NEXT: &str = "File.SaveNextVersion";
 /// The label of the field, which is also its name.
 const FILE_NAME: &str = "File Name";
-const PANELS: [&str; 8] = [
+const PANELS: [&str; 9] = [
+    cloud_import::COMMAND,
     system_report::COMMAND,
     tool_resets::COMMAND,
     cage_file::COMMAND,
@@ -86,6 +88,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             SAVE_NEXT => self.save_next_version()?,
             cage_file::COMMAND => self.open_cage_panel()?,
+            cloud_import::COMMAND => self.open_file_panel(cloud_import::panel()),
             vector_file::COMMAND => self.open_file_panel(vector_file::panel()),
             system_report::COMMAND => self.open_file_panel(self.system_report_panel()),
             _ => {
@@ -147,6 +150,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match panel.command_id.as_str() {
             checkpoints::COMMAND => self.accept_checkpoint_panel(panel),
             cage_file::COMMAND => self.export_cages(panel),
+            cloud_import::COMMAND => self.import_cloud(panel),
             vector_file::COMMAND => self.export_vector_file(panel),
             // These panels have no value that waits for OK.
             system_report::COMMAND | tool_resets::COMMAND => Ok("Ready".into()),

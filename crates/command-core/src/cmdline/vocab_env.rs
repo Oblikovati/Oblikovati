@@ -154,6 +154,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Tools.ResetAllToolOptions", "RESETALLTOOLOPTIONS", &[], CommandCategory::View, CommandContext::Global, "Open each tool with its default options again.", "RESETALLTOOLOPTIONS"),
     CommandSpec::new("Tools.SystemDiagnostics", "SYSTEMDIAGNOSTICS", &[], CommandCategory::View, CommandContext::Global, "Show the graphics card, its driver, and the system.", "SYSTEMDIAGNOSTICS"),
     CommandSpec::new("Layers.CategoriesLister", "CATEGORIESLISTER", &[], CommandCategory::View, CommandContext::Global, "Show, hide and delete named sets of layers.", "CATEGORIESLISTER"),
+    CommandSpec::new("File.ImportCloud", "IMPORTCLOUD", &[], CommandCategory::View, CommandContext::Global, "Attach some of the points of a large scan file.", "IMPORTCLOUD"),
     CommandSpec::new("View.CanvasLister", "CANVASLISTER", &[], CommandCategory::View, CommandContext::Global, "List the canvases with their visibility and the state of their files.", "CANVASLISTER"),
     CommandSpec::new("Edit.DeleteCanvases", "DELETECANVASES", &[], CommandCategory::View, CommandContext::Global, "Delete the canvases of the picked construction planes.", "DELETECANVASES"),
     CommandSpec::new("Edit.CleanUp", "CLEANUP", &[], CommandCategory::View, CommandContext::Global, "Delete the unused layers, appearances, curves on surfaces and locators of the part.", "CLEANUP"),

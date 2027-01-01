@@ -240,6 +240,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("File.ExportActive", "Export Active As"),
     ("File.ExportPrototype", "Export Rapid Prototype"),
     ("File.ExportContours", "Export Sliced Contours"),
+    ("File.ImportCloud", "Import Cloud"),
     ("Layers.CategoriesLister", "Categories Lister"),
     ("Tools.SystemDiagnostics", "System Diagnostics"),
     ("Tools.ResetAllToolOptions", "Reset All Tool Options"),

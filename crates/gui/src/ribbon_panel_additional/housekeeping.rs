@@ -12,6 +12,7 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Export Active As", "File.ExportActive"),
     ("Export Rapid Prototype", "File.ExportPrototype"),
     ("Export Sliced Contours", "File.ExportContours"),
+    ("Import Cloud", "File.ImportCloud"),
     ("Categories Lister", "Layers.CategoriesLister"),
     ("System Diagnostics", "Tools.SystemDiagnostics"),
     ("Reset All Tool Options", "Tools.ResetAllToolOptions"),

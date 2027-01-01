@@ -350,6 +350,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Export Active As", Glyph::Save),
             ("Export Rapid Prototype", Glyph::Save),
             ("Export Sliced Contours", Glyph::Save),
+            ("Import Cloud", Glyph::InsertImage),
             ("Categories Lister", Glyph::Save),
             ("System Diagnostics", Glyph::Save),
             ("Reset All Tool Options", Glyph::Delete),
