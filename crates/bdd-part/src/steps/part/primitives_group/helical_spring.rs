@@ -137,7 +137,7 @@ fn change_helix_diameter_to_24mm(world: &mut BddWorld) {
 fn finish_3d_sketch(world: &mut BddWorld) {
     // The scenarios of Sketch have an open 3D sketch; the other ones make the sketch with Coil.
     let button = match world.area {
-        Some(BddArea::Sketch) => "Finish Sketch",
+        Some(BddArea::Sketch) => "Finish 3D Sketch",
         _ => "Coil",
     };
     click_part_widget(world, button);
