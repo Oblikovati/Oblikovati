@@ -203,6 +203,7 @@ fn is_part_feature_action(action: &Action) -> bool {
             | Action::OpenShellFeature
             | Action::OpenChamfer
             | Action::OpenFeatureEdit(_)
+            | Action::SubdivCheck(_)
     )
 }
 
