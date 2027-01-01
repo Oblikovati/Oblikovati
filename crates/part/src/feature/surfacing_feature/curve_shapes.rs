@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curves from given points: a line, an arc, a circle, and an ellipse (#4395, #4405).
+use super::KeypointForm;
 use crate::{
     surfacing::{
         curves::NurbsCurve3D,
@@ -72,6 +73,12 @@ impl KeypointShape {
                 keypoint_ellipse(center, major, minor, sweep.to_radians())
             }
         }
+    }
+
+    /// The curve in the form `form`; no form is the exact curve.
+    pub(crate) fn curve_in(&self, form: Option<KeypointForm>) -> Result<NurbsCurve3D, String> {
+        let exact = self.curve()?;
+        form.map_or(Ok(exact.clone()), |form| form.of(&exact))
     }
 
     /// The places on and beside the curve that the user can select: the ends and the middle, and for

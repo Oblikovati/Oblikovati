@@ -7,8 +7,9 @@ use super::{
     },
     ARC_MODES, DEFINITIONS, KIND_KEYPOINT_CURVE, LINE_ARC, LINE_AT_ANGLE, LINE_MODES, RECTANGLE,
     SHAPES,
-    arc_modes::{ARC_MODE, SIDE, arc_request},
+    arc_modes::{ARC_MODE, ROUND, SIDE, arc_request},
     chain::{Part, line_arc, polyline},
+    form_fields::{DEGREE, FORM, FORMS, SPANS, segments, shown_form, with_form},
     keypoint_shape,
     rectangle::rectangle,
 };
@@ -25,11 +26,13 @@ use crate::{
 use serde_json::{Value, json};
 
 const MODE: &str = "mode";
+pub(super) const SEGMENTS: &str = "segments";
 /// The choice between a radius and a diameter for a circle.
 pub(super) const SIZE: &str = "size";
 pub(super) const RADIUS: &str = "Radius";
 pub(super) const DIAMETER: &str = "Diameter";
 pub(super) const TWO_POINT_ARC: &str = ARC_MODES[1].0;
+const CONCENTRIC_ARC: &str = ARC_MODES[3].0;
 
 /// Reset keeps the shape, because a command of the ribbon chose it.
 const RESET: FieldBlueprint = FieldBlueprint::Button {
@@ -45,6 +48,11 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
 
 pub(super) const SECTIONS: &[SectionBlueprint] = &[
     open_section("keypoint_curve", "Keypoint Curve", CURVE_FIELDS),
+    open_section(
+        "circle",
+        "Circle Options for the keypoint circle",
+        &[quantity(SEGMENTS, "Segments", Dimension::Unitless, "1")],
+    ),
     open_section(
         "ellipse",
         "New Ellipse Options",
@@ -84,7 +92,12 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: ARC_MODE,
         label: "Arc Mode",
-        options: &[ARC_MODES[0].0, TWO_POINT_ARC, ARC_MODES[2].0],
+        options: &[
+            ARC_MODES[0].0,
+            TWO_POINT_ARC,
+            ARC_MODES[2].0,
+            CONCENTRIC_ARC,
+        ],
         default_selected: ARC_MODES[0].0,
         radio: true,
     },
@@ -95,6 +108,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
         1,
         Some(1),
     ),
+    picks(ROUND, "Arc or Circle", SelectorKind::Edge, 1, Some(1)),
     picks("points", "Points", SelectorKind::Vertex, 1, None),
     picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
     choice(SIZE, "Size", &[RADIUS, DIAMETER], RADIUS),
@@ -109,10 +123,18 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     quantity("length", "Length", Dimension::Length, "1 cm"),
     toggle("closed", "Close the Polyline", false),
     quantity("degree", "Degree", Dimension::Unitless, "1"),
+    choice(
+        FORM,
+        "Representation",
+        &[FORMS[0].0, FORMS[1].0],
+        FORMS[0].0,
+    ),
+    quantity(DEGREE, "Degree", Dimension::Unitless, "6"),
+    quantity(SPANS, "Spans", Dimension::Unitless, "1"),
 ];
 
 /// The fields of each shape after the shape itself. Lines and arcs have a line for each mode.
-const FIELDS: [(&str, &[&str]); 11] = [
+const FIELDS: [(&str, &[&str]); 12] = [
     (LINE_MODES[0].0, &[MODE, "points", "degree"]),
     (LINE_MODES[1].0, &[MODE, "points", "closed", "degree"]),
     (LINE_MODES[2].0, &[MODE, "reference", "distance"]),
@@ -120,14 +142,25 @@ const FIELDS: [(&str, &[&str]); 11] = [
         LINE_MODES[3].0,
         &[MODE, "reference", "points", "angle", "length", "degree"],
     ),
-    (ARC_MODES[0].0, &[ARC_MODE, "points"]),
+    (ARC_MODES[0].0, &[ARC_MODE, "points", FORM, DEGREE, SPANS]),
     (
         TWO_POINT_ARC,
-        &[ARC_MODE, "points", "axis", "radius", SIDE, "major"],
+        &[
+            ARC_MODE, "points", "axis", "radius", SIDE, "major", FORM, DEGREE, SPANS,
+        ],
     ),
-    (ARC_MODES[2].0, &[ARC_MODE, "points"]),
+    (ARC_MODES[2].0, &[ARC_MODE, "points", FORM, DEGREE, SPANS]),
+    (
+        CONCENTRIC_ARC,
+        &[ARC_MODE, ROUND, "points", "major", FORM, DEGREE, SPANS],
+    ),
     (LINE_ARC, &["points"]),
-    ("Circle", &["points", "axis", SIZE, "radius", "diameter"]),
+    (
+        "Circle",
+        &[
+            "points", "axis", SIZE, "radius", "diameter", FORM, DEGREE, SPANS, SEGMENTS,
+        ],
+    ),
     (RECTANGLE, &["points", "axis", "width", "height"]),
     (
         "Ellipse",
@@ -140,7 +173,8 @@ pub(crate) fn modes_note(values: &InitialPanelValues) -> Option<(&'static str, S
     if is_shown(ARC_MODE, values) {
         let text = "Arc (three point): Draw a three-point arc. Arc (two point): Draw a two-point \
                     arc with a radius, on the side of the pointer. Arc Tangent to Curve: Draw an \
-                    arc from the end of a keypoint curve.";
+                    arc from the end of a keypoint curve. Concentric Arc: Draw an arc about the \
+                    center of an arc or a circle.";
         return Some((ARC_MODE, text.into()));
     }
     let text = "Line: Draw a single line. Polyline: Draw a series of connected lines (polyline). \
@@ -258,19 +292,44 @@ fn several(parts: Vec<Value>) -> Result<PanelRequest, DomainError> {
 /// The second point, when there is one, is a place on the circle.
 fn circle_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let points = input.points("points")?;
+    let radius = circle_radius(input, &points)?;
+    let axis = input.axis_or("axis", "origin/axis/z")?.direction;
+    if input.count(SEGMENTS)? > 1 {
+        return circle_of_arcs(input, points[0], axis, &radius);
+    }
+    let args = json!({
+        "shape": "circle",
+        "points": &points[..1],
+        "axis": axis,
+        "radius": radius,
+    });
+    with_form(input, args).map(made)
+}
+
+/// The radius as an expression. Checks that there is a center.
+fn circle_radius(input: &mut PanelInput<'_>, points: &[[f64; 3]]) -> Result<String, DomainError> {
     let is_diameter = points.len() == 1 && input.choice(SIZE)? == DIAMETER;
-    let radius = match points.as_slice() {
-        [center, place] => format!("{} cm", dist(*center, *place)),
+    Ok(match *points {
+        [center, place] => format!("{} cm", dist(center, place)),
         [_] if is_diameter => format!("{} cm", input.length_cm("diameter")? / 2.0),
         [_] => input.expression("radius")?,
         _ => return Err(input.refuse("points", "the center, and one place on the circle or none")),
-    };
-    Ok(made(json!({
-        "shape": "circle",
-        "points": &points[..1],
-        "axis": input.axis_or("axis", "origin/axis/z")?.direction,
-        "radius": radius,
-    })))
+    })
+}
+
+fn circle_of_arcs(
+    input: &mut PanelInput<'_>,
+    center: [f64; 3],
+    axis: [f64; 3],
+    radius: &str,
+) -> Result<PanelRequest, DomainError> {
+    let radius = eval_length_expr_cm(input.doc, radius, "radius", 0.0)?;
+    let arcs = segments(center, axis, radius, input.count(SEGMENTS)?);
+    let arcs = arcs.map_err(|cause| wire_err("Circle", cause))?;
+    let arcs = arcs
+        .into_iter()
+        .map(|arc| with_form(input, part_args(arc.to_vec())));
+    several(arcs.collect::<Result<_, _>>()?)
 }
 
 fn ellipse_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -303,7 +362,7 @@ pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPane
         ("shape", shown_choice(SHAPES, name)),
         ("points", sel_val(points)),
     ]);
-    shown.extend(sizes(&shape));
+    shown.extend(sizes(&shape).into_iter().chain(shown_form(def)));
     if let KeypointShape::Ellipse { ratio, sweep, .. } = shape {
         let sizes = [("ratio", number(ratio)), ("sweep", expr_val(sweep, "deg"))];
         shown.extend(panel_map(sizes));

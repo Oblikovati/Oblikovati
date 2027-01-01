@@ -320,7 +320,7 @@ fn then_dockable_panel_offers_settings(world: &mut BddWorld, settings: String) {
     // A setting can have a comma in its name, thus only the quotation marks divide the list.
     let names: Vec<&str> = settings.split('"').skip(1).step_by(2).collect();
     assert!(!names.is_empty(), "{settings:?}: expected names in quotes");
-    crate::steps::expect::text_shown(world, &names);
+    crate::steps::expect::text_in_panel(world, &names);
 }
 
 #[then(regex = r#"^the prompt line reads "([^"]+)"$"#)]

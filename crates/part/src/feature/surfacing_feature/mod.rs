@@ -32,6 +32,7 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
+mod keypoint_form;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
@@ -98,6 +99,7 @@ pub use inputs::{
 };
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
+pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
