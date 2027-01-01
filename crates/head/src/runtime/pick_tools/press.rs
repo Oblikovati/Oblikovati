@@ -137,12 +137,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let has_panel = self.part_panel.is_active()
             || (self.is_head_owned_contextual_panel()
                 && !self.pick_panel_is_open()
-                && !self.set_lister_is_open())
+                && !self.set_lister_is_open()
+                && !self.transform_panel_is_open())
             || self.workspace.repl().active_tool().is_some();
         let waits = self.frame.pick.session.is_some()
             || self.section_view_awaits_plane()
             || self.model_measure_runs();
         is_part && !in_sketch && !has_panel && !waits && self.clicks_are_free()
+    }
+
+    /// A click with this button, for a tool that has the picks of a selection tool in its panel.
+    pub(in crate::runtime) fn pick_with_button(
+        &mut self,
+        button: ViewportButton,
+        at: Pixel,
+    ) -> Result<(), String> {
+        self.change_pick_at(at, self.change_of(button))
     }
 
     fn release_pick(&mut self, press: BoxPress, at: Pixel) -> Result<(), String> {

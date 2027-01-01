@@ -182,6 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_view_form(name, value)
             || self.edit_pick_panel(name, value)
             || self.edit_cv_panel(name, value)
+            || self.edit_transform_panel(name, value)
             || self.edit_move_panel(name, value)
             || self.edit_stroke_panel(name, value)
             || self.edit_pivot_panel(name, value)

@@ -18,6 +18,13 @@ fn a_text_gets_the_names_and_keeps_an_unknown_number() {
 }
 
 #[test]
+fn a_failure_without_a_text_does_not_look_healthy() {
+    let names = FeatureNames::default();
+    assert_eq!(names.of_cause("  "), super::NO_CAUSE);
+    assert_eq!(names.of_cause("no body"), "no body");
+}
+
+#[test]
 fn a_blocked_plane_names_the_plane_that_it_needs_also_after_a_rename() {
     let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
     let mut eval = PartEvaluationService::new();

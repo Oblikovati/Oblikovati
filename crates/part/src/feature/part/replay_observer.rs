@@ -163,7 +163,8 @@ fn linked_spatial_sketches_for_feature(
     ids
 }
 
-fn feature_referenced_sketches(
+/// The sketches that the definition of a feature uses.
+pub(crate) fn feature_referenced_sketches(
     feature: &AuthoredFeature<PartFeatureDefinition>,
 ) -> impl Iterator<Item = DocumentSketchId> + '_ {
     let from_reads = feature.reads().keys().iter().filter_map(|key| match key {

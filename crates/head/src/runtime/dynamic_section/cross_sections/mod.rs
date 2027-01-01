@@ -108,7 +108,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The value of a typed text in cm or radians. A number alone has the unit of the document.
-    fn typed_value(&self, text: &str, dimension: Dimension) -> Result<f64, String> {
+    pub(in crate::runtime) fn typed_value(
+        &self,
+        text: &str,
+        dimension: Dimension,
+    ) -> Result<f64, String> {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let parameters = part.ok_or("expected an open part")?.document().parameters();
         let read = parameters.evaluate_expression(text);

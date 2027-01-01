@@ -53,24 +53,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The direction of dU x dV at the picked point.
     fn parameter_normal(&mut self, hit: &ViewportPickedEvent) -> Result<[f64; 3], String> {
-        let nearest = self.evaluate_face(hit, FACE_EVAL_CLOSEST_POINT, hit.point.to_vec())?;
+        let face = [hit.body_key.as_str(), &hit.face_key];
+        let nearest = self.evaluate_face(face, FACE_EVAL_CLOSEST_POINT, hit.point.to_vec())?;
         let place = nearest.u_vs.unwrap_or_default();
-        let normals = self.evaluate_face(hit, FACE_EVAL_NORMAL_AT_PARAM, place)?;
+        let normals = self.evaluate_face(face, FACE_EVAL_NORMAL_AT_PARAM, place)?;
         let normals = normals.normals.unwrap_or_default();
         let count = normals.len();
         let normal = normals.try_into();
         normal.map_err(|_| format!("{NAME}: expected a normal with 3 numbers, got {count}"))
     }
 
-    fn evaluate_face(
+    /// Read a face by the keys of its body and of itself.
+    pub(super) fn evaluate_face(
         &mut self,
-        hit: &ViewportPickedEvent,
+        [body, face]: [&str; 2],
         mode: &str,
         inputs: Vec<f64>,
     ) -> Result<FaceEvaluateResult, String> {
         let args = FaceEvaluateArgs {
-            body_key: hit.body_key.clone(),
-            face_key: hit.face_key.clone(),
+            body_key: body.to_owned(),
+            face_key: face.to_owned(),
             mode: mode.to_owned(),
             inputs: Some(inputs),
             ..Default::default()

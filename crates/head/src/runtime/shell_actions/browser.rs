@@ -165,8 +165,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.show_sketch_dimensions(*sketch, *shown)
             }
             GuiBrowserChoice::ShareSketch { sketch, shared } => {
-                let request = self.sketch_property_request(*sketch, "shared", *shared)?;
-                self.run_request(&request)
+                self.set_sketch_property(*sketch, "shared", shared.to_string())
+            }
+            GuiBrowserChoice::RenameSketch { sketch, name } => {
+                self.set_sketch_property(*sketch, "name", name.clone())
             }
             GuiBrowserChoice::ShowFeatureDimensions(feature) => {
                 self.show_feature_dimensions(*feature)
@@ -174,6 +176,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
+    }
+
+    fn set_sketch_property(
+        &mut self,
+        sketch: DocumentSketchId,
+        property: &str,
+        value: String,
+    ) -> Result<(), String> {
+        let request = self.sketch_property_request(sketch, property, value)?;
+        self.run_request(&request)
     }
 
     fn click_occurrence(

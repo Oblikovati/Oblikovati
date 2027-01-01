@@ -331,7 +331,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         else {
             return None;
         };
-        Some(self.sketch_property_request(*sketch, "visible", *visible))
+        Some(self.sketch_property_request(*sketch, "visible", visible.to_string()))
     }
 
     /// The call that sets a property that a 2D and a 3D sketch have.
@@ -339,9 +339,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         sketch: DocumentSketchId,
         property: &str,
-        value: bool,
+        value: String,
     ) -> Request {
-        let value = value.to_string();
         let Some(sketch_index) = self.spatial_index(sketch) else {
             return requests::sketch_property(self.sketch_index(sketch)?, property, value);
         };

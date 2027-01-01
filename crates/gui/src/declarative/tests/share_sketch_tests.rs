@@ -64,6 +64,37 @@ fn a_shared_sketch_has_one_more_row() {
 }
 
 #[test]
+fn the_menu_gives_a_sketch_a_new_name() {
+    let _lease = crate::test_context::acquire();
+    for (typed, name) in [("Nose", Some("Nose")), ("Outline", None), ("  ", None)] {
+        let mut probe = part("XY", false);
+        probe.press("Outline", GuiPointerButton::Right);
+        for _ in 0..2 {
+            probe.press("Rename", GuiPointerButton::Left);
+        }
+        // The double-click selects the word, thus the text replaces it.
+        probe.frame(vec![GuiInputEvent::Text(typed.into())]);
+        let enter = GuiInputEvent::Key {
+            key: GuiKey::Enter,
+            pressed: true,
+        };
+        let actions = probe.frame(vec![enter]).actions;
+        let renamed = |action: &GuiShellAction| match action {
+            GuiShellAction::BrowserChoice {
+                choice: GuiBrowserChoice::RenameSketch { sketch, name },
+                ..
+            } if *sketch == SKETCH => Some(name.clone()),
+            _ => None,
+        };
+        assert_eq!(
+            actions.iter().find_map(renamed).as_deref(),
+            name,
+            "{typed:?}"
+        );
+    }
+}
+
+#[test]
 fn the_menu_shares_a_sketch_and_takes_it_back() {
     let _lease = crate::test_context::acquire();
     for (shared, item) in [(false, "Share Sketch"), (true, "Unshare")] {

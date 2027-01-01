@@ -76,8 +76,16 @@ fn assert_reach(world: &BddWorld, wanted: f64) {
     }
 }
 
-/// The name is a field of the window Properties of the row.
-fn rename_row(world: &mut BddWorld, name: &str, new: &str) {
+/// A sketch has its name in the field Rename of its menu.
+fn rename_sketch(world: &mut BddWorld, name: &str, new: &str) {
+    tree::open_menu(world, name);
+    enter(world, "Rename", new);
+    expect::browser_rows(world, &[new], true);
+    expect::browser_rows(world, &[name], false);
+}
+
+/// A feature has its name in the window Properties of its row.
+fn rename_feature(world: &mut BddWorld, name: &str, new: &str) {
     tree::choose_in_menu(world, name, "Properties");
     enter(world, "Name", new);
     click_ui_widget(world, "OK");
@@ -86,8 +94,8 @@ fn rename_row(world: &mut BddWorld, name: &str, new: &str) {
 
 #[when(r#"I rename "Sketch1" to "NoseProfile" and "Skin1" to "HoodOuter" in the Model Browser"#)]
 fn when_rename_sources(world: &mut BddWorld) {
-    rename_row(world, SKIN, "HoodOuter");
-    rename_row(world, "Sketch1", "NoseProfile");
+    rename_feature(world, SKIN, "HoodOuter");
+    rename_sketch(world, "Sketch1", "NoseProfile");
 }
 
 #[when(r#"I modify a dimension in "NoseProfile""#)]
