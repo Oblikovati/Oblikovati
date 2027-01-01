@@ -138,7 +138,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_done
     }
 
-    fn blend_point_action(&self) -> String {
+    pub(super) fn blend_point_action(&self) -> String {
         let spec = self.shell.property_panel().active_spec();
         let mut controls = spec.into_iter().flat_map(|spec| &spec.sections);
         let chosen = controls.find_map(|section| match section.controls.first() {

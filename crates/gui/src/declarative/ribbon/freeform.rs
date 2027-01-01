@@ -34,6 +34,7 @@ pub(crate) const FREEFORM_EDIT_ENTRIES: &[(&str, &str)] = &[
     ("Align Form", "Freeform.AlignForm"),
     ("Flatten", "Freeform.Flatten"),
     ("Thicken", "Freeform.Thicken"),
+    ("Check Model", "Surface.SubdivCheckModel"),
 ];
 
 pub(crate) const FREEFORM_MODIFY_ENTRIES: &[(&str, &str)] = &[

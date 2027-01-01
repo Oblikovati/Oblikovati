@@ -107,8 +107,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_locator_tool()
             || self.end_dynamic_section()
             || self.end_query_edit()
-            || self.end_change_in_view()
-            || self.end_stroke_tool()
+            || self.end_direct_body_tool()
+            || self.escape_surface_tool()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()
@@ -116,16 +116,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_spatial_marks()
     }
 
-    /// End a tool that changes or places objects with clicks or typed numbers.
-    fn end_change_in_view(&mut self) -> bool {
-        self.end_direct_body_tool()
-            || self.end_curve_tool()
+    /// End the tool that moves or makes points, curves and pivots in the view.
+    fn escape_surface_tool(&mut self) -> bool {
+        self.end_curve_tool()
             || self.end_cv_move()
             || self.end_cv_transform()
             || self.end_object_move()
             || self.end_object_pivot()
             || self.end_construction_vector()
             || self.end_construction_tool()
+            || self.end_stroke_tool()
     }
 
     /// The selection goes last, thus it stays while a panel or a command is open.

@@ -101,10 +101,52 @@ fn a_shader_of_the_project_library_is_in_the_panel() {
     let panel = rt.shell.property_panel().active_spec().unwrap();
     let rows = panel.sections[0].controls.iter().map(PanelControlSpec::id);
     let rows: Vec<String> = rows.map(str::to_owned).collect();
-    assert_eq!(rows, ["shader/shop-paint"]);
-    press(&mut rt, &rows[0]);
+    assert_eq!(rows, ["Library", "shader/shop-paint"]);
+    press(&mut rt, &rows[1]);
     click(&mut rt, ON_BOX).unwrap();
     assert_eq!(box_shader(&mut rt).as_deref(), Some("shop-paint"));
+}
+
+/// The name of the supplied list, and its first shader with the switch.
+fn show_first_supplied_list(rt: &mut Runtime) -> (String, String) {
+    let list = match &open_controls(rt)[0] {
+        PanelControlSpec::EnumChoice { options, .. } => options[1].clone(),
+        other => panic!("expected the field Library first, got {other:?}"),
+    };
+    change(rt, "Library", PanelValue::Choice(list.clone()));
+    let first = open_controls(rt)[1].id().to_owned();
+    (list, first)
+}
+
+fn open_controls(rt: &Runtime) -> Vec<PanelControlSpec> {
+    let panel = rt.shell.property_panel().active_spec().unwrap();
+    panel.sections[0].controls.clone()
+}
+
+/// The panel had only the own shaders, thus a new document had nothing to choose (#4405).
+#[test]
+fn a_shader_of_the_supplied_library_paints_a_surface() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    open(&mut rt, apply_shaders::COMMAND);
+    assert_eq!(open_controls(&rt).len(), 1, "no own shader");
+    let (list, shader) = show_first_supplied_list(&mut rt);
+    press(&mut rt, &shader);
+    click(&mut rt, ON_BOX).unwrap();
+    let given = box_shader(&mut rt).expect("a shader on the box");
+    assert_eq!(format!("shader/{given}"), shader);
+    let library = rt.workspace.library_appearances();
+    let supplied = library.iter().find(|it| it.id == given).unwrap();
+    assert_eq!(supplied.category, list);
+    change(
+        &mut rt,
+        "Library",
+        PanelValue::Choice("Document and Project".into()),
+    );
+    assert!(
+        click(&mut rt, ON_BOX).is_err(),
+        "another list has no active shader"
+    );
 }
 
 #[test]

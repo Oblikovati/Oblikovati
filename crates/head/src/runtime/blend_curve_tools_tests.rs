@@ -6,6 +6,8 @@ use crate::runtime::tests::{
     call_wire,
     part_panel_picks_tests::{click_at, frame, runtime_over_rectangle},
 };
+use oblikovati_command_core::PanelValue;
+use oblikovati_gui::PropertyPanelEvent;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
@@ -97,6 +99,58 @@ fn the_new_master_moves_the_other_curve_and_one_undo_goes_back() {
         .unwrap()
         .master_change(&[a, b].into(), (b, 0));
     assert_eq!(links.unwrap().freed.0, a);
+}
+
+/// The start of a curve through points holds the end of a bent curve.
+fn attached_curve(rt: &mut Runtime) -> [u64; 2] {
+    let bent = json!([
+        [0.2, 0.2, 0.0],
+        [0.4, 0.4, 0.0],
+        [0.7, 0.4, 0.0],
+        [0.9, 0.5, 0.0]
+    ]);
+    let parent = add(rt, "cvCurve", json!({ "points": bent, "degree": 3 }));
+    let snap = json!({ "target": { "featureId": parent }, "at": "end", "continuity": "g1" });
+    let points = json!([[1.0, 0.5, 0.0], [1.4, 0.8, 0.0], [1.8, 0.5, 0.0]]);
+    let args = json!({ "points": points, "degree": 3, "startSnap": snap });
+    [parent, add(rt, "editPointCurve", args)]
+}
+
+fn attachments(rt: &Runtime, curve: u64) -> usize {
+    let part = front_part!(rt).unwrap();
+    part.blend_attachments(&[curve].into()).unwrap().len()
+}
+
+#[test]
+fn a_click_frees_an_attached_point_and_one_undo_attaches_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_rectangle();
+    let [_, curve] = attached_curve(&mut rt);
+    start(&mut rt, "Surface.BlendConstraintDetach");
+    click(&mut rt, [1.8, 0.5]);
+    let status = rt.status_message().to_owned();
+    assert!(status.contains("nothing to change"), "{status}");
+    click(&mut rt, [0.9, 0.5]);
+    assert_eq!(attachments(&rt, curve), 0);
+    assert_near(ends(&mut rt, curve)[0], [0.9, 0.5, 0.0]);
+    undo(&mut rt);
+    assert_eq!(attachments(&rt, curve), 1);
+}
+
+#[test]
+fn a_click_gives_the_chosen_continuity_to_an_attached_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_rectangle();
+    let [_, curve] = attached_curve(&mut rt);
+    start(&mut rt, "Surface.BlendConstraintContinuity");
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "continuity".into(),
+        value: PanelValue::Choice("G2".into()),
+    });
+    click(&mut rt, [0.9, 0.5]);
+    let status = rt.status_message().to_owned();
+    assert!(status.contains("continuity G2"), "{status}");
+    assert_eq!(attachments(&rt, curve), 1);
 }
 
 #[test]

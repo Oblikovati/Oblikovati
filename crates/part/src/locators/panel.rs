@@ -20,6 +20,7 @@ use super::{
     model_check_panel::is_check_switch,
     number_field::number_field,
     paint::painted_sections,
+    subdiv_check_fields::is_cage_switch,
     surface_curve_panel::{AUTO_UPDATE, HISTORY, POINT, UPDATE, complete_curve_panel},
     tool_of_command,
 };
@@ -61,7 +62,10 @@ const SWITCHES: [&str; 20] = [
 ];
 
 fn is_switch(item: &str) -> bool {
-    SWITCHES.contains(&item) || comb_options::SWITCHES.contains(&item) || is_check_switch(item)
+    SWITCHES.contains(&item)
+        || comb_options::SWITCHES.contains(&item)
+        || is_check_switch(item)
+        || is_cage_switch(item)
 }
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {

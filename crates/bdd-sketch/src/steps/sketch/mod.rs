@@ -17,6 +17,7 @@ mod saved_ellipse;
 mod shared;
 mod shared_asserts;
 mod shared_keys;
+mod sheet_metal_tool;
 mod trace;
 mod view_colors;
 mod widget_state;

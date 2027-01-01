@@ -139,6 +139,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_continuity_badges(commands);
         self.apply_locators(commands);
         self.draw_shown_names(commands);
+        self.apply_subdiv_check(commands);
         self.draw_grid_marks(commands);
         self.draw_query_inputs(commands);
         self.apply_dynamic_section(commands);

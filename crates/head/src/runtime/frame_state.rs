@@ -257,6 +257,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) point_tool_start_generation: Option<(oblikovati_foundation::DocumentId, u64)>,
     /// The report of the running Measure command.
     pub(super) measure_rows: Vec<String>,
+    /// The open window of Subdiv Check Model.
+    pub(super) subdiv_check: Option<super::freeform_commands::subdiv_check::SubdivCheckWindow>,
     pub(super) model_measure: Option<shell_actions::model_measure::ModelMeasure>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
     /// True after a dimension edit value completes (accepted or refused) while General Dimension

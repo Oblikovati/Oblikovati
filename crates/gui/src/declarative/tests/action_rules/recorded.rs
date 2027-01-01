@@ -173,6 +173,7 @@ pub(super) const RULES: &str = "\
 ......#.#..... ConstrainSketch
 ......#.#..... DeleteSketchSelection
 ......#.#..... Measure
+.............. SubdivCheck
 ......#....... SketchMove
 .............. SketchMove
 ......#.##.... HideSketchConstraint

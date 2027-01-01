@@ -3,6 +3,7 @@
 
 use super::{cut_edges_tool, ops};
 use crate::steps::expect;
+use crate::steps::sketch::sheet_metal_tool;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -44,21 +45,21 @@ fn then_dropdown_closes_without_selection(world: &mut BddWorld) {
 
 #[given("the user creates a 1 mm thick sheet-metal base from its 120 by 80 mm XY profile")]
 fn given_create_sheet_metal_base(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    sheet_metal_tool::create_base(world);
 }
 
 #[given(
     "the user creates a 30 mm flange at 90 degrees with a 1 mm bend radius along the profile edge from (0, 0) to (120, 0) mm"
 )]
 fn given_create_30mm_flange(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    sheet_metal_tool::add_flange(world);
 }
 
 #[given(
     "the user creates Projection Sketch on the base face and creates a Flat Pattern before returning to the folded part"
 )]
 fn given_create_projection_sketch_and_flat_pattern(world: &mut BddWorld) {
-    ops::ensure_active_sketch(world);
+    sheet_metal_tool::create_flat_pattern(world);
 }
 
 #[given("the existing `Projection Sketch` on the base face is being edited")]
