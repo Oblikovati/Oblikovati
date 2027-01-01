@@ -250,7 +250,7 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
             .map_err(oblikovati_api::Error)?
         {
             if in_catalog {
-                let _ = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture);
+                self.workspace.record_catalog_command_executed(&args.id);
             }
             return encode_ok_wire_reply();
         }

@@ -277,8 +277,6 @@ const UNIMPLEMENTED_VOCABULARY_COMMANDS: &[&str] = &[
     "SheetMetal.Rip",
     "SheetMetal.Style",
     "Surface.BendDeform",
-    "Surface.CenterPivot",
-    "Surface.ConstructionPlane",
     "Surface.LatticeFfd",
     "Surface.LocalAxes",
     "Surface.MidSurface",

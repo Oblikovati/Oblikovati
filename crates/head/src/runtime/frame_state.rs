@@ -228,6 +228,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) cv_transform: super::direct_body_tools::cv_transform::CvTransform,
     pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
+    pub(super) construction_tool: super::direct_body_tools::construction_tools::ConstructionTool,
+    pub(super) shown_names: super::direct_body_tools::construction_tools::names::ShownNames,
     pub(super) construction_vector:
         super::direct_body_tools::construction_vector::ConstructionVector,
     pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
@@ -332,6 +334,7 @@ impl RuntimeFrameState {
         self.object_move.stop();
         self.object_pivot.stop();
         self.construction_vector.stop();
+        self.construction_tool.stop();
         self.keypoint_drags.stop();
     }
 

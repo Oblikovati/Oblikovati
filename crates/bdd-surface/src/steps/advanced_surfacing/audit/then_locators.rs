@@ -8,10 +8,8 @@ use cucumber::{gherkin::Step, then};
     its first point is attached to the same curve end at G2 and its last point is free|\
     its geometry is displayed but is not stored inside the scene file|\
     its origin and axes are unchanged by the scaling|\
-    its rotate pivot and its scale pivot are at the local origin|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
-    its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\

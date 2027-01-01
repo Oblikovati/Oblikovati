@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A surface stays when the user deletes a curve or a surface that it was built from (#4405).
+//! A surface or a work point stays when the user deletes a curve or a surface that it was built
+//! from (#4405).
 //!
 //! The surface keeps its identity, its shape and its reference keys, but it stores its body: no
-//! input can change it again. The part marks it, because the user must know that it is not linked.
+//! input can change it again. A work point stores its place and the name of the deleted object. The
+//! part marks both, because the user must know that they are not linked.
 use super::{own_sizes::OwnSizes, wire_helpers::wire_err, wire_surfacing_subd::baked_feature};
 use crate::{
     document::PartDocument,
@@ -37,7 +39,7 @@ pub(super) fn delete_feature(
     let evaluated = eval.evaluate(doc)?;
     let before = body_keys(&evaluated, id)?;
     let mut changed = doc.clone();
-    free_points(&mut changed, &evaluated, &points)?;
+    free_points(&mut changed, &evaluated, &points, id)?;
     break_histories(&mut changed, eval, &readers)?;
     changed.delete_feature(id)?;
     let after = body_keys(&eval.evaluate(&mut changed)?, id)?;
@@ -50,7 +52,7 @@ fn is_surface(definition: &PartFeatureDefinition) -> bool {
     matches!(definition, PartFeatureDefinition::Surfacing(_))
 }
 
-/// The work points at the middle of an edge of the surface or the curve `id`.
+/// The work points that the surface or the curve `id` gives their place.
 fn attached_points(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
     if !doc
         .features()
@@ -59,14 +61,11 @@ fn attached_points(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
     {
         return Vec::new();
     }
-    let is_attached = |it: &PartFeatureDefinition| match it {
-        PartFeatureDefinition::WorkPoint(point) => {
-            matches!(point.construction(), WorkPointConstruction::MidpointOfEdge(edge) if edge.source() == id)
-        }
-        _ => false,
-    };
-    let features = doc.features().features().iter();
-    let points = features.filter(|it| is_attached(it.definition()));
+    let key = FeatureReadKey::Feature(id);
+    let points = doc.features().features().iter().filter(|it| {
+        matches!(it.definition(), PartFeatureDefinition::WorkPoint(_))
+            && it.reads().keys().contains(&key)
+    });
     points.map(|it| it.id()).collect()
 }
 
@@ -74,9 +73,12 @@ fn free_points(
     doc: &mut PartDocument,
     evaluated: &EvaluatedPart,
     points: &[FeatureId],
+    lost: FeatureId,
 ) -> Result<(), DomainError> {
+    let lost = doc.features().get(lost).map(|it| it.name().to_owned());
+    let lost = lost.map_err(|cause| wire_err(METHOD_FEATURES_DELETE, cause.to_string()))?;
     let mut points = points.iter();
-    points.try_for_each(|point| free_point(doc, evaluated, *point))
+    points.try_for_each(|point| free_point(doc, evaluated, *point, &lost))
 }
 
 fn break_histories(
@@ -88,12 +90,13 @@ fn break_histories(
     readers.try_for_each(|reader| break_history(doc, eval, *reader))
 }
 
-/// Keep a point at its present place without its curve. A point without a place stays linked, and
-/// then it refuses the deletion.
+/// Keep a point at its present place, with the name of its `lost` curve or surface. A point
+/// without a place stays linked, and then it refuses the deletion.
 fn free_point(
     doc: &mut PartDocument,
     evaluated: &EvaluatedPart,
     point: FeatureId,
+    lost: &str,
 ) -> Result<(), DomainError> {
     let Ok(place) = evaluated.datum_point(point) else {
         return Ok(());
@@ -101,6 +104,7 @@ fn free_point(
     let fixed = WorkPointConstruction::Grounded(place.map(DatumLength::Constant));
     let free = WorkPointDefinition::new(fixed);
     let free = free.map_err(|cause| wire_err(METHOD_FEATURES_DELETE, cause.to_string()))?;
+    let free = free.with_lost_reference(Some(lost.to_owned()));
     doc.replace_feature(point, PartFeatureDefinition::WorkPoint(Box::new(free)))
 }
 

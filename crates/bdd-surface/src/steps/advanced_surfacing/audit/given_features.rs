@@ -26,7 +26,6 @@ use cucumber::{gherkin::Step, given};
     Create History is on|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
     I created layers \"L1\" and \"L2\"|\
-    I have zeroed its transforms|\
     Map Max Axis is U 20, V 5|\
     Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
     Mapping Type is Arc Length Base|\

@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! What the panel of Project tells about its vector: the selected object and the direction (#4405).
+//! What the panel of Project tells about its target and its vector: the body, the selected object,
+//! and the direction (#4405).
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
-        surfacing_feature::{CurveProjection, ProjectionVector},
+        surfacing_feature::{CurveProjection, ProjectionVector, SurfacingInputRefs},
         work_axis::{WorkAxisReference, WorkAxisReferenceExt},
     },
     kernel::curve_projection::ProjectionRule,
 };
 
-/// The selected object and the unit direction of a projection. A projection along the normals has
-/// no vector, and other features give no line.
+/// The target, the selected object, and the unit direction of a projection. A projection along the
+/// normals has no vector, and other features give no line. The target is always a whole body, thus
+/// its line has the name of the feature that made the body.
 ///
 /// # Example
 /// `let lines = vector_lines(doc, &evaluated, id); // "Direction: 0.000, 0.000, -1.000"`
@@ -24,16 +26,23 @@ pub(crate) fn vector_lines(
 ) -> Vec<String> {
     let feature = doc.features().get(id).ok();
     let projection = feature.and_then(|it| match it.definition() {
-        PartFeatureDefinition::Surfacing(made) => made.curve_projection(),
+        PartFeatureDefinition::Surfacing(made) => Some((made, made.curve_projection()?)),
         _ => None,
     });
-    projection.map_or_else(Vec::new, |projection| {
-        let object = object_line(doc, projection);
-        object
-            .into_iter()
-            .chain(direction_line(evaluated, projection))
-            .collect()
+    projection.map_or_else(Vec::new, |(made, projection)| {
+        let lines = [
+            target_line(doc, made.input_refs()),
+            object_line(doc, projection),
+            direction_line(evaluated, projection),
+        ];
+        lines.into_iter().flatten().collect()
     })
+}
+
+fn target_line(doc: &PartDocument, refs: &SurfacingInputRefs) -> Option<String> {
+    let id = refs.body_refs.first()?.bound_feature_id()?;
+    let name = doc.features().get(id).ok()?.name();
+    Some(format!("Target: body {name}"))
 }
 
 fn object_line(doc: &PartDocument, projection: &CurveProjection) -> Option<String> {

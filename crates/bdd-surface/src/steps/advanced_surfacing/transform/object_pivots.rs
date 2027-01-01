@@ -42,10 +42,14 @@ const SPAN_PARTS: [f64; 4] = [0.0, 0.1, 0.25, 1.0];
 /// The note with the values of the placement.
 const PLACEMENT: &str = "object-placement";
 
+/// This feature changes only the values of an object, and its row in the browser is not the object.
+const ZEROED: &str = "zero-transforms";
+
 /// The feature that made the object as it is now.
 fn object_name(world: &BddWorld) -> String {
     let features = list_model_features(world);
-    features.last().expect("an object").name.clone()
+    let mut objects = features.iter().rev().filter(|it| it.kind != ZEROED);
+    objects.next().expect("an object").name.clone()
 }
 
 fn open_with_object(world: &mut BddWorld, tool: &str) {
@@ -54,7 +58,8 @@ fn open_with_object(world: &mut BddWorld, tool: &str) {
     start_named_tool(world, tool);
 }
 
-fn placement(world: &BddWorld) -> ObjectTransformInfo {
+/// The values that the application gives for the one object of the part.
+pub(super) fn placement(world: &BddWorld) -> ObjectTransformInfo {
     let client = world.client().expect("wire client");
     let found = client
         .object_transforms()
@@ -275,6 +280,13 @@ fn line_of(which: &str) -> &'static str {
 #[then(regex = r#"^the (rotate|scale) pivot is at "(\d+) (\d+) (\d+)"$"#)]
 fn then_one_pivot_at(world: &mut BddWorld, which: String, x: f64, y: f64, z: f64) {
     assert_pivot(world, line_of(&which), [x, y, z]);
+}
+
+#[then("its rotate pivot and its scale pivot are at the local origin")]
+fn then_both_pivots_at_origin(world: &mut BddWorld) {
+    for line in [ROTATE, SCALE] {
+        assert_pivot(world, line, [0.0; 3]);
+    }
 }
 
 #[then("the scale pivot is at the origin")]

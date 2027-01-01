@@ -338,8 +338,8 @@ pub(crate) fn disabled_fields(
         planarize::COMMAND => planarize::disabled(values),
         subdiv_tools::COMMAND => subdiv_tools::disabled(values),
         project_curve::COMMAND => project_curve::disabled(values),
-        curve_fillet::COMMAND => curve_fillet::disabled(values),
-        symmetric_fillet::COMMAND => symmetric_fillet::disabled(values),
+        keypoint_curve::COMMAND => keypoint_curve::disabled(values),
+        curve_fillet::COMMAND | symmetric_fillet::COMMAND => fillet_disabled(command, values),
         detach::COMMAND => detach::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
@@ -348,6 +348,13 @@ pub(crate) fn disabled_fields(
             &["percent"]
         }
         _ => achieved::disabled(command),
+    }
+}
+
+fn fillet_disabled(command: &str, values: &InitialPanelValues) -> &'static [&'static str] {
+    match command {
+        curve_fillet::COMMAND => curve_fillet::disabled(values),
+        _ => symmetric_fillet::disabled(values),
     }
 }
 

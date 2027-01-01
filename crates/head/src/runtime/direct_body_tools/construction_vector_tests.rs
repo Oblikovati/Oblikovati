@@ -59,6 +59,20 @@ fn a_vector_without_a_length_is_refused() {
 }
 
 #[test]
+fn show_name_gives_the_vector_a_name_in_the_view() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started();
+    assert!(rt.edit_vector_panel(SHOW_NAME, &PanelValue::Toggle(true)));
+    rt.submit_repl_line("0 0 0");
+    assert_eq!(rt.submit_repl_line("10 0 0").error, "");
+    crate::runtime::tests::part_panel_picks_tests::frame(&mut rt);
+    let mut commands = oblikovati_gui::GuiCommandState::default();
+    rt.draw_shown_names(&mut commands);
+    let names: Vec<_> = commands.backed_labels.iter().map(|it| &it.2).collect();
+    assert_eq!(names, ["vec1"]);
+}
+
+#[test]
 fn reset_clears_the_fields() {
     let _lease = crate::test_context::acquire();
     let mut rt = started();

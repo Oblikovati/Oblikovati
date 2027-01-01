@@ -255,7 +255,11 @@ fn point_info(
 
 fn point_eval_fields(eval: &EvaluatedPart, id: FeatureId) -> (Option<Vec<f64>>, bool, String) {
     match eval.datum_point(id) {
-        Ok(p) => (Some(p.to_vec()), true, String::new()),
+        // A point that lost its reference keeps its last place and tells what it lost (#4405).
+        Ok(p) => {
+            let reason = eval.feature_defect_text(id);
+            (Some(p.to_vec()), reason.is_empty(), reason)
+        }
         Err(err) => (None, false, eval.datum_reason(id, &err)),
     }
 }
@@ -269,8 +273,6 @@ fn point_wire_kind(def: &PartFeatureDefinition) -> String {
 }
 
 fn point_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
-    match eval.datum_point(id) {
-        Ok(_) => (true, String::new()),
-        Err(err) => (false, eval.datum_reason(id, &err)),
-    }
+    let (_, healthy, reason) = point_eval_fields(eval, id);
+    (healthy, reason)
 }
