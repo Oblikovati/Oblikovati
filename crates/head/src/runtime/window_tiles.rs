@@ -5,14 +5,19 @@
 //! at the full size of the native window and cut to its tile. Thus the model has the same place
 //! and size there when its window comes to the front.
 
-use super::{DesktopRuntime, scene_upload};
+use super::{
+    DesktopRuntime, object_looks::shown_kinds::ShownKind, scene_upload, view_tools::grid::PartGrid,
+};
 use oblikovati_api::{types::DisplayModeEnum, wire::ObjectVisibilityView};
 use oblikovati_gui::{GuiAtlas, GuiFrameOutput, GuiWindowTile};
 use oblikovati_viewport::{
     Viewport, ViewportBackground, ViewportCapture, ViewportLook, ViewportRuntime,
 };
 use oblikovati_workspace::{CameraState, DocumentFiles, WorkspaceDisplaySnapshot};
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+};
 
 /// The tiles of the last frame, and what the GUI has for each window behind the front one.
 #[derive(Default)]
@@ -61,6 +66,8 @@ struct OverlayState {
     visible: ObjectVisibilityView,
     theme: Option<u64>,
     graphics: u64,
+    hidden: BTreeSet<ShownKind>,
+    grid: Option<PartGrid>,
 }
 
 impl TiledWindows {
@@ -147,6 +154,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn picture_state(&mut self, tile: &GuiWindowTile) -> Result<PictureState, String> {
         let view = self.workspace.window_view(tile.window);
         let (camera, mode, revision) = view.map_err(|cause| cause.to_string())?;
+        let overlays = self.overlay_state(tile.window, &camera);
         Ok(PictureState {
             camera,
             mode,
@@ -155,15 +163,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             extent: self.view_extent(),
             background: self.viewport_background(),
             look: self.look_for(mode),
-            overlays: self.overlay_state(),
+            overlays,
         })
     }
 
-    fn overlay_state(&self) -> OverlayState {
+    fn overlay_state(&self, window: u64, camera: &CameraState) -> OverlayState {
         OverlayState {
             visible: self.workspace.object_visibility().clone(),
             theme: self.frame.theme_revision,
             graphics: self.workspace.client_graphics_revision(),
+            hidden: self.frame.object_looks.shown_kinds.hidden_in(window),
+            grid: self.window_grid(window, camera),
         }
     }
 
@@ -191,7 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             view.set_background(background)?;
         }
         view.set_look(None, &state.look)?;
-        view.submit(&scene_upload::build_viewport_scene(shown))?;
+        self.submit_window_model(view, shown, &state.overlays)?;
         let camera = super::view_tools::optics::drawn_camera(&state.camera);
         let view_height = camera.scale;
         view.set_camera(camera)?;
@@ -200,6 +210,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.draw_overlays(view, window, view_height)?;
         view.redraw()
+    }
+
+    /// The bodies and the grid, when the window does not hide them.
+    fn submit_window_model(
+        &self,
+        view: &mut Viewport,
+        shown: &WorkspaceDisplaySnapshot,
+        overlays: &OverlayState,
+    ) -> Result<(), String> {
+        let mut scene = scene_upload::build_viewport_scene(shown);
+        if overlays.hidden.contains(&ShownKind::Model) {
+            scene.triangles.clear();
+        }
+        view.submit(&scene)?;
+        let grid = self.lines_of_grid(overlays.grid.as_ref());
+        view.set_sketch_grid(grid).map(drop)
     }
 
     /// The work features, the client graphics, and the laser scans of the window.

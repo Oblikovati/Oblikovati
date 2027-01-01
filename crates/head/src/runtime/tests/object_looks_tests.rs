@@ -207,3 +207,39 @@ fn toggle_translucent_changes_only_the_form_in_the_freeform_environment() {
     run(&mut rt, "Freeform.Finish");
     assert!(opacities(&rt).iter().all(|opacity| *opacity == 1.0));
 }
+
+#[test]
+fn the_anti_alias_changes_the_samples_and_the_width_of_a_picked_body() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    assert_eq!(rt.view_look().samples, 0);
+    run(&mut rt, "View.ShadedAntiAlias");
+    change(&mut rt, "Anti-Alias", PanelValue::Toggle(true));
+    set_open_choice(&mut rt, "8x");
+    assert_eq!(rt.view_look().samples, 8);
+    click_and_settle(&mut rt, [1.0, 0.5]);
+    set(
+        &mut rt,
+        "View.WireframeAntiAlias",
+        ["Double Line Width", "7"],
+    );
+    let lines = rt.take_work_overlay().expect("a new overlay").lines;
+    assert!(!lines.is_empty() && lines.iter().all(|line| line.width == 7.0));
+    set(
+        &mut rt,
+        "View.WireframeAntiAlias",
+        ["Double Line Width", "0"],
+    );
+    assert!(rt.status_message.contains("expected a number from 1 to 20"));
+}
+
+/// Choose the samples in the open panel, and accept it.
+fn set_open_choice(rt: &mut Runtime, samples: &str) {
+    change(
+        rt,
+        "Hardware Anti-Alias",
+        PanelValue::Choice(samples.into()),
+    );
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    frame(rt);
+}

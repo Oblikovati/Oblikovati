@@ -289,21 +289,6 @@ pub(crate) fn assert_appearances_state(world: &BddWorld, min: usize, needle: Opt
     }
 }
 
-/// Assert `work_planes.list` returns at least `min` work planes.
-pub(crate) fn assert_work_planes_min(world: &BddWorld, min: usize) {
-    let planes = cli(world)
-        .work_planes()
-        .list()
-        .expect("work_planes.list")
-        .planes
-        .unwrap_or_default();
-    assert!(
-        planes.len() >= min,
-        "expected >= {min} work planes, got {}",
-        planes.len()
-    );
-}
-
 /// Assert `work_points.list` returns at least `min` work points.
 pub(crate) fn assert_work_points_min(world: &BddWorld, min: usize) {
     let pts = cli(world)

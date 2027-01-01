@@ -132,7 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             theme: self.frame.theme_revision,
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
-            visible: self.workspace.object_visibility().clone(),
+            visible: self.front_work_features(),
             view_height: self.overlay_height(guides.is_some()),
             guides,
             tools: (self.shown_blend_tool(), self.shows_hulls()),
@@ -231,6 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The selection comes after the highlight, thus its color wins on a common edge.
     fn outline_picks(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, style: (&Rgba, f64)) {
+        let first = overlay.lines.len();
         for (color, items) in &key.highlighted {
             self.outline_items(overlay, items, (color, style.1));
         }
@@ -239,6 +240,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for copy in self.mirrored_outlines() {
             overlay.add_outline(&copy, (&PREVIEW_COLOR, style.1));
         }
+        overlay.set_width_from(first, key.lines.picked_width);
     }
 
     /// An item that stops the feature is also a selected one, thus its red line comes later.
@@ -256,11 +258,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .shown_datums()
             .map_err(|cause| cause.to_string())?;
-        overlay.add_datums(
-            &datums,
-            self.workspace.object_visibility(),
-            (palette, cross),
-        );
+        overlay.add_datums(&datums, &self.front_work_features(), (palette, cross));
         self.add_hulls(overlay, palette, cross)
     }
 
@@ -292,9 +290,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let datums = self.workspace.window_datums(window);
         let datums = datums.map_err(|cause| cause.to_string())?;
         let style = (&palette, view_height * CROSS_RATIO);
-        overlay.add_datums(&datums, self.workspace.object_visibility(), style);
+        overlay.add_datums(&datums, &self.shown_work_features(window), style);
         if self.window_shows_front_document(window) {
-            let looks = self.frame.object_looks.shown_lines();
+            let looks = self.lines_in(window);
             overlay.add_curves(&self.curve_outlines(), &looks);
         }
         Ok(overlay)
@@ -392,7 +390,7 @@ impl WorkOverlay {
     }
 
     fn add_curves(&mut self, curves: &[Outline], looks: &ShownLines) {
-        for (item, lines) in curves {
+        for (item, lines) in curves.iter().filter(|_| looks.has_curves) {
             let is_template = looks.templates.contains(item);
             let color = if is_template {
                 &looks.reference

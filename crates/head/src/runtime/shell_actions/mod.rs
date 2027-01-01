@@ -6,6 +6,7 @@
 pub(in crate::runtime) mod assembly_menu;
 pub(in crate::runtime) mod body_visibility;
 mod browser;
+pub(in crate::runtime) mod canvases;
 mod catalog_dispatch;
 pub(in crate::runtime) mod clean_up;
 pub(in crate::runtime) mod close_loop;

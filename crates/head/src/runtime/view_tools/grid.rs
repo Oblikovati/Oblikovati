@@ -3,6 +3,7 @@
 //! engine of the sketch grid.
 
 use super::{MM_PER_CM, ViewTool, form};
+use crate::runtime::object_looks::shown_kinds::ShownKind;
 use crate::runtime::{
     DesktopRuntime, prompt_preferences,
     sketch_grid::{Segment, lines_across},
@@ -170,14 +171,34 @@ impl PartGrid {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// The grid of the open part; `None` before the first use of Grid Preset.
+    /// The grid that the front window shows of the open part; `None` before the first use of Grid
+    /// Preset or Toggles.
     pub(in crate::runtime) fn part_grid(&self) -> Option<PartGrid> {
+        if self.hides(ShownKind::Grid) {
+            return None;
+        }
+        self.part_grid_for(self.workspace.camera())
+    }
+
+    pub(in crate::runtime) fn has_part_grid(&self) -> bool {
+        self.frame.view_tools.grid.is_some()
+    }
+
+    /// Toggles and Show can show the grid before the user sets its options.
+    pub(in crate::runtime) fn start_part_grid(&mut self) -> Result<(), String> {
+        if self.has_part_grid() {
+            return Ok(());
+        }
+        self.keep_grid(GridPreset::default())
+    }
+
+    /// The grid of the open part as `camera` shows it.
+    pub(in crate::runtime) fn part_grid_for(&self, camera: &CameraState) -> Option<PartGrid> {
         let preset = self.frame.view_tools.grid?;
         if !self.is_active_part() {
             return None;
         }
         let [width, height] = self.view_extent().map(f64::from);
-        let camera = self.workspace.camera();
         let plane = self.working_plane().unwrap_or(ViewportPlaneFrame::xy());
         let target = plane.to_sketch(camera.target).ok()?;
         let aspect = width / height.max(1.0);

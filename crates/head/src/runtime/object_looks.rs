@@ -2,20 +2,33 @@
 //! How the view draws the bodies: as a bounding box, with transparent faces, and with the line
 //! width of the curves (#4405). The document stays as it is.
 
-use super::{DesktopRuntime, scene_upload, shell_actions::requests::WireRequest};
+use super::{
+    DesktopRuntime, scene_upload, selected_strokes::SELECTED_WIDTH,
+    shell_actions::requests::WireRequest,
+};
+use anti_alias::{SHADED, WIREFRAME};
+use fields::{color_of, color_text, looks_panel};
+pub(super) use fields::{is_checked, number_of, options_panel, text_of};
 use oblikovati_api::{
     types::Rgba,
     wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX},
 };
-use oblikovati_command_core::{ModelItem, PanelControlSpec, PanelSection, PropertyPanelSpec};
+use oblikovati_command_core::{ModelItem, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
 use oblikovati_viewport::ViewportScene;
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
+use shown_kinds::{SHOW, ShownKind, TOGGLES};
 use std::collections::BTreeSet;
+
+mod anti_alias;
+mod fields;
+pub(super) mod shown_kinds;
 
 const BOUNDING_BOX: &str = "View.BoundingBox";
 const TRANSPARENCY: &str = "View.Transparency";
 const DRAW_STYLE: &str = "View.DrawStyle";
+/// The commands that open a panel of this module.
+const PANELS: [&str; 6] = [TRANSPARENCY, DRAW_STYLE, SHADED, WIREFRAME, TOGGLES, SHOW];
 /// The labels of the fields, which are also their names.
 const SURFACES: &str = "Surfaces";
 const LINE_WIDTH: &str = "Curve Line Width";
@@ -68,6 +81,10 @@ pub(super) struct ObjectLooks {
     /// From 0 for opaque faces to 100 for faces that the view does not draw.
     transparency: f32,
     curve_width: f32,
+    /// The line width of the picked objects.
+    pub(super) picked_width: f32,
+    anti_alias: anti_alias::AntiAlias,
+    pub(super) shown_kinds: shown_kinds::ShownKinds,
     /// The color of the templates.
     reference: Rgba,
     boxed: BoxedBodies,
@@ -81,6 +98,9 @@ impl Default for ObjectLooks {
         Self {
             transparency: 0.0,
             curve_width: CURVE_WIDTH,
+            picked_width: SELECTED_WIDTH,
+            anti_alias: anti_alias::AntiAlias::default(),
+            shown_kinds: shown_kinds::ShownKinds::default(),
             reference: REFERENCE_COLOR,
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
@@ -93,20 +113,26 @@ impl Default for ObjectLooks {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ShownLines {
     pub(super) curve_width: f32,
+    pub(super) picked_width: f32,
     pub(super) boxes: Segments,
     pub(super) templates: BTreeSet<String>,
+    /// The window does not hide the curves.
+    pub(super) has_curves: bool,
     pub(super) reference: Rgba,
     /// How opaque a curve behind a face is.
     pub(super) xray: Option<f32>,
 }
 
 impl ObjectLooks {
-    pub(super) fn shown_lines(&self) -> ShownLines {
+    /// The lines of a window that shows each kind of object.
+    fn shown_lines(&self) -> ShownLines {
         let boxes = self.drawn.iter().flat_map(|it| it.lines.iter().copied());
         ShownLines {
             curve_width: self.curve_width,
+            picked_width: self.picked_width,
             boxes: boxes.collect(),
             templates: self.templates.clone(),
+            has_curves: true,
             reference: self.reference.clone(),
             xray: None,
         }
@@ -185,89 +211,34 @@ fn hex(key: &[u8]) -> String {
     key.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn looks_panel(command: &str, title: &str, fields: &[(&str, String)]) -> PropertyPanelSpec {
-    let field = |(label, value): &(&str, String)| PanelControlSpec::TextInput {
-        id: (*label).into(),
-        label: (*label).into(),
-        value: value.clone(),
-        required: true,
-    };
-    options_panel([command, title], fields.iter().map(field).collect())
-}
-
-/// A panel with one group of options.
-pub(super) fn options_panel(
-    [command, title]: [&str; 2],
-    controls: Vec<PanelControlSpec>,
-) -> PropertyPanelSpec {
-    let mut panel = PropertyPanelSpec::new(command, title);
-    panel.sections.push(PanelSection {
-        id: "main".into(),
-        title: "Options".into(),
-        collapsed: false,
-        controls,
-    });
-    panel
-}
-
-pub(super) fn text_of<'a>(panel: &'a PropertyPanelSpec, field: &str) -> Result<&'a str, String> {
-    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
-    let found = controls.find_map(|control| match control {
-        PanelControlSpec::TextInput { id, value, .. } if id == field => Some(value.trim()),
-        _ => None,
-    });
-    found.ok_or_else(|| format!("{}: expected the field {field:?}", panel.title))
-}
-
-pub(super) fn number_of(
-    panel: &PropertyPanelSpec,
-    field: &str,
-    most: [f32; 2],
-) -> Result<f32, String> {
-    let [least, most] = most;
-    let value = text_of(panel, field)?;
-    let number = value.parse().ok();
-    let number = number.filter(|number| (least..=most).contains(number));
-    number.ok_or_else(|| format!("{field} {value:?}: expected a number from {least} to {most}"))
-}
-
-/// Read "0 0 255" as red, green, and blue.
-fn color_of(panel: &PropertyPanelSpec, field: &str) -> Result<Rgba, String> {
-    let value = text_of(panel, field)?;
-    let parts: Result<Vec<u8>, _> = value.split_whitespace().map(str::parse).collect();
-    let Ok(&[r, g, b]) = parts.as_deref() else {
-        return Err(format!(
-            "{field} {value:?}: expected red, green and blue from 0 to 255"
-        ));
-    };
-    let [r, g, b] = [r, g, b].map(|part| f32::from(part) / 255.0);
-    Ok(Rgba { r, g, b, a: 1.0 })
-}
-
-fn color_text(color: &Rgba) -> String {
-    let parts = [color.r, color.g, color.b].map(|part| (part * 255.0).round().to_string());
-    parts.join(" ")
-}
-
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_object_look_command(&mut self, command: &str) -> Result<bool, String> {
-        let looks = &self.frame.object_looks;
-        let panel = match command {
-            BOUNDING_BOX => return self.toggle_boxes().map(|()| true),
-            TRANSPARENCY => {
-                let fields = [(SURFACES, looks.transparency.to_string())];
-                looks_panel(command, "Transparency", &fields)
-            }
-            DRAW_STYLE => {
-                let width = (LINE_WIDTH, looks.curve_width.to_string());
-                let color = (COLOR, color_text(&looks.reference));
-                looks_panel(command, "Draw Style", &[width, color])
-            }
-            _ => return Ok(false),
+        if command == BOUNDING_BOX {
+            return self.toggle_boxes().map(|()| true);
+        }
+        let Some(panel) = self.object_look_panel(command) else {
+            return Ok(false);
         };
         self.dismiss_all_domain_panels(true);
         self.shell.open_property_panel(panel);
         Ok(true)
+    }
+
+    fn object_look_panel(&self, command: &str) -> Option<PropertyPanelSpec> {
+        let looks = &self.frame.object_looks;
+        match command {
+            TRANSPARENCY => {
+                let fields = [(SURFACES, looks.transparency.to_string())];
+                Some(looks_panel(command, "Transparency", &fields))
+            }
+            DRAW_STYLE => {
+                let width = (LINE_WIDTH, looks.curve_width.to_string());
+                let color = (COLOR, color_text(&looks.reference));
+                Some(looks_panel(command, "Draw Style", &[width, color]))
+            }
+            TOGGLES | SHOW => self.shown_kinds_panel(command),
+            _ => self.anti_alias_panel(command),
+        }
     }
 
     /// Draw the picked bodies as boxes, or as usual when all of them are boxes already.
@@ -288,7 +259,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn object_look_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        spec.is_some_and(|it| [TRANSPARENCY, DRAW_STYLE].contains(&it.command_id.as_str()))
+        spec.is_some_and(|it| PANELS.contains(&it.command_id.as_str()))
     }
 
     /// Accept the panel; `false` when another panel is open. A wrong number keeps it open.
@@ -311,12 +282,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_object_look(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let looks = &mut self.frame.object_looks;
-        if panel.command_id == TRANSPARENCY {
-            looks.transparency = number_of(panel, SURFACES, [0.0, 100.0])?;
-        } else {
-            let width = number_of(panel, LINE_WIDTH, [1.0, MOST_CURVE_WIDTH])?;
-            looks.reference = color_of(panel, COLOR)?;
-            looks.curve_width = width;
+        match panel.command_id.as_str() {
+            TRANSPARENCY => looks.transparency = number_of(panel, SURFACES, [0.0, 100.0])?,
+            DRAW_STYLE => {
+                let width = number_of(panel, LINE_WIDTH, [1.0, MOST_CURVE_WIDTH])?;
+                looks.reference = color_of(panel, COLOR)?;
+                looks.curve_width = width;
+            }
+            TOGGLES | SHOW => return self.apply_shown_kinds(panel),
+            _ => return self.apply_anti_alias(panel),
         }
         self.show_accepted_scene()
     }
@@ -335,6 +309,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let triangles = &mut scene.triangles;
         triangles.retain(|triangle| !triangle.face_index.is_some_and(is_boxed));
         looks.fade(&mut scene, &forms);
+        if self.hides(ShownKind::Model) {
+            scene.triangles.clear();
+        }
         self.frame.object_looks.drawn = self.boxes_of(&boxed);
         self.clip_display_scene(scene)
     }
@@ -447,6 +424,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The visible curve that has a line at the pixel, also behind a face.
     fn curve_at(&mut self, at: [i32; 2]) -> Option<String> {
+        if self.hides(ShownKind::Curves) || self.hides(ShownKind::Model) {
+            return None;
+        }
         let curves = self.shown_curves().items;
         curves.into_iter().find(|item| {
             // The view already told about a curve that has no lines.

@@ -76,6 +76,8 @@ impl RenderView {
             return Ok(false);
         }
         self.solid.lights.replace(&self.viewer, &look.lights)?;
+        self.view
+            .change_rendering_params(&mut |params| params.nb_msaa_samples = look.samples);
         self.solid.look = look.clone();
         if let Some(scene) = scene {
             self.show_solid(scene)?;
