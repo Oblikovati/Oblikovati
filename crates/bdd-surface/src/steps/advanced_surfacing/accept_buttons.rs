@@ -5,15 +5,17 @@
 
 use crate::a11y::A11yNode;
 
-/// The names of the buttons that accept a panel.
-pub(super) const ACCEPTS: [&str; 3] = ["OK", "Apply", "Fill All"];
+/// The names of the buttons that accept a panel, in each panel.
+pub(super) const ACCEPTS: [&str; 2] = ["OK", "Apply"];
+/// A button of one panel that does the same as OK. The other panels do not have it.
+const FILL_ALL: &str = "Fill All";
 
 /// Whether `name` is a button that accepts the panel.
 ///
 /// # Example
 /// `assert!(accepts_panel("OK") && !accepts_panel("Reset"));`
 pub(super) fn accepts_panel(name: &str) -> bool {
-    ACCEPTS.contains(&name)
+    name == FILL_ALL || ACCEPTS.contains(&name)
 }
 
 /// The selection that the open panel still needs, as the panel tells it, or nothing.
