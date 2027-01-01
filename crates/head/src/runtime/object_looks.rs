@@ -5,8 +5,8 @@
 use super::{DesktopRuntime, scene_upload, shell_actions::requests::WireRequest};
 use anti_alias::{SHADED, WIREFRAME};
 use draw_precision::PRECISION;
-use fields::{color_of, color_text, looks_panel};
-pub(super) use fields::{is_checked, number_of, options_panel, text_of};
+pub(super) use fields::{color_of, is_checked, number_of, options_panel, text_of};
+use fields::{color_text, looks_panel};
 use oblikovati_api::{
     types::Rgba,
     wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX},

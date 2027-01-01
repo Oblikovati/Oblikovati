@@ -65,7 +65,7 @@ pub(in crate::runtime) fn number_of(
 }
 
 /// Read "0 0 255" as red, green, and blue.
-pub(super) fn color_of(panel: &PropertyPanelSpec, field: &str) -> Result<Rgba, String> {
+pub(in crate::runtime) fn color_of(panel: &PropertyPanelSpec, field: &str) -> Result<Rgba, String> {
     let value = text_of(panel, field)?;
     let parts: Result<Vec<u8>, _> = value.split_whitespace().map(str::parse).collect();
     let Ok(&[r, g, b]) = parts.as_deref() else {
