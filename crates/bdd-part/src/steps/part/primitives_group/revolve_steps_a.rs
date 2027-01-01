@@ -123,8 +123,12 @@ fn red_error_marker_appears(world: &mut BddWorld) {
 
 #[then("the preceding preview remains visible")]
 fn preceding_preview_remains_visible(world: &mut BddWorld) {
-    let before = world.part.last_preview.expect("the preview before");
-    preview_view::wait_until(world, "the same preview", |now| now.numbers() == before);
+    let [pixels, place @ ..] = world.part.last_preview.expect("the preview before");
+    // The edges of a kept preview are dotted (#4405), thus a few pixels of the faces change.
+    preview_view::wait_until(world, "the same preview", |now| {
+        let [now_pixels, now_place @ ..] = now.numbers();
+        now_place == place && now_pixels.abs_diff(pixels) * 20 <= pixels
+    });
 }
 
 #[given("the profile and axis are selected, Angle A is zero and OK is disabled")]

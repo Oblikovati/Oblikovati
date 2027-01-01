@@ -73,7 +73,8 @@ fn wait_for_still_view(world: &BddWorld) {
 fn then_solid_and_distance_are_offered(world: &mut BddWorld) {
     panel::field_holds(world, "Profiles", "1");
     panel::field_holds(world, "Distance", "10 mm");
-    panel::choice_is(world, "Boolean", "Join");
+    // The part is blank, and the first material of a part is a new solid (#4405).
+    panel::choice_is(world, "Boolean", "New Solid");
     preview_view::shown(world);
 }
 
