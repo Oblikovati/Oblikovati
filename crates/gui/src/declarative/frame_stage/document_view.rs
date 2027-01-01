@@ -191,6 +191,9 @@ impl FrameStage<'_> {
         self.surfaces
             .measure
             .draw(ui, &request.commands, front, actions);
+        self.surfaces
+            .subdiv_check
+            .draw(ui, &request.commands, front, actions);
         self.workspace.selection_toolbar(ui, request, actions);
         let corner = [front.left, front.top].map(|side| side + SOURCE_MARGIN);
         source_breadcrumb::draw_over_sketch(ui, &request.commands, corner, actions);

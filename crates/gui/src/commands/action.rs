@@ -87,6 +87,8 @@ pub enum GuiShellAction {
     SketchPickCue(crate::GuiPickCueChoice),
     /// Use a button of the Measure panel.
     Measure(crate::GuiMeasureChoice),
+    /// Use a control of the window of Subdiv Check Model.
+    SubdivCheck(crate::PropertyPanelEvent),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
     /// Show only the marks of these relation types in the 3D sketches.

@@ -270,6 +270,21 @@ fn a_slider_belongs_to_the_number_before_it() {
     assert_eq!(read, expected);
 }
 
+/// The end of this window was not visible in an earlier capture, and the line that tells it is stale.
+#[test]
+fn the_captured_subdiv_check_panel_is_read() {
+    let text = "- Edges: Short Edges off; Short Edges Tolerance 10.0000 mm (greyed)\n\
+        - Button: Reset\n\
+        - The form continues below the visible area and could not be scrolled in this capture.\n";
+    let expected = [
+        switch("Short Edges", false),
+        field("Short Edges Tolerance", 10.0),
+        button("Short Edges Tolerance", false),
+        button("Reset", true),
+    ];
+    assert_eq!(read_panel(text), expected);
+}
+
 /// The name of "Curve or Surface Boundary" has a remark, and one line has two sentences.
 #[test]
 fn the_captured_check_model_panel_is_read() {

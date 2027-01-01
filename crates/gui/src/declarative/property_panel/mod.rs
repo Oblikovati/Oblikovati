@@ -85,7 +85,16 @@ impl DockableWindow for GenericPropertyPanel {}
 impl GenericPropertyPanel {
     /// Register this dockable panel with the GUI-owned [`DockRegistry`].
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(GENERIC_PROPERTY_PANEL_ID, &self.open)
+        self.register_as(GENERIC_PROPERTY_PANEL_ID, registry)
+    }
+
+    /// Register a second panel, which has a window with its own `name`.
+    pub(crate) fn register_as(
+        &self,
+        name: &str,
+        registry: &mut DockRegistry,
+    ) -> Result<(), String> {
+        registry.register::<Self>(name, &self.open)
     }
 
     /// Give the corner of the document area. A panel that has no position yet opens there, thus it

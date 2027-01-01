@@ -17,6 +17,7 @@ pub(in crate::runtime) mod show_image;
 pub(in crate::runtime) mod system_report;
 mod tool_resets;
 mod vector_file;
+pub(in crate::runtime) use vector_file::view_directions;
 pub(in crate::runtime) mod window_image;
 
 const SAVE_NEXT: &str = "File.SaveNextVersion";

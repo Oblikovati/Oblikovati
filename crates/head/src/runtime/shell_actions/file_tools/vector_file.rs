@@ -23,12 +23,12 @@ pub(super) fn panel() -> PropertyPanelSpec {
 }
 
 /// The directions to the right and up in the view.
-fn view_directions(camera: &CameraState) -> Result<[[f64; 3]; 2], String> {
+pub(in crate::runtime) fn view_directions(camera: &CameraState) -> Result<[[f64; 3]; 2], String> {
     let forward = Vec3::sub(camera.target, camera.eye);
     let right = Vec3::cross(forward, camera.up);
     let length = Vec3::norm(right);
     if length <= f64::EPSILON * Vec3::norm(forward) {
-        return Err(format!("{TITLE}: expected a camera with a direction up"));
+        return Err("expected a camera with a direction up".into());
     }
     let right = right.map(|part| part / length);
     let up = Vec3::cross(right, forward);
@@ -120,7 +120,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<String, String> {
         let keys = self.keys_to_draw()?;
         let path = super::with_ending(object_looks::text_of(panel, FILE_NAME)?, "svg");
-        let axes = view_directions(self.workspace.camera())?;
+        let axes = view_directions(self.workspace.camera());
+        let axes = axes.map_err(|cause| format!("{TITLE}: {cause}"))?;
         let curves = self.curves_in_view(&keys, &axes)?;
         let written = self
             .workspace

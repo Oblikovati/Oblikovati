@@ -114,6 +114,7 @@ fn assert_exhaustive(action: &Action) {
         | Action::RemoveSketchRelations(_)
         | Action::SketchPickCue(_)
         | Action::Measure(_)
+        | Action::SubdivCheck(_)
         | Action::SetSketchConstraintMarks(_)
         | Action::SetConstraintFilters(_)
         | Action::CloseConstraintFilters

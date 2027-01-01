@@ -2,7 +2,7 @@
 //! Read the `features.add` arguments of Keypoint Curve.
 use super::{
     super::source_args::SourceArgs, DEFINITIONS, KIND_KEYPOINT_CURVE, LINE_AT_ANGLE,
-    line_at_angle::line_at_angle,
+    form_fields::form_of, line_at_angle::line_at_angle,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -25,7 +25,7 @@ const POINTS_OF_SHAPES: &str =
 
 pub(crate) const KEYPOINT_CURVE_ARGS: ArgTable = ArgTable {
     text: &["radius", "sweep", "angle", "length"],
-    number: &["ratio", "degree"],
+    number: &["ratio", "degree", "spans"],
     list: &["points", "axis"],
     object: &["curve"],
     choice: &[
@@ -43,17 +43,27 @@ pub(crate) fn add_keypoint_curve(
 ) -> AddedFeature {
     let kind = KIND_KEYPOINT_CURVE;
     let source = SourceArgs { args, kind };
-    let shape = match source.required("shape")? {
-        LINE_AT_ANGLE => shape_at_angle(doc, eval, source)?,
-        name => shape(doc, source, name)?,
-    };
-    let curve = shape.curve().map_err(|cause| wire_err(kind, cause))?;
+    let shape = given_shape(doc, eval, source)?;
+    let form = form_of(source, &shape)?;
+    let curve = shape.curve_in(form);
+    let curve = curve.map_err(|cause| wire_err(kind, cause))?;
     let operation = SurfacingOperation::Curve3D {
         kind: SurfacingCurveKind::KeypointCurve,
         curve,
     };
-    let recipe = Some(CurveEditRecipe::Keypoint { shape });
+    let recipe = Some(CurveEditRecipe::Keypoint { shape, form });
     finalize_with_curve_recipe(doc, kind, operation, SurfacingInputRefs::default(), recipe)
+}
+
+fn given_shape(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<KeypointShape, DomainError> {
+    match source.required("shape")? {
+        LINE_AT_ANGLE => shape_at_angle(doc, eval, source),
+        name => shape(doc, source, name),
+    }
 }
 
 fn keypoint_points(source: SourceArgs<'_>) -> Result<(String, Vec<[f64; 3]>), DomainError> {
@@ -137,7 +147,7 @@ fn shape(
     name: &str,
 ) -> Result<KeypointShape, DomainError> {
     let (label, points) = keypoint_points(source)?;
-    let only = || source.only(&["shape", "points"]);
+    let only = || source.only(&["shape", "points", "degree", "spans"]);
     match (name, points.as_slice()) {
         ("line", &[start, end]) => line_shape(source, [start, end]),
         ("arc", &[start, middle, end]) => {

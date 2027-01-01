@@ -21,6 +21,7 @@ use oblikovati_foundation::DomainError;
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
+mod attachment;
 mod handles;
 mod hidden;
 mod master;

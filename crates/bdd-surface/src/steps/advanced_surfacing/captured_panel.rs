@@ -9,10 +9,10 @@ use super::{
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
-    captured_sentence::{greyed_by_note, sentences, without_remark},
+    captured_sentence::{STALE_LINE, greyed_by_note, sentences, without_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::{read_switched, switch_difference},
-    captured_toolbox::toolbox_tools,
+    captured_toolbox::{check_keypoint_tools, enabled, toolbox_tools},
     captured_triplet::{Triplet, triplet_difference, triplets},
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
@@ -66,6 +66,7 @@ pub(super) enum Captured {
 /// # Example
 /// `assert_captured(world, "- Quality: Faired\n- Maximum Hole Size 150");`
 pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
+    let text = &check_keypoint_tools(world, text);
     if let Some(switched) = read_switched(text) {
         return switched.assert_live(world);
     }
@@ -94,7 +95,8 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 fn read_panel(text: &str) -> Vec<Captured> {
     let mut read = Vec::new();
     // ";- " is between two lines that the capture joined.
-    let lines = text.lines().flat_map(|line| line.split(";- "));
+    let lines = text.lines().filter(|line| line.trim() != STALE_LINE);
+    let lines = lines.flat_map(|line| line.split(";- "));
     for line in lines.flat_map(sentences) {
         match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
             Some(SliderLine::Each) => read.extend(sliders(&read)),
@@ -157,14 +159,6 @@ fn read_line(line: &str) -> Vec<Captured> {
         _ if lower.ends_with("all on") || lower.ends_with("all on by default") => all_on(rest),
         _ if lower.contains("button") || lower == "actions" => read_buttons(rest),
         _ => line.split(';').flat_map(read_part).collect(),
-    }
-}
-
-/// A toolbox entry starts its tool at all times. Its name can have parentheses.
-fn enabled(name: &str) -> Captured {
-    Captured::Control {
-        name: name.into(),
-        is_enabled: true,
     }
 }
 

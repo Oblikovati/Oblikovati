@@ -90,6 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.frame.object_move.typed(line))
             .or_else(|| self.frame.object_pivot.typed(line))
             .or_else(|| self.frame.construction_vector.typed(line))
+            .or_else(|| self.frame.construction_tool.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
@@ -113,8 +114,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.object_pivot.is_running() {
             return self.type_in_pivot_tool(typed);
         }
-        match self.frame.construction_vector.is_running() {
-            true => self.type_in_vector_tool(typed),
+        if self.frame.construction_vector.is_running() {
+            return self.type_in_vector_tool(typed);
+        }
+        match self.frame.construction_tool.is_running() {
+            true => self.type_in_construction_tool(typed),
             false => self.type_in_view_tool(typed),
         }
     }

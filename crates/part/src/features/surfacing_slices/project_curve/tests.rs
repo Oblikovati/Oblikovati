@@ -111,10 +111,15 @@ fn a_picked_axis_stays_for_a_principal_direction_and_goes_for_the_view() {
     assert_eq!(part.shown("viewDirection"), view.1);
 }
 
-/// The lines with the vector in the panel of the newest feature.
+/// The lines with the vector in the panel of the newest feature, after the line of the target.
 fn told_vector(part: &mut Fixture) -> Vec<String> {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
-    PartFeatureSlice::result_lines(&part.doc, &evaluated, None)
+    let mut lines = PartFeatureSlice::result_lines(&part.doc, &evaluated, None);
+    let target = lines.remove(0);
+    let features = part.doc.features().features();
+    let is_body = |name: &str| target == format!("Target: body {name}");
+    assert!(features.iter().any(|it| is_body(it.name())), "{target}");
+    lines
 }
 
 #[test]

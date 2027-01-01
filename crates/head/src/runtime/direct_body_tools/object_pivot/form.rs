@@ -22,7 +22,7 @@ pub(super) fn mm_text(mm: f64) -> String {
     format!("{text} mm")
 }
 
-fn toggle(name: &str, checked: bool) -> PanelControlSpec {
+pub(in crate::runtime::direct_body_tools) fn toggle(name: &str, checked: bool) -> PanelControlSpec {
     PanelControlSpec::Toggle {
         id: name.into(),
         label: name.into(),

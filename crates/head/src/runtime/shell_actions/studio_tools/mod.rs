@@ -49,6 +49,8 @@ pub(in crate::runtime) struct StudioTools {
     camera_field: Option<&'static str>,
     /// The shader that Apply Shaders gives; no more than one.
     active_shader: Vec<String>,
+    /// The list of shaders that Apply Shaders shows.
+    shader_category: String,
     /// The shaders of the lister in the sequence of the clicks.
     selected_shaders: Vec<String>,
     /// The part that shows the grey look, which is not a mode of the API.
@@ -153,7 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             camera_editor::COMMAND => self.edit_camera_field(panel, field, value),
             light_list::COMMAND => self.press_light_list(field, value),
             light_source::COMMAND => self.choose_light_source(field, value),
-            apply_shaders::COMMAND => self.choose_shader(field, value),
+            apply_shaders::COMMAND => self.edit_apply_shaders(field, value),
             shader_list::COMMAND => self.press_shader_list(field, value),
             shader_library::COMMAND => self.press_shader_library(field, value),
             diagnostic_shading::COMMAND => self.press_diagnostic_shading(field),

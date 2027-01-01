@@ -20,7 +20,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     entries
 }
 
-fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
+fn blend_curve_entries() -> [SurfacingRibbonEntry; 8] {
     [
         entry("Blend Curve", "Surface.BlendCurve"),
         entry("Blend Curve Add Points", "Surface.BlendCurveAddPoints"),
@@ -28,6 +28,8 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
         entry("Blend Curve Planarize", "Surface.BlendCurvePlanarize"),
         entry("Blend Pt Make Master", "Surface.BlendPointMakeMaster"),
         entry("Pick Blend Point", "Surface.PickBlendPoint"),
+        entry("Constraint Continuity", "Surface.BlendConstraintContinuity"),
+        entry("Detach Constraint", "Surface.BlendConstraintDetach"),
     ]
 }
 
@@ -154,6 +156,7 @@ pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Subdiv Bevel", "Surface.SubdivBevel"),
         entry("Subdiv Bridge", "Surface.SubdivBridge"),
+        entry("Subdiv Check Model", "Surface.SubdivCheckModel"),
         entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
         entry("Subdiv Delete", "Surface.SubdivDelete"),
         entry("Subdiv Extract", "Surface.SubdivExtract"),
@@ -207,6 +210,8 @@ fn work_feature_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Geom Plane", "Work.Plane.Geom"),
         entry("Work Point", "Work.Point"),
         entry("Work Axis", "Work.Axis"),
+        entry("Construction Plane", "Surface.ConstructionPlane"),
+        entry("Construction Point", "Surface.ConstructionPoint"),
     ]
 }
 

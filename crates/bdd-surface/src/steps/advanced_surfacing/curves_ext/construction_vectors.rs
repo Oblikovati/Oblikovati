@@ -28,8 +28,6 @@ use serde_json::json;
 
 const TOOL: &str = "Construction Vector";
 const CURVE: &str = "BaseCurve";
-/// The X of the three places on a line.
-const LINE_MM: [f64; 3] = [0.0, 10.0, 20.0];
 const LAST_PLACE: &str = "work-point-place";
 const FREE_CM: Point3 = [10.0, 5.0, 0.0];
 /// Number of samples of the curve for the middle of its length.
@@ -125,12 +123,16 @@ fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
         .collect()
 }
 
+fn position(point: WorkPointInfo) -> Point3 {
+    let at = point.position.expect("a position");
+    at.try_into().expect("three coordinates")
+}
+
 /// The places in cm of the Work Points of the part, which must be good.
 fn places(world: &BddWorld) -> Vec<Point3> {
     let place = |point: WorkPointInfo| {
         assert!(point.healthy, "the point: {}", point.reason);
-        let at = point.position.expect("a position");
-        at.try_into().expect("three coordinates")
+        position(point)
     };
     points(world).into_iter().map(place).collect()
 }
@@ -171,27 +173,18 @@ fn assert_near_middle(world: &BddWorld, found: Point3) {
 
 #[given("Creation type 3 Pt")]
 fn given_three_point_plane(world: &mut BddWorld) {
-    for x in LINE_MM {
-        begin(world, "WorkPoint.Coordinates");
-        fill_field(world, "X", &format!("{x} mm"));
-        accept(world);
-    }
-    begin(world, "WorkPlane.ThroughThreePoints");
+    start_named_tool(world, "Construction Plane");
+    let chosen = world.click_widget_with_role("3 Pt", "radio button");
+    chosen.unwrap_or_else(|cause| panic!("the creation type 3 Pt: {cause}"));
+    expect::radio_chosen(world, "3 Pt");
 }
 
 #[when("I pick 0 0 0, 10 0 0 and 20 0 0")]
 fn when_pick_points_on_a_line(world: &mut BddWorld) {
-    let found = points(world);
-    let at = |mm: f64| Some(vec![mm / 10.0, 0.0, 0.0]);
-    let expected: Vec<_> = LINE_MM.into_iter().map(at).collect();
-    let places: Vec<_> = found.iter().map(|point| point.position.clone()).collect();
-    assert_eq!(places, expected);
-    click_ui_widget(world, "Points");
-    for point in found {
-        let row = world.click_widget_with_role(&point.name, "tree item");
-        row.unwrap_or_else(|e| panic!("click the row of {:?}: {e}", point.name));
-    }
-    click_ui_widget(world, "OK");
+    submit_line(world, "0 0 0");
+    submit_line(world, "10 0 0");
+    let refused = submit_line_raw(world, "20 0 0");
+    assert!(!refused.error.is_empty(), "expected a refusal");
 }
 
 #[then(r#"no plane is created and the prompt reads "points are collinear""#)]
@@ -280,10 +273,14 @@ fn when_delete_curve(world: &mut BddWorld) {
     expect::browser_rows(world, &[CURVE], false);
 }
 
+/// The point also tells which curve it lost.
 #[then("the point remains as a free point at the same position")]
 fn then_point_stays_free(world: &mut BddWorld) {
     let before = super::super::audit::notes::recall(world, LAST_PLACE);
-    let found = work_point(world);
+    let [point] = points(world).try_into().expect("one Work Point");
+    let tells_loss = !point.healthy && point.reason.contains(CURVE);
+    assert!(tells_loss, "expected the lost {CURVE}, got {point:?}");
+    let found = position(point);
     assert!(
         distance(found, [before[0], before[1], before[2]]) <= SAME_POINT_CM,
         "expected the point at {before:?} cm, got {found:?} cm"

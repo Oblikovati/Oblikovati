@@ -4,7 +4,13 @@ use crate::runtime::tests::{
     call_wire,
     part_panel_picks_tests::{click_at, frame, runtime_over_box},
 };
-use oblikovati_api::wire::{METHOD_COLLECTIONS_CREATE, METHOD_FEATURES_ADD};
+use oblikovati_api::{
+    types::WORK_POINT_MIDPOINT_OF_EDGE,
+    wire::{
+        METHOD_COLLECTIONS_CREATE, METHOD_FEATURES_ADD, METHOD_WORK_POINTS_CREATE,
+        METHOD_WORK_POINTS_LIST,
+    },
+};
 use oblikovati_viewport::ViewportModifiers;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -122,11 +128,7 @@ fn an_object_stays_with_a_mark_when_its_source_goes_away() {
     let _lease = crate::test_context::acquire();
     let mut rt = box_and_line();
     let made = offset_last_line(&mut rt);
-    let problem = |rt: &Runtime| {
-        let rows = rt.frame.projection.browser_features().iter();
-        let mut rows = rows.filter(|row| made == row.id.0);
-        rows.next().expect("the row of the offset").problem.clone()
-    };
+    let problem = |rt: &Runtime| problem_of(rt, made);
     assert_eq!(problem(&rt), None);
     click_at(&mut rt, [1.0, -0.5]);
     assert!(press_delete(&mut rt) && rt.accept_sheet_notice());
@@ -136,6 +138,47 @@ fn an_object_stays_with_a_mark_when_its_source_goes_away() {
     rt.start_command("edit.undo").unwrap();
     frame(&mut rt);
     assert_eq!((bodies(&mut rt), problem(&rt)), (3, None), "one undo step");
+}
+
+/// The text beside the feature `id` in the browser.
+fn problem_of(rt: &Runtime, id: u64) -> Option<String> {
+    let mut rows = rt.frame.projection.browser_features().iter();
+    let row = rows.find(|row| row.id.0 == id);
+    row.expect("the row of the feature").problem.clone()
+}
+
+/// A point at the middle of the line of `box_and_line`.
+fn point_on_line(rt: &mut Runtime) -> u64 {
+    let bodies = rt.listed_bodies().unwrap();
+    let line = bodies.into_iter().find(|body| body.faces == 0).unwrap();
+    let edge = format!("edge:{}", line.edge_keys.unwrap()[0]);
+    let point = json!({"kind": WORK_POINT_MIDPOINT_OF_EDGE.0, "refs": [edge]});
+    call_wire(rt, METHOD_WORK_POINTS_CREATE, point);
+    frame(rt);
+    rt.feature_order().pop().unwrap().0
+}
+
+#[test]
+fn a_point_names_its_deleted_curve_and_undo_attaches_it_again() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = box_and_line();
+    let point = point_on_line(&mut rt);
+    let kind = |rt: &mut Runtime| {
+        let list = call_wire(rt, METHOD_WORK_POINTS_LIST, json!({}));
+        list["points"][1]["kind"].clone()
+    };
+    let attached = kind(&mut rt);
+    assert_eq!(problem_of(&rt, point), None);
+    click_at(&mut rt, [0.5, -0.5]);
+    assert!(press_delete(&mut rt) && rt.accept_sheet_notice());
+    frame(&mut rt);
+    let lost = problem_of(&rt, point).expect("a mark on the point");
+    assert!(lost.starts_with("lost reference: "), "{lost}");
+    assert_ne!(kind(&mut rt), attached);
+    rt.start_command("edit.undo").unwrap();
+    frame(&mut rt);
+    assert_eq!(problem_of(&rt, point), None, "one undo step");
+    assert_eq!(kind(&mut rt), attached);
 }
 
 #[test]

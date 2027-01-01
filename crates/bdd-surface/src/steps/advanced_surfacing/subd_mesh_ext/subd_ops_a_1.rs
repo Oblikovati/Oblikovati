@@ -18,7 +18,7 @@ use crate::{
             eval::blackbox::click_ui,
             geometry_probe::{Point3, distance, edge_samples},
             shared::{click_ui_widget, create_cv_curve},
-            tool_picks::{accept, begin, pick_at, pick_edge_near},
+            tool_picks::{accept, begin, pick_edge_near},
             tool_windows::fill_field,
         },
         expect,
@@ -31,7 +31,6 @@ use cucumber::{given, then, when};
 const ALIGN_TO_CURVE: &str = "Subdiv Align to Curve";
 const ALIGN_TO_SURFACE: &str = "Freeform.MatchEdge";
 const BEVEL: &str = "Subdiv Bevel";
-const CHECK: &str = "Subdiv Check Model";
 const CURVE: &str = "TargetCurve";
 const PATCH: &str = "TargetPatch";
 /// The middle of the side of the sheet that a tool aligns. The sheet goes from -5 to 5 cm.
@@ -239,32 +238,4 @@ fn then_no_cvs_picked(world: &mut BddWorld) {
         "expected 0 picked CVs after a native box-select over a hidden cage, got {}",
         sel.count
     );
-}
-
-/// Five faces around one vertex, and one of the five has three corners.
-#[given("a subdivision body containing a five-valent vertex and a triangle")]
-fn given_subd_with_star_and_tri(world: &mut BddWorld) {
-    add_cube_cage(world, BODY);
-    begin(world, "Subdiv Cut");
-    let top = top_edge(&cage_of(world, BODY));
-    pick_edge_near(world, "Cut Points", top);
-    pick_at(world, "Cut Points", [top[0] - 10.0, 5.0, top[2]]);
-    accept(world);
-}
-
-#[given("Star Points is ticked")]
-fn given_star_points_ticked(world: &mut BddWorld) {
-    begin(world, CHECK);
-    click_ui_widget(world, "Star Points");
-    expect::widget_checked(world, &["Star Points"], true);
-}
-
-#[when("I run Subdiv Check Model")]
-fn when_run_subdiv_check_model(world: &mut BddWorld) {
-    click_ui_widget(world, "Check");
-}
-
-#[then("the five-valent vertex and the triangle are highlighted")]
-fn then_star_and_tri_highlighted(world: &mut BddWorld) {
-    expect::text_shown(world, &["Star Points: 1", "Triangles: 1"]);
 }

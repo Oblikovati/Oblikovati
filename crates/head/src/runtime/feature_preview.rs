@@ -85,6 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn refresh_evaluations(&mut self) {
         self.refresh_badges();
         self.refresh_locators();
+        self.refresh_subdiv_check();
         self.refresh_dynamic_section();
         self.refresh_cross_sections();
     }

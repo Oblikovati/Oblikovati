@@ -2,7 +2,10 @@
 //! Construction Vector: a work axis from one place toward another one, which a tool takes as its
 //! direction (#4405). The contract has no length for a work axis, thus only its direction stays.
 
-use super::object_pivot::{in_part, length_field, reset_button};
+use super::{
+    construction_tools::{SHOW_NAME, names::Naming, one_section},
+    object_pivot::{in_part, length_field, reset_button, toggle},
+};
 use crate::runtime::{
     DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers,
 };
@@ -10,7 +13,7 @@ use oblikovati_api::{
     types::WORK_AXIS_LINE,
     wire::{CreateWorkAxisArgs, METHOD_WORK_AXES_CREATE},
 };
-use oblikovati_command_core::{PanelSection, PanelValue, PropertyPanelSpec};
+use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_workspace::DocumentFiles;
 
@@ -36,6 +39,7 @@ pub(in crate::runtime) struct ConstructionVector {
     start: Option<[f64; 3]>,
     /// The fields have an entry that did not make a vector yet.
     is_typed: bool,
+    shows_name: bool,
 }
 
 impl Default for ConstructionVector {
@@ -45,6 +49,7 @@ impl Default for ConstructionVector {
             places: FIELDS.map(|_| "0 mm".into()),
             start: None,
             is_typed: false,
+            shows_name: false,
         }
     }
 }
@@ -62,6 +67,14 @@ impl ConstructionVector {
         self.document.and_then(|_| TypedNumbers::read(line))
     }
 
+    /// Only a vector with its name in the view gets a name of its own.
+    fn naming(&self) -> Naming<'static> {
+        Naming {
+            prefix: self.shows_name.then_some("vec"),
+            is_shown: self.shows_name,
+        }
+    }
+
     /// Take one edit of the panel; `false` for a field that is not in it.
     fn edit(&mut self, name: &str, value: &PanelValue) -> bool {
         let field = FIELDS.iter().position(|field| *field == name);
@@ -70,6 +83,7 @@ impl ConstructionVector {
                 self.places[field].clone_from(text);
                 self.is_typed = true;
             }
+            (_, PanelValue::Toggle(is_on)) if name == SHOW_NAME => self.shows_name = *is_on,
             _ if name == RESET => {
                 let document = self.document;
                 *self = Self {
@@ -86,19 +100,16 @@ impl ConstructionVector {
         let title = format!("{NAME} Options");
         let fields = FIELDS.iter().zip(&self.places);
         let fields = fields.map(|(name, text)| length_field(name, text));
-        let mut panel = PropertyPanelSpec::new(COMMAND, title.clone());
-        panel.sections = vec![PanelSection {
-            id: "vector".into(),
-            title,
-            collapsed: false,
-            controls: fields.chain([reset_button()]).collect(),
-        }];
-        panel
+        let end = [toggle(SHOW_NAME, self.shows_name), reset_button()];
+        one_section([COMMAND, "vector"], title, fields.chain(end).collect())
     }
 }
 
 /// The place in cm of a typed line. A relative one is a step from the start in mm.
-fn typed_place(typed: &TypedNumbers, start: Option<[f64; 3]>) -> Result<[f64; 3], String> {
+pub(super) fn typed_place(
+    typed: &TypedNumbers,
+    start: Option<[f64; 3]>,
+) -> Result<[f64; 3], String> {
     let &[x, y, z] = typed.numbers() else {
         return Err(format!("{:?}: expected x, y and z in mm", typed.numbers()));
     };
@@ -227,8 +238,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(NO_LENGTH.into());
         }
         let args = axis_args(start, along.map(|part| part / length));
-        self.request_reply(&WireRequest::new(METHOD_WORK_AXES_CREATE, &args)?)?;
-        self.sync_display_from_workspace()?;
+        let naming = self.frame.construction_vector.naming();
+        let request = WireRequest::new(METHOD_WORK_AXES_CREATE, &args)?;
+        self.create_named(NAME, &request, &naming)?;
         self.frame.construction_vector.start = None;
         self.frame.construction_vector.is_typed = false;
         self.status_message = format!("{NAME}: {:.3} mm", length * MM_IN_CM);

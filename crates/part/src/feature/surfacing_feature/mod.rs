@@ -32,6 +32,7 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
+mod keypoint_form;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
@@ -72,7 +73,7 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
-pub(crate) use cage_thicken::source_cage;
+pub(crate) use cage_thicken::{cage_of_feature, source_cage};
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
@@ -98,6 +99,7 @@ pub use inputs::{
 };
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
+pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,

@@ -6,7 +6,9 @@ use super::{
     text::{has_words, missing, named, named_control, normalized, on_screen, shown_text},
 };
 use crate::{
-    a11y::A11yNode, steps::drawing::frame_probe::red_pixels_of_widget, wait::wait_for,
+    a11y::A11yNode,
+    steps::{drawing::frame_probe::red_pixels_of_widget, part::panel_scroll::reveal},
+    wait::wait_for,
     world::BddWorld,
 };
 
@@ -32,6 +34,25 @@ pub fn text_shown(world: &BddWorld, wanted: &[&str]) {
         let message = || format!("visible text: expected {wanted:?}, but {absent:?} is not shown");
         (!absent.is_empty()).then(message)
     });
+}
+
+/// Each entry of `wanted` is in the open panel, which can be longer than its window: the wheel turns
+/// to the entries that are not visible at first.
+///
+/// # Example
+/// `expect::text_in_panel(world, &["Arc Mode", "Spans"])`
+pub fn text_in_panel(world: &mut BddWorld, wanted: &[&str]) {
+    const PANEL_OPENS: std::time::Duration = std::time::Duration::from_secs(2);
+    let mut below = Vec::new();
+    let all_shown = wait_for(PANEL_OPENS, || {
+        let nodes = world.query_widgets().expect("query AccessKit widgets");
+        below = missing(&nodes, wanted);
+        below.is_empty().then_some(())
+    });
+    for name in below.into_iter().filter(|_| all_shown.is_none()) {
+        reveal(world, name);
+        text_shown(world, &[name]);
+    }
 }
 
 /// No visible widget has an entry of `unwanted` in its text.
