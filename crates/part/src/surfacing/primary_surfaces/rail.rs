@@ -10,6 +10,7 @@ use super::{
     make_curves_compatible,
     rail_contacts::{RailPair, prepared_generations},
     rail_frames::{RailFrame, RailMotion},
+    rail_shape::turned_to_distance,
 };
 use crate::surfacing::{
     MAX_DEGREE,
@@ -18,24 +19,13 @@ use crate::surfacing::{
     fit_axis::{FitAxis, SURFACE_FIT_TOL_CM, transposed},
     section_along_rail::{SectionPoles, section_along_rail, weighted_place},
 };
-use serde::{Deserialize, Serialize};
 
-/// How a generation curve changes when the distance between two rails changes.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum RailTransformControl {
-    /// All directions get the scale of the distance between the rails.
-    #[default]
-    Proportional,
-    /// Only the direction from rail to rail gets the scale, thus the height stays.
-    NonProportional,
-}
+pub use super::rail_shape::{CurveSegments, RailShape, RailTransformControl, SingleRail};
 
 /// The options of [`rail_surface_multi`].
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct RailOptions {
-    pub transform_control: RailTransformControl,
+    pub shape: RailShape,
     /// The smallest degree across the rails; a continuity on a rail needs its own rows there.
     pub fewest_degree: usize,
     /// The smallest number of spans along the rails; a crown needs rows that it can move.
@@ -72,11 +62,15 @@ pub fn rail_surface_multi(
     rail_2: Option<&NurbsCurve3D>,
     options: &RailOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let shape = &options.shape;
+    let curves = (generations.to_vec(), rail_1.clone(), rail_2.cloned());
+    let (generations, first, second) = shape.prepared(curves).map_err(invalid)?;
+    let pair = RailPair::new(&first, second.as_ref(), shape.single);
     let (rails, generations, contacts) =
-        prepared_generations(generations, RailPair::new(rail_1, rail_2)).map_err(invalid)?;
+        prepared_generations(&generations, pair).map_err(invalid)?;
     let generations = with_degree(generations, options.fewest_degree).map_err(invalid)?;
     let generations = make_curves_compatible(&generations)?;
-    let motion = RailMotion::new(&rails, &contacts, options.transform_control)?;
+    let motion = RailMotion::new(&rails, &contacts, shape.transform_control)?;
     let sections = MovedSections::new(&generations, motion).map_err(invalid)?;
     sections.surface(&rails.first, options).map_err(invalid)
 }
@@ -134,8 +128,26 @@ impl MovedSections {
             Some(axis) => weighted_place(axis, row, share),
             None => row[0],
         };
-        let poles = self.poles.iter().map(place);
+        let poles = self.poles.iter().map(place).collect();
+        let poles = self.reaching(t, poles)?.into_iter();
         Ok(poles.map(|pole| frame.outside(pole)).collect())
+    }
+
+    /// The poles after the turn to the second rail, when the section keeps its size.
+    fn reaching(&self, t: f64, poles: Vec<[f64; 4]>) -> Result<Vec<[f64; 4]>, String> {
+        let Some((distance, is_trimmed)) = self.motion.reach(t)? else {
+            return Ok(poles);
+        };
+        let places = poles.iter().map(|&[x, y, z, _]| [x, y, z]).collect();
+        let weights = poles.iter().map(|pole| pole[3]).collect();
+        let (degree, knots) = (self.section.degree, self.section.knots.clone());
+        let curve = NurbsCurve3D::from_explicit(degree, places, Some(weights), knots)?;
+        let turned = turned_to_distance(&curve, distance, is_trimmed)?;
+        let weights = turned.weights.unwrap_or_else(|| vec![1.0; poles.len()]);
+        let places = turned.control_points.into_iter().zip(weights);
+        Ok(places
+            .map(|([x, y, z], weight)| [x, y, z, weight])
+            .collect())
     }
 
     fn surface(

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the Rail and Square surfaces.
-use super::{super::curve_input::CurveInputs, KIND_SQUARE};
+use super::{super::curve_input::CurveInputs, KIND_SQUARE, rail_options};
 use crate::{
     feature::surfacing_feature::{SurfacingOperation, orient_square_quad_curves},
     features::{
@@ -13,7 +13,9 @@ use crate::{
 use serde_json::Value;
 
 pub(crate) const RAIL_ARGS: ArgTable = ArgTable {
-    text: &["crown", "rail1Continuity", "rail2Continuity"],
+    text: rail_options::TEXT_ARGS,
+    number: rail_options::NUMBER_ARGS,
+    boolean: rail_options::SWITCH_ARGS,
     list: &["moreProfiles"],
     object: &["profile", "rail1", "rail2"],
     ..NO_ARGS

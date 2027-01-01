@@ -121,7 +121,9 @@ use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::mesh::TriangleMesh;
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions};
+use crate::surfacing::primary_surfaces::{
+    NurbsSurfacePatch, RevolveTurn, SkinOptions, rail::RailShape,
+};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
@@ -200,6 +202,8 @@ pub enum SurfacingOperation {
         continuity: Option<ContinuityOrder>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         parallel: bool,
+        #[serde(default, skip_serializing_if = "RailShape::is_plain")]
+        shape: RailShape,
     },
     Square {
         c0: NurbsCurve3D,

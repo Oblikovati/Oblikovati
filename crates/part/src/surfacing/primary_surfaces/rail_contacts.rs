@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Where the generation curves of a rail surface meet the rails (#4405).
 
+use super::rail_shape::{SingleRail, SweepPivot};
 use crate::{
     surfacing::{
         align_rebuild::curve_math::closest_point, curve_tools::reverse_curve, curves::NurbsCurve3D,
@@ -9,7 +10,7 @@ use crate::{
 };
 
 /// A generation curve must touch a rail.
-const CONTACT_CM: f64 = 1.0e-3; // tol:coincidence — 0.01 mm, the limit in the behaviour document
+pub(super) const CONTACT_CM: f64 = 1.0e-3; // tol:coincidence — 0.01 mm, the limit in the behaviour document
 /// Two contacts that are nearer on the rail are one place.
 const SAME_PLACE: f64 = 1.0e-6; // tol:parameter — a part of the rail, which goes from 0 to 1
 /// Places on a rail where the search for the nearest place starts.
@@ -19,14 +20,20 @@ const STARTS: usize = 64;
 pub(super) struct RailPair {
     pub(super) first: NurbsCurve3D,
     pub(super) second: Option<NurbsCurve3D>,
+    pub(super) single: SingleRail,
 }
 
 /// The parameter of a generation curve on the first rail and on the second rail.
 pub(super) type Contact = (f64, Option<f64>);
 
 impl RailPair {
-    pub(super) fn new(first: &NurbsCurve3D, second: Option<&NurbsCurve3D>) -> Self {
+    pub(super) fn new(
+        first: &NurbsCurve3D,
+        second: Option<&NurbsCurve3D>,
+        single: SingleRail,
+    ) -> Self {
         Self {
+            single,
             first: first.normalized_domain(),
             second: second.map(NurbsCurve3D::normalized_domain),
         }
@@ -35,15 +42,20 @@ impl RailPair {
     fn contact(&self, number: usize, curve: &NurbsCurve3D) -> Result<Contact, String> {
         let (start, end) = ends(curve);
         let Some(second) = &self.second else {
-            let nearest = nearer(
-                nearest_place(&self.first, start),
-                nearest_place(&self.first, end),
-            );
-            return Ok((touching(number, "rail", nearest)?, None));
+            return Ok((self.place_on_one_rail(number, [start, end])?, None));
         };
         let first = touching(number, "first rail", nearest_place(&self.first, start))?;
         let second = touching(number, "second rail", nearest_place(second, end))?;
         Ok((first, Some(second)))
+    }
+
+    fn place_on_one_rail(&self, number: usize, ends: [[f64; 3]; 2]) -> Result<f64, String> {
+        let [start, end] = ends.map(|end| nearest_place(&self.first, end));
+        match self.single.pivot {
+            SweepPivot::Closest => touching(number, "rail", nearer(start, end)),
+            SweepPivot::OffCurve => Ok(nearer(start, end).0),
+            SweepPivot::OnCurve => Ok(self.single.rail_pivot),
+        }
     }
 
     /// The curve with its start at the first rail.

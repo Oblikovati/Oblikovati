@@ -4,6 +4,7 @@
 //! The API has no kinds for them; the names are those of the previous host.
 mod panel;
 mod rail_add;
+mod rail_options;
 mod revolve;
 mod wire_add;
 

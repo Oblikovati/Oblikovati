@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the rail surface (#4405).
-use super::{super::curve_input::CurveInputs, KIND_RAIL, wire_add::crown};
+use super::{super::curve_input::CurveInputs, KIND_RAIL, rail_options, wire_add::crown};
 use crate::{
     feature::surfacing_feature::{
         SquareBoundaryConstraint, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation,
@@ -54,6 +54,7 @@ fn operation(curves: &mut CurveInputs<'_>) -> Result<SurfacingOperation, DomainE
         crown: crown(curves)?,
         continuity: None,
         parallel: false,
+        shape: rail_options::read_shape(curves.source(), curves.doc)?,
     })
 }
 

@@ -65,6 +65,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             crown: 0.0,
             continuity: None,
             parallel: false,
+            shape: Default::default(),
         },
         SurfacingOperation::Square {
             c0: NurbsCurve3D::line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]),
