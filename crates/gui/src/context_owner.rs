@@ -52,6 +52,19 @@ pub(crate) fn library_moves_panel(_: &imgui::Context) -> bool {
     let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
     context.is_some_and(|context| pending_docking(context) || !context.MovingWindow.is_null())
 }
+/// Whether the pressed button is on the tab of a docked panel. The next move can take it out.
+/// Example: `library_holds_tab(&self.context)` before the engine adds a move.
+pub(crate) fn library_holds_tab(_: &imgui::Context) -> bool {
+    // SAFETY: the caller has the context of this thread, and the list has only live windows.
+    unsafe {
+        let Some(context) = imgui::sys::igGetCurrentContext().as_ref() else {
+            return false;
+        };
+        let windows = (0..context.Windows.Size as usize).map(|at| *context.Windows.Data.add(at));
+        let mut windows = windows.filter_map(|window| window.as_ref());
+        context.ActiveId != 0 && windows.any(|window| window.TabId == context.ActiveId)
+    }
+}
 fn pending_docking(context: &imgui::sys::ImGuiContext) -> bool {
     context.DockContext.Requests.Size > 0 || context.DockContext.WantFullRebuild
 }

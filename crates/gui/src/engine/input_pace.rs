@@ -23,6 +23,8 @@ const DOCK_FRAMES: u8 = 3;
 struct LibraryWork {
     has_input: bool,
     moves_panel: bool,
+    /// The button is down on the tab of a docked panel, and the next move can take the panel out.
+    holds_tab: bool,
 }
 
 /// The input of earlier frames, one entry for each frame.
@@ -42,11 +44,12 @@ impl InputPace {
     fn next(&mut self, events: &[GuiInputEvent], work: LibraryWork) -> Option<Vec<GuiInputEvent>> {
         self.has_pointer &= work.has_input;
         self.count_quiet_frame(events, work.has_input);
-        if self.waiting.is_empty() && self.can_join(events, work) {
+        let parts = split_before_release(events, work.moves_panel || work.holds_tab);
+        if self.waiting.is_empty() && parts.len() < 2 && self.can_join(events, work) {
             self.has_pointer |= !only_keys(events);
             return None;
         }
-        self.waiting.extend(split_before_release(events));
+        self.waiting.extend(parts);
         let first = self.waiting.front().map_or(&[][..], Vec::as_slice);
         if work.has_input || self.must_hold(first, work) {
             return Some(Vec::new());
@@ -67,7 +70,7 @@ impl InputPace {
     fn can_join(&self, events: &[GuiInputEvent], work: LibraryWork) -> bool {
         // The library keeps typed keys in order without help, and a wait would only add frames.
         let in_order = !work.has_input || (!self.has_pointer && only_keys(events));
-        in_order && !self.must_hold(events, work) && split_before_release(events).len() < 2
+        in_order && !self.must_hold(events, work)
     }
 
     fn must_hold(&self, events: &[GuiInputEvent], work: LibraryWork) -> bool {
@@ -102,17 +105,23 @@ fn starts_with_release(events: &[GuiInputEvent]) -> bool {
     events.first().is_some_and(is_release)
 }
 
-/// A release after a move gets its own frame, because it can need a wait of its own.
-fn split_before_release(events: &[GuiInputEvent]) -> Vec<Vec<GuiInputEvent>> {
-    let is_move = |event: &GuiInputEvent| matches!(event, GuiInputEvent::PointerMoved(_));
-    let mut parts: Vec<Vec<GuiInputEvent>> = Vec::new();
+/// The release of a drag gets its own frame, because it can need a wait of its own. A drag is a move
+/// with the button down. A sketch keeps the press of its click, and the release comes here alone: it
+/// ends no drag, thus it does not wait. `held` tells that an earlier press holds a panel.
+fn split_before_release(events: &[GuiInputEvent], mut held: bool) -> Vec<Vec<GuiInputEvent>> {
+    let mut parts = vec![Vec::new()];
+    let mut drags = false;
     for event in events {
-        let starts_part = is_release(event) && parts.last().is_some_and(|p| p.iter().any(is_move));
-        match parts.last_mut() {
-            Some(part) if !starts_part => part.push(event.clone()),
-            _ => parts.push(vec![event.clone()]),
+        if is_release(event) && drags {
+            parts.push(Vec::new());
         }
+        if let GuiInputEvent::PointerButton { pressed, .. } = event {
+            held = *pressed;
+        }
+        drags = held && (drags || matches!(event, GuiInputEvent::PointerMoved(_)));
+        parts.last_mut().expect("one part").push(event.clone());
     }
+    parts.retain(|part| !part.is_empty());
     parts
 }
 
@@ -146,6 +155,7 @@ impl GuiFrameEngine {
         let work = LibraryWork {
             has_input: crate::widget_abi::library_has_input(&self.context),
             moves_panel: crate::context_owner::library_moves_panel(&self.context),
+            holds_tab: crate::context_owner::library_holds_tab(&self.context),
         };
         let events = self.frame_state.input_pace.next(&request.events, work)?;
         Some(GuiFrameRequest {

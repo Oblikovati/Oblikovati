@@ -10,10 +10,12 @@ use crate::{
 const IDLE: LibraryWork = LibraryWork {
     has_input: false,
     moves_panel: false,
+    holds_tab: false,
 };
 const BUSY: LibraryWork = LibraryWork {
     has_input: true,
     moves_panel: false,
+    holds_tab: false,
 };
 const START: [f32; 2] = [400., 300.];
 const END: [f32; 2] = [520., 360.];
@@ -93,6 +95,7 @@ fn a_release_waits_only_for_a_moved_panel() {
     let moving = LibraryWork {
         has_input: false,
         moves_panel: true,
+        holds_tab: false,
     };
     let mut pace = InputPace::default();
     assert_eq!(pace.next(&[PointerMoved(END)], moving), None);
@@ -105,6 +108,23 @@ fn a_release_waits_only_for_a_moved_panel() {
 }
 
 /// A wait for each letter lost the end of a word that somebody typed fast in a slow window.
+/// A sketch takes the press of its click, and the library gets the move and the release only.
+#[test]
+fn a_release_without_its_press_does_not_wait() {
+    let mut pace = InputPace::default();
+    let click = [PointerMoved(END), button(false)];
+    assert_eq!(pace.next(&click, IDLE), None);
+    let drag = [button(true), PointerMoved(START), button(false)];
+    assert_eq!(pace.next(&drag, IDLE), Some(drag[..2].to_vec()));
+    assert_eq!(pace.next(&[], IDLE), Some(drag[2..].to_vec()));
+    assert_eq!(pace.next(&click, IDLE), None);
+    let on_tab = LibraryWork {
+        holds_tab: true,
+        ..IDLE
+    };
+    assert_eq!(pace.next(&click, on_tab), Some(click[..1].to_vec()));
+}
+
 #[test]
 fn typed_keys_wait_only_for_the_pointer() {
     let mut pace = InputPace::default();
