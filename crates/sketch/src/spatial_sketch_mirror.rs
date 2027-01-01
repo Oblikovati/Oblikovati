@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Mirrored copies of points and curves of a 3D sketch across a plane (#4430).
+//! Copies of points and curves of a 3D sketch: across a plane, or at a distance (#4430, #4405).
 
 #[path = "spatial_sketch_mirror_copies.rs"]
 mod copies;
@@ -49,6 +49,50 @@ impl MirrorPlane {
     }
 }
 
+/// The place of the copies. Each kind of curve has one copy function for the two places.
+#[derive(Clone, Copy, Debug)]
+enum CopyPlace {
+    Across(MirrorPlane),
+    At([f64; 3]),
+}
+
+impl CopyPlace {
+    fn at([x, y, z]: [f64; 3]) -> Result<Self, SketchError> {
+        if [x, y, z].iter().all(|value| value.is_finite()) {
+            return Ok(Self::At([x, y, z]));
+        }
+        Err(SketchError::Definition(format!(
+            "copy at {:?}: expected 3 finite distances",
+            [x, y, z]
+        )))
+    }
+
+    fn point(self, at: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.point(at),
+            Self::At(distance) => vec3::add(at, distance),
+        }
+    }
+
+    fn direction(self, along: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.direction(along),
+            Self::At(_) => along,
+        }
+    }
+
+    fn turn_axis(self, axis: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.turn_axis(axis),
+            Self::At(_) => axis,
+        }
+    }
+
+    const fn changes_hand(self) -> bool {
+        matches!(self, Self::Across(_))
+    }
+}
+
 impl SpatialSketch {
     /// This sketch with mirrored copies of the points and curves `ids`, and the identities of the
     /// new ones. `plane` is a position on the plane and its normal. Curves that share a point also
@@ -60,10 +104,31 @@ impl SpatialSketch {
         plane: [[f64; 3]; 2],
         allocator: &mut RecipeIdAllocator,
     ) -> Result<(Self, Vec<u64>), SketchError> {
-        let plane = MirrorPlane::new(plane)?;
+        let place = CopyPlace::Across(MirrorPlane::new(plane)?);
+        self.with_copies(ids, place, allocator)
+    }
+
+    /// This sketch with copies of the points and curves `ids` at the `distance`, and the
+    /// identities of the new ones. The rules for shared points and for curves of the model are
+    /// those of [`Self::with_mirrored_entities`].
+    pub(crate) fn with_entities_copied_at(
+        &self,
+        ids: &BTreeSet<u64>,
+        distance: [f64; 3],
+        allocator: &mut RecipeIdAllocator,
+    ) -> Result<(Self, Vec<u64>), SketchError> {
+        self.with_copies(ids, CopyPlace::at(distance)?, allocator)
+    }
+
+    fn with_copies(
+        &self,
+        ids: &BTreeSet<u64>,
+        place: CopyPlace,
+        allocator: &mut RecipeIdAllocator,
+    ) -> Result<(Self, Vec<u64>), SketchError> {
         let selected: Ids = ids.iter().copied().map(SketchEntityId).collect();
         require_geometry(&self.recipe(), &selected)?;
-        let (recipe, created) = copies::mirrored(self, &selected, plane, allocator)?;
+        let (recipe, created) = copies::copied(self, &selected, place, allocator)?;
         let updated = Self::from_recipe(&recipe).map_err(SketchError::Definition)?;
         Ok((updated, created))
     }
@@ -75,7 +140,7 @@ fn require_geometry(recipe: &SpatialSketchRecipe, selected: &Ids) -> Result<(), 
     let unknown = selected.difference(&known).next().map(|id| id.0);
     if selected.is_empty() || unknown.is_some() {
         return Err(SketchError::Definition(format!(
-            "mirror of {selected:?}: expected points or curves of the 3D sketch, \
+            "copy of {selected:?}: expected points or curves of the 3D sketch, \
              got {unknown:?}"
         )));
     }
