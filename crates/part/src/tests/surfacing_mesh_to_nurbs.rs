@@ -7,7 +7,7 @@ use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::oblikovati_martensite::TransientBrepRegistry;
 use crate::tests::harness::oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use crate::tests::harness::oblikovati_model::surfacing::mesh::{
-    TriangleMesh, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,
+    PatchShape, TriangleMesh, decimate_mesh_shortest_edge, fill_boundary_holes,
     fit_nurbs_patch_to_points, taubin_smooth_mesh, weld_duplicate_vertices,
 };
 use martensite_tkgeombase::gprop::GProps;
@@ -175,7 +175,7 @@ fn obj_curved_scan_mesh_repair_smooth_and_fit_certifies_in_martensite() {
     )
     .expect("open box");
     let filled =
-        fill_planar_boundary_holes_with_max_size(&open_box, usize::MAX).expect("fill box hole");
+        fill_boundary_holes(&open_box, usize::MAX, PatchShape::Faired).expect("fill box hole");
     assert_eq!(filled.holes_filled, 1);
     assert!((filled.mesh.surface_area() - 24.0).abs() < 1e-9);
 }

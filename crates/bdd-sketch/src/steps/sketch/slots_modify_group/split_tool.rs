@@ -103,7 +103,7 @@ pub(super) fn curve_count(world: &BddWorld) -> usize {
     rows.iter().filter(|row| row.kind != "point").count()
 }
 
-/// The middle of the left one of the lines.
+/// A free place on the left one of the lines. Its middle is an item of its own for Measure.
 ///
 /// # Example
 /// `split_tool::left_line(world)`
@@ -115,6 +115,5 @@ pub(super) fn left_line(world: &BddWorld) -> Target {
         ends[0][0].min(ends[1][0])
     };
     let left = (0..count).min_by(|a, b| start(*a).total_cmp(&start(*b)));
-    let ends = line_tool::ends(world, left.expect("sketch: expected a line"));
-    Target::At([0, 1].map(|axis| (ends[0][axis] + ends[1][axis]) / 2.0))
+    line_tool::curve(world, left.expect("sketch: expected a line"))
 }

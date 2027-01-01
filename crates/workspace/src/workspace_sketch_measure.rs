@@ -124,7 +124,7 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(lengths.next().map(str::to_owned))
     }
 
-    fn measured_rows(
+    pub(crate) fn measured_rows(
         &mut self,
         (document, sketch): (DocumentId, DocumentSketchId),
         picks: &[SketchMeasureItem],

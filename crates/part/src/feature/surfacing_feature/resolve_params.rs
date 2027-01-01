@@ -72,15 +72,31 @@ fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {
 }
 
 fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
-    match (op, key) {
+    match (&mut *op, key) {
         (SurfacingOperation::Skin { options, .. }, "crown") => apply_skin_crown(options, qty, cm),
         (SurfacingOperation::Rail { crown, .. }, "crown")
         | (SurfacingOperation::Network { crown, .. }, "crown")
         | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
         (SurfacingOperation::ContourSections { planes, .. }, _) => return planes.set_size(key, cm),
-        (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
-            *angle_rad = qty.value;
+        (SurfacingOperation::Revolve { .. }, _) => {
+            return apply_revolve_parameter(op, key, qty, cm);
         }
+        _ => return false,
+    }
+    true
+}
+
+fn apply_revolve_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
+    let SurfacingOperation::Revolve {
+        angle_rad, turn, ..
+    } = op
+    else {
+        return false;
+    };
+    match (key, turn) {
+        ("angle" | "angleRad", _) => *angle_rad = qty.value,
+        ("startAngle", Some(turn)) => turn.start_rad = qty.value,
+        ("pitch", Some(turn)) => turn.pitch = cm,
         _ => return false,
     }
     true

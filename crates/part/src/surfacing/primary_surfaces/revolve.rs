@@ -2,8 +2,8 @@
 //! Exact rational NURBS surface of revolution (Piegl & Tiller Section 8.5, Algorithm A8.1, #4251).
 
 use super::{
-    NurbsSurfacePatch, PrimarySurfaceError, vec_add, vec_cross, vec_dot, vec_norm, vec_normalize,
-    vec_scale, vec_sub,
+    NurbsSurfacePatch, PrimarySurfaceError, basis::elevate_degree_4d, vec_add, vec_cross, vec_dot,
+    vec_norm, vec_normalize, vec_scale, vec_sub,
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
@@ -25,15 +25,79 @@ pub fn revolve_nurbs_surface(
     angle_rad: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let (axis, angle) = validate_revolve_params(axis_origin, axis_dir, angle_rad)?;
-    let prof = profile.normalized_domain();
-    validate_profile_does_not_cross_axis(&prof, axis_origin, axis)?;
-    let narcs = revolve_arc_count(angle);
-    let u_knots = revolve_u_knots(narcs);
-    let (cv_grid, weights) = build_revolve_grid(&prof, axis_origin, axis, angle, narcs);
-    NurbsSurfacePatch::new(2, prof.degree, u_knots, prof.knots, cv_grid, Some(weights))
+    let arcs = RevolveArcs {
+        start: 0.0,
+        angle,
+        rise: 0.0,
+        count: revolve_arc_count(angle),
+    };
+    revolve_arcs(profile, (axis_origin, axis), &arcs, 2)
 }
 
-fn validate_revolve_params(
+/// The equal arcs of a turn, and how far they go along the axis.
+#[derive(Clone, Copy)]
+pub(super) struct RevolveArcs {
+    pub(super) start: f64,
+    pub(super) angle: f64,
+    /// The distance along the axis at the end of the turn.
+    pub(super) rise: f64,
+    pub(super) count: usize,
+}
+
+/// Turn `profile` about the axis with these arcs, with `degree` around the axis.
+pub(super) fn revolve_arcs(
+    profile: &NurbsCurve3D,
+    (origin, axis): ([f64; 3], [f64; 3]),
+    arcs: &RevolveArcs,
+    degree: usize,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let prof = profile.normalized_domain();
+    validate_profile_does_not_cross_axis(&prof, origin, axis)?;
+    let knots = revolve_u_knots(arcs.count);
+    let grid = build_revolve_grid(&prof, origin, axis, arcs);
+    let (knots, (points, weights)) = raise_arcs(knots, grid, degree.max(2) - 2);
+    NurbsSurfacePatch::new(
+        degree.max(2),
+        prof.degree,
+        knots,
+        prof.knots,
+        points,
+        Some(weights),
+    )
+}
+
+type RevolveGrid = (Vec<Vec<[f64; 3]>>, Vec<Vec<f64>>);
+
+/// The same arcs with a degree that is `more` higher.
+fn raise_arcs(knots: Vec<f64>, grid: RevolveGrid, more: usize) -> (Vec<f64>, RevolveGrid) {
+    if more == 0 {
+        return (knots, grid);
+    }
+    let (mut raised_knots, mut raised) = (Vec::new(), RevolveGrid::default());
+    for column in 0..grid.0[0].len() {
+        let points = homogeneous_column(&grid, column);
+        let (_, knots, points) = elevate_degree_4d(2, &knots, &points, more);
+        raised.0.resize(points.len(), Vec::new());
+        raised.1.resize(points.len(), Vec::new());
+        for (row, [x, y, z, w]) in points.into_iter().enumerate() {
+            raised.0[row].push([x / w, y / w, z / w]);
+            raised.1[row].push(w);
+        }
+        raised_knots = knots;
+    }
+    (raised_knots, raised)
+}
+
+fn homogeneous_column((points, weights): &RevolveGrid, column: usize) -> Vec<[f64; 4]> {
+    let rows = points.iter().zip(weights);
+    rows.map(|(points, weights)| {
+        let ([x, y, z], w) = (points[column], weights[column]);
+        [x * w, y * w, z * w, w]
+    })
+    .collect()
+}
+
+pub(super) fn validate_revolve_params(
     origin: [f64; 3],
     dir: [f64; 3],
     angle: f64,
@@ -80,11 +144,10 @@ fn build_revolve_grid(
     prof: &NurbsCurve3D,
     origin: [f64; 3],
     axis: [f64; 3],
-    angle: f64,
-    narcs: usize,
-) -> (Vec<Vec<[f64; 3]>>, Vec<Vec<f64>>) {
-    let (nv, nu) = (prof.control_points.len(), 2 * narcs + 1);
-    let (arc, frame) = (revolve_arc_params(angle, narcs), (origin, axis));
+    arcs: &RevolveArcs,
+) -> RevolveGrid {
+    let (nv, nu) = (prof.control_points.len(), 2 * arcs.count + 1);
+    let (arc, frame) = (ArcSteps::new(arcs), (origin, axis));
     let (mut cv, mut wt) = (vec![vec![[0.0; 3]; nv]; nu], vec![vec![1.0; nv]; nu]);
     for j in 0..nv {
         let wj = prof.weights.as_ref().map_or(1.0, |ws| ws[j]);
@@ -94,12 +157,43 @@ fn build_revolve_grid(
     (cv, wt)
 }
 
-fn revolve_arc_params(angle: f64, narcs: usize) -> (usize, f64, f64) {
-    (
-        narcs,
-        angle / narcs as f64,
-        (angle / (2.0 * narcs as f64)).cos(),
-    )
+/// The steps between the control points of a turn.
+#[derive(Clone, Copy)]
+struct ArcSteps {
+    count: usize,
+    start: f64,
+    /// The angle of one arc.
+    angle: f64,
+    /// The distance of one arc along the axis.
+    rise: f64,
+    middle_weight: f64,
+}
+
+impl ArcSteps {
+    fn new(arcs: &RevolveArcs) -> Self {
+        let count = arcs.count as f64;
+        Self {
+            count: arcs.count,
+            start: arcs.start,
+            angle: arcs.angle / count,
+            rise: arcs.rise / count,
+            middle_weight: (arcs.angle / (2.0 * count)).cos(),
+        }
+    }
+
+    /// The angle and the distance along the axis after `arcs` arcs.
+    fn at(&self, arcs: f64) -> (f64, f64) {
+        (self.start + arcs * self.angle, arcs * self.rise)
+    }
+
+    /// The place with this distance from the axis after `arcs` arcs.
+    fn point(&self, [c, xh, yh, axis]: [[f64; 3]; 4], radius: f64, arcs: f64) -> [f64; 3] {
+        let (angle, rise) = self.at(arcs);
+        let (sin, cos) = angle.sin_cos();
+        let center = vec_add(c, vec_scale(axis, rise));
+        let radial = vec_add(vec_scale(xh, radius * cos), vec_scale(yh, radius * sin));
+        vec_add(center, radial)
+    }
 }
 
 fn fill_revolve_column(
@@ -107,30 +201,33 @@ fn fill_revolve_column(
     j: usize,
     (pj, wj): ([f64; 3], f64),
     (origin, axis): ([f64; 3], [f64; 3]),
-    (narcs, dtheta, wm): (usize, f64, f64),
+    steps: ArcSteps,
 ) {
     let c = vec_add(origin, vec_scale(axis, vec_dot(vec_sub(pj, origin), axis)));
     let radial = vec_sub(pj, c);
     let r = vec_norm(radial);
     if r < crate::tolerances::SINGULARITY_TOL {
-        return fill_axis_pole_column(grid, j, c, (wj, wm), narcs);
+        return fill_axis_pole_column(grid, j, (c, axis), wj, steps);
     }
     let xh = vec_scale(radial, 1.0 / r);
-    let frame = (c, xh, vec_cross(axis, xh));
-    fill_arc_column(grid, j, frame, (r, wj, wm), (narcs, dtheta));
+    let frame = [c, xh, vec_cross(axis, xh), axis];
+    fill_arc_column(grid, j, frame, (r, wj), steps);
 }
 
 fn fill_axis_pole_column(
     (cv_grid, weights): (&mut [Vec<[f64; 3]>], &mut [Vec<f64>]),
     j: usize,
-    center: [f64; 3],
-    (wj, wm): (f64, f64),
-    narcs: usize,
+    (center, axis): ([f64; 3], [f64; 3]),
+    wj: f64,
+    steps: ArcSteps,
 ) {
-    for m in 0..=narcs {
-        (cv_grid[2 * m][j], weights[2 * m][j]) = (center, wj);
-        if m < narcs {
-            (cv_grid[2 * m + 1][j], weights[2 * m + 1][j]) = (center, wj * wm);
+    let wm = steps.middle_weight;
+    let place = |arcs: f64| vec_add(center, vec_scale(axis, steps.at(arcs).1));
+    for m in 0..=steps.count {
+        (cv_grid[2 * m][j], weights[2 * m][j]) = (place(m as f64), wj);
+        if m < steps.count {
+            let middle = place((m as f64) + 0.5);
+            (cv_grid[2 * m + 1][j], weights[2 * m + 1][j]) = (middle, wj * wm);
         }
     }
 }
@@ -138,19 +235,16 @@ fn fill_axis_pole_column(
 fn fill_arc_column(
     (cv, wt): (&mut [Vec<[f64; 3]>], &mut [Vec<f64>]),
     j: usize,
-    (c, xh, yh): ([f64; 3], [f64; 3], [f64; 3]),
-    (r, wj, wm): (f64, f64, f64),
-    (narcs, dtheta): (usize, f64),
+    frame: [[f64; 3]; 4],
+    (r, wj): (f64, f64),
+    steps: ArcSteps,
 ) {
-    let pt = |rad: f64, th: f64| {
-        let (s, cs) = th.sin_cos();
-        vec_add(c, vec_add(vec_scale(xh, rad * cs), vec_scale(yh, rad * s)))
-    };
-    for m in 0..=narcs {
-        (cv[2 * m][j], wt[2 * m][j]) = (pt(r, (m as f64) * dtheta), wj);
-        if m < narcs {
-            let tm = ((m as f64) + 0.5) * dtheta;
-            (cv[2 * m + 1][j], wt[2 * m + 1][j]) = (pt(r / wm, tm), wj * wm);
+    let wm = steps.middle_weight;
+    for m in 0..=steps.count {
+        (cv[2 * m][j], wt[2 * m][j]) = (steps.point(frame, r, m as f64), wj);
+        if m < steps.count {
+            let corner = steps.point(frame, r / wm, (m as f64) + 0.5);
+            (cv[2 * m + 1][j], wt[2 * m + 1][j]) = (corner, wj * wm);
         }
     }
 }

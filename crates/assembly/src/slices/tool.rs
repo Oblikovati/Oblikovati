@@ -228,12 +228,7 @@ impl InteractiveTool for AssemblyInteractiveTool {
     }
 
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
-        let tag = match pick {
-            ToolPick::Point2D([x, y]) => format!("pt2:{x:.3},{y:.3}"),
-            ToolPick::Point3D([x, y, z]) => format!("pt3:{x:.3},{y:.3},{z:.3}"),
-            ToolPick::Entity { id, role } => format!("{role}:{id}"),
-        };
-        self.record_pick(tag)
+        self.record_pick(pick.field_text())
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {

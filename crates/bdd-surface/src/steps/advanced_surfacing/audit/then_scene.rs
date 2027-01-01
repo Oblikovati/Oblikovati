@@ -128,7 +128,6 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the sphere is listed as geometry without construction history|\
     the stage list shows the second stage with the same file|\
     the star point is at the moved position with the same normal|\
-    the start angle shows 30 degrees and the end angle shows 120 degrees|\
     the stitch is built on side A only|\
     the surface \"trim_b\" is hidden|\
     the surface from that face has the same outer boundary and the same hole|\

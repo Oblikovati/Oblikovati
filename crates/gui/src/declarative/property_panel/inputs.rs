@@ -86,6 +86,8 @@ pub(super) struct FieldStates<'a> {
     pub(super) lists: &'a BTreeSet<String>,
     pub(super) hints: PanelHints<'a>,
     diagnostics: &'a [Diagnostic],
+    /// Whether the OK button is available.
+    pub(super) can_ok: bool,
 }
 
 impl<'a> FieldStates<'a> {
@@ -99,6 +101,15 @@ impl<'a> FieldStates<'a> {
             lists: &spec.list_fields,
             hints: PanelHints::default(),
             diagnostics: &spec.diagnostics,
+            can_ok: true,
+        }
+    }
+
+    pub(super) fn with(self, hints: PanelHints<'a>, can_ok: bool) -> Self {
+        Self {
+            hints,
+            can_ok,
+            ..self
         }
     }
 

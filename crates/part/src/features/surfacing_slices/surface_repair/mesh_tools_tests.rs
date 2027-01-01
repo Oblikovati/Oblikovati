@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-2.0-only
+use super::*;
+use crate::{
+    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
+    features::{
+        PartFeatureKind as Kind, PartFeatureSlice,
+        test_args_fixture::{Fixture, chosen, fixture, selected, typed},
+    },
+    surfacing::mesh::{TriangleMesh, border_loops},
+};
+use oblikovati_command_core::{InteractiveTool, ToolStepOutcome};
+use oblikovati_parameters::ParameterSheet;
+use serde_json::json;
+use std::fmt::Write;
+
+/// Add flat squares of 2 x 2 cells of 1 cm as one mesh, each with its first corner at an X of
+/// `starts`; gives the selection of the mesh.
+fn add_squares(part: &mut Fixture, starts: &[f64]) -> String {
+    let mut text = String::from("solid mesh\n");
+    for (x, cell) in starts
+        .iter()
+        .flat_map(|x| (0..4).map(move |cell| (x, cell)))
+    {
+        let [low, y] = [x + f64::from(cell / 2), f64::from(cell % 2)];
+        let [a, b] = [[low, y], [low + 1.0, y]];
+        let [c, d] = [[low + 1.0, y + 1.0], [low, y + 1.0]];
+        for corners in [[a, b, c], [a, c, d]] {
+            text.push_str("facet normal 0 0 1\nouter loop\n");
+            for [x, y] in corners {
+                writeln!(text, "vertex {x} {y} 0").unwrap();
+            }
+            text.push_str("endloop\nendfacet\n");
+        }
+    }
+    let args = json!({ "path": text + "endsolid mesh\n", "solid": false });
+    format!("body:{}", part.add("mesh", args)["id"])
+}
+
+/// The mesh of the newest feature after its operation.
+fn newest_mesh(part: &mut Fixture) -> TriangleMesh {
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let selector = oblikovati_api::wire::featureargs::SurfacingEntityRef {
+        feature_id: id,
+        ..Default::default()
+    };
+    let place = (&part.doc, &evaluated);
+    let surface =
+        crate::features::wire_surfacing_refs::surface_reference_in(place, &selector, "mesh");
+    let sources = crate::features::wire_surfacing_refs::live_snapshot(&part.doc, &evaluated, &[]);
+    let surface = surface.unwrap();
+    crate::feature::surfacing_feature::mesh_of_body(&sources, &surface, None).unwrap()
+}
+
+fn values<'a>(
+    operation: &str,
+    meshes: &[&str],
+    more: &[(&'a str, PanelValue)],
+) -> Vec<(&'a str, PanelValue)> {
+    let fixed = [
+        ("operation", chosen(operation)),
+        (
+            "surfaces",
+            PanelValue::Selection(meshes.iter().map(|it| (*it).to_owned()).collect()),
+        ),
+    ];
+    fixed.into_iter().chain(more.iter().cloned()).collect()
+}
+
+#[test]
+fn a_merge_makes_one_mesh_of_all_and_needs_two() {
+    let mut part = fixture();
+    let meshes = [0.0, 3.0, 6.0].map(|x| add_squares(&mut part, &[x]));
+    let keys = meshes.each_ref().map(String::as_str);
+    part.assert_panel_refused(
+        Kind::EditMesh,
+        &values("Merge", &keys[..1], &[]),
+        "two or more",
+    );
+    part.panel(Kind::EditMesh, &values("Merge", &keys, &[]));
+    let merged = newest_mesh(&mut part);
+    assert_eq!(merged.triangles.len(), 24);
+    assert_eq!(border_loops(&merged).unwrap().len(), 3);
+}
+
+#[test]
+fn a_weld_closes_a_seam_of_duplicated_vertices() {
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[0.0, 2.0005]);
+    let weld = |size: &str| values("Weld Vertices", &[&mesh], &[("weldTolerance", typed(size))]);
+    part.assert_panel_refused(Kind::EditMesh, &weld("0.001 mm"), "no vertices");
+    part.panel(Kind::EditMesh, &weld("0.01 mm"));
+    assert_eq!(border_loops(&newest_mesh(&mut part)).unwrap().len(), 1);
+}
+
+#[test]
+fn a_stitch_closes_a_gap_in_the_tolerance_only() {
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[0.0, 2.02]);
+    let stitch = |size: &str| values("Stitch", &[&mesh], &[("stitchTolerance", typed(size))]);
+    part.assert_panel_refused(Kind::EditMesh, &stitch("0.1 mm"), "open");
+    part.panel(Kind::EditMesh, &stitch("0.5 mm"));
+    assert_eq!(border_loops(&newest_mesh(&mut part)).unwrap().len(), 1);
+}
+
+#[test]
+fn the_boundaries_are_one_closed_curve_for_each_border() {
+    let mut part = fixture();
+    let mesh = add_squares(&mut part, &[0.0, 3.0]);
+    let before = part.doc.features().features().len();
+    let made = part.try_panel(Kind::EditMesh, &values("Boundaries", &[&mesh], &[]));
+    made.unwrap();
+    let curves = &part.doc.features().features()[before..];
+    assert_eq!(curves.len(), 2);
+    for curve in curves {
+        let PartFeatureDefinition::Surfacing(made) = curve.definition() else {
+            panic!("{curve:?}");
+        };
+        let SurfacingOperation::Curve3D { curve, .. } = made.operation() else {
+            panic!("{made:?}");
+        };
+        assert_eq!((curve.degree, curve.control_points.len()), (1, 9));
+        assert_eq!(curve.control_points.first(), curve.control_points.last());
+    }
+}
+
+fn tool_with(operation: &str) -> (Box<dyn InteractiveTool>, ToolStepOutcome) {
+    let slice = PartFeatureSlice::new(Kind::EditMesh);
+    let sheet = ParameterSheet::new(Default::default());
+    let mut tool = slice.start_tool_with_parameters(ToolLaunchMode::Create, sheet);
+    let outcome = tool.on_panel_edit("operation", chosen(operation));
+    (tool, outcome)
+}
+
+#[test]
+fn each_operation_has_its_title_its_prompt_and_only_its_fields() {
+    for operation in &TOOLS {
+        let (tool, _) = tool_with(operation.label);
+        let panel = tool.panel_spec();
+        assert_eq!(panel.title, operation.title);
+        assert_eq!(tool.prompt(), operation.prompt);
+        let controls = panel.sections.iter().flat_map(|it| &it.controls);
+        let shown: Vec<&str> = controls.map(PanelControlSpec::id).collect();
+        let expected = [&["surfaces", "operation"], operation.fields].concat();
+        assert_eq!(
+            shown.len(),
+            expected.len(),
+            "{}: {shown:?}",
+            operation.label
+        );
+        assert!(expected.iter().all(|it| shown.contains(it)), "{shown:?}");
+    }
+}
+
+#[test]
+fn reset_keeps_the_operation_and_the_mesh() {
+    let (mut tool, _) = tool_with("Fill Holes");
+    tool.on_panel_edit("surfaces", selected(["body:1"]));
+    tool.on_panel_edit("holeSize", typed("20"));
+    tool.on_panel_edit("reset", PanelValue::Toggle(true));
+    let kept = tool.commit_values();
+    assert_eq!(kept.keys().collect::<Vec<_>>(), ["operation", "surfaces"]);
+}

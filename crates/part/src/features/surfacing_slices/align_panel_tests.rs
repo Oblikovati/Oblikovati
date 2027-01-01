@@ -7,6 +7,7 @@ use crate::features::{
     test_args_fixture::{OFF, ON, chosen, fixture, selected},
 };
 use oblikovati_api::wire::featureargs::KIND_ALIGN_SURFACE;
+use oblikovati_parameters::ParameterSheet;
 use serde_json::json;
 
 /// The surface that Modify names starts or ends at the edge of the other one.
@@ -49,17 +50,18 @@ fn the_panel_shows_the_slave_of_a_request_as_the_first_surface() {
 
 #[test]
 fn a_locked_tangent_sets_modify_to_the_first_surface() {
+    let sheet = ParameterSheet::new(Default::default());
     for modify in ["Second", "Both"] {
         let mut values = InitialPanelValues::from([
             ("modify".into(), chosen(modify)),
             ("lockTangent".into(), OFF),
         ]);
-        follow_edit(COMMAND, "lockTangent", &mut values);
+        follow_edit(COMMAND, "lockTangent", &mut values, &sheet);
         assert_eq!(values["modify"], chosen(modify), "without a lock");
         values.insert("lockTangent".into(), ON);
-        follow_edit(COMMAND, "lockPosition", &mut values);
+        follow_edit(COMMAND, "lockPosition", &mut values, &sheet);
         assert_eq!(values["modify"], chosen(modify), "another field");
-        follow_edit(COMMAND, "lockTangent", &mut values);
+        follow_edit(COMMAND, "lockTangent", &mut values, &sheet);
         assert_eq!(values["modify"], chosen("First"));
     }
 }

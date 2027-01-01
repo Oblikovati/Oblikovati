@@ -109,3 +109,35 @@ fn a_click_on_nothing_takes_the_cue_and_the_toolbar_away() {
     assert!(rt.selected_model_items().is_empty());
     assert!(shown.sketch_pick_cue.is_none() && shown.sketch_item_place.is_none());
 }
+
+/// Scenario "Commit Y-axis alignment and measure a tracked curve" (#4405): Measure on the model took
+/// only faces and edges.
+#[test]
+fn measure_on_the_model_takes_the_curves_of_finished_sketches() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_a_line();
+    rt.start_command("Inspect.Measure").expect("measure");
+    let at = rt.view_pixel([4.0, 0.5, 0.0]).expect("pixel");
+    click_model(&mut rt, at, false);
+    let rows = rt.build_frame_commands().measure_panel.expect("panel").rows;
+    assert_eq!(rows, ["Selection 1: Curve", "Length 30.000 mm"]);
+    assert_eq!(rt.status_message, "Length 30.000 mm");
+}
+
+#[test]
+fn measure_on_the_model_gives_the_center_of_a_planar_circle() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let circle =
+        json!({"sketchIndex": 0, "kind": "circle", "points": [[1.0, 2.0]], "radius": "3 mm"});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, circle);
+    rt.start_command("Sketch.Finish").expect("finish");
+    frame(&mut rt);
+    rt.start_command("Inspect.Measure").expect("measure");
+    let at = rt.view_pixel([1.3, 2.0, 0.0]).expect("pixel");
+    click_model(&mut rt, at, false);
+    let rows = rt.build_frame_commands().measure_panel.expect("panel").rows;
+    assert!(rows.contains(&"Diameter 6.000 mm".into()), "{rows:?}");
+    let center = "Center Point (10.000, 20.000, 0.000) mm";
+    assert!(rows.contains(&center.into()), "{rows:?}");
+}

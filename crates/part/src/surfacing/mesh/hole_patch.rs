@@ -20,6 +20,15 @@ const ROWS_AROUND: usize = 2;
 /// one hole do not make the patch better.
 const MAX_SUPPORTS: usize = 600;
 
+/// The shape of the triangles in a hole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PatchShape {
+    /// New points continue the curved region around the hole.
+    Faired,
+    /// Triangles between the points of the border only.
+    Flat,
+}
+
 /// The points that a patch adds to the mesh, and its triangles.
 #[derive(Debug)]
 pub(super) struct HolePatch {
@@ -55,20 +64,21 @@ impl<'a> Surroundings<'a> {
 
     /// The patch that closes the loop `border`. The new points come after `first_new` others.
     ///
-    /// Example: `let patch = Surroundings::new(&vertices, &triangles).patch(&border, 12)?;`
-    pub(super) fn patch(&self, border: &[usize], first_new: usize) -> Result<HolePatch, String> {
+    /// Example: `let patch = surroundings.patch(&border, 12, PatchShape::Faired)?;`
+    pub(super) fn patch(
+        &self,
+        border: &[usize],
+        first_new: usize,
+        shape: PatchShape,
+    ) -> Result<HolePatch, String> {
         let frame = LoopFrame::new(self.vertices, border)?;
         let way = self.way_of_mesh(border, &frame);
         if way < -SAME_WAY {
-            let count = border.len();
-            return Err(format!(
-                "outer border with {count} edges: expected a hole, because a patch here lies on \
-                 the mesh"
-            ));
+            return Err(outer_border(border.len()));
         }
         let mut flat = self.flat_patch(border, &frame)?;
         let mut points = Vec::new();
-        if way > SAME_WAY {
+        if way > SAME_WAY && shape == PatchShape::Faired {
             flat.refine();
             points = self.heights(border, &frame, &flat.points[border.len()..])?;
         }
@@ -138,6 +148,12 @@ impl<'a> Surroundings<'a> {
         }
         found.into_iter().collect()
     }
+}
+
+fn outer_border(count: usize) -> String {
+    format!(
+        "outer border with {count} edges: expected a hole, because a patch here lies on the mesh"
+    )
 }
 
 /// The triangles with the numbers of the mesh: a point after the border is a new one.
