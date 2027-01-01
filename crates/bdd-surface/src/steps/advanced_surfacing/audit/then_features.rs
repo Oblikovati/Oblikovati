@@ -6,7 +6,6 @@ use crate::world::BddWorld;
 use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     \"L1\" is the current layer|\
-    \"hood\" is marked Exclusive and \"roof\" is not|\
     72 copies are created in one group of the array|\
     Auto Smooth U is on and Max Smoothing Deviation shows 0\\.5 mm|\
     Auto Update is off|\

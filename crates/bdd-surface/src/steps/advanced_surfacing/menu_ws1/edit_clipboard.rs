@@ -4,20 +4,19 @@
 use super::edit_hierarchy::{copy_object, press_with_control};
 use crate::steps::advanced_surfacing::assertions::assert_no_bodies;
 use crate::steps::advanced_surfacing::audit::collections::{
-    add_centred_patch, add_flat_patch, body_box, body_keys, create_collection, find_collection,
+    add_centred_patch, add_flat_patch, body_box, body_keys,
 };
-use crate::steps::advanced_surfacing::eval::blackbox::{
-    click_ui, ensure_cv_curve, ensure_part_doc,
-};
+use crate::steps::advanced_surfacing::eval::blackbox::{click_ui, ensure_cv_curve};
 use crate::steps::advanced_surfacing::{
     geometry_probe::surface_at,
-    shared::{add_named_feature, click_ui_widget, list_model_features, send_key},
+    selection_sets::{assert_set_members, create_set, save_picks},
+    shared::{add_named_feature, click_ui_widget, list_model_features, send_key, start_named_tool},
     tool_windows::{fill_tool, open_tool, set_checked},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::{CollectionsCreateArgs, FeatureInfo, SelectArgs};
+use oblikovati_api::wire::{FeatureInfo, SelectArgs};
 use serde_json::json;
 
 /// The surfaces of the step "three picked surfaces".
@@ -25,8 +24,6 @@ pub(super) const THREE_SURFACES: [&str; 3] = ["PickedSrf1", "PickedSrf2", "Picke
 /// The surface that the mirror steps copy.
 const HALF: &str = "HalfHood";
 const DUPLICATE_MIRROR: &str = "Duplicate Mirror";
-/// Key of the note with the reply to the last request for a set; it is empty without a refusal.
-const SET_REFUSAL: &str = "set-refusal";
 
 #[when("I copy it")]
 fn when_copy_it(world: &mut BddWorld) {
@@ -89,39 +86,27 @@ fn given_three_picked_surfaces(world: &mut BddWorld) {
 
 #[when(regex = r#"^I create a (?:selection )?set named "([^"]+)"$"#)]
 fn when_create_selection_set(world: &mut BddWorld, name: String) {
-    ensure_part_doc(world);
-    let client = world.client().expect("wire client");
-    let picked = client.model().selection().expect("model.selection").refs;
-    let reply = client.collections().create(&CollectionsCreateArgs {
-        name,
-        visible: Some(Box::new(true)),
-        color: None,
-        reference_lock: false,
-        body_keys: picked.filter(|keys| !keys.is_empty()),
-    });
-    let refusal = reply.err().map(|e| e.to_string()).unwrap_or_default();
-    world.sketch.kv.insert(SET_REFUSAL.into(), refusal);
+    save_picks(world, &name, "Multiple");
 }
 
 #[then(regex = r#"^a selection set "([^"]+)" containing the three surfaces exists$"#)]
 fn then_selection_set_exists(world: &mut BddWorld, name: String) {
-    let wanted = body_keys(world, &THREE_SURFACES);
-    let set = find_collection(world, &name);
-    assert_eq!(set.body_keys, Some(wanted), "surfaces of the set {name:?}");
+    start_named_tool(world, "Pick Nothing");
+    assert_set_members(world, &name, &THREE_SURFACES);
 }
 
+/// Its surface stays picked for the next set.
 #[given(regex = r#"^a set named "([^"]+)" exists$"#)]
 fn given_set_named_exists(world: &mut BddWorld, name: String) {
-    create_collection(world, &name, None, None);
+    add_flat_patch(world, THREE_SURFACES[0], [0.0, 10.0], [0.0, 10.0]);
+    create_set(world, &name, "Multiple", &THREE_SURFACES[..1]);
 }
 
-/// The refusal names the set that exists, and the prompt for the name stays open.
+/// The refusal names the set that exists, and the question for the name stays open.
 #[then("the name is refused and the prompt asks again")]
 fn then_name_refused_prompt_asks_again(world: &mut BddWorld) {
-    let refusal = world.sketch.kv.get(SET_REFUSAL).cloned();
-    let refusal = refusal.expect("the reply to the second set");
-    let is_refused = refusal.contains("hood") && refusal.contains("already exists");
-    assert!(is_refused, "expected a refusal, got {refusal:?}");
+    expect::text_shown(world, &["already exists"]);
+    expect::panel_open(world, &["Create Selection Set"], true);
     expect::field_value(world, "Set Name", "hood");
 }
 

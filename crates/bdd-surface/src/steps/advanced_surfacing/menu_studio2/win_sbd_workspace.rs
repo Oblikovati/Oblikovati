@@ -10,7 +10,8 @@ use crate::steps::{
             drawn_panels::{assert_drawn, click_panel},
         },
         eval::blackbox::ensure_part_doc,
-        nav_pick::view_pick::assert_picked,
+        nav_pick::view_pick::{assert_picked_in_turn, assert_reported},
+        selection_sets::{PICK, choose_radio, create_set_of_surfaces},
         shared::{click_ui_widget, list_model_features, send_key, start_named_tool},
         tool_windows::{fill_tool, open_tool},
         tree_rows::assert_in_one_folder,
@@ -119,36 +120,38 @@ fn then_group_and_children_deleted(world: &mut BddWorld) {
 
 #[given(regex = r#"^a selection set "([^"]+)"$"#)]
 fn given_selection_set(world: &mut BddWorld, set_name: String) {
-    create_set_of_panels(world, &set_name, &MEMBERS);
+    create_set_of_surfaces(world, &set_name, &MEMBERS);
 }
 
 #[when("I select it in the lister")]
 fn when_select_set_in_lister(world: &mut BddWorld) {
-    click_row(world, "hood");
+    open_tool(world, "Selection Sets");
+    choose_radio(world, "Auto Update");
+    choose_radio(world, "hood");
 }
 
 #[then("its members are picked")]
 fn then_set_members_picked(world: &mut BddWorld) {
-    assert_picked(world, &MEMBERS);
+    assert_picked_in_turn(world, &MEMBERS);
 }
 
 #[given("Manual Update is on")]
 fn given_manual_update_on(world: &mut BddWorld) {
-    create_set_of_panels(world, "hood", &MEMBERS);
+    create_set_of_surfaces(world, "hood", &MEMBERS);
     open_tool(world, "Selection Sets");
-    click_ui_widget(world, "Manual Update");
+    choose_radio(world, "Manual Update");
 }
 
 #[when("I click a set row")]
 fn when_click_set_row(world: &mut BddWorld) {
-    click_row(world, "hood");
+    choose_radio(world, "hood");
 }
 
 #[then("the viewport selection is unchanged until I click Update Selection")]
 fn then_selection_unchanged_until_update(world: &mut BddWorld) {
-    assert_picked(world, &[]);
-    click_ui_widget(world, "Update Selection");
-    assert_picked(world, &MEMBERS);
+    assert_reported(world, &[]);
+    click_ui_widget(world, PICK);
+    assert_picked_in_turn(world, &MEMBERS);
 }
 
 #[given("no custom shelf")]

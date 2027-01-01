@@ -10,8 +10,7 @@ use super::super::surfaces_ext::align_both::preview_tangent_alignment;
 use super::actions::{create_adjacent_stitch_patches, create_chord_and_uniform_curves};
 use super::checks::remember_quadrant;
 use super::collections::{
-    create_exclusive_hood_set, create_hood_with_panel, create_two_surfaces_on_different_layers,
-    create_ungrouped_three_surfaces,
+    create_two_surfaces_on_different_layers, create_ungrouped_three_surfaces,
 };
 use super::curve_checks::arc_points;
 use super::notes::start_not_made;
@@ -88,10 +87,6 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a selection set \"hood\" with two surfaces|\
-    a selection set named \"hood\" containing a surface named \"panel\"|\
-    a selection set named \"hood\" created with Members Exclusive|\
-    a selection set named \"roof\" created with Members Multiple|\
     a shell with one face that has an outer boundary and one hole|\
     a soft proportional modification made with Type SmoothStep, Proportionality Method Diffusion and Max Iterations 100|\
     a stitch and seam preview along a curve-on-surface|\
@@ -108,9 +103,6 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
     )$")]
 fn given_audit_group_23(world: &mut BddWorld, step: &Step) {
     match step.value.as_str() {
-        "a selection set named \"hood\" containing a surface named \"panel\"" => {
-            create_hood_with_panel(world);
-        }
         "a subdivision body with one creased edge that I have uncreased" => {
             create_creased_freeform_box(world, "AuditSubD", 0.0);
         }
@@ -205,15 +197,10 @@ fn given_audit_group_26(world: &mut BddWorld, step: &Step) {
     an accepted seam with Flip Seam Side on, Modify Range 0\\.2 to 0\\.8, Stitch Length 8 mm, Stitch Spacing 2 mm and Add Jitter on|\
     an accepted seam with Seam Depth 1 mm|\
     an accepted surface fillet with Specify Both, Trim Type Curves on Surface, Modify range 0\\.125 to 0\\.875 and a minimum radius of 0\\.85 mm switched on|\
-    an exclusive selection set named \"hood\" containing a surface|\
     an impact curve made with Create History on, Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
     an instance of a group of two surfaces\
     )$")]
 fn given_audit_group_27(world: &mut BddWorld, step: &Step) {
-    if step.value == "an exclusive selection set named \"hood\" containing a surface" {
-        create_exclusive_hood_set(world);
-        return;
-    }
     if step.value == "an accepted round with Trim Type Automatic on two surfaces" {
         add_live_surface_fillet(
             world,
@@ -253,7 +240,6 @@ fn given_audit_group_28(_world: &mut BddWorld, step: &Step) {
     layers \"L1\" and \"L2\" with \"L1\" as the current layer|\
     no projection target is picked|\
     one lattice edge is split|\
-    selection sets \"hood\" and \"roof\" where \"hood\" is exclusive|\
     symmetry align is on for the body with Welding Tolerance 1|\
     the active CV is moved by 10 mm|\
     the badge is moved, rotated by 30 degrees and scaled by 0\\.5 on the panel|\

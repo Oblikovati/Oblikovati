@@ -27,6 +27,7 @@ mod saved_gaps;
 mod saved_labels;
 mod saved_locators;
 pub(super) mod saved_planes;
+mod saved_selection_sets;
 mod saved_sets;
 mod saved_templates;
 pub(super) mod saved_visibility;

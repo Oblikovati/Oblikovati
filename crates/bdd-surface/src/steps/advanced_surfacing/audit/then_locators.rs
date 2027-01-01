@@ -202,7 +202,6 @@ fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
     the list offers Natural, View and Parallel|\
     the list offers Rail and Gen\\.|\
     the list offers exactly Scale, Non-proportional scale, Rotate no trim and Rotate and trim|\
-    the lister shows \"hood\" and \"roof\"|\
     the local-axis angles of the surface read \"0 0 0\"|\
     the local-axis angles of the surface read \"0 0 45\" in degrees\
     )$")]

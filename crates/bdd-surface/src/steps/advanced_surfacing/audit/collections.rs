@@ -228,60 +228,6 @@ pub(super) fn assert_surfaces_kept_layers(world: &BddWorld) {
     }
 }
 
-/// Create `SelSetSrf23` assigned to exclusive collection `"hood"` (`menu-edit-create-selection-set-23`).
-pub(super) fn create_exclusive_hood_set(world: &mut BddWorld) {
-    add_flat_patch(world, "SelSetSrf23", [0.0, 10.0], [0.0, 10.0]);
-    let key = live_bodies(world)
-        .into_iter()
-        .next()
-        .expect("SelSetSrf23 body")
-        .key;
-    create_collection(world, "hood", None, Some(vec![key]));
-}
-
-/// Create exclusive collection `"roof"` from the live surface body, detaching it from `"hood"`.
-pub(super) fn create_exclusive_roof_from_surface(world: &mut BddWorld) {
-    let key = live_bodies(world)
-        .into_iter()
-        .next()
-        .expect("live surface body")
-        .key;
-    create_collection(world, "roof", None, Some(vec![key]));
-}
-
-/// Assert the live surface body's membership in collection `name` matches `expected`.
-pub(super) fn assert_surface_membership(world: &BddWorld, name: &str, expected: bool) {
-    let key = live_bodies(world)
-        .into_iter()
-        .next()
-        .expect("live surface body")
-        .key;
-    let cols = list_collections(world);
-    let col = cols
-        .iter()
-        .find(|c| c.name == name)
-        .unwrap_or_else(|| panic!("expected collection {name:?} in {cols:?}"));
-    let present = col
-        .body_keys
-        .as_deref()
-        .is_some_and(|keys| keys.iter().any(|k| k == &key));
-    assert_eq!(
-        present, expected,
-        "expected body {key:?} membership in {name:?} to be {expected}, got {col:?}"
-    );
-}
-
-/// Create surface `"panel"` inside collection `"hood"` (`menu-edit-create-selection-set-24`).
-pub(super) fn create_hood_with_panel(world: &mut BddWorld) {
-    add_flat_patch(world, "panel", [0.0, 10.0], [0.0, 10.0]);
-    let key = live_bodies(world)
-        .into_iter()
-        .next()
-        .expect("panel body")
-        .key;
-    create_collection(world, "hood", None, Some(vec![key]));
-}
-
 /// Rename feature `"panel"` to `"panel_lh"` via live `features.rename`.
 pub(super) fn rename_panel_to_panel_lh(world: &BddWorld) {
     let panel = list_model_features(world)
@@ -297,16 +243,6 @@ pub(super) fn rename_panel_to_panel_lh(world: &BddWorld) {
             name: "panel_lh".into(),
         })
         .expect("features.rename(panel -> panel_lh)");
-}
-
-/// Verify `"panel_lh"` is healthy, `"panel"` is gone, and `"hood"` still holds the live body key.
-pub(super) fn assert_hood_contains_panel_lh(world: &BddWorld) {
-    assert_feature_healthy(world, "panel_lh");
-    assert!(
-        !list_model_features(world).iter().any(|f| f.name == "panel"),
-        "expected old feature name 'panel' to be renamed"
-    );
-    assert_surface_membership(world, "hood", true);
 }
 
 /// Assert collection `name` has exact RGB `(r, g, b)` in live `collections.list`.
