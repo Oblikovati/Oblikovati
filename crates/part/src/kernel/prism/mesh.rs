@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
+pub(crate) use super::display_detail::{
+    DISPLAY_RELATIVE_CHORD_RATIO, DisplayDetail, effective_chord_error,
+};
 use super::*;
 use martensite_tkbrep::{brep::BRepTool, topexp, topods::Shape, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
-use martensite_tkmath::{
-    bnd::BoundingBox3,
-    poly::{Triangulation, mesh_purpose},
-};
+use martensite_tkmath::poly::{Triangulation, mesh_purpose};
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
-use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_lib::BRepLibToolTriangulatedShape};
-/// Relative chord-error floor as a fraction of bounding-box diagonal for large-scale display models.
-/// Preserves `DISPLAY_MESH.chord_error` (0.002) for small parts (diagonal <= 4 units) while preventing
-/// multi-million-triangle blowups on multi-metre surfacing models.
-pub(crate) const DISPLAY_RELATIVE_CHORD_RATIO: f64 = 5e-4;
-/// Above this bounding-box diagonal, relax angular deflection from 0.1 rad to 0.35 rad so
-/// multi-span NURBS tensor-product grids (e.g. Rail/Skin panels) stay smooth and bounded.
-const DISPLAY_LARGE_MODEL_DIAGONAL: f64 = 50.0;
-const DISPLAY_LARGE_MODEL_ANGULAR_ERROR: f64 = 0.35;
+use martensite_tktopalgo::brep_lib::BRepLibToolTriangulatedShape;
 /// Absolute display approximation limits in working units and radians; these are not modeling tolerances.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrismMeshOptions {
     pub chord_error: f64,
     pub angular_error: f64,
@@ -81,7 +73,7 @@ pub(super) fn derive_presentation(
     validate_options(options)?;
     let (shape, faces) = snapshot::copied_prism(&snapshot.shape, &snapshot.faces)
         .map_err(|cause| cause.to_string())?;
-    mesh_shape(&shape, options)?;
+    mesh_shape(&shape, options.into())?;
     let body_faces = snapshot::BodyFaceIndex::new(&shape)?;
     let faces = faces
         .iter()
@@ -99,7 +91,7 @@ pub(crate) fn derive_shape_presentation(
     options: PrismMeshOptions,
 ) -> Result<PrismPresentation, String> {
     validate_options(options)?;
-    mesh_shape(shape, options)?;
+    mesh_shape(shape, options.into())?;
     let mut explorer = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|cause| format!("shape mesh explorer: {cause}"))?;
     let mut faces = Vec::new();
@@ -112,44 +104,11 @@ pub(crate) fn derive_shape_presentation(
     }
     Ok(PrismPresentation { faces })
 }
-fn shape_diagonal(shape: &Shape) -> Option<f64> {
-    let mut bounds = BoundingBox3::default();
-    BRepBndLib::add(shape, &mut bounds, false).ok()?;
-    let sq = bounds.square_extent();
-    if !sq.is_finite() || sq <= 0.0 {
-        return None;
-    }
-    let diag = sq.sqrt();
-    (diag.is_finite() && diag > 0.0).then_some(diag)
-}
-pub(crate) fn effective_chord_error(shape: &Shape, chord_error: f64) -> f64 {
-    shape_diagonal(shape).map_or(chord_error, |diag| {
-        chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO)
-    })
-}
-fn effective_mesh_options(shape: &Shape, options: PrismMeshOptions) -> PrismMeshOptions {
-    let Some(diag) = shape_diagonal(shape) else {
-        return options;
-    };
-    let chord_error = options.chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO);
-    let angular_error = if diag > DISPLAY_LARGE_MODEL_DIAGONAL
-        || crate::kernel::checked_shape::has_high_span_bspline(shape)
-    {
-        options.angular_error.max(DISPLAY_LARGE_MODEL_ANGULAR_ERROR)
-    } else {
-        options.angular_error
-    };
-    PrismMeshOptions {
-        chord_error,
-        angular_error,
-    }
-}
 /// The length of a body only permits more deviation, thus the mesh of plane facets needs no bounds.
 /// They take 4 s for a million triangles (#4405).
-fn has_display_mesh(body: &Shape, options: PrismMeshOptions) -> bool {
-    let chord_error = options.chord_error;
-    has_compatible_triangulation(body, chord_error)
-        || has_compatible_triangulation(body, effective_chord_error(body, chord_error))
+fn has_display_mesh(body: &Shape, detail: DisplayDetail) -> bool {
+    has_compatible_triangulation(body, detail.limits.chord_error)
+        || has_compatible_triangulation(body, detail.effective_chord_error(body))
 }
 fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
     let Ok(mut explorer) = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape) else {
@@ -179,8 +138,8 @@ fn face_has_compatible_mesh(shape: &Shape, limit: f64) -> bool {
     })
 }
 
-fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
-    let eff = effective_mesh_options(shape, options);
+fn mesh_shape(shape: &Shape, detail: DisplayDetail) -> Result<(), String> {
+    let (eff, options) = (detail.limits_for(shape), detail.limits);
     let par = crate::kernel::checked_shape::kernel_parallel_enabled();
     let mesher =
         BRepMeshIncrementalMesh::with_shape(shape, eff.chord_error, false, eff.angular_error, par)
@@ -265,12 +224,19 @@ pub(crate) fn body_face_display_triangles(
     source: &Shape,
     options: PrismMeshOptions,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
-    validate_options(options)?;
+    display_triangles_with(source, options.into())
+}
+
+pub(crate) fn display_triangles_with(
+    source: &Shape,
+    detail: DisplayDetail,
+) -> Result<Vec<Vec<DisplayTriangle>>, String> {
+    validate_options(detail.limits)?;
     let owned_copy;
-    let shape = if has_display_mesh(source, options) {
+    let shape = if has_display_mesh(source, detail) {
         source
     } else {
-        owned_copy = copy_and_mesh_shape(source, options, "display body")?;
+        owned_copy = copy_and_mesh_shape(source, detail, "display body")?;
         &owned_copy
     };
     collect_body_face_triangles(shape)
@@ -278,13 +244,13 @@ pub(crate) fn body_face_display_triangles(
 
 fn copy_and_mesh_shape(
     source: &Shape,
-    options: PrismMeshOptions,
+    detail: DisplayDetail,
     label: &str,
 ) -> Result<Shape, String> {
     let mut copier =
         crate::kernel::checked_shape::copy_shape(source, label).map_err(|c| c.to_string())?;
     let copy = copier.shape().map_err(|c| c.to_string())?.clone();
-    mesh_shape(&copy, options)?;
+    mesh_shape(&copy, detail)?;
     Ok(copy)
 }
 
@@ -307,27 +273,29 @@ pub(super) fn named_face_boundaries(
     faces: &[Shape],
     options: PrismMeshOptions,
 ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-    Ok(named_face_display_triangles(body, faces, options, false)?
-        .iter()
-        .flat_map(|triangles| {
-            let positions: Vec<[[f64; 3]; 3]> = triangles.iter().map(|t| t.positions).collect();
-            boundary_segments(&positions)
-        })
-        .collect())
+    Ok(
+        named_face_display_triangles(body, faces, options.into(), false)?
+            .iter()
+            .flat_map(|triangles| {
+                let positions: Vec<[[f64; 3]; 3]> = triangles.iter().map(|t| t.positions).collect();
+                boundary_segments(&positions)
+            })
+            .collect(),
+    )
 }
 
 pub(super) fn named_face_display_triangles(
     body: &Shape,
     faces: &[Shape],
-    options: PrismMeshOptions,
+    detail: DisplayDetail,
     complete: bool,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
-    validate_options(options)?;
+    validate_options(detail.limits)?;
     let owned_copy;
-    let (shape, target_faces) = if has_display_mesh(body, options) {
+    let (shape, target_faces) = if has_display_mesh(body, detail) {
         (body, faces.to_vec())
     } else {
-        let (copy, copied) = copy_and_mesh_named_faces(body, faces, options)?;
+        let (copy, copied) = copy_and_mesh_named_faces(body, faces, detail)?;
         owned_copy = copy;
         (&owned_copy, copied)
     };
@@ -337,7 +305,7 @@ pub(super) fn named_face_display_triangles(
 fn copy_and_mesh_named_faces(
     body: &Shape,
     faces: &[Shape],
-    options: PrismMeshOptions,
+    detail: DisplayDetail,
 ) -> Result<(Shape, Vec<Shape>), String> {
     let mut copier = crate::kernel::checked_shape::copy_shape(body, "named face display")
         .map_err(|c| c.to_string())?;
@@ -346,7 +314,7 @@ fn copy_and_mesh_named_faces(
         .map(|f| copied_unique_face(&mut copier, f))
         .collect::<Result<Vec<_>, _>>()?;
     let copy = copier.shape().map_err(|c| c.to_string())?.clone();
-    mesh_shape(&copy, options)?;
+    mesh_shape(&copy, detail)?;
     Ok((copy, copied))
 }
 

@@ -47,3 +47,13 @@ fn non_part_document_refuses_ipart_factory() {
     let factory = IpartFactory::new_for_document("Drawing");
     assert!(drawing.with_ipart_factory(Some(&factory)).is_err());
 }
+
+#[test]
+fn a_saved_part_document_keeps_its_ipart_factory() {
+    let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    let mut doc = crate::PartDocument::new(id, "MetadataPart");
+    doc.set_ipart_factory(Some(IpartFactory::new_for_document("MetadataPart")));
+    let saved = crate::PartCodec::save_opd(&doc).unwrap();
+    let reloaded = crate::PartCodec::load_opd(&saved).unwrap();
+    assert_eq!(reloaded.ipart_factory(), doc.ipart_factory());
+}

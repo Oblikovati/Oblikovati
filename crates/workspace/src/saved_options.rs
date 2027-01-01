@@ -2,7 +2,7 @@
 //! The options of the person: one record that stays after a restart (#4394).
 
 use crate::{
-    Workspace,
+    ViewLooks, Workspace,
     host::{check_display_values, check_save_values},
     shell_state::ShellHostState,
     wire_extensions::DialogMemory,
@@ -36,6 +36,7 @@ struct SavedOptions {
     /// The text factor, when the person chose one, and the icon factor.
     ui_scale: Option<(Option<f32>, f32)>,
     dialogs: Option<DialogMemory>,
+    view_looks: Option<ViewLooks>,
 }
 
 impl SavedOptions {
@@ -55,6 +56,7 @@ impl SavedOptions {
             marking_menu_display: Some(preferences.marking_menu_display),
             ui_scale: Some((scale.saved_font(), scale.icon())),
             dialogs: Some(state.wire_extensions.panels.memory.clone()),
+            view_looks: Some(preferences.view_looks),
         }
     }
 
@@ -69,6 +71,7 @@ impl SavedOptions {
                 validated.set(menu.clone())?;
             }
         }
+        self.view_looks.as_ref().map_or(Ok(()), ViewLooks::check)?;
         let display = self.display.as_ref().map_or(Ok(()), check_display_values);
         let save = || self.save.as_ref().map_or(Ok(()), check_save_values);
         display.and_then(|()| save()).map_err(|cause| cause.0)
@@ -101,10 +104,12 @@ impl SavedOptions {
             }
             state.preferences_mut().marking_menus = Arc::new(restored);
         }
+        let preferences = state.preferences_mut();
         put(
-            &mut state.preferences_mut().marking_menu_display,
+            &mut preferences.marking_menu_display,
             self.marking_menu_display.take(),
         );
+        put(&mut preferences.view_looks, self.view_looks.take());
         if let Some(factors) = self.ui_scale {
             state.preferences_mut().ui_scale = ui_scale_of(factors)?;
         }

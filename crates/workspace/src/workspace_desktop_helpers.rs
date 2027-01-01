@@ -10,12 +10,8 @@ use oblikovati_assembly::AssemblyDocument;
 use oblikovati_drawing::DrawingDocument;
 use oblikovati_foundation::{DatumFeatureId, FeatureId};
 use oblikovati_part::{
-    EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice, PrismMeshOptions,
+    DisplayDetail, EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice,
 };
-
-pub(crate) fn display_mesh_options() -> PrismMeshOptions {
-    PrismMeshOptions::DISPLAY
-}
 
 pub(super) fn non_part_browser_items(doc: Option<&OpenDocument>) -> Vec<WorkspaceBrowserItem> {
     match doc {
@@ -68,8 +64,9 @@ pub(super) fn drawing_browser_items(doc: &DrawingDocument) -> Vec<WorkspaceBrows
 pub(crate) fn collect_part_face_meshes(
     part: &PartDocument,
     evaluated: &EvaluatedPart,
+    detail: DisplayDetail,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
-    collect_part_face_meshes_with_assets(part, evaluated, None)
+    collect_part_face_meshes_with_assets((part, evaluated), None, detail)
 }
 
 type AssetLibs<'a> = (
@@ -78,9 +75,9 @@ type AssetLibs<'a> = (
 );
 
 pub(crate) fn collect_part_face_meshes_with_assets(
-    part: &PartDocument,
-    evaluated: &EvaluatedPart,
+    (part, evaluated): (&PartDocument, &EvaluatedPart),
     libraries: Option<AssetLibs<'_>>,
+    detail: DisplayDetail,
 ) -> Result<Vec<WorkspaceFaceMesh>, WorkspaceError> {
     let (keys, slots) = (evaluated.live_body_keys()?, evaluated.live_body_slots());
     let (mut out, mut ranges) = (Vec::new(), Vec::new());
@@ -88,7 +85,7 @@ pub(crate) fn collect_part_face_meshes_with_assets(
         if let Some(entry) = collect_one_body(
             (part, evaluated, libraries),
             (&slots, &keys),
-            body,
+            (body, detail),
             &mut out,
         )? {
             ranges.push(entry);
@@ -103,7 +100,7 @@ type BodyRange = (Option<String>, std::ops::Range<usize>);
 fn collect_one_body(
     (part, evaluated, libs): (&PartDocument, &EvaluatedPart, Option<AssetLibs<'_>>),
     (slots, keys): (&[(DatumFeatureId, u32)], &[Vec<u8>]),
-    body: (DatumFeatureId, u32),
+    (body, detail): ((DatumFeatureId, u32), DisplayDetail),
     out: &mut Vec<WorkspaceFaceMesh>,
 ) -> Result<Option<BodyRange>, WorkspaceError> {
     let Ok(fid) = FeatureId::new(body.0.0) else {
@@ -111,7 +108,7 @@ fn collect_one_body(
     };
     let (hex, bref, col) = body_color_lookup(part, slots, keys, body);
     let start = out.len();
-    let meshes = evaluated.display_body(body, display_mesh_options())?;
+    let meshes = evaluated.display_body(body, detail)?;
     push_body_faces((part, libs), (fid, bref.as_ref(), col), meshes, out);
     Ok(Some((hex, start..out.len())))
 }

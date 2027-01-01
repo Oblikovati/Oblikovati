@@ -7,7 +7,7 @@ use crate::{
     seq_guids::SeqGuids,
 };
 use oblikovati_api::{client::Caller, types::*, wire::*};
-use oblikovati_workspace::{MemoryDocumentFiles, Workspace, WorkspaceHost};
+use oblikovati_workspace::{MemoryDocumentFiles, ViewLooks, Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 
 fn on_host(run: impl FnOnce(&dyn Caller)) -> (Workspace<MemoryDocumentFiles>, MemoryDocumentFiles) {
@@ -237,4 +237,25 @@ fn marking_menus_display_and_keymap_default_aliases_stay_after_a_restart() {
         "Modify.Chamfer"
     );
     assert_eq!(next.saved_options().unwrap(), saved);
+}
+
+#[test]
+fn the_looks_of_the_views_stay_after_a_restart_and_an_old_file_has_the_usual_ones() {
+    let mut first = Workspace::new(MemoryDocumentFiles::default());
+    let looks = ViewLooks {
+        draw_precision: 0.9,
+    };
+    first.keep_view_looks(looks).unwrap();
+    let saved = first.saved_options().unwrap();
+    let mut next = Workspace::new(MemoryDocumentFiles::default());
+    next.restore_options(saved.clone()).unwrap();
+    assert_eq!(next.view_looks(), looks);
+    let wrong = with(saved.clone(), "viewLooks", json!({"drawPrecision": 7}));
+    let refusal = next.restore_options(wrong).unwrap_err();
+    assert!(refusal.contains("draw precision 7"), "{refusal}");
+    let mut old = saved;
+    old.as_object_mut().unwrap().remove("viewLooks");
+    let mut third = Workspace::new(MemoryDocumentFiles::default());
+    third.restore_options(old).unwrap();
+    assert_eq!(third.view_looks(), ViewLooks::default());
 }

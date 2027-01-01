@@ -59,6 +59,7 @@ mod sketch_pictures;
 mod symmetry_display;
 mod types;
 mod update_slice;
+mod view_looks;
 mod window_overlays;
 mod wire_extensions;
 mod workspace;
@@ -200,9 +201,9 @@ pub use oblikovati_assembly::{
 pub use oblikovati_drawing::BaselineLayout;
 pub use oblikovati_parameters::ParameterSheet;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
-pub use preferences::ApplicationOptions;
 pub use project::DesignProject;
 pub use session::OpenDocument;
+pub use view_looks::ViewLooks;
 pub use workspace::{CameraState, Workspace, WorkspaceError};
 pub use workspace_addin_panels::AddInPanelRevision;
 pub use workspace_desktop::WorkspaceDisplaySnapshot;

@@ -16,9 +16,7 @@ use crate::{
     workspace_state::WorkspaceState,
 };
 use helpers::non_part_browser_items;
-pub(crate) use helpers::{
-    collect_part_browser_items, collect_part_face_meshes, display_mesh_options,
-};
+pub(crate) use helpers::{collect_part_browser_items, collect_part_face_meshes};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
@@ -380,7 +378,7 @@ impl WorkspaceState {
             doc.display_name().to_owned(),
             doc.generation(),
         );
-        let surroundings = self.in_place_surroundings(display_mesh_options())?;
+        let surroundings = self.in_place_surroundings(self.display_detail())?;
         let view = (self.camera().clone(), self.display_mode());
         Ok(build_display_snapshot(meta, payload, surroundings, view))
     }
@@ -392,7 +390,7 @@ impl WorkspaceState {
         copy: &AssemblyDocument,
     ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
         let evaluated = self.dependencies.evaluate_assembly_copy(id, copy)?;
-        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let faces = self.component_meshes(id, &evaluated, self.display_detail())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         let sketches = self.assembly_sketches(id)?;
         self.display_snapshot_with(id, (faces, sketches, browser))
@@ -432,7 +430,8 @@ impl WorkspaceState {
         let part = self.require_part(id)?.document();
         let prefs = self.preferences();
         let assets = Some((&prefs.project_assets, &prefs.builtin_assets));
-        let faces = helpers::collect_part_face_meshes_with_assets(part, &evaluated, assets)?;
+        let (model, detail) = ((part, &*evaluated), self.display_detail());
+        let faces = helpers::collect_part_face_meshes_with_assets(model, assets, detail)?;
         let file_name = display_file_name(self.require_document(id)?);
         let shown = with_shown_sketch(part, self.sketch_view(id))?;
         let strokes = evaluated.sketch_overlay_sampler(&shown, &file_name);
@@ -446,7 +445,7 @@ impl WorkspaceState {
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_assembly(id)?;
-        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let faces = self.component_meshes(id, &evaluated, self.display_detail())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         Ok((faces, self.assembly_sketches(id)?, browser))
     }
