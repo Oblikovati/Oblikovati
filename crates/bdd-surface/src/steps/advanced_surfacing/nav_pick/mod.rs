@@ -2,7 +2,7 @@
 //! Advanced Surfacing navigation, construction, and picking black-box Cucumber step modules (#4304).
 
 mod camera_tools;
-mod construct;
+pub(super) mod construct;
 mod pick_curves;
 mod pick_filters;
 mod pick_objects;

@@ -217,8 +217,8 @@ fn reading_of(grids: &[SurfaceGrid<ContactPlace>]) -> LocatorReading {
     for grid in grids {
         paint.add(grid, color_of, None);
     }
-    let is_full = grids.iter().any(SurfaceGrid::is_full);
-    let note = is_full.then(|| "The map is coarser than the angle tolerance".to_owned());
+    let is_coarse = grids.iter().any(|grid| grid.is_coarse);
+    let note = is_coarse.then(|| "The map is coarser than the angle tolerance".to_owned());
     LocatorReading {
         paint,
         notes: note.into_iter().collect(),

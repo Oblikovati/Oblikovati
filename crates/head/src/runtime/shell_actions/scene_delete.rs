@@ -3,7 +3,7 @@
 //! part (#4405). Each one is one undo step.
 
 use super::browser::DELETE;
-use crate::runtime::DesktopRuntime;
+use crate::runtime::{DesktopRuntime, construction_plane::PROTECTED};
 use oblikovati_api::wire::{
     BodyCollectionInfo, BodyInfo, CollectionsListResult, METHOD_COLLECTIONS_LIST,
 };
@@ -115,8 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The Delete key asks about the picked surfaces and curves; `false` leaves the key to the
     /// other consumers.
     pub(in crate::runtime) fn delete_key_takes_objects(&mut self, event: &ViewportEvent) -> bool {
-        let is_text = self.frame.want_text_input || self.frame.popup_open;
-        if !is_delete_key(event) || is_text || self.frame.in_sketch || !self.is_active_part() {
+        if !is_delete_key(event) || self.delete_key_is_busy() {
             return false;
         }
         let has_locators = self.delete_picked_locators().unwrap_or_else(|cause| {
@@ -124,7 +123,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             true
         });
         match self.doomed_picks() {
-            Ok(picks) if picks == Doomed::default() => return has_locators,
+            Ok(picks) if picks == Doomed::default() => {
+                return has_locators || self.refuse_default_planes();
+            }
             Ok(picks) if picks.features.is_empty() => {
                 self.status_message = report(0, picks.locked);
             }
@@ -132,6 +133,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Err(cause) => self.status_message = cause,
         }
         true
+    }
+
+    /// A text field, a menu or a sketch uses the Delete key.
+    fn delete_key_is_busy(&self) -> bool {
+        let is_text = self.frame.want_text_input || self.frame.popup_open;
+        is_text || self.frame.in_sketch || !self.is_active_part()
+    }
+
+    /// The planes of the origin stay, and the user gets the reason.
+    fn refuse_default_planes(&mut self) -> bool {
+        let mut items = self.selected_model_items().iter();
+        let has_plane = items.any(|item| item.starts_with("origin/plane/"));
+        if has_plane {
+            self.status_message = PROTECTED.into();
+        }
+        has_plane
     }
 
     pub(super) fn ask_deletion(&mut self, title: &'static str, text: &str) {

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Planarization, primitives, retopology, sweeps, and symmetry of subdivision bodies. The
-//! application has Flatten, the freeform primitives and the freeform face (#4304, review of #4453).
+//! application has the freeform primitives and the freeform face (#4304, review of #4453).
 
 use super::{
-    cages::{BODY, Cage, add_sheet, cage_of, crease_near, move_vertices},
+    cages::{BODY, Cage, add_sheet, cage_of, crease_near, made_cage, move_vertices},
     meshes::{Triangle, add_mesh, cross, distance_to, grid, triangles_of},
 };
 use crate::{
     steps::{
         advanced_surfacing::{
             assertions::assert_freeform_cage_min_faces,
+            audit::notes::{recall, remember},
             domain_checks::create_keypoint_circle,
             edit_panel::set_open_choice,
             eval::blackbox::set_live_symmetry,
@@ -24,7 +25,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const FLATTEN: &str = "Freeform.Flatten";
+const PLANARIZE: &str = "Subdiv Planarize Edges";
 const CYLINDER: &str = "Freeform.Cylinder";
 const FREEFORM_FACE: &str = "Freeform.Face";
 const REFORM: &str = "Subdiv Reform";
@@ -85,32 +86,32 @@ fn given_wavy_edge_loop(world: &mut BddWorld) {
     add_wavy_sheet(world);
 }
 
-fn flatten_row(world: &mut BddWorld) {
+fn pick_row_edges(world: &mut BddWorld) {
     let row = middle_row(&cage_of(world, BODY));
-    begin(world, FLATTEN);
-    for at in row {
-        pick_at(world, "Vertices", at);
+    begin(world, PLANARIZE);
+    for ends in row.windows(2) {
+        let middle = std::array::from_fn(|axis| (ends[0][axis] + ends[1][axis]) / 2.0);
+        pick_at(world, "Edges", middle);
     }
 }
 
 #[when("I planarize it to its best-fit plane")]
 fn when_planarize_best_fit(world: &mut BddWorld) {
-    flatten_row(world);
-    set_open_choice(world, "Direction", "Fit");
+    pick_row_edges(world);
+    set_open_choice(world, "Plane Type", "Best Fit");
     accept(world);
 }
 
 #[then("all CVs of the loop lie in one plane")]
 fn then_all_cvs_in_one_plane(world: &mut BddWorld) {
-    let row = middle_row(&cage_of(world, BODY));
+    let row = middle_row(&made_cage(world));
     let off = off_plane(&row);
     assert!(off < ON_CM, "{off} cm from one plane: {row:?}");
 }
 
 #[when("I planarize")]
 fn when_planarize_chain(world: &mut BddWorld) {
-    flatten_row(world);
-    click_ui_widget(world, "Lock Ends");
+    pick_row_edges(world);
     expect::widget_checked(world, &["Lock Ends"], true);
     accept(world);
 }
@@ -118,7 +119,7 @@ fn when_planarize_chain(world: &mut BddWorld) {
 #[then("the two end CVs have not moved")]
 fn then_end_cvs_not_moved(world: &mut BddWorld) {
     then_all_cvs_in_one_plane(world);
-    let row = middle_row(&cage_of(world, BODY));
+    let row = middle_row(&made_cage(world));
     assert_eq!(
         [row[0], row[4]],
         [[-5.0, 0.0, 0.0], [5.0, 0.0, 0.0]],
@@ -303,6 +304,8 @@ fn given_subd_uneven_cvs(world: &mut BddWorld) {
 fn given_creased_edge_in_brush(world: &mut BddWorld) {
     add_wavy_sheet(world);
     crease_near(world, BODY, [CV_STEP / 2.0, 0.0, 0.0], 1.0);
+    let row = middle_row(&cage_of(world, BODY));
+    remember(world, "creased-cvs", &row[2..4].concat());
 }
 
 #[when(regex = r"^I smooth(?: the selected region)?$")]
@@ -319,7 +322,7 @@ fn when_smooth_subd(world: &mut BddWorld) {
 fn then_cv_spacing_more_even(world: &mut BddWorld) {
     // Two edges of the row rise 5 mm, and two of them rise 10 mm.
     let before = 4.0 * CV_STEP.powi(2) + 2.0 * 0.25 + 2.0;
-    let after = unevenness(&cage_of(world, BODY));
+    let after = unevenness(&made_cage(world));
     assert!(
         after < before - ON_CM,
         "expected less than {before} cm², got {after}"
@@ -328,8 +331,10 @@ fn then_cv_spacing_more_even(world: &mut BddWorld) {
 
 #[then("the creased CVs have not moved")]
 fn then_creased_cvs_not_moved(world: &mut BddWorld) {
-    let cage = cage_of(world, BODY);
-    for at in [[0.0, 0.0, -0.5], [CV_STEP, 0.0, 0.5]] {
+    let cage = made_cage(world);
+    let kept = recall(world, "creased-cvs");
+    assert_eq!(kept.len(), 6, "the two CVs of the edge");
+    for at in kept.chunks(3).map(|at| [at[0], at[1], at[2]]) {
         assert!(
             cage.has_vertex_at(at),
             "expected the creased CV at {at:?} cm"

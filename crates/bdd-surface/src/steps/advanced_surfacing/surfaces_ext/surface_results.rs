@@ -190,7 +190,11 @@ fn grow_from_middle_curve(world: &mut BddWorld, flip: bool) {
     replace_feature(world, "ruledSurface", args, GROWTH_SURFACE);
 }
 
-fn replace_feature(world: &mut BddWorld, kind: &str, args: Value, name: &str) {
+/// Delete the feature `name`, when the model has it.
+///
+/// # Example
+/// `delete_feature_named(world, "EditedSrf");`
+pub(crate) fn delete_feature_named(world: &mut BddWorld, name: &str) {
     let features = list_model_features(world);
     if let Some(old) = features.iter().find(|f| f.name == name) {
         let client = world.client().expect("wire client");
@@ -200,6 +204,10 @@ fn replace_feature(world: &mut BddWorld, kind: &str, args: Value, name: &str) {
             .delete(&target)
             .unwrap_or_else(|e| panic!("features.delete({name:?}): {e}"));
     }
+}
+
+fn replace_feature(world: &mut BddWorld, kind: &str, args: Value, name: &str) {
+    delete_feature_named(world, name);
     add_named_feature(world, kind, args, name);
 }
 

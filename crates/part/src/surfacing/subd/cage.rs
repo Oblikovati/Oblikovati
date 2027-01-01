@@ -202,7 +202,7 @@ fn validate_face_indices(fi: usize, face: &[usize], v_count: usize) -> Result<()
     Ok(())
 }
 
-fn polygon_area_vector(face: &[usize], vertices: &[[f64; 3]]) -> [f64; 3] {
+pub(super) fn polygon_area_vector(face: &[usize], vertices: &[[f64; 3]]) -> [f64; 3] {
     let p0 = vertices[face[0]];
     let mut sum = [0.0; 3];
     for i in 1..(face.len() - 1) {

@@ -5,6 +5,8 @@
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
 
 mod import;
+mod settings_windows;
+pub(super) use settings_windows::SettingsWindow;
 
 use super::DesktopRuntime;
 use oblikovati_api::{client::Caller, types::QUADRANT_NORTH, wire::*};

@@ -9,5 +9,6 @@ mod file_import;
 mod file_mesh_vec;
 mod file_session;
 mod recent_files;
+mod reinvoke;
 mod solid_files;
 mod vector_file;

@@ -146,6 +146,10 @@ impl OpenDocument {
         delegate_ref!(self, can_undo)
     }
 
+    pub(crate) fn set_undo_depth(&mut self, depth: usize) {
+        delegate_mut!(self, set_undo_depth, depth)
+    }
+
     /// Return `true` when at least one undone edit can be redone.
     pub fn can_redo(&self) -> bool {
         delegate_ref!(self, can_redo)

@@ -88,7 +88,7 @@ pub(crate) fn spline(world: &BddWorld) -> BSplineSurfaceDef {
 }
 
 /// The place on the surface that is nearest to each point of the list.
-pub(super) fn on_surface(world: &BddWorld, near: &[Point3]) -> Vec<Point3> {
+pub(crate) fn on_surface(world: &BddWorld, near: &[Point3]) -> Vec<Point3> {
     let body = only_body(world);
     let face = body.face_keys.as_ref().and_then(|keys| keys.first());
     let face = face.expect("a face");

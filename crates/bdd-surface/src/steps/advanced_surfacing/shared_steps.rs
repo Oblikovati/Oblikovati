@@ -233,6 +233,7 @@ pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
         ("Surface", "tab"),
         ("Evaluate", "button"),
         ("Modify", "button"),
+        ("Sculpt & Refine", "button"),
         ("View", "tab"),
         ("More Visibility commands", "button"),
         ("More Navigate commands", "button"),

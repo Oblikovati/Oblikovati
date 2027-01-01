@@ -7,7 +7,7 @@ use super::{
     field::build_controls,
     panel_input::PanelRequestFn,
     shown_fields::{is_shown, without_unavailable},
-    surfacing_slices::surface_repair,
+    surfacing_slices::{subdiv_tools, surface_repair},
 };
 use crate::{
     document::PartDocument,
@@ -211,8 +211,10 @@ pub(crate) fn build_panel(
     let sections = sections.map(|sec| build_section(command, sec, values));
     // A title without a control tells nothing.
     panel.sections = sections.filter(|it| !it.controls.is_empty()).collect();
-    if command == surface_repair::EDIT_MESH_COMMAND {
-        surface_repair::fit_panel(&mut panel, mode, values);
+    match command {
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::fit_panel(&mut panel, mode, values),
+        subdiv_tools::COMMAND => subdiv_tools::fit_panel(&mut panel, mode, values),
+        _ => {}
     }
     panel
 }

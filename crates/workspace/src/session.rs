@@ -361,7 +361,21 @@ impl<D: Document> DocumentSession<D> {
             generation,
         });
         self.redo_labels.clear();
+        self.drop_old_labels();
         Ok(generation)
+    }
+
+    /// Change how many edits can be undone. The oldest ones go away first.
+    pub(crate) fn set_undo_depth(&mut self, depth: usize) {
+        self.history.set_max_depth(depth);
+        self.drop_old_labels();
+    }
+
+    /// Each label belongs to one undo step, and the history has a limited number of steps.
+    fn drop_old_labels(&mut self) {
+        let extra = self.undo_labels.len();
+        let extra = extra.saturating_sub(self.history.undo_count());
+        self.undo_labels.drain(..extra);
     }
 
     /// Roll back the open transaction without advancing generation.

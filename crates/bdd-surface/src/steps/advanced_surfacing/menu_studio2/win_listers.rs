@@ -1,25 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps for the lists of canvases, layer categories, construction planes, and cross sections, and
-//! for the control panel (#4304).
+//! Steps for the lists of canvases, layer categories, and for the
+//! control panel (#4304).
 
 use super::win_history_obj::click_row;
 use crate::steps::{
     advanced_surfacing::{
         audit::{
-            collections::{
-                add_flat_patch, body_box, body_keys, create_collection, find_collection,
-            },
+            collections::{add_flat_patch, body_keys, create_collection, find_collection},
             drawn_panels::assert_drawn,
-            saved_planes::create_named_plane,
         },
         canvas_marks::{CanvasFile, assert_canvas_at, import_canvas, write_picture},
         eval::blackbox::ensure_part_doc,
-        geometry_probe::{edge_samples, nearest_on_surface},
-        shared::{click_ui_widget, create_nurbs_primitive, list_model_features, send_key},
-        tool_windows::{enter, fill_field, fill_tool, open_tool, set_checked},
+        shared::{click_ui_widget, create_nurbs_primitive, list_model_features},
+        tool_windows::{enter, fill_field, open_tool, set_checked},
     },
     expect,
-    shell::live_controls::click,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -42,12 +37,7 @@ const IN_LARGE: [f64; 3] = [2.5, 2.0, 0.0];
 const IN_BOTH: [f64; 3] = [0.6, 0.5, 0.0];
 const LISTER: &str = "Canvas Lister";
 const LAYERS: [&str; 4] = ["Layer1", "Layer2", "Layer3", "Layer4"];
-const PLANES: [(&str, f64); 2] = [("FirstPlane", 1.0), ("SecondPlane", 2.0)];
-const XY_PLANE: &str = "XY Plane";
 const TESSELLATED: &str = "TolerancedPatch";
-const SECTIONED: &str = "CrossSectionBody";
-/// Distance between two cross sections: 50 mm.
-const STEP_CM: f64 = 5.0;
 
 fn surface_on(layer: &str) -> String {
     format!("SurfaceOn{layer}")
@@ -203,86 +193,4 @@ fn when_surface_own_tolerance(world: &mut BddWorld, surf_tol: f64) {
 fn then_surface_tessellated_at(world: &mut BddWorld, expected: f64) {
     open_tool(world, "Information Window");
     expect::field_value(world, "Tessellation Tolerance", &expected.to_string());
-}
-
-#[given("two construction planes")]
-fn given_two_cplanes(world: &mut BddWorld) {
-    for (name, height) in PLANES {
-        create_named_plane(world, name, height);
-    }
-}
-
-#[when("I activate the second plane in the editor")]
-fn when_activate_second_cplane(world: &mut BddWorld) {
-    open_tool(world, "Construction Plane Editor");
-    click_ui_widget(world, PLANES[1].0);
-    click_ui_widget(world, "Activate");
-}
-
-#[then("it becomes the active modeling plane")]
-fn then_second_cplane_active(world: &mut BddWorld) {
-    expect::text_shown(world, &[PLANES[1].0, "Active"]);
-}
-
-#[when("I try to delete the default XY plane")]
-fn when_try_delete_default_xy(world: &mut BddWorld) {
-    click(world, "tree item", XY_PLANE);
-    send_key(world, "Delete");
-}
-
-#[then("it is not deleted and a message explains default planes are protected")]
-fn then_default_xy_protected(world: &mut BddWorld) {
-    expect::text_shown(world, &["protected"]);
-    let client = world.client().expect("wire client");
-    let planes = client.work_planes().list().expect("workPlanes.list").planes;
-    let planes = planes.unwrap_or_default();
-    assert!(
-        planes
-            .iter()
-            .any(|plane| plane.is_origin && plane.name == XY_PLANE),
-        "expected {XY_PLANE:?} in {planes:?}"
-    );
-}
-
-/// A new window shows bodies with shading.
-#[given("a shaded body")]
-fn given_shaded_body(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "cube", SECTIONED);
-}
-
-#[when("I create cross sections every 50 mm along X")]
-fn when_create_cross_sections_x(world: &mut BddWorld) {
-    fill_tool(world, "Cross Section Editor", &[("X Step", "50 mm")]);
-}
-
-#[then("section lines are drawn on the body")]
-fn then_section_lines_drawn(world: &mut BddWorld) {
-    expect::text_shown(world, &["X Sections"]);
-}
-
-#[given("visual cross sections exist on a surface")]
-fn given_visual_cross_sections(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", SECTIONED);
-    when_create_cross_sections_x(world);
-}
-
-#[when("I promote them")]
-fn when_promote_cross_sections(world: &mut BddWorld) {
-    open_tool(world, "Cross Section Editor");
-    click_ui_widget(world, "Promote");
-}
-
-#[then("one NURBS curve per section is created within tolerance")]
-fn then_one_nurbs_curve_per_section(world: &mut BddWorld) {
-    let [low, high] = body_box(world, SECTIONED);
-    let features = list_model_features(world);
-    let names: Vec<_> = features.iter().map(|f| f.name.as_str()).collect();
-    let curves: Vec<_> = names.iter().filter(|name| **name != SECTIONED).collect();
-    let steps = ((high[0] - low[0]) / STEP_CM).floor() as usize;
-    assert_eq!(curves.len(), steps + 1, "section curves in {names:?}");
-    for name in curves {
-        let points = edge_samples(world, name, 0, 9);
-        let (gap, _) = nearest_on_surface(world, SECTIONED, &points);
-        assert!(gap < 1e-3, "{name:?} is {gap} cm from the surface");
-    }
 }

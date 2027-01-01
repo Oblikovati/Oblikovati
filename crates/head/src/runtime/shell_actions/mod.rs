@@ -36,6 +36,7 @@ pub(in crate::runtime) mod pictures;
 pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
+mod query_edit;
 mod representations;
 pub(in crate::runtime) mod requests;
 mod scene_delete;

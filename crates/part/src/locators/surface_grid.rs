@@ -28,6 +28,8 @@ pub(super) struct SurfaceGrid<Place> {
     /// Where the map shows each place.
     pub(super) drawn: Vec<Vec3>,
     pub(super) triangles: Vec<[usize; 3]>,
+    /// The map has its largest number of places, and a side still needs one.
+    pub(super) is_coarse: bool,
 }
 
 impl<Place: GridPlace> SurfaceGrid<Place> {
@@ -43,6 +45,7 @@ impl<Place: GridPlace> SurfaceGrid<Place> {
             places: places.collect::<Result<_, _>>()?,
             drawn: corners,
             triangles,
+            is_coarse: false,
         };
         grid.divide_long_sides(evaluate, is_long)?;
         Ok(grid)
@@ -55,20 +58,16 @@ impl<Place: GridPlace> SurfaceGrid<Place> {
         is_long: impl Fn(&Place, &Place) -> bool,
     ) -> Result<(), String> {
         let mut middles = HashMap::new();
-        while !self.is_full() {
+        loop {
             let sides = self.long_sides(&is_long);
-            if sides.iter().all(Option::is_none) {
+            self.is_coarse = sides.iter().any(Option::is_some);
+            if !self.is_coarse || self.places.len() >= MOST_PLACES {
                 break;
             }
             self.add_middles(&sides, &mut middles, &evaluate)?;
             self.divide(&sides, &middles);
         }
         Ok(())
-    }
-
-    /// The map has too many places to divide each long side.
-    pub(super) fn is_full(&self) -> bool {
-        self.places.len() >= MOST_PLACES
     }
 
     /// For each triangle the first corner of its longest side that must divide.

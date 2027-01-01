@@ -12,6 +12,7 @@ use crate::{
                 Point3, SAME_POINT_CM, body_edges, distance, edge_degree, edge_samples,
                 feature_body, nearest_on_surface, surface_at,
             },
+            nav_pick::view_pick::assert_drawn_picked,
             shared::{click_ui_widget, create_cv_curve, ensure_part_doc},
             tool_picks::{accept, begin, made, new_features, pick_edge_near},
             tool_windows::fill_field,
@@ -26,6 +27,8 @@ use oblikovati_bdd_core::HeldDrag;
 
 const SKIN: &str = "Surface.Skin";
 const SECTIONS: &str = "U Curves";
+const CROWN: &str = "Crown Mode";
+const CROWNED: &str = "Proportional";
 /// The place on each section that a click selects, as in the fixture: Y and the height of the
 /// inner control points, in cm.
 const PLACES: [[f64; 2]; 3] = [[0.0, 2.0], [5.0, 3.0], [10.0, 1.5]];
@@ -240,6 +243,32 @@ fn commit_two_section_skin(world: &mut BddWorld, set_options: impl FnOnce(&mut B
     pick_section(world, 1);
     set_options(world);
     accept(world);
+}
+
+/// Make a skin through the curves A and B, with a crown that is not the usual choice.
+///
+/// # Example
+/// `let skin = add_crowned_skin(world);`
+pub(crate) fn add_crowned_skin(world: &mut BddWorld) -> String {
+    commit_two_section_skin(world, |world| {
+        edit_panel::set_open_choice(world, CROWN, CROWNED);
+    });
+    made(world)
+}
+
+/// The panel of the skin from [`add_crowned_skin`] is open with its crown, and the view shows that
+/// A and B are its curves and that C is not.
+///
+/// # Example
+/// `assert_crowned_skin_open(world);`
+pub(crate) fn assert_crowned_skin_open(world: &mut BddWorld) {
+    expect::panel_open(world, &["Edit Network Surface"], true);
+    assert_picks(world, &[0, 1]);
+    reveal(world, CROWN);
+    expect::field_value(world, CROWN, CROWNED);
+    for (index, place) in PLACES.into_iter().enumerate() {
+        assert_drawn_picked(world, middle_of(place), index < 2);
+    }
 }
 
 #[given("a two-section skin committed in the Model Browser")]

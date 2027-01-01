@@ -103,7 +103,10 @@ fn activate_newest_plane(world: &mut BddWorld) {
 }
 
 /// Draw a new curve in the working frame, and read the largest height of its points in cm.
-fn height_of_new_curve(world: &mut BddWorld) -> f64 {
+///
+/// # Example
+/// `let height = height_of_new_curve(world);`
+pub(crate) fn height_of_new_curve(world: &mut BddWorld) -> f64 {
     keep_features(world);
     // The numbers are in the unit of the document, which is the millimeter.
     submit_line(world, "CVCURVE 0,0,0 10,10,0 20,20,0 30,30,0");

@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_badge_command(command)?
             || self.try_locator_command(command)?
             || self.try_mass_command(command)?
+            || self.try_query_command(command)?
             || self.try_dynamic_section_command(command)?
             || self.try_sculpt_command(command)?
             || self.try_object_look_command(command)?
@@ -54,8 +55,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
             || self.try_scene_list_command(command)?
+            || self.try_session_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
+    }
+
+    fn try_session_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_reinvoke_command(command)? || self.try_settings_command(command)?)
     }
 
     fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
@@ -73,7 +79,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_curve_point_command(&mut self, command: &str) -> Result<bool, String> {
-        Ok(self.try_blend_point_command(command)? || self.try_keypoint_command(command)?)
+        Ok(self.try_blend_point_command(command)?
+            || self.try_keypoint_command(command)?
+            || self.try_cross_section_command(command)?)
     }
 
     fn toggle_command_window(&mut self) {
