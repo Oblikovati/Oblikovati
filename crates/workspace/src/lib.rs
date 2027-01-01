@@ -7,6 +7,7 @@ mod addin_events;
 mod addin_notices;
 mod appearance_editing;
 mod appearance_library;
+mod appearance_tools;
 mod body_rows;
 mod chamfer_edge;
 mod checkpoints;
