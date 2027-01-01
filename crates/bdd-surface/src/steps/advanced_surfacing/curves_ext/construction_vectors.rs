@@ -28,8 +28,6 @@ use serde_json::json;
 
 const TOOL: &str = "Construction Vector";
 const CURVE: &str = "BaseCurve";
-/// The X of the three places on a line.
-const LINE_MM: [f64; 3] = [0.0, 10.0, 20.0];
 const LAST_PLACE: &str = "work-point-place";
 const FREE_CM: Point3 = [10.0, 5.0, 0.0];
 /// Number of samples of the curve for the middle of its length.
@@ -175,27 +173,18 @@ fn assert_near_middle(world: &BddWorld, found: Point3) {
 
 #[given("Creation type 3 Pt")]
 fn given_three_point_plane(world: &mut BddWorld) {
-    for x in LINE_MM {
-        begin(world, "WorkPoint.Coordinates");
-        fill_field(world, "X", &format!("{x} mm"));
-        accept(world);
-    }
-    begin(world, "WorkPlane.ThroughThreePoints");
+    start_named_tool(world, "Construction Plane");
+    let chosen = world.click_widget_with_role("3 Pt", "radio button");
+    chosen.unwrap_or_else(|cause| panic!("the creation type 3 Pt: {cause}"));
+    expect::radio_chosen(world, "3 Pt");
 }
 
 #[when("I pick 0 0 0, 10 0 0 and 20 0 0")]
 fn when_pick_points_on_a_line(world: &mut BddWorld) {
-    let found = points(world);
-    let at = |mm: f64| Some(vec![mm / 10.0, 0.0, 0.0]);
-    let expected: Vec<_> = LINE_MM.into_iter().map(at).collect();
-    let places: Vec<_> = found.iter().map(|point| point.position.clone()).collect();
-    assert_eq!(places, expected);
-    click_ui_widget(world, "Points");
-    for point in found {
-        let row = world.click_widget_with_role(&point.name, "tree item");
-        row.unwrap_or_else(|e| panic!("click the row of {:?}: {e}", point.name));
-    }
-    click_ui_widget(world, "OK");
+    submit_line(world, "0 0 0");
+    submit_line(world, "10 0 0");
+    let refused = submit_line_raw(world, "20 0 0");
+    assert!(!refused.error.is_empty(), "expected a refusal");
 }
 
 #[then(r#"no plane is created and the prompt reads "points are collinear""#)]

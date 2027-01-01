@@ -318,6 +318,8 @@ fn a_tool_of_the_window_is_in_the_catalog_and_tells_that_it_needs_the_window() {
         ("Center Pivot", "Surface.CenterPivot"),
         ("Set Pivot", "Surface.SetPivot"),
         ("Construction Vector", "Surface.ConstructionVector"),
+        ("Construction Plane", "Surface.ConstructionPlane"),
+        ("Construction Point", "Surface.ConstructionPoint"),
     ] {
         let found = ws.catalog().resolve_id_or_alias(name);
         assert_eq!(found.map(|it| it.id.as_str()), Some(id), "{name}");

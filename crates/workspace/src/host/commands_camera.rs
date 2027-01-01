@@ -129,8 +129,10 @@ fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, E
 
 /// The window runs these tools before a request comes to this host, and they have no work without
 /// it: a reply without an error would be false (#4405).
-const NEEDS_WINDOW: [&str; 3] = [
+const NEEDS_WINDOW: [&str; 5] = [
     "Surface.CenterPivot",
+    "Surface.ConstructionPlane",
+    "Surface.ConstructionPoint",
     "Surface.ConstructionVector",
     "Surface.SetPivot",
 ];

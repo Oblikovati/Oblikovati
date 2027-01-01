@@ -89,6 +89,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .or_else(|| self.frame.object_move.typed(line))
             .or_else(|| self.frame.object_pivot.typed(line))
             .or_else(|| self.frame.construction_vector.typed(line))
+            .or_else(|| self.frame.construction_tool.typed(line))
     }
 
     fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
@@ -103,6 +104,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if self.frame.construction_vector.is_running() {
             return self.type_in_vector_tool(typed);
+        }
+        self.type_in_picking_tool(typed)
+    }
+
+    /// The tools that also take a click in the view.
+    fn type_in_picking_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        if self.frame.construction_tool.is_running() {
+            return self.type_in_construction_tool(typed);
         }
         match self.frame.direct_body_pick.is_running() {
             true => self.type_in_body_tool(typed),

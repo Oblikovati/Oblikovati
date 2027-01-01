@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         normal.map_err(|_| format!("{NAME}: expected a normal with 3 numbers, got {count}"))
     }
 
-    fn evaluate_face(
+    pub(super) fn evaluate_face(
         &mut self,
         hit: &ViewportPickedEvent,
         mode: &str,

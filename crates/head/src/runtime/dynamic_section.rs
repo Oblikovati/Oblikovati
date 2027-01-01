@@ -188,6 +188,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.release_locator_label(position);
         self.release_locator_marker();
         self.release_ruler_end(position);
+        self.release_construction(position);
     }
 
     /// Give a click to the running tool that evaluates the model. With `extends`, the user holds
@@ -198,6 +199,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_section_click(position)
             || self.try_route_plane_click(position)
             || self.try_route_section_plane_click(position)
+            || self.try_route_construction_click(position)
             || self.try_route_direct_body_click(position)
             || self.press_query_edit(position)
     }

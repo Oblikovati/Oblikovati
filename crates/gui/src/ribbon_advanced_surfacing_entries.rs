@@ -207,6 +207,8 @@ fn work_feature_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Geom Plane", "Work.Plane.Geom"),
         entry("Work Point", "Work.Point"),
         entry("Work Axis", "Work.Axis"),
+        entry("Construction Plane", "Surface.ConstructionPlane"),
+        entry("Construction Point", "Surface.ConstructionPoint"),
     ]
 }
 

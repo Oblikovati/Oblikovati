@@ -262,10 +262,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The place at the pixel in the construction plane, or in the XY plane without one.
-    fn place_in_working_plane(&self, pixel: [i32; 2]) -> Result<[f64; 3], String> {
+    pub(in crate::runtime) fn place_in_working_plane(
+        &self,
+        pixel: [i32; 2],
+    ) -> Result<[f64; 3], String> {
         let plane = self.working_plane();
-        let (origin, normal) =
-            plane.map_or(([0.0; 3], [0.0, 0.0, 1.0]), |it| (it.origin, it.normal));
+        let plane = plane.map_or([[0.0; 3], [0.0, 0.0, 1.0]], |it| [it.origin, it.normal]);
+        self.place_in_plane(pixel, plane)
+    }
+
+    /// The place at the pixel in the plane with this origin and normal.
+    pub(in crate::runtime) fn place_in_plane(
+        &self,
+        pixel: [i32; 2],
+        [origin, normal]: [[f64; 3]; 2],
+    ) -> Result<[f64; 3], String> {
         let (ray, _) = self.view_line_at(pixel)?;
         let depth = Vec3::dot(Vec3::sub(origin, ray.origin), normal);
         let reach = depth / Vec3::dot(ray.direction, normal);
