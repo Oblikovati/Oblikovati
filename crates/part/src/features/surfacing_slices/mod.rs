@@ -147,12 +147,20 @@ pub(crate) fn follow_edit(
     }
 }
 
+/// The name of a tool that shares its panel with a different tool.
+pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
+    match command {
+        curve_edit::REBUILD_COMMAND => curve_edit::rebuild_title(values),
+        _ => None,
+    }
+}
+
 /// The prompt of a panel in which the chosen operation gives the prompt.
 pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
-        curve_edit::REBUILD_COMMAND => curve_edit::fit::prompt(values),
+        curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
         _ => None,
     }
 }

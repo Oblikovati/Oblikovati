@@ -7,8 +7,9 @@ use super::{
         panel_parts::quantity,
         surfacing_slice_spec,
     },
-    KIND_EDIT_CURVE, REBUILD, apply_edit, fit, shown,
+    KIND_EDIT_CURVE, REBUILD, apply_edit, edited_curve, fit, refit, shown,
 };
+use crate::feature::surfacing_feature::CurveEditRecipe;
 use crate::features::{
     field::one_pick,
     panel_input::{PanelInput, PanelRequest},
@@ -26,9 +27,18 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
 };
 
 const FIELDS: &[FieldBlueprint] = &[
+    refit::TYPE_FIELD,
+    refit::REFERENCE_FIELD,
     one_pick("curve", "Curve", SelectorKind::Edge),
+    refit::CHANGE_DEGREE,
     quantity("degree", "Degree", Dimension::Unitless, "3"),
     quantity("spans", "Spans", Dimension::Unitless, "4"),
+    refit::LIMIT_FIELDS[0],
+    refit::LIMIT_FIELDS[1],
+    refit::LIMIT_FIELDS[2],
+    refit::CV_FIELDS[0],
+    refit::CV_FIELDS[1],
+    refit::TOLERANCE_FIELD,
     achieved::ROW,
     fit::PURPOSE_FIELD,
 ];
@@ -48,7 +58,11 @@ pub(crate) const REBUILD_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     min_picks: 1,
     sections: &[
         open_section("rebuild", "Curve", FIELDS),
-        open_section("control", "Control Options", &[keep_originals(true), RESET]),
+        open_section(
+            "control",
+            "Control Options",
+            &[refit::SMOOTHING, keep_originals(true), RESET],
+        ),
         fit::CONTROL,
     ],
     primary_quantity_id: None,
@@ -59,11 +73,34 @@ pub(crate) const REBUILD_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     panel_request: request,
 });
 
-/// The values of a rebuilt curve without the ones of the other operations.
+/// The command words of the ribbon give this panel two tools.
+pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
+    match fit::is_fit(values) {
+        true => !refit::is_own(field) && fit::is_shown(field, values),
+        false => fit::is_shown(field, values) && refit::is_shown(field, values),
+    }
+}
+
+/// The name of the tool that the panel is now.
+pub(crate) fn title(values: &InitialPanelValues) -> Option<&'static str> {
+    fit::is_fit(values).then_some("Fit Curve")
+}
+
+pub(crate) fn prompt(values: &InitialPanelValues) -> Option<&'static str> {
+    fit::prompt(values).or_else(|| refit::prompt(values))
+}
+
+/// The values of a rebuilt curve without the ones of the other operations. A curve with a given
+/// number of spans is a fit.
 fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let mut values = shown::show(def, doc);
+    let recipe = edited_curve(def).and_then(|edited| edited.curve_edit_recipe());
     let own = ["curve", "degree", "spans", KEEP_ORIGINALS];
     values.retain(|field, _| own.contains(&field.as_str()));
+    match recipe {
+        Some(CurveEditRecipe::Refit { refit }) => values.extend(refit::show(refit, def)),
+        _ => fit::show(&mut values),
+    }
     values
 }
 
@@ -71,13 +108,18 @@ fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     input.single_pick("curve")?;
     input.not_applicable(&[achieved::FIELD]);
     let (is_kept, name) = fit::read_options(input)?;
-    let args = json!({
+    let mut args = json!({
         "name": name,
         "curve": input.curves("curve")?.remove(0),
         "operation": REBUILD,
-        "degree": input.count("degree")?,
-        "spans": input.count("spans")?,
         KEEP_ORIGINALS: is_kept,
     });
+    if fit::is_fit(input.values()) {
+        refit::not_used(input);
+        args["degree"] = json!(input.count("degree")?);
+        args["spans"] = json!(input.count("spans")?);
+    } else {
+        refit::read(input, &mut args)?;
+    }
     Ok(PanelRequest::feature(KIND_EDIT_CURVE, args))
 }
