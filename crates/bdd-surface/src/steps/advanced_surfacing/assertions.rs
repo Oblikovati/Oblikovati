@@ -118,21 +118,6 @@ pub(crate) fn assert_body_topology_min(world: &BddWorld, min_faces: i64, min_edg
     );
 }
 
-/// Assert at least `min` work surfaces exist in `work_surfaces.list`.
-pub(crate) fn assert_work_surfaces_min(world: &BddWorld, min: usize) {
-    let surfaces = cli(world)
-        .work_surfaces()
-        .list()
-        .expect("work_surfaces.list")
-        .surfaces
-        .unwrap_or_default();
-    assert!(
-        surfaces.len() >= min,
-        "expected >= {min} work surfaces, got {}",
-        surfaces.len()
-    );
-}
-
 /// Assert the latest freeform feature has a valid cage with at least `min_faces` faces.
 pub(crate) fn assert_freeform_cage_min_faces(world: &BddWorld, min_faces: usize) {
     let features = list_model_features(world);
