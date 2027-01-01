@@ -63,6 +63,15 @@ impl DocumentFiles for RecordedFiles {
     fn keep_old_version(&mut self, _: &Path, _: usize) -> io::Result<()> {
         observe(&self.store, self.failure, "old version")
     }
+    fn files_in(&mut self, _: &Path) -> io::Result<Vec<PathBuf>> {
+        observe(&self.store, self.failure, "list").map(|()| Vec::new())
+    }
+    fn make_folder(&mut self, _: &Path) -> io::Result<()> {
+        observe(&self.store, self.failure, "folder")
+    }
+    fn delete_file(&mut self, _: &Path) -> io::Result<()> {
+        observe(&self.store, self.failure, "delete")
+    }
 }
 pub(super) struct RecordedStage {
     store: Rc<RefCell<RecordedStore>>,

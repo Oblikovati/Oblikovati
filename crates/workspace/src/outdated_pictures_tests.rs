@@ -49,6 +49,15 @@ impl DocumentFiles for WatchedPictureFiles {
     fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()> {
         self.stored.keep_old_version(file, count)
     }
+    fn files_in(&mut self, folder: &Path) -> io::Result<Vec<PathBuf>> {
+        self.stored.files_in(folder)
+    }
+    fn make_folder(&mut self, folder: &Path) -> io::Result<()> {
+        self.stored.make_folder(folder)
+    }
+    fn delete_file(&mut self, file: &Path) -> io::Result<()> {
+        self.stored.delete_file(file)
+    }
 }
 
 struct CanvasTestGuids;
