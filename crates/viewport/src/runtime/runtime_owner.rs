@@ -205,6 +205,13 @@ impl ViewportRuntime {
     pub fn device_name(&self) -> String {
         self.state.driver.device_name()
     }
+    /// Name the driver of the selected device with its version; `None` for a renderer without one.
+    /// Example: `runtime.driver_name()` for diagnostics.
+    pub fn driver_name(&self) -> Option<String> {
+        let found = self.state.driver.driver_identity()?;
+        let name = format!("{} {}", found.driver_name, found.driver_info);
+        Some(name.trim().to_owned())
+    }
     /// Read complete kernel Vulkan validation observations; example: `runtime.validation_errors()?` after viewport acceptance.
     pub fn validation_errors(&self) -> Result<Vec<String>, String> {
         self.state

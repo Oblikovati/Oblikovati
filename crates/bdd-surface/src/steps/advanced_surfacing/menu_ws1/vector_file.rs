@@ -34,7 +34,7 @@ fn points_of_path(data: &str) -> Vec<[f64; 2]> {
         .as_chunks::<2>()
         .0
         .iter()
-        .map(|[x, y]| [*x, y.abs()])
+        .map(|[x, y]| [*x, -y])
         .collect();
     let starts = (0..poles.len().saturating_sub(3)).step_by(3);
     let segments = starts.map(|start| &poles[start..start + 4]);

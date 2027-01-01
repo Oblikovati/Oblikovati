@@ -12,6 +12,7 @@ mod document_editor;
 mod eval;
 mod eval_source;
 mod export_objects;
+mod exported_mesh;
 mod feature;
 mod features;
 mod inspection;

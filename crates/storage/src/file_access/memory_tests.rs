@@ -53,3 +53,29 @@ fn memory_files_reject_empty_and_root_paths() {
     assert!(files.insert("/", vec![]).is_err());
     assert!(files.stage(Path::new("/")).is_err());
 }
+
+/// Two files and a folder in a new folder, which the caller lists and empties.
+fn list_and_delete(files: &mut impl DocumentFiles, root: &Path) {
+    let folder = root.join("made").join("deep");
+    assert!(files.files_in(&folder).unwrap().is_empty());
+    files.make_folder(&folder).unwrap();
+    for name in ["b.opd", "a.opd"] {
+        create_file(&folder.join(name), b"part", files).unwrap();
+    }
+    files.make_folder(&folder.join("inner")).unwrap();
+    let listed = files.files_in(&folder).unwrap();
+    assert_eq!(listed, ["a.opd", "b.opd"].map(|name| folder.join(name)));
+    files.delete_file(&listed[0]).unwrap();
+    assert_eq!(files.files_in(&folder).unwrap(), [folder.join("b.opd")]);
+    assert!(files.delete_file(&listed[0]).is_err());
+}
+
+#[test]
+fn a_new_folder_lists_its_files_by_name() {
+    let folder = tempfile::tempdir().unwrap();
+    list_and_delete(&mut super::super::NativeDocumentFiles, folder.path());
+    list_and_delete(
+        &mut MemoryDocumentFiles::default(),
+        &virtual_root().join("web"),
+    );
+}

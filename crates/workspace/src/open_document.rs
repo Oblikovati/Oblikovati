@@ -185,6 +185,11 @@ impl OpenDocument {
         delegate_mut!(self, adopt_saved, path, identity)
     }
 
+    /// Say that the content is not the content of the file at `path`.
+    pub(crate) fn replace_file_content(&mut self, path: Option<PathBuf>) {
+        delegate_mut!(self, replace_file_content, path)
+    }
+
     /// Return the parameter sheet for documents that carry parameters.
     pub fn parameters(&self) -> Option<&ParameterSheet> {
         match self {

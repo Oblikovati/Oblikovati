@@ -6,7 +6,7 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{change, frame, runtime_over_box},
 };
 use oblikovati_api::wire::{
-    METHOD_COLLECTIONS_CREATE, METHOD_FEATURES_ADD, METHOD_TRANSACTION_REDO,
+    BodyCollectionInfo, METHOD_COLLECTIONS_CREATE, METHOD_FEATURES_ADD, METHOD_TRANSACTION_REDO,
     METHOD_TRANSACTION_UNDO,
 };
 use oblikovati_command_core::PanelValue;
@@ -14,10 +14,10 @@ use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// A box and two lines beside it, and a layer for each name. The first layer has the two lines.
-fn part_with_layers(names: &[&str]) -> Runtime {
+pub(super) fn part_with_layers(names: &[&str]) -> Runtime {
     let mut rt = runtime_over_box();
     for y in [-0.5, -1.0] {
         let args = json!({"shape": "line", "points": [[0.0, y, 0.0], [2.0, y, 0.0]]});
@@ -33,6 +33,12 @@ fn part_with_layers(names: &[&str]) -> Runtime {
     }
     frame(&mut rt);
     rt
+}
+
+pub(super) fn layer(rt: &mut Runtime, name: &str) -> BodyCollectionInfo {
+    let layers = rt.listed_layers().unwrap().into_iter();
+    let mut named = layers.filter(|it| it.name == name);
+    named.next().expect("the layer")
 }
 
 fn select(rt: &mut Runtime, names: &[&str]) {

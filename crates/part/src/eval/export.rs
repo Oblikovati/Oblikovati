@@ -304,7 +304,10 @@ impl EvaluatedPart {
             .collect()
     }
 
-    fn bodies_with_keys(&self, wanted: &[String]) -> Result<Vec<&NamedSolid>, DomainError> {
+    pub(super) fn bodies_with_keys(
+        &self,
+        wanted: &[String],
+    ) -> Result<Vec<&NamedSolid>, DomainError> {
         let mut missing: BTreeSet<&str> = wanted.iter().map(String::as_str).collect();
         let mut bodies = Vec::new();
         for body in self.evaluation().ordered_bodies() {

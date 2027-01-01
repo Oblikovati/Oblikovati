@@ -1,22 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Clear History below the recent files in the File menu (#4405).
 
-use super::file_session::save_checkpoint_file;
 use crate::a11y::A11yNode;
 use crate::steps::{expect, shell::live_controls};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_api::wire::SaveDocumentAsArgs;
 
 const FILES: [&str; 3] = ["recent-a.opd", "recent-b.opd", "recent-c.opd"];
 /// The file that was saved last is the first row, thus the first Pin button is its button.
 const PINNED: &str = FILES[2];
 const CLEAR: &str = "Clear History";
 
+fn save_open_part(world: &mut BddWorld, filename: &str) {
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let path = folder.join(filename).to_string_lossy().into_owned();
+    let document = world.shell.active_document_id.expect("an open part");
+    let args = SaveDocumentAsArgs {
+        document,
+        new_full_document_name: path,
+    };
+    let saved = world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save_as(&args);
+    saved.unwrap_or_else(|e| panic!("documents.saveAs({args:?}): {e}"));
+}
+
 /// Save the open part three times, and see its files in the File menu.
 #[given("the recent-files list contains three entries")]
 fn three_recent_files(world: &mut BddWorld) {
     for name in FILES {
-        save_checkpoint_file(world, name);
+        save_open_part(world, name);
     }
     show_recent(world, true);
     for name in FILES {

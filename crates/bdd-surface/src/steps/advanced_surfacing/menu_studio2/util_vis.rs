@@ -10,7 +10,7 @@ use crate::steps::advanced_surfacing::{
     },
     eval::blackbox::ensure_part_doc,
     shared::{click_ui_widget, exec_cmd, list_model_features, start_named_tool},
-    tool_windows::{enter, fill_tool, open_tool, window_opens},
+    tool_windows::{enter, fill_field, fill_tool, open_tool, window_opens},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -22,6 +22,7 @@ const CHANGED_TOOLS: [(&str, &str); 2] = [
     ("Surface Fillet", "Radius or Chord"),
     ("Surface Offset", "Distance"),
 ];
+const KEPT_OPTION: (&str, &str) = ("Checkpoint", "Max File before Overwrite");
 const AO_SURFACE: &str = "OccludedSurface";
 const DIAGNOSED: [&str; 2] = ["Diagnosed1", "Diagnosed2"];
 
@@ -37,7 +38,22 @@ fn live_camera(world: &BddWorld) -> CameraView {
 
 #[given("a machine with an integrated and a discrete GPU rendering on the discrete one")]
 fn given_dual_gpu_machine(world: &mut BddWorld) {
+    let count = display_controllers();
+    assert!(
+        count >= 2,
+        "this machine has {count} graphics card, expected 2"
+    );
     ensure_part_doc(world);
+}
+
+/// The display controllers on the PCI bus; their class starts with 0x03.
+fn display_controllers() -> usize {
+    let devices = std::fs::read_dir("/sys/bus/pci/devices").expect("the PCI devices");
+    let class = |device: std::io::Result<std::fs::DirEntry>| {
+        std::fs::read_to_string(device.expect("a PCI device").path().join("class")).ok()
+    };
+    let classes = devices.filter_map(class);
+    classes.filter(|class| class.starts_with("0x03")).count()
 }
 
 #[when(regex = r"^I open [Ss]ystem [Dd]iagnostics$")]
@@ -47,7 +63,8 @@ fn when_open_system_diagnostics(world: &mut BddWorld) {
 
 #[then("graphics card and driver details are shown")]
 fn then_gpu_and_driver_shown(world: &mut BddWorld) {
-    expect::text_shown(world, &["Graphics Card", "Driver"]);
+    expect::text_shown(world, &["Graphics Card: ", "Driver: "]);
+    expect::text_absent(world, &["unavailable"]);
 }
 
 #[then(r#"the discrete GPU is marked "(active)""#)]
@@ -65,6 +82,16 @@ fn given_tools_with_changed_options(world: &mut BddWorld) {
         enter(world, field, "7.5 mm");
         click_ui_widget(world, "Cancel");
     }
+    // OK keeps this option for the next start, thus only a reset gives the old value again.
+    let (tool, field) = KEPT_OPTION;
+    open_tool(world, tool);
+    let default = expect::number_in_field(world, field);
+    remember(world, tool, &[default]);
+    fill_field(world, field, "7");
+    click_ui_widget(world, "OK");
+    open_tool(world, tool);
+    expect::field_value(world, field, "7");
+    click_ui_widget(world, "Cancel");
 }
 
 #[when("I reset all tool options")]
@@ -74,7 +101,7 @@ fn when_reset_all_tool_options(world: &mut BddWorld) {
 
 #[then("each tool shows its default options")]
 fn then_each_tool_default_options(world: &mut BddWorld) {
-    for (tool, field) in CHANGED_TOOLS {
+    for (tool, field) in CHANGED_TOOLS.into_iter().chain([KEPT_OPTION]) {
         open_tool(world, tool);
         let read = expect::number_in_field(world, field);
         assert_eq!([read], recall(world, tool)[..], "{field:?} of {tool:?}");
