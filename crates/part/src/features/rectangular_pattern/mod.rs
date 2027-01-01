@@ -14,6 +14,7 @@ use crate::{
         rectangular_pattern::{
             PatternTargetMode, RectangularPatternDefinition, RectangularPatternRecipe,
         },
+        thicken_offset::ThickenBoolean,
     },
     features::{
         feature_args::vector_arg,
@@ -171,6 +172,8 @@ fn pattern_mode(
         let feature = feature.map_err(|cause| wire_err("sourceFeatures", cause))?;
         match feature.definition() {
             PartFeatureDefinition::SketchPrism(prism) if prism.boolean_operation().is_none() => {}
+            PartFeatureDefinition::ThickenOffset(plate)
+                if plate.recipe().boolean == ThickenBoolean::NewSolid => {}
             _ => return Ok(PatternTargetMode::Features),
         }
     }

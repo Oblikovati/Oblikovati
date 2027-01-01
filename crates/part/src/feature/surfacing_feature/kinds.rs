@@ -478,7 +478,7 @@ impl super::SurfacingOperation {
             Self::SymmetryPlaneAlign { .. } | Self::SymmetryAlignCurve { .. } => SYMMETRY_ALIGN,
             Self::ReverseUv { .. } => ("ReverseSurfaceUv", "Reverse Surface UV"),
             Self::SubdSurface { .. } => ("SubdSurface", "SubD Surface"),
-            _ => ("CvSculpt", "CV Sculpt"),
+            _ => ("CV Sculpt", "CV Sculpt"),
         }
     }
 
