@@ -48,5 +48,11 @@ fn a_change_that_moves_no_point_keeps_the_shape_of_each_primitive() {
         let before = body(None);
         assert_eq!(before, body(Some(&same_place)), "{primitive:?}");
         assert_eq!(before.solid, is_closed, "{primitive:?}");
+        let cage = form_cage(&form).unwrap();
+        let has_corners = !matches!(primitive, P::Plane(_) | P::Torus(_));
+        // A division makes one face at each corner of a face.
+        let faces = cage.faces.iter();
+        let faces = faces.map(|face| if has_corners { face.len() } else { 1 });
+        assert_eq!(before.faces.len(), faces.sum::<usize>(), "{primitive:?}");
     }
 }

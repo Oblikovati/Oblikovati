@@ -18,7 +18,7 @@ use crate::{
     },
     history::DocumentSnapshot,
     sketch::SketchPlane,
-    surfacing::subd::canonical_edge,
+    surfacing::subd::{SubdCage, canonical_edge},
 };
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
@@ -72,8 +72,18 @@ fn subdivided_form(
         let creases = creases.map(|(&[a, b], &sharpness)| (canonical_edge(a, b), sharpness));
         cage.edge_creases.extend(creases);
     }
-    let level = edits.map_or(1, |edits| edits.level.clamp(1, 3) as usize);
+    let level = form_level(&cage, edits);
     Ok(cage_operation(cage, level))
+}
+
+/// How often the cage is divided before each of its faces becomes a patch. Beside a corner where
+/// other than four faces meet, a patch is only near the surface, and the first division makes that
+/// area smaller. Without such a corner it would only make four faces from each one.
+fn form_level(cage: &SubdCage, edits: Option<&FreeformCageEdits>) -> usize {
+    match edits.map_or(1, |edits| edits.level.clamp(1, 3)) {
+        1 if cage.has_exact_patches() => 0,
+        level => level as usize,
+    }
 }
 
 fn apply_cage_offsets(vertices: &mut [[f64; 3]], edits: &FreeformCageEdits) {
