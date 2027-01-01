@@ -137,9 +137,13 @@ impl EvaluatedPart {
         self.locators.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The full geometry of each anchor. A place on an edge depends on the full edge.
+    /// The full geometry of each anchor, and of the surfaces in the chain of a gap check. A place on
+    /// an edge depends on the full edge.
     fn locator_geometry(&self, locator: &Locator) -> Vec<Result<Resolved, String>> {
         let anchors = locator.anchors.iter().cloned().map(LocatorAnchor::whole);
-        anchors.map(|anchor| self.resolve(&anchor)).collect()
+        let chained = self.chained_sides(locator).into_iter();
+        let chained = chained.map(|face| Ok(Resolved::Face(face)));
+        let own = anchors.map(|anchor| self.resolve(&anchor));
+        own.chain(chained).collect()
     }
 }

@@ -104,6 +104,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.PlaneDeviation", "PLANEDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest distance from a curve or a surface to a plane in the view.", "PLANEDEVIATION"),
     CommandSpec::new("Inspect.GapCheck", "GAPCHECK", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest gap between two surfaces in the view.", "GAPCHECK"),
     CommandSpec::new("Inspect.SurfaceContinuity", "CHECKSURFACECONTINUITY", &[], CommandCategory::Manage, CommandContext::Part, "Keep the continuity of two surfaces along their shared edges in the view.", "CHECKSURFACECONTINUITY"),
+    CommandSpec::new("Inspect.CurveCurvature", "CURVECURVATURE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a curvature comb on a curve in the view.", "CURVECURVATURE"),
     CommandSpec::new("Inspect.CurveContinuity", "CHECKCURVECONTINUITY", &[], CommandCategory::Manage, CommandContext::Part, "Keep the continuity of two curves at their joint in the view.", "CHECKCURVECONTINUITY"),
     CommandSpec::new("Inspect.AngularDeviation", "ANGULARDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the angle between two surfaces along their shared edge in the view.", "ANGULARDEVIATION"),
     CommandSpec::new("Inspect.MeasureArcLength", "MEASUREARCLENGTH", &[], CommandCategory::Manage, CommandContext::Part, "Keep the length of a curve and the length to a marker on it in the view.", "MEASUREARCLENGTH"),

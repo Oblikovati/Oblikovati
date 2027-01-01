@@ -144,6 +144,13 @@ fn effective_mesh_options(shape: &Shape, options: PrismMeshOptions) -> PrismMesh
         angular_error,
     }
 }
+/// The length of a body only permits more deviation, thus the mesh of plane facets needs no bounds.
+/// They take 4 s for a million triangles (#4405).
+fn has_display_mesh(body: &Shape, options: PrismMeshOptions) -> bool {
+    let chord_error = options.chord_error;
+    has_compatible_triangulation(body, chord_error)
+        || has_compatible_triangulation(body, effective_chord_error(body, chord_error))
+}
 fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
     let Ok(mut explorer) = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape) else {
         return false;
@@ -260,14 +267,12 @@ pub(crate) fn body_face_display_triangles(
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     validate_options(options)?;
     let owned_copy;
-    let shape =
-        if has_compatible_triangulation(source, effective_chord_error(source, options.chord_error))
-        {
-            source
-        } else {
-            owned_copy = copy_and_mesh_shape(source, options, "display body")?;
-            &owned_copy
-        };
+    let shape = if has_display_mesh(source, options) {
+        source
+    } else {
+        owned_copy = copy_and_mesh_shape(source, options, "display body")?;
+        &owned_copy
+    };
     collect_body_face_triangles(shape)
 }
 
@@ -319,14 +324,13 @@ pub(super) fn named_face_display_triangles(
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     validate_options(options)?;
     let owned_copy;
-    let (shape, target_faces) =
-        if has_compatible_triangulation(body, effective_chord_error(body, options.chord_error)) {
-            (body, faces.to_vec())
-        } else {
-            let (copy, copied) = copy_and_mesh_named_faces(body, faces, options)?;
-            owned_copy = copy;
-            (&owned_copy, copied)
-        };
+    let (shape, target_faces) = if has_display_mesh(body, options) {
+        (body, faces.to_vec())
+    } else {
+        let (copy, copied) = copy_and_mesh_named_faces(body, faces, options)?;
+        owned_copy = copy;
+        (&owned_copy, copied)
+    };
     collect_named_face_triangles(shape, &target_faces, complete)
 }
 
@@ -372,21 +376,21 @@ fn collect_named_face_triangles(
             "named display faces {n}, body faces {m}: expected one name per face"
         ));
     }
-    let mut indices = std::collections::BTreeSet::new();
+    let mut used = vec![false; body_faces.count() + 1];
     target_faces
         .iter()
-        .map(|f| resolve_unique_face_triangles(&body_faces, f, &mut indices))
+        .map(|f| resolve_unique_face_triangles(&body_faces, f, &mut used))
         .collect()
 }
 
 fn resolve_unique_face_triangles(
     body_faces: &snapshot::BodyFaceIndex,
     face: &Shape,
-    indices: &mut std::collections::BTreeSet<usize>,
+    used: &mut [bool],
 ) -> Result<Vec<DisplayTriangle>, String> {
     let face = body_faces.resolve(face)?;
     let index = body_faces.index(&face);
-    if !indices.insert(index) {
+    if std::mem::replace(&mut used[index], true) {
         return Err(format!(
             "named display face {index}: expected a unique face identity"
         ));

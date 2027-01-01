@@ -6,7 +6,7 @@ use super::{
         keep_source::{KEEP_ORIGINALS, with_kept_source},
         source_args::{SourceArgs, finalize_from_sources},
     },
-    CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, TOOLS,
+    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, TOOLS,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -23,11 +23,11 @@ use crate::{
 use serde_json::Value;
 
 pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
-    integer: &["degree", "spans", "iterations"],
+    integer: &["degree", "spans", "iterations", "solution"],
     number: &["smoothing"],
     text: &["surface", "plane", "distance"],
-    boolean: &["lockEnds", "cutLoops", KEEP_ORIGINALS],
-    object: &["curve", "cutter"],
+    boolean: &["lockEnds", "cutLoops", KEEP_ORIGINALS, "automaticDirection"],
+    object: &["curve", OTHER_CURVES[0], OTHER_CURVES[1]],
     choice: &[
         (
             "operation",
@@ -39,8 +39,12 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
                 TOOLS[4].name,
                 TOOLS[5].name,
                 TOOLS[6].name,
+                TOOLS[7].name,
+                TOOLS[8].name,
             ],
         ),
+        ("direction1", &[AXES[0].1, AXES[1].1, AXES[2].1]),
+        ("direction2", &[AXES[0].1, AXES[1].1, AXES[2].1]),
         ("keep", &[KEPT_PARTS[0].1, KEPT_PARTS[1].1]),
     ],
     ..NO_ARGS
@@ -53,11 +57,9 @@ fn resolve_curve_refs(
     tool: &CurveTool,
 ) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let others: &[&str] = match tool.args.contains(&"cutter") {
-        true => &["cutter"],
-        false => &[],
-    };
-    let (curve, followed) = followed_curves(doc, eval, source, ("curve", others))?;
+    let is_used = |key: &&str| tool.args.contains(key);
+    let others: Vec<&str> = OTHER_CURVES.into_iter().filter(is_used).collect();
+    let (curve, followed) = followed_curves(doc, eval, source, ("curve", &others))?;
     refs.sketch_curve_refs = followed.sketch_curve_refs;
     Ok((curve, refs))
 }
@@ -152,8 +154,40 @@ fn recipe(
             return offset_recipe(doc, source);
         }
         "offsetOnSurface" => return offset_recipe(doc, source),
-        "trim" => (Kind::TrimmedCurve, Some(trim(source)?)),
+        "trim" | "combine" | "tangentLine" => return from_two_curves(source, tool),
         _ => (Kind::ProjectedCurve, Some(project)),
+    })
+}
+
+/// Each curve is seen along its direction. The usual direction is square to the plane of the curve.
+fn combine(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    if source.switch("automaticDirection", true)? {
+        source.only(&["curve", "operation", "second", "automaticDirection"])?;
+        return Ok(CurveEditRecipe::Combine { directions: None });
+    }
+    let directions = [axis(source, "direction1")?, axis(source, "direction2")?];
+    Ok(CurveEditRecipe::Combine {
+        directions: Some(directions),
+    })
+}
+
+fn axis(source: SourceArgs<'_>, key: &str) -> Result<[f64; 3], DomainError> {
+    let name = source.choice(key, &AXES)?;
+    Ok(AXES.map(|(_, axis)| f64::from(u8::from(axis == name))))
+}
+
+fn tangent_line(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    Ok(CurveEditRecipe::TangentLine {
+        solution: source.count("solution", 1)?,
+    })
+}
+
+fn from_two_curves(source: SourceArgs<'_>, tool: &CurveTool) -> Result<Recipe, DomainError> {
+    use SurfacingCurveKind as Kind;
+    Ok(match tool.name {
+        "combine" => (Kind::CombinedCurve, Some(combine(source)?)),
+        "tangentLine" => (Kind::TangentLine, Some(tangent_line(source)?)),
+        _ => (Kind::TrimmedCurve, Some(trim(source)?)),
     })
 }
 

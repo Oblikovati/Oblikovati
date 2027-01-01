@@ -3,7 +3,7 @@
 
 use super::{
     ENDS, GUIDE, PANEL, PROPAGATE, SELECT_END, assert_jagged, click_end,
-    create_steps::assert_full_length, length_mm, open_form, target,
+    create_steps::assert_full_length, expect_propagation, length_mm, open_form, target,
 };
 use crate::{
     steps::{
@@ -200,7 +200,7 @@ fn auxiliary_exists(world: &mut BddWorld) {
 #[when("I choose the second orientation and leave propagation unchecked")]
 fn second_orientation_alone(world: &mut BddWorld) {
     choose_second_orientation(world);
-    expect::widget_checked(world, &[PROPAGATE], false);
+    expect_propagation(world, false);
 }
 
 #[when("I select two vertically separated boundary points")]

@@ -2,8 +2,8 @@
 //! The user makes an overlay, and changes its tangent edges.
 
 use super::{
-    ENTRY, FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, open_editor, select_base,
-    set_checked, start_overlay,
+    ENTRY, FORESHORTENED, LABEL, PANEL, TANGENT, accept, assert_placed, expect_checked,
+    expect_foreshortened_enabled, open_editor, select_base, set_checked, start_overlay,
 };
 use crate::{
     steps::{
@@ -93,7 +93,7 @@ fn clear_tangent(world: &mut BddWorld) {
 #[given("a placed overlay view has tangent edges turned off")]
 fn tangent_is_off(world: &mut BddWorld) {
     open_editor(world);
-    expect::widget_checked(world, &[TANGENT], false);
+    expect_checked(world, TANGENT, false);
     accept(world);
 }
 
@@ -111,7 +111,7 @@ fn form_has_identifier(world: &mut BddWorld) {
 
 #[then("Foreshortened is disabled")]
 fn foreshortened_is_disabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &[FORESHORTENED], false);
+    expect_foreshortened_enabled(world, false);
 }
 
 #[when("I enable Tangent Edges")]
@@ -121,7 +121,7 @@ fn enable_tangent(world: &mut BddWorld) {
 
 #[then("Foreshortened becomes available")]
 fn foreshortened_is_enabled(world: &mut BddWorld) {
-    expect::widget_enabled(world, &[FORESHORTENED], true);
+    expect_foreshortened_enabled(world, true);
 }
 
 #[when("I enable Foreshortened")]

@@ -8,7 +8,6 @@ use cucumber::{gherkin::Step, then};
     \"L1\" is the current layer|\
     \"hood\" is marked Exclusive and \"roof\" is not|\
     72 copies are created in one group of the array|\
-    Auto Scale is off and the scale value reads 5|\
     Auto Smooth U is on and Max Smoothing Deviation shows 0\\.5 mm|\
     Auto Update is off|\
     Axis 1 shows Number 4, Spacing 30 mm and Mirror on|\
@@ -39,8 +38,7 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     Edit Feature shows the body, not one of its surfaces, as the target|\
     Edit Feature shows the same Distance, Curve Break Connection, Curve Cutting Radius and Curve Loop Cutting values|\
     Edit Feature shows the same Offset Mode, Offset Distance, Edge Accuracy, Both Sides and Keep Continuity values|\
-    Edit Feature shows the same distance, Offset Measure, Both Sides, Cut Curve Loops and Blend values|\
-    Edit Feature shows the same two input curves in the same order\
+    Edit Feature shows the same distance, Offset Measure, Both Sides, Cut Curve Loops and Blend values\
     )$")]
 fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
@@ -230,7 +228,6 @@ fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
     it reports the tangent in u, the tangent in v and the normal of the surface at its position, each of unit length|\
     it reports the tangent, the normal and the binormal of the curve at its position|\
     it shows Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
-    it shows the same direction for each curve|\
     it still uses the symmetry plane of the same layer|\
     its control point positions and knot values are unchanged|\
     its end lies on the surface and its end tangent lies in the surface's tangent plane\

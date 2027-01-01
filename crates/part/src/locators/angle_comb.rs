@@ -4,7 +4,7 @@
 use super::{Locator, number_field::COMB_SCALE};
 use crate::{
     eval::EvaluatedPart,
-    features::wire_continuity::shared::SharedEdge,
+    features::wire_continuity::shared::{EdgeStation, SharedEdge},
     kernel::body_queries::locator_geometry::face_normal_near,
     vec3::{add, dist, scale},
 };
@@ -26,7 +26,7 @@ impl EvaluatedPart {
         edges: &[SharedEdge],
     ) -> Result<Vec<Vec<[f64; 3]>>, String> {
         let per_degree = match locator.kind.shows(&locator.options, AUTO_SCALE) {
-            true => automatic_scale(edges),
+            true => automatic_scale(edges, |it| it.angle_deg.max(LEAST_DEGREES)),
             false => CM_PER_DEGREE * COMB_SCALE.of(&locator.options),
         };
         let needles = edges.iter().map(|edge| self.needles(edge, per_degree));
@@ -47,16 +47,19 @@ impl EvaluatedPart {
     }
 }
 
-fn automatic_scale(edges: &[SharedEdge]) -> f64 {
+/// The length in cm for each unit of `value` that gives the longest needle. 0 without a value.
+pub(super) fn automatic_scale(edges: &[SharedEdge], value: impl Fn(&EdgeStation) -> f64) -> f64 {
     let stations = || edges.iter().flat_map(|edge| &edge.stations);
-    let Some(first) = stations().next() else {
+    match stations().map(value).fold(0.0, f64::max) {
+        0.0 => 0.0,
+        largest => longest_needle(stations().map(|it| it.at)) / largest,
+    }
+}
+
+/// The length of the longest needle of an automatic comb at the `places`.
+pub(super) fn longest_needle(mut places: impl Iterator<Item = [f64; 3]>) -> f64 {
+    let Some(first) = places.next() else {
         return 0.0;
     };
-    let size = stations()
-        .map(|it| dist(it.at, first.at))
-        .fold(0.0, f64::max);
-    let largest = stations()
-        .map(|it| it.angle_deg)
-        .fold(LEAST_DEGREES, f64::max);
-    LONGEST_PART * size / largest
+    LONGEST_PART * places.map(|at| dist(at, first)).fold(0.0, f64::max)
 }

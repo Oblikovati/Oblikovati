@@ -7,6 +7,9 @@ use crate::{a11y::A11yNode, steps::camera_view::Pixel, world::BddWorld};
 /// its button, thus a step clicked on the border and the model got no click.
 const PICK_TOOLBAR_BUTTON: &str = "Zoom Selected";
 const PICK_TOOLBAR_BORDER_PIXELS: f64 = 12.0;
+/// A panel changes its size when the user drags it a little outside its edge, thus the model gets no
+/// click there (#4405).
+const PANEL_EDGE_PIXELS: f64 = 6.0;
 
 /// Left, top, width, and height of a widget.
 type Area = [f64; 4];
@@ -23,14 +26,18 @@ pub(super) fn covered_areas(world: &BddWorld) -> Vec<Area> {
 
 fn covered_area(node: &A11yNode) -> Option<Area> {
     let [left, top, width, height] = node.bounds?.map(f64::from);
-    let is_toolbar = node.name == PICK_TOOLBAR_BUTTON;
-    let border = if is_toolbar {
-        PICK_TOOLBAR_BORDER_PIXELS
-    } else {
-        0.0
-    };
+    let border = border_pixels(node);
     let (width, height) = (width + 2.0 * border, height + 2.0 * border);
     Some([left - border, top - border, width, height])
+}
+
+/// How far outside its place a widget takes a click.
+fn border_pixels(node: &A11yNode) -> f64 {
+    match (node.name.as_str(), node.role.as_str()) {
+        (PICK_TOOLBAR_BUTTON, _) => PICK_TOOLBAR_BORDER_PIXELS,
+        (_, "dialog") => PANEL_EDGE_PIXELS,
+        _ => 0.0,
+    }
 }
 
 /// True when no widget covers the pixel.
@@ -49,16 +56,27 @@ mod tests {
     use super::{A11yNode, PICK_TOOLBAR_BUTTON, covered_area, is_free};
     use serde_json::json;
 
-    fn button(name: &str) -> A11yNode {
-        let node = json!({"name": name, "role": "button", "bounds": [100, 100, 50, 20]});
+    fn widget(name: &str, role: &str) -> A11yNode {
+        let node = json!({"name": name, "role": role, "bounds": [100, 100, 50, 20]});
         serde_json::from_value(node).expect("a widget")
+    }
+
+    fn is_free_beside([name, role]: [&str; 2], pixels: f64) -> bool {
+        let beside = [100.0 - pixels; 2];
+        is_free(beside, &[covered_area(&widget(name, role)).unwrap()])
     }
 
     #[test]
     fn only_the_toolbar_of_a_pick_covers_its_border() {
-        let beside = [95.0, 95.0];
-        let is_free_at = |name| is_free(beside, &[covered_area(&button(name)).unwrap()]);
-        assert!(!is_free_at(PICK_TOOLBAR_BUTTON));
-        assert!(is_free_at("OK"));
+        assert!(!is_free_beside([PICK_TOOLBAR_BUTTON, "button"], 5.0));
+        assert!(is_free_beside(["OK", "button"], 5.0));
+    }
+
+    /// Thicken / Offset hid all but the last pixels of a rounded cylinder, and the click on them
+    /// went to the edge of the panel (#4405).
+    #[test]
+    fn the_edge_of_a_panel_takes_the_click_beside_it() {
+        assert!(!is_free_beside(["Thicken / Offset", "dialog"], 5.0));
+        assert!(is_free_beside(["Thicken / Offset", "dialog"], 7.0));
     }
 }

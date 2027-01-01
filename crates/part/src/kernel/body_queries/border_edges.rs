@@ -2,7 +2,7 @@
 //! The free borders of a set of faces, and the side on which their face is (#4405).
 
 use super::{
-    collect_unique_shapes, edge_stations::EdgeStation, evaluate_helpers::face_normal_near,
+    edge_stations::EdgeStation, evaluate_helpers::face_normal_near, joined_faces::EdgeSpan,
 };
 use crate::{
     tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
@@ -58,11 +58,11 @@ pub(crate) fn border_edges(faces: &[Shape]) -> Result<Vec<BorderEdge>, String> {
         }
     }
     let free = uses.into_iter().filter(|(_, count)| *count == 1);
-    Ok(free.map(|(edge, _)| edge).collect())
+    without_seams(free.map(|(edge, _)| edge).collect())
 }
 
 /// The edges of a face as its wires have them. An edge without a length has no border.
-fn edges_of(face: &Shape) -> Result<Vec<Shape>, String> {
+pub(super) fn edges_of(face: &Shape) -> Result<Vec<Shape>, String> {
     let edges = Explorer::new(face, ShapeEnum::Edge, ShapeEnum::Shape);
     let mut found = Vec::new();
     for shape in edges.map_err(|cause| cause.to_string())? {
@@ -74,29 +74,22 @@ fn edges_of(face: &Shape) -> Result<Vec<Shape>, String> {
     Ok(found)
 }
 
-/// The faces of `body` that shared edges connect with `face`, and `face` itself.
-pub(crate) fn connected_faces(body: &Shape, face: &Shape) -> Result<Vec<Shape>, String> {
-    let mut rest = collect_unique_shapes(body, ShapeEnum::Face, ShapeEnum::Shape)?;
-    rest.retain(|it| !it.is_same(face));
-    let mut found = vec![face.clone()];
-    let mut next = 0;
-    while next < found.len() {
-        let edges = edges_of(&found[next])?;
-        let (joined, left) = split_by_edges(rest, &edges)?;
-        rest = left;
-        found.extend(joined);
-        next += 1;
+/// Two bodies have their own edge at a common border, thus such a border is inside the set.
+fn without_seams(borders: Vec<BorderEdge>) -> Result<Vec<BorderEdge>, String> {
+    let spans = borders.iter().map(|it| EdgeSpan::new(it.edge.clone()));
+    let spans = spans.collect::<Result<Vec<_>, _>>()?;
+    let mut found = Vec::new();
+    for (index, border) in borders.into_iter().enumerate() {
+        let mut others = spans
+            .iter()
+            .enumerate()
+            .filter(|(other, _)| *other != index);
+        let is_seam = others.try_fold(false, |is_seam, (_, other)| {
+            Ok::<_, String>(is_seam || spans[index].is_at(other)?)
+        });
+        if !is_seam? {
+            found.push(border);
+        }
     }
     Ok(found)
-}
-
-/// The faces with one of the `edges`, and the other faces.
-fn split_by_edges(faces: Vec<Shape>, edges: &[Shape]) -> Result<(Vec<Shape>, Vec<Shape>), String> {
-    let (mut joined, mut left) = (Vec::new(), Vec::new());
-    for face in faces {
-        let own = edges_of(&face)?;
-        let is_joined = own.iter().any(|a| edges.iter().any(|b| a.is_same(b)));
-        if is_joined { &mut joined } else { &mut left }.push(face);
-    }
-    Ok((joined, left))
 }

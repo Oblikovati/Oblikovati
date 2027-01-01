@@ -14,6 +14,8 @@ pub(crate) struct MeshDebug {
 }
 
 mod face_edges;
+#[cfg(test)]
+mod face_edges_tests;
 mod mesh_palette;
 pub(crate) use face_edges::face_edges;
 

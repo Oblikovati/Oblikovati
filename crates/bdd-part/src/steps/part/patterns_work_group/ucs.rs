@@ -245,6 +245,7 @@ fn ucs1_exists_in_browser(world: &mut BddWorld) {
 fn open_ucs_menu_and_redefine(world: &mut BddWorld) {
     let row = panel::feature_row(world, "UCS1");
     world.right_click_at(row).expect("right-click UCS1");
-    click_part_widget(world, "Edit Feature");
+    // The toolbar of the selection in the view has a button with the same name, and it moves (#4405).
+    panel::press(world, "Edit Feature", "list item");
     expect::panel_open(world, &[TITLE], true);
 }

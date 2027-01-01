@@ -85,6 +85,7 @@ fn helix() -> SpatialSketchHelix {
         start_angle_radians: 0.,
         construction: false,
         endpoints: None,
+        variation: Default::default(),
     }
 }
 

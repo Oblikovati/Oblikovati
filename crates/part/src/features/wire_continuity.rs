@@ -20,7 +20,7 @@ use crate::{
             EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_POINT, EDGE_EVAL_TANGENT, FACE_EVAL_CURVATURE,
         },
     },
-    surfacing::surface_joint::relative_difference,
+    surfacing::surface_joint::JointDifference,
     vec3::{cross, dist, dot, scale},
 };
 use oblikovati_api::wire::{
@@ -31,9 +31,31 @@ use oblikovati_foundation::DomainError;
 
 const DEFAULT_CONTINUITY_SAMPLES: usize = 17;
 
-/// A sample, and the difference of the curvature rates as a part of the larger one. The contract has
-/// only the difference itself, which does not tell if the surfaces are G3.
-pub(super) type RatedSample = (ContinuitySample, f64);
+/// A sample with the values that the contract does not have: the difference of the curvature rates as
+/// a part of the larger one, which tells if the surfaces are G3, and the curvature of each side.
+#[derive(Clone, Debug, Default)]
+pub(super) struct RatedSample {
+    pub(super) sample: ContinuitySample,
+    pub(super) joint: JointDifference,
+    /// The unit normal of the first surface. A curve has none.
+    pub(super) normal: [f64; 3],
+}
+
+impl RatedSample {
+    /// The sample of two sides with these curvatures (1/cm) and curvature rates (1/cm²).
+    pub(super) fn of_sides(
+        sample: ContinuitySample,
+        normal: [f64; 3],
+        curvatures: [f64; 2],
+        rates: [f64; 2],
+    ) -> Self {
+        Self {
+            joint: JointDifference::of_sections(sample.g1_angle_deg, curvatures, rates),
+            sample,
+            normal,
+        }
+    }
+}
 
 /// Evaluate `analysis.continuity` across two surface edges or curve endpoints.
 pub(super) fn handle_continuity(
@@ -210,7 +232,7 @@ fn assemble_seam_sample(
         // An opposite normal also turns the direction across the seam: the two signs cancel.
         g3_rate_diff: (rate_a - rate_b).abs(),
     };
-    (sample, relative_difference([rate_a, rate_b]))
+    RatedSample::of_sides(sample, na, [ka, kb * sign], [rate_a, rate_b])
 }
 
 fn resolve_face_pair(

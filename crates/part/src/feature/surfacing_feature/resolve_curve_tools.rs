@@ -8,8 +8,8 @@ use super::{
 use crate::surfacing::{
     align_rebuild::offset_curve_planar,
     curve_tools::{
-        CurveFilletResult, conic_fillet, curve_fillet, fit_through, offset_without_loops,
-        require_fillet_plane, trim_curve_at_crossing,
+        CurveFilletResult, combine_projections, conic_fillet, curve_fillet, fit_through,
+        offset_without_loops, require_fillet_plane, tangent_line, trim_curve_at_crossing,
     },
     curves::NurbsCurve3D,
     primary_surfaces::NurbsSurfacePatch,
@@ -93,6 +93,28 @@ pub(super) fn refresh_trimmed_curve(
         ));
     };
     *curve = trim_curve_at_crossing(source, cutter, *keep_end)?;
+    Ok(())
+}
+
+/// Make the curve of two views, or the line that touches two curves.
+pub(super) fn refresh_combined_curve(
+    curve: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let sources = ctx.resolve_curves()?;
+    let [first, second] = sources.as_slice() else {
+        let count = sources.len();
+        return Err(format!("curve of two curves has {count}: expected 2"));
+    };
+    match ctx.curve_edit_recipe {
+        Some(CurveEditRecipe::Combine { directions }) => {
+            *curve = combine_projections([first, second], *directions)?;
+        }
+        Some(CurveEditRecipe::TangentLine { solution }) => {
+            *curve = tangent_line(first, second, *solution)?;
+        }
+        _ => {}
+    }
     Ok(())
 }
 

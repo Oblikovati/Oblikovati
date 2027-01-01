@@ -49,6 +49,8 @@ pub struct ShownLocator {
     pub stations: Vec<([f64; 3], Option<String>)>,
     /// The results of the edges, each at its place, and whether the edge passes.
     pub edges: Vec<([f64; 3], String, bool)>,
+    /// The lines of a comb, each with whether the check passes there.
+    pub comb: Vec<(Vec<[f64; 3]>, bool)>,
     /// Why the locator has no value now.
     pub problem: Option<String>,
 }
@@ -75,12 +77,12 @@ impl EvaluatedPart {
         (command, index, options): LocatorItem<'_>,
         sight: SightArgs<'_>,
     ) -> Result<Option<String>, DomainError> {
-        let slot = tool_of_command(command).and_then(|tool| tool.slot(index));
+        let options = LocatorOptions::shown(options, part.parameters().units());
+        let slot = tool_of_command(command).and_then(|tool| tool.slot(index, &options));
         let (slot, _) = slot.ok_or_else(|| {
             let subject = format!("item {index} of {command:?}");
             refused(subject, "an item that the tool needs")
         })?;
-        let options = LocatorOptions::shown(options, part.parameters().units());
         let anchor = self.slot_anchor((*slot, PICK.chosen(&options)), part, sight)?;
         Ok(anchor.map(|anchor| anchor.to_string()))
     }
@@ -393,6 +395,7 @@ impl ShownLocator {
         (self.lines, self.marks) = (reading.lines, reading.marks);
         self.marker = reading.marker;
         (self.stations, self.edges) = (reading.stations, reading.edges);
+        self.comb = reading.comb;
     }
 }
 

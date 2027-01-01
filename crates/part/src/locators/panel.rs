@@ -7,9 +7,11 @@ use super::{
     angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
+    curve_curvature::{comb_sections, disable_automatic_scale},
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
+    interior::INTERIOR,
     list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
     number_field::number_field,
@@ -29,7 +31,7 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 13] = [
+const SWITCHES: [&str; 14] = [
     MIN,
     MEAN,
     MAX,
@@ -43,6 +45,7 @@ const SWITCHES: [&str; 13] = [
     SIMPLE,
     AUTO_SCALE,
     CHAIN_SELECT,
+    INTERIOR,
 ];
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -163,6 +166,7 @@ impl LocatorTool {
         panel.sections = self.sections(options, units, picked);
         match self.kind {
             LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
+            LocatorKind::CurveCurvature => disable_automatic_scale(&mut panel, options),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
             _ => {}
         }
@@ -181,6 +185,7 @@ impl LocatorTool {
             LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
+            LocatorKind::CurveCurvature => comb_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),
             _ => vec![section("options", "Options", self.controls(options))],
         }
@@ -378,10 +383,15 @@ impl PartDocument {
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature"));
-    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance"));
+    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature", &[]));
+    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance", &[]));
     /// ```
-    pub fn locator_takes_more_items(&self, command: &str) -> bool {
-        tool_of_command(command).is_some_and(|tool| tool.takes_more())
+    pub fn locator_takes_more_items(
+        &self,
+        command: &str,
+        options: &[(String, PanelValue)],
+    ) -> bool {
+        let chosen = LocatorOptions::shown(options, self.parameters().units());
+        tool_of_command(command).is_some_and(|tool| tool.takes_more(&chosen))
     }
 }

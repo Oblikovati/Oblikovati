@@ -75,6 +75,8 @@ pub(crate) struct LocatorReading {
     pub(crate) stations: Vec<(Vec3, Option<String>)>,
     /// The results of the edges, each at its place, and whether the edge passes.
     pub(crate) edges: Vec<(Vec3, String, bool)>,
+    /// The lines of a comb, each with whether the check passes there.
+    pub(crate) comb: Vec<(Vec<Vec3>, bool)>,
 }
 
 /// The geometry of an anchor in the part as it is now.
@@ -116,6 +118,7 @@ impl EvaluatedPart {
             LocatorKind::GapCheck => self.gap_reading(locator),
             LocatorKind::SurfaceContinuity => self.continuity_reading(locator),
             LocatorKind::CurveContinuity => self.curve_continuity_reading(locator),
+            LocatorKind::CurveCurvature => self.curve_curvature_reading(locator),
             LocatorKind::AngularDeviation => self.angular_reading(locator),
             LocatorKind::ArcLength => self.arc_length_reading(locator),
             LocatorKind::MeshDeviation => self.mesh_deviation_reading(locator),

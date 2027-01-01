@@ -103,7 +103,7 @@ fn keep_wanted_items(locator: &mut Locator) -> Result<(), DomainError> {
         let subject = format!("{} with {count} selected items", locator.name);
         return Err(refused(subject, &format!("{wanted}; make a new locator")));
     }
-    if wanted == 0 || !tool.takes_more() {
+    if wanted == 0 || !tool.takes_more(&locator.options) {
         locator.anchors.truncate(wanted);
     }
     Ok(())

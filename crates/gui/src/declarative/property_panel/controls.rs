@@ -87,7 +87,8 @@ fn draw_one_control(
     let _refused = fields.refusal_color(ui, control.id());
     let drawn = draw_text_input(ui, control, fields, events)
         || draw_quantity_input(ui, control, fields, events)
-        || draw_choice(ui, control, fields.lists, events);
+        || draw_choice(ui, control, fields.lists, events)
+        || super::table::draw_table_control(ui, control, fields.disabled, events);
     if !drawn {
         draw_control((ui, control, !disabled), active, drawer, events);
         super::pick_names::draw_pick_names(ui, control, &fields.hints);
@@ -123,7 +124,7 @@ fn draw_simple_control(
         PanelControlSpec::CustomView { label, view_id, .. } => {
             draw_custom_view(ui, label, view_id, custom_drawer);
         }
-        other => super::table::draw_button_or_table(ui, other, events),
+        other => super::table::draw_button_or_note(ui, other, events),
     }
 }
 

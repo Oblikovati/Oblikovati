@@ -143,6 +143,7 @@ mod shown_sheets;
 mod sketch3d_datum_rows;
 mod sketch3d_dimension_commit;
 mod sketch3d_helix_request;
+mod sketch3d_helix_rows;
 mod sketch3d_include;
 mod sketch3d_line_helpers;
 mod sketch3d_panels;

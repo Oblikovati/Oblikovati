@@ -8,6 +8,7 @@ use super::{
     continuity::{EDGE_LABELS, MAX_LABELS},
     curve_continuity::SIMPLE,
     gap::{GUIDE, MODIFY_RANGE},
+    interior::INTERIOR,
     measurement::{LocatorReading, LocatorValue, Resolved, ValueUnit, wrong_items},
 };
 use crate::{
@@ -32,7 +33,10 @@ impl LocatorKind {
     pub(super) fn has_named_values(self) -> bool {
         self.has_range()
             || self.is_continuity()
-            || matches!(self, Self::ArcLength | Self::MinMaxCurvature)
+            || matches!(
+                self,
+                Self::ArcLength | Self::MinMaxCurvature | Self::CurveCurvature
+            )
     }
 
     /// The locator checks its result against tolerances.
@@ -62,7 +66,9 @@ impl LocatorKind {
         let usual = match item {
             MEAN => self == Self::PlaneDeviation,
             MAX_LABELS | EDGE_LABELS => self == Self::AngularDeviation,
-            GUIDE | MODIFY_RANGE | SIMPLE | CHAIN_SELECT => false,
+            COMB => self != Self::SurfaceContinuity,
+            MODIFY_RANGE => self == Self::CurveCurvature,
+            GUIDE | SIMPLE | CHAIN_SELECT | INTERIOR => false,
             _ => true,
         };
         options.switched.get(item).copied().unwrap_or(usual)
