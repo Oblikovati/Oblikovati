@@ -9,7 +9,7 @@ use crate::runtime::{
 };
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiAccessibleRole, GuiAccessibleWidget, GuiBrowserLocator, GuiCommandState};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, ShownLocator};
 
 const VALUE: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
 /// The color of a selected item in the view.
@@ -62,6 +62,16 @@ fn told(cause: impl std::fmt::Display) -> String {
 }
 
 impl DrawnLocator {
+    fn of(it: ShownLocator) -> Self {
+        let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
+        let shapes = ([it.lines, it.grey], it.marks, it.marker);
+        let check = ((it.stations, it.edges), it.comb);
+        let bar = it.paint.legend;
+        let bar = bar.map(|bar| (bar.title, bar.colors, bar.limits));
+        let map = DrawnMap::new(it.id, (it.paint.triangles, it.paint.hatches), bar);
+        Self::new(row, (it.labels, it.is_note), shapes, check).with_map(map)
+    }
+
     fn with_map(self, map: DrawnMap) -> Self {
         Self { map, ..self }
     }
@@ -124,18 +134,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.running_locator_tool().filter(|it| it.is_finished);
         let (change, new) = tool.map_or((None, None), |it| (it.change(), it.draft()));
         let shown = evaluated.shown_locators_during(part, (change, self.held_marker()), new);
-        let drawn = shown.map_err(told)?.into_iter().map(|it| {
-            let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
-            let shapes = ([it.lines, it.grey], it.marks, it.marker);
-            let check = ((it.stations, it.edges), it.comb);
-            let bar = it
-                .paint
-                .legend
-                .map(|bar| (bar.title, bar.colors, bar.limits));
-            let map = DrawnMap::new(it.id, (it.paint.triangles, it.paint.hatches), bar);
-            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check).with_map(map)
-        });
+        let drawn = shown.map_err(told)?.into_iter().map(DrawnLocator::of);
         Ok(drawn.collect())
+    }
+
+    /// Draw what the preview of a tool shows beside its result. It is no locator of the document,
+    /// thus it has no row in the browser, and a click does not take it.
+    pub(in crate::runtime) fn show_result_display(&mut self, display: Option<ShownLocator>) {
+        let locators = &mut self.frame.locators;
+        if display.is_none() && locators.preview.is_none() {
+            return;
+        }
+        locators.preview = display.map(DrawnLocator::of);
+        locators.revision += 1;
     }
 
     pub(in crate::runtime) fn apply_locators(&self, commands: &mut GuiCommandState) {
@@ -149,7 +160,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(browser) = &mut commands.browser {
             browser.locators = self.locator_rows();
         }
-        for locator in self.visible_locators() {
+        for locator in self.visible_locators().chain(&self.frame.locators.preview) {
             self.draw_locator(locator, commands);
         }
         self.draw_problems(&mut commands.backed_labels);
@@ -345,3 +356,7 @@ fn below([x, mut y]: [i32; 2], text: &str, taken: &[([i32; 2], &str)]) -> [i32; 
 #[cfg(test)]
 #[path = "locator_drawing_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "locator_result_display_tests.rs"]
+mod result_display_tests;

@@ -92,7 +92,7 @@ mod history {
 
 // --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
-pub use design_view::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
+pub use design_view::{PartDesignViewSection, SectionViewMode};
 pub use document::{PartDocument, PartFeatureGraph};
 pub use eval::{AssemblyBodySummary, EvaluatedPart, PartEvaluationService};
 pub use feature::{
@@ -106,4 +106,5 @@ pub use kernel::{
     PrismResolution, PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
+pub use locators::ShownLocator;
 pub use origin_visibility::OriginItem;

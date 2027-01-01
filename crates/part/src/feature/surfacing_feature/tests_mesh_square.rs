@@ -35,6 +35,7 @@ fn nurbs_to_mesh_builds_real_faceted_solid_and_sheet_and_rejects_open_solid() {
         mesh: sample_unwelded_tetrahedron_mesh(),
         iterations: 0,
         factor: 0.0,
+        inputs: Default::default(),
     };
     let solid_opts = Some(MeshFeatureOptions {
         solid: true,
@@ -67,6 +68,7 @@ fn nurbs_to_mesh_builds_real_faceted_solid_and_sheet_and_rejects_open_solid() {
         mesh,
         iterations,
         factor,
+        inputs: Default::default(),
     };
     let open_op = mesh_op(open_mesh.clone(), 0, 0.0);
     let sheet_opts = Some(MeshFeatureOptions {
@@ -92,12 +94,12 @@ fn nurbs_to_mesh_builds_real_faceted_solid_and_sheet_and_rejects_open_solid() {
 
 #[test]
 fn fit_nurbs_honors_target_spans_and_declines_undersized_spans() {
-    let dense = sample_wavy_grid_mesh(7, 0.25);
     let op = SurfacingOperation::MeshSurface {
         kind: SurfacingMeshKind::FitNurbsFromMesh,
-        mesh: dense,
+        mesh: sample_wavy_grid_mesh(7, 0.25),
         iterations: 3,
         factor: 3.0,
+        inputs: Default::default(),
     };
     let body_4x4 = op
         .build_body_model_with_mesh_options(Some(MeshFeatureOptions {

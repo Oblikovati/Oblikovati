@@ -17,6 +17,7 @@ mod datum_refs;
 mod decal;
 #[cfg(test)]
 mod decal_tests;
+mod definition_kind;
 mod delete_body;
 mod delete_face;
 #[cfg(test)]

@@ -36,6 +36,7 @@ fn placed_mesh_op(mesh: TriangleMesh, solid: bool) -> (SurfacingOperation, MeshF
         mesh,
         iterations: 0,
         factor: 0.0,
+        inputs: Default::default(),
     };
     let opts = MeshFeatureOptions {
         solid,

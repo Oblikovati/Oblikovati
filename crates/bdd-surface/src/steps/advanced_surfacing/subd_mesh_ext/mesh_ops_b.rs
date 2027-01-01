@@ -19,7 +19,9 @@ use crate::{
             tool_windows::fill_field,
         },
         expect,
+        part::panel_scroll::reveal,
     },
+    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
@@ -27,10 +29,15 @@ use oblikovati_api::{
     types::{Point, Vector},
     wire::SetCameraArgs,
 };
+use std::time::Duration;
+
+/// Time in which the preview of a repair tells its problems.
+const PROBLEMS_COME: Duration = Duration::from_secs(5);
 
 const MERGE: &str = "Mesh Merge";
 const OFFSET: &str = "Surface.MeshOffset";
 const FILL: &str = "Surface.MeshHoleFill";
+const FOLDS: &str = "Check folded edges";
 const POSITIONING: &str = "Mesh Positioning";
 const PROJECT_CURVE: &str = "Mesh Project Curve";
 const PROJECT_NORMAL: &str = "Mesh Project Normal";
@@ -387,23 +394,39 @@ fn given_mesh_folded_non_manifold(world: &mut BddWorld) {
     add_mesh(world, MESH, &mesh);
 }
 
-fn run_repair(world: &mut BddWorld) {
+/// The search for folds is off in a new panel, thus the user turns it on.
+#[when("I run mesh repair")]
+#[when("I check and repair")]
+fn when_run_mesh_repair(world: &mut BddWorld) {
     begin(world, REPAIR);
     pick_at(world, "Mesh", [0.8, 0.6, 0.0]);
+    reveal(world, FOLDS);
+    click_ui_widget(world, FOLDS);
+    expect::widget_checked(world, &[FOLDS], true);
+    reveal(world, "Repair");
     click_ui_widget(world, "Check");
     click_ui_widget(world, "Repair");
 }
 
-#[when("I run mesh repair")]
-#[when("I check and repair")]
-fn when_run_mesh_repair(world: &mut BddWorld) {
-    run_repair(world);
+/// The panel has a line that starts with `text`. The lines of the problems are below the fields, thus
+/// a user scrolls to them.
+fn show_problem(world: &mut BddWorld, text: &str) {
+    let line = wait_for(PROBLEMS_COME, || {
+        let shown = world.query_widgets().ok()?.into_iter();
+        let mut lines = shown.filter(|node| node.name.contains(": "));
+        lines.find(|node| node.name.starts_with(text))
+    });
+    let line = line.unwrap_or_else(|| panic!("expected a problem {text:?}, found none"));
+    let shown = world.scroll_into_view(line);
+    shown.unwrap_or_else(|cause| panic!("scroll to the problem {text:?}: {cause}"));
+    expect::text_shown(world, &[text]);
 }
 
 /// The repair removes the two added triangles.
 #[then("the problems are reported and repaired")]
 fn then_problems_reported_and_repaired(world: &mut BddWorld) {
-    expect::text_shown(world, &["Folded", "Non-manifold"]);
+    show_problem(world, "Folded");
+    show_problem(world, "Non-manifold");
     accept(world);
     let features = list_model_features(world);
     let last = features.last().expect("a mesh").name.clone();
@@ -429,7 +452,7 @@ fn given_non_manifold_vertex_three_shells(world: &mut BddWorld) {
 
 #[then("defects not fixed remain listed with their count")]
 fn then_unfixed_defects_listed(world: &mut BddWorld) {
-    expect::text_shown(world, &["Non-manifold vertices: 1"]);
+    show_problem(world, "Non-manifold vertices: 1");
 }
 
 /// Two flat pieces with `gap` cm between them.

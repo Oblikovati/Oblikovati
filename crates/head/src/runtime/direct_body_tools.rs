@@ -10,7 +10,9 @@ pub(super) mod object_move;
 pub(super) mod object_pivot;
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
-use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};
+use oblikovati_api::wire::{
+    METHOD_FEATURES_ADD, ViewportPickedEvent, featureargs::KIND_ZERO_TRANSFORMS,
+};
 use oblikovati_foundation::DocumentId;
 use oblikovati_workspace::DocumentFiles;
 use serde_json::{Value, json};
@@ -22,6 +24,9 @@ enum BodyChange {
     Feature(&'static str),
     /// Turn the normal toward the camera. The side is known only at a clicked point.
     TowardCamera,
+    /// Give the clicked component of a mesh the opposite orientation. A point is necessary, because
+    /// a body can have more than one component.
+    ReverseMesh,
     /// Change the size by the factors that the user types. A click selects as usual.
     Scales(ScaleEntry),
 }
@@ -51,8 +56,9 @@ impl ScaleEntry {
     }
 }
 
-/// The contract has no name for this kind.
+/// The contract has no names for these kinds.
 const KIND_SCALE: &str = "scaleNonProportional";
+const KIND_EDIT_MESH: &str = "editMesh";
 
 /// One row for each tool.
 #[derive(Debug, PartialEq, Eq)]
@@ -66,13 +72,14 @@ impl DirectBodyTool {
     fn request(&self) -> String {
         let prompt = match self.change {
             BodyChange::Scales(entry) => entry.prompt(),
+            BodyChange::ReverseMesh => "Click on a component of a mesh",
             _ => PROMPT,
         };
         format!("{}: {prompt}", self.name)
     }
 }
 
-const TOOLS: [DirectBodyTool; 4] = [
+const TOOLS: [DirectBodyTool; 5] = [
     DirectBodyTool {
         command: "Surface.ZeroTransforms",
         name: "Zero Transforms",
@@ -82,6 +89,11 @@ const TOOLS: [DirectBodyTool; 4] = [
         command: "Surface.GeometricOrientation",
         name: "Geometric Orientation",
         change: BodyChange::TowardCamera,
+    },
+    DirectBodyTool {
+        command: "Surface.MeshReverse",
+        name: "Reverse Mesh Orientation",
+        change: BodyChange::ReverseMesh,
     },
     DirectBodyTool {
         command: "Surface.ScaleNonProportional",
@@ -226,13 +238,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         tool: &DirectBodyTool,
         position: [i32; 2],
     ) -> Result<(), String> {
-        let BodyChange::Feature(kind) = tool.change else {
+        if tool.change == BodyChange::TowardCamera {
             return self.orient_surface_at(position);
-        };
-        match self.pick_surface_at(position)? {
-            Some(hit) => self.apply_to_bodies((tool, kind), &[hit.body_key]),
-            None => Err(tool.request()),
         }
+        let hit = self.pick_surface_at(position)?;
+        let hit = hit.ok_or_else(|| tool.request())?;
+        match tool.change {
+            BodyChange::Feature(kind) => self.apply_to_bodies((tool, kind), &[hit.body_key]),
+            _ => self.reverse_mesh(tool, &hit),
+        }
+    }
+
+    fn reverse_mesh(
+        &mut self,
+        tool: &DirectBodyTool,
+        hit: &ViewportPickedEvent,
+    ) -> Result<(), String> {
+        let args = json!({
+            "operation": "reverse", "surface": hit.body_key, "near": hit.point,
+        });
+        let request = json!({ "kind": KIND_EDIT_MESH, "args": args });
+        self.run_request(&WireRequest::new(METHOD_FEATURES_ADD, &request)?)?;
+        self.status_message = format!("{}: 1 component", tool.name);
+        Ok(())
     }
 
     pub(super) fn end_direct_body_tool(&mut self) -> bool {
@@ -247,3 +275,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 #[cfg(test)]
 #[path = "direct_body_tools_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "mesh_bodies_tests.rs"]
+mod mesh_bodies_tests;

@@ -222,9 +222,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             false => Ok(None),
         };
         self.keep_preview_refusal(preview.is_err());
-        let shown = preview.as_ref().ok().and_then(Option::as_ref);
-        let lines = shown.map(|snapshot| snapshot.result_lines.clone());
-        self.frame.feature_preview.result_lines = lines.unwrap_or_default();
+        self.keep_result(preview.as_ref().ok().and_then(Option::as_ref));
         self.frame.feature_preview.cost = started.elapsed();
         match preview {
             Ok(snapshot) => snapshot,
@@ -233,6 +231,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 None
             }
         }
+    }
+
+    /// Keep what the feature measured, and what the view shows beside it.
+    fn keep_result(&mut self, shown: Option<&WorkspaceDisplaySnapshot>) {
+        let result = shown.map(|it| (it.result_lines.clone(), it.result_display.clone()));
+        let (lines, display) = result.unwrap_or_default();
+        self.frame.feature_preview.result_lines = lines;
+        self.show_result_display(display);
     }
 
     /// Keep why the open panel has no result, and which selected items stop it.

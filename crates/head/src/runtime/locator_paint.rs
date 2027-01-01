@@ -88,7 +88,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn shown_maps(&self) -> impl Iterator<Item = &DrawnMap> {
-        let maps = self.visible_locators().map(|locator| &locator.map);
+        let drawn = self.visible_locators().chain(&self.frame.locators.preview);
+        let maps = drawn.map(|locator| &locator.map);
         maps.filter(|map| !map.triangles.is_empty())
     }
 

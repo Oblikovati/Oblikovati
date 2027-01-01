@@ -440,6 +440,7 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 mesh: mesh.clone(),
                 iterations: 2,
                 factor: 0.5,
+                inputs: Default::default(),
             },
         ),
         (
@@ -449,6 +450,7 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 mesh,
                 iterations: 3,
                 factor: 3.0,
+                inputs: Default::default(),
             },
         ),
     ];

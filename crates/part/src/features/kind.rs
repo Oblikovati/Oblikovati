@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The kinds of Part features and datums that have a vertical slice.
-use super::registry::{datum_kind_from_def, solid_kind_from_def, spec_for};
+use super::{
+    definition_kind::{datum_kind_from_def, solid_kind_from_def},
+    registry::spec_for,
+};
 use super::{surfacing_slices, wire_kinds};
 use crate::feature::part::PartFeatureDefinition;
 use serde::{Deserialize, Serialize};

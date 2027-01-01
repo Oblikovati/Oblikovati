@@ -2,7 +2,7 @@
 //! Parametric expression evaluation and scalar application onto `SurfacingOperation`
 //! (#4248, #4249, #4251, #4252, #4253, #4261).
 
-use super::SurfacingOperation;
+use super::{SurfacingOperation, mesh_sizes::apply_mesh_size};
 use crate::parameter::ParameterCollection;
 use crate::quantity::{Dimension, Quantity};
 use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFilletSpec};
@@ -70,6 +70,7 @@ pub(super) fn apply_single_parameter(
         || apply_square_parameter(op, key, qty, cm)
         || apply_blend_or_modify_parameter(op, key, qty, cm)
         || apply_primitive_parameter(op, key, cm)
+        || apply_mesh_size(op, key, cm)
 }
 
 fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {

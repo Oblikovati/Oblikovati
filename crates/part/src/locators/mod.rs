@@ -118,7 +118,9 @@ mod value_text;
 
 pub(crate) use anchor::LocatorAnchor;
 pub(crate) use cache::LocatorCache;
+pub(crate) use deviation_map::Ramp as MapRamp;
 pub(crate) use measurement::angle_between;
+pub use pick::ShownLocator;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub(crate) use tools::{LocatorSlot, LocatorTool, tool_of_command};

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
-use crate::features::spec::{InitialPanelValues, prelude::*};
+use super::{cut, reduce, region_fields, repair, smooth, subset};
+use crate::{
+    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+    features::spec::{InitialPanelValues, prelude::*},
+};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 
 /// One operation of the Edit Mesh panel.
@@ -42,9 +46,12 @@ const fn tool(
 }
 
 pub(super) const BOUNDARIES: &str = "boundaries";
+pub(super) const INTERSECT: &str = "intersect";
+/// The number of the operations at the end of the table that make curves.
+const CURVE_TOOLS: usize = 2;
 
-/// The last one makes curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 9] = [
+/// The last two make curves, and `features.add` has the kind `cvCurve` for them.
+const TOOLS: [MeshTool; 15] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -63,14 +70,14 @@ const TOOLS: [MeshTool; 9] = [
         ["Smooth", "smooth"],
         ["Mesh Smooth Control", "Select a mesh."],
         ONE,
-        &["passes", "strength"],
+        smooth::FIELDS,
         "Smooth",
     ),
     tool(
         ["Reduce", "reduce"],
         ["Mesh Reduce Control", "Select a mesh to reduce."],
         ONE,
-        &["triangles"],
+        reduce::FIELDS,
         "Reduce",
     ),
     tool(
@@ -102,6 +109,56 @@ const TOOLS: [MeshTool; 9] = [
         "Merge",
     ),
     tool(
+        ["Reverse", "reverse"],
+        ["Reverse Mesh Orientation", "Click on a component of a mesh"],
+        ONE_MESH,
+        &["component"],
+        "Reverse",
+    ),
+    tool(
+        ["Repair", "repair"],
+        ["Mesh Repair Control", "Pick a mesh to repair."],
+        ("Mesh", 1, Some(1)),
+        repair::FIELDS,
+        "",
+    ),
+    tool(
+        ["Patch", "patch"],
+        ["Mesh Patch Control", "Select a mesh."],
+        ONE_MESH,
+        &[
+            "maxEdgeLength",
+            "patchTolerance",
+            PanelControlSpec::PREVIEW,
+            PanelControlSpec::DONE,
+        ],
+        "Build",
+    ),
+    tool(
+        ["Cut", cut::CUT],
+        [
+            "Mesh Cut Options",
+            "Select a mesh, and a curve of degree 1 on it that divides the mesh.",
+        ],
+        ONE_MESH,
+        &[cut::CURVE, cut::KEEP_HISTORY, "reset"],
+        "",
+    ),
+    tool(
+        ["Subset", subset::SUBSET],
+        ["Mesh Subset Control", "Select a mesh."],
+        ("Mesh", 1, Some(1)),
+        subset::FIELDS,
+        "Subset",
+    ),
+    tool(
+        ["Intersect", INTERSECT],
+        ["Mesh Intersect", "Select meshes or surfaces to intersect"],
+        ("Meshes", 2, Some(2)),
+        &[],
+        "",
+    ),
+    tool(
         ["Boundaries", BOUNDARIES],
         ["Mesh Boundaries", "Select a mesh."],
         ONE_MESH,
@@ -131,9 +188,9 @@ pub(super) const TOOL_LABELS: &[&str] = &{
     labels
 };
 
-/// The operations of the kind `editMesh`, which are all but the boundaries.
+/// The operations of the kind `editMesh`, which are all that make a mesh.
 pub(super) const API_NAMES: &[&str] = &{
-    let mut names = [""; TOOLS.len() - 1];
+    let mut names = [""; TOOLS.len() - CURVE_TOOLS];
     let mut at = 0;
     while at < names.len() {
         names[at] = TOOLS[at].name;
@@ -156,7 +213,17 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     match field {
         "surfaces" | "operation" => true,
         PanelControlSpec::ACCEPT => !tool.button.is_empty(),
-        _ => tool.fields.contains(&field),
+        _ => tool.fields.contains(&field) && has_effect(tool, field, values),
+    }
+}
+
+/// Whether the field is for the choices that the operation has now.
+fn has_effect(tool: &MeshTool, field: &str, values: &InitialPanelValues) -> bool {
+    match tool.name {
+        "reduce" => reduce::is_shown(field, values),
+        "smooth" => smooth::is_shown(field, values),
+        subset::SUBSET => region_fields::is_shown(field, values),
+        _ => true,
     }
 }
 
@@ -165,8 +232,8 @@ pub(crate) fn prompt(values: &InitialPanelValues) -> &'static str {
     chosen_tool(values).prompt
 }
 
-/// Give the panel the title, the selection, and the button of its operation. A panel that edits a feature keeps
-/// its title.
+/// Give the panel the title, the selection, and the button of its operation. A panel that edits a
+/// feature keeps its title.
 ///
 /// Example: `fit_panel(&mut panel, mode, values)`.
 pub(crate) fn fit_panel(
@@ -180,18 +247,29 @@ pub(crate) fn fit_panel(
     }
     let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
     controls.for_each(|control| fit_control(control, tool));
+    if tool.name == "repair" && !repair::is_repaired(values) {
+        panel.actions.can_ok = false;
+    }
+}
+
+/// The rows of results, in which nobody can type.
+///
+/// Example: `disabled(values)` has the number of triangles for the operation Repair.
+pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
+    match chosen_tool(values).name {
+        "repair" => repair::RESULTS,
+        "reduce" => reduce::disabled(values),
+        "smooth" => smooth::RESULTS,
+        subset::SUBSET => subset::RESULTS,
+        _ => &[],
+    }
 }
 
 fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
+    fit_selection(control, tool);
     match control {
-        PanelControlSpec::Selector {
-            label,
-            min_count,
-            max_count,
-            ..
-        } => {
-            let (name, least, most) = tool.selection;
-            (*label, *min_count, *max_count) = (name.into(), least, most);
+        PanelControlSpec::TextInput { id, value, .. } if id == smooth::GREATEST => {
+            *value = "0 mm".into();
         }
         PanelControlSpec::Button { id, label, .. } if id == PanelControlSpec::ACCEPT => {
             *label = tool.button.into();
@@ -200,6 +278,43 @@ fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
     }
 }
 
+fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
+    let PanelControlSpec::Selector {
+        id,
+        label,
+        min_count,
+        max_count,
+        ..
+    } = control
+    else {
+        return;
+    };
+    if id == "surfaces" {
+        let (name, least, most) = tool.selection;
+        (*label, *min_count, *max_count) = (name.into(), least, most);
+    } else if id == region_fields::REGION {
+        // A smoothing without a region changes the whole mesh.
+        *min_count = usize::from(tool.name == subset::SUBSET);
+    }
+}
+
+/// The field that shows a size whose argument has a different name.
+///
+/// Example: the `deviation` of a reduction is in the field `maxDeviation`.
+pub(crate) fn mesh_size_field(operation: &SurfacingOperation, size: &str) -> Option<&'static str> {
+    use SurfacingMeshKind as K;
+    let SurfacingOperation::MeshSurface { kind, .. } = operation else {
+        return None;
+    };
+    match (kind, size) {
+        (K::MeshReduce, "deviation") => Some(reduce::DEVIATION),
+        (K::MeshWeld, "tolerance") => Some("weldTolerance"),
+        (K::MeshStitch, "tolerance") => Some("stitchTolerance"),
+        (K::MeshPatch, "tolerance") => Some("patchTolerance"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 #[path = "mesh_tools_tests.rs"]
-mod tests;
+pub(super) mod tests;

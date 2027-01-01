@@ -6,6 +6,7 @@ use super::meshes::{Triangle, add_mesh, borders, distance_to, grid, triangles_of
 use crate::{
     steps::advanced_surfacing::{
         audit::notes::{recall, remember},
+        edit_panel::set_open_choice,
         geometry_probe::{Point3, distance},
         shared::click_ui_widget,
         tool_picks::{accept, begin, made, pick_at},
@@ -101,16 +102,18 @@ fn given_mesh_with_1m_triangles(world: &mut BddWorld) {
     );
 }
 
-fn reduce_to(world: &mut BddWorld, on_mesh: Point3, triangles: &str) {
+/// Reduce to a percentage. The largest deviation of the panel stays a limit.
+fn reduce_to(world: &mut BddWorld, on_mesh: Point3, percent: &str) {
     begin(world, REDUCE);
+    set_open_choice(world, "Mode", "Fraction");
+    fill_field(world, "Reduction %", percent);
     pick_at(world, SURFACE, on_mesh);
-    fill_field(world, "Triangles", triangles);
     accept(world);
 }
 
 #[when("I reduce it to 10 percent")]
 fn when_reduce_to_10_percent(world: &mut BddWorld) {
-    reduce_to(world, [5.03, 5.04, waves(5.03, 5.04)], "100000");
+    reduce_to(world, [5.03, 5.04, waves(5.03, 5.04)], "10");
 }
 
 /// Each corner of the reduced mesh, and the middle of each triangle, is near the waves.
@@ -139,7 +142,7 @@ fn middle([a, b, c]: &Triangle) -> Point3 {
 /// The open mesh has 8 x 8 cells, thus 128 triangles.
 #[when("I reduce it to 20 percent")]
 fn when_reduce_to_20_percent(world: &mut BddWorld) {
-    reduce_to(world, [4.6, 5.4, 0.0], "26");
+    reduce_to(world, [4.6, 5.4, 0.0], "20");
 }
 
 /// The border is a square with a side of 10 cm.
@@ -164,11 +167,11 @@ fn then_boundary_loop_deviates_within_limit(world: &mut BddWorld) {
     );
 }
 
-/// A flat mesh with noise of 1 mm that starts at `x` cm. The sign changes from each corner to the next one.
+/// A flat mesh with noise of 0.4 mm that starts at `x` cm. The sign changes from each corner to the next one.
 fn add_noisy_mesh(world: &mut BddWorld, name: &str, x: f64) {
     let noise = |x: f64, y: f64| {
         let is_even = ((x + y) * 2.0).round() as i64 % 2 == 0;
-        if is_even { 0.1 } else { -0.1 }
+        if is_even { 0.04 } else { -0.04 }
     };
     let mesh = grid([x, 0.0], [x + 10.0, 10.0], 20, noise, |_, _| true);
     remember(world, "noise", &[noise_of(&mesh)]);
@@ -191,7 +194,7 @@ fn noise_of(mesh: &[Triangle]) -> f64 {
 fn smooth(world: &mut BddWorld, x: f64, passes: &str) {
     begin(world, SMOOTH);
     pick_at(world, SURFACE, [x + 5.1, 5.15, 0.0]);
-    fill_field(world, "Smoothing Passes", passes);
+    fill_field(world, "Number of Iterations", passes);
 }
 
 #[given("a noisy scanned mesh region")]

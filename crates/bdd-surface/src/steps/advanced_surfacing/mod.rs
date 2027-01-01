@@ -12,6 +12,7 @@ mod captured_number;
 mod captured_options;
 mod captured_panel;
 mod captured_presets;
+mod captured_rows;
 mod captured_sentence;
 mod captured_slider;
 mod captured_switch;

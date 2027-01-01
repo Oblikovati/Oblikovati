@@ -3,9 +3,8 @@
 //! DomainEventBus, DocumentSession, OpenDocument, and OwnerDispatch/QueuedCaller.
 
 use crate::{
-    DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
+    DesignProject, DispatchWakeup, DomainEvent, OpenDocument, OwnerDispatch, Workspace,
     events::DomainEventBus,
-    owner_dispatch,
     preferences::{ApplicationOptions, WorkspacePreferences},
     selection::{SelectionEngine, SelectionItem, SelectionKind},
     session::PresentationDocument,
@@ -225,7 +224,7 @@ impl DispatchWakeup for CountingWake {
 fn owner_dispatch_enforces_worker_thread_queue_timeout_deferral_and_panic_containment() {
     let wakes = Arc::new(AtomicUsize::new(0));
     let fail_wake = Arc::new(AtomicBool::new(false));
-    let (mut owner, caller) = owner_dispatch(
+    let (mut owner, caller) = OwnerDispatch::channel(
         2,
         Duration::from_millis(80),
         CountingWake(Arc::clone(&wakes), Arc::clone(&fail_wake)),

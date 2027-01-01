@@ -2,7 +2,7 @@
 //! The sliders of a captured panel, and a second field that only shows the value of the first one
 //! (#4405).
 
-use super::captured_panel::same;
+use super::captured_panel::{Captured, same};
 use crate::a11y::A11yNode;
 
 /// The words after a number that has more than its field.
@@ -36,6 +36,26 @@ pub(super) fn slider_line(line: &str) -> Option<SliderLine> {
     };
     let field = field.into();
     Some(SliderLine::One { field, has_second })
+}
+
+/// The name of a field with a number.
+pub(super) fn number_name(field: &Captured) -> Option<String> {
+    match field {
+        Captured::Number { name, .. } => Some(name.clone()),
+        _ => None,
+    }
+}
+
+/// A slider for each number of `fields`.
+pub(super) fn sliders(fields: &[Captured]) -> Vec<Captured> {
+    let slider = |field: &Captured| match field {
+        Captured::Number { name, value } => Some(Captured::Slider {
+            name: name.clone(),
+            value: *value,
+        }),
+        _ => None,
+    };
+    fields.iter().filter_map(slider).collect()
 }
 
 /// The slider of the field `name` is absent, disabled, or at another number than the field.

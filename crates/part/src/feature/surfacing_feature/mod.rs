@@ -43,6 +43,8 @@ mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
+mod mesh_kinds;
+mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
@@ -67,6 +69,7 @@ mod tests_ext;
 mod tests_mesh_square;
 #[cfg(test)]
 mod tests_s1_s28;
+mod trim_tool;
 
 pub(crate) use cage_combine::MirrorSource;
 pub use cage_combine::{CageBridge, CageMirror};
@@ -88,7 +91,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL};
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, reduced_mesh};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
@@ -101,11 +104,11 @@ pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use keypoint_form::KeypointForm;
 pub use kinds::{
-    CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
-    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfaceTrimTool, SurfacingDeformKind,
-    SurfacingEvalOptions, SurfacingMeshKind,
+    CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
+    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
 pub(crate) use replacement_chain::current_body;
@@ -117,6 +120,7 @@ pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
+pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
@@ -466,6 +470,8 @@ pub enum SurfacingOperation {
         iterations: u32,
         #[serde(default)]
         factor: f64,
+        #[serde(default, skip_serializing_if = "MeshToolInputs::is_empty")]
+        inputs: MeshToolInputs,
     },
     CvSculpt {
         base_surface: NurbsSurfacePatch,

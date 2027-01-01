@@ -21,7 +21,7 @@ fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
 }
 
 /// A preview waits as long as the one before it was slow.
-pub(super) fn settle(rt: &mut Runtime) {
+pub(in crate::runtime) fn settle(rt: &mut Runtime) {
     let done = std::time::Instant::now() + std::time::Duration::from_secs(20);
     frame(rt);
     while rt.frame.feature_preview.is_waiting() {

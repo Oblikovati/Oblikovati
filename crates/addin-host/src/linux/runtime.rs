@@ -3,9 +3,7 @@ use super::{
     AddInState, AddInTransport, HostBufferCounts, HostCallbackBinding, NativeAddInRegistry,
 };
 use oblikovati_api::{Error, client::Caller, wire::*};
-use oblikovati_workspace::{
-    AddInLeavings, DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch,
-};
+use oblikovati_workspace::{AddInLeavings, DispatchWakeup, OwnerDispatch, QueuedCaller};
 use std::{
     path::Path,
     sync::{
@@ -78,7 +76,7 @@ impl<W: DispatchWakeup + 'static> NativeAddInRuntime<W> {
     /// Bind once and start the native thread; example: `NativeAddInRuntime::new(16, timeout, wake)?;`.
     pub fn new(capacity: usize, timeout: Duration, external: W) -> Result<Self, Error> {
         let (wakeup, awake) = runtime_signal(external);
-        let (owner, queued) = owner_dispatch(capacity, timeout, wakeup.clone());
+        let (owner, queued) = OwnerDispatch::channel(capacity, timeout, wakeup.clone());
         let (requests, incoming) = mpsc::channel();
         let requests = Arc::new(requests);
         let routes = Arc::new(PeerRoutes::default());

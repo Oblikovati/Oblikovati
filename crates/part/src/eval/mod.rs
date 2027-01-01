@@ -16,6 +16,7 @@ mod dress_up_tests;
 mod edge_groups;
 #[cfg(test)]
 mod edge_groups_tests;
+mod entity_places;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;

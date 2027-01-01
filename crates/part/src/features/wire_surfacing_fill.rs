@@ -272,6 +272,7 @@ fn fit_surface_mesh_op(
         mesh,
         iterations: deg,
         factor: f64::from(deg),
+        inputs: Default::default(),
     };
     let opts = MeshFeatureOptions {
         solid: false,

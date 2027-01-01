@@ -62,14 +62,15 @@ impl<'a> Surroundings<'a> {
         }
     }
 
-    /// The patch that closes the loop `border`. The new points come after `first_new` others.
+    /// The patch that closes the loop `border`. The new points come after `first_new` others, and a
+    /// faired patch has points for edges of about `longest` cm.
     ///
-    /// Example: `let patch = surroundings.patch(&border, 12, PatchShape::Faired)?;`
+    /// Example: `let patch = surroundings.patch(&border, 12, (PatchShape::Faired, 1.0))?;`
     pub(super) fn patch(
         &self,
         border: &[usize],
         first_new: usize,
-        shape: PatchShape,
+        (shape, longest): (PatchShape, f64),
     ) -> Result<HolePatch, String> {
         let frame = LoopFrame::new(self.vertices, border)?;
         let way = self.way_of_mesh(border, &frame);
@@ -79,7 +80,7 @@ impl<'a> Surroundings<'a> {
         let mut flat = self.flat_patch(border, &frame)?;
         let mut points = Vec::new();
         if way > SAME_WAY && shape == PatchShape::Faired {
-            flat.refine();
+            flat.refine_to(longest);
             points = self.heights(border, &frame, &flat.points[border.len()..])?;
         }
         let triangles = in_mesh(&flat.triangles, border, first_new);

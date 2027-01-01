@@ -6,13 +6,16 @@ use crate::{
         surfacing_feature::sketch2d_curves, work_geometry::WorkPointReference,
         work_point::cloud_anchor::cloud_of_item,
     },
-    features::wire_helpers::{dto::resolve_body_selector, point_ref},
-    kernel::body_queries::hex_key,
+    features::wire_helpers::{
+        dto::{decode_wire_ref, resolve_body_selector},
+        point_ref,
+    },
+    kernel::{body_queries::hex_key, prism::named::work_point_queries::face_centroid},
     sketch::{SketchEntityId, SketchPlane},
     surfacing::iso_curve::IsoCurve,
 };
 use oblikovati_command_core::GeometryKind;
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::{Value, json};
 
 const CURVE: &str = "a curve of a 2D sketch (sketch:<id>/entity/<n>), an edge, or a curve feature";
@@ -121,6 +124,43 @@ impl PanelInput<'_> {
     pub(crate) fn points(&mut self, id: &'static str) -> Result<Vec<[f64; 3]>, DomainError> {
         let items = self.picks(id)?;
         items.iter().map(|item| self.point(id, item)).collect()
+    }
+
+    /// The middles of selected triangles of a mesh, in cm. An item is a face, or a place of a feature
+    /// that exists.
+    pub(crate) fn triangle_places(
+        &mut self,
+        id: &'static str,
+    ) -> Result<Vec<[f64; 3]>, DomainError> {
+        let items = self.picks(id)?;
+        let place = |item: &String| match item.contains(',') {
+            true => self.point(id, item),
+            false => self.face_middle(id, item),
+        };
+        items.iter().map(place).collect()
+    }
+
+    fn face_middle(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {
+        let key = decode_wire_ref(&self.face_key(id, item)?, id)?;
+        let (scope, guid) = (self.part.scope(), self.part.document_guid());
+        let mut bodies = self.part.evaluation().ordered_bodies();
+        let face = bodies.find_map(|body| body.native_face(scope, guid, &key).ok());
+        let face = face.ok_or_else(|| self.refuse(id, "a face that the part has now"))?;
+        face_centroid(face).map_err(|cause| self.refuse(id, cause))
+    }
+
+    /// The size of an angle in degrees, which is more than zero.
+    pub(crate) fn angle_deg(&mut self, id: &'static str) -> Result<f64, DomainError> {
+        let text = self.expression(id)?;
+        let size = self.evaluate(id, &text)?;
+        let degrees = match size.dimension {
+            Dimension::Angle => size.value.to_degrees(),
+            _ => size.value,
+        };
+        match degrees > 0.0 {
+            true => Ok(degrees),
+            false => Err(self.refuse(id, "an angle of more than zero")),
+        }
     }
 
     pub(super) fn point(&self, id: &str, item: &str) -> Result<[f64; 3], DomainError> {

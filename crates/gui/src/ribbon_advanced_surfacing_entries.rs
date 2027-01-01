@@ -182,6 +182,12 @@ fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Mesh Stitch", "Surface.MeshStitch"),
         entry("Mesh Merge", "Surface.MeshMerge"),
         entry("Mesh Boundaries", "Surface.MeshBoundaries"),
+        entry("Reverse Mesh Orientation", "Surface.MeshReverse"),
+        entry("Mesh Repair", "Surface.MeshRepair"),
+        entry("Mesh Patch", "Surface.MeshPatch"),
+        entry("Mesh Cut", "Surface.MeshCut"),
+        entry("Mesh Subset", "Surface.MeshSubset"),
+        entry("Mesh Intersect", "Surface.MeshIntersect"),
         entry("Fit NURBS from Mesh", "Surface.FitSurface"),
     ]
 }

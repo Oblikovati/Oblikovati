@@ -7,7 +7,9 @@ use super::{
     sized_datum,
     spec::InitialPanelValues,
     spec_for,
-    surfacing_slices::{achieved, curve_edit, curve_options, place_tool, symmetric_fillet},
+    surfacing_slices::{
+        achieved, curve_edit, curve_options, place_tool, surface_repair, symmetric_fillet,
+    },
     ucs::own_items,
     wire,
     wire_helpers::wire_err,
@@ -18,6 +20,7 @@ use crate::{
     document_sketch::{PlacedSketch, SketchPlacement},
     eval::{EvaluatedPart, PartEvaluationService},
     feature::FeatureId,
+    locators::ShownLocator,
 };
 use oblikovati_api::wire::METHOD_FEATURES_ADD;
 use oblikovati_foundation::DomainError;
@@ -131,6 +134,30 @@ impl PartFeatureSlice {
         feature.map_or_else(Vec::new, |id| achieved::result_lines(doc, evaluated, id))
     }
 
+    /// What the view shows beside the result of a previewed mesh tool, in the form of a locator: the
+    /// places of the problems, or the colors of the deviation. `feature` is as in
+    /// [`Self::result_lines`], and `values` has the switches of the panel.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let shown = PartFeatureSlice::result_display(&doc, &evaluated, None, &values);
+    /// ```
+    pub fn result_display(
+        doc: &PartDocument,
+        evaluated: &EvaluatedPart,
+        feature: Option<FeatureId>,
+        values: &InitialPanelValues,
+    ) -> Option<ShownLocator> {
+        // The source of a large mesh takes time, and most panels show nothing here.
+        if !surface_repair::shows_display(values) {
+            return None;
+        }
+        let newest = || doc.features().features().last().map(|it| it.id());
+        let id = feature.or_else(newest)?;
+        let operation = achieved::measured_mesh(doc, evaluated, id)?;
+        surface_repair::result_display(doc, &operation, values)
+    }
+
     /// As [`Self::create_from_panel`]; `links` tells if the sizes become parameters.
     pub(super) fn make_from_panel(
         &self,
@@ -205,8 +232,33 @@ fn finish_new_body(
     body_name::store(doc, eval, (command, id), values)?;
     match command {
         curve_edit::REBUILD_COMMAND => curve_edit::fit::add_locators(doc, eval, id, values),
+        surface_repair::EDIT_MESH_COMMAND => hide_subset(doc, eval, (id, values)),
         _ => Ok(()),
     }
+}
+
+fn hide_subset(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (id, values): (FeatureId, &InitialPanelValues),
+) -> Result<(), DomainError> {
+    match surface_repair::hides_subset(values) {
+        true => hide_body_of(doc, eval, id),
+        false => Ok(()),
+    }
+}
+
+/// The body stays in the part, and the user can show it in the browser.
+fn hide_body_of(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    id: FeatureId,
+) -> Result<(), DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    let rows = PartFeatureSlice::body_rows(doc, &evaluated)?;
+    let own = rows.into_iter().filter(|row| row.feature_id == id.0);
+    own.for_each(|row| doc.set_body_visible(row.key, false));
+    Ok(())
 }
 
 /// A panel stays open with the reason when the kernel cannot make the feature.
