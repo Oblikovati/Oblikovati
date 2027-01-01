@@ -62,7 +62,10 @@ fn drag_window(rt: &mut Runtime, [dx, dy]: [i32; 2]) {
     push_button(rt, ViewportButton::Left, title, true);
     send(rt, [motion(end)]);
     push_button(rt, ViewportButton::Left, end, false);
-    frame(rt);
+    // The release waits until the moved window had its frames to find a dock (#4405).
+    for _ in 0..4 {
+        frame(rt);
+    }
 }
 
 fn scroll_table(rt: &mut Runtime) {

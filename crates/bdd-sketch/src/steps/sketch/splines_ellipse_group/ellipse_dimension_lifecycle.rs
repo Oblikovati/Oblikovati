@@ -3,6 +3,7 @@
 
 use super::super::dimensions_group::annotation;
 use super::super::dimensions_group::round_tool;
+use super::super::pick;
 use super::common;
 use super::ellipse_draw::{self, Radius};
 use crate::steps::{assembly::helpers::right_click_browser_row, expect};
@@ -41,6 +42,9 @@ fn annotation_retained(world: &mut BddWorld) {
 
 #[when("its annotation is reopened")]
 fn reopen(world: &mut BddWorld) {
+    // The texts are 5 mm apart. In the view of the full ellipse the "8" covers a part of this one,
+    // and a click there asks which of the two the user wants.
+    pick::look_at_area(world, [0.52, 1.76], 1.5);
     annotation::click(world, "2.979");
 }
 

@@ -5,6 +5,7 @@ use super::ops;
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
+use oblikovati_bdd_core::{HeldDrag, KEYSYM_CONTROL_L};
 
 #[given("a part name and preview are displayed")]
 fn lists_name_and_preview(world: &mut BddWorld) {
@@ -67,10 +68,26 @@ fn multi_reopen_dialog_shows_files(world: &mut BddWorld) {
     ops::press_ctrl(world, 'o');
 }
 
+/// Click the first file, and add the second one with Ctrl: the rows of the Details view fill the
+/// width of the list, thus a rectangle around only these two has no place to start (#4405).
+fn choose_with_control(world: &mut BddWorld, [first, second]: [&str; 2]) {
+    crate::steps::shell::live_controls::click(world, "list item", first);
+    let row = crate::steps::shell::live_controls::still_control(world, "list item", second);
+    let place = crate::steps::shell::live_controls::center(&row);
+    let held = HeldDrag {
+        button: 1,
+        keys: &[KEYSYM_CONTROL_L],
+    };
+    // A drag without a distance is a click.
+    let clicked = world.drag_with(held, place, place);
+    clicked.unwrap_or_else(|e| panic!("Ctrl+click {second:?} at {place:?}: {e}"));
+}
+
 #[when("I select both drawings and choose Open")]
 #[when("the user selects both drawings and chooses Open")]
 fn multi_reopen_select_both_open(world: &mut BddWorld) {
-    super::document_opening_06::drag_select_both_drawings(world);
+    choose_with_control(world, ["OpenDrawingA.odd", "OpenDrawingB.odd"]);
+    expect::text_shown(world, &["2 items selected"]);
     let dialog = crate::steps::shell::live_controls::await_control(world, "dialog", "Open");
     let [dx, dy, dw, dh] = dialog.bounds.expect("Open dialog bounds");
     let button = crate::steps::shell::live_controls::eventually("Open dialog button", || {

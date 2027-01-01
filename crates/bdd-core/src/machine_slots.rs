@@ -29,13 +29,7 @@ pub fn acquire_from_env() -> Result<Option<MachineSlot>, String> {
         return Ok(None);
     };
     let count = parse_count(&std::env::var(COUNT).unwrap_or_default())?;
-    // A parked application draws frames all the time, thus it must not wait together with its job.
-    acquire(
-        &PathBuf::from(folder),
-        count,
-        crate::process_pool::discard_parked,
-    )
-    .map(Some)
+    acquire(&PathBuf::from(folder), count).map(Some)
 }
 
 /// `"16"` gives 16; zero slots would wait forever.
@@ -44,27 +38,16 @@ pub fn parse_count(raw: &str) -> Result<usize, String> {
     count.ok_or_else(|| format!("{COUNT}={raw:?}: expected a number of slots above 0"))
 }
 
-/// Wait for one of `count` slots. `before_wait` runs only when no slot is free at once.
+/// Wait for one of `count` slots.
 ///
 /// Only the owner of the turn looks for a slot. Without the turn, a process that releases a slot
 /// takes it again before a process that waits sees it.
-pub fn acquire(
-    folder: &Path,
-    count: usize,
-    before_wait: impl FnOnce(),
-) -> Result<MachineSlot, String> {
+pub fn acquire(folder: &Path, count: usize) -> Result<MachineSlot, String> {
     std::fs::create_dir_all(folder)
         .map_err(|cause| format!("slot folder {}: {cause}", folder.display()))?;
     let turn = lock_file(&folder.join("turn.lock"))?;
-    let is_first = turn.try_lock().is_ok();
-    if is_first && let Some(slot) = free_slot(folder, count)? {
-        return Ok(slot);
-    }
-    before_wait();
-    if !is_first {
-        turn.lock()
-            .map_err(|cause| format!("turn of {}: {cause}", folder.display()))?;
-    }
+    turn.lock()
+        .map_err(|cause| format!("turn of {}: {cause}", folder.display()))?;
     next_free_slot(folder, count)
 }
 
