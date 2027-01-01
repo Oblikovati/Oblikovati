@@ -112,7 +112,7 @@ impl SubdCage {
     }
 
     /// Two parts of a body that have only one vertex in common have no surface there.
-    fn check_fans(&self) -> Result<(), SubdError> {
+    pub(super) fn check_fans(&self) -> Result<(), SubdError> {
         let mut around = vec![Vec::new(); self.vertices.len()];
         for face in &self.faces {
             for (at, vertex) in face.iter().enumerate() {

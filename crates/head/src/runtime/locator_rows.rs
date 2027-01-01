@@ -45,6 +45,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         row: &GuiBrowserChoice,
     ) -> Option<Result<(), String>> {
         let item = self.row_item(row)?;
+        if self.precision_runs() {
+            let is_body = item.starts_with("body:");
+            return is_body.then(|| self.take_precision_body(item));
+        }
         let part = self.workspace.active_document()?.as_part()?.document();
         let tool = self.running_locator_tool()?;
         let slot = (tool.command.as_str(), tool.anchors.len());

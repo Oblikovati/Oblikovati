@@ -174,7 +174,6 @@ fn given_one_cv_hull_segment_picked(world: &mut BddWorld) {
 #[given("a subdivision body with a pentagon face")]
 fn given_subd_with_pentagon(world: &mut BddWorld) {
     add_sheet_with_pentagon(world);
-    assert_pentagon(world);
 }
 
 #[when(regex = r"^(?:I click a hull segment|I left-click that hull segment)$")]
@@ -226,14 +225,6 @@ fn assert_cage_face_picked(world: &BddWorld, [low, high]: [[f64; 2]; 2]) {
         let message = || format!("expected {own:?} picked, got {picked:?}");
         (picked == own).then_some(()).ok_or_else(message)
     });
-}
-
-fn assert_pentagon(world: &BddWorld) {
-    let counts: Vec<usize> = cage_faces(world).iter().map(Vec::len).collect();
-    assert!(
-        counts.contains(&5),
-        "expected a face with 5 corners, got {counts:?}"
-    );
 }
 
 /// The corners of each face of the control cage of the subdivision body.

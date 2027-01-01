@@ -13,7 +13,7 @@ use oblikovati_workspace::DocumentFiles;
 
 const VALUE: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
 /// The color of a selected item in the view.
-const PICKED: [f32; 4] = [0.18, 0.83, 0.75, 1.0];
+pub(in crate::runtime) const PICKED: [f32; 4] = [0.18, 0.83, 0.75, 1.0];
 /// A needle outside the display thresholds.
 const FADED: [f32; 4] = [0.55, 0.55, 0.55, 1.0];
 const PROBLEM: [f32; 4] = [0.95, 0.25, 0.2, 1.0];

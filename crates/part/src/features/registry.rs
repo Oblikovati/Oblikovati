@@ -23,7 +23,7 @@ use crate::{
             object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
             planarize, project_curve,
             reverse_uv::REVERSE_UV_SPEC,
-            subdiv_revolve, surface_curve, surface_primitive, surface_repair,
+            subdiv_revolve, subdiv_tools, surface_curve, surface_primitive, surface_repair,
             symmetric_fillet::SYMMETRIC_FILLET_SPEC,
             symmetry_align::SYMMETRY_ALIGN_SPEC,
             zero_transforms::ZERO_TRANSFORMS_SPEC,
@@ -452,6 +452,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::AxisScale, &AXIS_SCALE_SPEC),
     (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
     (PartFeatureKind::BreakJoin, &break_join::BREAK_JOIN_SPEC),
+    (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
 ];
 
 const _: () = {
@@ -494,6 +495,5 @@ fn upsert_feature(
         return doc.replace_feature(id, recipe.clone()).map(|_| ());
     }
     let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
-    doc.append_feature(&name, recipe.clone())?;
-    Ok(())
+    doc.append_feature(&name, recipe.clone()).map(|_| ())
 }

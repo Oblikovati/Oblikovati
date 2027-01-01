@@ -15,6 +15,8 @@ pub(super) struct MeshTool {
     selection: (&'static str, usize, Option<usize>),
     /// The fields that only some operations have.
     pub(super) fields: &'static [&'static str],
+    /// The text of the button that does the same as OK. An empty text is no button.
+    button: &'static str,
 }
 
 const ONE: (&str, usize, Option<usize>) = ("Mesh or Surface", 1, Some(1));
@@ -26,6 +28,7 @@ const fn tool(
     [title, prompt]: [&'static str; 2],
     selection: (&'static str, usize, Option<usize>),
     fields: &'static [&'static str],
+    button: &'static str,
 ) -> MeshTool {
     MeshTool {
         label,
@@ -34,6 +37,7 @@ const fn tool(
         prompt,
         selection,
         fields,
+        button,
     }
 }
 
@@ -46,54 +50,63 @@ const TOOLS: [MeshTool; 9] = [
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
         ONE,
         &[],
+        "",
     ),
     tool(
         ["Fill Holes", "fillHoles"],
         ["Mesh Hole Fill Control", "Pick a mesh."],
         ONE,
-        &["quality", "holeSize", "reset", PanelControlSpec::ACCEPT],
+        &["quality", "holeSize", "reset"],
+        "Fill All",
     ),
     tool(
         ["Smooth", "smooth"],
         ["Mesh Smooth Control", "Select a mesh."],
         ONE,
         &["passes", "strength"],
+        "Smooth",
     ),
     tool(
         ["Reduce", "reduce"],
         ["Mesh Reduce Control", "Select a mesh to reduce."],
         ONE,
         &["triangles"],
+        "Reduce",
     ),
     tool(
         ["Offset", "offset"],
         ["Mesh Offset Control", "Select a mesh."],
         ONE,
         &["distance", "output"],
+        "Offset",
     ),
     tool(
         ["Weld Vertices", "weld"],
         ["Mesh Weld Vertices", "Select a mesh."],
         ONE_MESH,
         &["weldTolerance"],
+        "Weld Vertices",
     ),
     tool(
         ["Stitch", "stitch"],
         ["Mesh Stitch Control", "Pick a mesh with seams to stitch."],
         ONE_MESH,
         &["stitchTolerance"],
+        "Stitch",
     ),
     tool(
         ["Merge", "merge"],
         ["Mesh Merge", "Select the meshes to merge."],
         SEVERAL,
         &[],
+        "Merge",
     ),
     tool(
         ["Boundaries", BOUNDARIES],
         ["Mesh Boundaries", "Select a mesh."],
         ONE_MESH,
         &[],
+        "Extract All",
     ),
 ];
 
@@ -139,7 +152,12 @@ pub(super) fn chosen_tool(values: &InitialPanelValues) -> &'static MeshTool {
 
 /// Example: `is_shown("triangles", values)` is true for the operation Reduce.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    matches!(field, "surfaces" | "operation") || chosen_tool(values).fields.contains(&field)
+    let tool = chosen_tool(values);
+    match field {
+        "surfaces" | "operation" => true,
+        PanelControlSpec::ACCEPT => !tool.button.is_empty(),
+        _ => tool.fields.contains(&field),
+    }
 }
 
 /// The prompt of the operation; example: `prompt(values)`.
@@ -147,7 +165,7 @@ pub(crate) fn prompt(values: &InitialPanelValues) -> &'static str {
     chosen_tool(values).prompt
 }
 
-/// Give the panel the title and the selection of its operation. A panel that edits a feature keeps
+/// Give the panel the title, the selection, and the button of its operation. A panel that edits a feature keeps
 /// its title.
 ///
 /// Example: `fit_panel(&mut panel, mode, values)`.
@@ -161,21 +179,24 @@ pub(crate) fn fit_panel(
         panel.title = tool.title.into();
     }
     let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
-    controls.for_each(|control| fit_selection(control, tool.selection));
+    controls.for_each(|control| fit_control(control, tool));
 }
 
-fn fit_selection(
-    control: &mut PanelControlSpec,
-    (name, least, most): (&str, usize, Option<usize>),
-) {
-    if let PanelControlSpec::Selector {
-        label,
-        min_count,
-        max_count,
-        ..
-    } = control
-    {
-        (*label, *min_count, *max_count) = (name.into(), least, most);
+fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
+    match control {
+        PanelControlSpec::Selector {
+            label,
+            min_count,
+            max_count,
+            ..
+        } => {
+            let (name, least, most) = tool.selection;
+            (*label, *min_count, *max_count) = (name.into(), least, most);
+        }
+        PanelControlSpec::Button { id, label, .. } if id == PanelControlSpec::ACCEPT => {
+            *label = tool.button.into();
+        }
+        _ => {}
     }
 }
 

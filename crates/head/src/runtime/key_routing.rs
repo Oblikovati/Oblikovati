@@ -7,15 +7,41 @@ use oblikovati_command_core::{
     BindingScope, KeyInputEvent, RouteDecision, RouterContext, TriggerMode,
 };
 use oblikovati_gui::{GuiAccessibleRole, PropertyPanelEvent};
-use oblikovati_viewport::{ViewportModifiers, ViewportPhysicalKey};
+use oblikovati_viewport::{ViewportEvent, ViewportInput, ViewportModifiers, ViewportPhysicalKey};
 use oblikovati_workspace::DocumentFiles;
 
 /// The frames between a press on a text field and the frame that tells that it takes the keys.
 const FRAMES_TO_FOCUS: u64 = 2;
+const SHIFT: ViewportModifiers = ViewportModifiers {
+    shift: true,
+    control: false,
+    alt: false,
+    super_key: false,
+};
 /// The title of the window with the chord for Apply.
 const APPLICATION_OPTIONS: &str = "Application Options";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Give a key and its text to the Command Window, the running tool, or a command. `true` when the
+    /// GUI must not get the event.
+    pub(super) fn try_route_key_event(&mut self, event: &ViewportEvent) -> bool {
+        match event {
+            ViewportEvent::Input(ViewportInput::PhysicalKey {
+                key,
+                pressed,
+                modifiers,
+                ..
+            }) => {
+                self.frame.line_has_text = false;
+                self.route_physical_key(*key, *modifiers, *pressed)
+            }
+            // Dear ImGui handles fast keys some frames later. The field of the line then has the
+            // keyboard, and the line "REL 3" became "REL 3EL 3" (#4405).
+            ViewportEvent::Input(ViewportInput::Text(_)) => self.frame.line_has_text,
+            _ => false,
+        }
+    }
+
     pub(super) fn route_physical_key(
         &mut self,
         key: ViewportPhysicalKey,
@@ -65,6 +91,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_plain = modifiers == ViewportModifiers::default();
         if is_plain && self.shell.command_window().focus_requested() {
             event.text = event.text.or(input_routing::separator_char(event.key));
+        }
+        // The mode of Patch Precision is a word such as REL, thus a capital letter is no shortcut.
+        if modifiers == SHIFT && event.text.is_some() && self.precision_runs() {
+            event.modifiers.shift = false;
         }
         event
     }
@@ -218,7 +248,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn apply_key_route_decision(&mut self, decision: RouteDecision, event: &KeyInputEvent) -> bool {
         match decision {
-            RouteDecision::BeginCommandTyping { .. } => self.shell.apply_route_decision(&decision),
+            RouteDecision::BeginCommandTyping { .. } => {
+                self.frame.line_has_text = true;
+                self.shell.apply_route_decision(&decision)
+            }
             RouteDecision::InvokeOperation {
                 command_id,
                 pressed: true,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Consolidated 7-panel `Surface` ribbon tab, key tips, and live surfacing controls
+//! Consolidated 9-panel `Surface` ribbon tab, key tips, and live surfacing controls
 //! (`RIBBON-DESIGN.md`, #4248).
 
 #[path = "ribbon_advanced_surfacing_entries.rs"]
@@ -11,11 +11,11 @@ use crate::{GuiCommandState, GuiShellAction};
 use entries::{
     SurfacingRibbonEntry, blend_fillet_panel_entries, create_panel_entries, curves_panel_entries,
     evaluate_panel_entries, modify_panel_entries, sculpt_refine_panel_entries,
-    solidify_panel_entries, work_symmetry_panel_entries,
+    solidify_panel_entries, subdiv_panel_entries, work_symmetry_panel_entries,
 };
 use imgui::Ui;
 
-/// The 8 canonical ordered panels of the `Surface` Part ribbon tab (`RIBBON-DESIGN.md`).
+/// The 9 canonical ordered panels of the `Surface` Part ribbon tab (`RIBBON-DESIGN.md`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum SurfacingRibbonPanel {
     Curves,
@@ -23,18 +23,20 @@ pub(crate) enum SurfacingRibbonPanel {
     BlendFillet,
     Modify,
     SculptRefine,
+    Subdivision,
     Solidify,
     WorkSymmetry,
     Evaluate,
 }
 
 impl SurfacingRibbonPanel {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Curves,
         Self::Create,
         Self::BlendFillet,
         Self::Modify,
         Self::SculptRefine,
+        Self::Subdivision,
         Self::Solidify,
         Self::WorkSymmetry,
         Self::Evaluate,
@@ -47,6 +49,7 @@ impl SurfacingRibbonPanel {
             Self::BlendFillet => "Blend & Fillet",
             Self::Modify => "Modify",
             Self::SculptRefine => "Sculpt & Refine",
+            Self::Subdivision => "Subdivision",
             Self::Solidify => "Solidify",
             Self::WorkSymmetry => "Work & Symmetry",
             Self::Evaluate => "Evaluate",
@@ -69,6 +72,7 @@ impl SurfacingRibbonPanel {
             Self::BlendFillet => blend_fillet_panel_entries(),
             Self::Modify => modify_panel_entries(),
             Self::SculptRefine => sculpt_refine_panel_entries(),
+            Self::Subdivision => subdiv_panel_entries(),
             Self::Solidify => solidify_panel_entries(),
             Self::WorkSymmetry => work_symmetry_panel_entries(),
             Self::Evaluate => evaluate_panel_entries(),

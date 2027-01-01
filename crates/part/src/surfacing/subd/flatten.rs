@@ -18,6 +18,16 @@ use crate::{
 /// Vertices of a cage with their moves in cm.
 pub(super) type VertexMoves = Vec<(usize, [f64; 3])>;
 
+fn has_cage(definition: &PartFeatureDefinition) -> bool {
+    match definition {
+        PartFeatureDefinition::Freeform(_) => true,
+        PartFeatureDefinition::Surfacing(made) => {
+            matches!(made.operation(), SurfacingOperation::SubdSurface { .. })
+        }
+        _ => false,
+    }
+}
+
 impl PartDocument {
     /// The features with a control cage whose body is in the part, in the order of the features.
     /// A form that a later tool replaced is not one of them.
@@ -30,16 +40,13 @@ impl PartDocument {
         let features = self.features().features().iter();
         let mut shown = Vec::new();
         for feature in features.filter(|feature| !feature.suppressed()) {
-            let has_cage = match feature.definition() {
-                PartFeatureDefinition::Freeform(_) => true,
-                PartFeatureDefinition::Surfacing(made) => {
-                    let replaced = made.in_place_target_feature_id();
-                    shown.retain(|form| Some(FeatureId(*form)) != replaced);
-                    matches!(made.operation(), SurfacingOperation::SubdSurface { .. })
-                }
-                _ => false,
-            };
-            if has_cage {
+            if let PartFeatureDefinition::Surfacing(made) = feature.definition() {
+                let replaced = made.replacements();
+                let replaced = replaced.filter_map(|(_, source)| source.bound_feature_id());
+                let replaced: Vec<FeatureId> = replaced.collect();
+                shown.retain(|form| !replaced.contains(&FeatureId(*form)));
+            }
+            if has_cage(feature.definition()) {
                 shown.push(feature.id().0);
             }
         }

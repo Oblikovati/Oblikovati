@@ -46,6 +46,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) want_text_input: bool,
     /// The frame in which the user pressed a text field; the field takes the keys some frames later.
     pub(super) text_press: Option<u64>,
+    /// The Command Window already has the character of the last key.
+    pub(super) line_has_text: bool,
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
     /// Dynamic dimension input fields are enabled while sketching in 3D.
@@ -209,6 +211,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
+    /// The document of the running Query Edit tool.
+    pub(super) query_edit: Option<DocumentId>,
+    /// The input curves of the feature that Query Edit opened.
+    pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
@@ -299,6 +305,7 @@ impl RuntimeFrameState {
         self.view_tools.stop();
         self.construction_plane.stop();
         self.direct_body_pick.stop();
+        self.query_edit = None;
         self.cv_moves.stop();
         self.keypoint_drags.stop();
     }
