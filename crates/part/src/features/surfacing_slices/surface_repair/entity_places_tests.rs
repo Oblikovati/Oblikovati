@@ -3,7 +3,7 @@
 use super::mesh_tools::tests::add_mesh;
 use crate::{
     features::test_args_fixture::{Fixture, fixture},
-    surfacing::mesh::sheets::sheet,
+    surfacing::mesh::test_sheets::sheet,
 };
 use oblikovati_api::wire::METHOD_BODY_LIST;
 use oblikovati_command_core::GeometryKind;

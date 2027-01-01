@@ -24,10 +24,10 @@ mod region;
 pub mod repair;
 mod repair_helpers;
 mod section;
-#[cfg(test)]
-pub(crate) mod sheets;
 mod shells;
 mod smooth;
+#[cfg(test)]
+pub(crate) mod test_sheets;
 mod thin_plate;
 
 #[cfg(test)]

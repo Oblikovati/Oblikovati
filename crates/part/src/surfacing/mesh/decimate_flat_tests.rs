@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    super::{MeshDefects, decimate_large::decimate_mesh_spatial_clustering, sheets::sheet},
+    super::{MeshDefects, decimate_large::decimate_mesh_spatial_clustering, test_sheets::sheet},
     *,
 };
 

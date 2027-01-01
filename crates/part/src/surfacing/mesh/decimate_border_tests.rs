@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::super::{
-    decimate_large::decimate_mesh_spatial_clustering, mesh_deviation, sheets::sheet,
+    decimate_large::decimate_mesh_spatial_clustering, mesh_deviation, test_sheets::sheet,
 };
 
 /// The border of the coarse mesh was 0.8 mm inside the border of the source.

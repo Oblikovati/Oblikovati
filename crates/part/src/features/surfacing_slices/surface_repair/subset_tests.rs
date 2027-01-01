@@ -8,7 +8,7 @@ use crate::{
         PartFeatureKind as Kind,
         test_args_fixture::{Fixture, fixture, selected, typed},
     },
-    surfacing::mesh::{TriangleMesh, sheets::sheet},
+    surfacing::mesh::{TriangleMesh, test_sheets::sheet},
 };
 
 /// 4 x 4 cells with two triangles each: half of them flat, and half of them in a steep plane.

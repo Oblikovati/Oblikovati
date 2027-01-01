@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
-    super::{border_loops, sheets::sheet},
+    super::{border_loops, test_sheets::sheet},
     *,
 };
 

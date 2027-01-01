@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The distance to a triangle and between meshes (#4405).
-use super::{super::sheets::sheet, *};
+use super::{super::test_sheets::sheet, *};
 
 #[test]
 fn the_nearest_place_is_in_the_triangle_or_on_its_border() {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use super::{super::sheets::sheet, *};
+use super::{super::test_sheets::sheet, *};
 
 fn region(at: Vec3, reach: RegionReach, steps: &[RegionStep]) -> MeshRegion {
     MeshRegion {

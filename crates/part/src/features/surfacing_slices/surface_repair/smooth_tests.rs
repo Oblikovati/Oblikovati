@@ -8,7 +8,7 @@ use crate::{
         PartFeatureKind as Kind,
         test_args_fixture::{fixture, typed},
     },
-    surfacing::mesh::{MeshRegion, RegionReach, sheets::sheet, weld_duplicate_vertices},
+    surfacing::mesh::{MeshRegion, RegionReach, test_sheets::sheet, weld_duplicate_vertices},
 };
 
 fn noise() -> TriangleMesh {

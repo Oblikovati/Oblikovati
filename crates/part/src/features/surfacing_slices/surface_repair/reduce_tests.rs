@@ -8,7 +8,7 @@ use crate::{
         PartFeatureKind as Kind,
         test_args_fixture::{chosen, fixture, typed},
     },
-    surfacing::mesh::sheets::sheet,
+    surfacing::mesh::test_sheets::sheet,
 };
 
 /// 128 triangles in one plane, thus two triangles have the same shape.

@@ -8,7 +8,7 @@ use crate::{
         PartFeatureKind, PartFeatureSlice,
         test_args_fixture::{Fixture, fixture, typed},
     },
-    surfacing::mesh::sheets::sheet,
+    surfacing::mesh::test_sheets::sheet,
 };
 
 /// The display of the preview: the feature is in a copy of the part.
