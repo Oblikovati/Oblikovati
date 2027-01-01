@@ -260,7 +260,7 @@ fn assert_spatial_host_curves(e: &mut WireEnv3D, l0: u64, sp: u64, hx: u64) {
     let eh = cmd3d(
         e,
         METHOD_SKETCH3_D_EDIT_HELIX,
-        json!({"sketchIndex": 0, "entity": hx, "mode": "pitchHeight", "height": "24 mm", "taper": "5 deg", "clockwise": true, "startAngle": "30 deg"}),
+        json!({"sketchIndex": 0, "entity": hx, "mode": "pitchHeight", "height": "24 mm", "taper": "1 mm", "clockwise": true, "startAngle": "30 deg"}),
     );
     let sh1 = cmd3d(
         e,

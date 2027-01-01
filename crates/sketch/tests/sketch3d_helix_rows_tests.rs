@@ -150,8 +150,29 @@ fn a_combination_that_is_not_possible_tells_its_reason() {
         let cause = fx.refusal(METHOD_SKETCH3_D_ADD_ENTITY, &request);
         assert!(cause.contains(reason), "{cause}");
     }
-    let taper = json!({ "sketchIndex": 0, "entity": helix, "taper": "5 deg" });
+    let taper = json!({ "sketchIndex": 0, "entity": helix, "taper": "1 mm" });
     let cause = fx.refusal(METHOD_SKETCH3_D_EDIT_HELIX, &taper);
     assert!(cause.contains("rows and a taper"), "{cause}");
     assert_eq!(variations(&fx).len(), 1, "a refusal adds nothing");
+}
+
+/// The taper was a length for each turn in one request and an angle in the other (#4405).
+#[test]
+fn the_taper_is_the_growth_in_one_turn_in_both_requests() {
+    let mut cone = constant();
+    cone["taper"] = json!("2 mm");
+    let (made, _) = with_helix(cone);
+    let (mut fx, helix) = with_helix(constant());
+    let edit = json!({ "sketchIndex": 0, "entity": helix, "taper": "2 mm" });
+    let view = fx.cmd(METHOD_SKETCH3_D_EDIT_HELIX, edit);
+    let angle = |fx: &WireFixture| fx.sketches.spatial_sketches()[0].helices()[0].taper_radians;
+    assert!(angle(&fx) != 0.0);
+    assert_eq!(angle(&fx), angle(&made));
+    let is_growth = |view: &Value| (view["taper"].as_f64().expect("taper") - 0.2).abs() < 1e-12;
+    assert!(is_growth(&view), "{view}");
+    let pitch = json!({ "sketchIndex": 0, "entity": helix, "pitch": "20 mm" });
+    let view = fx.cmd(METHOD_SKETCH3_D_EDIT_HELIX, pitch);
+    assert!(is_growth(&view), "a new pitch keeps the growth: {view}");
+    let turned = json!({ "sketchIndex": 0, "entity": helix, "taper": "5 deg" });
+    fx.refusal(METHOD_SKETCH3_D_EDIT_HELIX, &turned);
 }
