@@ -69,12 +69,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         widget.role == GuiAccessibleRole::StaticText && texts.any(|text| *text == widget.label)
     }
 
-    /// The marks at `position` that no panel covers, in the order that they are drawn.
+    /// The marks at `position` that no panel covers, the one above the others first.
     pub(super) fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
         if self.frame.popup_open {
             return Vec::new();
         }
-        let marks = self.frame.marks.shown.iter().copied();
+        // The view draws the last one above the others, and the user means the one that he sees.
+        let marks = self.frame.marks.shown.iter().rev().copied();
         let mut hits: Vec<_> = marks
             .filter(|mark| bounds_contain(mark.bounds, position))
             .collect();
