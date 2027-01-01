@@ -194,7 +194,7 @@ fn the_menu_at_two_marks_is_for_the_selected_mark_or_else_for_the_first() {
     let ids: Vec<_> = hits.iter().map(|mark| mark.constraint).collect();
     assert_eq!(ids.len(), 2, "two marks at one place");
     let drawn = rt.frame.marks.shown.iter().map(|mark| mark.constraint);
-    let last = drawn.filter(|id| ids.contains(id)).last();
+    let last = drawn.rev().find(|id| ids.contains(id));
     assert_eq!(
         Some(ids[0]),
         last,

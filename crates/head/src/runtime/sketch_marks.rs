@@ -76,9 +76,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         // The view draws the last one above the others, and the user means the one that he sees.
         let marks = self.frame.marks.shown.iter().rev().copied();
-        let mut hits: Vec<_> = marks
-            .filter(|mark| bounds_contain(mark.bounds, position))
-            .collect();
+        let under = marks.filter(|mark| bounds_contain(mark.bounds, position));
+        let mut hits: Vec<_> = under.collect();
         // A label is also a widget of the frame; each other widget there covers the marks.
         let widgets = self.frame.accessible_widgets.iter();
         let own = |bounds| {
