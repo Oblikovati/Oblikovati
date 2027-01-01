@@ -127,6 +127,7 @@ mod prompt_preferences;
 mod recent_documents;
 mod relation_tool_menu;
 mod relationships;
+mod ribbon_settings;
 pub mod scene_upload;
 mod script_run;
 mod section_view_modals;

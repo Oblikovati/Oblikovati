@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Strokes of one 3D sketch (#4308).
 
-use super::spatial_style::{SpatialCurveLook, SpatialCurveLooks};
+use super::spatial_style::{SpatialCurveLook, SpatialCurveLooks, free_or_fixed};
 use super::types::{
     SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
     SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive,
@@ -53,7 +53,8 @@ impl SpatialStrokes {
         // A hidden polygon hides its vertices, and no click finds them.
         let points = self.0.points().iter();
         for point in points.filter(|it| !self.0.is_hidden_spline_interior_vertex(it.id)) {
-            batch.items.push(spatial_point_item(sketch, point, palette));
+            let color = free_or_fixed(&self.0, point.id, palette);
+            batch.items.push(spatial_point_item(sketch, point, color));
         }
     }
 
@@ -172,7 +173,7 @@ fn helix_axis_item(
 fn spatial_point_item(
     sketch: u64,
     point: &crate::spatial_sketch::SpatialSketchPoint,
-    palette: &SketchOverlayPalette,
+    color: &oblikovati_api::types::Rgba,
 ) -> SketchRenderItem {
     SketchRenderItem {
         entity_key: Some((sketch, point.id.0)),
@@ -180,7 +181,7 @@ fn spatial_point_item(
         primitive: SketchRenderPrimitive::Point3D {
             position: point.position,
             style: SketchPointStyle::Dot,
-            color: palette.geometry.clone(),
+            color: color.clone(),
             transient: false,
         },
     }

@@ -449,7 +449,7 @@ fn orthonormalize_x_axis(unit_normal: [f64; 3], raw_x: [f64; 3]) -> Option<[f64;
     ])
 }
 
-fn orthogonal_axis(normal: [f64; 3]) -> [f64; 3] {
+pub(super) fn orthogonal_axis(normal: [f64; 3]) -> [f64; 3] {
     let ref_axis = if normal[0].abs() < 0.9 {
         [1.0, 0.0, 0.0]
     } else {

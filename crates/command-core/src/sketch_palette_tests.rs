@@ -89,6 +89,21 @@ fn palettes_copy_exact_tokens_and_ignore_unrelated_chrome_edits() {
     assert!(dark.curvature.g > dark.curvature.r.max(dark.curvature.b) + 0.15);
 }
 
+#[test]
+fn a_fully_constrained_curve_is_white_on_a_dark_theme_and_dark_on_a_light_one() {
+    let background = |level: f32| {
+        SketchOverlayPalette::from_tokens(|_| Rgba {
+            r: level,
+            g: level,
+            b: level,
+            a: 1.0,
+        })
+    };
+    let fixed = background(0.1).fully_constrained;
+    assert_eq!([fixed.r, fixed.g, fixed.b], [1.0; 3]);
+    assert!(!is_light_background(&background(0.9).fully_constrained));
+}
+
 fn largest_difference(one: &Rgba, other: &Rgba) -> f32 {
     let channels = [one.r - other.r, one.g - other.g, one.b - other.b];
     channels.into_iter().map(f32::abs).fold(0.0, f32::max)
