@@ -3,6 +3,9 @@
 
 use crate::world::BddWorld;
 
+/// Number of places between the two ends of a straight drag.
+const STEPS: usize = 8;
+
 /// The button and the held keys of a drag.
 #[derive(Clone, Copy, Debug)]
 pub struct HeldDrag<'a> {
@@ -27,10 +30,30 @@ impl BddWorld {
         from: [i16; 2],
         to: [i16; 2],
     ) -> Result<(), String> {
+        let way = crate::input_actions::interpolate_drag_points(from, to, STEPS);
+        self.drag_along(held, from, &way)
+    }
+
+    /// Press at `from`, go through each pixel of `way`, and release at the last one.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_bdd_core::{BddWorld, HeldDrag};
+    /// let pen = HeldDrag { button: 1, keys: &[] };
+    /// let _ = BddWorld::new().drag_along(pen, [100, 100], &[[110, 105], [120, 102]]);
+    /// ```
+    pub fn drag_along(
+        &mut self,
+        held: HeldDrag<'_>,
+        from: [i16; 2],
+        way: &[[i16; 2]],
+    ) -> Result<(), String> {
         #[cfg(target_os = "linux")]
-        x11::drag(&mut self.provenance, held, [from, to])?;
+        x11::drag(&mut self.provenance, held, from, way)?;
         #[cfg(not(target_os = "linux"))]
-        return Err(format!("{held:?} from {from:?} to {to:?}: expected Linux"));
+        return Err(format!(
+            "{held:?} from {from:?} along {way:?}: expected Linux"
+        ));
         #[cfg(target_os = "linux")]
         {
             self.settle_input();
@@ -41,9 +64,7 @@ impl BddWorld {
 
 #[cfg(target_os = "linux")]
 mod x11 {
-    use super::super::{
-        DRAG_PACE, focus_x11_oblikovati, interpolate_drag_points, resolve_keycodes, send_xtest_key,
-    };
+    use super::super::{DRAG_PACE, focus_x11_oblikovati, resolve_keycodes, send_xtest_key};
     use super::HeldDrag;
     use crate::input::{InputChannelProvenance, InputProvenanceLedger, x11_connect, xtest_move};
     use x11rb::{
@@ -54,13 +75,11 @@ mod x11 {
         rust_connection::RustConnection,
     };
 
-    /// Number of places between the two ends of a drag.
-    const STEPS: usize = 8;
-
     pub(super) fn drag(
         ledger: &mut InputProvenanceLedger,
         held: HeldDrag<'_>,
-        [from, to]: [[i16; 2]; 2],
+        from: [i16; 2],
+        way: &[[i16; 2]],
     ) -> Result<(), String> {
         let (conn, screen) = x11_connect()?;
         let root = conn.setup().roots[screen].root;
@@ -70,14 +89,14 @@ mod x11 {
         for key in &keys {
             send_xtest_key(&conn, root, KEY_PRESS_EVENT, *key, "held key press")?;
         }
-        let moved = move_with(&conn, root, held.button, [from, to]);
+        let moved = move_with(&conn, root, held.button, way);
         // A key that stays down would change all later input.
         for key in keys.iter().rev() {
             send_xtest_key(&conn, root, KEY_RELEASE_EVENT, *key, "held key release")?;
         }
         moved?;
         conn.flush().map_err(|e| format!("X11 flush: {e}"))?;
-        let label = format!("x11_drag({held:?}, {from:?}, {to:?})");
+        let label = format!("x11_drag({held:?}, {from:?}, {:?})", way.last());
         ledger.record(label, InputChannelProvenance::NativeOsX11XTest)
     }
 
@@ -85,12 +104,12 @@ mod x11 {
         conn: &RustConnection,
         root: u32,
         button: u8,
-        [from, to]: [[i16; 2]; 2],
+        way: &[[i16; 2]],
     ) -> Result<(), String> {
         // XTest has one request for keys and buttons.
         send_xtest_key(conn, root, BUTTON_PRESS_EVENT, button, "held drag press")?;
-        for at in interpolate_drag_points(from, to, STEPS) {
-            xtest_move(conn, root, at)?;
+        for at in way {
+            xtest_move(conn, root, *at)?;
             std::thread::sleep(DRAG_PACE);
         }
         send_xtest_key(

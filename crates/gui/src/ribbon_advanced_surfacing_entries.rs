@@ -12,6 +12,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let mut entries = vec![
         entry("CV Curve", "Surface.CvCurve"),
         entry("Edit-Point Curve", "Surface.EditPointCurve"),
+        entry("New Sketch Curve", "Surface.SketchCurve"),
     ];
     entries.extend(blend_curve_entries());
     entries.extend(keypoint_curve_entries());

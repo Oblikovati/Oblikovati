@@ -62,7 +62,7 @@ pub(super) const CONTROL: SectionBlueprint = open_section(
     ],
 );
 
-fn is_fit(values: &InitialPanelValues) -> bool {
+pub(super) fn is_fit(values: &InitialPanelValues) -> bool {
     values.get(PURPOSE) == Some(&PanelValue::Choice(FIT.into()))
 }
 
@@ -75,6 +75,13 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         DEVIATION => is_fit(values) && !is_on(values, MODIFY, false),
         _ => is_fit(values) || !OWN.contains(&field),
     }
+}
+
+/// Show a curve with a given number of spans. Its original is there, or the fit replaced it.
+pub(super) fn show(values: &mut InitialPanelValues) {
+    let is_kept = values.remove(KEEP_ORIGINALS) != Some(PanelValue::Toggle(false));
+    values.insert(PURPOSE.into(), PanelValue::Choice(FIT.into()));
+    values.insert(MODIFY.into(), PanelValue::Toggle(!is_kept));
 }
 
 /// The values that Fit Curve starts with and a rebuild does not have.

@@ -6,6 +6,7 @@
 pub(crate) mod fit;
 mod panel;
 mod rebuild;
+mod refit;
 mod shown;
 mod wire_add;
 
@@ -18,7 +19,10 @@ use crate::{
     },
 };
 pub(crate) use panel::is_shown;
-pub(crate) use rebuild::{COMMAND as REBUILD_COMMAND, REBUILD_CURVE_SPEC};
+pub(crate) use rebuild::{
+    COMMAND as REBUILD_COMMAND, REBUILD_CURVE_SPEC, is_shown as rebuild_shows,
+    prompt as rebuild_prompt, title as rebuild_title,
+};
 pub(crate) use wire_add::{EDIT_CURVE_ARGS, add_edited_curve};
 
 pub(crate) const COMMAND: &str = "Surface.EditCurve";
@@ -47,7 +51,20 @@ const TOOLS: [CurveTool; 9] = [
     tool(
         "Rebuild",
         REBUILD,
-        &["curve", "operation", "degree", "spans", KEEP_ORIGINALS],
+        &[
+            "curve",
+            "operation",
+            "degree",
+            "spans",
+            KEEP_ORIGINALS,
+            "rebuildType",
+            "tolerance",
+            "maxSpans",
+            "maxSpansFactor",
+            "cvs",
+            "smooth",
+            "second",
+        ],
     ),
     tool(
         "Fair",

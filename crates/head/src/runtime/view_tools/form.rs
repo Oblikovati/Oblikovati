@@ -185,6 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_move_panel(name, value)
             || self.edit_pivot_panel(name, value)
             || self.edit_vector_panel(name, value)
+            || self.edit_stroke_panel(name, value)
             || self.edit_set_lister(name, value)
     }
 

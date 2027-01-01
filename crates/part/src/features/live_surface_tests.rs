@@ -9,6 +9,7 @@ use crate::{
         surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation},
     },
     features::PartFeatureKind as Kind,
+    kernel::ReferenceShape,
     tolerances::COARSE_SOLVER_TOL,
     vec3,
 };
@@ -341,5 +342,126 @@ fn a_curvature_fillet_between_flat_faces_is_curvature_continuous() {
         let args = json!({ "a": side, "b": { "bodyIndex": index } });
         let found = part.request(METHOD_ANALYSIS_CONTINUITY, &args).unwrap();
         assert_eq!(found["achieved"], "G2", "{found}");
+    }
+}
+
+/// An extruded surface has no caps, and its faces have names of their own (#4405).
+#[test]
+fn a_bridge_uses_each_face_of_an_extruded_surface() {
+    let mut part = fixture();
+    let sheet = json!({
+        "sketchIndex": 0, "profileIndex": 0, "distance": "2 cm",
+        "operation": "new", "surface": true
+    });
+    part.add("extrude", sheet);
+    let sheet = newest(&part);
+    part.add("networkSurface", rows([0.0, 9.0, 0.0], [0.0, 1.0, 0.0]));
+    let other = newest(&part);
+    let other = face_of(&mut part, other);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let keys = evaluated.face_reference_keys(sheet).unwrap();
+    assert_eq!(keys.len(), 4);
+    for key in keys {
+        let key = crate::kernel::body_queries::hex_key(&key);
+        let faces = json!({ "surfaceKeys": [key, other] });
+        part.add("bridgeSurface", faces);
+    }
+}
+
+/// The contract gives the edges of `alignSurface` as reference keys (#4405).
+#[test]
+fn an_alignment_accepts_the_keys_of_the_two_edges() {
+    let mut part = fixture();
+    let bodies = [0.0, 9.0].map(|y| {
+        part.add("networkSurface", rows([0.0, y, 0.0], [0.0, 1.0, 0.0]));
+        newest(&part)
+    });
+    let mut edge = |feature, y: f64| {
+        let middle = middles(&mut part, feature);
+        let near = |at: &[f64; 3]| vec3::dist(*at, [3.0, y, 0.0]) < COARSE_SOLVER_TOL;
+        let index = middle.iter().position(near).unwrap();
+        edge_at(&mut part, feature, index)
+    };
+    let edges = [edge(bodies[0], 6.0), edge(bodies[1], 9.0)];
+    let faces = bodies.map(|body| face_of(&mut part, body));
+    let args = json!({
+        "masterFaceKey": faces[0], "masterEdgeKey": edges[0],
+        "slaveFaceKey": faces[1], "slaveEdgeKey": edges[1], "continuity": "g1"
+    });
+    let mut wrong = args.clone();
+    wrong["slaveEdgeKey"] = json!(edges[0]);
+    let error = part.try_add("alignSurface", wrong).unwrap_err();
+    assert!(
+        error.contains("an edge on a side of the surface"),
+        "{error}"
+    );
+    part.add("alignSurface", args);
+    let aligned = newest(&part);
+    let moved = middles(&mut part, aligned);
+    let is_joined = |at: &[f64; 3]| vec3::dist(*at, [3.0, 6.0, 0.0]) < COARSE_SOLVER_TOL;
+    assert!(moved.iter().any(is_joined), "{moved:?}");
+}
+
+#[test]
+fn a_cv_sculpt_has_its_browser_name() {
+    let mut part = fixture();
+    part.add("networkSurface", rows([0.0; 3], [0.0, 1.0, 0.0]));
+    let surface = newest(&part);
+    let args = json!({
+        "targetFaceKey": face_of(&mut part, surface),
+        "deltas": [{ "i": 1, "j": 1, "dx": 0.0, "dy": 0.0, "dz": 0.2 }]
+    });
+    let reply = part.add("cvSculpt", args);
+    assert_eq!(reply["name"], "CV Sculpt1", "{reply}");
+}
+
+/// A plate of a surface made its own body, thus a pattern repeats the body (#4405).
+#[test]
+fn a_pattern_repeats_the_plate_of_a_surface() {
+    let mut part = fixture();
+    part.add("networkSurface", rows([0.0; 3], [0.0, 1.0, 0.0]));
+    let surface = newest(&part);
+    let plate = json!({
+        "thickness": "1 cm", "direction": "positive", "operation": "newSolid",
+        "faceRefs": [face_of(&mut part, surface)], "name": "Plate"
+    });
+    part.add("thicken", plate);
+    let args = json!({ "sourceFeatures": ["Plate"], "countX": 3, "stepX": [6.0, 0.0, 0.0] });
+    part.add("patternRectangular", args);
+    assert!((part.volume() - 108.0).abs() < COARSE_SOLVER_TOL);
+}
+
+/// The flat faces of a plate of a surface are splines. An assembly uses them as planes (#4405).
+#[test]
+fn a_flat_spline_face_of_a_plate_is_a_plane_to_an_assembly() {
+    let mut part = fixture();
+    part.add("networkSurface", rows([0.0; 3], [0.0, 1.0, 0.0]));
+    let surface = newest(&part);
+    let plate = json!({
+        "thickness": "1 cm", "direction": "positive", "operation": "newSolid",
+        "faceRefs": [face_of(&mut part, surface)]
+    });
+    part.add("thicken", plate);
+    let plate = newest(&part);
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let keys = evaluated.face_reference_keys(plate).unwrap();
+    assert_eq!(keys.len(), 6);
+    let planes: Vec<_> = keys
+        .iter()
+        .map(|key| {
+            let key = crate::kernel::body_queries::hex_key(key);
+            match evaluated.reference_shape(&key).unwrap() {
+                ReferenceShape::Plane { at, normal, .. } => (at, normal),
+                other => panic!("{other:?}"),
+            }
+        })
+        .collect();
+    let sum = planes
+        .iter()
+        .fold([0.0; 3], |sum, (at, _)| vec3::add(sum, *at));
+    let middle = vec3::scale(sum, 1.0 / 6.0);
+    for (at, normal) in planes {
+        let outward = vec3::dot(vec3::sub(at, middle), normal);
+        assert!(outward > 0.4, "{at:?} {normal:?}");
     }
 }

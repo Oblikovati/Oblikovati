@@ -61,6 +61,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.CurveFillet", "CURVEFILLET", &[], CommandCategory::Surface, CommandContext::Part, "Create a circular or freeform fillet between curves.", "CURVEFILLET (c1) (c2) 5"),
     CommandSpec::new("Surface.ReverseCurve", "REVERSECURVE", &[], CommandCategory::Surface, CommandContext::Part, "Reverse the parametrization direction of a curve.", "REVERSECURVE (curve)"),
     CommandSpec::new("Surface.RebuildCurve", "REBUILDCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Rebuild a curve to a chosen degree and span count.", "REBUILDCURVE (curve)"),
+    CommandSpec::new("Surface.SketchCurve", "SKETCHCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Draw a freehand stroke, and make a smooth curve that follows it.", "SKETCHCURVE"),
     CommandSpec::new("Surface.FitCurve", "FITCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Fit a curve with few spans to another curve, and show the distance between them.", "FITCURVE (curve)"),
     CommandSpec::new("Surface.FairCurve", "FAIRCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Smooth curvature comb on a curve.", "FAIRCURVE (curve)"),
     CommandSpec::new("Surface.PlanarizeCurve", "PLANARIZECURVE", &["PLANARIZE"], CommandCategory::Surface, CommandContext::Part, "Project and flatten a 3D curve onto a plane.", "PLANARIZECURVE (curve)"),

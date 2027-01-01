@@ -125,15 +125,15 @@ fn cucumber_tee_writers_emit_real_cucumber_json_and_junit_xml() {
 #[test]
 fn surfacing_start_tool_binds_present_and_missing_curve_commands() {
     let tmp = tempfile::tempdir().unwrap();
-    let ok_tools = ["New CV Curve", "New Edit Point Curve"];
-    let missing_tools = ["New Sketch Curve", "Check Model", "Horizon", "Markup"];
+    let ok_tools = ["New CV Curve", "New Edit Point Curve", "New Sketch Curve"];
+    let missing_tools = ["Check Model", "Horizon", "Markup"];
     let ok = evaluate_step_bindings(&[write_start_feature(tmp.path(), "ok.feature", &ok_tools)])
         .unwrap();
     let missing = write_start_feature(tmp.path(), "missing.feature", &missing_tools);
     let missing = evaluate_step_bindings(&[missing]).unwrap();
     assert_eq!(
         (ok.step_count, ok.bound_steps, ok.ambiguous_steps),
-        (2, 2, 0)
+        (3, 3, 0)
     );
     assert_eq!(
         (
@@ -141,7 +141,7 @@ fn surfacing_start_tool_binds_present_and_missing_curve_commands() {
             missing.bound_steps,
             missing.ambiguous_steps
         ),
-        (4, 4, 0)
+        (3, 3, 0)
     );
 }
 

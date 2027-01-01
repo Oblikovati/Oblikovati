@@ -10,6 +10,7 @@ pub mod coons;
 mod no_pole_sphere;
 pub mod patch;
 mod patch_convert;
+mod patch_flat;
 pub mod primitives;
 mod primitives_caps;
 pub mod primitives_ext;
