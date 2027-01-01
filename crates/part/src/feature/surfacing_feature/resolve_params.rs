@@ -237,7 +237,7 @@ fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) ->
     }
     match (op, key) {
         (SurfacingOperation::PrimitivePlane { width, .. }, "width") => *width = cm,
-        (SurfacingOperation::PrimitivePlane { height, .. }, "height")
+        (SurfacingOperation::PrimitivePlane { height, .. }, "height" | "depth")
         | (SurfacingOperation::PrimitiveCylinder { height, .. }, "height")
         | (SurfacingOperation::PrimitiveCone { height, .. }, "height") => *height = cm,
         (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
@@ -252,10 +252,12 @@ fn apply_radial_primitive_param(op: &mut SurfacingOperation, key: &str, cm: f64)
     match (op, key) {
         (SurfacingOperation::PrimitiveCylinder { radius, .. }, "radius")
         | (SurfacingOperation::PrimitiveSphere { radius, .. }, "radius") => *radius = cm,
-        (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius") => {
+        (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius" | "radius") => {
             *bottom_radius = cm;
         }
-        (SurfacingOperation::PrimitiveCone { top_radius, .. }, "topRadius") => *top_radius = cm,
+        (SurfacingOperation::PrimitiveCone { top_radius, .. }, "topRadius" | "secondRadius") => {
+            *top_radius = cm;
+        }
         (SurfacingOperation::PrimitiveTorus { major_radius, .. }, "majorRadius") => {
             *major_radius = cm;
         }

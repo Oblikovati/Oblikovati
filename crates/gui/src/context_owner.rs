@@ -10,11 +10,12 @@ pub(crate) fn create_owner_context() -> Result<imgui::Context, String> {
         );
     }
     let mut context = imgui::Context::create();
+    let io = context.io_mut();
     // Frame capture applies each command's vertex offset before remapping its indices.
-    context
-        .io_mut()
-        .backend_flags
+    io.backend_flags
         .insert(imgui::BackendFlags::RENDERER_HAS_VTX_OFFSET);
+    // A drag on empty space moved the Open dialog, and its buttons left the screen (#4405).
+    io.config_windows_move_from_title_bar_only = true;
     Ok(context)
 }
 
@@ -43,6 +44,26 @@ pub(crate) fn frame_activity() -> Result<crate::GuiFrameActivity, String> {
         pending_animation: pending_dimming(context),
         interaction: interactive_context(context),
     })
+}
+/// Whether a held pointer carries a window or a tab, or a tab leaves its dock after this frame.
+/// Example: `library_moves_panel(&self.context)` before the engine adds a release.
+pub(crate) fn library_moves_panel(_: &imgui::Context) -> bool {
+    // SAFETY: the caller has the context of this thread, and this reads two fields of it.
+    let context = unsafe { imgui::sys::igGetCurrentContext().as_ref() };
+    context.is_some_and(|context| pending_docking(context) || !context.MovingWindow.is_null())
+}
+/// Whether the pressed button is on the tab of a docked panel. The next move can take it out.
+/// Example: `library_holds_tab(&self.context)` before the engine adds a move.
+pub(crate) fn library_holds_tab(_: &imgui::Context) -> bool {
+    // SAFETY: the caller has the context of this thread, and the list has only live windows.
+    unsafe {
+        let Some(context) = imgui::sys::igGetCurrentContext().as_ref() else {
+            return false;
+        };
+        let windows = (0..context.Windows.Size as usize).map(|at| *context.Windows.Data.add(at));
+        let mut windows = windows.filter_map(|window| window.as_ref());
+        context.ActiveId != 0 && windows.any(|window| window.TabId == context.ActiveId)
+    }
 }
 fn pending_docking(context: &imgui::sys::ImGuiContext) -> bool {
     context.DockContext.Requests.Size > 0 || context.DockContext.WantFullRebuild

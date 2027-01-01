@@ -49,8 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_dynamic_section_command(command)?
             || self.try_direct_body_command(command)?
             || self.try_object_look_command(command)?
-            || self.try_xray_command(command)?
-            || self.try_display_control(command)?
+            || self.try_display_panel_command(command)?
             || self.try_template_command(command)?
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?

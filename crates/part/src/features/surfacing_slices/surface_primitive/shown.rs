@@ -11,8 +11,9 @@ pub(super) struct ShownPrimitive {
     pub(super) position: [f64; 3],
     pub(super) axis: Option<[f64; 3]>,
     /// The sizes in the order of [`super::SCALARS`].
-    pub(super) sizes: [Option<f64>; 6],
+    pub(super) sizes: [Option<f64>; 8],
     pub(super) capped: bool,
+    pub(super) no_poles: bool,
 }
 
 pub(super) fn shown_primitive(def: &PartFeatureDefinition) -> Option<ShownPrimitive> {
@@ -36,8 +37,9 @@ fn shown_flat(operation: &Op) -> Option<ShownPrimitive> {
         name,
         position,
         axis,
-        sizes: [None, None, width, depth, height, None],
+        sizes: [None, None, width, depth, height, None, None, None],
         capped: false,
+        no_poles: false,
     })
 }
 
@@ -87,12 +89,17 @@ type Round = (
 fn shown_round(operation: &Op) -> Option<ShownPrimitive> {
     let (name, position, axis, [radius, second, height], sweep, caps) = round_inputs(operation)?;
     let sweep = Some(sweep.unwrap_or(360.0));
+    let sizes = match operation {
+        Op::PrimitiveTorus { .. } => [None, None, None, None, None, radius, second, sweep],
+        _ => [radius, second, None, None, height, None, None, sweep],
+    };
     Some(ShownPrimitive {
         name,
         position,
         axis,
-        sizes: [radius, second, None, None, height, sweep],
+        sizes,
         capped: caps.is_some_and(|count| count > 0),
+        no_poles: matches!(operation, Op::PrimitiveSphere { no_poles: true, .. }),
     })
 }
 

@@ -22,9 +22,9 @@ fn perspective_grid(preset: GridPreset) -> [Vec<Segment>; 2] {
         ..CameraState::default()
     };
     let grid = PartGrid {
-        plane: ViewportPlaneFrame::new([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]).unwrap(),
+        plane: ViewportPlaneFrame::xy(),
         preset,
-        area: Area::of(&camera, preset.extent, 1.5),
+        area: Area::of(&camera, [0.0; 2], preset.extent, 1.5),
     };
     grid.segments()
 }
@@ -49,15 +49,20 @@ fn a_dense_grid_shows_only_each_tenth_line() {
     assert_eq!((minor.len(), major.len()), (0, 2002));
 }
 
+fn orthographic_area(camera: &CameraState) -> Area {
+    let [x, y, _] = camera.target;
+    Area::of(camera, [x, y], 1000.0, 1.5)
+}
+
 #[test]
 fn an_orthographic_grid_is_larger_than_the_window_and_stays_for_a_small_pan() {
     let mut camera = CameraState::default();
-    let first = Area::of(&camera, 1000.0, 1.5);
+    let first = orthographic_area(&camera);
     assert!(first.half > camera.frustum_bounds().0 * 1.5 / 2.0);
     camera.target[0] += 0.1;
-    assert_eq!(Area::of(&camera, 1000.0, 1.5), first);
+    assert_eq!(orthographic_area(&camera), first);
     camera.target[0] += 1000.0;
-    let [start, end] = Area::of(&camera, 1000.0, 1.5).ends(0);
+    let [start, end] = orthographic_area(&camera).ends(0);
     assert!(start < camera.target[0] && camera.target[0] < end);
 }
 

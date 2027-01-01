@@ -7,6 +7,7 @@ pub mod fit_nurbs;
 mod hole_patch;
 mod hole_refine;
 pub mod io;
+mod offset_shell;
 pub mod ops_ext;
 pub mod repair;
 mod repair_helpers;
@@ -20,6 +21,7 @@ mod tests;
 
 pub use fit_nurbs::fit_nurbs_patch_to_points;
 pub use io::TriangleMesh;
+pub use offset_shell::mesh_offset_shell;
 pub use ops_ext::mesh_offset;
 pub use repair::{
     HoleFillReport, decimate_mesh_shortest_edge, fill_planar_boundary_holes_with_max_size,

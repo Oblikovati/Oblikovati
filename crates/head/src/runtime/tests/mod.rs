@@ -101,6 +101,7 @@ mod project_geometry_tests;
 mod prompt_modals_tests;
 mod relationship_motion_tests;
 mod relationship_window_tests;
+mod result_selection_tests;
 mod ribbon_area_tests;
 mod ribbon_command_guard_tests;
 mod runtime_fixtures;

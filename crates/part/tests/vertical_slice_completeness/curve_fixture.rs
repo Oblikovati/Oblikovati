@@ -155,7 +155,7 @@ impl PartFixture {
             ),
             PartFeatureKind::SurfacePrimitive => (
                 "surfacePrimitive",
-                json!({ "shape": "sphere", "radius": "2 cm" }),
+                json!({ "shape": "sphere", "radius": "2 cm", "history": true }),
             ),
             surfacing => return self.repair_surface(surfacing),
         };
@@ -194,7 +194,7 @@ impl PartFixture {
             PartFeatureKind::EditMesh => {
                 self.add_feature(
                     "surfacePrimitive",
-                    json!({ "shape": "sphere", "radius": "2 cm" }),
+                    json!({ "shape": "sphere", "radius": "2 cm", "history": true }),
                 );
                 let surface = self.last_body_key();
                 let args = json!({ "surface": surface, "operation": "convert" });

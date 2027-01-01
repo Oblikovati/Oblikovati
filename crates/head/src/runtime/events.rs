@@ -4,10 +4,11 @@
 use super::{DesktopRuntime, input_routing};
 use oblikovati_api::wire::CommandLineResult;
 use oblikovati_command_core::{Keymap, PanelValue};
-use oblikovati_foundation::{Diagnostic, Severity};
+use oblikovati_foundation::{DatumFeatureId, Diagnostic, Severity};
 use oblikovati_gui::{DeclarativeGuiEvent, GuiInputEvent, PropertyPanelEvent};
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeSet;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn route_viewport_events(&mut self, events: &[ViewportEvent]) -> Vec<GuiInputEvent> {
@@ -220,6 +221,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(reply) = self.try_command_word(line) {
             return reply;
         }
+        self.refresh_construction_plane();
+        self.tell_tool_focus();
         let prev = self
             .workspace
             .repl()
@@ -373,15 +376,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let is_sketch = self.is_active_repl_sketch_tool();
         let used = self.new_feature_settings();
+        let before = self.workspace.features_before_commit();
         match self.commit_open_tool(keep_open) {
-            Ok(msg) => self.finish_panel_commit_ok(is_sketch, used, msg, keep_open),
+            Ok(msg) => self.finish_panel_commit_ok((is_sketch, before), used, msg, keep_open),
             Err(err) => self.on_panel_commit_err(err),
         }
     }
 
     fn finish_panel_commit_ok(
         &mut self,
-        is_sketch: bool,
+        (is_sketch, before): (bool, Option<BTreeSet<DatumFeatureId>>),
         used: Option<(String, oblikovati_gui::panel_presets::PanelSettings)>,
         msg: String,
         keep_open: bool,
@@ -396,7 +400,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             false => format!("Ready. {msg}"),
         };
         self.on_panel_commit_ok(msg, keep_open);
+        self.select_result(before);
         self.continue_dimensions();
+    }
+
+    fn select_result(&mut self, before: Option<BTreeSet<DatumFeatureId>>) {
+        let selected = before.map(|before| self.workspace.select_new_bodies(&before));
+        if let Some(Err(cause)) = selected {
+            self.status_message = cause.to_string();
+        }
     }
 
     fn is_active_repl_sketch_tool(&self) -> bool {

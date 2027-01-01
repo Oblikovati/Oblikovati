@@ -142,15 +142,37 @@ fn undo_makes_a_template_normal_again() {
     assert_eq!(rt.template_bodies(), []);
 }
 
-/// Xray belongs to the view, thus the document stays as it is.
-#[test]
-fn xray_shows_and_picks_the_curve_behind_a_face() {
-    let _lease = crate::test_context::acquire();
+/// A box with a line behind it.
+fn runtime_over_hidden_line() -> Runtime {
     let mut rt = runtime_over_box();
     let args = json!({"shape": "line", "points": [[0.5, 0.5, -1.0], [1.5, 0.5, -1.0]]});
     let line = json!({"kind": "keypointCurve", "args": args});
     call_wire(&mut rt, METHOD_FEATURES_ADD, line);
     frame(&mut rt);
+    rt
+}
+
+/// The camera of the document has the look, thus the file has it. View Previous is no Undo of it.
+#[test]
+fn the_view_keeps_xray_with_a_start_value_that_a_bright_face_shows() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_hidden_line();
+    run(&mut rt, "View.Front");
+    run(&mut rt, "View.Xray");
+    change(&mut rt, "Curves", PanelValue::Toggle(true));
+    rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(PropertyPanelEvent::Ok));
+    frame(&mut rt);
+    assert_eq!(rt.workspace().camera().optics.xray, Some(0.5));
+    run(&mut rt, "View.Previous");
+    assert_eq!(rt.xray_opacity(), Some(0.5));
+    set(&mut rt, "View.Xray", ["Visibility", "0.3"]);
+    assert_eq!(rt.workspace().camera().optics.xray, Some(0.3));
+}
+
+#[test]
+fn xray_shows_and_picks_the_curve_behind_a_face() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_hidden_line();
     run(&mut rt, "View.Xray");
     change(&mut rt, "Curves", PanelValue::Toggle(true));
     set_open(&mut rt, ["Visibility", "0.5"]);
@@ -169,12 +191,19 @@ fn xray_shows_and_picks_the_curve_behind_a_face() {
 }
 
 #[test]
-fn toggle_translucent_changes_the_faces_only_in_the_freeform_environment() {
+fn toggle_translucent_changes_only_the_form_in_the_freeform_environment() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
+    let solid = opacities(&rt).len();
+    let form = json!({"kind": "freeformBox", "args": {"sizeX": "5 cm"}});
+    call_wire(&mut rt, METHOD_FEATURES_ADD, form);
+    frame(&mut rt);
+    let all = opacities(&rt).len();
     run(&mut rt, "Freeform.EditForm");
     run(&mut rt, "Freeform.ToggleTranslucent");
-    assert!(opacities(&rt).iter().all(|opacity| *opacity == 0.5));
+    let faded = opacities(&rt).into_iter().filter(|it| *it == 0.5).count();
+    assert!(all > solid);
+    assert_eq!(faded, all - solid, "the box stays opaque");
     run(&mut rt, "Freeform.Finish");
     assert!(opacities(&rt).iter().all(|opacity| *opacity == 1.0));
 }

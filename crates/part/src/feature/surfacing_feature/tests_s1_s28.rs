@@ -68,6 +68,7 @@ fn s1_s2_s3_primitives_cube_caps_sweep_and_degree_spans() {
         degree: Some(1),
         spans: Some(8),
         sweep: Some(360.0),
+        no_poles: false,
     };
     let sp = sphere.build_patch().expect("rebuilt sphere");
     assert_eq!(sp.u_degree, 1);

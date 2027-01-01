@@ -24,7 +24,6 @@ struct WireEnvelope<'a> {
 
 #[derive(Deserialize)]
 struct WireReply {
-    #[allow(dead_code)]
     id: u64,
     ok: Option<Value>,
     error: Option<String>,
@@ -44,21 +43,39 @@ pub enum TransportIo {
     },
 }
 
-impl TransportIo {
-    fn round_trip(&mut self, method: &str, request_line: &str) -> Result<String, String> {
-        let (writer, reader): (&mut dyn Write, &mut dyn BufRead) = match self {
-            Self::Stdio { writer, reader } => (writer, reader),
-            Self::Tcp { writer, reader } => (writer, reader),
+/// The connection, and the start of a line that was not complete at the time limit.
+struct Wire {
+    io: TransportIo,
+    started_line: Vec<u8>,
+}
+
+impl Wire {
+    fn round_trip(&mut self, request: &WireEnvelope<'_>) -> Result<WireReply, String> {
+        let line = serde_json::to_string(request).map_err(|e| format!("wire encode: {e}"))?;
+        let (writer, reader): (&mut dyn Write, &mut dyn BufRead) = match &mut self.io {
+            TransportIo::Stdio { writer, reader } => (writer, reader),
+            TransportIo::Tcp { writer, reader } => (writer, reader),
         };
-        write_line(method, writer, request_line)?;
+        write_line(request.method, writer, &line)?;
         loop {
+            let line = read_line(request.method, reader, &mut self.started_line)?;
             // The host can push an event at each time; it is not the answer of this call.
-            let line = read_line(method, reader)?;
-            if !line.starts_with(EVENT_START) {
-                return Ok(line);
+            if line.starts_with(EVENT_START) {
+                continue;
+            }
+            let reply: WireReply =
+                serde_json::from_str(&line).map_err(|e| format!("wire decode reply: {e}"))?;
+            if !is_late(&reply, request.id) {
+                return Ok(reply);
             }
         }
     }
+}
+
+/// True for the answer of a request that was given up at its time limit. Without this check, the
+/// next request took that answer as its own (#4405).
+fn is_late(reply: &WireReply, request: u64) -> bool {
+    (1..request).contains(&reply.id)
 }
 
 fn write_line(method: &str, writer: &mut dyn Write, line: &str) -> Result<(), String> {
@@ -69,45 +86,48 @@ fn write_line(method: &str, writer: &mut dyn Write, line: &str) -> Result<(), St
         .map_err(|e| format!("wire write for {method:?}: {e}"))
 }
 
-fn read_line(method: &str, reader: &mut dyn BufRead) -> Result<String, String> {
-    let mut line = String::new();
-    let n = reader
-        .read_line(&mut line)
-        .map_err(|e| format!("wire read for {method:?}: {e}"))?;
+/// The next complete line. At the time limit, the bytes of a part of a line stay in `started`.
+fn read_line(
+    method: &str,
+    reader: &mut dyn BufRead,
+    started: &mut Vec<u8>,
+) -> Result<String, String> {
+    let fail = |cause: &dyn std::fmt::Display| format!("wire read for {method:?}: {cause}");
+    let n = reader.read_until(b'\n', started).map_err(|e| fail(&e))?;
     if n == 0 {
         return Err(format!(
             "wire EOF for {method:?}: oblikovati process closed connection"
         ));
     }
-    Ok(line)
+    String::from_utf8(std::mem::take(started)).map_err(|e| fail(&e))
 }
 
 /// [`Caller`] implementation talking to the spawned `oblikovati` process via public wire JSON lines.
 pub struct WireCaller {
     next_id: AtomicU64,
-    io: RefCell<TransportIo>,
+    wire: RefCell<Wire>,
 }
 
 impl WireCaller {
     pub fn new(io: TransportIo) -> Self {
         Self {
             next_id: AtomicU64::new(1),
-            io: RefCell::new(io),
+            wire: RefCell::new(Wire {
+                io,
+                started_line: Vec::new(),
+            }),
         }
     }
 
     fn call_public(&self, method: &str, params: Value) -> Result<Value, String> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let line = serde_json::to_string(&WireEnvelope { id, method, params })
-            .map_err(|e| format!("wire encode: {e}"))?;
-        let raw_reply = self.io.borrow_mut().round_trip(method, &line)?;
-        decode_reply(method, &raw_reply)
+        let request = WireEnvelope { id, method, params };
+        let reply = self.wire.borrow_mut().round_trip(&request)?;
+        answer_of(method, reply)
     }
 }
 
-fn decode_reply(method: &str, raw_reply: &str) -> Result<Value, String> {
-    let reply: WireReply =
-        serde_json::from_str(raw_reply).map_err(|e| format!("wire decode reply: {e}"))?;
+fn answer_of(method: &str, reply: WireReply) -> Result<Value, String> {
     if let Some(err) = reply.error {
         return Err(err);
     }
@@ -164,5 +184,71 @@ pub fn poll_child_exit(
             return child.try_wait();
         }
         std::thread::sleep(CLEAN_EXIT_POLL);
+    }
+}
+
+/// Ask a running application to end; Windows has no such signal.
+pub(crate) fn terminate_running_child(child: &mut std::process::Child) {
+    if child.try_wait().ok().flatten().is_some() {
+        return;
+    }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    let _ = std::process::Command::new("kill")
+        .args(["-TERM", &child.id().to_string()])
+        .status();
+    #[cfg(target_os = "windows")]
+    let _ = child.kill();
+}
+
+#[cfg(test)]
+mod late_answer_tests {
+    use super::{TransportIo, WireCaller};
+    use serde_json::json;
+    use std::{
+        io::{BufRead, BufReader, Write},
+        net::{TcpListener, TcpStream},
+        sync::mpsc::{Receiver, channel},
+        thread::spawn,
+        time::Duration,
+    };
+
+    const TIME_LIMIT: Duration = Duration::from_millis(50);
+
+    /// Sends the first half of the first answer, and the rest only with the second request.
+    fn slow_host(mut stream: TcpStream, given_up: &Receiver<()>) {
+        let mut requests = BufReader::new(stream.try_clone().unwrap()).lines();
+        let first = requests.next();
+        assert!(first.is_some());
+        stream.write_all(br#"{"id":1,"ok""#).unwrap();
+        given_up.recv().unwrap();
+        stream.write_all(b":\"first\"}\n").unwrap();
+        let second = requests.next();
+        assert!(second.is_some());
+        stream.write_all(b"{\"id\":2,\"ok\":\"second\"}\n").unwrap();
+    }
+
+    /// The answer of a request at its time limit was the answer of the next request (#4405).
+    #[test]
+    fn a_late_answer_is_not_the_answer_of_the_next_request() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let writer = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (stream, _) = listener.accept().unwrap();
+        let (give_up, given_up) = channel();
+        let host = spawn(move || slow_host(stream, &given_up));
+        writer.set_read_timeout(Some(TIME_LIMIT)).unwrap();
+        let reader = BufReader::new(writer.try_clone().unwrap());
+        let caller = WireCaller::new(TransportIo::Tcp { writer, reader });
+
+        let error = caller.call_public("slow", json!({})).unwrap_err();
+        assert!(error.contains("wire read for \"slow\""), "{error}");
+        let limit = Some(Duration::from_secs(10));
+        let wire = caller.wire.borrow();
+        if let TransportIo::Tcp { writer, .. } = &wire.io {
+            writer.set_read_timeout(limit).unwrap();
+        }
+        drop(wire);
+        give_up.send(()).unwrap();
+        assert_eq!(caller.call_public("quick", json!({})).unwrap(), "second");
+        host.join().unwrap();
     }
 }

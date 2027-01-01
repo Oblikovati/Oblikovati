@@ -5,14 +5,18 @@ use crate::{
     surfacing::{
         mesh::{
             HoleFillReport, TriangleMesh, decimate_mesh_shortest_edge,
-            fill_planar_boundary_holes_with_max_size, mesh_offset, taubin_smooth_mesh,
-            weld_duplicate_vertices,
+            fill_planar_boundary_holes_with_max_size, mesh_offset, mesh_offset_shell,
+            taubin_smooth_mesh, weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
 use std::fmt::Display;
+
+/// The `iterations` of an offset that makes a closed mesh. A file from before has 0, and keeps the
+/// offset surface only.
+pub(crate) const OFFSET_SHELL: u32 = 1;
 
 type EditedMesh = Result<TriangleMesh, PrimarySurfaceError>;
 
@@ -34,11 +38,19 @@ pub(super) fn edited_mesh(
             decimate_mesh_shortest_edge(&welded, (iterations as usize).max(4)).map_err(refused)
         }
         K::MeshHoleFill => fill_holes(&welded, iterations, factor),
-        K::MeshOffset => mesh_offset(&welded, factor).map_err(refused),
+        K::MeshOffset => offset(&welded, iterations, factor),
         K::NurbsToMesh | K::FitNurbsFromMesh => {
             Err(refused(format!("{kind:?}: expected a mesh edit")))
         }
     }
+}
+
+fn offset(mesh: &TriangleMesh, output: u32, distance: f64) -> EditedMesh {
+    let made = match output {
+        OFFSET_SHELL => mesh_offset_shell(mesh, distance),
+        _ => mesh_offset(mesh, distance),
+    };
+    made.map_err(refused)
 }
 
 fn smooth(mesh: &TriangleMesh, iterations: u32, factor: f64) -> EditedMesh {

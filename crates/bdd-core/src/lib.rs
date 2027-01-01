@@ -37,7 +37,6 @@ pub mod made_fixtures;
 pub mod missing_fixtures;
 #[cfg(target_os = "linux")]
 pub mod nested_weston;
-pub mod process_pool;
 pub mod report;
 pub mod run_folder;
 pub mod scenario_queue;

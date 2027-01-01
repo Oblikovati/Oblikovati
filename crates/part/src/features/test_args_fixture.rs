@@ -96,7 +96,10 @@ impl Fixture {
 
     pub(super) fn panel(&mut self, kind: PartFeatureKind, values: &[(&str, PanelValue)]) -> Value {
         let reply = self.try_panel(kind, values).unwrap();
-        self.assert_panel_shows_all_inputs();
+        // A base feature has no inputs, thus its panel has nothing to show.
+        if !matches!(self.last(), PartFeatureDefinition::NonParametricBase(_)) {
+            self.assert_panel_shows_all_inputs();
+        }
         reply
     }
 

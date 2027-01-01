@@ -17,8 +17,6 @@ fn open_view_menu(world: &mut BddWorld, button: &str) {
 
 /// Set the switch of the tab strip and leave its menu open, as a person does.
 fn set_tab_strip(world: &mut BddWorld, shown: bool) {
-    // The switch stays in the profile, so the next scenario must not get this window.
-    world.shell.isolated_profile = true;
     open_view_menu(world, "User Interface");
     let row = tabs::await_control(world, "check box", STRIP_SWITCH);
     if row.checked != shown {

@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Surface Primitive.
-use super::{super::source_args::SourceArgs, KIND_PRIMITIVE, PrimitiveShape, SHAPES};
+use super::{
+    super::source_args::SourceArgs, HISTORY, KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES,
+    SPHERE_TYPES,
+};
 use crate::{
-    feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
+    feature::{
+        non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
+    },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
@@ -19,26 +25,36 @@ pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
     text: &[
         "radius",
         "secondRadius",
+        "majorRadius",
+        "minorRadius",
         "width",
         "depth",
         "height",
         "sweep",
     ],
-    boolean: &["capped"],
+    boolean: &["capped", HISTORY],
     list: &["position", "axis"],
-    choice: &[(
-        "shape",
-        &[
-            SHAPES[0].name,
-            SHAPES[1].name,
-            SHAPES[2].name,
-            SHAPES[3].name,
-            SHAPES[4].name,
-            SHAPES[5].name,
-        ],
-    )],
+    choice: &[
+        (
+            "shape",
+            &[
+                SHAPES[0].name,
+                SHAPES[1].name,
+                SHAPES[2].name,
+                SHAPES[3].name,
+                SHAPES[4].name,
+                SHAPES[5].name,
+            ],
+        ),
+        ("sphereType", &[SPHERE_TYPES[0].1, SPHERE_TYPES[1].1]),
+    ],
     ..NO_ARGS
 };
+
+/// The surfaces of a new plane and of a new cube are bicubic with one span, thus their control
+/// points can change the shape (#4405). A file from before has no degree, and stays bilinear.
+const FLAT_DEGREE: Option<usize> = Some(3);
+const ONE_SPAN: Option<usize> = Some(1);
 
 fn named_shape(source: SourceArgs<'_>) -> Result<&'static PrimitiveShape, DomainError> {
     let given = source.required("shape")?;
@@ -73,9 +89,22 @@ pub(crate) fn add_primitive(
         kind: KIND_PRIMITIVE,
     };
     let shape = named_shape(source)?;
-    source.only(&[shape.args, &["shape", "position"]].concat())?;
+    source.only(&[shape.args, &["shape", "position", HISTORY]].concat())?;
     let op = primitive_operation(doc, source, shape.name)?;
-    finalize_with_refs(doc, KIND_PRIMITIVE, op, SurfacingInputRefs::default())
+    if flag_arg(args, HISTORY, KIND_PRIMITIVE)? {
+        return finalize_with_refs(doc, KIND_PRIMITIVE, op, SurfacingInputRefs::default());
+    }
+    let base = base_of(&op).map_err(|cause| wire_err(KIND_PRIMITIVE, cause))?;
+    let definition = PartFeatureDefinition::NonParametricBase(Box::new(base));
+    Ok((op.default_feature_prefix().to_owned(), definition))
+}
+
+/// The surfaces without the sizes that made them. A primitive is a start for the work with the
+/// control points, thus it has no history unless the user asks for it (#4405).
+fn base_of(op: &Op) -> Result<NonParametricBaseDefinition, String> {
+    let body = op.build_body_model()?;
+    NonParametricBaseDefinition::new(body, NonParametricBaseOutputType::Surface)
+        .map_err(|cause| cause.to_string())
 }
 
 fn unit_axis(source: SourceArgs<'_>) -> Result<[f64; 3], DomainError> {
@@ -116,15 +145,27 @@ impl Inputs<'_> {
             "cube" => self.cube(),
             "cylinder" => self.cylinder(),
             "cone" => self.cone(),
-            "sphere" => Ok(Op::PrimitiveSphere {
-                center: self.position,
-                radius: self.length("radius")?,
-                degree: None,
-                spans: None,
-                sweep: self.sweep()?,
-            }),
+            "sphere" => self.sphere(),
             _ => self.torus(),
         }
+    }
+
+    fn sphere(&self) -> Result<Op, DomainError> {
+        let kind = self.source.choice_or_first("sphereType", &SPHERE_TYPES)?;
+        let no_poles = kind == NO_POLES;
+        if no_poles {
+            // The six patches are a closed shell, thus it has no sweep.
+            self.source
+                .only(&["shape", "position", "sphereType", "radius", HISTORY])?;
+        }
+        Ok(Op::PrimitiveSphere {
+            center: self.position,
+            radius: self.length("radius")?,
+            degree: None,
+            spans: None,
+            sweep: self.sweep()?,
+            no_poles,
+        })
     }
 
     fn plane(&self) -> Result<Op, DomainError> {
@@ -137,8 +178,8 @@ impl Inputs<'_> {
             v_axis,
             width,
             height,
-            degree: None,
-            spans: None,
+            degree: FLAT_DEGREE,
+            spans: ONE_SPAN,
         })
     }
 
@@ -151,8 +192,8 @@ impl Inputs<'_> {
             size_x,
             size_y,
             size_z,
-            degree: None,
-            spans: None,
+            degree: FLAT_DEGREE,
+            spans: ONE_SPAN,
         })
     }
 
@@ -187,8 +228,8 @@ impl Inputs<'_> {
         Ok(Op::PrimitiveTorus {
             center: self.position,
             axis: self.axis,
-            major_radius: self.length("radius")?,
-            minor_radius: self.length("secondRadius")?,
+            major_radius: self.length("majorRadius")?,
+            minor_radius: self.length("minorRadius")?,
             degree: None,
             spans: None,
             sweep: self.sweep()?,

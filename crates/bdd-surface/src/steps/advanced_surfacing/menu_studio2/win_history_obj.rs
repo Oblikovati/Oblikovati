@@ -6,7 +6,8 @@ use super::vis_shaders::{SHADER, assign_to_picked};
 use crate::steps::{
     advanced_surfacing::{
         audit::{
-            collections::{add_flat_patch, body_box, create_set_of_panels},
+            body_groups::create_group_of_panels,
+            collections::{add_flat_patch, body_box},
             drawn_panels::{click_place, look_down_at},
         },
         domain_checks::create_keypoint_line,
@@ -148,7 +149,7 @@ fn then_replacement_rolled_back(world: &mut BddWorld) {
 
 #[given("a scene with grouped surfaces")]
 fn given_scene_grouped_surfaces(world: &mut BddWorld) {
-    create_set_of_panels(world, GROUP, &CHAIN);
+    create_group_of_panels(world, GROUP, &CHAIN);
 }
 
 #[when("I open the Model Browser")]

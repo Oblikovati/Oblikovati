@@ -105,6 +105,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             degree: None,
             spans: None,
             sweep: None,
+            no_poles: false,
         },
         SurfacingOperation::PrimitiveCone {
             origin: [0.0, 0.0, 0.0],
@@ -331,6 +332,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
             degree: None,
             spans: None,
             sweep: None,
+            no_poles: false,
         },
         input_refs: SurfacingInputRefs::default(),
         curve_edit_recipe: None,
@@ -352,6 +354,7 @@ fn invalid_geometry_is_rejected_at_construction() {
         degree: None,
         spans: None,
         sweep: None,
+        no_poles: false,
     })
     .unwrap_err();
     assert!(err.contains("surfacing feature validation"));

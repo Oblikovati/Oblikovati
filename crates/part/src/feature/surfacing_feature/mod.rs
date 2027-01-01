@@ -82,6 +82,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
+pub(crate) use eval_mesh_edit::OFFSET_SHELL;
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
@@ -245,6 +246,9 @@ pub enum SurfacingOperation {
         spans: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sweep: Option<f64>,
+        /// Six patches without a pole in place of one surface with two poles.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_poles: bool,
     },
     PrimitiveCone {
         origin: [f64; 3],

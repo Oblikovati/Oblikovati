@@ -174,26 +174,32 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
     ) -> Result<DownstreamRefreshReport, WorkspaceError> {
+        let selected = self.selected_bodies(id);
         let (kind, generation) = {
             let doc = self.require_document_mut(id)?;
             let generation = doc.undo()?;
             (doc.kind(), generation)
         };
         self.relink_document_references(id);
-        self.after_document_mutated(id, kind, Some(generation))
+        let report = self.after_document_mutated(id, kind, Some(generation));
+        self.deselect_missing_bodies(id, &selected);
+        report
     }
 
     pub(crate) fn redo(
         &mut self,
         id: DocumentId,
     ) -> Result<DownstreamRefreshReport, WorkspaceError> {
+        let selected = self.selected_bodies(id);
         let (kind, generation) = {
             let doc = self.require_document_mut(id)?;
             let generation = doc.redo()?;
             (doc.kind(), generation)
         };
         self.relink_document_references(id);
-        self.after_document_mutated(id, kind, Some(generation))
+        let report = self.after_document_mutated(id, kind, Some(generation));
+        self.deselect_missing_bodies(id, &selected);
+        report
     }
 
     pub(crate) fn sync_part_cut_edges(&mut self, id: DocumentId) -> Result<bool, WorkspaceError> {

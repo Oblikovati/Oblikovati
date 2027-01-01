@@ -22,9 +22,6 @@ const FOOTPRINT: [Space; 2] = [[0.0; 3], [1.0, 0.6, 0.0]];
 
 #[given("the Primitives panel is visible")]
 fn given_primitives_panel(world: &mut BddWorld) {
-    // The row changes the setting to its other state, thus a kept window hides the panel in the
-    // next scenario (#4405).
-    world.shell.isolated_profile = true;
     // A new profile hides this panel, thus the user shows it with the menu of the ribbon.
     let title = world.right_click_widget("Create panel");
     title.expect("the menu of the ribbon");

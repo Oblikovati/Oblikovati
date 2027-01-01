@@ -122,7 +122,7 @@ fn ff_add_distance_then_annotation_not_visible_in_3d_model(world: &mut BddWorld)
 #[when("I reopen the form")]
 fn ff_add_distance_when_i_reopen_the_form(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[then("the distance annotation is visible again")]

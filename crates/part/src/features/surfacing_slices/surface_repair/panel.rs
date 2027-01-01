@@ -4,10 +4,10 @@ use super::{
     super::panel_parts::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
     },
-    KIND_EDIT_MESH, KIND_UNTRIM, MESH_TOOLS, STAGES,
+    KIND_EDIT_MESH, KIND_UNTRIM, MESH_TOOLS, OFFSET_OUTPUTS, STAGES,
 };
 use crate::{
-    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
+    feature::surfacing_feature::{OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation},
     features::{
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
@@ -35,7 +35,8 @@ pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
         quantity("passes", "Smoothing Passes", Dimension::Unitless, "3"),
         quantity("strength", "Strength", Dimension::Unitless, "0.5"),
         quantity("triangles", "Triangles", Dimension::Unitless, "100"),
-        quantity("distance", "Distance", Dimension::Length, "1 cm"),
+        quantity("distance", "Distance", Dimension::Length, "10 mm"),
+        choice("output", "Output", &["Solid", "Offset"], "Solid"),
     ],
 )];
 
@@ -67,13 +68,14 @@ fn fill_mesh_args(
         "smooth" => fill_smooth_args(input, args),
         "reduce" => {
             args["triangles"] = json!(input.count("triangles")?);
-            Ok(&["passes", "strength", "distance"])
+            Ok(&["passes", "strength", "distance", "output"])
         }
         "offset" => {
             args["distance"] = json!(input.expression("distance")?);
+            args["output"] = json!(input.choice_as("output", OFFSET_OUTPUTS)?);
             Ok(&["passes", "strength", "triangles"])
         }
-        _ => Ok(&["passes", "strength", "triangles", "distance"]),
+        _ => Ok(&["passes", "strength", "triangles", "distance", "output"]),
     }
 }
 
@@ -83,7 +85,7 @@ fn fill_smooth_args(
 ) -> Result<&'static [&'static str], DomainError> {
     args["passes"] = json!(input.count("passes")?);
     args["strength"] = json!(input.number("strength")?);
-    Ok(&["triangles", "distance"])
+    Ok(&["triangles", "distance", "output"])
 }
 
 pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -127,13 +129,24 @@ fn mesh_tool(
 ) -> Option<(&'static str, InitialPanelValues)> {
     let count = number(f64::from(iterations));
     let smooth = || panel_map([("passes", count.clone()), ("strength", number(factor))]);
-    let offset = || panel_map([("distance", expr_val(factor, "cm"))]);
     Some(match kind {
         SurfacingMeshKind::NurbsToMesh => ("convert", InitialPanelValues::new()),
         SurfacingMeshKind::MeshHoleFill => ("fillHoles", InitialPanelValues::new()),
         SurfacingMeshKind::MeshSmooth => ("smooth", smooth()),
         SurfacingMeshKind::MeshReduce => ("reduce", panel_map([("triangles", count)])),
-        SurfacingMeshKind::MeshOffset => ("offset", offset()),
+        SurfacingMeshKind::MeshOffset => ("offset", shown_offset(iterations, factor)),
         SurfacingMeshKind::FitNurbsFromMesh => return None,
     })
+}
+
+fn shown_offset(output: u32, distance: f64) -> InitialPanelValues {
+    let output = if output == OFFSET_SHELL {
+        "solid"
+    } else {
+        "offset"
+    };
+    panel_map([
+        ("distance", expr_val(distance, "cm")),
+        ("output", shown_choice(OFFSET_OUTPUTS, output)),
+    ])
 }

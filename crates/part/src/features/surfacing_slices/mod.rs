@@ -169,6 +169,7 @@ pub(super) const fn surfacing_slice_spec(cfg: SurfacingSliceConfig) -> PartSlice
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
         panel_request: cfg.panel_request,
+        selects_result: false,
     }
 }
 

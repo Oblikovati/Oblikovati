@@ -65,7 +65,7 @@ fn border(corners: &[Pixel]) -> Vec<[Pixel; 2]> {
 }
 
 /// A CV of a seam is two times in a face or a row.
-fn without_repeats(items: Vec<String>) -> Vec<String> {
+pub(super) fn without_repeats(items: Vec<String>) -> Vec<String> {
     let mut seen = BTreeSet::new();
     let mut items = items;
     items.retain(|item| seen.insert(item.clone()));
