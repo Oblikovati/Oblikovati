@@ -5,7 +5,7 @@ use super::{
 };
 use crate::kernel::body_queries::{
     collect_unique_shapes,
-    curvature_range::{CurvatureType, curvature_range},
+    curvature_range::{CurvatureType, curvature_range, curvature_ranges},
     locator_geometry::edge_curvature,
 };
 use martensite_tkbrep::topods::Shape;
@@ -82,6 +82,22 @@ fn the_limits_are_not_less_than_the_samples() {
     let side = edge_curvature_along(&face);
     let error = (found.most.value.abs().max(found.least.value.abs()) - side).abs();
     assert!(error <= 1e-3 * side, "{found:?}, sampled {side}");
+}
+
+/// The searches of two kinds know the distances of each other, and that does not change a result.
+#[test]
+fn the_ranges_of_two_kinds_are_the_ones_of_each_kind() {
+    let mut model = Model::with("networkSurface", &bent());
+    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
+    model.doc.add_locator(CURVATURE, &[], &[], DOWN).unwrap();
+    let anchors = evaluated.with_visible_surfaces(&model.doc, &model.doc.extras.locators[0]);
+    let LocatorAnchor::Face(key) = &anchors.unwrap().anchors[0] else {
+        panic!("expected a face");
+    };
+    let faces = [evaluated.locator_face(key).unwrap()];
+    let kinds = [CurvatureType::PrincipalMin, CurvatureType::PrincipalMax];
+    let alone = kinds.map(|kind| curvature_range(&faces, kind).unwrap());
+    assert_eq!(curvature_ranges(&faces, kinds).unwrap(), alone);
 }
 
 /// The largest curvature of the profile, which is the border y = 0, at 20,000 even places.

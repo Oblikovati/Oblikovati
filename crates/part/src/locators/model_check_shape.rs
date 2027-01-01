@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     kernel::body_queries::{
-        curvature_range::{CurvatureType, curvature_range},
+        curvature_range::{CurvatureType, curvature_ranges},
         edge_stations::edge_stations,
         face_borders::face_borders,
         locator_geometry::nearest_place,
@@ -127,8 +127,8 @@ fn largest(sizes: Vec<(f64, Vec3)>) -> Option<(f64, Vec3)> {
 /// The largest curvature (1/cm) of both principal directions, without its sign.
 fn largest_curvature(face: &Shape) -> Result<(f64, Vec3), String> {
     let mut found = (0.0, [0.0; 3]);
-    for kind in [CurvatureType::PrincipalMin, CurvatureType::PrincipalMax] {
-        let range = curvature_range(std::slice::from_ref(face), kind)?;
+    let kinds = [CurvatureType::PrincipalMin, CurvatureType::PrincipalMax];
+    for range in curvature_ranges(std::slice::from_ref(face), kinds)? {
         for place in [range.least, range.most] {
             if place.value.abs() > found.0 {
                 found = (place.value.abs(), place.at);
