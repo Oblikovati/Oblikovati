@@ -144,9 +144,10 @@ fn assert_point(part: &mut Fixture, point: FeatureId, expected: [f64; 3]) {
     assert!(gap < 1.0e-3, "{found:?}, expected {expected:?}"); // tol:test
 }
 
-/// A point at the middle of a free curve follows it, and stays after the deletion of the curve.
+/// A point at the middle of a free curve follows it. After the deletion of the curve it stays, and
+/// it tells which object it lost until the user gives it a new place.
 #[test]
-fn a_point_on_a_deleted_curve_stays_as_a_free_point() {
+fn a_point_on_a_deleted_curve_stays_and_names_the_curve() {
     use super::super::{PartFeatureKind, test_args_fixture::selected};
     let mut part = fixture();
     part.add("cvCurve", json!({"points": BENT, "degree": 3}));
@@ -161,7 +162,36 @@ fn a_point_on_a_deleted_curve_stays_as_a_free_point() {
     part.request(oblikovati_api::wire::METHOD_FEATURES_EDIT, &args)
         .unwrap();
     assert_point(&mut part, point, middle_of_bent(2.0));
+    part.doc.rename_feature(curve, "Rail").unwrap();
+    assert_eq!(health(&mut part, point), "");
     delete(&mut part, curve).unwrap();
     assert!(part.doc.features().get(curve).is_err());
     assert_point(&mut part, point, middle_of_bent(2.0));
+    let lost = "lost reference: Rail is deleted, and the point keeps its last place";
+    assert_eq!(health(&mut part, point), lost);
+    let points = part.request(oblikovati_api::wire::METHOD_WORK_POINTS_LIST, &json!({}));
+    let row = points.unwrap()["points"][1].clone();
+    assert_eq!(
+        (&row["healthy"], &row["reason"]),
+        (&json!(false), &json!(lost))
+    );
+    assert!(row["position"].is_array(), "{row}");
+}
+
+/// The center of a face is a different link than the middle of an edge.
+#[test]
+fn a_point_on_a_deleted_surface_stays_and_names_the_surface() {
+    let (mut part, _, surface) = square();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let face = evaluated.face_reference_keys(surface).unwrap().remove(0);
+    let face = format!("face:{}", crate::kernel::body_queries::hex_key(&face));
+    let args = json!({"kind": "centroid", "refs": [face]});
+    part.request(oblikovati_api::wire::METHOD_WORK_POINTS_CREATE, &args)
+        .unwrap();
+    let point = newest(&part);
+    assert_point(&mut part, point, [5.0, 5.0, 0.0]);
+    part.doc.rename_feature(surface, "Patch").unwrap();
+    delete(&mut part, surface).unwrap();
+    assert_point(&mut part, point, [5.0, 5.0, 0.0]);
+    assert!(health(&mut part, point).contains("Patch is deleted"));
 }

@@ -7,19 +7,14 @@ use super::{
     meshes::{fold_near, nearest_corner, triangles_of},
 };
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            audit::{
-                drawn_panels::pixel_of,
-                notes::{recall, remember},
-            },
-            eval::blackbox::tap_named_key,
-            geometry_probe::Point3,
-            shared::click_ui_widget,
-            tool_picks::{accept, begin, pick_at, pick_edge_near},
-            tool_windows::fill_field,
+    steps::advanced_surfacing::{
+        audit::{
+            drawn_panels::pixel_of,
+            notes::{recall, remember},
         },
-        expect,
+        geometry_probe::Point3,
+        tool_picks::{accept, begin, pick_at, pick_edge_near},
+        tool_windows::fill_field,
     },
     world::BddWorld,
 };
@@ -79,25 +74,6 @@ pub(super) fn pick_crease_edge(world: &mut BddWorld, tool: &str, field: &str) {
     let cage = cage_of(world, BODY);
     let edge = cage.middle(cage.edge_near(TOWARD_EDGE));
     pick_edge_near(world, field, edge);
-}
-
-#[given("the check window is open with triangles flagged")]
-fn given_check_window_triangles_flagged(world: &mut BddWorld) {
-    add_cube_cage(world, BODY);
-    begin(world, "Subdiv Check Model");
-    click_ui_widget(world, "Triangles");
-    expect::text_shown(world, &["Triangles: 1"]);
-}
-
-#[when("I delete a flagged triangle")]
-fn when_delete_flagged_triangle(world: &mut BddWorld) {
-    click_ui_widget(world, "Triangles: 1");
-    tap_named_key(world, "Delete");
-}
-
-#[then("the triangle count decreases")]
-fn then_triangle_count_decreases(world: &mut BddWorld) {
-    expect::text_shown(world, &["Triangles: 0"]);
 }
 
 #[given("a subdivision cube with smooth edges")]

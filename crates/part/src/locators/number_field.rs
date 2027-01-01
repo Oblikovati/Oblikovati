@@ -3,7 +3,7 @@
 
 use super::{
     LocatorOptions, document::refused, model_check_fields::check_number, pick::amount_text,
-    table_fields::table_field,
+    subdiv_check_fields::cage_number, table_fields::table_field,
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
@@ -344,7 +344,7 @@ const FIELDS: [&NumberField; 37] = [
 /// The field with this identity in a panel; `None` for a field that has no number.
 pub(super) fn number_field(id: &str) -> Option<&'static NumberField> {
     let found = FIELDS.into_iter().find(|field| field.id == id);
-    found.or_else(|| table_field(id).or_else(|| check_number(id)))
+    found.or_else(|| table_field(id).or_else(|| check_number(id).or_else(|| cage_number(id))))
 }
 
 impl NumberField {

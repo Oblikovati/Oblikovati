@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! One or more examples of each variant of `GuiShellAction`. The documents and rows with the number
-//! 1 are those that `states` opens.
+//! Examples of each `GuiShellAction`. `states` opens the documents and the rows with the number 1.
 
 use crate::*;
 use oblikovati_api::{types, wire};
@@ -400,6 +399,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::ConstrainSketch(GuiSketchConstraint::Fix),
         GuiShellAction::DeleteSketchSelection,
         GuiShellAction::Measure(GuiMeasureChoice::Done),
+        GuiShellAction::SubdivCheck(crate::PropertyPanelEvent::Ok),
         GuiShellAction::SketchMove(GuiSketchMoveAction::Start),
         GuiShellAction::SketchMove(GuiSketchMoveAction::Done),
     ]

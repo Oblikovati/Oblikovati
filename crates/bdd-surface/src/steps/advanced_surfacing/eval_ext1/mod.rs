@@ -2,6 +2,7 @@
 //! Black-box Advanced Surfacing evaluation ext1 steps (#4304).
 
 pub(crate) mod blend_constraints;
+mod blend_detach;
 mod class_a;
 mod class_a_blend;
 mod class_a_unified;

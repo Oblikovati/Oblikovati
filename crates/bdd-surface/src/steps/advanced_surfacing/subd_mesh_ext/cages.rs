@@ -32,7 +32,7 @@ pub(super) struct Cage {
 
 impl Cage {
     /// Each edge with the number of its faces.
-    fn edges(&self) -> BTreeMap<[usize; 2], usize> {
+    pub(super) fn edges(&self) -> BTreeMap<[usize; 2], usize> {
         let mut edges = BTreeMap::new();
         for face in &self.faces {
             for (index, start) in face.iter().enumerate() {
@@ -89,6 +89,13 @@ impl Cage {
             .map(|vertex| part[*vertex])
             .collect();
         used.len()
+    }
+
+    /// The index of the vertex at the place `at`.
+    pub(super) fn vertex_at(&self, at: Point3) -> usize {
+        let mut vertices = self.vertices.iter();
+        let found = vertices.position(|vertex| distance(*vertex, at) < SAME_CM);
+        found.unwrap_or_else(|| panic!("expected a vertex at {at:?} cm in {self:?}"))
     }
 
     pub(super) fn has_vertex_at(&self, at: Point3) -> bool {

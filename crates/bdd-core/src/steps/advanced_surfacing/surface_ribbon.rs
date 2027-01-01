@@ -23,21 +23,44 @@ const PANEL: &str = " panel";
 /// # Example
 /// `click_surface_tool(world, "Set Pivot")`
 pub fn click_surface_tool(world: &mut BddWorld, label: &str) {
-    label_shown(world, TAB);
-    let tab = button(world, TAB).unwrap_or_else(|| panic!("ribbon tab {TAB:?} is not shown"));
-    click_node(world, &tab);
-    let shown = button(world, label).or_else(|| in_collapsed_panel(world, label));
+    let shown = find(world, (label, is_visible));
     let shown = shown.unwrap_or_else(|| {
         panic!("start surfacing tool {label:?}: no command and no button on the {TAB} tab has this name")
     });
     click_node(world, &shown);
 }
 
+/// The Surface tab has the button `label` and the user can start its tool. An open panel can be
+/// wider than the window, thus the button does not have to be visible without a scroll.
+///
+/// # Example
+/// `assert!(offers_surface_tool(world, "Ellipse"));`
+pub fn offers_surface_tool(world: &mut BddWorld, label: &str) -> bool {
+    let found = find(world, (label, |node| node.role.ends_with("button")));
+    found.is_some_and(|button| button.enabled)
+}
+
+/// The name of a button, and which nodes with that name count.
+type Wanted<'a> = (&'a str, fn(&A11yNode) -> bool);
+
+fn is_visible(node: &A11yNode) -> bool {
+    node.center().is_some()
+}
+
+/// Open the Surface tab and find a button, also when its panel is collapsed.
+fn find(world: &mut BddWorld, wanted: Wanted<'_>) -> Option<A11yNode> {
+    label_shown(world, TAB);
+    let tab = button(world, (TAB, is_visible))
+        .unwrap_or_else(|| panic!("ribbon tab {TAB:?} is not shown"));
+    click_node(world, &tab);
+    button(world, wanted).or_else(|| in_collapsed_panel(world, wanted))
+}
+
 /// The button in the first collapsed panel that has it. The other panels are closed again.
-fn in_collapsed_panel(world: &mut BddWorld, label: &str) -> Option<A11yNode> {
+fn in_collapsed_panel(world: &mut BddWorld, wanted: Wanted<'_>) -> Option<A11yNode> {
     for closed in collapsed_panels(&nodes(world)) {
         click_node(world, &closed);
-        if let Some(found) = button(world, label) {
+        if let Some(found) = button(world, wanted) {
             return Some(found);
         }
         click_node(world, &closed);
@@ -45,11 +68,11 @@ fn in_collapsed_panel(world: &mut BddWorld, label: &str) -> Option<A11yNode> {
     None
 }
 
-fn button(world: &BddWorld, label: &str) -> Option<A11yNode> {
+fn button(world: &BddWorld, (label, counts): Wanted<'_>) -> Option<A11yNode> {
     wait_for(BUTTONS_SHOW, || {
         let shown = nodes(world);
         let mut same_name = shown.into_iter().filter(|node| node.name == label);
-        same_name.find(|node| node.center().is_some())
+        same_name.find(counts)
     })
 }
 

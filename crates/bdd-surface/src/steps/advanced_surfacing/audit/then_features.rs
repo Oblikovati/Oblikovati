@@ -32,7 +32,6 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     Edit Feature shows Trim Type Range, Segment on and Display Original Template|\
     Edit Feature shows position and tangent matching on, curvature matching off and keep tangent length on|\
     Edit Feature shows the body, not one of its surfaces, as one side|\
-    Edit Feature shows the body, not one of its surfaces, as the target|\
     Edit Feature shows the same Distance, Curve Break Connection, Curve Cutting Radius and Curve Loop Cutting values|\
     Edit Feature shows the same Offset Mode, Offset Distance, Edge Accuracy, Both Sides and Keep Continuity values|\
     Edit Feature shows the same distance, Offset Measure, Both Sides, Cut Curve Loops and Blend values\

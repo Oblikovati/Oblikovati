@@ -131,7 +131,6 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the surface reports an identity transform|\
     the surface still has no construction history|\
     the surface still shows its reversed visual orientation|\
     the symmetry plane of layer \"body\" has origin 1 2 3 and normal 0 0 1|\

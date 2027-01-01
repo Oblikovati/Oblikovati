@@ -87,6 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             self.frame.construction_plane.plane = plane;
             self.frame.construction_plane.read_from = key;
+            self.refresh_shown_names();
         }
         self.share_working_plane();
     }

@@ -7,6 +7,7 @@ mod cage_edits;
 mod crease;
 mod flatten;
 mod match_edge;
+pub(super) mod subdiv_check;
 mod thicken;
 
 pub(super) use flatten::shown_choice;
@@ -102,6 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.move_panel_is_open()
             || self.pivot_panel_is_open()
             || self.vector_panel_is_open()
+            || self.construction_panel_is_open()
             || self.stroke_panel_is_open()
     }
 
@@ -131,9 +133,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_cv_panel(keep_open)
             || self.commit_transform_panel(keep_open)
             || self.commit_move_panel(keep_open)
-            || self.commit_stroke_panel(keep_open)
             || self.commit_pivot_panel(keep_open)
             || self.commit_vector_panel(keep_open)
+            || self.commit_construction_panel(keep_open)
+            || self.commit_stroke_panel(keep_open)
             || self.commit_section_editor(keep_open)
             || self.commit_plane_editor(keep_open)
             || self.commit_settings_window(keep_open)

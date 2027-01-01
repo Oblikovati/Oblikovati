@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A surface that lost one of its curves keeps its shape and its mark in the file (#4405).
+//! A surface or a point that lost its curve keeps its place and its mark in the file (#4405).
 use crate::{
     base_feature_from_handle::save_and_reopen,
     host_caller::call,
     part_harness::{TestPart, part_mm},
 };
-use oblikovati_api::wire::*;
+use oblikovati_api::{types::WORK_POINT_MIDPOINT_OF_EDGE, wire::*};
 use serde_json::{Value, json};
 
 fn add(part: &mut TestPart, kind: &str, args: Value) -> Value {
@@ -57,4 +57,32 @@ fn a_file_keeps_the_surface_and_the_mark_of_its_broken_history() {
     save_and_reopen(&mut part);
     assert_eq!(health(&mut part, &square), "History broken");
     assert_eq!(surface(&mut part), linked);
+}
+
+#[test]
+fn a_file_keeps_the_point_and_the_name_of_its_lost_curve() {
+    let mut part = part_mm();
+    let curve = line(&mut part, [0.0; 3], [10.0, 0.0, 0.0]);
+    let bodies = call(&part.host(), METHOD_BODY_LIST, json!({}));
+    let edge = bodies["bodies"][0]["edgeKeys"][0].as_str();
+    let edge = format!("edge:{}", edge.expect("the edge of the line"));
+    let request = json!({"kind": WORK_POINT_MIDPOINT_OF_EDGE.0, "refs": [edge]});
+    call(&part.host(), METHOD_WORK_POINTS_CREATE, request);
+    call(&part.host(), METHOD_FEATURES_DELETE, json!({"id": curve}));
+    let point = |part: &mut TestPart| {
+        let points = call(&part.host(), METHOD_WORK_POINTS_LIST, json!({}));
+        points["points"][1].clone()
+    };
+    let lost = point(&mut part);
+    assert_eq!(lost["position"], json!([5.0, 0.0, 0.0]));
+    assert_eq!(lost["healthy"], false);
+    assert!(
+        lost["reason"]
+            .as_str()
+            .unwrap()
+            .starts_with("lost reference: "),
+        "{lost}"
+    );
+    save_and_reopen(&mut part);
+    assert_eq!(point(&mut part), lost);
 }

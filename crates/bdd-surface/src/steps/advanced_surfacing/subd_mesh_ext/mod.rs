@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for extended SubD and mesh surfacing (#4304).
 
+mod cage_check;
 pub(super) mod cage_faces;
 mod cages;
 pub(super) mod mesh_ops_a;

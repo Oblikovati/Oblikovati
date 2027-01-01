@@ -3,18 +3,26 @@
 //! Blend Pt Make Master, Blend Curve Edit, and Blend Curve Planarize (#4405). The part does the
 //! geometry; this file finds what the user means and sends the changes.
 
-use super::{DesktopRuntime, freeform_specs::note, model_selection::ClickMode};
+use super::{
+    DesktopRuntime,
+    blend_points::PICK_RADIUS_PIXELS,
+    freeform_specs::{choice, note},
+    model_selection::ClickMode,
+};
 use oblikovati_api::wire::{
     BodyInfo, METHOD_FEATURES_ADD, METHOD_FEATURES_DELETE, METHOD_FEATURES_EDIT,
     METHOD_FEATURES_REORDER,
 };
-use oblikovati_command_core::{ModelItem, PanelSection, PropertyPanelSpec};
+use oblikovati_command_core::{ModelItem, PanelControlSpec, PanelSection, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
 use serde_json::json;
 use std::collections::BTreeMap;
 
 const LOCKED: &str = "The blend curve is locked to the plane";
 const UNLOCKED: &str = "The blend curve is free from its plane";
+
+/// The levels of Constraint Continuity. The names in small letters are the ones of the API.
+const LEVELS: [&str; 4] = ["G0", "G1", "G2", "G3"];
 
 /// A method of the API and its arguments.
 type Request = (&'static str, serde_json::Value);
@@ -26,9 +34,11 @@ pub(super) enum CurveTool {
     MakeMaster,
     Edit,
     Planarize,
+    Continuity,
+    Detach,
 }
 
-const TOOLS: [(CurveTool, &str, &str, &str); 4] = [
+const TOOLS: [(CurveTool, &str, &str, &str); 6] = [
     (
         CurveTool::Pick,
         "Surface.PickBlendPoint",
@@ -53,6 +63,18 @@ const TOOLS: [(CurveTool, &str, &str, &str); 4] = [
         "Blend Curve Planarize",
         "Select a blend curve and, with Ctrl, a plane to lock the curve to the plane. Select only a \
          locked curve to unlock it.",
+    ),
+    (
+        CurveTool::Continuity,
+        "Surface.BlendConstraintContinuity",
+        "Constraint Continuity",
+        "Choose the continuity, and click an attached blend point.",
+    ),
+    (
+        CurveTool::Detach,
+        "Surface.BlendConstraintDetach",
+        "Detach Constraint",
+        "Click an attached blend point. It keeps its place and does not follow the other curve.",
     ),
 ];
 
@@ -80,6 +102,12 @@ impl CurveTool {
         own.map_or("", |(_, _, title, _)| title)
     }
 
+    /// The setting that the next click applies.
+    fn choice(self) -> Option<PanelControlSpec> {
+        let is_continuity = self == Self::Continuity;
+        is_continuity.then(|| choice("continuity", "Continuity", &LEVELS))
+    }
+
     pub(super) fn panel(self) -> PropertyPanelSpec {
         let mut tools = TOOLS.iter();
         let own = tools.find(|(tool, ..)| *tool == self);
@@ -89,7 +117,11 @@ impl CurveTool {
             id: "main".into(),
             title: "Blend Curve".into(),
             collapsed: false,
-            controls: vec![note("hint", text)],
+            controls: self
+                .choice()
+                .into_iter()
+                .chain([note("hint", text)])
+                .collect(),
         });
         panel
     }
@@ -115,7 +147,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The pointer events move the handles; a click beside them does nothing.
             CurveTool::Edit => Ok("Drag a handle of the blend curve".into()),
             CurveTool::Planarize => self.select_curve_to_lock(pixel, mode),
+            CurveTool::Continuity | CurveTool::Detach => self.change_attachment(tool, pixel),
         }
+    }
+
+    /// Change the attached blend point that is nearest to the pixel. A free point has only G0.
+    fn change_attachment(&mut self, tool: CurveTool, pixel: [i32; 2]) -> Result<String, String> {
+        let (edit, done) = self.attachment_edit(tool, pixel)?;
+        self.call_freeform_wire(edit.0, &edit.1)?;
+        Ok(done)
+    }
+
+    fn attachment_edit(
+        &mut self,
+        tool: CurveTool,
+        pixel: [i32; 2],
+    ) -> Result<(Request, String), String> {
+        let shown = self.visible_features()?;
+        let gap = |at| self.pixels_to(at, pixel);
+        let point = front_part!(self)?.nearest_attachment(&shown, gap, PICK_RADIUS_PIXELS);
+        let point = point.map_err(|cause| cause.to_string())?;
+        let level = self.blend_point_action();
+        let (args, done) = match tool {
+            CurveTool::Detach => (point.detached(), "The blend point is free".into()),
+            _ => (
+                point.with_continuity(&level.to_lowercase()),
+                format!("The blend point has the continuity {level}"),
+            ),
+        };
+        let args = args.map_err(|cause| cause.to_string())?;
+        Ok((edit_request(&(point.feature(), args)), done))
     }
 
     fn select_curve_to_lock(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<String, String> {
@@ -129,7 +190,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let items = self.pickable_blend_points()?.into_iter();
         let gaps = items.map(|(item, at)| (self.pixels_to(at, pixel), item));
         let nearest = gaps.min_by(|a, b| a.0.total_cmp(&b.0));
-        match nearest.filter(|(gap, _)| *gap <= super::blend_points::PICK_RADIUS_PIXELS) {
+        match nearest.filter(|(gap, _)| *gap <= PICK_RADIUS_PIXELS) {
             Some((_, item)) => self.click_model_item(item, mode),
             None => return Err("expected a click on a blend point".into()),
         }

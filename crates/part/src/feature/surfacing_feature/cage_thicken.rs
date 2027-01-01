@@ -7,7 +7,7 @@ use super::{
 };
 use crate::{
     eval_source::PartEvalSnapshot,
-    feature::{FeatureId, part::PartFeatureDefinition},
+    feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     surfacing::subd::{SubdCage, ThickenBorder, canonical_edge},
     vec3,
 };
@@ -82,7 +82,29 @@ pub(crate) fn source_cage(
 ) -> Result<(SubdCage, usize), String> {
     let mut features = feature_prefix_slice(snapshot, before).iter();
     let feature = features.find(|feature| Some(feature.id()) == source.bound_feature_id());
-    let feature = feature.ok_or("the body: expected a feature before this one")?;
+    cage_made_by(
+        snapshot,
+        feature.ok_or("the body: expected a feature before this one")?,
+    )
+}
+
+/// The name of `feature` and the cage of its body with its edits.
+pub(crate) fn cage_of_feature(
+    snapshot: &PartEvalSnapshot,
+    feature: FeatureId,
+) -> Result<(String, SubdCage), String> {
+    let mut features = feature_prefix_slice(snapshot, None).iter();
+    let found = features.find(|it| it.id() == feature);
+    let found = found.ok_or_else(|| format!("expected a subdivision body, got {feature:?}"))?;
+    let (cage, _) =
+        cage_made_by(snapshot, found).map_err(|cause| format!("{}: {cause}", found.name()))?;
+    Ok((found.name().to_owned(), cage))
+}
+
+fn cage_made_by(
+    snapshot: &PartEvalSnapshot,
+    feature: &AuthoredFeature<PartFeatureDefinition>,
+) -> Result<(SubdCage, usize), String> {
     let found = match feature.definition() {
         PartFeatureDefinition::Freeform(body) => {
             let cage = freeform_to_subd_cage(snapshot, body)?;

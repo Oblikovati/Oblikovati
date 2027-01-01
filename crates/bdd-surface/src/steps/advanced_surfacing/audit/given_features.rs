@@ -26,7 +26,6 @@ use cucumber::{gherkin::Step, given};
     Create History is on|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
     I created layers \"L1\" and \"L2\"|\
-    I have zeroed its transforms|\
     Map Max Axis is U 20, V 5|\
     Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
     Mapping Type is Arc Length Base|\
@@ -76,7 +75,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
     a blend curve with a blend point attached to a curve and set to interpolation Location|\
     a blend point set to Directed along world X|\
-    a blend point that was attached to a surface and then detached|\
     a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\
     a canvas plane with Opacity 0\\.5|\
     a closed curve that crosses the XZ plane at two places with symmetric modelling enabled on it|\

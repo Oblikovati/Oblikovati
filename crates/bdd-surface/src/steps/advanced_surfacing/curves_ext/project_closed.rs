@@ -9,7 +9,7 @@ use crate::{
     steps::{
         advanced_surfacing::{
             audit::collections::body_box,
-            edit_panel::set_open_choice,
+            edit_panel::{self, set_open_choice},
             geometry_probe::{
                 Point3, SAME_POINT_CM, body_edges, distance, edge_samples, feature_body,
                 nearest_on_face,
@@ -18,6 +18,7 @@ use crate::{
             tool_picks::{accept, begin, made, pick_edge_near, pick_face_near, pick_from_corner},
         },
         expect,
+        part::panel_scroll::scroll_to,
     },
     world::BddWorld,
 };
@@ -99,6 +100,18 @@ fn then_curves_on_body(world: &mut BddWorld) {
         let gap = gap_to_body(world, at);
         assert!(gap <= SAME_POINT_CM, "{at:?} is {gap} cm off the body");
     }
+}
+
+/// The field has one item, and the line below the fields tells which object it is.
+#[then("Edit Feature shows the body, not one of its surfaces, as the target")]
+fn then_target_is_body(world: &mut BddWorld) {
+    let projection = made(world);
+    edit_panel::open(world, &projection);
+    expect::field_value(world, "Surface", "1/1");
+    let target = format!("Target: body {BODY}");
+    scroll_to(world, &target, -2);
+    expect::text_shown(world, &[&target]);
+    edit_panel::close_with(world, "Cancel");
 }
 
 fn gap_to_body(world: &BddWorld, at: Point3) -> f64 {

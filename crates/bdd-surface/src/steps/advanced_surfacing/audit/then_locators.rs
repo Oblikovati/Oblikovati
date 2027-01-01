@@ -8,10 +8,8 @@ use cucumber::{gherkin::Step, then};
     its first point is attached to the same curve end at G2 and its last point is free|\
     its geometry is displayed but is not stored inside the scene file|\
     its origin and axes are unchanged by the scaling|\
-    its rotate pivot and its scale pivot are at the local origin|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
-    its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
@@ -73,8 +71,7 @@ fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
     the bend path of the rig is the same chain of two curves|\
     the bend rig exists with the same target, the same axis line and the same bend curve|\
     the blend curve has degree 7|\
-    the blend curve has degree 7 and Uniform knot spacing|\
-    the blend point is at the same position as before the save and does not move with the surface\
+    the blend curve has degree 7 and Uniform knot spacing\
     )$")]
 fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);

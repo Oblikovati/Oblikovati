@@ -23,6 +23,7 @@ mod file_dialog;
 mod parameter_shortcuts;
 mod ribbon_click;
 mod sketch_marks;
+mod subdiv_check;
 mod theme_editor;
 mod theme_selection;
 mod window_chrome;

@@ -228,6 +228,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) cv_transform: super::direct_body_tools::cv_transform::CvTransform,
     pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
+    pub(super) construction_tool: super::direct_body_tools::construction_tools::ConstructionTool,
+    pub(super) shown_names: super::direct_body_tools::construction_tools::names::ShownNames,
     pub(super) construction_vector:
         super::direct_body_tools::construction_vector::ConstructionVector,
     pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
@@ -253,6 +255,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) point_tool_start_generation: Option<(oblikovati_foundation::DocumentId, u64)>,
     /// The report of the running Measure command.
     pub(super) measure_rows: Vec<String>,
+    /// The open window of Subdiv Check Model.
+    pub(super) subdiv_check: Option<super::freeform_commands::subdiv_check::SubdivCheckWindow>,
     pub(super) model_measure: Option<shell_actions::model_measure::ModelMeasure>,
     pub(super) dimension_value_request: Option<oblikovati_gui::GuiDimensionValueRequest>,
     /// True after a dimension edit value completes (accepted or refused) while General Dimension
@@ -332,6 +336,7 @@ impl RuntimeFrameState {
         self.object_move.stop();
         self.object_pivot.stop();
         self.construction_vector.stop();
+        self.construction_tool.stop();
         self.keypoint_drags.stop();
     }
 

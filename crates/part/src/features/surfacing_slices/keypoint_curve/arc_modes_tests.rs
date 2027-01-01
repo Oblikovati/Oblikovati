@@ -111,3 +111,53 @@ fn a_tangent_arc_needs_the_end_of_a_curve() {
     ];
     part.assert_panel_refused(Kind::KeypointCurve, &values, "expected the end");
 }
+
+#[test]
+fn a_concentric_arc_has_the_center_of_the_circle_and_the_radius_of_its_start() {
+    let about = [[1.0, 0.0, 5.0], [0.0, 0.0, 1.0]];
+    // The start and the end are not in the plane of the circle.
+    for (is_major, middle) in [(false, [1.0, 2.0, 5.0]), (true, [1.0, -2.0, 5.0])] {
+        let points = around(about, [3.0, 0.0, 0.0], [-7.0, 0.0, 9.0], is_major).unwrap();
+        for (found, place) in points
+            .iter()
+            .zip([[3.0, 0.0, 5.0], middle, [-1.0, 0.0, 5.0]])
+        {
+            assert!(dist(*found, place) < 1e-12, "{found:?} {place:?}");
+        }
+    }
+    let quarter = around(about, [3.0, 0.0, 5.0], [1.0, 9.0, 5.0], false).unwrap();
+    assert!(dist(quarter[1], [1.0 + 2.0_f64.sqrt(), 2.0_f64.sqrt(), 5.0]) < 1e-12);
+    let refused = around(about, [1.0, 0.0, 7.0], [3.0, 0.0, 5.0], false).unwrap_err();
+    assert!(refused.contains("beside the center"), "{refused}");
+}
+
+#[test]
+fn the_panel_makes_a_concentric_arc_about_a_picked_arc_and_refuses_a_line() {
+    let mut part = fixture();
+    let arc = json!({ "shape": "arc", "points": [[1, 0, 0], [0, 1, 0], [-1, 0, 0]] });
+    part.add("keypointCurve", arc);
+    let line = json!({ "shape": "line", "points": [[0, 0, 0], [4, 0, 0]] });
+    part.add("keypointCurve", line);
+    let bodies = part.eval.evaluate(&mut part.doc).unwrap();
+    let count = bodies.evaluation().ordered_bodies().count();
+    let values = |body: usize| {
+        [
+            ("shape", chosen("Arc")),
+            ("arc_mode", chosen(ARC_MODES[3].0)),
+            ("round", selected([format!("body/{body}/edge/0").as_str()])),
+            ("points", selected(["3,0,0", "0,8,0"])),
+        ]
+    };
+    part.assert_panel_refused(
+        Kind::KeypointCurve,
+        &values(count - 1),
+        "an arc or a circle",
+    );
+    part.panel(Kind::KeypointCurve, &values(count - 2));
+    let poles = poles(&part);
+    assert!(dist(poles[0], [3.0, 0.0, 0.0]) < 1e-6, "{poles:?}");
+    assert!(
+        dist(poles[poles.len() - 1], [0.0, 3.0, 0.0]) < 1e-6,
+        "{poles:?}"
+    );
+}

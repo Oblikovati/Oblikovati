@@ -6,7 +6,7 @@ mod form;
 
 use crate::runtime::{DesktopRuntime, view_tools::TypedNumbers};
 use form::RESET;
-pub(super) use form::{length as length_field, reset_button};
+pub(super) use form::{length as length_field, reset_button, toggle};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_viewport::ViewportPlaneFrame;
@@ -113,7 +113,7 @@ pub(super) fn in_part([x, y, z]: [f64; 3], plane: Option<&ViewportPlaneFrame>) -
 }
 
 /// The opposite of `in_part`.
-fn in_plane(place: [f64; 3], plane: Option<&ViewportPlaneFrame>) -> [f64; 3] {
+pub(super) fn in_plane(place: [f64; 3], plane: Option<&ViewportPlaneFrame>) -> [f64; 3] {
     let Some(plane) = plane else { return place };
     let from_origin = Vec3::sub(place, plane.origin);
     [plane.x_axis, plane.y_axis, plane.normal].map(|axis| Vec3::dot(axis, from_origin))

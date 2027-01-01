@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The stored operation of a curve tool, with its options (#4250, #4405).
-use super::{CurveSnapRecipe, KeypointShape};
+use super::{CurveSnapRecipe, KeypointForm, KeypointShape};
 use crate::surfacing::{
     KnotSpacing, align_rebuild::CurveRefit, blend_curve::BlendBetweenCurvesOptions,
 };
@@ -96,6 +96,9 @@ pub enum CurveEditRecipe {
     },
     Keypoint {
         shape: KeypointShape,
+        /// None for the exact curve.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        form: Option<KeypointForm>,
     },
     /// A freeform cage with this number of faces along the length and the width of its source.
     FreeformGrid {

@@ -170,7 +170,7 @@ impl PartDocument {
     }
 }
 
-fn own_ends(recipe: &CurveEditRecipe) -> [Option<CurveSnapRecipe>; 2] {
+pub(super) fn own_ends(recipe: &CurveEditRecipe) -> [Option<CurveSnapRecipe>; 2] {
     match recipe {
         CurveEditRecipe::Snapped {
             is_edit_point: true,

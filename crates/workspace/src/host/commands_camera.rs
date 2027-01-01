@@ -117,9 +117,25 @@ fn dispatch_catalog(
 
 fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ExecuteCommandArgs = decode_wire_arguments(METHOD_COMMANDS_EXECUTE, request)?;
+    if NEEDS_WINDOW.contains(&args.id.as_str()) {
+        let id = args.id;
+        return Err(Error(format!(
+            "commands.execute: {id} needs the window of the application"
+        )));
+    }
     ws.run_catalog_command(&args)?;
     ok_reply()
 }
+
+/// The window runs these tools before a request comes to this host, and they have no work without
+/// it: a reply without an error would be false (#4405).
+const NEEDS_WINDOW: [&str; 5] = [
+    "Surface.CenterPivot",
+    "Surface.ConstructionPlane",
+    "Surface.ConstructionPoint",
+    "Surface.ConstructionVector",
+    "Surface.SetPivot",
+];
 
 impl WorkspaceState {
     /// Check a command of the catalog and tell the subscribers about its start and its end.

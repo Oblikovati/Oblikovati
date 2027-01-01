@@ -95,6 +95,11 @@ mod patch_precision;
 mod patch_precision_tests;
 mod pick;
 mod pickable;
+mod subdiv_check;
+mod subdiv_check_fields;
+mod subdiv_check_panel;
+#[cfg(test)]
+mod subdiv_check_tests;
 mod successor;
 mod surface_curve_panel;
 mod surface_curves;

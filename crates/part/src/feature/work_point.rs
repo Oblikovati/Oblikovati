@@ -85,12 +85,16 @@ impl CentroidSource {
 pub struct WorkPointRecipe {
     pub version: u32,
     pub construction: WorkPointConstruction,
+    /// The name of the deleted object that gave the point its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_reference: Option<String>,
 }
 
 /// Validated authored work-point definition.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkPointDefinition {
     construction: WorkPointConstruction,
+    lost_reference: Option<String>,
 }
 
 impl WorkPointDefinition {
@@ -110,7 +114,21 @@ impl WorkPointDefinition {
             }
             _ => {}
         }
-        Ok(Self { construction })
+        Ok(Self {
+            construction,
+            lost_reference: None,
+        })
+    }
+
+    /// Mark a point that keeps the place it had on the deleted object `name`; example: `definition.with_lost_reference(Some("Curve1".into()))`.
+    pub fn with_lost_reference(mut self, name: Option<String>) -> Self {
+        self.lost_reference = name;
+        self
+    }
+
+    /// The deleted object that gave the point its place; example: `definition.lost_reference()`.
+    pub fn lost_reference(&self) -> Option<&str> {
+        self.lost_reference.as_deref()
     }
 
     /// Inspect the authored construction variant; example: `definition.construction()`.
@@ -123,6 +141,7 @@ impl WorkPointDefinition {
         WorkPointRecipe {
             version: 1,
             construction: self.construction.clone(),
+            lost_reference: self.lost_reference.clone(),
         }
     }
 
@@ -131,11 +150,16 @@ impl WorkPointDefinition {
         if recipe.version != 1 {
             return Err(WorkGeometryError::RecipeVersion(recipe.version));
         }
-        Self::new(recipe.construction)
+        let point = Self::new(recipe.construction)?;
+        Ok(point.with_lost_reference(recipe.lost_reference))
     }
 
     /// Compare exact authored recipe bits without derived geometry; example: `a.same_recipe(&b)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
+        self.lost_reference == other.lost_reference && self.same_construction(other)
+    }
+
+    fn same_construction(&self, other: &Self) -> bool {
         match (&self.construction, &other.construction) {
             (WorkPointConstruction::Grounded(a), WorkPointConstruction::Grounded(b)) => a
                 .iter()

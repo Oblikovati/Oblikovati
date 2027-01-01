@@ -1,22 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The universal manipulator and Zero Transforms (#4304). The application has no manipulator,
-//! thus its steps fail at the first control that is absent (#4405).
+//! The universal manipulator (#4304). The application has no manipulator, thus its steps fail at
+//! the first control that is absent (#4405).
 
-use super::known_patch::{
-    assert_each_cv, cvs, flat_patch, move_surface, scale_surface, turn_surface, turned,
-};
+use super::known_patch::{assert_each_cv, flat_patch, turned};
 use crate::{
     steps::{
-        advanced_surfacing::{
-            audit::drawn_panels::{click_place, look_down_at},
-            shared::start_named_tool,
-            tool_windows::{fill_field, open_tool},
-        },
+        advanced_surfacing::tool_windows::{fill_field, open_tool},
         expect,
     },
     world::BddWorld,
 };
-use cucumber::{given, then, when};
+use cucumber::{then, when};
 
 const RING: &str = "Rotate Z";
 const SPOT: [f64; 3] = [0.0; 3];
@@ -50,39 +44,4 @@ fn when_drag_z_ring_deg(world: &mut BddWorld, degrees: f64) {
 #[then(regex = r"^the picked object rotates (\d+(?:\.\d+)?) degrees about Z$")]
 fn then_object_rotates(world: &mut BddWorld, degrees: f64) {
     assert_each_cv(world, |start| turned(start, degrees));
-}
-
-#[given("a surface that has been moved, rotated and scaled")]
-fn given_surface_moved_rotated_scaled(world: &mut BddWorld) {
-    flat_patch(world, 4, 2.0, SPOT);
-    move_surface(world, [10.0, 0.0, 0.0]);
-    turn_surface(world, 90.0);
-    scale_surface(world, 2.0);
-}
-
-#[given(regex = r"^an object scaled by (\d+(?:\.\d+)?)$")]
-fn given_object_scaled(world: &mut BddWorld, factor: f64) {
-    flat_patch(world, 4, 2.0, SPOT);
-    scale_surface(world, factor);
-}
-
-#[when(regex = r"^I zero (?:its )?transforms$")]
-fn when_zero_transforms(world: &mut BddWorld) {
-    start_named_tool(world, "Zero Transforms");
-    let (places, _) = cvs(world);
-    let count = places.len() as f64;
-    let middle = |axis: usize| places.iter().map(|place| place[axis]).sum::<f64>() / count;
-    let middle = [middle(0), middle(1), middle(2)];
-    look_down_at(world, middle);
-    click_place(world, middle);
-}
-
-#[then("its transform values are reset and the geometry returns to its untransformed placement")]
-fn then_transforms_reset(world: &mut BddWorld) {
-    assert_each_cv(world, |start| start);
-}
-
-#[then(regex = r"^its scale is (\d+(?:\.\d+)?)$")]
-fn then_scale_is(world: &mut BddWorld, factor: f64) {
-    assert_each_cv(world, |start| start.map(|part| part * factor));
 }

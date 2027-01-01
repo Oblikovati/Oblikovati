@@ -32,6 +32,7 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
+mod keypoint_form;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
@@ -72,7 +73,7 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
-pub(crate) use cage_thicken::source_cage;
+pub(crate) use cage_thicken::{cage_of_feature, source_cage};
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
@@ -98,10 +99,11 @@ pub use inputs::{
 };
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
+pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
-    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
-    SurfacingMeshKind,
+    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfaceTrimTool, SurfacingDeformKind,
+    SurfacingEvalOptions, SurfacingMeshKind,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub(crate) use network::join_profile;
@@ -117,14 +119,17 @@ pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::mesh::TriangleMesh;
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
 };
-use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
-use crate::surfacing::{ContinuityOrder, NurbsCurve3D, symmetry::SurfaceBoundaryEdge};
+use crate::surfacing::{
+    ContinuityOrder, NurbsCurve3D,
+    align_rebuild::AlignSurfaceOptions,
+    mesh::TriangleMesh,
+    symmetry::SurfaceBoundaryEdge,
+    trim_extend::{ExtendMode, TrimKeepRegion},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -132,28 +137,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// Trimming boundary tool for a first-class `TrimSurface` feature.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "kind",
-    content = "params",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum SurfaceTrimTool {
-    /// Trim by a closed 2D UV polygon loop in the surface's natural domain.
-    UvLoop { uv_loop: Vec<[f64; 2]> },
-    /// Trim by projecting a 3D NURBS curve onto the surface (along `direction` or closest-point).
-    Curve3D {
-        curve: NurbsCurve3D,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        direction: Option<[f64; 3]>,
-    },
-    /// Trim by intersecting the surface with an analytic plane `(origin, normal)`.
-    Plane { origin: [f64; 3], normal: [f64; 3] },
-}
 
 /// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

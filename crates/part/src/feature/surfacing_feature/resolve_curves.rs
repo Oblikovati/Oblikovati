@@ -195,8 +195,8 @@ fn snap_at_parts(at: CurveSnapAt) -> (Option<CurveEnd>, Option<f64>) {
 }
 
 fn refresh_direct_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    if let Some(CurveEditRecipe::Keypoint { shape }) = ctx.curve_edit_recipe {
-        *curve = shape.curve()?;
+    if let Some(CurveEditRecipe::Keypoint { shape, form }) = ctx.curve_edit_recipe {
+        *curve = shape.curve_in(*form)?;
         return Ok(());
     }
     if let Some(c) = ctx.first_curve()? {

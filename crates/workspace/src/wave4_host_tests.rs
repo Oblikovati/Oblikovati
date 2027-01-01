@@ -317,7 +317,7 @@ fn ui_search_finds_implemented_surfacing_slices_and_rejects_unimplemented_stubs(
         &mut ws,
         &mut guids,
         METHOD_COMMANDS_EXECUTE,
-        json!({ "id": "Surface.CenterPivot" }),
+        json!({ "id": "Surface.LocalAxes" }),
     );
-    assert!(err.contains("Surface.CenterPivot"), "{err}");
+    assert!(err.contains("Surface.LocalAxes"), "{err}");
 }

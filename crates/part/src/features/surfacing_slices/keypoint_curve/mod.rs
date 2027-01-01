@@ -6,6 +6,7 @@
 mod arc_modes;
 mod chain;
 mod drag;
+mod form_fields;
 mod line_at_angle;
 mod panel;
 mod rectangle;
@@ -20,6 +21,7 @@ use crate::{
         spec::prelude::*,
     },
 };
+pub(crate) use form_fields::disabled;
 pub(crate) use panel::{is_shown, modes_note};
 pub(crate) use typed::{number_field, take_word};
 pub(crate) use wire_add::{KEYPOINT_CURVE_ARGS, add_keypoint_curve};
@@ -37,10 +39,11 @@ const SHAPES: &[(&str, &str)] = &[
     (RECTANGLE, "rectangle"),
 ];
 /// How the tool makes an arc. Panel text and the name for the request.
-const ARC_MODES: [(&str, &str); 3] = [
+const ARC_MODES: [(&str, &str); 4] = [
     ("Arc (three point)", "threePoint"),
     ("Arc (two point)", "twoPoint"),
     ("Arc Tangent to Curve", "tangent"),
+    ("Concentric Arc", "concentric"),
 ];
 /// Four lines, thus no feature has it.
 const RECTANGLE: &str = "Rectangle";
@@ -100,7 +103,7 @@ fn keypoint_shape(def: &PartFeatureDefinition) -> Option<KeypointShape> {
         return None;
     };
     match surface.curve_edit_recipe()? {
-        CurveEditRecipe::Keypoint { shape } => Some(*shape),
+        CurveEditRecipe::Keypoint { shape, .. } => Some(*shape),
         _ => None,
     }
 }
