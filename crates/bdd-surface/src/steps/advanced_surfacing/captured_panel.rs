@@ -9,8 +9,9 @@ use super::{
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
+    captured_sentence::{greyed_by_note, sentences, without_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
-    captured_switch::read_switched,
+    captured_switch::{read_switched, switch_difference},
     captured_toolbox::toolbox_tools,
     captured_triplet::{Triplet, triplet_difference, triplets},
 };
@@ -93,7 +94,8 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 fn read_panel(text: &str) -> Vec<Captured> {
     let mut read = Vec::new();
     // ";- " is between two lines that the capture joined.
-    for line in text.lines().flat_map(|line| line.split(";- ")) {
+    let lines = text.lines().flat_map(|line| line.split(";- "));
+    for line in lines.flat_map(sentences) {
         match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
             Some(SliderLine::Each) => read.extend(sliders(&read)),
             Some(SliderLine::One { field, has_second }) => {
@@ -133,6 +135,9 @@ fn read_line(line: &str) -> Vec<Captured> {
     let places = triplets(line);
     if !places.is_empty() {
         return places.into_iter().map(Captured::Triplet).collect();
+    }
+    if let Some(read) = greyed_by_note(line) {
+        return read;
     }
     let tools = toolbox_tools(line);
     if !tools.is_empty() {
@@ -300,12 +305,10 @@ fn with_state(mut values: Vec<Captured>, text: &str) -> Vec<Captured> {
 }
 
 fn value_of(text: &str) -> Option<Captured> {
-    // The parentheses of "Axis of From (object) on" are in the name.
-    let is_name = text.ends_with(") on") || text.ends_with(") off");
-    let (plain, _) = split_remark(text);
-    let text = if is_name { text } else { &plain };
+    let text = without_remark(text);
     for (end, is_on) in [(" on", true), (" off", false), (" Off", false)] {
-        if let Some(name) = text.strip_suffix(end) {
+        // "A / Off" has options, and it is no switch.
+        if let Some(name) = text.strip_suffix(end).filter(|it| !it.ends_with('/')) {
             let name = name.trim().into();
             return Some(Captured::Switch { name, is_on });
         }
@@ -430,7 +433,7 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
             state(shown, name, *is_enabled, "enabled", |node| node.enabled)
         }
         Captured::Accept(name) => accept_difference(shown, name),
-        Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
+        Captured::Switch { name, is_on } => switch_difference(shown, name, *is_on),
         Captured::Number { name, value } => number_difference(shown, name, *value),
         Captured::Slider { name, value } => slider_difference(shown, name, *value),
         Captured::Second(name) => second_difference(shown, name),
@@ -450,7 +453,7 @@ fn accept_difference(shown: &[A11yNode], name: &str) -> Option<String> {
     Some(format!("{wrong}, missing selection: {missing:?}"))
 }
 
-fn state(
+pub(super) fn state(
     shown: &[A11yNode],
     name: &str,
     expected: bool,

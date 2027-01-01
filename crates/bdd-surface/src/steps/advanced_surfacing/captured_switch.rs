@@ -2,7 +2,7 @@
 //! A captured sentence about controls that wait for a switch, such as "Flip and Offset. All of these
 //! are greyed until Clip is turned on." (#4405).
 
-use super::shared::click_ui_widget;
+use super::{captured_panel::state, shared::click_ui_widget};
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
@@ -85,6 +85,16 @@ fn control<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
     controls.find(|node| node.name.trim_end_matches(':') == name)
 }
 
+/// The switch `name` is absent or has the other state. Its number can have the same name.
+///
+/// # Example
+/// `let wrong = switch_difference(&nodes(world), "Short Edges", true);`
+pub(super) fn switch_difference(shown: &[A11yNode], name: &str, is_on: bool) -> Option<String> {
+    let is_switch = |node: &&A11yNode| node.role != "text";
+    let switches: Vec<A11yNode> = shown.iter().filter(is_switch).cloned().collect();
+    state(&switches, name, is_on, "on", |node| node.checked)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,5 +140,17 @@ mod tests {
         ];
         assert_eq!(text.differences(&shown, false).len(), 1);
         assert_eq!(text.differences(&shown[1..], true).len(), 3);
+    }
+
+    #[test]
+    fn a_number_with_the_name_of_its_switch_is_no_switch() {
+        let node = |role: &str, checked: bool, value: &str| -> A11yNode {
+            let node = json!({ "name": "Short", "role": role, "checked": checked, "value": value });
+            serde_json::from_value(node).unwrap()
+        };
+        let shown = [node("check box", true, ""), node("text", false, "0.1 mm")];
+        assert_eq!(switch_difference(&shown, "Short", true), None);
+        assert!(switch_difference(&shown, "Short", false).is_some());
+        assert!(switch_difference(&shown[1..], "Short", true).is_some());
     }
 }

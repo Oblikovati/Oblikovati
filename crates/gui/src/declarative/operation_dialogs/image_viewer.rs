@@ -2,6 +2,8 @@
 //! The window of Show Image. It stays open while the user works in the model (#4405).
 
 use crate::accessible_controls::AccessibleControls;
+use crate::dockable_lifecycle::{DockRegistry, DockableState};
+use crate::dockable_window::DockableWindow;
 use crate::{GuiAtlas, GuiCommandState, GuiShellAction, GuiTextureKey, GuiTextureResources};
 use imgui::{Condition, Ui};
 
@@ -23,7 +25,10 @@ pub struct GuiImageView {
 #[derive(Default)]
 pub(crate) struct ImageViewerUi {
     shown: Option<GuiAtlas>,
+    dock: DockableState,
 }
+
+impl DockableWindow for ImageViewerUi {}
 
 fn texture_key() -> Result<GuiTextureKey, String> {
     GuiTextureKey::from_raw(GuiTextureKey::TAB_PREVIEW.raw() - KEY_DISTANCE)
@@ -37,6 +42,14 @@ fn fitted(extent: [u32; 2], room: [f32; 2]) -> [f32; 2] {
 }
 
 impl ImageViewerUi {
+    pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
+        registry.register::<Self>(TITLE, &self.dock)
+    }
+
+    pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
+        self.dock.set_open(state.image_view.is_some());
+    }
+
     /// Bind the picture to this frame. Example: `viewer.frame_resources(base)?`.
     pub(crate) fn frame_resources(
         &self,
@@ -59,9 +72,9 @@ impl ImageViewerUi {
             return;
         };
         let mut is_open = true;
-        let window = ui.window(TITLE).opened(&mut is_open);
-        let window = window.size(FIRST_SIZE, Condition::FirstUseEver);
-        window.build(|| draw_picture(ui, view));
+        Self::dockable_window(ui, TITLE, &mut is_open)
+            .size(FIRST_SIZE, Condition::FirstUseEver)
+            .build(|| draw_picture(ui, view));
         if !is_open {
             actions.push(GuiShellAction::Command("File.ShowImage.Close"));
         }
@@ -69,7 +82,6 @@ impl ImageViewerUi {
 }
 
 fn draw_picture(ui: &Ui, view: &GuiImageView) {
-    crate::accessibility::record_dialog(ui, TITLE);
     ui.plain_text_wrapped(&view.caption);
     let Ok(key) = texture_key() else { return };
     let size = fitted(view.picture.extent, ui.content_region_avail());

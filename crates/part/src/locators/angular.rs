@@ -6,6 +6,7 @@ use super::{
     angle_comb::AUTO_SCALE,
     continuity::{EDGE_LABELS, MAX_LABELS, NO_EDGES, shown_if, spacing_field},
     deviation::{COMB, MAX},
+    deviation_samples::angle_samples,
     list_field::SPACING,
     measurement::{LocatorReading, LocatorValue, ValueUnit, wrong_items},
     number_field::{ANGLE_LIMIT, ANGLE_STEP, COMB_SCALE},
@@ -171,21 +172,22 @@ fn reading(locator: &Locator, edges: &[SharedEdge]) -> LocatorReading {
     let is_on = |item: &str| locator.kind.shows(&locator.options, item);
     let stations: Vec<_> = edges.iter().flat_map(|edge| &edge.stations).collect();
     let results = results(&stations, locator.options.limits());
-    let failed = results.iter().filter(|(_, _, passes)| !passes).count();
     let largest = largest(&stations).filter(|_| is_on(MAX_LABELS));
+    let misses = results.iter();
+    let misses = misses.map(|(at, text, passes)| (*at, (!passes).then(|| text.clone())));
     LocatorReading {
         values: largest.into_iter().collect(),
-        notes: vec![format!(
-            "Too large at {failed} of {} stations",
-            results.len()
-        )],
-        stations: results
-            .iter()
-            .map(|(at, text, passes)| (*at, (!passes).then(|| text.clone())))
-            .collect(),
+        notes: vec![failure_note(&results)],
+        stations: misses.collect(),
         edges: shown_if(is_on(EDGE_LABELS), results),
+        samples: angle_samples(&stations),
         ..LocatorReading::default()
     }
+}
+
+fn failure_note<Place, Text>(results: &[(Place, Text, bool)]) -> String {
+    let failed = results.iter().filter(|(_, _, passes)| !passes).count();
+    format!("Too large at {failed} of {} stations", results.len())
 }
 
 /// The place, the angle, and whether it is small enough, of each station.

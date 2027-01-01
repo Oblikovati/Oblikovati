@@ -19,7 +19,7 @@ use crate::steps::advanced_surfacing::{
     tool_picks::{assert_nothing_made, keep_features},
     tool_windows::{fill_field, open_tool},
 };
-use crate::steps::drawing::frame_probe::pictures_at;
+use crate::steps::{drawing::frame_probe::pictures_at, shell::live_controls::eventually};
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use serde_json::json;
@@ -35,6 +35,8 @@ const MOVE_CM: f64 = 3.0;
 const CIRCLE: &str = "SourceCircle";
 /// Two places in cm on the shaded model.
 const HOVERED: [Point3; 2] = [[-3.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
+/// The place in cm where the drag leaves the second end.
+const SHORTER: Point3 = [0.5, 0.0, 0.0];
 const GAP_EDGES: [&str; 2] = ["GapSideA", "GapSideB"];
 
 /// Add the first side flat, and the second one with a slope of `degrees` from the common edge.
@@ -247,7 +249,23 @@ fn assert_hovered_distance(world: &BddWorld) {
 #[then("the distance between them is shown live and nothing is added to the scene")]
 fn then_dynamic_distance_shown_nothing_added(world: &mut BddWorld) {
     assert_hovered_distance(world);
+    assert_end_follows_drag(world);
     assert_nothing_made(world);
+}
+
+/// The second click keeps the ruler. Then a drag of its end along X makes it shorter.
+fn assert_end_follows_drag(world: &mut BddWorld) {
+    click_place(world, HOVERED[1]);
+    let [from, to] = [HOVERED[1], SHORTER].map(|at| pixel_of(world, at));
+    let dragged = world.drag_between(from, to, 8);
+    dragged.unwrap_or_else(|e| panic!("drag from {from:?} to {to:?}: {e}"));
+    let expected = 10.0 * (SHORTER[0] - HOVERED[0][0]);
+    eventually("the length after the drag", || {
+        let shown = shown_with_unit(world, MM);
+        let is_near = |value: &f64| (value - expected).abs() < 1.0;
+        let message = || format!("expected {expected} mm, got {shown:?}");
+        shown.iter().any(is_near).then_some(()).ok_or_else(message)
+    });
 }
 
 #[given("an anchored measurement between two surface points")]

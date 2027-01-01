@@ -5,6 +5,7 @@
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     angular::CHAIN_SELECT,
+    comb_density::with_density,
     curve_chain::CurveChain,
     curve_continuity::{Joint, verdict},
     deviation::{COMB, comb_lines, limits_reading},
@@ -16,7 +17,8 @@ use super::{
 use crate::{
     eval::EvaluatedPart,
     kernel::body_queries::{
-        deviation_range::chain_deviation_range, deviation_target::DeviationTarget,
+        deviation_range::{chain_deviation_comb, chain_deviation_range},
+        deviation_target::DeviationTarget,
     },
 };
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
@@ -88,7 +90,9 @@ impl EvaluatedPart {
         let chains = self.measured_chains(measured_curves(locator)?, options)?;
         let parts = chains[0].parts(options.measured_part(locator.kind))?;
         let target = DeviationTarget::curves(&chains[1].edges(), options.projected_along)?;
-        let found = chain_deviation_range(&parts, &target)?;
+        let mut found = chain_deviation_range(&parts, &target)?;
+        let more = |count| chain_deviation_comb(&parts, &target, count);
+        found.comb = with_density(options, found.comb, more)?;
         let mut reading = limits_reading(locator, &found);
         if is_on(options, COMB) {
             reading.needles = comb_lines(options, &found.comb, None)?;

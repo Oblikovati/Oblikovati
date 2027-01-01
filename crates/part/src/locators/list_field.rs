@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The lists of options in the panel of a locator (#4405).
 
-use super::LocatorOptions;
+use super::{
+    LocatorOptions,
+    model_check_fields::{DUPLICATES, KINDS, REPORT},
+};
 use oblikovati_command_core::PanelControlSpec;
 
 /// A list, and the index of its usual option.
 pub(super) struct ListField {
     pub(super) id: &'static str,
-    label: &'static str,
-    options: &'static [&'static str],
-    usual: usize,
+    pub(super) label: &'static str,
+    pub(super) options: &'static [&'static str],
+    pub(super) usual: usize,
 }
 
 /// The continuity that a check of surfaces wants. The usual one is G2, which class-A work needs.
@@ -103,7 +106,10 @@ pub(super) const OBJECTS: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 12] = [
+const FIELDS: [&ListField; 15] = [
+    &KINDS,
+    &REPORT,
+    &DUPLICATES,
     &OBJECTS,
     &ISO_CURVATURE,
     &HORIZON,

@@ -114,11 +114,16 @@ impl OperationDialogs {
         self.pattern.register_dockable(registry)?;
         self.copies.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
+        self.simplify.register_dockable(registry)?;
+        self.precise_input.register_dockable(registry)?;
+        self.register_document_windows(registry)
+    }
+
+    fn register_document_windows(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.bill.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
         self.table_editor.register_dockable(registry)?;
-        self.simplify.register_dockable(registry)?;
-        self.precise_input.register_dockable(registry)
+        self.image_viewer.register_dockable(registry)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -135,11 +140,16 @@ impl OperationDialogs {
         self.pattern.sync_before_docking(state);
         self.copies.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
+        self.simplify.sync_before_docking(state);
+        self.precise_input.sync_before_docking(state);
+        self.sync_document_windows(state);
+    }
+
+    fn sync_document_windows(&self, state: &GuiCommandState) {
         self.bill.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
         self.table_editor.sync_before_docking(state);
-        self.simplify.sync_before_docking(state);
-        self.precise_input.sync_before_docking(state);
+        self.image_viewer.sync_before_docking(state);
     }
 
     pub(crate) fn open(&self, window: OperationWindow) {

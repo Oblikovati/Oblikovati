@@ -187,6 +187,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.release_section(position);
         self.release_locator_label(position);
         self.release_locator_marker();
+        self.release_ruler_end(position);
     }
 
     /// Give a click to the running tool that evaluates the model. With `extends`, the user holds

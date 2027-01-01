@@ -4,6 +4,7 @@
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     deviation::{MAX, MIN, deviation_value, spans_of},
+    deviation_samples::needle_samples,
     measurement::{LocatorReading, Resolved, wrong_items},
     number_field::{RADIUS, SAMPLES},
     panel::{range_fields, reset_button, section, switch},
@@ -185,15 +186,14 @@ fn reading(locator: &Locator, gaps: &[Option<Deviation>]) -> Result<LocatorReadi
     let outside =
         (outside > 0).then(|| format!("Out of range: {outside} of {} samples", gaps.len()));
     let spans = spans_of(&shown);
+    let values = shown.iter().map(|(name, it)| deviation_value(name, it));
     Ok(LocatorReading {
-        values: shown
-            .iter()
-            .map(|(name, it)| deviation_value(name, it))
-            .collect(),
+        values: values.collect(),
         lines: found.iter().map(|it| vec![it.at, it.foot]).collect(),
         marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
         spans,
         notes: outside.into_iter().collect(),
+        samples: needle_samples(&found),
         ..LocatorReading::default()
     })
 }
