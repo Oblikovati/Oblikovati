@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Groups of control vertices on an open and on a closed grid (#4405).
-use super::{Cell, CvNet};
+use super::{Cell, CvNet, is_cv};
 use std::collections::BTreeSet;
 use std::f64::consts::TAU;
 
@@ -42,6 +42,14 @@ fn the_text_of_a_cv_gives_its_cell_again() {
     for other in ["cv:b1:f0:2:3", "cv:b0:f0:3:0", "cv:b0:f0:2", "face:f0"] {
         assert_eq!(net.cell_of(other), None, "{other}");
     }
+}
+
+#[test]
+fn an_edit_point_is_not_the_cv_with_the_same_number() {
+    let points = flat(3, 1).of_edit_points();
+    assert_eq!(points.item([1, 0]), "ep:b0:f0:1:0");
+    assert_eq!(points.cell_of("cv:b0:f0:1:0"), None);
+    assert!(is_cv("ep:b0:f0:1:0") && points.is_edit_points());
 }
 
 #[test]

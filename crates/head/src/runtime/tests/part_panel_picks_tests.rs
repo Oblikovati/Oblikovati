@@ -40,7 +40,7 @@ pub(in crate::runtime) fn runtime_over_rectangle() -> Runtime {
     rt
 }
 
-fn look_down(rt: &mut Runtime) {
+pub(in crate::runtime) fn look_down(rt: &mut Runtime) {
     frame(rt);
     let view = json!({
         "eye": [1, 0.5, 20], "target": [1, 0.5, 0], "up": [0, 1, 0], "fov": 0.5,

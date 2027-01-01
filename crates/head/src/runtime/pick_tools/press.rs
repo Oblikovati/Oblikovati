@@ -3,7 +3,8 @@
 
 use super::{
     BodyKind, PickChange, Takes,
-    pixel_window::{Pixel, PixelWindow},
+    options::{BOX, LASSO, ON_RELEASE},
+    pixel_window::{Pixel, PixelWindow, is_inside},
 };
 use crate::runtime::{
     DesktopRuntime, input_routing::released_button, model_selection::tool_clicks::ToolPick,
@@ -18,6 +19,8 @@ use oblikovati_workspace::DocumentFiles;
 pub(super) struct BoxPress {
     button: ViewportButton,
     at: Pixel,
+    /// The press itself was the pick, thus the release without a drag picks nothing more.
+    is_done: bool,
 }
 
 fn is_drag(from: Pixel, to: Pixel) -> bool {
@@ -34,6 +37,7 @@ fn pressed_button(event: &ViewportEvent) -> Option<BoxPress> {
         }) => Some(BoxPress {
             button: *button,
             at: *position,
+            is_done: false,
         }),
         _ => None,
     }
@@ -49,11 +53,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(press) = pressed_button(event) {
             return self.press_for_pick(press);
         }
-        let Some((button, at)) = released_button(event) else {
-            return false;
-        };
-        let press = self.frame.pick_tools.press;
-        let Some(press) = press.filter(|press| press.button == button) else {
+        self.extend_lasso(event);
+        let released = released_button(event);
+        let press = self.frame.pick_tools.press.zip(released);
+        let Some((press, (button, at))) = press.filter(|(it, (button, _))| it.button == *button)
+        else {
             return false;
         };
         self.frame.pick_tools.press = None;
@@ -68,8 +72,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.pick_tools.tool.is_none() || !self.can_pick_at(press.at) {
             return false;
         }
-        self.frame.pick_tools.press = Some(press);
+        let options = &self.frame.pick_tools.options;
+        let is_done = !options.is_on(ON_RELEASE) && self.takes_objects();
+        self.frame.pick_tools.press = Some(BoxPress { is_done, ..press });
+        self.frame.pick_tools.lasso = vec![press.at];
+        if is_done && let Err(reason) = self.change_pick_at(press.at, self.change_of(press.button))
+        {
+            self.status_message = reason;
+        }
         press.button != ViewportButton::Middle
+    }
+
+    /// The tool has the options for the pointer.
+    fn takes_objects(&self) -> bool {
+        self.frame.pick_tools.takes() == Some(Takes::Bodies(BodyKind::Normal))
+    }
+
+    fn draws_lasso(&self) -> bool {
+        let tools = &self.frame.pick_tools;
+        let is_drawn = tools
+            .press
+            .is_some_and(|press| press.button != ViewportButton::Middle);
+        is_drawn && tools.options.is_on(LASSO)
+    }
+
+    fn extend_lasso(&mut self, event: &ViewportEvent) {
+        if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event
+            && self.draws_lasso()
+        {
+            self.frame.pick_tools.lasso.push(*position);
+        }
+    }
+
+    /// The panel of Pick Object tells what the left button does.
+    fn change_of(&self, button: ViewportButton) -> PickChange {
+        match button {
+            ViewportButton::Middle => PickChange::Add,
+            ViewportButton::Right => PickChange::Unpick,
+            _ => self.frame.pick_tools.options.left_button(),
+        }
     }
 
     /// Without a tool, a drag selects bodies. This comes after all other parts of the window, thus
@@ -94,7 +135,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_part = self.is_active_part();
         let in_sketch = self.is_sketch_authoring_active(self.workspace.active_document_id());
         let has_panel = self.part_panel.is_active()
-            || self.is_head_owned_contextual_panel()
+            || (self.is_head_owned_contextual_panel() && !self.pick_panel_is_open())
             || self.workspace.repl().active_tool().is_some();
         let waits = self.frame.pick.session.is_some()
             || self.section_view_awaits_plane()
@@ -104,19 +145,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn release_pick(&mut self, press: BoxPress, at: Pixel) -> Result<(), String> {
         let takes = self.frame.pick_tools.takes();
+        let has_box = !self.takes_objects() || self.frame.pick_tools.options.is_on(BOX);
         if is_drag(press.at, at) {
             // The middle button turned the view.
-            if press.button == ViewportButton::Middle {
+            if press.button == ViewportButton::Middle || !has_box {
                 return Ok(());
             }
             let kind = takes.unwrap_or(Takes::Bodies(BodyKind::Normal));
             let hit = self.items_in(kind, PixelWindow::of_drag(press.at, at))?;
             let hit = self.with_companions(hit)?;
-            let change = takes.map_or(PickChange::Replace, |_| change_of(press.button));
+            let change = takes.map_or(PickChange::Replace, |_| self.change_of(press.button));
             self.change_picks(hit, change);
             return Ok(());
         }
-        self.change_pick_at(press.at, change_of(press.button))
+        if press.is_done {
+            return Ok(());
+        }
+        self.change_pick_at(press.at, self.change_of(press.button))
     }
 
     /// Without a tool, the window did the work of the click at the press.
@@ -167,7 +212,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn items_at(&mut self, takes: Takes, at: Pixel) -> Result<Vec<String>, String> {
         match takes {
+            Takes::Bodies(BodyKind::Component) => {
+                let hit = self.body_at(BodyKind::Component, at)?;
+                match hit.is_empty() {
+                    true => self.construction_at(at),
+                    false => Ok(hit),
+                }
+            }
             Takes::Bodies(kind) => self.body_at(kind, at),
+            Takes::Chain => self.chain_at(at),
+            Takes::SurfaceCurves => self.surface_curve_at(at),
             Takes::Vertices(group) => self.vertices_at(group, at),
             Takes::FaceLoop => self.face_loop_at(at),
             Takes::EdgeLoop => self.edge_loop_at(at),
@@ -179,7 +233,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn items_in(&mut self, takes: Takes, window: PixelWindow) -> Result<Vec<String>, String> {
         match takes {
             Takes::Bodies(kind) => self.bodies_in(kind, window),
-            Takes::Vertices(group) => self.vertices_in(group, window),
+            Takes::Vertices(group) if self.frame.pick_tools.options.is_on(LASSO) => {
+                let lasso = self.frame.pick_tools.lasso.clone();
+                self.vertices_in(group, |lines| is_in_lasso(&lasso, lines))
+            }
+            Takes::Vertices(group) => self.vertices_in(group, |lines| window.takes(lines)),
+            Takes::SurfaceCurves => self.surface_curves_in(window),
+            Takes::Chain => Err("Click one object for a chain".into()),
             Takes::Locators => Ok(self.locators_in(window)),
             Takes::FaceLoop | Takes::EdgeLoop => Err("Click one edge or face for a loop".into()),
         }
@@ -187,6 +247,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Show the box while the button is down.
     pub(in crate::runtime) fn apply_pick_window(&self, commands: &mut GuiCommandState) {
+        if self.draws_lasso() {
+            commands.selection_lasso = self.frame.pick_tools.lasso.clone();
+            return;
+        }
         let press = self.frame.pick_tools.press;
         let press = press.filter(|press| press.button != ViewportButton::Middle);
         let Some((from, to)) = press.map(|press| press.at).zip(self.sketch_cursor()) else {
@@ -201,10 +265,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-const fn change_of(button: ViewportButton) -> PickChange {
-    match button {
-        ViewportButton::Middle => PickChange::Add,
-        ViewportButton::Right => PickChange::Unpick,
-        _ => PickChange::Toggle,
-    }
+/// All corners are inside the line that the user drew.
+fn is_in_lasso(lasso: &[Pixel], lines: &[[Pixel; 2]]) -> bool {
+    !lines.is_empty() && lines.iter().flatten().all(|at| is_inside(*at, lasso))
 }

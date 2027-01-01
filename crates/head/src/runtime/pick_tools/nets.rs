@@ -2,8 +2,9 @@
 //! The control vertices of the visible surfaces and curves of the part (#4405).
 
 use super::{
-    BodyKind,
+    BodyKind, CvGroup, Takes,
     cv_net::{Cell, CvNet, Place},
+    spline_points,
 };
 use crate::runtime::{DesktopRuntime, body_flags::BodyFlag};
 use oblikovati_api::{
@@ -41,6 +42,19 @@ fn surface_net(owner: [String; 2], surface: BSplineSurfaceDef) -> Option<CvNet> 
 fn curve_net(owner: [String; 2], curve: BSplineCurveDef) -> Option<CvNet> {
     let places = places(curve.poles);
     CvNet::new(owner, [places.len(), 1], places)
+}
+
+/// A point is a line without a length.
+fn dots_of(net: &CvNet) -> impl Iterator<Item = [Place; 2]> {
+    let cells = net.cells().into_iter();
+    cells.map(|cell| [net.place(cell); 2])
+}
+
+/// The edit points of a curve: its places at the knots.
+fn edit_point_net(owner: [String; 2], curve: &BSplineCurveDef) -> Option<CvNet> {
+    let places = spline_points::knot_places(curve);
+    let net = CvNet::new(owner, [places.len(), 1], places)?;
+    Some(net.of_edit_points())
 }
 
 /// The nets of the bodies `keys`, or all nets.
@@ -84,20 +98,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The edges of a surface are not objects with CVs of their own.
             let is_curve = body.face_keys.is_none();
             for edge in body.edge_keys.iter().flatten().filter(|_| is_curve) {
-                nets.extend(self.edge_net(&body, edge)?);
+                nets.extend(self.edge_nets(&body, edge)?);
             }
         }
         Ok(nets)
     }
 
-    fn face_net(&mut self, body: &BodyInfo, face: &str) -> Result<Option<CvNet>, String> {
+    pub(super) fn read_face(
+        &mut self,
+        body: &BodyInfo,
+        face: &str,
+    ) -> Result<BodyFaceGeometryResult, String> {
         let args = BodyFaceGeometryArgs {
             body_key: body.key.clone(),
             face_key: face.to_owned(),
             as_nurbs: true,
             ..Default::default()
         };
-        let read: BodyFaceGeometryResult = self.read_reply(METHOD_BODY_FACE_GEOMETRY, &args)?;
+        self.read_reply(METHOD_BODY_FACE_GEOMETRY, &args)
+    }
+
+    pub(super) fn face_net(
+        &mut self,
+        body: &BodyInfo,
+        face: &str,
+    ) -> Result<Option<CvNet>, String> {
+        let read = self.read_face(body, face)?;
         let owner = [body.key.clone(), face.to_owned()];
         Ok(read
             .surface
@@ -105,7 +131,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .and_then(|surface| surface_net(owner, *surface)))
     }
 
-    fn edge_net(&mut self, body: &BodyInfo, edge: &str) -> Result<Option<CvNet>, String> {
+    /// The CVs and the edit points of a curve.
+    fn edge_nets(&mut self, body: &BodyInfo, edge: &str) -> Result<Vec<CvNet>, String> {
         let args = BodyEdgeGeometryArgs {
             body_key: body.key.clone(),
             edge_key: edge.to_owned(),
@@ -114,10 +141,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let read: BodyEdgeGeometryResult = self.read_reply(METHOD_BODY_EDGE_GEOMETRY, &args)?;
         let owner = [body.key.clone(), edge.to_owned()];
-        Ok(read
-            .curve
-            .b_spline
-            .and_then(|curve| curve_net(owner, *curve)))
+        let Some(curve) = read.curve.b_spline else {
+            return Ok(Vec::new());
+        };
+        let points = edit_point_net(owner.clone(), &curve);
+        Ok(curve_net(owner, *curve).into_iter().chain(points).collect())
     }
 
     /// Where a control vertex is; it must be on an object that is visible.
@@ -160,6 +188,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The hull lines and the CVs that the view shows, as lines in the model.
     pub(in crate::runtime) fn shown_hulls(&mut self) -> Result<[Vec<[Place; 2]>; 2], String> {
+        if self.frame.pick_tools.takes() == Some(Takes::Vertices(CvGroup::EditPoint)) {
+            return Ok([Vec::new(), self.shown_edit_points()?]);
+        }
         let [hulls, vertices] = self.bodies_with_nets()?;
         let is_none =
             |keys: &Option<BTreeSet<String>>| keys.as_ref().is_some_and(BTreeSet::is_empty);
@@ -167,15 +198,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok([Vec::new(), Vec::new()]);
         }
         let nets = self.cv_nets()?;
-        let lines = nets_of(&nets, &hulls).flat_map(|net| {
+        let is_hull = |net: &&CvNet| !net.is_edit_points();
+        let lines = nets_of(&nets, &hulls).filter(is_hull).flat_map(|net| {
             let segments = net.segments().into_iter();
             segments.map(|(ends, _)| ends.map(|cell| net.place(cell)))
         });
-        let dots = nets_of(&nets, &vertices).flat_map(|net| {
-            let cells = net.cells().into_iter();
-            cells.map(|cell| [net.place(cell); 2])
-        });
+        let dots = nets_of(&nets, &vertices).filter(is_hull).flat_map(dots_of);
         Ok([lines.collect(), dots.collect()])
+    }
+
+    fn shown_edit_points(&mut self) -> Result<Vec<[Place; 2]>, String> {
+        let nets = self.cv_nets()?;
+        let points = nets.iter().filter(|net| net.is_edit_points());
+        Ok(points.flat_map(dots_of).collect())
     }
 
     pub(in crate::runtime) fn shows_hulls(&self) -> bool {

@@ -6,22 +6,31 @@
 //! and the status line are the same for all of them.
 
 mod bodies;
+mod chain;
 mod cv_net;
 mod groups;
+mod kinds;
 mod layers;
 mod locators;
 mod loops;
 mod members;
 mod nets;
+mod options;
+mod panel;
 mod pixel_window;
 mod press;
+mod references;
+mod spline_points;
 mod steps;
+mod surface_curves;
+mod trims;
 
 pub(super) use bodies::LIGHT;
 pub(super) use cv_net::is_cv;
 
 use super::DesktopRuntime;
 use oblikovati_workspace::DocumentFiles;
+use options::{PanelKind, PickOptions};
 
 /// The items that a click or a box can take.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +43,10 @@ enum Takes {
     EdgeLoop,
     /// A measurement or a check in the view.
     Locators,
+    /// The objects that follow the clicked one.
+    Chain,
+    /// A curve on a surface, or a segment of a trim.
+    SurfaceCurves,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,12 +59,20 @@ enum BodyKind {
     Subdivision,
     /// A body with faces, and with it all bodies on its layer.
     Layer,
+    /// A body that the filters of Pick Component let through, also in a group.
+    Component,
+    /// A body from another file.
+    Reference,
+    /// A body that the mask of Pick Chain lets through.
+    Chain,
 }
 
 /// The control vertices that one hit takes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum CvGroup {
     One,
+    /// A place of a curve at a knot, and not a CV.
+    EditPoint,
     /// The two ends of a hull segment, or an edge of a subdivision body.
     Segment,
     /// The four corners of a hull face, or a face of a subdivision body.
@@ -68,6 +89,21 @@ struct PickTool {
     takes: Takes,
 }
 
+impl PickTool {
+    /// The controls of the panel of the tool; `None` for a tool that starts directly.
+    const fn panel_kind(&self) -> Option<PanelKind> {
+        match self.takes {
+            Takes::Bodies(BodyKind::Normal) => Some(PanelKind::Objects),
+            Takes::Bodies(BodyKind::Component) => Some(PanelKind::Components),
+            Takes::Bodies(BodyKind::Reference) => Some(PanelKind::References),
+            Takes::Vertices(CvGroup::One | CvGroup::EditPoint) => Some(PanelKind::Points),
+            Takes::SurfaceCurves => Some(PanelKind::CurvesOnSurface),
+            Takes::Chain => Some(PanelKind::Chain),
+            _ => None,
+        }
+    }
+}
+
 const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTool {
     PickTool {
         command,
@@ -76,7 +112,28 @@ const fn tool(command: &'static str, name: &'static str, takes: Takes) -> PickTo
     }
 }
 
-const TOOLS: [PickTool; 12] = [
+const TOOLS: [PickTool; 17] = [
+    tool("Select.PickChain", "Pick Chain", Takes::Chain),
+    tool(
+        "Select.PickComponent",
+        "Pick Component",
+        Takes::Bodies(BodyKind::Component),
+    ),
+    tool(
+        "Select.PickReference",
+        "Pick Reference",
+        Takes::Bodies(BodyKind::Reference),
+    ),
+    tool(
+        "Select.PickCurveOnSurface",
+        "Pick Curve on Surface",
+        Takes::SurfaceCurves,
+    ),
+    tool(
+        "Select.PickEditPoint",
+        "Pick Edit Point",
+        Takes::Vertices(CvGroup::EditPoint),
+    ),
     tool(
         "Select.PickObject",
         "Pick Object",
@@ -161,12 +218,19 @@ pub(super) struct PickTools {
     tool: Option<&'static PickTool>,
     press: Option<press::BoxPress>,
     nets: nets::KnownNets,
+    options: PickOptions,
+    /// The pixels that the pointer went through while the lasso is on.
+    lasso: Vec<pixel_window::Pixel>,
+    /// The item from which Pick Chain started.
+    chain_start: Option<String>,
 }
 
 impl PickTools {
     pub(super) fn stop(&mut self) {
         self.tool = None;
         self.press = None;
+        self.options = PickOptions::default();
+        self.chain_start = None;
     }
 
     fn takes(&self) -> Option<Takes> {
@@ -198,7 +262,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn start_pick_tool(&mut self, tool: &'static PickTool) {
         self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
         self.frame.pick_tools.tool = Some(tool);
+        self.open_pick_panel(tool);
         let prompt = if tool.takes == Takes::Bodies(BodyKind::Layer) {
             FACES_PROMPT
         } else {
