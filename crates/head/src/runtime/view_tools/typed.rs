@@ -34,6 +34,14 @@ impl TypedNumbers {
         Ok(std::array::from_fn(factor))
     }
 
+    /// One factor for X, Y and Z, from the present size.
+    pub(in crate::runtime) fn uniform_factor(&self) -> Result<[String; 3], String> {
+        match self.numbers.as_slice() {
+            [factor] if *factor != 0.0 => Ok([(); 3].map(|()| factor.to_string())),
+            typed => Err(format!("{typed:?}: expected 1 number that is not 0")),
+        }
+    }
+
     /// The numbers from `present` for a relative entry. A number that is not typed keeps the
     /// present one.
     pub(super) fn over<const N: usize>(&self, present: [f64; N]) -> Result<[f64; N], String> {

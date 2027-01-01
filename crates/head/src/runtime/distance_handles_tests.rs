@@ -202,6 +202,7 @@ fn an_arrow_toward_the_viewer_gives_no_length() {
         ratio: 20.0,
         suffix: " mm",
         word: "",
+        turn: None,
     };
     let ray = |direction| ViewRay {
         origin: [0.0, -5.0, 3.0],
@@ -220,4 +221,44 @@ fn a_drag_goes_in_steps_that_are_not_smaller_than_a_pixel() {
         let found = step_for(pixel);
         assert!((found - step).abs() < 1.0e-12, "{pixel}: {found}"); // tol:metric
     }
+}
+
+fn turning_arrow() -> Arrow {
+    Arrow {
+        field: "factor",
+        base: [1.0, 0.0, 0.0],
+        direction: [1.0, 0.0, 0.0],
+        length: 1.0,
+        ratio: 1.0,
+        suffix: "",
+        word: "Scale ",
+        turn: Some(Turn {
+            field: "angle",
+            axis: [0.0, 0.0, 1.0],
+            rest: [1.0, 0.0, 0.0],
+        }),
+    }
+}
+
+/// The pointer gives the distance and the angle of a Rotational Scale (#4405).
+#[test]
+fn an_arrow_that_turns_follows_the_pointer_in_its_plane() {
+    let down = ViewRay {
+        origin: [1.0, 2.0, 9.0],
+        direction: [0.0, 0.0, -1.0],
+    };
+    let (length, degrees) = turned_to(&turning_arrow(), &down).unwrap();
+    assert!((length - 2.0).abs() < 1e-9 && (degrees - 90.0).abs() < 1e-9);
+    let along_plane = ViewRay {
+        direction: [0.0, 1.0, 0.0],
+        ..down
+    };
+    assert!(turned_to(&turning_arrow(), &along_plane).is_none());
+}
+
+#[test]
+fn a_zero_has_no_sign() {
+    assert_eq!(size_text(-0.0, " deg"), "0 deg");
+    assert_eq!(size_text(-0.0001, " deg"), "0 deg");
+    assert_eq!(size_text(-2.5, " deg"), "-2.5 deg");
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The arrows of the sizes of the open panel: the distances of Extrude (#4432) and the tangents of
-//! Align Surface (#4405). The user drags an arrow, and the field and the preview follow.
+//! Align Surface (#4405). The user drags an arrow, and the field and the preview follow. The arrow
+//! of Rotational Scale also turns about its base.
 
 use super::DesktopRuntime;
 use oblikovati_command_core::PanelValue;
@@ -33,6 +34,15 @@ struct Arrow {
     suffix: &'static str,
     /// The word before the size in the view. A number without a unit does not tell what it is.
     word: &'static str,
+    turn: Option<Turn>,
+}
+
+/// The second field of an arrow that turns about its base.
+struct Turn {
+    field: &'static str,
+    axis: [f64; 3],
+    /// The direction of the arrow at the angle 0.
+    rest: [f64; 3],
 }
 
 #[derive(PartialEq)]
@@ -65,6 +75,23 @@ fn length_at(handle: &Arrow, ray: &ViewRay) -> Option<f64> {
     (slope > LEAST_SLOPE).then_some((along - depth * cosine) / slope)
 }
 
+/// The distance (cm) and the angle (degrees) from the base of an arrow that turns to the place where
+/// the view line meets the plane of the turn. None for a plane that the view shows as a line.
+fn turned_to(handle: &Arrow, ray: &ViewRay) -> Option<(f64, f64)> {
+    let turn = handle.turn.as_ref()?;
+    let slope = Vec3::dot(ray.direction, turn.axis);
+    if slope * slope <= LEAST_SLOPE {
+        return None;
+    }
+    let depth = Vec3::dot(Vec3::sub(handle.base, ray.origin), turn.axis) / slope;
+    let place = Vec3::add(ray.origin, Vec3::scale(ray.direction, depth));
+    let offset = Vec3::sub(place, handle.base);
+    let along = Vec3::dot(offset, turn.rest);
+    let across = Vec3::dot(offset, Vec3::cross(turn.axis, turn.rest));
+    let length = along.hypot(across);
+    (length > 0.0).then(|| (length, across.atan2(along).to_degrees()))
+}
+
 /// The next 1, 2, or 5 with zeros that is not smaller than a pixel, in the unit of the field.
 fn step_for(pixel: f64) -> f64 {
     let decade = 10_f64.powf(pixel.log10().floor());
@@ -82,6 +109,8 @@ const fn shown_unit(is_length: bool) -> (f64, &'static str) {
 }
 
 fn size_text(value: f64, suffix: &str) -> String {
+    // The sum with 0 removes the sign of a zero.
+    let value = (value * 1000.0).round() / 1000.0 + 0.0;
     let digits = format!("{value:.3}");
     let digits = digits.trim_end_matches('0').trim_end_matches('.');
     format!("{digits}{suffix}")
@@ -146,6 +175,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ratio: handle.ratio * factor,
                 suffix,
                 word: handle.word(),
+                turn: handle.turn.map(|turn| Turn {
+                    field: turn.field,
+                    axis: turn.axis,
+                    rest: turn.rest,
+                }),
             }
         });
         Some(arrows.collect())
@@ -253,24 +287,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(field) = self.frame.distance_handles.held else {
             return false;
         };
-        if let Some(distance) = self.distance_at(field, position) {
-            let value = PanelValue::Expression(distance);
+        for (field, size) in self.sizes_at(field, position).unwrap_or_default() {
             self.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
                 field_id: field.into(),
-                value,
+                value: PanelValue::Expression(size),
             });
-            self.refresh_distance_handles();
         }
+        self.refresh_distance_handles();
         true
     }
 
-    fn distance_at(&self, field: &str, position: [i32; 2]) -> Option<String> {
+    /// The fields that the arrow `field` changes, and their texts for this place of the pointer.
+    fn sizes_at(&self, field: &str, position: [i32; 2]) -> Option<Vec<(&'static str, String)>> {
         let mut shown = self.frame.distance_handles.shown.iter();
         let handle = shown.find(|handle| handle.field == field)?;
-        let length = length_at(handle, &self.handle_ray(position)?)?;
+        let ray = self.handle_ray(position)?;
         let pixel = self.pixel_scale().ok()?.at(tip(handle));
-        let distance = dragged_distance(handle, length, pixel);
-        Some(size_text(distance, handle.suffix))
+        let size = |length| {
+            let distance = dragged_distance(handle, length, pixel);
+            (handle.field, size_text(distance, handle.suffix))
+        };
+        let turned = handle.turn.as_ref().zip(turned_to(handle, &ray));
+        Some(match turned {
+            Some((turn, (length, degrees))) => {
+                let step = step_for((pixel / length).to_degrees());
+                let degrees = (degrees / step).round() * step;
+                vec![size(length), (turn.field, size_text(degrees, " deg"))]
+            }
+            None => vec![size(length_at(handle, &ray)?)],
+        })
     }
 }
 

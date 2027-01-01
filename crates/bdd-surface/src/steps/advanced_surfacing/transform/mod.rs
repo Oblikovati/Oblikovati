@@ -9,6 +9,6 @@ mod manipulator;
 mod object_scale;
 mod pivot_place;
 mod proportional;
-mod scale_zero;
 pub(super) mod symmetry_curve;
 pub(super) mod symmetry_fillet;
+mod uniform_scale;
