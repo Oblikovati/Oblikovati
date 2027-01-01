@@ -6,7 +6,7 @@ use super::{
     accept_buttons::{accepts_panel, missing_selection},
     captured_buttons::{button_names, listed_names},
     captured_number::{in_panel_units, number},
-    captured_options::missing_options,
+    captured_options::{missing_options, radio_difference},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::read_switched,
     captured_toolbox::toolbox_tools,
@@ -400,9 +400,8 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         return None;
     };
     let Some(node) = named(shown, name) else {
-        return Some(format!(
-            "{name:?}: expected a list with {options:?}, found none"
-        ));
+        let group = (name.as_str(), options.as_slice());
+        return radio_difference(shown, group, default.as_deref(), *is_enabled);
     };
     if node.enabled != *is_enabled {
         return Some(format!("{name:?}: expected enabled = {is_enabled}"));

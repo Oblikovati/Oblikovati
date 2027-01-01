@@ -37,6 +37,27 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.pick_surface(part, line, spans)?)
     }
 
+    /// The different points of the active Part under a view line, the nearest one first. The
+    /// arguments are as in [`Self::pick_active_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.points_at(line, &[], [0.1, 0.0]).is_err(), "no part is open");
+    /// ```
+    pub fn points_at(
+        &mut self,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Vec<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.state.pickable_part(id)?;
+        Ok(evaluated.points_at(part, line, spans, aperture)?)
+    }
+
     /// The reference of the isoparametric curve that is nearest to the place `hit` on a spline
     /// surface of the active Part, or `None` for another surface (#4405).
     ///

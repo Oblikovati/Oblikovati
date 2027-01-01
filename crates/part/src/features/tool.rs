@@ -212,6 +212,9 @@ impl PartInteractiveTool {
             return ToolStepOutcome::Rejected { reason };
         }
         let formatted = format!("{value}");
+        if let Some(FieldBlueprint::Choice { .. }) = self.find_field(id) {
+            return self.on_panel_edit(id, PanelValue::Choice(formatted));
+        }
         self.values
             .insert(id.into(), PanelValue::Expression(formatted.clone()));
         self.dim_focused = self.spec.meta.supports_dim_input;

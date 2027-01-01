@@ -2,6 +2,10 @@
 //! Declarative Part feature/datum panel lifecycle, commit handling,
 //! and AccessKit semantics on [`DesktopRuntime`] (#4305).
 
+mod curve_options;
+
+pub(super) use curve_options::PointChooser;
+
 use super::DesktopRuntime;
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{GuiAccessibleWidget, PartPanelKind};

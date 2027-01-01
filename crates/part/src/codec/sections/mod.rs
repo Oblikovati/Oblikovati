@@ -18,6 +18,7 @@ pub mod legacy_face_offset;
 pub mod legacy_part;
 mod locators;
 pub mod model_states;
+mod object_pivots;
 pub mod origin_sizes;
 pub mod origin_visibility;
 pub mod part_design_views;

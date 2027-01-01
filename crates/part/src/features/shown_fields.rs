@@ -17,7 +17,7 @@ use super::{
     spec::InitialPanelValues,
     surfacing_slices::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
-        curve_fillet, curve_kept, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
+        curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
         object_copy, object_scale, planarize, project_curve, shape_panels, skin, subdiv_tools,
         surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
@@ -121,7 +121,7 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
         contour::COMMAND => contour::is_shown(field, shown.0),
         "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
-        "Surface.CvCurve" | "Surface.EditPointCurve" => curve_kept::is_shown(field),
+        "Surface.CvCurve" | "Surface.EditPointCurve" => curve_options::is_shown(field, shown.0),
         "Surface.Primitive" => surface_primitive::is_shown(field, shown.0),
         boundary_panel::COMMAND => boundary_panel::is_shown(field, shown.0),
         fill_panel::COMMAND => fill_panel::is_shown(field, shown.0),

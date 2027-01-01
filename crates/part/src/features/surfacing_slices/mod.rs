@@ -33,6 +33,7 @@ mod curve_input;
 pub(crate) mod curve_kept;
 #[cfg(test)]
 mod curve_key_tests;
+pub(crate) mod curve_options;
 pub(crate) mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;

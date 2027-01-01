@@ -43,7 +43,7 @@ fn last_id(part: &Fixture) -> FeatureId {
 #[test]
 fn a_control_vertex_curve_has_the_given_vertices_and_degree() {
     let mut part = fixture();
-    let values = [("points", selected(POINTS)), ("degree", typed("2"))];
+    let values = [("points", selected(POINTS)), ("degree", chosen("2"))];
     part.panel(Kind::CvCurve, &values);
     let made = curve(&part);
     assert_eq!((made.degree, made.control_points[1]), (2, [1.0, 2.0, 0.0]));
@@ -73,7 +73,7 @@ fn an_edit_with_points_moves_the_vertices_of_a_curve() {
         let mut part = fixture();
         part.panel(
             kind,
-            &[("points", selected(POINTS)), ("degree", typed("2"))],
+            &[("points", selected(POINTS)), ("degree", chosen("2"))],
         );
         let moved = json!([[0, 0, 0], [1, 3, 0], [3, 2, 1], [5, 0, 0]]);
         part.edit_last(json!({ "args": { "points": moved } }))
@@ -160,7 +160,10 @@ fn a_curve_point_can_be_a_datum_point_but_not_a_word() {
     let point = identity_in(&part.panel(Kind::WorkPointCoordinates, &values));
     let point = format!("point/{point}");
     let points = selected(["origin/point/center", &point]);
-    part.panel(Kind::CvCurve, &[("points", points), ("degree", typed("1"))]);
+    part.panel(
+        Kind::CvCurve,
+        &[("points", points), ("degree", chosen("1"))],
+    );
     assert_eq!(curve(&part).control_points[1], [1.0, 0.0, 3.0]);
     let wrong = [("points", selected(["0,0,0", "1,2"]))];
     part.assert_panel_refused(Kind::CvCurve, &wrong, "x,y,z in cm");
