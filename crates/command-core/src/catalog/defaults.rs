@@ -228,6 +228,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.DeleteNullNodes", "Delete Null Nodes"),
     ("Edit.CleanUp", "Clean Up"),
     ("Edit.ExpandInstances", "Expand Instances"),
+    ("Edit.QueryEdit", "Query Edit"),
     ("Edit.Group", "Group"),
     ("Edit.Ungroup", "Ungroup"),
     ("Surface.SetConstructionPlane", "Set Construction Plane"),

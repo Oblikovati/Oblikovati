@@ -102,7 +102,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Some((ViewportButton::Right, position)) => {
                 let pressed = self.frame.viewport_menu.pressed_at.take();
-                self.open_sketch_menu(pressed.unwrap_or(position));
+                let at = pressed.unwrap_or(position);
+                if !self.query_object_at(at) {
+                    self.open_sketch_menu(at);
+                }
             }
             _ => {}
         }

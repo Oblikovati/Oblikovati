@@ -6,6 +6,7 @@
 
 use super::{SpatialItem, candidates::Row};
 use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
+use oblikovati_api::wire::BodyInfo;
 use oblikovati_command_core::{ModelItem, SelectorKind};
 use oblikovati_workspace::DocumentFiles;
 
@@ -278,15 +279,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The browser row of the feature that made the body at the pixel.
     fn feature_of_body_at(&mut self, pixel: [i32; 2]) -> Result<Option<Row>, String> {
-        let body = self.item_at(SelectorKind::Body, pixel)?;
-        let index = body.and_then(|body| body.strip_prefix("body/")?.parse::<i64>().ok());
-        let bodies = self.active_body_rows()?.into_iter();
-        let mut bodies = bodies.filter(|body| Some(body.index) == index);
-        let body = bodies.next().filter(|body| !body.feature_name.is_empty());
+        let body = self
+            .body_row_at(pixel)?
+            .filter(|body| !body.feature_name.is_empty());
         Ok(body.map(|body| {
             let item = SpatialItem::Entity(format!("feature:{}", body.feature_id));
             (item, body.feature_name)
         }))
+    }
+
+    pub(in crate::runtime) fn body_row_at(
+        &mut self,
+        pixel: [i32; 2],
+    ) -> Result<Option<BodyInfo>, String> {
+        let body = self.item_at(SelectorKind::Body, pixel)?;
+        let index = body.and_then(|body| body.strip_prefix("body/")?.parse::<i64>().ok());
+        let mut bodies = self.active_body_rows()?.into_iter();
+        Ok(bodies.find(|body| Some(body.index) == index))
     }
 }
 

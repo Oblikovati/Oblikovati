@@ -143,6 +143,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Edit.DeleteModel", "DELETEMODEL", &[], CommandCategory::View, CommandContext::Global, "Delete all objects of the part, and keep the lights, the cameras and the appearances.", "DELETEMODEL"),
     CommandSpec::new("Edit.DeleteNullNodes", "DELETENULLNODES", &[], CommandCategory::View, CommandContext::Global, "Delete the layers that have no bodies.", "DELETENULLNODES"),
     CommandSpec::new("Edit.CleanUp", "CLEANUP", &[], CommandCategory::View, CommandContext::Global, "Delete the unused layers, appearances, curves on surfaces and locators of the part.", "CLEANUP"),
+    CommandSpec::new("Edit.QueryEdit", "QUERYEDIT", &["QRYED"], CommandCategory::View, CommandContext::Part, "Open the feature of a picked object, or report the geometry of the object.", "QUERYEDIT"),
     CommandSpec::new("Edit.ExpandInstances", "EXPANDINSTANCES", &[], CommandCategory::View, CommandContext::Global, "Make the picked instances independent of their source.", "EXPANDINSTANCES"),
     CommandSpec::new("Edit.Group", "GROUP", &[], CommandCategory::View, CommandContext::Global, "Pick and move the picked objects together, below one row of the browser.", "GROUP"),
     CommandSpec::new("Edit.Ungroup", "UNGROUP", &[], CommandCategory::View, CommandContext::Global, "Remove the group of the picked objects; the objects stay.", "UNGROUP"),

@@ -11,8 +11,11 @@ use crate::steps::advanced_surfacing::{
     edit_panel::set_open_choice,
     eval::blackbox::{tap_named_key, type_ui_text},
     geometry_probe::{Point3, distance, feature_body, surface_at},
-    nav_pick::view_pick::{assert_drawn_picked, drag_places},
+    nav_pick::view_pick::drag_places,
+    primary::skin::{add_crowned_skin, assert_crowned_skin_open},
     shared::{add_named_feature, click_ui_widget, start_named_tool},
+    surfaces_ext::surface_results::delete_feature_named,
+    tool_picks::made,
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -21,9 +24,6 @@ use serde_json::json;
 
 const EDITED: &str = "EditedSrf";
 const QUERY: &str = "Query Edit";
-const SKIN: &str = "QueriedSkin";
-/// Places in cm along Y of the two input curves of the skin.
-const SKIN_LINES: [f64; 2] = [0.0, 10.0];
 /// Middle in cm of the edited surface.
 const MIDDLE: Point3 = [5.0, 5.0, 0.0];
 /// Parameters of the middle of each side of a surface.
@@ -145,9 +145,7 @@ fn then_surface_shows_n_isoparms(world: &mut BddWorld, expected: u8) {
 
 #[given("a skin surface committed in the Model Browser")]
 fn given_skin_with_history(world: &mut BddWorld) {
-    let lines = SKIN_LINES.map(|y| [0.0, 5.0, 10.0].map(|x| [x, y, 0.0]));
-    let args = json!({ "uCurves": lines });
-    add_named_feature(world, "networkSurface", args, SKIN);
+    add_crowned_skin(world);
 }
 
 #[given("a surface is present")]
@@ -161,12 +159,15 @@ fn given_surface_no_history(world: &mut BddWorld) {
     let key = feature_body(world, EDITED).key;
     let args = json!({ "bodyKey": key });
     add_named_feature(world, "convertToBaseFeature", args, "BaseSrf");
+    // The source has the same place, and a click must not find it.
+    delete_feature_named(world, EDITED);
 }
 
 #[when("I query edit it")]
 fn when_query_edit(world: &mut BddWorld) {
     start_named_tool(world, QUERY);
-    click_panel(world, SKIN);
+    let skin = made(world);
+    click_panel(world, &skin);
 }
 
 /// The alternate pick is a click with the right button.
@@ -188,13 +189,22 @@ fn when_left_click_query_edit(world: &mut BddWorld) {
 
 #[then("the skin options open with the surface's stored settings and its input curves highlighted")]
 fn then_skin_options_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Skin"], true);
-    for y in SKIN_LINES {
-        assert_drawn_picked(world, [2.0, y, 0.0], true);
-    }
+    assert_crowned_skin_open(world);
 }
 
 #[then("its degree, spans and other geometric information are reported")]
 fn then_geo_info_reported(world: &mut BddWorld) {
-    expect::text_shown(world, &["Degree", "Spans"]);
+    expect::panel_open(world, &["Information"], true);
+    // BasePatch is flat, goes through three points along each side, and has a side of 120 mm.
+    let rows = [
+        ("Object", "Surface"),
+        ("Degree U", "2"),
+        ("Degree V", "2"),
+        ("Spans U", "1"),
+        ("Spans V", "1"),
+        ("Area", "14400.0000 mm²"),
+    ];
+    for (label, value) in rows {
+        expect::field_value(world, label, value);
+    }
 }

@@ -10,6 +10,7 @@ mod cleanup;
 mod deviations;
 #[path = "locator_drawing.rs"]
 mod drawing;
+pub(super) use drawing::PICKED;
 #[path = "locator_edit.rs"]
 mod edit;
 #[path = "locator_move.rs"]

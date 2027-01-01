@@ -39,7 +39,7 @@ impl EvaluatedPart {
         Ok(LocatorAnchor::Body(hex_key(key)))
     }
 
-    fn body_of_face(&self, key: &str) -> Result<&NamedSolid, String> {
+    pub(crate) fn body_of_face(&self, key: &str) -> Result<&NamedSolid, String> {
         let face = decode_hex_key(key)?;
         let has_face = |body: &&NamedSolid| {
             let keys = body.face_reference_keys(self.scope(), self.document_guid());

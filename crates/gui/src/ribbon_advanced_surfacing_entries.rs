@@ -103,6 +103,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),
+        entry("Query Edit", "Edit.QueryEdit"),
         entry("Group", "Edit.Group"),
         entry("Ungroup", "Edit.Ungroup"),
     ]

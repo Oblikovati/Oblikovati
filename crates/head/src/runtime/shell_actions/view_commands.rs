@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_badge_command(command)?
             || self.try_locator_command(command)?
             || self.try_mass_command(command)?
+            || self.try_query_command(command)?
             || self.try_dynamic_section_command(command)?
             || self.try_direct_body_command(command)?
             || self.try_object_look_command(command)?

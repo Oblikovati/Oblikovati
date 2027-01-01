@@ -5,4 +5,4 @@ pub(crate) mod primitives;
 mod rail;
 mod rail_square;
 mod revolve;
-mod skin;
+pub(super) mod skin;

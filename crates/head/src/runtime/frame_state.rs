@@ -210,6 +210,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
+    /// The document of the running Query Edit tool.
+    pub(super) query_edit: Option<DocumentId>,
+    /// The input curves of the feature that Query Edit opened.
+    pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
@@ -297,6 +301,7 @@ impl RuntimeFrameState {
         self.view_tools.stop();
         self.construction_plane.stop();
         self.direct_body_pick.stop();
+        self.query_edit = None;
         self.keypoint_drags.stop();
     }
 

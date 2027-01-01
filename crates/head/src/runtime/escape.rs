@@ -106,6 +106,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_measure()
             || self.end_locator_tool()
             || self.end_dynamic_section()
+            || self.end_query_edit()
             || self.end_direct_body_tool()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
