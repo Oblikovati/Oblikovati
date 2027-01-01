@@ -10,6 +10,9 @@ use oblikovati_gui::{GuiBrowserOccurrence, GuiModelBrowser, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeMap;
 
+/// The mark before the name of a picked view in a drawing panel: `view:VIEW:2`.
+const DRAWING_VIEW: &str = "view:";
+
 /// The picks of each field that has one.
 type FieldPicks = BTreeMap<String, Vec<String>>;
 
@@ -128,12 +131,15 @@ impl KnownNames<'_> {
         name_in_tree(&self.browser?.occurrences, row)
     }
 
-    /// `body/2`, and the parts of a sketch: `sketch:4/profile/0`.
+    /// `body/2`, a view of a drawing, and the parts of a sketch: `sketch:4/profile/0`.
     fn other(&self, text: &str) -> String {
         if let Some(index) = text.strip_prefix("body/") {
             let mut bodies = self.bodies.iter();
             let body = bodies.find(|body| body.index.to_string() == index);
             return body.map_or_else(|| text.to_owned(), owner_name);
+        }
+        if let Some(view) = text.strip_prefix(DRAWING_VIEW) {
+            return view.to_owned();
         }
         let part = self.part_of_sketch(text);
         part.or_else(|| self.iso_curve(text))

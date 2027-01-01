@@ -56,7 +56,7 @@ fn create_default_freeform_box_and_reopen(world: &mut BddWorld) {
     click_part_widget(world, "OK");
     click_part_widget(world, "Finish Freeform");
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[given("the previously accepted freeform Box is open for editing")]

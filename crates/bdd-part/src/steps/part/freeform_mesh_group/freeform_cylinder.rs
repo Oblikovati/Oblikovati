@@ -113,7 +113,7 @@ fn ff_cylinder_given_cylinder_form_created_and_finished(world: &mut BddWorld) {
 #[when("the user opens the form for Freeform editing")]
 fn ff_cylinder_when_opens_form_for_freeform_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[when("starts Cylinder, chooses XZ Plane, and specifies a center")]

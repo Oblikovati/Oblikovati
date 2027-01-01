@@ -40,6 +40,7 @@ fn a_pick_has_the_name_of_its_feature_and_a_number_when_it_is_not_alone() {
         ("origin/plane/xy", "XY Plane"),
         ("sketch:3/profile/0", "Sketch 3: Profile 1"),
         ("sketch:3/entity/5", "Sketch 3: Curve 5"),
+        ("view:VIEW:2", "VIEW:2"),
     ];
     for (item, name) in wanted {
         assert_eq!(known.of(item), name, "{item}");
