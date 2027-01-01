@@ -29,20 +29,16 @@ pub(super) fn type_of(kind: Kind) -> &'static str {
     match kind {
         Kind::Distance | Kind::ArcLength => "Distance",
         Kind::Angle => "Angle",
-        Kind::Radius | Kind::Diameter | Kind::CurveCurvature | Kind::MinMaxCurvature => {
-            "Radius / Curvature"
-        }
+        Kind::Radius
+        | Kind::Diameter
+        | Kind::CurveCurvature
+        | Kind::MinMaxCurvature
+        | Kind::ContactAnalysis => "Radius / Curvature",
         Kind::SurfaceContinuity | Kind::CurveContinuity => "Continuity",
         Kind::Annotation => "Annotation",
         Kind::ClosestPoint => "Points",
-        Kind::Deviation
-        | Kind::CurveDeviation
-        | Kind::CurveSurfaceDeviation
-        | Kind::SurfaceDeviation
-        | Kind::PlaneDeviation
-        | Kind::MeshDeviation
-        | Kind::GapCheck
-        | Kind::AngularDeviation => "Deviation",
+        // Each other tool compares two items.
+        _ => "Deviation",
     }
 }
 

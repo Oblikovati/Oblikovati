@@ -165,7 +165,52 @@ pub(super) const MOST_SHOWN: NumberField = NumberField {
     ..LEAST_SHOWN
 };
 
-const FIELDS: [&NumberField; 18] = [
+/// A distance below this one is acceptable in a map of deviations.
+pub(super) const ACCEPTABLE: NumberField = NumberField {
+    id: "acceptableDistance",
+    label: "Acceptable Distance",
+    dimension: Dimension::Length,
+    is_count: false,
+    usual: 0.1,
+    limits: [0.000_1, 1000.0], // tol:input-range — 0.001 mm to 10 m
+};
+/// The distance at the end of the colors of a map.
+pub(super) const RAMP: NumberField = NumberField {
+    id: "rampDistance",
+    label: "Ramp Distance",
+    usual: 1.0,
+    ..ACCEPTABLE
+};
+/// The radius of the sphere that touches the surfaces.
+pub(super) const SPHERE_RADIUS: NumberField = NumberField {
+    id: "sphereRadius",
+    label: "Sphere Radius",
+    usual: 10.0,
+    ..ACCEPTABLE
+};
+/// The smallest radius that a surface can have where the sphere touches it.
+pub(super) const CONTACT_RADIUS: NumberField = NumberField {
+    id: "smallestRadius",
+    label: "Radius",
+    usual: 0.1,
+    ..ACCEPTABLE
+};
+/// The largest turn of the normal between two places of an analysis.
+pub(super) const TRIANGLE_ANGLE: NumberField = NumberField {
+    id: "triangleAngle",
+    label: "Triangulation Angle Tolerance",
+    dimension: Dimension::Angle,
+    is_count: false,
+    usual: std::f64::consts::PI / 900.0, // tol:input-range — 0.2 degrees
+    limits: [std::f64::consts::PI / 3600.0, std::f64::consts::PI / 36.0], // tol:input-range — 0.05 to 5 degrees
+};
+
+const FIELDS: [&NumberField; 23] = [
+    &ACCEPTABLE,
+    &RAMP,
+    &SPHERE_RADIUS,
+    &CONTACT_RADIUS,
+    &TRIANGLE_ANGLE,
     &DEVIATION_SCALE,
     &LEAST_SHOWN,
     &MOST_SHOWN,
@@ -208,6 +253,18 @@ impl NumberField {
             expression: self.shown(self.of(options), units),
             parameter_menu: false,
         }
+    }
+
+    /// The track of a slider between two values, in the unit that the field shows.
+    pub(super) fn track(&self, ends: [f64; 2], units: &UnitsOfMeasure) -> [f64; 2] {
+        ends.map(|end| {
+            let text = self.shown(end, units);
+            let number = text
+                .split(' ')
+                .next()
+                .and_then(|number| number.parse().ok());
+            number.unwrap_or(end)
+        })
     }
 
     /// The row of the browser, such as "Check Radius: 10 mm".

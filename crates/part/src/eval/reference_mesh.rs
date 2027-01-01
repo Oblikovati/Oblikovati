@@ -8,6 +8,19 @@ use crate::{
 };
 use oblikovati_foundation::DomainError;
 
+impl PrismMeshOptions {
+    /// The limits of the view. A map on a surface needs the same triangles as the view.
+    ///
+    /// # Example
+    /// ```
+    /// assert!(oblikovati_part::PrismMeshOptions::DISPLAY.chord_error < 0.1);
+    /// ```
+    pub const DISPLAY: Self = Self {
+        chord_error: 0.05,   // tol:tessellation display linear chord deflection
+        angular_error: 0.25, // tol:tessellation display angular deflection in radians
+    };
+}
+
 impl EvaluatedPart {
     /// The face meshes of the body or of the face with the hexadecimal reference `key`. The answer
     /// is `None` when no live body has that name.

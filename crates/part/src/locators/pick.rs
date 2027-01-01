@@ -7,6 +7,7 @@ use super::{
     document::refused,
     list_field::{PICK, PICK_ALL},
     measurement::LocatorReading,
+    paint::LocatorPaint,
     tool_of_command,
 };
 use crate::{
@@ -23,7 +24,7 @@ use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_foundation::{Dimension, DomainError, Quantity, UnitsOfMeasure};
 
 /// The view line, its visible parts, and the pick radius, as in `EvaluatedPart::pick_item`.
-type SightArgs<'a> = ([[f64; 3]; 2], &'a [([f64; 2], bool)], [f64; 2]);
+pub(super) type SightArgs<'a> = ([[f64; 3]; 2], &'a [([f64; 2], bool)], [f64; 2]);
 
 /// The command, the index of the wanted item, and the changed fields of the panel.
 pub type LocatorItem<'a> = (&'a str, usize, &'a [(String, PanelValue)]);
@@ -56,6 +57,12 @@ pub struct ShownLocator {
     pub grey: Vec<Vec<[f64; 3]>>,
     /// Why the locator has no value now.
     pub problem: Option<String>,
+    /// The colors on the surfaces.
+    pub paint: LocatorPaint,
+}
+
+fn whole(found: Option<LocatorAnchor>) -> Option<LocatorAnchor> {
+    found.map(LocatorAnchor::whole)
 }
 
 impl EvaluatedPart {
@@ -96,7 +103,6 @@ impl EvaluatedPart {
         part: &PartDocument,
         sight: SightArgs<'_>,
     ) -> Result<Option<LocatorAnchor>, DomainError> {
-        let whole = |found: Option<LocatorAnchor>| found.map(LocatorAnchor::whole);
         match slot {
             LocatorSlot::Place => self.place_anchor(part, sight),
             LocatorSlot::OnCurve => self.curve_anchor(part, sight),
@@ -105,7 +111,9 @@ impl EvaluatedPart {
             LocatorSlot::Target => self.target_anchor(part, sight),
             LocatorSlot::Curve => self.curve_anchor(part, sight).map(whole),
             LocatorSlot::Surface => self.surface_anchor(part, sight.0, sight.1).map(whole),
-            LocatorSlot::Mesh => self.mesh_at(part, sight),
+            LocatorSlot::Mesh | LocatorSlot::SurfaceOrMesh | LocatorSlot::Body => {
+                self.whole_anchor(slot, part, sight)
+            }
             LocatorSlot::PlaneOrObject => self.plane_or_object_anchor(part, sight, wants),
         }
     }
@@ -174,7 +182,7 @@ impl EvaluatedPart {
         }
     }
 
-    fn mesh_at(
+    pub(super) fn mesh_at(
         &self,
         part: &PartDocument,
         (line, spans, _): SightArgs<'_>,
@@ -402,6 +410,8 @@ impl ShownLocator {
         self.marker = reading.marker;
         (self.stations, self.edges) = (reading.stations, reading.edges);
         self.comb = reading.comb;
+        self.paint = reading.paint;
+        self.paint.legend = locator.paint_legend(units);
     }
 }
 

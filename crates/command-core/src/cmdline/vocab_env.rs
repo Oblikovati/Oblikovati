@@ -113,6 +113,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Inspect.DynamicMeasurement", "DYNAMICMEASUREMENT", &[], CommandCategory::Manage, CommandContext::Part, "Show a ruler between two places of the view. The document does not get it.", "DYNAMICMEASUREMENT"),
     CommandSpec::new("Inspect.MinMaxCurvature", "MINMAXCURVATURE", &[], CommandCategory::Manage, CommandContext::Part, "Keep the places of the least and the largest curvature of surfaces in the view.", "MINMAXCURVATURE"),
     CommandSpec::new("Inspect.MeshDeviation", "MESHDEVIATION", &[], CommandCategory::Manage, CommandContext::Part, "Keep the least and the largest distance from a mesh to a surface in the view.", "MESHDEVIATION"),
+    CommandSpec::new("Inspect.DeviationMap", "DEVIATIONMAP", &[], CommandCategory::Manage, CommandContext::Part, "Color a surface or a mesh with its distances to other ones.", "DEVIATIONMAP"),
+    CommandSpec::new("Inspect.ContactAnalysis", "CONTACTANALYSIS", &[], CommandCategory::Manage, CommandContext::Part, "Show where a sphere touches surfaces and where they are too sharp.", "CONTACTANALYSIS"),
     CommandSpec::new("Inspect.Annotate", "ANNOTATE", &[], CommandCategory::Manage, CommandContext::Part, "Keep a text with a leader to a point in the view.", "ANNOTATE"),
     CommandSpec::new("Inspect.MoveLocator", "MOVELOCATOR", &[], CommandCategory::Manage, CommandContext::Part, "Move the label of a measurement in the view.", "MOVELOCATOR"),
     CommandSpec::new("Inspect.DeleteLocators", "DELETELOCATORS", &[], CommandCategory::Manage, CommandContext::Part, "Delete all locators of the chosen types.", "DELETELOCATORS"),
