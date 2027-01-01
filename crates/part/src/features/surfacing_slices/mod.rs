@@ -68,6 +68,7 @@ pub(crate) mod keypoint_curve;
 pub(crate) mod linked_sizes;
 mod modify;
 pub(crate) mod object_copy;
+pub(crate) mod object_scale;
 mod panel_parts;
 pub(crate) mod planarize;
 mod primary;
@@ -246,6 +247,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
         (object_copy::KIND_OBJECT_MIRROR, Kind::ObjectMirror),
+        (object_scale::KIND_ROTATIONAL_SCALE, Kind::RotationalScale),
         (detach::KIND_DETACH, Kind::Detach),
         (attach::KIND_ATTACH, Kind::Attach),
         (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
@@ -309,6 +311,7 @@ const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
         SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
         SurfacingOperation::PlacedCopy { .. } => return PartFeatureKind::ObjectCopy,
+        SurfacingOperation::ScaledObject { .. } => return PartFeatureKind::AxisScale,
         SurfacingOperation::SymmetryAlignCurve { .. } => {
             return PartFeatureKind::SymmetryPlaneAlign;
         }

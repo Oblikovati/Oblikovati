@@ -265,7 +265,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         true
     }
 
-    fn end_pixel(&self, at: [f64; 3]) -> Option<[i32; 2]> {
+    pub(super) fn end_pixel(&self, at: [f64; 3]) -> Option<[i32; 2]> {
         self.view_pixel(self.view_mirror().shown_point(at))
     }
 
@@ -322,7 +322,7 @@ fn is_drag([from, to]: [[i32; 2]; 2]) -> bool {
     (0..2).any(|axis| (to[axis] - from[axis]).abs() >= LEAST_DRAG)
 }
 
-fn ring([[left, top], [right, bottom]]: [[i32; 2]; 2]) -> Vec<[i32; 2]> {
+pub(super) fn ring([[left, top], [right, bottom]]: [[i32; 2]; 2]) -> Vec<[i32; 2]> {
     let start = [left, top];
     vec![start, [right, top], [right, bottom], [left, bottom], start]
 }

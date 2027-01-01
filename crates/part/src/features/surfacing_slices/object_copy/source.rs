@@ -29,7 +29,7 @@ use oblikovati_foundation::DomainError;
 const LABEL: &str = "source of a copy";
 
 /// The body of an object, and the reference to it for an instance.
-pub(super) struct ObjectSource {
+pub(crate) struct ObjectSource {
     body: BrepBodyModel,
     reference: Option<SurfacingGeometryRef>,
 }
@@ -72,7 +72,7 @@ impl ObjectSource {
     }
 
     /// A copy that has no reference to its source.
-    pub(super) fn copy(
+    pub(crate) fn copy(
         self,
         doc: &PartDocument,
         kind: &str,
@@ -86,6 +86,22 @@ impl ObjectSource {
             _ => kind,
         };
         finalize_with_refs(doc, tool, operation, SurfacingInputRefs::default())
+    }
+
+    /// The object in its place, with another size. It replaces its source and follows it.
+    pub(crate) fn scaled(
+        self,
+        doc: &PartDocument,
+        kind: &str,
+        placement: ObjectPlacement,
+        pivot: [f64; 3],
+    ) -> AddedFeature {
+        let operation = SurfacingOperation::ScaledObject {
+            body: Box::new(self.body),
+            placement,
+            pivot,
+        };
+        finalize_with_refs(doc, kind, operation, single_body_refs(self.reference))
     }
 
     /// A feature that shows the geometry of its source.

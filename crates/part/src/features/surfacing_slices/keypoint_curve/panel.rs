@@ -79,7 +79,7 @@ fn add_ellipse(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), Domai
     Ok(())
 }
 
-fn shape_name_and_points(shape: &KeypointShape) -> (&'static str, Vec<[f64; 3]>) {
+pub(super) fn shape_name_and_points(shape: &KeypointShape) -> (&'static str, Vec<[f64; 3]>) {
     match *shape {
         KeypointShape::Line { start, end } => ("line", vec![start, end]),
         KeypointShape::Arc { start, middle, end } => ("arc", vec![start, middle, end]),

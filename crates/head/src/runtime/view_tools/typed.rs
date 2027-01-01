@@ -10,7 +10,7 @@ pub(in crate::runtime) struct TypedNumbers {
 
 impl TypedNumbers {
     /// `None` for a line that has another word, because it is a command.
-    pub(super) fn read(line: &str) -> Option<Self> {
+    pub(in crate::runtime) fn read(line: &str) -> Option<Self> {
         let line = line.trim();
         let rest = line.strip_prefix(['r', 'R']);
         let words = rest.unwrap_or(line).split([' ', ',']);
@@ -21,6 +21,17 @@ impl TypedNumbers {
             numbers,
             is_relative: rest.is_some(),
         })
+    }
+
+    /// The factors for X, Y and Z. One that is not typed is 1, and a factor is always from the
+    /// present size.
+    pub(in crate::runtime) fn factors(&self) -> Result<[String; 3], String> {
+        let typed = &self.numbers;
+        if typed.len() > 3 || typed.contains(&0.0) {
+            return Err(format!("{typed:?}: expected 1 to 3 numbers that are not 0"));
+        }
+        let factor = |index: usize| typed.get(index).map_or("1".into(), f64::to_string);
+        Ok(std::array::from_fn(factor))
     }
 
     /// The numbers from `present` for a relative entry. A number that is not typed keeps the

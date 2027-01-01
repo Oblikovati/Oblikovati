@@ -20,8 +20,11 @@ use crate::{
             curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits, freeform_face,
             freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
             object_copy::{OBJECT_COPY_SPEC, OBJECT_MIRROR_SPEC},
-            planarize, project_curve, reverse_uv, subdiv_revolve, surface_curve, surface_primitive,
-            surface_repair, symmetric_fillet,
+            object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
+            planarize, project_curve,
+            reverse_uv::REVERSE_UV_SPEC,
+            subdiv_revolve, surface_curve, surface_primitive, surface_repair,
+            symmetric_fillet::SYMMETRIC_FILLET_SPEC,
             symmetry_align::SYMMETRY_ALIGN_SPEC,
             zero_transforms::ZERO_TRANSFORMS_SPEC,
         },
@@ -439,19 +442,15 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::CurveOnSurface,
         &surface_curve::SURFACE_CURVE_SPEC,
     ),
-    (
-        PartFeatureKind::SymmetricFillet,
-        &symmetric_fillet::SYMMETRIC_FILLET_SPEC,
-    ),
-    (
-        PartFeatureKind::ReverseSurfaceUv,
-        &reverse_uv::REVERSE_UV_SPEC,
-    ),
+    (PartFeatureKind::SymmetricFillet, &SYMMETRIC_FILLET_SPEC),
+    (PartFeatureKind::ReverseSurfaceUv, &REVERSE_UV_SPEC),
     (PartFeatureKind::SymmetryPlaneAlign, &SYMMETRY_ALIGN_SPEC),
     (PartFeatureKind::ZeroTransforms, &ZERO_TRANSFORMS_SPEC),
     (PartFeatureKind::ObjectCopy, &OBJECT_COPY_SPEC),
     (PartFeatureKind::ObjectMirror, &OBJECT_MIRROR_SPEC),
     (PartFeatureKind::RebuildCurve, &REBUILD_CURVE_SPEC),
+    (PartFeatureKind::AxisScale, &AXIS_SCALE_SPEC),
+    (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
 ];
 
 const _: () = {

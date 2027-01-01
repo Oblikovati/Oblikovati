@@ -198,7 +198,7 @@ impl SurfacingOperation {
             Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
             Self::MeshSurface { kind, .. } => is_in_place_mesh(*kind),
-            _ => false,
+            _ => matches!(self, Self::ScaledObject { .. }),
         }
     }
 
@@ -237,6 +237,11 @@ impl SurfacingOperation {
                 ..
             } => Some(offset_trimmed_sheet(sheet, *distance)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
+            Self::ScaledObject {
+                body,
+                placement,
+                pivot,
+            } => Some(placement.about(*pivot).and_then(|place| place.place(body))),
             _ => None,
         }
     }

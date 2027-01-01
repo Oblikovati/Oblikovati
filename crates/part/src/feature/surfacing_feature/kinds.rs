@@ -450,6 +450,14 @@ impl super::SurfacingOperation {
             }
             Self::CurveOnSurface { .. } => Some(("CurveOnSurface", "Curve on Surface")),
             Self::ContourSections { .. } => Some(("Contour", "Contour")),
+            _ => self.object_labels(),
+        }
+    }
+
+    fn object_labels(&self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::PlacedCopy { .. } => Some(("Copy", "Copy")),
+            Self::ScaledObject { .. } => Some(("Scale", "Scale")),
             _ => None,
         }
     }
@@ -459,7 +467,6 @@ impl super::SurfacingOperation {
             return pair;
         }
         match self {
-            Self::PlacedCopy { .. } => ("Copy", "Copy"),
             Self::Flange { .. } => ("Flange", "Flange"),
             Self::SurfaceFillet { .. } => ("SurfaceFillet", "Surface Fillet"),
             Self::TrimSurface { .. } => ("TrimSurface", "Trim Surface"),
