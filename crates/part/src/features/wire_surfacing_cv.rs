@@ -154,11 +154,20 @@ fn world_to_uvn(
 ) -> Result<[f64; 3], DomainError> {
     let _ = resolve_anchor_cv(patch, u_index, v_index)?;
     let (u_tan, v_tan, normal) = local_cv_uvn_frame(patch, u_index, v_index);
-    Ok([
-        vec3::dot(world, u_tan),
-        vec3::dot(world, v_tan),
+    Ok(along_skew_axes(world, [u_tan, v_tan, normal]))
+}
+
+/// The parts of `world` along U, V and the normal. U and V are not always at a right angle, and
+/// then the projections alone do not give the vector again.
+fn along_skew_axes(world: [f64; 3], [u_tan, v_tan, normal]: [[f64; 3]; 3]) -> [f64; 3] {
+    let shared = vec3::dot(u_tan, v_tan);
+    let [on_u, on_v] = [u_tan, v_tan].map(|axis| vec3::dot(world, axis));
+    let free = 1.0 - shared * shared;
+    [
+        (on_u - shared * on_v) / free,
+        (on_v - shared * on_u) / free,
         vec3::dot(world, normal),
-    ])
+    ]
 }
 
 fn sculpt_reach(
@@ -205,3 +214,7 @@ fn resolve_anchor_cv(
             )
         })
 }
+
+#[cfg(test)]
+#[path = "wire_surfacing_cv_tests.rs"]
+mod tests;
