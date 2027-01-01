@@ -89,6 +89,7 @@ fn constrained_square_def(crown: f64) -> (PartFeatureDefinition, SquareBoundaryO
         d1: NurbsCurve3D::line([6.0, 0.0, 0.0], [6.0, 6.0, 0.0]),
         crown,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let eval_opts = SurfacingEvalOptions {
         mesh_options: None,

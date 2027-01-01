@@ -29,6 +29,7 @@ fn eval_four_sided_network(
         d1: d1.clone(),
         crown,
         boundary_continuity: None,
+        fill: Default::default(),
     };
     square.build_patch_with_options(&SurfacingEvalOptions::default())
 }

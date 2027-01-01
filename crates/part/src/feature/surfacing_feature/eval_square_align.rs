@@ -15,9 +15,7 @@ use crate::surfacing::align_rebuild::{
 };
 use crate::surfacing::curves_math::endpoints_prefer_reversed;
 use crate::surfacing::fillets_blends::extract_edge_curve;
-use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, square_coons_patch,
-};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError, SquareFill};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use crate::tolerances::SINGULARITY_TOL;
@@ -63,6 +61,7 @@ pub(super) fn apply_constraints_unified(
     curves: CurveQuadMut<'_>,
     base: &NurbsSurfacePatch,
     constraints: &[SquareBoundaryConstraint],
+    fill: &SquareFill,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let sides = align_all_sides(base, constraints)?;
     if !has_grid_mismatch(base, &sides) {
@@ -70,7 +69,7 @@ pub(super) fn apply_constraints_unified(
     }
     let (c0, c1, d0, d1) = curves;
     sync_side_knots((c0, c1, d0, d1), &sides)?;
-    let refined = square_coons_patch(c0, c1, d0, d1)?;
+    let refined = fill.patch([c0, c1, d0, d1])?;
     let re_aligned = align_all_sides(&refined, constraints)?;
     merge_side_slots(&refined, re_aligned)
 }

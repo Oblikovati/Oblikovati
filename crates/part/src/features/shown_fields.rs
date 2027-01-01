@@ -143,6 +143,7 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         object_scale::ROTATIONAL_COMMAND => object_scale::is_shown(field, shown.0),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
         curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
+        curve_surface::SQUARE_COMMAND => curve_surface::square_shows(field, shown.0),
         curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),

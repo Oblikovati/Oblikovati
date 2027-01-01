@@ -4,15 +4,15 @@
 
 #[path = "eval_square_align.rs"]
 mod align;
+#[path = "eval_square_turn.rs"]
+mod turn;
 
 use super::eval_ops::apply_guide_rails;
 use super::{SquareBoundaryConstraint, SquareBoundaryOptions};
 use crate::surfacing::align_rebuild::{
     curve_edit::greville_abscissae, elevate_curve_degree, insert_curve_knot,
 };
-use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, square_coons_patch,
-};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError, SquareFill};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use crate::tolerances::{COARSE_SOLVER_TOL, CONFUSION_TOL, CURVE_PARAM_KNOT_TOL, SINGULARITY_TOL};
@@ -26,6 +26,7 @@ pub(super) struct SquarePatchInput<'a> {
     pub d1: &'a NurbsCurve3D,
     pub crown: f64,
     pub boundary_continuity: Option<ContinuityOrder>,
+    pub fill: &'a SquareFill,
 }
 
 /// Evaluate a constrained/guided 4-boundary Coons `Square` patch with adjacent-surface
@@ -34,15 +35,63 @@ pub(super) fn eval_square_with_options(
     input: &SquarePatchInput<'_>,
     opts: &SquareBoundaryOptions,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let fill = input.fill;
+    if fill.is_plain() {
+        return eval_prepared(input, opts);
+    }
+    fill.require_limits()?;
+    let [c0, c1, d0, d1] = &fill.boundaries([input.c0, input.c1, input.d0, input.d1])?;
+    let constraints = turned_constraints(&opts.constraints, fill)?;
+    let opts = SquareBoundaryOptions {
+        constraints,
+        ..opts.clone()
+    };
+    let input = input.with_curves([c0, c1, d0, d1]);
+    eval_prepared(&input, &opts)
+}
+
+impl<'a> SquarePatchInput<'a> {
+    fn with_curves(&self, [c0, c1, d0, d1]: [&'a NurbsCurve3D; 4]) -> Self {
+        Self {
+            c0,
+            c1,
+            d0,
+            d1,
+            ..*self
+        }
+    }
+}
+
+fn turned_constraints(
+    sides: &[SquareBoundaryConstraint],
+    fill: &SquareFill,
+) -> Result<Vec<SquareBoundaryConstraint>, PrimarySurfaceError> {
+    let angle = |side: SurfaceBoundaryEdge| match side {
+        SurfaceBoundaryEdge::VMin => fill.tangent_angles[0],
+        SurfaceBoundaryEdge::VMax => fill.tangent_angles[1],
+        SurfaceBoundaryEdge::UMin => fill.tangent_angles[2],
+        SurfaceBoundaryEdge::UMax => fill.tangent_angles[3],
+    };
+    let turned = sides
+        .iter()
+        .map(|side| turn::turned(side, angle(side.slave_edge)));
+    let turned = turned.collect::<Result<_, _>>();
+    turned.map_err(PrimarySurfaceError::InvalidInput)
+}
+
+fn eval_prepared(
+    input: &SquarePatchInput<'_>,
+    opts: &SquareBoundaryOptions,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
     let (u_deg, v_deg, min_u, min_v) = compute_grid_targets(input, opts);
     let (mut c0, mut c1) =
         prepare_curve_pair(input.c0, input.c1, (u_deg, min_u), &opts.constraints, true)?;
     let (mut d0, mut d1) =
         prepare_curve_pair(input.d0, input.d1, (v_deg, min_v), &opts.constraints, false)?;
-    let mut patch = square_coons_patch(&c0, &c1, &d0, &d1)?;
+    let mut patch = input.fill.patch([&c0, &c1, &d0, &d1])?;
     if !opts.constraints.is_empty() {
         let curves = (&mut c0, &mut c1, &mut d0, &mut d1);
-        patch = align::apply_constraints_unified(curves, &patch, &opts.constraints)?;
+        patch = align::apply_constraints_unified(curves, &patch, &opts.constraints, input.fill)?;
     }
     apply_rails_and_crown(&mut patch, input.crown, opts)?;
     Ok(patch)
@@ -77,6 +126,10 @@ fn compute_grid_targets(
     let u_deg = axis_target_deg(input.c0, input.c1, rank_deg, &opts.constraints, true);
     let v_deg = axis_target_deg(input.d0, input.d1, rank_deg, &opts.constraints, false);
     let min_p = min_axis_poles(max_rank, interior, &opts.constraints);
+    let [blend_u, blend_v] = input.fill.blend().degrees();
+    // Without new spans, the degree gives the control points that the continuity needs.
+    let least = if input.fill.keeps_spans { min_p - 1 } else { 1 };
+    let (u_deg, v_deg) = (u_deg.max(blend_u).max(least), v_deg.max(blend_v).max(least));
     (u_deg, v_deg, (u_deg + 1).max(min_p), (v_deg + 1).max(min_p))
 }
 

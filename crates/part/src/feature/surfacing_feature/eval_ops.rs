@@ -20,7 +20,7 @@ use crate::surfacing::primary_surfaces::basis::{
     basis_functions, find_span, greville_abscissae, solve_linear_system,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, revolve_nurbs_surface, skin_surface,
+    NurbsSurfacePatch, PrimarySurfaceError, SquareFill, revolve_nurbs_surface, skin_surface,
     skin_surface_with_options, square_coons_patch, turned_surface,
 };
 use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge, extension_of_edge};
@@ -127,44 +127,45 @@ fn eval_square_op(
     let Some(input) = extract_square_input(op) else {
         return unexpected_variant_err("square");
     };
-    if let Some(opts) = boundary_options.filter(|o| o.has_eval_constraints()) {
-        return eval_square_with_options(&input, opts);
+    match boundary_options.filter(|it| it.has_eval_constraints()) {
+        Some(options) => eval_square_with_options(&input, options),
+        None if input.fill.is_plain() => eval_standalone_square(&input),
+        None => eval_square_with_options(&input, &SquareBoundaryOptions::default()),
     }
-    eval_standalone_square(&input)
 }
 
 fn extract_square_input(op: &SurfacingOperation) -> Option<SquarePatchInput<'_>> {
-    let SurfacingOperation::Square {
-        c0,
-        c1,
-        d0,
-        d1,
+    let ([c0, c1, d0, d1], fill) = square_sides(op)?;
+    let &SurfacingOperation::Square {
         crown,
         boundary_continuity,
+        ..
     } = op
     else {
         return None;
     };
-    Some(square_input((c0, c1, d0, d1), *crown, *boundary_continuity))
-}
-
-fn square_input<'a>(
-    (c0, c1, d0, d1): (
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-    ),
-    crown: f64,
-    boundary_continuity: Option<ContinuityOrder>,
-) -> SquarePatchInput<'a> {
-    SquarePatchInput {
+    Some(SquarePatchInput {
         c0,
         c1,
         d0,
         d1,
         crown,
         boundary_continuity,
+        fill,
+    })
+}
+
+fn square_sides(op: &SurfacingOperation) -> Option<([&NurbsCurve3D; 4], &SquareFill)> {
+    match op {
+        SurfacingOperation::Square {
+            c0,
+            c1,
+            d0,
+            d1,
+            fill,
+            ..
+        } => Some(([c0, c1, d0, d1], fill)),
+        _ => None,
     }
 }
 

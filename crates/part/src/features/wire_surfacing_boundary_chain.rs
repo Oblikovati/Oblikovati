@@ -72,6 +72,7 @@ fn square_op_from_quad(
         d1,
         crown,
         boundary_continuity,
+        fill: Default::default(),
     }
 }
 

@@ -74,6 +74,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             d1: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 2.0, 0.0]),
             crown: 0.0,
             boundary_continuity: None,
+            fill: Default::default(),
         },
         SurfacingOperation::Revolve {
             profile: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 0.0, 3.0]),

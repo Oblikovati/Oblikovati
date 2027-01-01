@@ -5,7 +5,7 @@ use super::{
         curve_input::{shown_curve, shown_curves},
         panel_parts::{choice, operation, quantity, shown_choice},
     },
-    KIND_RAIL, KIND_SQUARE, rail_options,
+    KIND_RAIL, KIND_SQUARE, rail_options, square_options,
 };
 use crate::{
     feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation, rail_side},
@@ -19,11 +19,11 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-const fn curve(id: &'static str, label: &'static str) -> FieldBlueprint {
+pub(super) const fn curve(id: &'static str, label: &'static str) -> FieldBlueprint {
     one_pick(id, label, SelectorKind::Edge)
 }
 
-const CROWN: FieldBlueprint = quantity("crown", "Crown", Dimension::Length, "0 cm");
+pub(super) const CROWN: FieldBlueprint = quantity("crown", "Crown", Dimension::Length, "0 cm");
 
 pub(super) const RAIL: &[SectionBlueprint] = &[open_section(
     "rail_surface",
@@ -83,13 +83,7 @@ const SIDES: [&str; 4] = ["c0", "c1", "d0", "d1"];
 pub(super) const SQUARE: &[SectionBlueprint] = &[open_section(
     "square_surface",
     "Square Surface",
-    &[
-        curve(SIDES[0], "First Curve"),
-        curve(SIDES[1], "Opposite Curve"),
-        curve(SIDES[2], "First Side"),
-        curve(SIDES[3], "Second Side"),
-        CROWN,
-    ],
+    square_options::ROWS,
 )];
 
 pub(super) fn one_curve(
@@ -136,6 +130,7 @@ pub(super) fn square_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
     for side in SIDES {
         args[side] = one_curve(input, side)?;
     }
+    square_options::add_fill(input, &mut args)?;
     Ok(PanelRequest::feature(KIND_SQUARE, args))
 }
 
@@ -214,10 +209,11 @@ fn rail_order(surface: &SurfacingFeatureDefinition, position: usize) -> Option<C
 }
 
 pub(super) fn show_square(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::Square { crown, .. }) = operation(def) else {
+    let Some(SurfacingOperation::Square { crown, fill, .. }) = operation(def) else {
         return InitialPanelValues::new();
     };
-    let mut shown = panel_map([("crown", expr_val(*crown, "cm"))]);
+    let mut shown = square_options::shown(fill);
+    shown.extend(panel_map([("crown", expr_val(*crown, "cm"))]));
     for (position, side) in SIDES.into_iter().enumerate() {
         shown.extend(panel_map([(side, shown_curve(def, position))]));
     }

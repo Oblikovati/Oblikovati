@@ -6,6 +6,7 @@ mod panel;
 mod rail_add;
 mod rail_options;
 mod revolve;
+mod square_options;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, panel_parts::operation, surfacing_slice_spec};
@@ -21,9 +22,11 @@ pub(crate) use rail_add::add_rail;
 pub(crate) use revolve::{
     REVOLVE_ARGS, REVOLVE_COMMAND, add_revolve, follow_turn, is_shown as revolve_shows,
 };
+pub(crate) use square_options::square_shows;
 pub(crate) use wire_add::{RAIL_ARGS, SQUARE_ARGS, add_square};
 
 pub(crate) const RAIL_COMMAND: &str = "Surface.Rail";
+pub(crate) const SQUARE_COMMAND: &str = "Surface.Square";
 pub(crate) const KIND_RAIL: &str = "rail";
 pub(crate) const KIND_SQUARE: &str = "square";
 pub(crate) const KIND_REVOLVE: &str = "surfaceRevolve";
@@ -64,12 +67,12 @@ const RAIL_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
 };
 
 pub(crate) const SQUARE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Square",
+    command_id: SQUARE_COMMAND,
     label: "Square Surface",
     alias: "SSQ",
     primary_word: "SURFSQUARE",
-    syntax: "SURFSQUARE (curve) (opposite) (side) (side)",
-    prompt: "Select two opposite curves, and the two curves that connect them",
+    syntax: "SURFSQUARE (curve) (next) (opposite) (last)",
+    prompt: "Select four boundary curves in sequence around the surface",
     min_picks: 4,
     sections: panel::SQUARE,
     hydrate_edit: panel::show_square,

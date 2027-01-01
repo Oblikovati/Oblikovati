@@ -158,6 +158,7 @@ fn square_boundary_continuity_changes_interior_while_interpolating_boundaries() 
             d1: d1.clone(),
             crown: 0.0,
             boundary_continuity: bc,
+            fill: Default::default(),
         }
         .build_patch()
         .expect("square patch")
@@ -245,6 +246,7 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
             d1: d1.clone(),
             crown: 0.0,
             boundary_continuity: Some(order),
+            fill: Default::default(),
         };
         let opts = SurfacingEvalOptions {
             mesh_options: None,
@@ -329,6 +331,7 @@ fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
         d1: d1.clone(),
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let mk_c =
         |se, m: &NurbsSurfacePatch, me| mk_constraint(se, m, me, ContinuityOrder::G1Tangent, None);
@@ -434,17 +437,13 @@ fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
         curved_dome_patch(-6.0, 0.0, 0.0, 6.0),
         curved_dome_patch(6.0, 12.0, 0.0, 6.0),
     );
-    let c0 = join_two_quadratics(
-        &extract_edge_curve(&b0, SurfaceEdgeSide::VMax).unwrap(),
-        &extract_edge_curve(&b1, SurfaceEdgeSide::VMax).unwrap(),
-    );
-    let c1 = join_two_quadratics(
-        &extract_edge_curve(&t0, SurfaceEdgeSide::VMin).unwrap(),
-        &extract_edge_curve(&t1, SurfaceEdgeSide::VMin).unwrap(),
-    );
+    let side = |patch: &NurbsSurfacePatch, at| extract_edge_curve(patch, at).unwrap();
+    let (top, low) = (SurfaceEdgeSide::VMax, SurfaceEdgeSide::VMin);
+    let c0 = join_two_quadratics(&side(&b0, top), &side(&b1, top));
+    let c1 = join_two_quadratics(&side(&t0, low), &side(&t1, low));
     let (d0, d1) = (
-        extract_edge_curve(&l, SurfaceEdgeSide::UMax).unwrap(),
-        extract_edge_curve(&r, SurfaceEdgeSide::UMin).unwrap(),
+        side(&l, SurfaceEdgeSide::UMax),
+        side(&r, SurfaceEdgeSide::UMin),
     );
     let mk = |se, ms: &NurbsSurfacePatch, me, pr| {
         mk_constraint(se, ms, me, ContinuityOrder::G1Tangent, pr)
@@ -464,6 +463,7 @@ fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
         d1,
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let opts = SurfacingEvalOptions {
         mesh_options: None,

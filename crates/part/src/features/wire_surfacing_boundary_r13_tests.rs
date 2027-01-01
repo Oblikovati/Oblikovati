@@ -328,6 +328,7 @@ fn four_edge_square_with_associative_v_and_curved_u_preserves_curved_u_on_replay
         d1: d1_curved.clone(),
         crown: 0.0,
         boundary_continuity: None,
+        fill: Default::default(),
     };
     let opts = SquareBoundaryOptions {
         side_curve_refs: vec![
