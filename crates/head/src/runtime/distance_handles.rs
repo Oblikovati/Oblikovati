@@ -45,6 +45,12 @@ struct Turn {
     rest: [f64; 3],
 }
 
+impl Turn {
+    const fn new(field: &'static str, axis: [f64; 3], rest: [f64; 3]) -> Self {
+        Self { field, axis, rest }
+    }
+}
+
 #[derive(PartialEq)]
 struct HandleKey {
     document: (DocumentId, u64),
@@ -175,11 +181,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 ratio: handle.ratio * factor,
                 suffix,
                 word: handle.word(),
-                turn: handle.turn.map(|turn| Turn {
-                    field: turn.field,
-                    axis: turn.axis,
-                    rest: turn.rest,
-                }),
+                turn: handle.turn.map(|it| Turn::new(it.field, it.axis, it.rest)),
             }
         });
         Some(arrows.collect())
