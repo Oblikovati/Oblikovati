@@ -264,18 +264,28 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+/// The extension of the files of a document type, with its dot. Example: `.opd`.
+pub(crate) fn extension_of_kind(kind: DocumentKind) -> &'static str {
+    match kind {
+        DocumentKind::Part => PART_FILE_EXTENSION,
+        DocumentKind::Assembly => ASSEMBLY_FILE_EXTENSION,
+        DocumentKind::Drawing => DRAWING_FILE_EXTENSION,
+        DocumentKind::Presentation => PRESENTATION_FILE_EXTENSION,
+    }
+}
+
 fn file_kind(path: &Path) -> Option<DocumentKind> {
     let extension = path.extension()?.to_str()?;
     let kinds = [
-        (PART_FILE_EXTENSION, DocumentKind::Part),
-        (ASSEMBLY_FILE_EXTENSION, DocumentKind::Assembly),
-        (DRAWING_FILE_EXTENSION, DocumentKind::Drawing),
-        (PRESENTATION_FILE_EXTENSION, DocumentKind::Presentation),
+        DocumentKind::Part,
+        DocumentKind::Assembly,
+        DocumentKind::Drawing,
+        DocumentKind::Presentation,
     ];
     let known = |suffix: &str| extension.eq_ignore_ascii_case(suffix.trim_start_matches('.'));
     kinds
         .into_iter()
-        .find_map(|(suffix, kind)| known(suffix).then_some(kind))
+        .find(|kind| known(extension_of_kind(*kind)))
 }
 
 fn template_package(path: &Path, bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError> {
@@ -310,7 +320,7 @@ fn keep_names(package: &mut RawDocumentPackage) {
     }
 }
 
-fn decode_new_document(
+pub(crate) fn decode_new_document(
     id: DocumentId,
     package: &RawDocumentPackage,
     identity: FileIdentity,

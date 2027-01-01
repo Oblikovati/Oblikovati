@@ -213,11 +213,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.refresh_construction_plane();
         self.tell_tool_focus();
-        let prev = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.command_id().to_owned());
+        self.tell_arc_side(line);
+        let prev = self.workspace.repl().active_tool();
+        let prev = prev.map(|tool| tool.command_id().to_owned());
         let res = self.workspace.submit_command_line(line);
         if !self.promote_active_sketch3d_tool(&res.error) {
             self.finish_repl_submit(line, prev.as_deref(), &res);

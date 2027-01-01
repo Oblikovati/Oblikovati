@@ -228,6 +228,13 @@ impl<D: Document> DocumentSession<D> {
         self.saved_generation = Some(self.history.generation());
     }
 
+    /// The content comes from another file than `path`, thus the document has changes to save. No
+    /// edit reaches the generation `u64::MAX`.
+    pub(crate) fn replace_file_content(&mut self, path: Option<PathBuf>) {
+        self.path = path;
+        self.saved_generation = Some(u64::MAX);
+    }
+
     /// Return the monotonically increasing edit generation counter.
     pub const fn generation(&self) -> u64 {
         self.history.generation()

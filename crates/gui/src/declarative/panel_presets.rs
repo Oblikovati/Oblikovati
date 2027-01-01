@@ -382,6 +382,24 @@ impl PanelPresets {
         own.last_used = settings;
     }
 
+    /// Open each panel with its default values again. The named presets stay.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::declarative::panel_presets::{PanelPresets, PanelSettings};
+    /// let mut presets = PanelPresets::default();
+    /// presets.note_used("Create.Extrude", PanelSettings::new());
+    /// presets.forget_used();
+    /// assert!(presets.first_settings("Create.Extrude").is_empty());
+    /// ```
+    pub fn forget_used(&mut self) {
+        for own in self.commands.values_mut() {
+            own.last_used.clear();
+            (own.first_settings, own.first_preset) = Default::default();
+            own.current = None;
+        }
+    }
+
     /// The settings for the panel of a new feature. The row shows the preset that gives them.
     ///
     /// # Example

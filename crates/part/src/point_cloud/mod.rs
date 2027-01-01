@@ -13,6 +13,7 @@ mod las_unit;
 mod ply;
 mod samples;
 mod space;
+mod thinned;
 mod wire;
 
 #[cfg(test)]

@@ -342,6 +342,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.edit_locator_panel(field_id, value)
             || self.edit_clean_up_panel(field_id, value)
             || self.edit_canvas_lister(field_id)
+            || self.edit_file_panel(field_id, value)
+            || self.edit_category_panel(field_id, value)
             || self.edit_section_panel(field_id, value)
             || self.edit_section_editor(field_id, value)
             || self.edit_plane_editor(field_id, value)

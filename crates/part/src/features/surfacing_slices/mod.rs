@@ -140,6 +140,7 @@ pub(crate) fn follow_edit(
     achieved::forget(values);
     match command {
         align_panel::COMMAND => align_panel::follow_edit(field, values),
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         _ => {}
     }
@@ -150,8 +151,19 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::prompt(values),
         _ => None,
     }
+}
+
+/// The field that the next typed number changes, for a command that gives its numbers a sequence.
+pub(crate) fn typed_number(command: &str, values: &mut InitialPanelValues) -> Option<&'static str> {
+    (command == keypoint_curve::COMMAND).then(|| keypoint_curve::number_field(values))?
+}
+
+/// True when the command took a typed word that is no option of the command line.
+pub(crate) fn typed_word(command: &str, word: &str, values: &mut InitialPanelValues) -> bool {
+    command == keypoint_curve::COMMAND && keypoint_curve::take_word(word, values)
 }
 
 /// The field of a panel with an explanation below it, and its text.

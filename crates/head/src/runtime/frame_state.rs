@@ -218,6 +218,7 @@ pub(super) struct RuntimeFrameState {
     /// The input curves of the feature that Query Edit opened.
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
+    pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
@@ -268,6 +269,9 @@ pub(super) struct RuntimeFrameState {
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) clean_up: super::shell_actions::clean_up::CleanUpChoice,
+    pub(super) checkpoints: super::shell_actions::file_tools::checkpoints::CheckpointOptions,
+    /// The graphics card that draws the view, with its driver.
+    pub(super) graphics: super::shell_actions::file_tools::system_report::GraphicsAdapter,
     pub(super) layer_bar: super::shell_actions::layer_tools::LayerBar,
     pub(super) set_lister: super::shell_actions::selection_sets::SetLister,
     pub(super) opener: Box<dyn super::desktop_open::DesktopOpener>,
@@ -310,6 +314,7 @@ impl RuntimeFrameState {
         self.direct_body_pick.stop();
         self.query_edit = None;
         self.cv_moves.stop();
+        self.object_move.stop();
         self.keypoint_drags.stop();
     }
 

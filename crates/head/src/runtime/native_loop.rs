@@ -142,6 +142,7 @@ impl NativeLoopContext {
         addins: &mut AddIns,
         options: HeadOptions,
     ) -> Result<(), String> {
+        desktop.keep_graphics_adapter(self.renderer.device_name(), self.renderer.driver_name());
         while should_continue(desktop, options, self.state.summary, addins.starting()) {
             self.step_iteration(desktop, clients, addins, options)?;
         }
@@ -252,11 +253,10 @@ impl NativeLoopContext {
         desktop: &mut DesktopRuntime<NativeDocumentFiles>,
     ) -> Result<([u32; 2], f32, oblikovati_gui::GuiFrameOutput), String> {
         let extent = self.view.drawable_extent()?;
-        let scale = [self.view.backing_scale(), self.view.backing_scale()];
         desktop.frame.window_maximized = self.view.window_maximized()?;
         desktop.watch_display(|| self.view.display_name());
         let elapsed = self.state.elapsed_dt();
-        let gui_output = desktop.step_frame(extent, scale, elapsed)?;
+        let gui_output = desktop.step_frame(extent, [self.view.backing_scale(); 2], elapsed)?;
         if let Some(action) = gui_output.window_action {
             self.view.window_action(viewport_window_action(action))?;
         }

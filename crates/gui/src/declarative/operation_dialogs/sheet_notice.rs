@@ -24,6 +24,11 @@ pub const CLEAN_UP_TITLE: &str = "Clean Up";
 pub const DELETE_LAYERS_TITLE: &str = "Delete Layers Folders and Contents";
 /// The title of the question before the pictures of the construction planes go away.
 pub const DELETE_CANVASES_TITLE: &str = "Delete Canvases";
+/// The title of the question before a saved state replaces a document with unsaved changes.
+pub const OPEN_CHECKPOINT_TITLE: &str = "Open Checkpoint";
+/// The title of the question before the options of the tools and the answers to the questions go
+/// back to their first values.
+pub const FACTORY_RESET_TITLE: &str = "Factory Reset";
 /// The title of the question before all instances of the part become independent.
 pub const EXPAND_INSTANCES_TITLE: &str = "Expand Instances";
 
@@ -41,6 +46,8 @@ pub fn notice_command(title: &str) -> Option<&'static str> {
         CLEAN_UP_TITLE => Some("Edit.CleanUp.Confirm"),
         DELETE_LAYERS_TITLE => Some("Layers.DeleteWithContents.Confirm"),
         DELETE_CANVASES_TITLE => Some("Edit.DeleteCanvases.Confirm"),
+        OPEN_CHECKPOINT_TITLE => Some("File.Checkpoint.Confirm"),
+        FACTORY_RESET_TITLE => Some("Tools.FactoryReset.Confirm"),
         EXPAND_INSTANCES_TITLE => Some("Edit.ExpandInstances.Confirm"),
         _ => None,
     }

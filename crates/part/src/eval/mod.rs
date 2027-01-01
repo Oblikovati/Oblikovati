@@ -41,6 +41,7 @@ mod machining;
 #[cfg(test)]
 mod machining_tests;
 mod mass;
+mod mesh_export;
 mod named_edge_curves;
 mod origin_shapes;
 mod overlap;
@@ -48,6 +49,7 @@ mod overlap;
 mod overlap_tests;
 mod part_pattern;
 mod profile_side;
+mod projected_curves;
 mod reference_mesh;
 mod reference_shape;
 #[cfg(test)]

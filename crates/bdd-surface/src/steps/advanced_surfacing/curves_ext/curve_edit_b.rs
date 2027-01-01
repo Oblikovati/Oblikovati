@@ -4,20 +4,14 @@
 use super::curve_results::drag_stretched_end;
 use crate::{
     steps::advanced_surfacing::{
-        assertions::live_bodies,
         audit::collections::add_centred_patch,
         eval::blackbox::ensure_cv_curve,
-        geometry_probe::{edge_degree, edge_spans},
         nav_pick::view_pick::pick_place_with,
-        shared::{
-            add_named_feature, create_cv_curve, ensure_part_doc, exec_cmd, list_model_features,
-            start_named_tool,
-        },
+        shared::{create_cv_curve, ensure_part_doc, exec_cmd, start_named_tool},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
-use serde_json::json;
 
 #[given("a curve with stretch handles at both ends")]
 fn given_curve_edit_b(world: &mut BddWorld) {
@@ -52,53 +46,9 @@ fn when_duplicate_isoparm(world: &mut BddWorld) {
     start_named_tool(world, "Duplicate Curve");
 }
 
-#[then("the input curve itself becomes degree 5 with 2 spans")]
-fn then_fit_deg5_two_spans_created(world: &mut BddWorld) {
-    assert_degree_and_spans(world, "FitCurve2", [5, 2]);
-    let bodies = live_bodies(world);
-    assert_eq!(
-        bodies.len(),
-        1,
-        "expected only the changed input curve, got {bodies:?}"
-    );
-}
-
-fn assert_degree_and_spans(world: &BddWorld, name: &str, expected: [u64; 2]) {
-    let found = [edge_degree(world, name, 0), edge_spans(world, name, 0)];
-    assert_eq!(found, expected, "{name}: degree and spans");
-}
-
-fn edit_curve_b_id(world: &BddWorld) -> u64 {
-    let features = list_model_features(world);
-    features
-        .iter()
-        .find(|f| f.name == "EditCrvB")
-        .or_else(|| features.last())
-        .expect("curve feature EditCrvB")
-        .id
-}
-
-#[given(regex = r"^(?:Create History off and )?[Mm]odify target on$")]
 #[given("Tolerance 0.5 mm")]
-fn given_fit_option(world: &mut BddWorld) {
+fn given_stroke_tolerance(world: &mut BddWorld) {
     ensure_part_doc(world);
-}
-
-#[when("I fit a free curve with degree 5 and 2 spans")]
-fn when_fit_deg5_two_spans(world: &mut BddWorld) {
-    ensure_cv_curve(world, "EditCrvB");
-    let id = edit_curve_b_id(world);
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id },
-            "operation": "rebuild",
-            "degree": 5,
-            "spans": 2
-        }),
-        "FitCurve2",
-    );
 }
 
 #[given("an empty part is open and New Sketch Curve is active")]

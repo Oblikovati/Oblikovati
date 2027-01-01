@@ -24,7 +24,7 @@ fn newest(part: &Fixture) -> String {
     format!("feature:{id}")
 }
 
-fn curve(part: &mut Fixture, points: [&str; 4]) -> PanelValue {
+pub(super) fn curve(part: &mut Fixture, points: [&str; 4]) -> PanelValue {
     part.panel(Kind::CvCurve, &[("points", selected(points))]);
     selected([newest(part).as_str()])
 }

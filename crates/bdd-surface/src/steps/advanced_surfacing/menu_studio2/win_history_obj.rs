@@ -182,6 +182,10 @@ fn then_wildcard_rows_cycle(world: &mut BddWorld) {
         send_key(world, "Return");
         assert_only_chosen(world, &rows, &[next]);
     }
+    for next in ["hood_R", "hood_L"] {
+        click(world, "button", "Next");
+        assert_only_chosen(world, &rows, &[next]);
+    }
 }
 
 #[given("the tool palette is shown")]

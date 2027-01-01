@@ -230,11 +230,12 @@ fn text_field(
 ) -> bool {
     let shown_name = name.split("##").next().unwrap_or(name);
     let [line, others] = room_and_label(ui, shown_name);
-    ui.set_next_item_width(width_up_to(180.0, line, others));
+    let width = width_up_to(180.0, line, others);
+    ui.set_next_item_width(width);
     let input = ui.input_text(name, value).hint(live);
     let changed = input.auto_select_all(true).build();
     let shown = if value.is_empty() { live } else { value };
-    crate::accessibility::record_input(ui, label, shown, enabled);
+    record_input_box(ui, label, (shown, width), enabled);
     changed
 }
 

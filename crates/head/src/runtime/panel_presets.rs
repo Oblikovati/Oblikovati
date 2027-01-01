@@ -90,7 +90,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Without an options file the presets stay in effect for this session.
-    fn keep_presets(&self) -> Result<(), String> {
+    pub(super) fn keep_presets(&self) -> Result<(), String> {
         let Some(options) = &self.frame.prompt_prefs_path else {
             return Ok(());
         };
