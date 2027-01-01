@@ -179,13 +179,13 @@ fn fill_planar_boundary_holes_closes_interior_quad_hole() {
     assert!((box_mesh.surface_area() - 5.0).abs() < 1e-12);
 
     let report =
-        fill_planar_boundary_holes_with_max_size(&box_mesh, usize::MAX).expect("fill holes");
+        fill_boundary_holes(&box_mesh, usize::MAX, PatchShape::Faired).expect("fill holes");
     assert_eq!(report.holes_filled, 1);
     assert_eq!(report.triangles_added, 2);
     assert!((report.mesh.surface_area() - 6.0).abs() < 1e-12);
     // Running hole-fill again finds zero remaining holes.
     let second =
-        fill_planar_boundary_holes_with_max_size(&report.mesh, usize::MAX).expect("second fill");
+        fill_boundary_holes(&report.mesh, usize::MAX, PatchShape::Faired).expect("second fill");
     assert_eq!(second.holes_filled, 0);
 }
 
@@ -200,7 +200,7 @@ fn a_hole_that_crosses_itself_stays_open_with_a_reason() {
         [[a, b, b + 4], [a, b + 4, a + 4]]
     };
     let mesh = TriangleMesh::new(vertices, (0..4).flat_map(wall).collect()).unwrap();
-    let report = fill_planar_boundary_holes_with_max_size(&mesh, usize::MAX).unwrap();
+    let report = fill_boundary_holes(&mesh, usize::MAX, PatchShape::Faired).unwrap();
     assert_eq!((report.holes_filled, report.holes_refused.len()), (0, 2));
     assert!(
         report.holes_refused[0].contains("cross"),

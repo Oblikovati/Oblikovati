@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Read the `features.add` arguments of the Rail, Square, and Revolve surfaces.
-use super::{super::curve_input::CurveInputs, KIND_REVOLVE, KIND_SQUARE};
+//! Read the `features.add` arguments of the Rail and Square surfaces.
+use super::{super::curve_input::CurveInputs, KIND_SQUARE};
 use crate::{
     feature::surfacing_feature::{SurfacingOperation, orient_square_quad_curves},
     features::{
@@ -25,15 +25,8 @@ pub(crate) const SQUARE_ARGS: ArgTable = ArgTable {
     ..NO_ARGS
 };
 
-pub(crate) const REVOLVE_ARGS: ArgTable = ArgTable {
-    text: &["angle"],
-    list: &["axisOrigin", "axisDirection"],
-    object: &["profile"],
-    ..NO_ARGS
-};
-
 /// Validate the surface now: the feature holds only operations that make a surface.
-fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFeature {
+pub(super) fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFeature {
     let kind = curves.kind;
     let made = operation.build_patch();
     made.map_err(|cause| wire_err(kind, format!("curves that make a surface: {cause}")))?;
@@ -66,25 +59,6 @@ pub(crate) fn add_square(
         d1,
         crown: crown(&curves)?,
         boundary_continuity: None,
-    };
-    finish(curves, operation)
-}
-
-/// Turn a profile about an axis.
-pub(crate) fn add_revolve(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let mut curves = CurveInputs::new(doc, eval, args, KIND_REVOLVE);
-    let source = curves.source();
-    let angle = source.text("angle").unwrap_or_default();
-    let angle = eval_angle_expr_rad(curves.doc, angle, &source.label("angle"), 360.0);
-    let operation = SurfacingOperation::Revolve {
-        profile: curves.curve("profile")?,
-        axis_origin: source.vector("axisOrigin")?.unwrap_or_default(),
-        axis_dir: source.vector("axisDirection")?.unwrap_or([0.0, 0.0, 1.0]),
-        angle_rad: angle?,
     };
     finish(curves, operation)
 }

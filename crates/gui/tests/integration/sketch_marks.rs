@@ -50,9 +50,13 @@ fn the_frame_tells_where_each_relation_mark_is() {
     for mark in &marks {
         let [left, top, right, bottom] = mark.bounds;
         assert!(left > 600. && top > 400., "beside its point: {mark:?}");
-        assert!(left < 610. && right > 610. && top < 410. && bottom > 410.);
+        assert!(right > left && top < 410. && bottom > 410.);
         assert_eq!((mark.sketch, mark.dimension), (3, false));
     }
+    let [first, second] = [marks[0].bounds, marks[1].bounds];
+    assert!(first[0] < 610. && first[2] > 610., "{first:?}");
+    let side_by_side = second[0] > first[2] && second[0] < first[2] + 5.;
+    assert!(side_by_side, "marks of one place: {first:?}, {second:?}");
     request.framebuffer_scale = [2., 2.];
     let scaled = engine.frame(&request).unwrap().sketch_marks[0].bounds;
     assert!(scaled[2] - scaled[0] > marks[0].bounds[2] - marks[0].bounds[0]);
@@ -196,7 +200,7 @@ fn the_measure_panel_shows_its_report_and_gives_its_buttons() {
         ..GuiMeasurePanel::default()
     };
     request.commands.measure_panel = Some(on_model);
-    assert!(shown(&request).contains(&"Select a face or an edge.".into()));
+    assert!(shown(&request).contains(&"Select a face, an edge, or a curve.".into()));
     let rows = vec!["Selection 1: Curve".into(), "Length 8.000 mm".into()];
     request.commands.measure_panel = Some(GuiMeasurePanel {
         rows,

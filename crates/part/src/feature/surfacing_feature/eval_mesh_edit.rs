@@ -4,8 +4,8 @@ use super::SurfacingMeshKind;
 use crate::{
     surfacing::{
         mesh::{
-            HoleFillReport, TriangleMesh, decimate_mesh_shortest_edge,
-            fill_planar_boundary_holes_with_max_size, mesh_offset, mesh_offset_shell,
+            HoleFillReport, PatchShape, TriangleMesh, decimate_mesh_shortest_edge,
+            fill_boundary_holes, mesh_offset, mesh_offset_shell, stitch_borders,
             taubin_smooth_mesh, weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
@@ -17,6 +17,10 @@ use std::fmt::Display;
 /// The `iterations` of an offset that makes a closed mesh. A file from before has 0, and keeps the
 /// offset surface only.
 pub(crate) const OFFSET_SHELL: u32 = 1;
+
+/// The `factor` of a hole fill with triangles between the points of the border only. The values 1
+/// and 2 in old files are a smoothing after the fill.
+pub(crate) const FLAT_PATCH: f64 = 3.0;
 
 type EditedMesh = Result<TriangleMesh, PrimarySurfaceError>;
 
@@ -34,15 +38,29 @@ pub(super) fn edited_mesh(
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
     match kind {
         K::MeshSmooth => smooth(&welded, iterations, factor),
-        K::MeshReduce => {
-            decimate_mesh_shortest_edge(&welded, (iterations as usize).max(4)).map_err(refused)
-        }
+        K::MeshReduce => reduce(&welded, iterations),
         K::MeshHoleFill => fill_holes(&welded, iterations, factor),
         K::MeshOffset => offset(&welded, iterations, factor),
-        K::NurbsToMesh | K::FitNurbsFromMesh => {
-            Err(refused(format!("{kind:?}: expected a mesh edit")))
-        }
+        K::MeshWeld => weld(&welded, factor),
+        K::MeshStitch => stitch_borders(&welded, factor).map_err(refused),
+        K::MeshMerge => Ok(welded),
+        _ => Err(refused(format!("{kind:?}: expected a mesh edit"))),
     }
+}
+
+/// A weld that changes nothing is refused, because the user would think that it closed a seam.
+fn weld(mesh: &TriangleMesh, tolerance: f64) -> EditedMesh {
+    let welded = weld_duplicate_vertices(mesh, tolerance).map_err(refused)?;
+    match welded.vertices.len() < mesh.vertices.len() {
+        true => Ok(welded),
+        false => Err(refused(format!(
+            "mesh weld: no vertices were welded, expected vertices at most {tolerance} cm apart"
+        ))),
+    }
+}
+
+fn reduce(mesh: &TriangleMesh, triangles: u32) -> EditedMesh {
+    decimate_mesh_shortest_edge(mesh, (triangles as usize).max(4)).map_err(refused)
 }
 
 fn offset(mesh: &TriangleMesh, output: u32, distance: f64) -> EditedMesh {
@@ -73,7 +91,7 @@ fn no_hole_filled(reasons: &[String], max_edges: u32) -> String {
 
 /// Fill the holes. A mesh in which each hole stays open is refused with the reasons.
 fn fill_holes(mesh: &TriangleMesh, iterations: u32, factor: f64) -> EditedMesh {
-    let filled = filled_holes(mesh, iterations)?;
+    let filled = filled_holes(mesh, iterations, factor)?;
     if filled.holes_filled == 0 {
         return Err(refused(no_hole_filled(&filled.holes_refused, iterations)));
     }
@@ -92,18 +110,23 @@ pub(super) fn edited_mesh_of_old_file(
         return edited_mesh(kind, mesh, iterations, factor);
     }
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
-    smooth_patches(filled_holes(&welded, iterations)?.mesh, factor)
+    smooth_patches(filled_holes(&welded, iterations, factor)?.mesh, factor)
 }
 
 fn filled_holes(
     mesh: &TriangleMesh,
     iterations: u32,
+    factor: f64,
 ) -> Result<HoleFillReport, PrimarySurfaceError> {
+    let shape = match factor == FLAT_PATCH {
+        true => PatchShape::Flat,
+        false => PatchShape::Faired,
+    };
     let max_edges = match iterations {
         0 => usize::MAX,
         count => count as usize,
     };
-    fill_planar_boundary_holes_with_max_size(mesh, max_edges).map_err(refused)
+    fill_boundary_holes(mesh, max_edges, shape).map_err(refused)
 }
 
 fn smooth_patches(mesh: TriangleMesh, factor: f64) -> EditedMesh {

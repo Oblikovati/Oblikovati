@@ -90,7 +90,7 @@ fn draw_one_control(
         || draw_quantity_input(ui, control, fields, events)
         || draw_choice(ui, control, fields.lists, events)
         || super::table::draw_table_control(ui, control, fields.disabled, events);
-    if !drawn {
+    if !drawn && !super::table::draw_accept_button(ui, control, fields.can_ok, events) {
         draw_control((ui, control, !disabled), active, drawer, events);
         super::pick_names::draw_pick_names(ui, control, &fields.hints);
     }
@@ -350,7 +350,7 @@ fn is_driven_spatial_dimension(spec: &PropertyPanelSpec) -> bool {
         )
 }
 
-fn draw_action_button(
+pub(super) fn draw_action_button(
     ui: &Ui,
     label: &str,
     enabled: bool,

@@ -17,9 +17,10 @@ pub(super) fn draw_sections(
     (mut drawer, hints): (Option<CustomViewDrawer<'_>>, PanelHints<'_>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
+    // Without its sections the panel has no missing input, thus the check comes first.
+    let can_ok = spec.actions.can_ok && spec.is_valid();
     let mut sections = std::mem::take(&mut spec.sections);
-    let mut fields = FieldStates::of(spec);
-    fields.hints = hints;
+    let fields = FieldStates::of(spec).with(hints, can_ok);
     if spec.has_pages {
         draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
     } else {

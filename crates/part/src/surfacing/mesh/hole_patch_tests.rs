@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A hole in a dome, in a sheet, and in a box, before and after the fill (#4405).
 
-use super::super::{
-    TriangleMesh, fill_planar_boundary_holes_with_max_size as fill, repair::HoleFillReport,
-};
+use super::super::{PatchShape, TriangleMesh, fill_boundary_holes, repair::HoleFillReport};
 
 /// A square sheet of 20 x 20 cells of 5 mm, without the cells for which `is_hole` is true.
 fn sheet(height: impl Fn(f64, f64) -> f64, is_hole: impl Fn(f64, f64) -> bool) -> TriangleMesh {
@@ -30,7 +28,7 @@ fn dome(x: f64, y: f64) -> f64 {
 }
 
 fn filled(mesh: &TriangleMesh) -> HoleFillReport {
-    fill(mesh, usize::MAX).expect("a report")
+    fill_boundary_holes(mesh, usize::MAX, PatchShape::Faired).expect("a report")
 }
 
 /// The flat patch from before #4405 was 1.1 mm below the dome.

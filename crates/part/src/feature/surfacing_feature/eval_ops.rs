@@ -21,7 +21,7 @@ use crate::surfacing::primary_surfaces::basis::{
 };
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, PrimarySurfaceError, revolve_nurbs_surface, skin_surface,
-    skin_surface_with_options, square_coons_patch,
+    skin_surface_with_options, square_coons_patch, turned_surface,
 };
 use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
@@ -351,11 +351,15 @@ fn eval_revolve_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Primary
         axis_origin,
         axis_dir,
         angle_rad,
+        turn,
     } = op
     else {
         return unexpected_variant_err("revolve");
     };
-    revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad)
+    match turn {
+        Some(turn) => turned_surface(profile, (*axis_origin, *axis_dir), *angle_rad, turn),
+        None => revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad),
+    }
 }
 
 fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {

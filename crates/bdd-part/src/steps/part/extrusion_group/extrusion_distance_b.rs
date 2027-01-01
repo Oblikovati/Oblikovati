@@ -39,7 +39,7 @@ fn when_choose_measure(world: &mut BddWorld) {
 
 #[then("the status area asks the user to select a dimension to reference the parameter")]
 fn then_measure_prompt(world: &mut BddWorld) {
-    expect::status(world, &["Select a dimension", "parameter"]);
+    expect::status(world, &["a dimension to reference its parameter"]);
 }
 
 #[when("the circle dimension annotation is picked")]

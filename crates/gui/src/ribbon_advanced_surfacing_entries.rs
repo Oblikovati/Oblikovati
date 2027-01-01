@@ -109,22 +109,34 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    vec![
+    let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
         entry("Lattice FFD", "Surface.DeformLattice"),
         entry("Bend", "Surface.DeformBend"),
         entry("Twist", "Surface.DeformTwist"),
         entry("Taper", "Surface.DeformTaper"),
         entry("Stretch", "Surface.DeformStretch"),
+    ];
+    let pivot = vec![
+        entry("Center Pivot", "Surface.CenterPivot"),
+        entry("Set Pivot", "Surface.SetPivot"),
+        entry("Local Axes", "Surface.LocalAxes"),
+    ];
+    [sculpt, mesh_entries(), pivot].concat()
+}
+
+fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("NURBS to Mesh", "Surface.NurbsToMesh"),
         entry("Mesh Smooth", "Surface.MeshSmooth"),
         entry("Mesh Reduce", "Surface.MeshReduce"),
         entry("Hole Fill", "Surface.MeshHoleFill"),
         entry("Mesh Offset", "Surface.MeshOffset"),
+        entry("Mesh Weld Vertices", "Surface.MeshWeldVertices"),
+        entry("Mesh Stitch", "Surface.MeshStitch"),
+        entry("Mesh Merge", "Surface.MeshMerge"),
+        entry("Mesh Boundaries", "Surface.MeshBoundaries"),
         entry("Fit NURBS from Mesh", "Surface.FitSurface"),
-        entry("Center Pivot", "Surface.CenterPivot"),
-        entry("Set Pivot", "Surface.SetPivot"),
-        entry("Local Axes", "Surface.LocalAxes"),
     ]
 }
 

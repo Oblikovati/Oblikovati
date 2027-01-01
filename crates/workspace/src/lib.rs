@@ -91,6 +91,7 @@ mod workspace_express_save;
 mod workspace_face_chain;
 mod workspace_face_mesh;
 mod workspace_feature_preview;
+mod workspace_finished_measure;
 mod workspace_gizmos;
 mod workspace_image_outline;
 mod workspace_in_place;
