@@ -7,7 +7,7 @@ use crate::feature::{
     FeatureId, non_parametric_base::BrepBodyModel, sketch_prism::SketchPrismDefinition,
 };
 use crate::identity::{DocumentGuid, ReferenceEnvelope, SemanticReferenceName};
-use crate::kernel::body_queries::decode_hex_key;
+use crate::kernel::{BlendNamedTopology, body_queries::decode_hex_key};
 use crate::prism_name::{SketchPrismReferenceRole, sketch_prism_output_reference_name};
 
 /// How a reference selects a face of its body.
@@ -180,16 +180,30 @@ fn match_prism_role_index(
 ) -> Option<usize> {
     let (sk, outer) = (def.sketch(), &def.selection().outer);
     let hit = |r| prism_role_matches(doc, owner, sk, r, want);
-    if let Some(i) = outer
-        .iter()
-        .position(|dc| hit(SketchPrismReferenceRole::Side(dc.curve.0)))
-    {
+    if def.is_surface() {
+        return match_sheet_face_index(def, (doc, owner), want);
+    }
+    let is_side = |curve| hit(SketchPrismReferenceRole::Side(curve));
+    if let Some(i) = outer.iter().position(|dc| is_side(dc.curve.0)) {
         return Some(i);
     }
     if hit(SketchPrismReferenceRole::StartCap) {
         return Some(outer.len());
     }
     hit(SketchPrismReferenceRole::EndCap).then_some(outer.len() + 1)
+}
+
+/// An extruded surface has its own names, and it has no caps.
+fn match_sheet_face_index(
+    def: &SketchPrismDefinition,
+    (doc, owner): (DocumentGuid, FeatureId),
+    want: &[u8],
+) -> Option<usize> {
+    let sketch = def.sketch().0;
+    let key = |curve| BlendNamedTopology::profile_sheet_face_key(doc, owner, sketch, curve);
+    let is_wanted = |curve| key(curve).is_ok_and(|key| key == want);
+    let mut curves = def.selection().outer.iter();
+    curves.position(|directed| is_wanted(directed.curve.0))
 }
 
 fn prism_role_matches(

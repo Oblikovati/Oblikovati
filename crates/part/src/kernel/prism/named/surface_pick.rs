@@ -89,7 +89,7 @@ fn planar_frame_axes(frame: martensite_tkmath::gp::Axis3, sign: f64) -> [[f64; 3
     ]
 }
 
-fn outward_sign(face: &Shape) -> f64 {
+pub(super) fn outward_sign(face: &Shape) -> f64 {
     if face.orientation() == Orientation::Reversed {
         -1.0
     } else {

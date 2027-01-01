@@ -11,6 +11,7 @@ use crate::{
         },
         drawing::frame_probe::pictures_at,
         expect,
+        shell::live_controls::{eventually, nodes},
     },
     wait::wait_for,
     world::BddWorld,
@@ -115,6 +116,28 @@ fn assert_four_view_layout_live(world: &BddWorld) {
         names.len() == sides.len() && sides.iter().all(has),
         "expected one view for each of {sides:?}, got {names:?}"
     );
+    eventually("places of the four windows", || {
+        let [top, front, right, perspective] = sides.map(|side| title_bar_place(world, side));
+        let (top, front, right, perspective) = (top?, front?, right?, perspective?);
+        let is_grid = top[0] == front[0]
+            && right[0] == perspective[0]
+            && top[1] == perspective[1]
+            && front[1] == right[1]
+            && top[0] < right[0]
+            && top[1] < front[1];
+        let places = [top, front, right, perspective];
+        let message = || format!("expected two rows of {sides:?}, got {places:?}");
+        is_grid.then_some(()).ok_or_else(message)
+    });
+}
+
+/// The left and the top of the window that shows the view `side`.
+fn title_bar_place(world: &BddWorld, side: &str) -> Result<[i16; 2], String> {
+    let ending = format!("({side})");
+    let mut shown = nodes(world).into_iter();
+    let bar = shown.find(|it| it.name.starts_with("Window ") && it.name.ends_with(&ending));
+    let place = bar.and_then(|it| it.bounds).map(|[x, y, ..]| [x, y]);
+    place.ok_or_else(|| format!("expected a window with the view {side:?}"))
 }
 
 #[given("default clutch keys")]

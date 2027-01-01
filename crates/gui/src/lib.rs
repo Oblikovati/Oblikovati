@@ -29,7 +29,7 @@ pub use browser::{
     GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserRow,
     GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern,
     GuiEditedLevel, GuiFoundRow, GuiJointGuards, GuiMaterialChoice, GuiModelBrowser,
-    GuiOccurrencePath, GuiPartSelectOther, GuiPatternChoice, GuiPatternElement,
+    GuiOccurrencePath, GuiPartSelectOther, GuiPatternChoice, GuiPatternElement, GuiRelatedFeatures,
     GuiRelationshipChoice, GuiRelationshipId,
 };
 mod clipboard;

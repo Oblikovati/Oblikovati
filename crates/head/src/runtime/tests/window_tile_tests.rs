@@ -59,6 +59,22 @@ fn model_bounds(picture: &oblikovati_gui::GuiAtlas) -> [usize; 4] {
 }
 
 #[test]
+fn four_view_shows_only_the_views_of_the_front_document_in_two_rows() {
+    let _guard = lock_gui_runtime();
+    let (mut rt, [_, right]) = two_blocks();
+    rt.start_command("View.FourView").unwrap();
+    frame(&mut rt);
+    let tiles = frame(&mut rt);
+    assert_eq!(tiles.len(), 4);
+    assert!(tiles.iter().all(|tile| tile.document == right));
+    let corner = |index: usize| [tiles[index].region[0], tiles[index].region[1]];
+    let [perspective, top, front, side] = [0, 1, 2, 3].map(corner);
+    assert!(top[0] < perspective[0] && top[1] == perspective[1]);
+    assert!(top[0] == front[0] && top[1] < front[1]);
+    assert_eq!(side, [perspective[0], front[1]]);
+}
+
+#[test]
 fn a_model_behind_the_front_window_is_complete_in_its_tile() {
     let _guard = lock_gui_runtime();
     let (mut rt, [left, right]) = two_blocks();

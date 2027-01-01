@@ -32,6 +32,8 @@ fn given_selected_light(world: &mut BddWorld) {
 
 #[when("I change its intensity")]
 fn when_change_light_intensity(world: &mut BddWorld) {
+    // The light itself already changed the colour of the panel without lights.
+    remember_colour(world, LIT);
     fill_tool(world, "Light Editor", &[("Intensity", "0.2")]);
 }
 

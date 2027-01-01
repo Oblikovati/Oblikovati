@@ -18,6 +18,7 @@ pub(super) fn frames(
         GuiWindowArrangement::Cascade => cascaded(area, index, count),
         GuiWindowArrangement::HorizontalTile => row(area, index, count),
         GuiWindowArrangement::VerticalTile => column(area, index, count),
+        GuiWindowArrangement::FourView => cell(area, index, count),
     };
     (0..count).map(frame).collect()
 }
@@ -36,6 +37,14 @@ fn column(area: WorkspaceArea, index: usize, count: usize) -> WorkspaceArea {
         right: share(area.left, area.right, index + 1, count),
         ..area
     }
+}
+
+/// Two columns. The views come in the order Perspective, Top, Front, and Right, and the view from
+/// the top is above the one from the front, as on a drawing.
+fn cell(area: WorkspaceArea, index: usize, count: usize) -> WorkspaceArea {
+    let at_right = [true, false, false, true][index % 4];
+    let line = row(area, index / 2, count.div_ceil(2));
+    column(line, usize::from(at_right), 2)
 }
 
 /// Whole pixels: two windows side by side must not leave a line between them.

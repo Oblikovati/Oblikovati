@@ -181,6 +181,9 @@ pub enum GuiBrowserChoice {
     DeleteLocator(u64),
     /// Open the options of a locator.
     EditLocator(u64),
+    /// Give the window in front the view of the camera with this name.
+    ShowCamera(String),
+    DeleteCamera(String),
     /// Pick the members of the group with this name.
     Group(String),
     /// Show or hide the bodies of a collection.

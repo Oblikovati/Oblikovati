@@ -91,6 +91,7 @@ use oblikovati_storage::DocumentFiles;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{cell::RefCell, collections::BTreeSet};
 
+pub(crate) use commands_camera::orientation_frame;
 pub use sketch_drag::CertifiedMovePreview;
 pub(crate) use sketch_drag::{commit_pointer_drag, plan_pointer_drag};
 

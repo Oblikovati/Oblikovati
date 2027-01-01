@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sentences of a captured panel that tell about more than one control (#4405).
 
-use super::captured_panel::Captured;
+use super::captured_panel::{Captured, split_remark};
 
 /// "The note 'Text' greys out A and B" has the text and two disabled controls.
 ///
@@ -37,13 +37,17 @@ pub(super) fn sentences(line: &str) -> Vec<&str> {
     }
 }
 
-/// "Name (check) off" without the word for the check box. Other parentheses before a state are in
-/// the name, such as in "Axis of From (object) on".
+/// The text without its remark. Before "on" or "off", only the type of the control is a remark:
+/// the parentheses of "Axis of From (object) on" are in the name.
 ///
 /// # Example
-/// `assert_eq!(without_inner_remark("Border (check) off"), "Border off");`
-pub(super) fn without_inner_remark(text: &str) -> String {
-    text.replacen(" (check) ", " ", 1)
+/// `assert_eq!(without_remark("Border (check) off"), "Border off");`
+pub(super) fn without_remark(text: &str) -> String {
+    let text = text.replacen(" (check) ", " ", 1);
+    if text.ends_with(") on") || text.ends_with(") off") {
+        return text;
+    }
+    split_remark(&text).0
 }
 
 #[cfg(test)]
@@ -76,10 +80,10 @@ mod tests {
     }
 
     #[test]
-    fn only_the_word_for_the_check_box_is_no_part_of_the_name() {
-        assert_eq!(without_inner_remark("Border (check) off"), "Border off");
-        for text in ["Border off (greyed)", "Axis of From (object) on"] {
-            assert_eq!(without_inner_remark(text), text);
-        }
+    fn a_remark_before_the_state_is_no_part_of_the_name() {
+        assert_eq!(without_remark("Border (check) off"), "Border off");
+        assert_eq!(without_remark("Border off (greyed)"), "Border off");
+        let name = "Axis of From (object) on";
+        assert_eq!(without_remark(name), name);
     }
 }

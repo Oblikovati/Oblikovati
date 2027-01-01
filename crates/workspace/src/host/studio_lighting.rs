@@ -6,7 +6,7 @@ use super::{
     decode_wire_arguments, encode_wire_reply,
     lighting_presets::{default_preset, directional_light, gallery_names, preset_by_name},
 };
-use crate::workspace_state::WorkspaceState;
+use crate::{DocumentFiles, Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{
     Error,
     types::{
@@ -42,6 +42,42 @@ impl Default for StudioLightingState {
                 ..EnvironmentView::default()
             },
         }
+    }
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// The number of lights that the lighting style gives. They come before the added lights.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert_eq!(Workspace::new(MemoryDocumentFiles::default()).style_light_count(), 1);
+    /// ```
+    pub fn style_light_count(&self) -> usize {
+        let lighting = &self.state.aux.studio_lighting;
+        lighting.style_lights().len().min(lighting.lights.len())
+    }
+
+    /// Delete the added lights, and give the lights of the style their first values. The
+    /// contract has no method that deletes a light.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut workspace = Workspace::new(MemoryDocumentFiles::default());
+    /// workspace.restore_style_lights();
+    /// assert_eq!(workspace.lights().len(), workspace.style_light_count());
+    /// ```
+    pub fn restore_style_lights(&mut self) {
+        let lighting = &mut self.state.aux.studio_lighting;
+        lighting.lights = lighting.style_lights();
+    }
+}
+
+impl StudioLightingState {
+    fn style_lights(&self) -> Vec<LightInfo> {
+        let preset = preset_by_name(&self.style.name);
+        preset.unwrap_or_else(default_preset).lights
     }
 }
 

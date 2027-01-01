@@ -135,7 +135,11 @@ pub(crate) fn read_canvas(world: &mut BddWorld) -> CanvasPicture {
     read_png(&path)
 }
 
-fn write_png(path: &Path, width: usize, pixels: &[[u8; 4]]) {
+/// Write rows of `width` pixels with red, green, blue, and alpha.
+///
+/// # Example
+/// `write_png(&path, 2, &[[255; 4], [0; 4]]);`
+pub(crate) fn write_png(path: &Path, width: usize, pixels: &[[u8; 4]]) {
     let file = std::fs::File::create(path).unwrap_or_else(|e| panic!("create {path:?}: {e}"));
     let height = pixels.len() / width;
     let mut picture = png::Encoder::new(file, width as u32, height as u32);

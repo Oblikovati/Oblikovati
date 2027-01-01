@@ -13,12 +13,15 @@ use crate::steps::advanced_surfacing::{
     domain_checks::{create_creased_freeform_box, query_latest_freeform_cage},
     edit_panel::set_open_choice,
     nav_pick::view_pick::pick_all,
-    shared::{add_named_feature, click_ui_widget, create_cv_curve, create_nurbs_primitive},
+    shared::{
+        add_named_feature, click_ui_widget, create_cv_curve, create_nurbs_primitive, exec_cmd,
+    },
     surfaces_ext::faces::add_box,
     tool_windows::{fill_field, fill_tool, open_tool},
 };
 use crate::steps::{
     camera_view::{cross, dot, unit},
+    drawing::frame_probe::decode_png_rgba,
     expect,
 };
 use crate::world::BddWorld;
@@ -297,6 +300,7 @@ fn then_beziers_deviate_less_than_tol(world: &mut BddWorld) {
 #[given(regex = r#"^(?:a shaded view|the active window shows a shaded part)$"#)]
 fn given_shaded_view(world: &mut BddWorld) {
     create_nurbs_primitive(world, "cube", "ShownPart");
+    exec_cmd(world, "View.ZoomAll");
 }
 
 #[when("I export the current window as an image")]
@@ -327,16 +331,28 @@ fn png_size(bytes: &[u8]) -> [u32; 2] {
 #[when("I export the window as PNG with Transparent background")]
 fn when_export_window_png_transparent(world: &mut BddWorld) {
     let path = exported_path(world, WINDOW);
-    let entries = [("File Name", path.as_str()), ("Background", "Transparent")];
-    fill_tool(world, "Export Current Window", &entries);
+    open_tool(world, "Export Current Window");
+    fill_field(world, "File Name", &path);
+    set_open_choice(world, "Background", "Transparent");
+    click_ui_widget(world, "OK");
+    expect::text_shown(world, &[&format!("Exported {path}")]);
 }
 
 #[then("background pixels have zero alpha")]
 fn then_background_pixels_zero_alpha(world: &mut BddWorld) {
-    // Byte 25 of the header is the colour type; 6 is red, green, blue, and alpha.
+    let picture = decode_png_rgba(&vector_file(world, WINDOW));
+    let alpha = |x: u32, y: u32| picture.pixels[((y * picture.width + x) * 4 + 3) as usize];
+    let [right, bottom] = [picture.width - 1, picture.height - 1];
+    let corners = [[0, 0], [right, 0], [0, bottom], [right, bottom]].map(|[x, y]| alpha(x, y));
     assert_eq!(
-        exported_bytes(world, WINDOW)[25],
-        6,
-        "colour type of the PNG"
+        corners, [0; 4],
+        "alpha of the corners, which are background"
+    );
+    // The part must stay: an empty picture also has a clear background.
+    let pixels = picture.pixels.as_chunks::<4>().0;
+    let solid = pixels.iter().filter(|pixel| pixel[3] == 255).count();
+    assert!(
+        solid > 1000,
+        "expected the opaque part, got {solid} opaque pixels"
     );
 }

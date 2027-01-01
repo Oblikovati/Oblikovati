@@ -2,8 +2,12 @@
 //! The exact point, line, or surface behind a named face, edge, or vertex, for assembly
 //! relationships that hold on real geometry (#4380).
 
+use super::surface_pick::outward_sign;
 use super::*;
-use crate::identity::ReferenceEnvelope;
+use crate::{
+    identity::ReferenceEnvelope, kernel::body_queries::nurbs_extract::face_to_bspline_model,
+    surfacing::primary_surfaces::NurbsSurfacePatch,
+};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topexp::Explorer,
@@ -199,10 +203,27 @@ fn curved_face_shape(
                 radius: sphere.radius(),
             })
         }
-        other => Err(format!(
-            "face surface {other:?}: expected a plane, a cylinder, or a sphere"
-        )),
+        other => flat_face_shape(native)?.ok_or_else(|| {
+            format!("face surface {other:?}: expected a plane, a cylinder, or a sphere")
+        }),
     }
+}
+
+/// The surface tools make flat faces that are splines or offsets, and a solid keeps them (#4405).
+fn flat_face_shape(native: &Shape) -> Result<Option<ReferenceShape>, String> {
+    let face = topods::face(native).map_err(text)?;
+    let surface = BRepAdaptorSurface::with_face(&face, true).map_err(text)?;
+    let model = face_to_bspline_model(&face, &surface)?;
+    let patch = NurbsSurfacePatch::from_bspline_surface_model(&model).map_err(|c| c.to_string())?;
+    let Some(frame) = patch.flat_frame() else {
+        return Ok(None);
+    };
+    let sign = outward_sign(native);
+    Ok(Some(ReferenceShape::Plane {
+        at: face_centroid(native)?,
+        normal: frame.normal.map(|part| sign * part),
+        across: frame.along,
+    }))
 }
 
 /// The axis of the cylinder starts beside the middle of the face.

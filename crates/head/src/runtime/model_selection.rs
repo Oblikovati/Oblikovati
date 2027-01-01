@@ -6,6 +6,7 @@
 
 mod api_selection;
 mod document_items;
+mod related_features;
 pub(super) mod tool_clicks;
 mod wire_bodies;
 
@@ -410,6 +411,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         mark_rows(browser, selection);
+        browser.related_features = self.related_features(&browser.selected_features);
         self.mark_spatial_rows(browser);
         browser.selected_occurrence = self.selected_occurrence_path(selection);
         browser

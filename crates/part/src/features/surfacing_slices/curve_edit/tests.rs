@@ -242,13 +242,16 @@ fn a_rebuild_has_its_own_panel_and_can_replace_its_curve() {
     let line = curve(&mut part, ["0,0,0", "1,2,0", "3,-2,0", "4,0,0"]);
     let picks = [
         ("curve", line),
+        ("rebuildType", chosen("Uniform Knots")),
+        ("changeDegree", ON),
         ("degree", typed("4")),
-        ("spans", typed("2")),
+        ("changeCvs", ON),
+        ("cvs", typed("6")),
     ];
     part.panel(Kind::RebuildCurve, &picks);
     assert_eq!(part.body_count(), 2, "the original stays");
     assert_eq!(part.shown("degree"), typed("4"));
-    assert_eq!(part.shown("spans"), typed("2"));
+    assert_eq!(part.shown("cvs"), typed("6"));
     assert_eq!(part.shown("keepOriginals"), ON);
     part.panel(Kind::RebuildCurve, &with(&picks, &[("keepOriginals", OFF)]));
     assert_eq!(part.shown("keepOriginals"), OFF);

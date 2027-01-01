@@ -13,6 +13,7 @@ mod cage_thicken;
 mod cage_tool;
 mod checked_body;
 mod contour_sections;
+mod curve_edit_recipe;
 mod curve_kind;
 mod curve_parents;
 mod curve_projection;
@@ -75,6 +76,7 @@ pub(crate) use cage_thicken::source_cage;
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
+pub use curve_edit_recipe::CurveEditRecipe;
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
@@ -97,7 +99,7 @@ pub use inputs::{
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
 pub use kinds::{
-    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
+    CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
     SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
     SurfacingMeshKind,
 };

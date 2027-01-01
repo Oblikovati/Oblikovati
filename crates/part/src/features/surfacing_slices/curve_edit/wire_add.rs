@@ -6,7 +6,7 @@ use super::{
         keep_source::{KEEP_ORIGINALS, with_kept_source},
         source_args::{SourceArgs, finalize_from_sources},
     },
-    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, REBUILD, TOOLS,
+    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, REBUILD, TOOLS, refit,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -23,10 +23,23 @@ use crate::{
 use serde_json::Value;
 
 pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
-    integer: &["degree", "spans", "iterations", "solution"],
-    number: &["smoothing"],
-    text: &["surface", "plane", "distance"],
-    boolean: &["lockEnds", "cutLoops", KEEP_ORIGINALS, "automaticDirection"],
+    integer: &[
+        "degree",
+        "spans",
+        "iterations",
+        "solution",
+        "maxSpans",
+        "cvs",
+    ],
+    number: &["smoothing", "maxSpansFactor"],
+    text: &["surface", "plane", "distance", "tolerance"],
+    boolean: &[
+        "lockEnds",
+        "cutLoops",
+        KEEP_ORIGINALS,
+        "automaticDirection",
+        "smooth",
+    ],
     object: &["curve", OTHER_CURVES[0], OTHER_CURVES[1]],
     choice: &[
         (
@@ -43,6 +56,7 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
                 TOOLS[8].name,
             ],
         ),
+        (refit::TYPE, refit::TYPE_NAMES),
         ("direction1", &[AXES[0].1, AXES[1].1, AXES[2].1]),
         ("direction2", &[AXES[0].1, AXES[1].1, AXES[2].1]),
         ("keep", &[KEPT_PARTS[0].1, KEPT_PARTS[1].1]),
@@ -57,7 +71,9 @@ fn resolve_curve_refs(
     tool: &CurveTool,
 ) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
     let mut refs = place_references(doc, eval, source, tool)?;
-    let is_used = |key: &&str| tool.args.contains(key);
+    // A rebuild has a second curve only for the knots of it.
+    let is_given = |key: &str| tool.name != REBUILD || source.args.get(key).is_some();
+    let is_used = |key: &&str| tool.args.contains(key) && is_given(key);
     let others: Vec<&str> = OTHER_CURVES.into_iter().filter(is_used).collect();
     let (curve, followed) = followed_curves(doc, eval, source, ("curve", &others))?;
     refs.sketch_curve_refs = followed.sketch_curve_refs;
@@ -150,7 +166,7 @@ fn recipe(
     let project = CurveEditRecipe::Project { direction: None };
     Ok(match tool.name {
         "reverse" => (Kind::ReverseCurve, None),
-        REBUILD => (Kind::RebuildCurve, Some(rebuild(source)?)),
+        REBUILD => (Kind::RebuildCurve, Some(rebuild(doc, source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
         "offset" => {
             source.required("plane")?;
@@ -194,7 +210,11 @@ fn from_two_curves(source: SourceArgs<'_>, tool: &CurveTool) -> Result<Recipe, D
     })
 }
 
-fn rebuild(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+fn rebuild(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    if source.args.get(refit::TYPE).is_some() {
+        return refit::recipe(doc, source);
+    }
+    source.only(&["curve", "operation", "degree", "spans", KEEP_ORIGINALS])?;
     Ok(CurveEditRecipe::Rebuild {
         degree: source.count("degree", 3)?,
         spans: source.count("spans", 4)?,

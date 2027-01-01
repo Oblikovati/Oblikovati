@@ -9,7 +9,7 @@ use super::{
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
-    captured_sentence::{greyed_by_note, sentences, without_inner_remark},
+    captured_sentence::{greyed_by_note, sentences, without_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
     captured_switch::{read_switched, switch_difference},
     captured_toolbox::toolbox_tools,
@@ -132,12 +132,12 @@ fn sliders(fields: &[Captured]) -> Vec<Captured> {
 
 fn read_line(line: &str) -> Vec<Captured> {
     let line = line.trim().trim_start_matches("- ").trim();
-    if let Some(read) = greyed_by_note(line) {
-        return read;
-    }
     let places = triplets(line);
     if !places.is_empty() {
         return places.into_iter().map(Captured::Triplet).collect();
+    }
+    if let Some(read) = greyed_by_note(line) {
+        return read;
     }
     let tools = toolbox_tools(line);
     if !tools.is_empty() {
@@ -305,11 +305,7 @@ fn with_state(mut values: Vec<Captured>, text: &str) -> Vec<Captured> {
 }
 
 fn value_of(text: &str) -> Option<Captured> {
-    let text = without_inner_remark(text);
-    // The parentheses of "Axis of From (object) on" are in the name.
-    let is_name = text.ends_with(") on") || text.ends_with(") off");
-    let (plain, _) = split_remark(&text);
-    let text = if is_name { &text } else { &plain };
+    let text = without_remark(text);
     for (end, is_on) in [(" on", true), (" off", false), (" Off", false)] {
         // "A / Off" has options, and it is no switch.
         if let Some(name) = text.strip_suffix(end).filter(|it| !it.ends_with('/')) {

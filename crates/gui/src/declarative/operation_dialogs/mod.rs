@@ -17,6 +17,7 @@ pub mod drawing_prompt;
 mod export_options;
 mod file_chooser;
 pub mod format_text;
+pub mod image_viewer;
 pub(crate) mod inference_scope;
 pub mod layout_component;
 mod marking_flick;
@@ -82,6 +83,7 @@ pub(crate) struct OperationDialogs {
     dimension_properties: dimension_properties::DimensionPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
     sheet_notice: sheet_notice::SheetNoticeUi,
+    pub(crate) image_viewer: image_viewer::ImageViewerUi,
     style_editor: style_editor::StyleEditorUi,
     table_editor: table_editor::TableEditorUi,
     place_component: place_component::PlaceComponentUi,
@@ -112,11 +114,16 @@ impl OperationDialogs {
         self.pattern.register_dockable(registry)?;
         self.copies.register_dockable(registry)?;
         self.analysis.register_dockable(registry)?;
+        self.simplify.register_dockable(registry)?;
+        self.precise_input.register_dockable(registry)?;
+        self.register_document_windows(registry)
+    }
+
+    fn register_document_windows(&self, registry: &mut DockRegistry) -> Result<(), String> {
         self.bill.register_dockable(registry)?;
         self.style_editor.register_dockable(registry)?;
         self.table_editor.register_dockable(registry)?;
-        self.simplify.register_dockable(registry)?;
-        self.precise_input.register_dockable(registry)
+        self.image_viewer.register_dockable(registry)
     }
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
@@ -133,11 +140,16 @@ impl OperationDialogs {
         self.pattern.sync_before_docking(state);
         self.copies.sync_before_docking(state);
         self.analysis.sync_before_docking(state);
+        self.simplify.sync_before_docking(state);
+        self.precise_input.sync_before_docking(state);
+        self.sync_document_windows(state);
+    }
+
+    fn sync_document_windows(&self, state: &GuiCommandState) {
         self.bill.sync_before_docking(state);
         self.style_editor.sync_before_docking(state);
         self.table_editor.sync_before_docking(state);
-        self.simplify.sync_before_docking(state);
-        self.precise_input.sync_before_docking(state);
+        self.image_viewer.sync_before_docking(state);
     }
 
     pub(crate) fn open(&self, window: OperationWindow) {
@@ -261,6 +273,7 @@ impl OperationDialogs {
     ) {
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
+        self.image_viewer.draw(ui, state, actions);
         self.style_editor.draw(ui, state, actions);
         self.table_editor.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);

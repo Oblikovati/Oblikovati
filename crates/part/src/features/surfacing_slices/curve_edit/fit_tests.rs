@@ -54,6 +54,7 @@ fn the_purpose_selects_the_options_and_the_first_values() {
     assert!(is_shown(NAME, &values) && !is_shown(KEEP_ORIGINALS, &values));
     assert_eq!(values["spans"], typed("1"));
     assert_eq!(prompt(&values), Some("Select the curve to fit."));
+    assert_eq!(super::super::rebuild_title(&values), Some("Fit Curve"));
     values.insert(MODIFY.into(), ON);
     assert!(!is_shown(DEVIATION, &values));
 }
