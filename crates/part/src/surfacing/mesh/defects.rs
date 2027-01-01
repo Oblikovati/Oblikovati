@@ -105,7 +105,7 @@ fn edge_defects(
     let found = [
         (at.len() > 2, MeshDefect::NonManifoldEdge),
         (is_pair && is_turned(mesh, side, at), MeshDefect::TurnedEdge),
-        (is_pair && is_folded(mesh, side, at), MeshDefect::FoldedEdge),
+        (has_fold(mesh, side, at), MeshDefect::FoldedEdge),
     ];
     found
         .into_iter()
@@ -157,6 +157,14 @@ pub(super) fn away(mesh: &TriangleMesh, triangle: usize, (from, to): (usize, usi
 pub(super) fn is_folded(mesh: &TriangleMesh, side: (usize, usize), at: &[usize]) -> bool {
     let [one, other] = [at[0], at[1]].map(|triangle| away(mesh, triangle, side));
     vec3::dot(one, other) > -FOLDED_DEGREES.to_radians().cos()
+}
+
+/// Whether two of the triangles at a side are folded over each other. A third triangle there does not
+/// hide the fold.
+fn has_fold(mesh: &TriangleMesh, side: (usize, usize), at: &[usize]) -> bool {
+    let all = at.iter().enumerate();
+    let mut pairs = all.flat_map(|(index, one)| at[index + 1..].iter().map(move |it| [*one, *it]));
+    pairs.any(|pair| is_folded(mesh, side, &pair))
 }
 
 /// The fans of triangles at each vertex. Triangles of one fan are connected through sides at the

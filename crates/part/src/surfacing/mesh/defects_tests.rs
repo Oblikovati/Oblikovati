@@ -32,6 +32,23 @@ fn a_vertex_with_two_fans_is_one_problem() {
     );
 }
 
+/// The third triangle lies over the first one, and the common side has three triangles (#4405).
+#[test]
+fn a_fold_at_a_side_with_three_triangles_is_a_fold() {
+    let mesh = TriangleMesh {
+        vertices: vec![
+            [0.0; 3],
+            [1.0, 0.0, 0.0],
+            [1.0, 1.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.8, 0.4, 0.001],
+        ],
+        triangles: vec![[0, 1, 2], [0, 2, 3], [0, 2, 4]],
+    };
+    let found = MeshDefects::of(&mesh, false);
+    assert_eq!((found.folded_edges, found.non_manifold_edges), (1, 1));
+}
+
 #[test]
 fn each_problem_has_its_place() {
     let fin = TriangleMesh {
