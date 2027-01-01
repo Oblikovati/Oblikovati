@@ -110,6 +110,7 @@ fn read(source: SourceArgs<'_>) -> Result<CageEdit, DomainError> {
             location: source.number(LOCATION, DEFAULT_LOCATION)?,
             is_on_both_sides: source.switch(BOTH_SIDES, false)?,
             keeps_surface: source.switch(EXACT, false)?,
+            ..EdgeInsertion::MIDDLE
         },
     })
 }

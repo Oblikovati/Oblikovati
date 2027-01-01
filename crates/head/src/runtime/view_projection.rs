@@ -8,25 +8,33 @@ use oblikovati_workspace::DocumentFiles;
 /// A tool that can project along the view.
 struct ViewTool {
     command: &'static str,
-    /// The field with the choice "View".
+    /// The field with the choice `view`.
     choice: &'static str,
+    view: &'static str,
     /// The tool projects along the view before the user makes a choice.
     is_default: bool,
 }
 
-const TOOLS: [ViewTool; 2] = [
+const TOOLS: [ViewTool; 3] = [
     ViewTool {
         command: "Surface.PlanarizeCurve",
         choice: "projection",
+        view: "View",
         is_default: false,
     },
     ViewTool {
         command: "Surface.ProjectCos",
         choice: "vectorOptions",
+        view: "View",
+        is_default: true,
+    },
+    ViewTool {
+        command: "Surface.EditSubdiv",
+        choice: "planeType",
+        view: "View Based",
         is_default: true,
     },
 ];
-const VIEW: &str = "View";
 /// The hidden field that takes the direction.
 const DIRECTION: &str = "viewDirection";
 /// The button that reads the camera again.
@@ -56,7 +64,7 @@ fn needs_direction(tool: &dyn InteractiveTool, field: &str) -> bool {
     let values = tool.commit_values();
     let is_view = values.get(kind.choice).map_or(
         kind.is_default,
-        |value| matches!(value, PanelValue::Choice(choice) if choice == VIEW),
+        |value| matches!(value, PanelValue::Choice(choice) if choice == kind.view),
     );
     // Reset removes the direction, and the tool goes back to its first choice.
     is_view && (field == kind.choice || field == REFRESH || !values.contains_key(DIRECTION))

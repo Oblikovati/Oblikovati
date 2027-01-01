@@ -7,6 +7,7 @@ fn near(location: f64) -> EdgeInsertion {
         location,
         is_on_both_sides: false,
         keeps_surface: false,
+        ..EdgeInsertion::MIDDLE
     }
 }
 

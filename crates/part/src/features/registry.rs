@@ -23,7 +23,7 @@ use crate::{
             object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
             planarize, project_curve,
             reverse_uv::REVERSE_UV_SPEC,
-            subdiv_revolve, surface_curve, surface_primitive, surface_repair,
+            subdiv_revolve, subdiv_tools, surface_curve, surface_primitive, surface_repair,
             symmetric_fillet::SYMMETRIC_FILLET_SPEC,
             symmetry_align::SYMMETRY_ALIGN_SPEC,
             zero_transforms::ZERO_TRANSFORMS_SPEC,
@@ -451,6 +451,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::RebuildCurve, &REBUILD_CURVE_SPEC),
     (PartFeatureKind::AxisScale, &AXIS_SCALE_SPEC),
     (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
+    (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
 ];
 
 const _: () = {

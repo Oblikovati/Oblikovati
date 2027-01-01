@@ -75,7 +75,7 @@ pub(super) fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOpe
 }
 
 /// The cage of a body with its edits, and its number of subdivision levels.
-pub(super) fn source_cage(
+pub(crate) fn source_cage(
     snapshot: &PartEvalSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,

@@ -127,6 +127,7 @@ pub enum PartFeatureKind {
     RebuildCurve,
     AxisScale,
     RotationalScale,
+    EditSubdiv,
 }
 
 impl PartFeatureKind {
@@ -251,6 +252,7 @@ impl PartFeatureKind {
         Self::RebuildCurve,
         Self::AxisScale,
         Self::RotationalScale,
+        Self::EditSubdiv,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

@@ -191,6 +191,16 @@ impl PartFixture {
                 let surface = self.last_body_key();
                 self.add_feature("freeformConvert", json!({ "surface": surface }))
             }
+            PartFeatureKind::EditSubdiv => {
+                let form = self.surfacing_wire_create(PartFeatureKind::FreeformBox);
+                let args = json!({
+                    "operation": "bevel",
+                    "bodies": [format!("#{form}")],
+                    "picks": [[0, 0]],
+                    "distance": "1 mm",
+                });
+                self.add_feature("editSubdiv", args)
+            }
             PartFeatureKind::EditMesh => {
                 self.add_feature(
                     "surfacePrimitive",
@@ -275,6 +285,7 @@ impl PartFixture {
                 json!({ "corners": [[0, 0, 0], [6, 0, 0], [6, 6, 2], [0, 6, 0]] })
             }
             PartFeatureKind::FreeformConvert => json!({ "facesWidth": 2 }),
+            PartFeatureKind::EditSubdiv => json!({ "divisions": 2 }),
             PartFeatureKind::EditMesh => json!({ "operation": "smooth", "passes": 2 }),
             _ => return None,
         })

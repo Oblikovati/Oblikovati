@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::{attach, follow_edit, surface_repair},
+    surfacing_slices::{attach, follow_edit, tool_prompt},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -100,8 +100,8 @@ impl PartInteractiveTool {
         self.picks = collect_selected_tags(&self.values);
         let command = self.spec.meta.command_id;
         follow_edit(command, field_id, &mut self.values, &self.parameters);
-        if command == surface_repair::EDIT_MESH_COMMAND {
-            self.step_prompt = surface_repair::prompt(&self.values).into();
+        if let Some(prompt) = tool_prompt(command, &self.values) {
+            self.step_prompt = prompt.into();
         }
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),

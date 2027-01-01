@@ -215,6 +215,84 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "operation",
         "Boundaries",
     ),
+    (
+        "Surface.SubdivBevel",
+        "Surface.EditSubdiv",
+        "operation",
+        "Bevel",
+    ),
+    (
+        "Surface.SubdivBridge",
+        "Surface.EditSubdiv",
+        "operation",
+        "Bridge",
+    ),
+    (
+        "Surface.SubdivCreaseEdge",
+        "Surface.EditSubdiv",
+        "operation",
+        "Crease",
+    ),
+    (
+        "Surface.SubdivDelete",
+        "Surface.EditSubdiv",
+        "operation",
+        "Delete",
+    ),
+    (
+        "Surface.SubdivExtract",
+        "Surface.EditSubdiv",
+        "operation",
+        "Extract",
+    ),
+    (
+        "Surface.SubdivExtrude",
+        "Surface.EditSubdiv",
+        "operation",
+        "Extrude",
+    ),
+    (
+        "Surface.SubdivFillHole",
+        "Surface.EditSubdiv",
+        "operation",
+        "Fill Hole",
+    ),
+    (
+        "Surface.SubdivInsertEdge",
+        "Surface.EditSubdiv",
+        "operation",
+        "Insert Edge",
+    ),
+    (
+        "Surface.SubdivPlanarizeEdges",
+        "Surface.EditSubdiv",
+        "operation",
+        "Planarize Edges",
+    ),
+    (
+        "Surface.SubdivSmooth",
+        "Surface.EditSubdiv",
+        "operation",
+        "Smooth",
+    ),
+    (
+        "Surface.SubdivThicken",
+        "Surface.EditSubdiv",
+        "operation",
+        "Thicken",
+    ),
+    (
+        "Surface.SubdivUnweldEdges",
+        "Surface.EditSubdiv",
+        "operation",
+        "Unweld Edges",
+    ),
+    (
+        "Surface.SubdivWeld",
+        "Surface.EditSubdiv",
+        "operation",
+        "Weld",
+    ),
 ];
 
 /// The panel, the field, and the choice of `command`.

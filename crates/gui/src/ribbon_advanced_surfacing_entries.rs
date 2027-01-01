@@ -122,7 +122,25 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Set Pivot", "Surface.SetPivot"),
         entry("Local Axes", "Surface.LocalAxes"),
     ];
-    [sculpt, mesh_entries(), pivot].concat()
+    [sculpt, subdiv_entries(), mesh_entries(), pivot].concat()
+}
+
+fn subdiv_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Subdiv Bevel", "Surface.SubdivBevel"),
+        entry("Subdiv Bridge", "Surface.SubdivBridge"),
+        entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
+        entry("Subdiv Delete", "Surface.SubdivDelete"),
+        entry("Subdiv Extract", "Surface.SubdivExtract"),
+        entry("Subdiv Extrude", "Surface.SubdivExtrude"),
+        entry("Subdiv Fill Hole", "Surface.SubdivFillHole"),
+        entry("Subdiv Insert Edge", "Surface.SubdivInsertEdge"),
+        entry("Subdiv Planarize Edges", "Surface.SubdivPlanarizeEdges"),
+        entry("Subdiv Smooth", "Surface.SubdivSmooth"),
+        entry("Subdiv Thicken", "Surface.SubdivThicken"),
+        entry("Subdiv Unweld Edges", "Surface.SubdivUnweldEdges"),
+        entry("Subdiv Weld", "Surface.SubdivWeld"),
+    ]
 }
 
 fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
