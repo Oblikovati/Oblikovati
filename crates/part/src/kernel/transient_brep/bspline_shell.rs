@@ -30,17 +30,19 @@ pub(crate) fn try_build_bspline_patch_shell(
         let Some(shell) = sew_patches(def, &lump.shells[0].faces, &mut keys)? else {
             return Ok(None);
         };
-        pieces.push(if def.solid {
-            promote_solid_or_keep(shell)
-        } else {
-            shell
-        });
+        pieces.push(shell);
     }
-    let shape = match pieces.len() {
-        1 => pieces.remove(0),
-        _ => compound(&pieces)?,
-    };
-    Ok(Some((shape, keys)))
+    if def.solid {
+        pieces = pieces.into_iter().map(promote_solid_or_keep).collect();
+    }
+    Ok(Some((one_shape(pieces)?, keys)))
+}
+
+fn one_shape(mut pieces: Vec<Shape>) -> Result<Shape, String> {
+    match pieces.len() {
+        1 => Ok(pieces.remove(0)),
+        _ => compound(&pieces),
+    }
 }
 
 fn sew_patches(

@@ -24,14 +24,7 @@ pub(crate) fn subd_cylinder_cage(
     let height = |row: usize| ends[0] + (ends[1] - ends[0]) * row as f64 / along as f64;
     let rows = [0, along].into_iter().chain(1..along);
     let vertices = rows.flat_map(|row| ring([radius, height(row)], around));
-    let mut faces = Vec::with_capacity(around * along + 2);
-    for row in 0..along {
-        let [low, high] = [row, row + 1].map(|row| ring_start(row, along) * around);
-        faces.extend((0..around).map(|at| {
-            let next = (at + 1) % around;
-            vec![low + at, low + next, high + next, high + at]
-        }));
-    }
+    let mut faces = side_faces([around, along]);
     if has_caps {
         faces.push((0..around).rev().collect());
         faces.push((around..2 * around).collect());
@@ -39,6 +32,17 @@ pub(crate) fn subd_cylinder_cage(
     let mut cage = SubdCage::new(vertices.collect(), faces)?;
     cage.fit_to_cylinder(radius, ends)?;
     Ok(cage)
+}
+
+/// The faces around the cylinder, from its low end to its high end.
+fn side_faces([around, along]: [usize; 2]) -> Vec<Vec<usize>> {
+    let rows = (0..along).flat_map(|row| (0..around).map(move |at| (row, at)));
+    let face = |(row, at)| {
+        let [low, high] = [row, row + 1].map(|row| ring_start(row, along) * around);
+        let next = (at + 1) % around;
+        vec![low + at, low + next, high + next, high + at]
+    };
+    rows.map(face).collect()
 }
 
 /// The place of a ring in the order of the vertices.
