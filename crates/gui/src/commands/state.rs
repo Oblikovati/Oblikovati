@@ -258,6 +258,8 @@ pub struct GuiCommandState {
     /// How the view looks at the model, for the orientation control.
     pub view_axes: Option<crate::GuiViewAxes>,
     pub document_windows: Vec<crate::GuiDocumentWindow>,
+    /// The views that have a name of their own, such as Top, by the identity of their window.
+    pub window_views: std::collections::BTreeMap<u64, String>,
     pub active_window: Option<u64>,
     pub recent_documents: Vec<crate::GuiRecentDocument>,
     pub sketch_delete_available: bool,

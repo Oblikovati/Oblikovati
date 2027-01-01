@@ -329,7 +329,7 @@ impl WorkspaceState {
         camera_view(&camera, projection)
     }
 
-    fn set_document_camera_view(&mut self, document: DocumentId, view: &CameraView) {
+    pub(crate) fn set_document_camera_view(&mut self, document: DocumentId, view: &CameraView) {
         if self.active_document_id() == Some(document) {
             apply_camera_view(self, view);
             return;

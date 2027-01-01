@@ -85,4 +85,5 @@ pub(super) const ENTRIES: &[(&str, Glyph)] = &[
     ("Delete All Lights", Glyph::Delete),
     ("Hardware Shade Options", Glyph::AppearanceBrowser),
     ("Show Image", Glyph::Open),
+    ("Four View", Glyph::Select),
 ];

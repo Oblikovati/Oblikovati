@@ -112,6 +112,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 number: window.number,
             })
             .collect();
+        commands.window_views = self.workspace.named_windows().into_iter().collect();
         commands.active_window = self.front_window_id();
     }
 

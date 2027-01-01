@@ -2,6 +2,7 @@
 //! The tools for the picture of the view: hidden lines, the camera editor, and the lights (#4405).
 
 mod camera_editor;
+mod four_view;
 mod hidden_line;
 mod light_editor;
 mod light_list;
@@ -63,6 +64,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command of this module; `false` when `command` is another command.
     pub(super) fn try_studio_command(&mut self, command: &str) -> Result<bool, String> {
         match command {
+            four_view::COMMAND => self.show_four_views()?,
             hidden_line::COMMAND => self.toggle_hidden_line()?,
             camera_editor::COMMAND => self.open_camera_editor()?,
             light_list::COMMAND => self.open_light_list(),

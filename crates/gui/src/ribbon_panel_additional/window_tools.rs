@@ -11,4 +11,5 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Delete All Lights", "View.DeleteAllLights"),
     ("Hardware Shade Options", "View.HardwareShadeOptions"),
     ("Show Image", "File.ShowImage"),
+    ("Four View", "View.FourView"),
 ];
