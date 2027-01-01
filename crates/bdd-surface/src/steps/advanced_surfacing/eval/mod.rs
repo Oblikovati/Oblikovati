@@ -10,4 +10,5 @@ pub(crate) mod align;
 mod curvature_diagnostic;
 mod extend;
 mod rebuild_smooth;
+mod saved_evaluations;
 mod shading_colors;

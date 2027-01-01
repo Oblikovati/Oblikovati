@@ -33,9 +33,10 @@ pub(super) fn type_of(kind: Kind) -> &'static str {
         | Kind::Diameter
         | Kind::CurveCurvature
         | Kind::MinMaxCurvature
+        | Kind::CurvatureCurves
         | Kind::ContactAnalysis => "Radius / Curvature",
         Kind::SurfaceContinuity | Kind::CurveContinuity => "Continuity",
-        Kind::Annotation | Kind::PatchPrecision => "Annotation",
+        Kind::Annotation | Kind::PatchPrecision | Kind::Horizon => "Annotation",
         Kind::ClosestPoint => "Points",
         // Each other tool compares two items.
         _ => "Deviation",

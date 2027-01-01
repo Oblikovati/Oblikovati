@@ -103,7 +103,7 @@ impl EvaluatedPart {
         Ok(reading(values, &found, unit))
     }
 
-    fn selected_faces(&self, anchors: &[LocatorAnchor]) -> Result<Vec<Shape>, String> {
+    pub(super) fn selected_faces(&self, anchors: &[LocatorAnchor]) -> Result<Vec<Shape>, String> {
         if anchors.is_empty() {
             return Err("No visible surface: expected one or more surfaces".into());
         }

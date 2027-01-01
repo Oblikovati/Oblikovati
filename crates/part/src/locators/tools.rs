@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The table of the tools that measure: their words, and what each one takes (#4405).
 
-use super::{LocatorKind, LocatorOptions, continuity, gap, interior::INTERIOR};
+use super::{
+    LocatorKind, LocatorOptions, continuity, gap, interior::INTERIOR, surface_curve_panel::POINT,
+};
 
 /// What one click gives to a locator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,7 +41,24 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 22] = [
+const TOOLS: [LocatorTool; 24] = [
+    LocatorTool {
+        kind: LocatorKind::CurvatureCurves,
+        command: "Inspect.CurvatureEvaluation",
+        name: "Curvature Evaluation",
+        panel: Some("Curvature Control"),
+        slots: &[(LocatorSlot::Surface, "Select surface(s) to evaluate.")],
+    },
+    LocatorTool {
+        kind: LocatorKind::Horizon,
+        command: "Inspect.Horizon",
+        name: "Horizon",
+        panel: Some("Horizon Control"),
+        slots: &[(
+            LocatorSlot::Surface,
+            "Select surface(s) to evaluate, move the horizon origin.",
+        )],
+    },
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -279,6 +298,9 @@ const TOOLS: [LocatorTool; 22] = [
     },
 ];
 
+/// The item that a click gives to Horizon while the field Point waits for it.
+const VIEW_POINT: (LocatorSlot, &str) = (LocatorSlot::Place, "Select the view point");
+
 impl LocatorKind {
     pub(crate) fn tool(self) -> &'static LocatorTool {
         let found = TOOLS.iter().find(|tool| tool.kind == self);
@@ -307,6 +329,9 @@ impl LocatorTool {
         index: usize,
         options: &LocatorOptions,
     ) -> Option<&'static (LocatorSlot, &'static str)> {
+        if self.kind == LocatorKind::Horizon && self.kind.shows(options, POINT) {
+            return Some(&VIEW_POINT);
+        }
         let last = self.slots.len() - 1;
         self.slots.get(if self.takes_more(options) {
             index.min(last)
@@ -319,6 +344,8 @@ impl LocatorTool {
     pub(super) fn takes_more(&self, options: &LocatorOptions) -> bool {
         match self.kind {
             LocatorKind::MinMaxCurvature
+            | LocatorKind::CurvatureCurves
+            | LocatorKind::Horizon
             | LocatorKind::DeviationMap
             | LocatorKind::ContactAnalysis => true,
             LocatorKind::SurfaceContinuity => self.kind.shows(options, INTERIOR),

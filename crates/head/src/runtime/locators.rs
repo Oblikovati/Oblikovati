@@ -17,6 +17,8 @@ mod edit;
 mod label_move;
 #[path = "locator_marker.rs"]
 mod marker;
+#[path = "locator_model_check.rs"]
+mod model_check;
 #[path = "locator_paint.rs"]
 mod paint;
 #[path = "locator_picks.rs"]
@@ -27,6 +29,8 @@ mod precision;
 mod rows;
 #[path = "locator_ruler.rs"]
 mod ruler;
+#[path = "locator_sight.rs"]
+mod sight;
 
 use super::{DesktopRuntime, double_press::LastPress};
 use drawing::DrawnLocator;
@@ -40,6 +44,7 @@ pub(super) use picks::LOCATOR;
 /// The buttons that change the selected items and not an option.
 const UNPICK: &str = "unpick";
 const NEXT: &str = "next";
+const UNPICK_ALL: &str = "unpickAll";
 
 /// The running tool, with what the user selected.
 struct LocatorTool {
@@ -77,6 +82,8 @@ pub(super) struct Locators {
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
     marker: Option<MarkerDrag>,
+    /// The mouse holds the view point of the running Horizon.
+    holds_view_point: bool,
     /// The running Dynamic Measurement, whose rulers the document does not get.
     ruler: Option<ruler::RulerTool>,
     /// The running Patch Precision, which waits for surfaces or for numbers.
@@ -85,6 +92,8 @@ pub(super) struct Locators {
     last_press: LastPress,
     /// The open panel of Delete Locators or of Pick Locator.
     cleanup: Option<cleanup::TypesPanel>,
+    /// The open panel of Check Model.
+    model_check: Option<model_check::ModelCheck>,
     /// The fields of the last panel of Pick Locator: they tell what a click takes.
     pickable: cleanup::ChangedFields,
     key: Option<(DocumentId, u64)>,
@@ -109,6 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// A command that does not use the panel of a new locator.
     fn try_command_without_panel(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_command_of_all_locators(command)?
+            || self.try_model_check(command)?
             || self.try_ruler_command(command)?
             || self.try_precision_command(command)?)
     }
@@ -191,7 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.running_locator_tool().is_none() {
             return self.press_locator_label(position) || self.try_open_pressed_locator(position);
         }
-        if self.press_locator_marker(position) {
+        if self.press_locator_marker(position) || self.press_view_point(position) {
             return true;
         }
         if let Err(reason) = self.use_locator_click(position) {
@@ -230,8 +240,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         );
         let found = self.workspace.pick_locator_anchor(item, sight);
         tool.view = view;
-        tool.anchors
-            .extend(found.map_err(|cause| cause.to_string())?);
+        tool.take_item(found.map_err(|cause| cause.to_string())?);
         self.show_locator_options();
         self.finish_locator_items()
     }
@@ -309,6 +318,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn end_locator_tools(&mut self) {
         self.frame.locators.mover = None;
         self.frame.locators.cleanup = None;
+        self.frame.locators.model_check = None;
         self.frame.locators.ruler = None;
         self.frame.locators.precision = None;
         if let Err(reason) = self.keep_finished_locator() {
@@ -325,14 +335,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The label follows an option at once. `false` when another panel is open.
     pub(super) fn edit_locator_panel(&mut self, field: &str, value: &PanelValue) -> bool {
-        if self.edit_cleanup_panel(field, value) {
+        if self.edit_cleanup_panel(field, value) || self.edit_model_check(field, value) {
             return true;
         }
         if !self.locator_panel_is_open() {
             return false;
         }
         match field {
-            UNPICK => self.unpick_locator_item(),
+            UNPICK => self.unpick_locator_item(1),
+            UNPICK_ALL => self.unpick_locator_item(usize::MAX),
             NEXT => return self.commit_locator_panel(true),
             _ => {
                 if let Err(reason) = self.set_locator_option(field, value) {
@@ -344,19 +355,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn set_locator_option(&mut self, field: &str, value: &PanelValue) -> Result<(), String> {
-        let Some(tool) = &mut self.frame.locators.tool else {
+        self.keep_locator_option(field, value);
+        self.follow_horizon_type(field, value);
+        self.follow_locator_choice();
+        self.show_locator_options();
+        if self.waits_for_update(field) {
             return Ok(());
+        }
+        self.frame.locators.key = None;
+        self.refresh_locators();
+        Ok(())
+    }
+
+    fn keep_locator_option(&mut self, field: &str, value: &PanelValue) {
+        let Some(tool) = &mut self.frame.locators.tool else {
+            return;
         };
         let is_second_press = field == INVERT && is_pressed(&tool.options, field);
         tool.options.retain(|(id, _)| id != field);
         if !is_second_press {
             tool.options.push((field.to_owned(), value.clone()));
         }
-        self.follow_locator_choice();
-        self.show_locator_options();
-        self.frame.locators.key = None;
-        self.refresh_locators();
-        Ok(())
     }
 
     /// An option can change the number of the items that the tool needs.
@@ -394,13 +413,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Forget the last item, thus the user can select a different one.
-    fn unpick_locator_item(&mut self) {
+    /// Forget the last items, thus the user can select different ones.
+    fn unpick_locator_item(&mut self, count: usize) {
         if self.edited_locator().is_some() {
             return;
         }
         if let Some(tool) = &mut self.frame.locators.tool {
-            tool.anchors.pop();
+            let kept = tool.anchors.len().saturating_sub(count);
+            tool.anchors.truncate(kept);
             tool.is_finished = false;
         }
         self.show_locator_options();
@@ -434,6 +454,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Cancel forgets the locator that the open panel shows.
     pub(super) fn cancel_locator_panel(&mut self) {
         self.frame.locators.cleanup = None;
+        self.frame.locators.model_check = None;
         if self.locator_panel_is_open() {
             self.frame.locators.tool = None;
             self.frame.locators.key = None;

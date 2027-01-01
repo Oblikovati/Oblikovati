@@ -6,6 +6,7 @@
 
 use crate::{
     kernel::body_queries::{
+        FaceProjector,
         bezier_pieces::{Piece, face_pieces},
         collect_unique_shapes,
         deviation_range::Deviation,
@@ -28,6 +29,7 @@ type Vec3 = [f64; 3];
 /// What the limits need of a face, one time for all corners.
 pub(super) struct FaceLimits<'a> {
     pub(super) face: &'a Shape,
+    pub(super) places: FaceProjector,
     surface: BRepAdaptorSurface,
     range: [f64; 4],
     /// All borders as one shape.
@@ -61,6 +63,7 @@ impl<'a> FaceLimits<'a> {
         let border = border_of(face)?;
         Ok(Self {
             face,
+            places: FaceProjector::new(face)?,
             surface,
             range,
             border,

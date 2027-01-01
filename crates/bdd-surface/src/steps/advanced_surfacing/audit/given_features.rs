@@ -23,7 +23,6 @@ use cucumber::{gherkin::Step, given};
     Corner Blend is active|\
     Create History is off|\
     Create History is on|\
-    Curvature evaluation is active with Create History on|\
     Fitting Objective is Accurate \\(Adaptive\\)|\
     I created layers \"L1\" and \"L2\"|\
     I have zeroed its transforms|\
@@ -204,7 +203,6 @@ fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    a curvature evaluation created with Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
     a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
     a curve end made tangent to a surface with keep tangent length on|\
     a curve is added as a constraint|\
