@@ -52,7 +52,7 @@ pub(crate) fn deviation_range(
     target: &DeviationTarget,
 ) -> Result<DeviationRange, String> {
     let face = topods::face(source).is_ok().then_some(source);
-    let pieces = source_pieces(source, range, face.is_some())?;
+    let pieces = divided(source_pieces(source, range, face.is_some())?, COMB);
     let border = face.map_or(Ok(Vec::new()), border_pieces)?;
     let mut search = RangeSearch::new(target, face);
     search.start(&pieces, &border)?;
@@ -64,25 +64,66 @@ pub(crate) fn chain_deviation_range(
     parts: &[(Shape, [f64; 2])],
     target: &DeviationTarget,
 ) -> Result<DeviationRange, String> {
+    let mut search = RangeSearch::new(target, None);
+    search.start(&divided(chain_pieces(parts)?, COMB), &[])?;
+    search.run()
+}
+
+/// At least `count` needles from an edge or a face.
+pub(crate) fn deviation_comb(
+    source: &Shape,
+    target: &DeviationTarget,
+    count: usize,
+) -> Result<Vec<Deviation>, String> {
+    let face = topods::face(source).is_ok().then_some(source);
+    let pieces = source_pieces(source, [0.0, 1.0], face.is_some())?;
+    needles_on(divided(pieces, count), target, face)
+}
+
+/// At least `count` needles from the parts (0 to 1) of a chain of edges.
+pub(crate) fn chain_deviation_comb(
+    parts: &[(Shape, [f64; 2])],
+    target: &DeviationTarget,
+    count: usize,
+) -> Result<Vec<Deviation>, String> {
+    needles_on(divided(chain_pieces(parts)?, count), target, None)
+}
+
+/// A needle from the middle of each piece that is on the source.
+fn needles_on(
+    pieces: Vec<Piece>,
+    target: &DeviationTarget,
+    face: Option<&Shape>,
+) -> Result<Vec<Deviation>, String> {
+    let search = RangeSearch::new(target, face);
+    let mut needles = Vec::new();
+    for piece in &pieces {
+        let found = target.measure(piece.middle())?;
+        if search.distance_outside(piece, found.at)? <= CONFUSION_TOL {
+            needles.push(target.on_model(found)?);
+        }
+    }
+    Ok(needles)
+}
+
+fn chain_pieces(parts: &[(Shape, [f64; 2])]) -> Result<Vec<Piece>, String> {
     let mut pieces = Vec::new();
     for (edge, range) in parts {
         pieces.extend(edge_pieces(edge, *range)?);
     }
-    let mut search = RangeSearch::new(target, None);
-    search.start(&divided(pieces), &[])?;
-    search.run()
+    Ok(pieces)
 }
 
 fn source_pieces(source: &Shape, range: [f64; 2], is_face: bool) -> Result<Vec<Piece>, String> {
-    Ok(divided(match is_face {
-        true => face_pieces(source)?,
-        false => edge_pieces(source, range)?,
-    }))
+    match is_face {
+        true => face_pieces(source),
+        false => edge_pieces(source, range),
+    }
 }
 
-/// At least as many pieces as the comb has needles.
-fn divided(mut pieces: Vec<Piece>) -> Vec<Piece> {
-    while !pieces.is_empty() && pieces.len() < COMB {
+/// At least `count` pieces.
+fn divided(mut pieces: Vec<Piece>, count: usize) -> Vec<Piece> {
+    while !pieces.is_empty() && pieces.len() < count {
         pieces = pieces.iter().flat_map(Piece::split).collect();
     }
     pieces

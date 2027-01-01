@@ -2,11 +2,11 @@
 //! Construction aids, grid presets, and camera black-box steps (#4304).
 
 use crate::steps::advanced_surfacing::assertions::{
-    assert_surface_health_and_bodies, assert_views_min, assert_work_points_min,
+    assert_surface_health_and_bodies, assert_work_points_min,
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, set_viewport_orientation, tap_named_key,
+    ensure_part_doc, tap_named_key,
 };
 use crate::steps::advanced_surfacing::{
     audit::{
@@ -22,7 +22,7 @@ use crate::steps::advanced_surfacing::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::DEFAULT_VIEW_ORIENTATION;
+use oblikovati_api::wire::{CameraView, CaptureNamedViewArgs, ListViewsArgs};
 
 /// Turn of the reference plane about the X axis.
 const TILT_DEG: f64 = 30.0;
@@ -228,18 +228,69 @@ fn then_grid_major_lines_100(world: &mut BddWorld) {
 #[given(regex = r#"^cameras "([^"]+)" and "([^"]+)" exist$"#)]
 fn given_cameras_exist(world: &mut BddWorld, first: String, second: String) {
     ensure_part_doc(world);
-    assert!(!first.is_empty(), "expected non-empty step parameter");
-    assert!(!second.is_empty(), "expected non-empty step parameter");
+    for name in [first, second] {
+        let args = CaptureNamedViewArgs { document: 0, name };
+        let client = world.client().expect("wire client");
+        let kept = client.views().capture_named(&args);
+        kept.unwrap_or_else(|e| panic!("views.captureNamed({args:?}): {e}"));
+    }
+}
+
+/// The view of the window in front.
+fn live_view(world: &BddWorld) -> CameraView {
+    let client = world.client().expect("wire client");
+    client.view().camera().expect("view.camera")
+}
+
+/// The two views show the same picture. The window keeps its angle with fewer digits.
+fn is_same_view(a: &CameraView, b: &CameraView) -> bool {
+    let numbers = |it: &CameraView| {
+        let (eye, target, up) = (&it.eye, &it.target, &it.up);
+        let places = [eye.x, eye.y, eye.z, target.x, target.y, target.z];
+        [&places[..], &[up.x, up.y, up.z, it.fov]].concat()
+    };
+    let (left, right) = (numbers(a), numbers(b));
+    let mut pairs = left.iter().zip(&right);
+    a.projection == b.projection && pairs.all(|(a, b)| (a - b).abs() < 1e-6)
+}
+
+/// The view that the camera `name` of the document has.
+fn view_of_camera(world: &BddWorld, name: &str) -> CameraView {
+    let client = world.client().expect("wire client");
+    let listed = client.views().list_named(&ListViewsArgs::default());
+    let cameras = listed.expect("views.listNamed").views.unwrap_or_default();
+    let names: Vec<_> = cameras.iter().map(|it| it.name.clone()).collect();
+    let found = cameras.into_iter().find(|it| it.name == name);
+    found
+        .unwrap_or_else(|| panic!("expected the camera {name:?}, got {names:?}"))
+        .camera
 }
 
 #[when("I create a new camera")]
 fn when_create_new_camera(world: &mut BddWorld) {
-    set_viewport_orientation(world, DEFAULT_VIEW_ORIENTATION);
+    let before = live_view(world);
+    start_named_tool(world, "New Camera");
+    let after = live_view(world);
+    let is_kept = is_same_view(&before, &after);
+    assert!(is_kept, "expected the view {before:?}, got {after:?}");
 }
 
 #[then("a camera object is added and moving it does not change the original view")]
 fn then_camera_added_independent(world: &mut BddWorld) {
-    assert_views_min(world, 1);
+    const NAME: &str = "Camera#1";
+    expect::browser_rows(world, &[NAME], true);
+    let original = live_view(world);
+    let copy = view_of_camera(world, NAME);
+    let is_copy = is_same_view(&copy, &original);
+    assert!(is_copy, "expected a copy of {original:?}, got {copy:?}");
+    look_down_at(world, [5.0, 5.0, 0.0]);
+    let moved = live_view(world);
+    assert!(!is_same_view(&moved, &original), "expected a new view");
+    let kept = view_of_camera(world, NAME);
+    assert!(
+        is_same_view(&kept, &copy),
+        "expected {copy:?}, got {kept:?}"
+    );
 }
 
 #[then(regex = r#"^it is named "([^"]+)"$"#)]

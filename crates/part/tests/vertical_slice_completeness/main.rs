@@ -138,6 +138,7 @@ fn edit_panel_of(kind: PartFeatureKind) -> PartFeatureKind {
         PartFeatureKind::WorkPointFromGeometry => PartFeatureKind::WorkPointIntersection,
         // The tool makes a feature of Detach or of Attach.
         PartFeatureKind::BreakJoin => PartFeatureKind::Detach,
+        PartFeatureKind::PlaceTool => PartFeatureKind::MoveBody,
         other => other,
     }
 }

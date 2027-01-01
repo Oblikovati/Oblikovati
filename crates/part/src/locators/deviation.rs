@@ -5,11 +5,13 @@
 use super::{
     Locator, LocatorKind, LocatorOptions,
     angular::CHAIN_SELECT,
+    comb_density::with_density,
     comb_options,
     continuity::{EDGE_LABELS, MAX_LABELS},
     curve_continuity::SIMPLE,
     curve_deviation::CONNECT,
     deviation_map::{ABSOLUTE, BANDS},
+    deviation_samples::range_samples,
     gap::{GUIDE, MODIFY_RANGE},
     interior::INTERIOR,
     measurement::{LocatorReading, LocatorValue, Resolved, SizedLine, ValueUnit, wrong_items},
@@ -19,7 +21,7 @@ use super::{
 use crate::{
     eval::EvaluatedPart,
     kernel::body_queries::{
-        deviation_range::{Deviation, DeviationRange, deviation_range},
+        deviation_range::{Deviation, DeviationRange, deviation_comb, deviation_range},
         deviation_target::DeviationTarget,
         locator_geometry::is_beyond_border,
         mesh_deviation::mesh_plane::mesh_plane_deviation,
@@ -91,8 +93,8 @@ impl EvaluatedPart {
             return Err(wrong_items(locator.kind, &locator.anchors));
         };
         let pair = [self.resolve(from)?, self.resolve(to)?];
-        let (found, face) =
-            measured_range(pair).map_err(|cause| format!("{from} and {to}: {cause}"))?;
+        let measured = measured_range(&locator.options, pair);
+        let (found, face) = measured.map_err(|cause| format!("{from} and {to}: {cause}"))?;
         let mut reading = limits_reading(locator, &found);
         if locator.kind.shows(&locator.options, COMB) {
             reading.needles = comb_lines(&locator.options, &found.comb, face.as_ref())?;
@@ -102,14 +104,24 @@ impl EvaluatedPart {
 }
 
 /// The deviation, and the face of the target if it has one.
-fn measured_range(pair: [Resolved; 2]) -> Result<(DeviationRange, Option<Shape>), String> {
+fn measured_range(
+    options: &LocatorOptions,
+    pair: [Resolved; 2],
+) -> Result<(DeviationRange, Option<Shape>), String> {
     if let [Resolved::Body(mesh), Resolved::Plane(plane)]
     | [Resolved::Plane(plane), Resolved::Body(mesh)] = &pair
     {
-        return Ok((mesh_plane_deviation(mesh, *plane)?, None));
+        let mut found = mesh_plane_deviation(mesh, *plane)?;
+        // The comb has each corner of the mesh already.
+        let all = found.comb.clone();
+        found.comb = with_density(options, found.comb, |_| Ok(all))?;
+        return Ok((found, None));
     }
     let (source, target, face) = measured_pair(pair)?;
-    Ok((deviation_range(&source, [0.0, 1.0], &target)?, face))
+    let mut found = deviation_range(&source, [0.0, 1.0], &target)?;
+    let more = |count| deviation_comb(&source, &target, count);
+    found.comb = with_density(options, found.comb, more)?;
+    Ok((found, face))
 }
 
 /// The source, the target, and the face of the target if it has one. A plane is always the target.
@@ -153,6 +165,7 @@ pub(super) fn limits_reading(locator: &Locator, found: &DeviationRange) -> Locat
         marks: spans.iter().flat_map(|(_, ends)| *ends).collect(),
         spans,
         tolerance: Some(found.tolerance),
+        samples: range_samples(found),
         ..LocatorReading::default()
     }
 }

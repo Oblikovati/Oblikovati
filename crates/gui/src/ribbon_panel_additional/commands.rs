@@ -14,6 +14,10 @@ mod navigate_tools;
 mod object_looks;
 #[path = "selection_groups.rs"]
 mod selection_groups;
+#[path = "visibility_entries.rs"]
+mod visibility_entries;
+#[path = "window_tools.rs"]
+mod window_tools;
 use crate::declarative::ribbon::additional_columns::{Columns, TextRows};
 pub(super) fn options_flyout(
     ui: &Ui,
@@ -295,84 +299,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
     ),
     // In the panel itself they made it wider than the ribbon, and the panel was always a button
     // (#4429).
-    (
-        RibbonPanel::Visibility,
-        &[
-            ("Sketch Visibility", Glyph::SketchVisibility),
-            ("Visible", Glyph::Extrude),
-            ("Invisible", Glyph::DeleteFace),
-            ("Hide Unselected", Glyph::Select),
-            ("Toggle Visibility", Glyph::DirectionFlipped),
-            ("Bounding Box", Glyph::Envelope),
-            ("Template", Glyph::TemplateDocument),
-            ("Pick Template", Glyph::Select),
-            ("Pick Object", Glyph::Select),
-            ("Pick Chain", Glyph::Select),
-            ("Pick Component", Glyph::Select),
-            ("Pick Reference", Glyph::Select),
-            ("Pick Curve on Surface", Glyph::Select),
-            ("Pick Edit Point", Glyph::Select),
-            ("Pick Visible", Glyph::Select),
-            ("Pick by Layer", Glyph::Select),
-            ("Pick Selection Set", Glyph::Select),
-            ("Create Selection Set", Glyph::Select),
-            ("Selection Sets", Glyph::Select),
-            ("Pick Subdiv", Glyph::Select),
-            ("Pick CV", Glyph::Select),
-            ("Pick Edge", Glyph::Select),
-            ("Pick Face", Glyph::Select),
-            ("Pick Hull", Glyph::Select),
-            ("Pick Face Loop", Glyph::Select),
-            ("Pick Subdiv Edge Loop", Glyph::Select),
-            ("Pick Subdiv Edge Loop From Edge", Glyph::Select),
-            ("Pick Locator", Glyph::Select),
-            ("Pick All Objects", Glyph::Select),
-            ("Pick Nothing", Glyph::Select),
-            ("Grow Current Selection", Glyph::Select),
-            ("Shrink Current Selection", Glyph::Select),
-            ("Transparency", Glyph::AppearanceBrowser),
-            ("Draw Style", Glyph::Line),
-            ("Draw Precision", Glyph::Line),
-            ("Toggles", Glyph::SketchVisibility),
-            ("Show", Glyph::SketchVisibility),
-            ("Shaded Anti-Alias", Glyph::AppearanceBrowser),
-            ("Wireframe Anti-Alias", Glyph::Line),
-            ("Display Control", Glyph::Select),
-            ("Xray", Glyph::Envelope),
-            ("View Flip", Glyph::Mirror),
-            ("View Both", Glyph::DirectionSymmetric),
-            ("Delete Model", Glyph::Delete),
-            ("Delete Null Nodes", Glyph::Delete),
-            ("Clean Up", Glyph::Delete),
-            ("Import Canvas", Glyph::InsertImage),
-            ("Increment and Save", Glyph::Save),
-            ("Checkpoint", Glyph::Save),
-            ("Auto Checkpoint", Glyph::Save),
-            ("Export Active As", Glyph::Save),
-            ("Export Rapid Prototype", Glyph::Save),
-            ("Export Sliced Contours", Glyph::Save),
-            ("Import Cloud", Glyph::InsertImage),
-            ("Categories Lister", Glyph::Save),
-            ("System Diagnostics", Glyph::Save),
-            ("Reset All Tool Options", Glyph::Delete),
-            ("Tool Resets", Glyph::Delete),
-            ("Export Active as Subdiv", Glyph::Save),
-            ("Export Illustrator", Glyph::Save),
-            ("Canvas Lister", Glyph::InsertImage),
-            ("Delete Canvases from Construction Plane", Glyph::Delete),
-            ("New Layer Folder", Glyph::TemplateDocument),
-            ("Layer Set Colors", Glyph::AppearanceBrowser),
-            ("Select Layers", Glyph::Select),
-            ("Layer Range", Glyph::Select),
-            ("Pick Layer Objects", Glyph::Select),
-            ("Duplicate Layers and Contents", Glyph::TemplateDocument),
-            ("Merge Duplicate Layers", Glyph::TemplateDocument),
-            ("Delete Unused Layers and Folders", Glyph::Delete),
-            ("Delete Layers Folders and Contents", Glyph::Delete),
-            ("Toggle Unused Layers in Layer Bar", Glyph::Select),
-            ("Layer Bar", Glyph::Select),
-        ],
-    ),
+    (RibbonPanel::Visibility, visibility_entries::ENTRIES),
 ];
 /// The number of additional commands of this panel.
 pub(super) fn entry_count(panel: RibbonPanel) -> Option<usize> {
@@ -489,6 +416,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
             .chain(layer_commands::COMMANDS)
             .chain(object_looks::COMMANDS)
             .chain(selection_groups::COMMANDS)
+            .chain(window_tools::COMMANDS)
             .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),
     }
 }

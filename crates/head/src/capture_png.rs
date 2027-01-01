@@ -29,9 +29,14 @@ fn publish_png_bytes(path: &Path, bytes: &[u8]) -> Result<(), std::io::Error> {
     Ok(())
 }
 fn encode_window_png(capture: &ViewportCapture) -> Result<Vec<u8>, String> {
-    validate_capture_bytes(capture)?;
+    encode_png(capture.extent, &capture.rgba)
+}
+/// The PNG file of `rgba`, whose rows go from the top down.
+/// Example: `encode_png([1, 1], &[255, 0, 0, 255])?`.
+pub(crate) fn encode_png(extent: [u32; 2], rgba: &[u8]) -> Result<Vec<u8>, String> {
+    validate_capture_bytes(extent, rgba)?;
     let mut bytes = Vec::new();
-    let mut encoder = png::Encoder::new(&mut bytes, capture.extent[0], capture.extent[1]);
+    let mut encoder = png::Encoder::new(&mut bytes, extent[0], extent[1]);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
@@ -39,21 +44,18 @@ fn encode_window_png(capture: &ViewportCapture) -> Result<Vec<u8>, String> {
     encoder.set_deflate_compression(png::DeflateCompression::FdeflateUltraFast);
     encoder.set_filter(png::Filter::Sub);
     let mut writer = encoder.write_header().map_err(png_encoding_error)?;
-    writer
-        .write_image_data(&capture.rgba)
-        .map_err(png_encoding_error)?;
+    writer.write_image_data(rgba).map_err(png_encoding_error)?;
     writer.finish().map_err(png_encoding_error)?;
     Ok(bytes)
 }
-fn validate_capture_bytes(capture: &ViewportCapture) -> Result<(), String> {
-    let [width, height] = capture.extent;
+fn validate_capture_bytes(extent: [u32; 2], rgba: &[u8]) -> Result<(), String> {
+    let [width, height] = extent;
     let valid_extent =
         width > 0 && height > 0 && width <= i32::MAX as u32 && height <= i32::MAX as u32;
-    if !valid_extent || expected_rgba_len(width, height) != Some(capture.rgba.len()) {
+    if !valid_extent || expected_rgba_len(width, height) != Some(rgba.len()) {
         return Err(format!(
-            "window capture extent {:?}, {} RGBA bytes: expected a positive signed-32-bit extent and exactly width * height * 4 top-down bytes",
-            capture.extent,
-            capture.rgba.len()
+            "window capture extent {extent:?}, {} RGBA bytes: expected a positive signed-32-bit extent and exactly width * height * 4 top-down bytes",
+            rgba.len()
         ));
     }
     Ok(())

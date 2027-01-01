@@ -51,6 +51,38 @@ pub(super) fn button(label: &str) -> PanelControlSpec {
     }
 }
 
+pub(super) fn switch(label: &str, checked: bool) -> PanelControlSpec {
+    PanelControlSpec::Toggle {
+        id: label.into(),
+        label: label.into(),
+        checked,
+    }
+}
+
+/// Radio buttons with the first option on.
+pub(super) fn radio(label: &str, options: &[&str]) -> PanelControlSpec {
+    PanelControlSpec::EnumChoice {
+        id: label.into(),
+        label: label.into(),
+        options: options.iter().map(|option| (*option).into()).collect(),
+        selected: options[0].into(),
+        radio: true,
+    }
+}
+
+pub(super) fn is_on(panel: &PropertyPanelSpec, name: &str) -> bool {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.any(|control| matches!(control, PanelControlSpec::Toggle { id, checked: true, .. } if id == name))
+}
+
+pub(super) fn choice_in(panel: &PropertyPanelSpec, name: &str) -> Option<String> {
+    let mut controls = panel.sections.iter().flat_map(|section| &section.controls);
+    controls.find_map(|control| match control {
+        PanelControlSpec::EnumChoice { id, selected, .. } if id == name => Some(selected.clone()),
+        _ => None,
+    })
+}
+
 pub(super) fn panel(
     tool: &ViewTool,
     title: String,
@@ -123,7 +155,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let form = match tool.change {
             Change::Display if is_open => return,
             Change::Display => true_scale::usual_panel(tool),
-            Change::Grid => self.frame.view_tools.grid.unwrap_or_default().panel(tool),
+            Change::Grid => self.front_grid_preset().panel(tool),
             change if change.has_camera_form() => camera_form(tool, self.workspace.camera()),
             _ => return,
         };

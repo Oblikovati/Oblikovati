@@ -21,7 +21,7 @@ use crate::steps::{
         tree_rows::assert_only_chosen,
     },
     expect,
-    shell::live_controls::{await_control, click, control},
+    shell::live_controls::{await_control, click, control, eventually, nodes},
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -63,7 +63,21 @@ fn when_open_history_view(world: &mut BddWorld) {
 fn then_node_graph_shows_chain(world: &mut BddWorld) {
     let rows = [&CHAIN[..], &[UNRELATED]].concat();
     let rows: Vec<String> = rows.into_iter().map(str::to_owned).collect();
-    assert_only_chosen(world, &rows, &CHAIN);
+    // A click on a dependency must not select it: a delete would then take it also.
+    assert_only_chosen(world, &rows, &CHAIN[1..2]);
+    let wanted = [
+        format!("Dependent ({})", CHAIN[2]),
+        format!("Input ({})", CHAIN[0]),
+    ];
+    eventually("marks of the dependencies", || {
+        let shown = nodes(world).into_iter().map(|node| node.name);
+        let mut marks: Vec<String> = shown
+            .filter(|name| name.starts_with("Input (") || name.starts_with("Dependent ("))
+            .collect();
+        marks.sort_unstable();
+        let message = || format!("expected the marks {wanted:?}, got {marks:?}");
+        (marks == wanted).then_some(()).ok_or_else(message)
+    });
 }
 
 #[given("history is suspended globally and an input curve is moved")]

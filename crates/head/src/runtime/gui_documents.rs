@@ -91,6 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         commands.view_axes = self.view_axes();
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
         commands.sheet_notice.clone_from(&self.frame.sheet_notice);
+        commands.image_view.clone_from(&self.frame.image_view);
         commands.style_editor = self.shown_style_editor();
         commands.table_editor = self.shown_table_editor();
         commands.table_source_folder = self.table_source_folder();
@@ -137,6 +138,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn apply_evaluations(&self, commands: &mut GuiCommandState) {
         self.apply_continuity_badges(commands);
         self.apply_locators(commands);
+        self.draw_grid_marks(commands);
         self.draw_query_inputs(commands);
         self.apply_dynamic_section(commands);
         self.apply_cross_sections(commands);

@@ -6,6 +6,7 @@ use super::{
     LocatorAnchor::OnEdge,
     LocatorKind, LocatorOptions,
     continuity::{MM_PER_CM, PERSISTENCE, limit_rows},
+    deviation_samples::joint_sample,
     list_field::DISPLAY,
     measurement::{LocatorReading, LocatorValue, ValueUnit, angle_between, wrong_items},
     number_field::{CURVATURE_SCALE, TANGENCY_SCALE},
@@ -120,7 +121,7 @@ impl Joint {
     }
 
     /// The difference that belongs to the continuity `level`.
-    fn difference(&self, level: usize) -> f64 {
+    pub(super) fn difference(&self, level: usize) -> f64 {
         [Self::gap, Self::angle, Self::curvature_ratio][level](self)
     }
 
@@ -187,6 +188,7 @@ fn reading(options: &LocatorOptions, joint: &Joint) -> LocatorReading {
         marks: joint.0.map(|end| end.at).to_vec(),
         notes: (0..=level).map(verdict).collect(),
         stations: vec![(at, misses[..=level].iter().flatten().next().cloned())],
+        samples: vec![joint_sample(joint, level)],
         ..LocatorReading::default()
     }
 }

@@ -4,6 +4,7 @@
 mod file_bridges;
 pub(super) mod file_io;
 mod file_stages;
+pub(super) mod image_viewer;
 mod layer_checks;
 mod layers_create;
 mod layers_crud;

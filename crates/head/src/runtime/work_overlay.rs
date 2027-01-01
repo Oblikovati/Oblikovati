@@ -7,7 +7,6 @@ use super::{
     curve_overlay::{Outline, ShownCurves},
     datum_preview::DatumPanelKey,
     object_looks::ShownLines,
-    pick_tools::is_cv,
     placement_guides::ShownGuides,
     selected_strokes::SELECTED_WIDTH,
     view_mirror::ViewMirror,
@@ -73,7 +72,8 @@ struct OverlayKey {
     selected_color: Option<[f32; 4]>,
     in_sketch: bool,
     visible: ObjectVisibilityView,
-    guides: Option<ShownGuides>,
+    /// The guides of a tool, and the points that lines connect.
+    guides: (Option<ShownGuides>, Vec<String>),
     /// The tool for blend points, and whether a selection tool shows the control vertices.
     tools: (Option<BlendPointTool>, bool),
     /// The height of the view, when the overlay has crosses or guides. Their size on the screen is
@@ -119,7 +119,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn overlay_key(&self) -> OverlayKey {
-        let guides = self.shown_guides();
+        let guides = (self.shown_guides(), self.guideline_points());
         OverlayKey {
             document: self.shown_document(),
             curves: self.shown_curves(),
@@ -133,7 +133,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             selected_color: self.selected_color(),
             in_sketch: self.frame.in_sketch,
             visible: self.front_work_features(),
-            view_height: self.overlay_height(guides.is_some()),
+            view_height: self.overlay_height(guides.0.is_some()),
             guides,
             tools: (self.shown_blend_tool(), self.shows_hulls()),
         }
@@ -203,11 +203,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.outline_picks(&mut overlay, key, (&palette.selected, cross));
         self.mark_blend_points(&mut overlay, key, (&palette.selected, cross))?;
         self.add_guides(&mut overlay, key);
+        overlay.add_outline(&self.guidelines(&key.guides.1), (&CURVE_COLOR, cross));
         Ok(key.mirror.overlay(overlay))
     }
 
     fn add_guides(&self, overlay: &mut WorkOverlay, key: &OverlayKey) {
-        if let Some(guides) = &key.guides {
+        if let Some(guides) = &key.guides.0 {
             guides.add_to(overlay, self.current_camera.scale);
         }
     }
@@ -305,7 +306,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     let first = overlay.lines.len();
                     overlay.fill_plane(item, &lines, style.0);
                     overlay.add_outline(&lines, style);
-                    if is_cv(item) {
+                    if self.lifts_outline(item) {
                         overlay.lift_lines_from(first);
                     }
                 }

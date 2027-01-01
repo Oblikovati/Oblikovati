@@ -8,7 +8,10 @@ use super::shared::{
 use super::{
     audit::{collections::add_flat_patch, drawn_panels::click_panel},
     captured_panel::assert_captured,
-    menu_ws2::file_io::{IMPORTED, move_bodies_to_file},
+    menu_ws2::{
+        file_io::{IMPORTED, move_bodies_to_file},
+        image_viewer,
+    },
     nav_pick::view_pick::assert_reported,
     subd_mesh_ext::{cage_faces, mesh_ops_a, mesh_ops_c, mesh_repair, subd_ops_c},
     surfaces_ext::{faces::add_box, shells},
@@ -28,7 +31,6 @@ use serde_json::json;
 #[given("an empty part is open")]
 #[given("an empty part")]
 #[given("a running session")]
-#[given("an image file")]
 fn given_part_doc_open(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
@@ -178,6 +180,9 @@ fn when_fill_the_hole(world: &mut BddWorld) {
 
 #[when("I show it")]
 fn when_show_it(world: &mut BddWorld) {
+    if let Some(file) = image_viewer::waiting_image(world) {
+        return image_viewer::show_image(world, &file);
+    }
     ensure_part_doc(world);
     world
         .client()

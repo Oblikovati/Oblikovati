@@ -15,7 +15,10 @@ use crate::steps::advanced_surfacing::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::CameraView;
+use oblikovati_api::{
+    types::PERSPECTIVE_PROJECTION,
+    wire::{CameraView, SetCameraArgs},
+};
 
 /// Two tools, each with a field that has a default value.
 const CHANGED_TOOLS: [(&str, &str); 2] = [
@@ -159,6 +162,19 @@ fn given_perspective_camera(world: &mut BddWorld) {
     ensure_part_doc(world);
     look_down_at(world, [0.0; 3]);
     let camera = live_camera(world);
+    let client = world.client().expect("wire client");
+    let perspective = SetCameraArgs {
+        eye: camera.eye,
+        target: camera.target,
+        up: camera.up,
+        fov: camera.fov,
+        projection: PERSPECTIVE_PROJECTION,
+        ..Default::default()
+    };
+    client
+        .view()
+        .set_camera(&perspective)
+        .expect("view.setCamera");
     remember(world, "field-of-view", &[camera.fov]);
 }
 
@@ -169,10 +185,12 @@ fn when_change_camera_fov(world: &mut BddWorld) {
 
 #[then("the window's view changes")]
 fn then_window_view_changes(world: &mut BddWorld) {
-    let read = live_camera(world).fov.to_degrees();
+    // The editor has the horizontal angle of a film of 36 x 24 mm, and the API the vertical one.
+    let wanted = 2.0 * (30.0_f64.to_radians().tan() * 24.0 / 36.0).atan();
+    let (read, wanted) = (live_camera(world).fov.to_degrees(), wanted.to_degrees());
     assert!(
-        (read - 60.0).abs() < 1e-6,
-        "expected 60 degrees, got {read}"
+        (read - wanted).abs() < 1e-6,
+        "expected {wanted} degrees, got {read}"
     );
     let before = recall(world, "field-of-view")[0].to_degrees();
     assert!(

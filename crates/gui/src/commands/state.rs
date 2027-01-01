@@ -138,6 +138,8 @@ pub struct GuiCommandState {
     pub only_sketch_shown: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
+    /// The picture in the open window of Show Image.
+    pub image_view: Option<crate::GuiImageView>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.
@@ -256,6 +258,8 @@ pub struct GuiCommandState {
     /// How the view looks at the model, for the orientation control.
     pub view_axes: Option<crate::GuiViewAxes>,
     pub document_windows: Vec<crate::GuiDocumentWindow>,
+    /// The views that have a name of their own, such as Top, by the identity of their window.
+    pub window_views: std::collections::BTreeMap<u64, String>,
     pub active_window: Option<u64>,
     pub recent_documents: Vec<crate::GuiRecentDocument>,
     pub sketch_delete_available: bool,

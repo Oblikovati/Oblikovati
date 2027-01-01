@@ -5,6 +5,7 @@ use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     curvature_comb::{COMB_PLACES, CombLine, curvature_comb},
     deviation::COMB,
+    deviation_samples::edge_samples,
     interior::{INTERIOR, NO_KNOTS},
     list_field::{FIND, SPACING},
     measurement::{LocatorReading, LocatorValue, ValueUnit, wrong_items},
@@ -215,12 +216,12 @@ fn reading(options: &LocatorOptions, checked: &CheckedLines) -> LocatorReading {
     let stations = edges.iter().flat_map(|edge| &edge.stations);
     let stations = stations.map(|it| (it.at, it.miss_with(level, limits)));
     let values = shown_if(is_on(MAX_LABELS), largest(edges, level));
-    let edges = shown_if(is_on(EDGE_LABELS), summaries);
     LocatorReading {
         values,
         notes,
         stations: stations.collect(),
-        edges,
+        edges: shown_if(is_on(EDGE_LABELS), summaries),
+        samples: edge_samples(checked.lines.as_slice(), level),
         ..LocatorReading::default()
     }
 }

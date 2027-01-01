@@ -33,6 +33,7 @@ mod curve_input;
 pub(crate) mod curve_kept;
 #[cfg(test)]
 mod curve_key_tests;
+pub(crate) mod curve_options;
 pub(crate) mod curve_panels;
 pub(crate) mod curve_surface;
 mod curves;
@@ -71,6 +72,7 @@ mod modify;
 pub(crate) mod object_copy;
 pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod place_tool;
 pub(crate) mod planarize;
 mod primary;
 mod primary_panels;
@@ -143,6 +145,7 @@ pub(crate) fn follow_edit(
         align_panel::COMMAND => align_panel::follow_edit(field, values),
         curve_edit::REBUILD_COMMAND => curve_edit::fit::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
+        place_tool::COMMAND => place_tool::follow_edit(values, parameters),
         _ => {}
     }
 }
@@ -161,6 +164,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
+        place_tool::COMMAND => Some(place_tool::prompt(values)),
         _ => None,
     }
 }

@@ -76,6 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_clean_up_command(command)?
             || self.try_canvas_command(command)?
             || self.try_file_tool_command(command)?
+            || self.try_studio_command(command)?
             || self.try_layer_command(command)?
             || self.try_selection_set_command(command)?)
     }

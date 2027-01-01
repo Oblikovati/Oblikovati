@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Pictures of the model for the Save As window, without the controls of the application (#4422).
 
+mod window_images;
+
 use crate::runtime::{DesktopRuntime, shell_actions::pictures::ModelPicture};
 use oblikovati_gui::GuiPreviewImage;
 use oblikovati_viewport::{ViewportNavigation, ViewportRuntime};
@@ -12,12 +14,14 @@ const EXTENT: [u32; 2] = [256, 144];
 const FIT_MARGIN: f64 = 0.1;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Draw each picture that the Save As window asked for, and give it to that window.
+    /// Draw each picture that the Save As window asked for, and give it to that window. Then write
+    /// the pictures of Export Current Window.
     pub(in crate::runtime) fn draw_requested_pictures(&mut self, renderer: &ViewportRuntime) {
         for request in std::mem::take(&mut self.frame.picture_requests) {
             let picture = self.draw_picture(renderer, request);
             self.deliver_picture(request, picture);
         }
+        self.write_window_images(renderer);
     }
 
     fn deliver_picture(&mut self, request: ModelPicture, picture: Result<GuiPreviewImage, String>) {

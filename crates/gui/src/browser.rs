@@ -171,6 +171,7 @@ impl BrowserTree<'_> {
         self.layers(view, actions);
         self.scans(actions);
         self.locators(view, actions);
+        crate::declarative::browser_cameras::draw((self.ui, self.state), self.browser, actions);
         self.components(view).components_and_patterns(actions);
         if self.browser.has_origin {
             browser_art::rollback_marker(self.ui, end);

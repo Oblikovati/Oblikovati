@@ -21,6 +21,8 @@ impl GuiFrameEngine {
             .document_tabs
             .tiles
             .frame_resources(self.resources.clone())?;
+        let viewer = &self.declarative.operation_dialogs.image_viewer;
+        self.resources = viewer.frame_resources(self.resources.clone())?;
         capture_frame(self.context.render(), extent, &self.resources)
     }
 

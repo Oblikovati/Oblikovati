@@ -8,10 +8,12 @@ use super::{
     captured_buttons::{button_names, listed_names},
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
-    captured_options::missing_options,
+    captured_options::{missing_options, radio_difference},
+    captured_sentence::{greyed_by_note, sentences, without_remark},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
-    captured_switch::read_switched,
+    captured_switch::{read_switched, switch_difference},
     captured_toolbox::toolbox_tools,
+    captured_triplet::{Triplet, triplet_difference, triplets},
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
@@ -52,6 +54,7 @@ pub(super) enum Captured {
         default: Option<String>,
         is_enabled: bool,
     },
+    Triplet(Triplet),
     /// Lines in the view that the user can move, at the origin.
     OriginHandle,
     /// A sentence that does not describe a control in a form that these steps know.
@@ -91,7 +94,8 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 fn read_panel(text: &str) -> Vec<Captured> {
     let mut read = Vec::new();
     // ";- " is between two lines that the capture joined.
-    for line in text.lines().flat_map(|line| line.split(";- ")) {
+    let lines = text.lines().flat_map(|line| line.split(";- "));
+    for line in lines.flat_map(sentences) {
         match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
             Some(SliderLine::Each) => read.extend(sliders(&read)),
             Some(SliderLine::One { field, has_second }) => {
@@ -128,6 +132,13 @@ fn sliders(fields: &[Captured]) -> Vec<Captured> {
 
 fn read_line(line: &str) -> Vec<Captured> {
     let line = line.trim().trim_start_matches("- ").trim();
+    let places = triplets(line);
+    if !places.is_empty() {
+        return places.into_iter().map(Captured::Triplet).collect();
+    }
+    if let Some(read) = greyed_by_note(line) {
+        return read;
+    }
     let tools = toolbox_tools(line);
     if !tools.is_empty() {
         return tools.iter().map(|name| enabled(name)).collect();
@@ -294,9 +305,10 @@ fn with_state(mut values: Vec<Captured>, text: &str) -> Vec<Captured> {
 }
 
 fn value_of(text: &str) -> Option<Captured> {
-    let (text, _) = split_remark(text);
+    let text = without_remark(text);
     for (end, is_on) in [(" on", true), (" off", false), (" Off", false)] {
-        if let Some(name) = text.strip_suffix(end) {
+        // "A / Off" has options, and it is no switch.
+        if let Some(name) = text.strip_suffix(end).filter(|it| !it.ends_with('/')) {
             let name = name.trim().into();
             return Some(Captured::Switch { name, is_on });
         }
@@ -397,15 +409,15 @@ fn choice_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         return None;
     };
     let Some(node) = named(shown, name) else {
-        return Some(format!(
-            "{name:?}: expected a list with {options:?}, found none"
-        ));
+        let group = (name.as_str(), options.as_slice());
+        return radio_difference(shown, group, default.as_deref(), *is_enabled);
     };
     if node.enabled != *is_enabled {
         return Some(format!("{name:?}: expected enabled = {is_enabled}"));
     }
     let default = default.as_ref()?;
-    let is_default = same(&node.value, default) || is_chosen(shown, default);
+    let is_default =
+        same(&node.value, default) || named(shown, default).is_some_and(|node| node.checked);
     (!is_default).then(|| format!("{name:?}: expected {default:?}, got {:?}", node.value))
 }
 
@@ -421,10 +433,11 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
             state(shown, name, *is_enabled, "enabled", |node| node.enabled)
         }
         Captured::Accept(name) => accept_difference(shown, name),
-        Captured::Switch { name, is_on } => state(shown, name, *is_on, "on", |node| node.checked),
+        Captured::Switch { name, is_on } => switch_difference(shown, name, *is_on),
         Captured::Number { name, value } => number_difference(shown, name, *value),
         Captured::Slider { name, value } => slider_difference(shown, name, *value),
         Captured::Second(name) => second_difference(shown, name),
+        Captured::Triplet(wanted) => triplet_difference(shown, wanted),
         Captured::Choice { .. } => choice_difference(shown, item),
         // Only the picture of the view shows it.
         Captured::OriginHandle => None,
@@ -440,7 +453,7 @@ fn accept_difference(shown: &[A11yNode], name: &str) -> Option<String> {
     Some(format!("{wrong}, missing selection: {missing:?}"))
 }
 
-fn state(
+pub(super) fn state(
     shown: &[A11yNode],
     name: &str,
     expected: bool,
@@ -479,10 +492,6 @@ pub(super) fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNod
     let has_value = |node: &&A11yNode| !node.value.is_empty();
     let field = std::iter::once(first).chain(controls).find(has_value);
     Some(field.unwrap_or(first))
-}
-
-fn is_chosen(shown: &[A11yNode], option: &str) -> bool {
-    named(shown, option).is_some_and(|node| node.checked)
 }
 
 #[cfg(test)]

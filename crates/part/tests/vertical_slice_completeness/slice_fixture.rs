@@ -133,7 +133,9 @@ impl PartFixture {
             | PartFeatureKind::Unwrap => self.part_kind_edit_args(kind, &mut req),
             PartFeatureKind::Hole => req.scalars = one_scalar("0.8"),
             PartFeatureKind::Shell => req.scalars = one_scalar("0.3"),
-            PartFeatureKind::MoveBody => req.scalars = one_scalar("2.5"),
+            PartFeatureKind::MoveBody | PartFeatureKind::PlaceTool => {
+                req.scalars = one_scalar("2.5")
+            }
             PartFeatureKind::DeleteBody => {
                 req.args = JsonValue(Some(json!({ "bodyKey": self.second_body_key_b64 })));
             }
@@ -211,7 +213,7 @@ impl PartFixture {
                 featureargs::KIND_SHELL,
                 json!({ "faceRefs": [self.face_key_b64], "thickness": "2 mm" }),
             ),
-            PartFeatureKind::MoveBody => self.add_feature(
+            PartFeatureKind::MoveBody | PartFeatureKind::PlaceTool => self.add_feature(
                 featureargs::KIND_MOVE_BODY,
                 json!({ "bodyIndex": 0, "translation": [1.0, 0.0, 0.0] }),
             ),
