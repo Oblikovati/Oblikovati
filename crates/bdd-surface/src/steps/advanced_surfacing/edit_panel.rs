@@ -55,7 +55,10 @@ fn option_node(world: &BddWorld, option: &str) -> Result<A11yNode, String> {
 }
 
 /// Scroll the panel to `field` when the other fields hide it, as a user does.
-fn show_field(world: &mut BddWorld, field: &str) {
+///
+/// # Example
+/// `edit_panel::show_field(world, "Pitch");`
+pub(crate) fn show_field(world: &mut BddWorld, field: &str) {
     let nodes = world.query_widgets().expect("query widgets");
     let is_it = |node: &A11yNode| node.name == field && node.center().is_some();
     if !nodes.iter().any(is_it) {

@@ -124,13 +124,21 @@ use crate::{
     },
 };
 use oblikovati_api::types::ButtonStyle;
+use oblikovati_parameters::ParameterSheet;
 
 /// The changes of other fields that the edit of `field` causes in a panel. Each edit removes the
 /// measured results, because they are those of the accepted inputs (#4405).
-pub(crate) fn follow_edit(command: &str, field: &str, values: &mut InitialPanelValues) {
+pub(crate) fn follow_edit(
+    command: &str,
+    field: &str,
+    values: &mut InitialPanelValues,
+    parameters: &ParameterSheet,
+) {
     achieved::forget(values);
-    if command == align_panel::COMMAND {
-        align_panel::follow_edit(field, values);
+    match command {
+        align_panel::COMMAND => align_panel::follow_edit(field, values),
+        curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
+        _ => {}
     }
 }
 

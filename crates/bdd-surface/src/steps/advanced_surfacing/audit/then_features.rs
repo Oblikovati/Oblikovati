@@ -128,8 +128,6 @@ fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
     Surface shows Groove, Flip is on, Radius shows 3 mm, Tangent Offset shows 1 mm and Normal Offset shows -0\\.5 mm|\
-    Sweep Angle shows 180, Per Segment shows 90, Segments shows 2, Degree shows 3 and Pitch shows 5 mm|\
-    Sweep Angle shows 90|\
     Sweep Mode shows Parallel, Sweep Pivot shows On curve and Fixed Curve shows Gen\\.|\
     Sweep angle is 90 degrees and Length is 10 mm on both sides|\
     Target Face Number is 50 and Reduce to % is 50|\

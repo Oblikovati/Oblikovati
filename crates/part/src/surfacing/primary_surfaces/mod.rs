@@ -17,6 +17,7 @@ pub mod rail;
 mod rail_contacts;
 mod rail_frames;
 pub mod revolve;
+mod revolve_turn;
 pub mod skin;
 mod skin_closed;
 mod skin_helpers;
@@ -37,6 +38,7 @@ pub use primitives_ext::{
 };
 pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
+pub use revolve_turn::{RevolveTurn, turned_surface};
 pub use skin::{SkinCrownMode, SkinOptions, skin_surface, skin_surface_with_options};
 
 use std::fmt;

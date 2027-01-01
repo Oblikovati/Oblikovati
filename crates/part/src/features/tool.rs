@@ -98,7 +98,8 @@ impl PartInteractiveTool {
 
     fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
         self.picks = collect_selected_tags(&self.values);
-        follow_edit(self.spec.meta.command_id, field_id, &mut self.values);
+        let command = self.spec.meta.command_id;
+        follow_edit(command, field_id, &mut self.values, &self.parameters);
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),
             Err(reason) => ToolStepOutcome::Rejected { reason },

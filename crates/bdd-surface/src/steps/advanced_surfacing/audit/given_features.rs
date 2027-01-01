@@ -167,8 +167,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     a committed revolve about the local Y axis of its profile curve|\
     a committed revolve whose axis is a picked vector object|\
-    a committed revolve whose start angle is 30 degrees and whose end angle is 120 degrees|\
-    a committed revolve with Sweep Angle 180, Segments 2, Degree 3 and Pitch 5 mm|\
     a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
     a committed square surface whose boundary 1 is G1 Tangent with Rebuild on|\
     a committed square surface with Blend Type Cubic and the influence factors 0\\.2 and 0\\.5|\
