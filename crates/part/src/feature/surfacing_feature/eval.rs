@@ -244,12 +244,7 @@ impl SurfacingOperation {
                 pivot,
                 axes,
             } => {
-                let (pivot, axes) = (*pivot, axes.as_ref());
-                let change = ObjectChange {
-                    placement,
-                    pivot,
-                    axes,
-                };
+                let change = ObjectChange::new(placement, *pivot, axes.as_ref());
                 Some(change.apply(body))
             }
             _ => None,

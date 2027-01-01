@@ -28,7 +28,21 @@ pub struct ObjectChange<'a> {
     pub axes: Option<&'a ScaleAxes>,
 }
 
-impl ObjectChange<'_> {
+impl<'a> ObjectChange<'a> {
+    /// # Example
+    /// `let change = ObjectChange::new(&placement, [0.0; 3], None);`
+    pub fn new(
+        placement: &'a ObjectPlacement,
+        pivot: [f64; 3],
+        axes: Option<&'a ScaleAxes>,
+    ) -> Self {
+        Self {
+            placement,
+            pivot,
+            axes,
+        }
+    }
+
     /// The object after the change.
     ///
     /// # Example
