@@ -6,7 +6,7 @@ use crate::steps::advanced_surfacing::assertions::{
 };
 use crate::steps::advanced_surfacing::eval::blackbox::{
     assert_accessible_text_contains, assert_selection_count, click_ui, ensure_cv_curve,
-    ensure_part_doc, set_viewport_orientation, tap_named_key,
+    ensure_part_doc, tap_named_key,
 };
 use crate::steps::advanced_surfacing::{
     audit::{
@@ -22,10 +22,7 @@ use crate::steps::advanced_surfacing::{
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::{
-    types::DEFAULT_VIEW_ORIENTATION,
-    wire::{CameraView, CaptureNamedViewArgs, ListViewsArgs},
-};
+use oblikovati_api::wire::{CameraView, CaptureNamedViewArgs, ListViewsArgs};
 
 /// Turn of the reference plane about the X axis.
 const TILT_DEG: f64 = 30.0;

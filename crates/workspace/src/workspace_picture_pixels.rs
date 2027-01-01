@@ -6,6 +6,9 @@ use image::GenericImageView;
 use oblikovati_storage::DocumentFiles;
 use std::path::Path;
 
+/// The pixels, then the width and the height of these rows, and of the picture in the file.
+type PictureRows = (Vec<[u8; 4]>, [[u32; 2]; 2]);
+
 impl<F: DocumentFiles> Workspace<F> {
     /// Read a picture file: its rows from the top with red, green, blue, and alpha, the width and
     /// the height of these rows, and the width and the height in the file. A picture with a side longer than `largest_side` becomes smaller.
@@ -23,7 +26,7 @@ impl<F: DocumentFiles> Workspace<F> {
         &mut self,
         path: &Path,
         largest_side: u32,
-    ) -> Result<(Vec<[u8; 4]>, [[u32; 2]; 2]), WorkspaceError> {
+    ) -> Result<PictureRows, WorkspaceError> {
         let (_, bytes) = self.read_canonical(path)?;
         let mut picture = decode_picture(&bytes)
             .map_err(|cause| WorkspaceError::Invalid(format!("{}: {cause}", path.display())))?;

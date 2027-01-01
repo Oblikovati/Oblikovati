@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The window of Show Image. It stays open while the user works in the model (#4405).
 
+use crate::accessible_controls::AccessibleControls;
 use crate::{GuiAtlas, GuiCommandState, GuiShellAction, GuiTextureKey, GuiTextureResources};
 use imgui::{Condition, Ui};
 
@@ -69,7 +70,7 @@ impl ImageViewerUi {
 
 fn draw_picture(ui: &Ui, view: &GuiImageView) {
     crate::accessibility::record_dialog(ui, TITLE);
-    ui.text_wrapped(&view.caption);
+    ui.plain_text_wrapped(&view.caption);
     let Ok(key) = texture_key() else { return };
     let size = fitted(view.picture.extent, ui.content_region_avail());
     crate::widget_abi::image(ui, key.raw(), size);
