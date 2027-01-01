@@ -12,8 +12,9 @@ use super::{
 };
 use crate::{
     feature::{
-        FeatureId,
+        AuthoredFeature, FeatureId,
         non_parametric_base::{BrepBodyModel, BsplineCurveModel},
+        work_geometry::WorkGeometryDefinition,
     },
     history::DocumentSnapshot,
     surfacing::{NurbsCurve3D, object_placement::ObjectPlacement},
@@ -82,11 +83,24 @@ pub(crate) fn object_body(
     if let Some(end) = follow_surfacing_chain(slice, start, source) {
         return surfacing_body(snapshot, &end);
     }
-    if let Some(sheet) = snapshot.live_inputs.sheet(slice[start].id()) {
-        return Ok(sheet.clone());
+    if let Some(body) = complete_body(snapshot, &slice[start]) {
+        return Ok(body.clone());
     }
     let (surface, body) = resolve_surface_body_ref_before(snapshot, source, before)?;
     Ok(body.unwrap_or_else(|| surface.to_brep_body_model()))
+}
+
+/// The body of a feature that is not a surfacing operation. A base feature keeps all its faces; the
+/// resolver of a surface gives only one of them.
+fn complete_body<'a>(
+    snapshot: &'a DocumentSnapshot,
+    record: &'a AuthoredFeature<WorkGeometryDefinition>,
+) -> Option<&'a BrepBodyModel> {
+    let sheet = snapshot.live_inputs.sheet(record.id());
+    sheet.or_else(|| match record.definition() {
+        WorkGeometryDefinition::NonParametricBase(base) => Some(base.body_definition()),
+        _ => None,
+    })
 }
 
 fn surfacing_body(
