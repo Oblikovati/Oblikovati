@@ -4,7 +4,9 @@
 
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
+    captured_axes::axis_fields,
     captured_buttons::{button_names, listed_names},
+    captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
     captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
@@ -20,7 +22,7 @@ pub(super) const PANEL_OPENS: Duration = Duration::from_secs(3);
 
 /// One fact of the captured panel.
 #[derive(Clone, Debug, PartialEq)]
-enum Captured {
+pub(super) enum Captured {
     /// Text of a title or a prompt.
     Text(String),
     /// A control without a value. It is a button, a field or a section.
@@ -52,6 +54,8 @@ enum Captured {
         is_enabled: bool,
     },
     Triplet(Triplet),
+    /// Lines in the view that the user can move, at the origin.
+    OriginHandle,
     /// A sentence that does not describe a control in a form that these steps know.
     Unread(String),
 }
@@ -88,7 +92,8 @@ pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
 
 fn read_panel(text: &str) -> Vec<Captured> {
     let mut read = Vec::new();
-    for line in text.lines() {
+    // ";- " is between two lines that the capture joined.
+    for line in text.lines().flat_map(|line| line.split(";- ")) {
         match slider_line(line.trim().trim_start_matches("- ").trim_end_matches('.')) {
             Some(SliderLine::Each) => read.extend(sliders(&read)),
             Some(SliderLine::One { field, has_second }) => {
@@ -176,7 +181,7 @@ fn read_buttons(list: &str) -> Vec<Captured> {
 }
 
 /// A control with its name, and its state when a remark in parentheses tells it.
-fn control(text: &str) -> Captured {
+pub(super) fn control(text: &str) -> Captured {
     let (name, remark) = split_remark(text);
     if remark.is_empty() && accepts_panel(&name) {
         return Captured::Accept(name);
@@ -213,7 +218,7 @@ fn read_controls(text: &str) -> Vec<Captured> {
         .collect()
 }
 
-fn split_remark(text: &str) -> (String, String) {
+pub(super) fn split_remark(text: &str) -> (String, String) {
     match text.split_once('(') {
         Some((name, remark)) => (name.trim().into(), remark.to_lowercase()),
         None => (text.trim().into(), String::new()),
@@ -226,8 +231,11 @@ fn read_part(part: &str) -> Vec<Captured> {
     if part.is_empty() || part.ends_with(':') {
         return Vec::new();
     }
-    if part.contains(EACH_AXIS) {
-        return axis_fields(&part);
+    if let Some(fields) = axis_fields(&part) {
+        return fields;
+    }
+    if part == ORIGIN_HANDLE {
+        return vec![Captured::OriginHandle];
     }
     if let Some((head, rest)) = part.split_once(": ").or_else(|| part.split_once(" = ")) {
         return named_value(head.trim(), rest.trim());
@@ -243,20 +251,6 @@ fn read_part(part: &str) -> Vec<Captured> {
         return read_controls(&part);
     }
     vec![Captured::Unread(part)]
-}
-
-/// The words after the name of a vector that has one field for each axis.
-const EACH_AXIS: &str = " x/y/z";
-
-/// "Eye x/y/z and Up x/y/z (mm)" has six fields. Their values change with the camera.
-fn axis_fields(part: &str) -> Vec<Captured> {
-    let (names, _) = split_remark(part);
-    let names = names.replace(" and ", ", ");
-    let names = names
-        .split(", ")
-        .filter_map(|name| name.strip_suffix(EACH_AXIS));
-    let fields = names.flat_map(|name| ["X", "Y", "Z"].map(|axis| format!("{name} {axis}")));
-    fields.map(|name| control(&name)).collect()
 }
 
 /// "Name on", "Name 5.0 mm", or a list of these with commas.
@@ -380,6 +374,9 @@ fn choice(name: String, value: &str) -> Captured {
 
 /// What is not as captured in the window, or nothing.
 fn difference(world: &mut BddWorld, shown: &[A11yNode], item: &Captured) -> Option<String> {
+    if *item == Captured::OriginHandle {
+        return missing_origin_handle(world);
+    }
     let Captured::Choice {
         name,
         options,
@@ -439,6 +436,8 @@ fn fixed_difference(shown: &[A11yNode], item: &Captured) -> Option<String> {
         Captured::Second(name) => second_difference(shown, name),
         Captured::Triplet(wanted) => triplet_difference(shown, wanted),
         Captured::Choice { .. } => choice_difference(shown, item),
+        // Only the picture of the view shows it.
+        Captured::OriginHandle => None,
     }
 }
 

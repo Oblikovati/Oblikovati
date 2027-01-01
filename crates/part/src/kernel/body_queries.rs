@@ -42,6 +42,8 @@ mod entity_order;
 mod evaluate;
 mod evaluate_helpers;
 pub(crate) mod face_curves;
+mod face_projector;
+pub(crate) use face_projector::{FaceFoot, FaceProjector};
 pub(crate) mod face_region;
 pub(crate) mod face_samples;
 mod facets;
@@ -64,11 +66,13 @@ pub(crate) mod sheet_sections;
 mod spatial;
 mod spatial_helpers;
 mod strokes;
+pub(crate) mod transfer_form;
 #[cfg(test)]
 mod w2a_tests;
 mod wire_plane;
 #[cfg(test)]
 mod wire_plane_tests;
+pub(crate) mod zero_contour;
 pub use definition_readback::shape_to_brep_model;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,

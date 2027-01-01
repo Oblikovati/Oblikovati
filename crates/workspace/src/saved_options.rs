@@ -36,8 +36,8 @@ struct SavedOptions {
     /// The text factor, when the person chose one, and the icon factor.
     ui_scale: Option<(Option<f32>, f32)>,
     dialogs: Option<DialogMemory>,
-    view_looks: Option<ViewLooks>,
     undo_depth: Option<usize>,
+    view_looks: Option<ViewLooks>,
 }
 
 impl SavedOptions {
@@ -57,8 +57,8 @@ impl SavedOptions {
             marking_menu_display: Some(preferences.marking_menu_display),
             ui_scale: Some((scale.saved_font(), scale.icon())),
             dialogs: Some(state.wire_extensions.panels.memory.clone()),
-            view_looks: Some(preferences.view_looks),
             undo_depth: Some(preferences.options.undo_depth),
+            view_looks: Some(preferences.view_looks),
         }
     }
 
@@ -106,6 +106,10 @@ impl SavedOptions {
         if let Some(factors) = self.ui_scale {
             state.preferences_mut().ui_scale = ui_scale_of(factors)?;
         }
+        put(
+            &mut state.preferences_mut().view_looks,
+            self.view_looks.take(),
+        );
         Ok(())
     }
 
@@ -122,7 +126,6 @@ impl SavedOptions {
             &mut preferences.marking_menu_display,
             self.marking_menu_display.take(),
         );
-        put(&mut preferences.view_looks, self.view_looks.take());
         Ok(())
     }
 

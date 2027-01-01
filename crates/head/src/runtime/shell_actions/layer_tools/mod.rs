@@ -2,6 +2,7 @@
 //! The commands for the layers of a part and for their folders (#4405). A command works on the rows
 //! that the user selected below Collections / Layers in the Model Browser.
 
+mod categories;
 mod colors;
 mod contents;
 pub(in crate::runtime) mod folders;
@@ -70,6 +71,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             NEW_FOLDER => Self::open_new_folder,
             colors::COMMAND => Self::open_layer_colors,
             RANGE => Self::open_layer_range,
+            categories::COMMAND => Self::open_categories,
             "Layers.Select" => Self::select_layers_of_picks,
             "Layers.PickObjects" => Self::pick_layer_objects,
             "Layers.Duplicate" => Self::duplicate_layers,
@@ -104,7 +106,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn layer_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        spec.is_some_and(|spec| [NEW_FOLDER, RANGE, colors::COMMAND].contains(&&*spec.command_id))
+        let panels = [NEW_FOLDER, RANGE, colors::COMMAND, categories::COMMAND];
+        spec.is_some_and(|spec| panels.contains(&&*spec.command_id))
     }
 
     /// `false` when another panel is open. A refused value keeps the panel open.
@@ -113,12 +116,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(panel) = spec.filter(|_| self.layer_panel_is_open()) else {
             return false;
         };
-        let done = match panel.command_id.as_str() {
-            NEW_FOLDER => self.create_layer_folder(&panel),
-            RANGE => self.select_layer_range(&panel),
-            _ => self.commit_layer_colors(&panel),
-        };
-        if let Err(cause) = done {
+        if let Err(cause) = self.accept_layer_panel(&panel) {
             let diagnostic = Diagnostic::new(Severity::Error, &panel.command_id, &cause);
             self.shell.property_panel_mut().push_diagnostic(diagnostic);
             self.status_message = cause;
@@ -127,6 +125,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.refresh_layer_rows();
         true
+    }
+
+    fn accept_layer_panel(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+        match panel.command_id.as_str() {
+            NEW_FOLDER => self.create_layer_folder(panel),
+            RANGE => self.select_layer_range(panel),
+            categories::COMMAND => self.change_category(panel, None),
+            _ => self.commit_layer_colors(panel),
+        }
     }
 
     pub(in crate::runtime) fn layer_folders(&mut self) -> Result<LayerFolders, String> {

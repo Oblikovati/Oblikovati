@@ -19,6 +19,7 @@ fn own_words(locator: &Locator) -> Option<String> {
         LocatorKind::Annotation if typed.is_empty() => Some(NEW_NOTE.to_owned()),
         LocatorKind::Annotation => Some(typed.to_owned()),
         LocatorKind::PatchPrecision => Some(precision_text(&locator.options)),
+        LocatorKind::Horizon => Some("Horizon".to_owned()),
         _ => None,
     }
 }

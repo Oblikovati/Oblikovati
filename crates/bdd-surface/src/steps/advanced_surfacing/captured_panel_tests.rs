@@ -104,8 +104,10 @@ fn a_vector_has_one_field_for_each_axis() {
 
 #[test]
 fn a_sentence_without_a_control_is_not_lost() {
-    let text = "- A view-point manipulator appears at the origin";
+    let text = "- A view-point manipulator appears at the cursor";
     assert!(matches!(read_line(text)[..], [Captured::Unread(_)]));
+    let text = "- A view-point manipulator appears at the origin";
+    assert_eq!(read_line(text), [Captured::OriginHandle]);
     assert_eq!(read_line("- Note: the panel can move."), []);
 }
 

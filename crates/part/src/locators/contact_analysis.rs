@@ -82,7 +82,7 @@ struct ContactCheck<'a> {
 
 impl ContactCheck<'_> {
     fn place(&self, face: &SurfaceFace, at: Vec3) -> Result<ContactPlace, String> {
-        let found = face_place_near(&face.shape, at)?;
+        let found = face.places.place_near(at)?;
         let contact = if found.hollow * self.smallest > 1.0 || self.is_in_strip(found.at)? {
             Contact::TooSharp
         } else if self.is_blocked(found.at, found.normal)? {

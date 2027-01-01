@@ -9,6 +9,7 @@ use super::{
     document::refused,
     list_field::PICK,
     pick::ShownLocator,
+    surface_curve_panel::{POINT, UNPICK_ALL},
 };
 use crate::{document::PartDocument, eval::EvaluatedPart};
 use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
@@ -68,7 +69,7 @@ impl PartDocument {
         let tool = locator.kind.tool();
         let mut panel = tool.panel_spec(&options, units, locator.anchors.len())?;
         // The items of a locator do not change here.
-        for field in [PICK.id, UNPICK, NEXT] {
+        for field in [PICK.id, UNPICK, UNPICK_ALL, POINT, NEXT] {
             panel.set_enabled(field, false);
         }
         Some(panel)

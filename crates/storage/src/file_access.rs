@@ -30,6 +30,15 @@ pub trait DocumentFiles: AtomicFiles + PackageFileReader {
     /// most `count` old versions there. A new file and a count of zero change nothing.
     /// Example: `files.keep_old_version(&path, 3)?;`.
     fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()>;
+    /// The files in `folder` by name. A folder that does not exist has no files.
+    /// Example: `let checkpoints = files.files_in(&folder)?;`.
+    fn files_in(&mut self, folder: &Path) -> io::Result<Vec<PathBuf>>;
+    /// Make `folder` and the folders above it, when they do not exist.
+    /// Example: `files.make_folder(&folder)?;` before a save into a new folder.
+    fn make_folder(&mut self, folder: &Path) -> io::Result<()>;
+    /// Delete one file that the application made.
+    /// Example: `files.delete_file(&oldest)?;`.
+    fn delete_file(&mut self, file: &Path) -> io::Result<()>;
 }
 
 /// Native access through the existing package reader and atomic writer.
@@ -63,6 +72,22 @@ impl DocumentFiles for NativeDocumentFiles {
     }
     fn keep_old_version(&mut self, file: &Path, count: usize) -> io::Result<()> {
         old_versions::keep_native(file, count)
+    }
+    fn files_in(&mut self, folder: &Path) -> io::Result<Vec<PathBuf>> {
+        if !std::fs::exists(folder)? {
+            return Ok(Vec::new());
+        }
+        let entries = std::fs::read_dir(folder)?.map(|entry| entry.map(|entry| entry.path()));
+        let mut files = entries.collect::<io::Result<Vec<_>>>()?;
+        files.retain(|path| path.is_file());
+        files.sort();
+        Ok(files)
+    }
+    fn make_folder(&mut self, folder: &Path) -> io::Result<()> {
+        std::fs::create_dir_all(folder)
+    }
+    fn delete_file(&mut self, file: &Path) -> io::Result<()> {
+        std::fs::remove_file(file)
     }
 }
 

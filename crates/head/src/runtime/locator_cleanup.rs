@@ -55,6 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let spec = self.shell.property_panel().active_spec();
         let open = self.frame.locators.cleanup.as_ref().zip(spec);
         open.is_some_and(|((command, _), spec)| spec.command_id == *command)
+            || self.model_check_is_open()
     }
 
     pub(super) fn edit_cleanup_panel(&mut self, field: &str, value: &PanelValue) -> bool {
@@ -79,6 +80,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Start the picks, or delete the locators. The panel stays open when nothing is there to
     /// delete.
     pub(in crate::runtime) fn commit_cleanup_panel(&mut self, keep_open: bool) -> bool {
+        self.close_model_check() || self.accept_cleanup_panel(keep_open)
+    }
+
+    fn accept_cleanup_panel(&mut self, keep_open: bool) -> bool {
         if !self.cleanup_panel_is_open() {
             return false;
         }

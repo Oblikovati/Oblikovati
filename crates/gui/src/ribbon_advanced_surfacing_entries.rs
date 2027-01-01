@@ -248,9 +248,12 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Dynamic Measurement", "Inspect.DynamicMeasurement"),
         entry("Curve Curvature", "Inspect.CurveCurvature"),
         entry("Min/Max Curvature", "Inspect.MinMaxCurvature"),
+        entry("Curvature Evaluation", "Inspect.CurvatureEvaluation"),
+        entry("Horizon", "Inspect.Horizon"),
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+        entry("Check Model", "Inspect.CheckModel"),
         entry("Cross Section Editor", "Inspect.CrossSections"),
         entry("Mass Properties", "Inspect.MassProperties"),
     ]
