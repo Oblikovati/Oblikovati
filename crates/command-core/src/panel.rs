@@ -137,6 +137,21 @@ pub enum PanelControlSpec {
 }
 
 impl PanelControlSpec {
+    /// The identity of a [`Self::Button`] that does the same as the OK button of the panel, for
+    /// example "Fill All". It is available only when OK is available.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// let fill = PanelControlSpec::Button {
+    ///     id: PanelControlSpec::ACCEPT.into(),
+    ///     label: "Fill All".into(),
+    ///     enabled: true,
+    /// };
+    /// assert_eq!(fill.id(), PanelControlSpec::ACCEPT);
+    /// ```
+    pub const ACCEPT: &'static str = "accept";
+
     /// The identity of the field that this control changes.
     ///
     /// # Example
