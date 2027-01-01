@@ -25,7 +25,7 @@ use crate::surfacing::curves_options::{
 use crate::surfacing::trim_extend::surface_plane_section_curve;
 
 impl ResolveCtx<'_> {
-    fn curve_at(&self, idx: usize) -> Result<Option<NurbsCurve3D>, String> {
+    pub(super) fn curve_at(&self, idx: usize) -> Result<Option<NurbsCurve3D>, String> {
         let Some(geom_ref) = self.refs.sketch_curve_refs.get(idx) else {
             return Ok(None);
         };

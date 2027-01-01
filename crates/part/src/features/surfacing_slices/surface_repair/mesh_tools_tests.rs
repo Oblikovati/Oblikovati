@@ -39,6 +39,13 @@ fn add_squares(part: &mut Fixture, starts: &[f64]) -> String {
 /// The mesh of the newest feature after its operation.
 fn newest_mesh(part: &mut Fixture) -> TriangleMesh {
     let id = part.doc.features().features().last().unwrap().id().0;
+    mesh_of(part, id)
+}
+
+/// The mesh of the feature `id` after its operation.
+///
+/// Example: `let area = mesh_of(&mut part, 3).surface_area();`
+pub(in super::super) fn mesh_of(part: &mut Fixture, id: u64) -> TriangleMesh {
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
     let selector = oblikovati_api::wire::featureargs::SurfacingEntityRef {
         feature_id: id,

@@ -2,7 +2,7 @@
 //! Read the `features.add` arguments of Untrim Surface and Edit Mesh.
 use super::{
     super::source_args::{SourceArgs, finalize_from_sources},
-    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
+    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
     wire_inputs::tool_inputs,
 };
@@ -36,10 +36,17 @@ pub(crate) const UNTRIM_ARGS: ArgTable = ArgTable {
 };
 
 pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
-    integer: &["passes", "triangles", "holeSize", "component"],
+    integer: &["passes", "triangles", "holeSize", "component", cut::PIECE],
     number: &["strength"],
     text: &["surface", "distance", "tolerance", "maxEdgeLength"],
-    boolean: &["onlyCheck", "checkFolded", "checkCrossings"],
+    boolean: &[
+        "onlyCheck",
+        "checkFolded",
+        "checkCrossings",
+        cut::KEEP_HISTORY,
+        cut::KEEP_ORIGINAL,
+    ],
+    object: &[cut::CURVE],
     list: &["surfaces", "near"],
     choice: &[
         ("operation", API_NAMES),
@@ -108,9 +115,22 @@ pub(crate) fn add_edited_mesh(
     args: &Value,
 ) -> AddedFeature {
     let source = mesh_source(args);
+    let (op, refs) = mesh_operation(doc, eval, source)?;
+    let made = finalize_with_mesh_options(doc, KIND_EDIT_MESH, op, refs, Default::default())?;
+    cut::with_source(source, made)
+}
+
+fn mesh_operation(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
     let (kind, iterations, factor) = mesh_settings(doc, source)?;
     let (body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
-    let inputs = tool_inputs(doc, source, (kind, &mesh))?;
+    let (inputs, curves) = match kind {
+        SurfacingMeshKind::MeshCut => cut::cut_inputs(doc, eval, source)?,
+        _ => (tool_inputs(doc, source, (kind, &mesh))?, Vec::new()),
+    };
     let op = SurfacingOperation::MeshSurface {
         kind,
         mesh,
@@ -118,20 +138,23 @@ pub(crate) fn add_edited_mesh(
         factor,
         inputs,
     };
-    let refs = mesh_refs(body_refs);
-    finalize_with_mesh_options(doc, KIND_EDIT_MESH, op, refs, Default::default())
+    Ok((op, mesh_refs(body_refs, curves)))
+}
+
+fn mesh_refs(
+    body_refs: Vec<SurfacingGeometryRef>,
+    sketch_curve_refs: Vec<SurfacingGeometryRef>,
+) -> SurfacingInputRefs {
+    SurfacingInputRefs {
+        sketch_curve_refs,
+        body_refs,
+        ..Default::default()
+    }
 }
 
 fn mesh_source(args: &Value) -> SourceArgs<'_> {
     let kind = KIND_EDIT_MESH;
     SourceArgs { args, kind }
-}
-
-fn mesh_refs(body_refs: Vec<SurfacingGeometryRef>) -> SurfacingInputRefs {
-    SurfacingInputRefs {
-        body_refs,
-        ..Default::default()
-    }
 }
 
 /// The selected meshes, and one mesh with all of their triangles.
@@ -306,6 +329,7 @@ fn settings_without_numbers(
             K::MeshRepair,
             &["onlyCheck", "checkFolded", "checkCrossings"],
         ),
+        cut::CUT => (K::MeshCut, cut::KEYS),
         _ => (K::NurbsToMesh, &[]),
     };
     only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))

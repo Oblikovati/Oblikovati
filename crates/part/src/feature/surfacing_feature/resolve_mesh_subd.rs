@@ -5,6 +5,7 @@
 mod surface_mesh;
 
 use self::surface_mesh::{mesh_of_patch, mesh_of_sheet};
+use super::MeshToolInputs;
 use super::eval_mesh_edit::edited_mesh;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
@@ -83,11 +84,19 @@ pub(super) fn build_grid_quads(nu: usize, nv: usize) -> Vec<Vec<usize>> {
     faces
 }
 
-/// Refresh `SurfacingOperation::MeshSurface` from its referenced upstream body, if any.
-pub(super) fn refresh_mesh_surface(
-    mesh: &mut TriangleMesh,
+/// Read the sources of a mesh tool again. Only a cut with a history has a reference to a curve.
+pub(super) fn refresh_mesh(
+    (mesh, inputs): (&mut TriangleMesh, &mut MeshToolInputs),
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    if let Some(curve) = ctx.curve_at(0)? {
+        inputs.curve = Some(curve);
+    }
+    refresh_mesh_surface(mesh, ctx)
+}
+
+/// Refresh `SurfacingOperation::MeshSurface` from its referenced upstream body, if any.
+fn refresh_mesh_surface(mesh: &mut TriangleMesh, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };

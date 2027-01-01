@@ -3,6 +3,7 @@
 //! and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
 mod crossings;
+mod cut;
 mod decimate_large;
 mod defects;
 pub mod fit_nurbs;
@@ -27,6 +28,7 @@ mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use cut::cut_mesh;
 pub(crate) use defects::MeshDefects;
 pub use fit_nurbs::fit_nurbs_patch_to_points;
 pub(crate) use hole_patch::PatchShape;

@@ -2,10 +2,11 @@
 //! The panels of Untrim Surface and Edit Mesh, and their requests.
 use super::{
     super::panel_parts::{
-        choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
+        choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
     },
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
     curves::{boundary_curves, crossing_curves},
+    cut,
     mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
     repair,
 };
@@ -14,6 +15,7 @@ use crate::{
         FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation,
     },
     features::{
+        field::one_pick,
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
@@ -82,6 +84,14 @@ pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
             "10 mm",
         ),
         quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
+        one_pick(cut::CURVE, "Curves", SelectorKind::Edge),
+        toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
+        // A feature that is one region of a cut keeps the number of it here, which has no control.
+        FieldBlueprint::Text {
+            id: cut::PIECE,
+            label: "Piece",
+            required: false,
+        },
         repair::ROWS[0],
         repair::ROWS[1],
         repair::ROWS[2],
@@ -113,6 +123,9 @@ const SETTINGS: &[&str] = &[
     "weldTolerance",
     "stitchTolerance",
     "patchTolerance",
+    cut::CURVE,
+    cut::KEEP_HISTORY,
+    cut::PIECE,
 ];
 
 fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
@@ -134,6 +147,10 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
+        cut::CUT => {
+            let surface = target(input)?;
+            cut::cut_request(input, surface)
+        }
         _ => edit_request(input, name, tool.fields),
     }
 }
@@ -215,17 +232,7 @@ pub(super) fn show_untrim(def: &PartFeatureDefinition, _: &PartDocument) -> Init
 }
 
 pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::MeshSurface {
-        kind,
-        iterations,
-        factor,
-        inputs,
-        ..
-    }) = operation(def)
-    else {
-        return InitialPanelValues::new();
-    };
-    let Some((tool, mut shown)) = mesh_tool(*kind, (*iterations, *factor), inputs) else {
+    let Some((tool, mut shown)) = shown_tool(def) else {
         return InitialPanelValues::new();
     };
     shown.extend(panel_map([
@@ -233,6 +240,23 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
         ("operation", shown_choice(MESH_TOOLS, tool)),
     ]));
     shown
+}
+
+fn shown_tool(def: &PartFeatureDefinition) -> Option<(&'static str, InitialPanelValues)> {
+    let SurfacingOperation::MeshSurface {
+        kind,
+        iterations,
+        factor,
+        inputs,
+        ..
+    } = operation(def)?
+    else {
+        return None;
+    };
+    match kind {
+        SurfacingMeshKind::MeshCut => Some((cut::CUT, cut::shown(def, inputs))),
+        _ => mesh_tool(*kind, (*iterations, *factor), inputs),
+    }
 }
 
 /// The tool in the panel, and the values that it uses.
@@ -253,7 +277,7 @@ fn mesh_tool(
         K::MeshReverse => ("reverse", shown_component(inputs)),
         K::MeshRepair => ("repair", repair::shown(inputs)),
         K::MeshPatch => ("patch", shown_patch(factor, inputs.tolerance)),
-        K::FitNurbsFromMesh => return None,
+        K::MeshCut | K::FitNurbsFromMesh => return None,
     })
 }
 

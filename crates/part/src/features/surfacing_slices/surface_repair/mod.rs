@@ -3,6 +3,7 @@
 //!
 //! The API has no kinds for them.
 mod curves;
+mod cut;
 mod mesh_tools;
 mod panel;
 mod repair;
@@ -77,7 +78,7 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Intersect|Boundaries]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Intersect|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,

@@ -8,6 +8,8 @@ const NONE: MeshToolInputs = MeshToolInputs {
     only_check: false,
     unfolds: false,
     finds_crossings: false,
+    curve: None,
+    piece: 0,
 };
 
 /// A flat square of 4 x 4 cells of 1 cm, without the cells of `open`.
@@ -112,4 +114,32 @@ fn a_check_keeps_the_mesh_and_a_repair_changes_it() {
     };
     assert_eq!(edit(SurfacingMeshKind::MeshRepair, 0.0, &check), 33);
     assert_eq!(edit(SurfacingMeshKind::MeshRepair, 0.0, &NONE), 32);
+}
+
+#[test]
+fn a_cut_has_two_pieces_and_needs_a_curve_of_degree_one() {
+    let line = |degree: usize| {
+        let places = [0.0, 1.0, 3.0, 4.0].map(|x| [x, 1.5, 0.0]);
+        crate::surfacing::NurbsCurve3D::from_cvs(degree, places.to_vec(), None).ok()
+    };
+    let cut = |curve, piece| {
+        let inputs = MeshToolInputs {
+            curve,
+            piece,
+            ..NONE
+        };
+        let made = edited_mesh(SurfacingMeshKind::MeshCut, &sheet(&[]), (0, 0.0), &inputs);
+        made.map(|mesh| mesh.surface_area())
+            .map_err(|cause| cause.to_string())
+    };
+    assert!((cut(line(1), 0).unwrap() - 10.0).abs() < 1e-9);
+    assert!((cut(line(1), 1).unwrap() - 6.0).abs() < 1e-9);
+    for (curve, piece, expected) in [
+        (line(1), 2, "piece 0 or 1"),
+        (line(3), 0, "degree 1"),
+        (None, 0, "a curve"),
+    ] {
+        let refusal = cut(curve, piece).unwrap_err();
+        assert!(refusal.contains(expected), "{refusal}");
+    }
 }

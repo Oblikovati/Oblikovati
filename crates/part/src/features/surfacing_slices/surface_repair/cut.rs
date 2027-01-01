@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Mesh Cut: one feature for each of the two regions beside a curve on the mesh (#4405).
+use super::{
+    super::{
+        curve_input::{followed_curves, shown_curve},
+        source_args::SourceArgs,
+    },
+    KIND_EDIT_MESH,
+};
+use crate::{
+    feature::surfacing_feature::{MeshToolInputs, SurfacingGeometryRef},
+    features::{
+        panel_input::{PanelInput, PanelRequest},
+        spec::prelude::*,
+    },
+};
+use serde_json::{Value, json};
+
+pub(super) const CUT: &str = "cut";
+pub(super) const CURVE: &str = "curve";
+pub(super) const PIECE: &str = "piece";
+pub(super) const KEEP_HISTORY: &str = "keepHistory";
+pub(super) const KEEP_ORIGINAL: &str = "keepOriginal";
+pub(super) const KEYS: &[&str] = &[CURVE, PIECE, KEEP_HISTORY, KEEP_ORIGINAL];
+
+/// The text after the number of a region whose source stays in the part.
+const KEEPS_SOURCE: &str = "keep";
+
+/// The curve and the region of a cut, and the reference that the cut follows. A cut without a
+/// history has no reference, thus it stays when the curve moves.
+pub(super) fn cut_inputs(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+) -> Result<(MeshToolInputs, Vec<SurfacingGeometryRef>), DomainError> {
+    let (curve, refs) = followed_curves(doc, eval, source, (CURVE, &[]))?;
+    let inputs = MeshToolInputs {
+        curve: Some(curve),
+        piece: source.count(PIECE, 0)?,
+        ..Default::default()
+    };
+    Ok(match source.switch(KEEP_HISTORY, true)? {
+        true => (inputs, refs.sketch_curve_refs),
+        false => (inputs, Vec::new()),
+    })
+}
+
+/// The feature with its source as a separate body when the request asks for it. The first of the
+/// two regions keeps the source, and the second one takes its place.
+pub(super) fn with_source(
+    source: SourceArgs<'_>,
+    (name, made): (String, PartFeatureDefinition),
+) -> Result<(String, PartFeatureDefinition), DomainError> {
+    let keeps = source.switch(KEEP_ORIGINAL, false)?;
+    let PartFeatureDefinition::Surfacing(made) = made else {
+        return Ok((name, made));
+    };
+    let made = made.with_kept_source(keeps);
+    Ok((name, PartFeatureDefinition::Surfacing(Box::new(made))))
+}
+
+/// Two features for a new cut. An edit makes the one region of its feature again.
+pub(super) fn cut_request(
+    input: &mut PanelInput<'_>,
+    surface: Value,
+) -> Result<PanelRequest, DomainError> {
+    input.single_pick(CURVE)?;
+    let args = json!({
+        "operation": CUT,
+        "surface": surface,
+        CURVE: input.curves(CURVE)?.remove(0),
+        KEEP_HISTORY: input.toggle(KEEP_HISTORY)?,
+    });
+    let Some(own) = input.note(PIECE)? else {
+        return Ok(region(&args, 0, true).and(vec![region(&args, 1, false)]));
+    };
+    let (piece, kept) = own.split_once(' ').unwrap_or((&own, ""));
+    let piece = piece.parse().map_err(|cause| input.refuse(PIECE, cause))?;
+    Ok(region(&args, piece, kept == KEEPS_SOURCE))
+}
+
+fn region(args: &Value, piece: usize, keeps: bool) -> PanelRequest {
+    let mut args = args.clone();
+    args[PIECE] = json!(piece);
+    args[KEEP_ORIGINAL] = json!(keeps);
+    PanelRequest::feature(KIND_EDIT_MESH, args)
+}
+
+/// The curve, the history, and the region of a cut that exists.
+pub(super) fn shown(def: &PartFeatureDefinition, inputs: &MeshToolInputs) -> InitialPanelValues {
+    let PartFeatureDefinition::Surfacing(made) = def else {
+        return InitialPanelValues::new();
+    };
+    let source = match made.replaced_source() {
+        None => KEEPS_SOURCE,
+        Some(_) => "replace",
+    };
+    let follows = !made.input_refs().sketch_curve_refs.is_empty();
+    panel_map([
+        (CURVE, shown_curve(def, 0)),
+        (KEEP_HISTORY, PanelValue::Toggle(follows)),
+        (
+            PIECE,
+            PanelValue::Text(format!("{} {source}", inputs.piece)),
+        ),
+    ])
+}
+
+#[cfg(test)]
+#[path = "cut_tests.rs"]
+mod tests;

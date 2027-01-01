@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The mesh tools of a surfacing feature and their inputs.
 use super::kinds::is_zero_f64;
+use crate::surfacing::NurbsCurve3D;
 use serde::{Deserialize, Serialize};
 
 fn is_false(value: &bool) -> bool {
     !*value
+}
+
+fn is_zero(value: &usize) -> bool {
+    *value == 0
 }
 
 /// Persisted mesh/fit surfacing options (`solid` body mode and explicit `fitSurface` UV counts).
@@ -36,6 +41,8 @@ pub enum SurfacingMeshKind {
     MeshRepair,
     /// A fill with a limit for the size of its triangles.
     MeshPatch,
+    /// One of the two regions beside a curve on the mesh.
+    MeshCut,
 }
 
 /// The inputs that only some mesh tools have.
@@ -62,6 +69,12 @@ pub struct MeshToolInputs {
     /// A repair finds the triangles that go through each other.
     #[serde(default, skip_serializing_if = "is_false")]
     pub finds_crossings: bool,
+    /// The curve of degree 1 on the mesh along which a cut goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curve: Option<NurbsCurve3D>,
+    /// The region that a cut keeps: 0 on the left side of the curve, and 1 for the rest.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub piece: usize,
 }
 
 impl MeshToolInputs {
@@ -86,6 +99,7 @@ impl SurfacingMeshKind {
             Self::MeshReverse => "MeshReverse",
             Self::MeshRepair => "MeshRepair",
             Self::MeshPatch => "MeshPatch",
+            Self::MeshCut => "MeshCut",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -104,6 +118,7 @@ impl SurfacingMeshKind {
             Self::MeshReverse => "Reverse Mesh Orientation",
             Self::MeshRepair => "Mesh Repair",
             Self::MeshPatch => "Mesh Patch",
+            Self::MeshCut => "Mesh Cut",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

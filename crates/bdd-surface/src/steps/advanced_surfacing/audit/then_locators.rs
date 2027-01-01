@@ -125,7 +125,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the curve is still closed with the same continuity at its seam|\
     the curve reports the scale 2 1 1 along the axes of the construction plane|\
     the curve-on-surface of the trim boundary is deleted|\
-    the cut is redone on the original mesh along the new position of the curve|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
     the document option for rational primitives is off|\

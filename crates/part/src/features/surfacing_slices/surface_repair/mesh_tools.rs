@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
-use super::repair;
+use super::{cut, repair};
 use crate::features::spec::{InitialPanelValues, prelude::*};
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec, ToolLaunchMode};
 
@@ -48,7 +48,7 @@ pub(super) const INTERSECT: &str = "intersect";
 const CURVE_TOOLS: usize = 2;
 
 /// The last two make curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 13] = [
+const TOOLS: [MeshTool; 14] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -125,6 +125,16 @@ const TOOLS: [MeshTool; 13] = [
         ONE_MESH,
         &["maxEdgeLength", "patchTolerance"],
         "Build",
+    ),
+    tool(
+        ["Cut", cut::CUT],
+        [
+            "Mesh Cut Options",
+            "Select a mesh, and a curve of degree 1 on it that divides the mesh.",
+        ],
+        ONE_MESH,
+        &[cut::CURVE, cut::KEEP_HISTORY, "reset"],
+        "",
     ),
     tool(
         ["Intersect", INTERSECT],
@@ -230,11 +240,12 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
 fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
     match control {
         PanelControlSpec::Selector {
+            id,
             label,
             min_count,
             max_count,
             ..
-        } => {
+        } if id == "surfaces" => {
             let (name, least, most) = tool.selection;
             (*label, *min_count, *max_count) = (name.into(), least, most);
         }
@@ -247,4 +258,4 @@ fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
 
 #[cfg(test)]
 #[path = "mesh_tools_tests.rs"]
-mod tests;
+pub(super) mod tests;

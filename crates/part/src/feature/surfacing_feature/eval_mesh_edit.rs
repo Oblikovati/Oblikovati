@@ -4,7 +4,7 @@ use super::{MeshToolInputs, SurfacingMeshKind};
 use crate::{
     surfacing::{
         mesh::{
-            HoleFillReport, PatchShape, TriangleMesh, decimate_mesh_shortest_edge,
+            HoleFillReport, PatchShape, TriangleMesh, cut_mesh, decimate_mesh_shortest_edge,
             fill_boundary_holes, mended_mesh, mesh_offset, mesh_offset_shell, patched_holes,
             reversed_shells, stitch_borders, taubin_smooth_mesh, weld_duplicate_vertices,
         },
@@ -60,7 +60,29 @@ fn edited_by_inputs(
         K::MeshReverse => reversed_shells(welded, inputs.shell).map_err(refused),
         K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
         K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
+        K::MeshCut => cut_piece(welded, inputs),
         _ => Err(refused(format!("{kind:?}: expected a mesh edit"))),
+    }
+}
+
+/// The region of the mesh that a cut keeps.
+fn cut_piece(mesh: &TriangleMesh, inputs: &MeshToolInputs) -> EditedMesh {
+    let curve = inputs.curve.as_ref();
+    let curve = curve.ok_or_else(|| refused("mesh cut: expected a curve, got none"))?;
+    if curve.degree != 1 {
+        let expected = "expected a curve of degree 1";
+        return Err(refused(format!(
+            "mesh cut: {expected}, got degree {}",
+            curve.degree
+        )));
+    }
+    let [left, rest] = cut_mesh(mesh, &curve.control_points).map_err(refused)?;
+    match inputs.piece {
+        0 => Ok(left),
+        1 => Ok(rest),
+        other => Err(refused(format!(
+            "mesh cut: expected piece 0 or 1, got {other}"
+        ))),
     }
 }
 

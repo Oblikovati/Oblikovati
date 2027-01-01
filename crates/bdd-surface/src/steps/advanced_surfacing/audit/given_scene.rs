@@ -27,7 +27,6 @@ use cucumber::{gherkin::Step, given};
     a lattice rig with one target surface|\
     a lattice rig with one target surface that is engaged|\
     a mesh converted from a curved patch, with a normal and a texture coordinate per vertex|\
-    a mesh cut along a closed curve with Keep intersection history on|\
     a mesh with normals per vertex that was repaired\
     )$")]
 fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
