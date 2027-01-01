@@ -10,7 +10,10 @@ use crate::{
         surfacing_feature::{SurfacingGeometryRef, resolve_curve_ref, sketch2d_curves},
     },
     features::wire_helpers::wire_err,
-    kernel::{NamedSolid, body_queries::hex_key},
+    kernel::{
+        NamedSolid,
+        body_queries::{decode_hex_key, hex_key},
+    },
     sketch::SketchPlane,
     surfacing::ContinuityOrder,
 };
@@ -92,10 +95,7 @@ fn match_surface_solid(evaluated: &EvaluatedPart, solid: &NamedSolid, want: &str
     {
         return Some(0);
     }
-    let faces = solid.face_reference_keys(scope, guid).ok()?;
-    faces
-        .iter()
-        .position(|k| hex_key(k).eq_ignore_ascii_case(want))
+    place_of_key(&solid.face_reference_keys(scope, guid).ok()?, want)
 }
 
 pub(super) fn locate_curve_slot(
@@ -157,11 +157,19 @@ fn match_curve_solid(evaluated: &EvaluatedPart, solid: &NamedSolid, want: &str) 
     {
         return Some(0);
     }
-    let edges = solid.edge_reference_keys(scope, guid).ok()?;
-    edges
-        .iter()
-        .position(|k| hex_key(k).eq_ignore_ascii_case(want))
+    place_of_key(&solid.edge_reference_keys(scope, guid).ok()?, want)
 }
+
+/// The place of the key with the text `want`. A mesh has a face for each triangle, thus the search
+/// compares bytes and makes no text of each key (#4405).
+fn place_of_key(keys: &[Vec<u8>], want: &str) -> Option<usize> {
+    let want = decode_hex_key(want).ok()?;
+    keys.iter().position(|key| *key == want)
+}
+
+#[cfg(test)]
+#[path = "wire_surfacing_refs_lookup_tests.rs"]
+mod tests;
 
 pub(crate) fn resolve_sketch_curve_input(
     doc: &PartDocument,
