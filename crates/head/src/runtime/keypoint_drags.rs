@@ -2,6 +2,8 @@
 //! Drag Keypoints: the user drags a point of the keypoint curves, and all curves that have it
 //! follow (#4405). The change comes with the release of the button as one undo step.
 
+mod arc_side;
+
 use super::{DesktopRuntime, blend_curve_tools::front_part, blend_drags::ring};
 use oblikovati_api::wire::METHOD_FEATURES_EDIT;
 use oblikovati_foundation::DocumentId;

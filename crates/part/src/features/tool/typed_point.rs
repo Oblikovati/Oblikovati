@@ -18,6 +18,8 @@ const FREE_POINTS: &[(&str, &str)] = &[
     ("Surface.CvCurve", "points"),
     (EDIT_POINT_CURVE, "points"),
     ("Surface.KeypointCurve", "points"),
+    // The pointer gives it when the user types the radius of an arc.
+    ("Surface.KeypointCurve", "side"),
     ("Surface.Primitive", "position"),
     ("Surface.Deform", "axisOrigin"),
     ("Freeform.Face", "corners"),

@@ -34,6 +34,11 @@ impl TypedNumbers {
         Ok(std::array::from_fn(factor))
     }
 
+    /// True for numbers from the present state.
+    pub(in crate::runtime) fn is_relative(&self) -> bool {
+        self.is_relative
+    }
+
     pub(in crate::runtime) fn numbers(&self) -> &[f64] {
         &self.numbers
     }

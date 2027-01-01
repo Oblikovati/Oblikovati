@@ -42,7 +42,7 @@ fn newest_samples(world: &BddWorld) -> Vec<Point3> {
 }
 
 /// The centre of the circle through three places in the XY plane.
-fn circle_centre([a, b, c]: [Point3; 3]) -> Point3 {
+pub(super) fn circle_centre([a, b, c]: [Point3; 3]) -> Point3 {
     let ([bx, by, _], [cx, cy, _]) = (minus(b, a), minus(c, a));
     let twice = 2.0 * (bx * cy - by * cx);
     assert!(twice.abs() > 1e-9, "places on one line: {a:?} {b:?} {c:?}");

@@ -72,6 +72,27 @@ impl PartDocument {
         places.unwrap_or_default()
     }
 
+    /// The direction in which a line or an arc leaves its end at the place `at`. The newest curve
+    /// counts when several have an end there.
+    pub(super) fn direction_at_end(&self, at: [f64; 3]) -> Option<Arrival> {
+        let features = self.features().features().iter().rev();
+        let mut shapes = features.filter_map(|feature| keypoint_shape(feature.definition()));
+        shapes.find_map(|shape| {
+            let curve = shape.curve().ok()?;
+            let poles = &curve.control_points;
+            let [first, second] = [poles[0], poles[1]];
+            let [before, last] = [poles[poles.len() - 2], poles[poles.len() - 1]];
+            let is_end = |end| dist(at, end) <= PLANARITY_SEW_TOL;
+            match (is_end(last), is_end(first)) {
+                // A circle has no end that an arc can continue.
+                (true, true) => None,
+                (true, _) => arrival(before, last).ok(),
+                (_, true) => arrival(second, first).ok(),
+                _ => None,
+            }
+        })
+    }
+
     fn keypoint_shape_of(&self, feature: u64) -> Option<KeypointShape> {
         let feature = self.features().get(FeatureId(feature)).ok()?;
         keypoint_shape(feature.definition())

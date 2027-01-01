@@ -3,6 +3,7 @@
 //! clicks (#4405).
 
 pub(super) mod cv_moves;
+pub(super) mod object_move;
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};

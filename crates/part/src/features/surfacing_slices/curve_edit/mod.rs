@@ -3,6 +3,7 @@
 //! (#4395, #4405).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
+pub(crate) mod fit;
 mod panel;
 mod rebuild;
 mod shown;

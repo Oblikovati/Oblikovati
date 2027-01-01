@@ -23,6 +23,7 @@ mod keypoint_break_join;
 mod keypoint_chains;
 pub(super) mod keypoint_ellipse;
 pub(super) mod keypoint_marks;
+mod keypoint_rounds;
 mod keypoints;
 mod keypoints_b;
 mod planarize;

@@ -1,55 +1,53 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Extended keypoint curve primitives black-box steps (#4304).
+//! The keypoint rectangle from the live tool (#4304, #4405).
 
+use super::keypoint_chains::{assert_closed_chain, type_places};
 use crate::{
     steps::advanced_surfacing::{
-        domain_checks::{assert_keypoint_curve_healthy, create_keypoint_line},
-        eval::blackbox::ensure_cv_curve,
+        shared::submit_line,
+        tool_picks::{accept, begin},
     },
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 
-fn create_keypoint_rect(world: &mut BddWorld, prefix: &str, w: f64, h: f64) {
-    let corners = [[0.0, 0.0, 0.0], [w, 0.0, 0.0], [w, h, 0.0], [0.0, h, 0.0]];
-    for i in 0..4 {
-        create_keypoint_line(
-            world,
-            &format!("{prefix}{}", i + 1),
-            corners[i],
-            corners[(i + 1) % 4],
-        );
-    }
-}
+const TOOL: &str = "Surface.KeypointRectangle";
 
-fn assert_keypoint_rect_healthy(world: &BddWorld, prefix: &str) {
-    for i in 1..=4 {
-        assert_keypoint_curve_healthy(world, &format!("{prefix}{i}"));
-    }
+/// The corners in cm of a rectangle from the origin.
+fn corners([width, height]: [f64; 2]) -> [[f64; 3]; 4] {
+    [
+        [0.0; 3],
+        [width, 0.0, 0.0],
+        [width, height, 0.0],
+        [0.0, height, 0.0],
+    ]
 }
 
 #[given("I placed the first corner at the origin")]
-fn given_kp_b_setup(world: &mut BddWorld) {
-    ensure_cv_curve(world, "KpSetup1");
+fn given_first_corner(world: &mut BddWorld) {
+    begin(world, TOOL);
+    type_places(world, &[[0, 0]]);
 }
 
 #[when("I place opposite corners at 0 0 0 and 40 20 0")]
-fn when_place_rect_40x20(world: &mut BddWorld) {
-    create_keypoint_rect(world, "KpRect", 40.0, 20.0);
+fn when_opposite_corners(world: &mut BddWorld) {
+    begin(world, TOOL);
+    type_places(world, &[[0, 0], [40, 20]]);
+    accept(world);
 }
 
-#[when(regex = r#"^I type "(\d+) (\d+)"$"#)]
-fn when_type_width_height(world: &mut BddWorld, w: f64, h: f64) {
-    assert!(w > 0.0 && h > 0.0 && w.is_finite() && h.is_finite());
-    create_keypoint_rect(world, "KpRectWH", w, h);
+#[when(regex = r#"^I type "(\d+ \d+)"$"#)]
+fn when_type_width_height(world: &mut BddWorld, typed: String) {
+    submit_line(world, &typed);
+    accept(world);
 }
 
 #[then("a closed degree 1 rectangle 40 mm by 20 mm is created")]
 fn then_rect_40x20_created(world: &mut BddWorld) {
-    assert_keypoint_rect_healthy(world, "KpRect");
+    assert_closed_chain(world, &corners([4.0, 2.0]));
 }
 
 #[then("a 30 by 20 mm rectangle is created")]
 fn then_rect_30x20_created(world: &mut BddWorld) {
-    assert_keypoint_rect_healthy(world, "KpRectWH");
+    assert_closed_chain(world, &corners([3.0, 2.0]));
 }
