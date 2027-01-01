@@ -11,7 +11,7 @@ use super::{
     curve_deviation::CONNECT,
     gap::{GUIDE, MODIFY_RANGE},
     interior::INTERIOR,
-    measurement::{LocatorReading, LocatorValue, Resolved, ValueUnit, wrong_items},
+    measurement::{LocatorReading, LocatorValue, Resolved, SizedLine, ValueUnit, wrong_items},
     number_field::DEVIATION_SCALE,
 };
 use crate::{
@@ -173,7 +173,7 @@ pub(super) fn comb_lines(
     options: &LocatorOptions,
     comb: &[Deviation],
     face: Option<&Shape>,
-) -> Result<Vec<(f64, Vec<[f64; 3]>)>, String> {
+) -> Result<Vec<SizedLine>, String> {
     let (mut lines, size) = (Vec::new(), DEVIATION_SCALE.of(options));
     for needle in comb {
         let ends = [needle.at, lerp(needle.at, needle.foot, size)];

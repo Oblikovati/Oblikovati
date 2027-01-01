@@ -8,7 +8,7 @@ use super::{
     continuity::MAX_LABELS,
     deviation::{MAX, MEAN, MIN},
     document::refused,
-    measurement::LocatorReading,
+    measurement::{LocatorReading, SizedLine},
     number_field::{DEVIATION_SCALE, LEAST_SHOWN, MOST_SHOWN},
     panel::{button, section, switch},
 };
@@ -26,7 +26,7 @@ const SELECT: &str = "Select";
 /// The lines of a comb inside the limits, and the grey ones outside them.
 pub(super) fn divide_comb(
     options: &LocatorOptions,
-    comb: Vec<(f64, Vec<[f64; 3]>)>,
+    comb: Vec<SizedLine>,
 ) -> [Vec<Vec<[f64; 3]>>; 2] {
     let limits = LEAST_SHOWN.of(options)..=MOST_SHOWN.of(options);
     let (inside, outside): (Vec<_>, Vec<_>) = comb
