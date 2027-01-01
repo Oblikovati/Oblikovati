@@ -283,6 +283,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("{}: {prompt}", tool.name);
     }
 
+    /// Let the clicks pick as the selection tool `command`, for a tool that has its own panel.
+    pub(super) fn pick_as(&mut self, command: &str) {
+        self.frame.pick_tools.stop();
+        self.frame.pick_tools.tool = TOOLS.iter().find(|tool| tool.command == command);
+    }
+
     /// Change the selection of the window by the items of one hit.
     fn change_picks(&mut self, hit: Vec<String>, change: PickChange) {
         let items = change.apply(self.selected_model_items(), hit);

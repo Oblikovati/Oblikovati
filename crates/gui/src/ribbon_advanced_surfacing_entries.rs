@@ -130,7 +130,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
 
 pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let sculpt = vec![
-        entry("Edit CVs", "Surface.CvSculpt"),
+        entry("Edit CVs", "Surface.EditCvs"),
         entry("Patch Precision", "Surface.PatchPrecision"),
         entry("Move CV", "Surface.MoveCv"),
         entry("Move CV Normal", "Surface.MoveCvNormal"),

@@ -97,7 +97,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn sculpt_panel_is_open(&self) -> bool {
-        self.cv_panel_is_open() || self.move_panel_is_open() || self.stroke_panel_is_open()
+        self.cv_panel_is_open()
+            || self.transform_panel_is_open()
+            || self.move_panel_is_open()
+            || self.stroke_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
@@ -124,6 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn commit_pick_or_cv_panel(&mut self, keep_open: bool) -> bool {
         self.commit_pick_panel(keep_open)
             || self.commit_cv_panel(keep_open)
+            || self.commit_transform_panel(keep_open)
             || self.commit_move_panel(keep_open)
             || self.commit_stroke_panel(keep_open)
             || self.commit_section_editor(keep_open)

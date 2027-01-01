@@ -26,7 +26,7 @@ const GLOBAL: &str = "Global";
 const LOCAL: &str = "Local";
 const SENSITIVITY: &str = "Mouse sensitivity";
 /// The step in mm for a drag of 100 pixels.
-const SENSITIVITIES: [&str; 4] = ["1", "5", "10", "50"];
+pub(super) const SENSITIVITIES: [&str; 4] = ["1", "5", "10", "50"];
 const RESET: &str = "Reset";
 const HELP: &str = "Transform > Move: type x y z for the place of the selection, or r x y z for a \
                     step in mm. Mouse buttons: drag with the left button along X, with the middle \
@@ -119,7 +119,12 @@ impl ObjectMove {
     }
 }
 
-fn choice(name: &str, options: &[&str], selected: &str, radio: bool) -> PanelControlSpec {
+pub(super) fn choice(
+    name: &str,
+    options: &[&str],
+    selected: &str,
+    radio: bool,
+) -> PanelControlSpec {
     PanelControlSpec::EnumChoice {
         id: name.into(),
         label: name.into(),
@@ -130,7 +135,7 @@ fn choice(name: &str, options: &[&str], selected: &str, radio: bool) -> PanelCon
 }
 
 /// X, Y and Z in mm. One number counts for all axes, and a missing one is 0.
-fn typed_step(numbers: &[f64]) -> Result<[f64; 3], String> {
+pub(super) fn typed_step(numbers: &[f64]) -> Result<[f64; 3], String> {
     match *numbers {
         [all] => Ok([all; 3]),
         [x, y] => Ok([x, y, 0.0]),

@@ -3,6 +3,7 @@
 //! clicks (#4405).
 
 pub(super) mod cv_moves;
+pub(super) mod cv_transform;
 pub(super) mod object_move;
 
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};

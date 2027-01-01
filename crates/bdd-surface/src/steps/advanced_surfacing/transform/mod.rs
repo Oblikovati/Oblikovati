@@ -13,4 +13,5 @@ mod proportional;
 pub(super) mod sculpted_skin;
 pub(super) mod symmetry_curve;
 pub(super) mod symmetry_fillet;
+pub(super) mod transform_cv;
 mod uniform_scale;
