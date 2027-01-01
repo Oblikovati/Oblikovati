@@ -89,7 +89,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.report_panel_is_open()
             || self.clean_up_panel_is_open()
             || self.canvas_panel_is_open()
-            || self.section_panel_is_open()
+            || self.list_editor_is_open()
             || self.object_look_panel_is_open()
             || self.display_panel_is_open()
             || self.view_form_is_open()
@@ -118,7 +118,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn commit_pick_or_cv_panel(&mut self, keep_open: bool) -> bool {
-        self.commit_pick_panel(keep_open) || self.commit_cv_panel(keep_open)
+        self.commit_pick_panel(keep_open)
+            || self.commit_cv_panel(keep_open)
+            || self.commit_section_editor(keep_open)
+            || self.commit_plane_editor(keep_open)
+            || self.commit_settings_window(keep_open)
     }
 
     /// These panels have no Apply, thus OK always ends them.

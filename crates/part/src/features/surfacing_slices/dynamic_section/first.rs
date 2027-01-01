@@ -61,7 +61,7 @@ impl EvaluatedPart {
         Ok((!keys.is_empty()).then_some((keys, middle)))
     }
 
-    fn key_and_limits(&self, body: &NamedSolid) -> Result<(String, [f64; 6]), String> {
+    pub(super) fn key_and_limits(&self, body: &NamedSolid) -> Result<(String, [f64; 6]), String> {
         let (scope, document) = (self.scope(), self.document_guid());
         let key = hex_key(body.body_reference_key(scope, document)?);
         Ok((
@@ -71,7 +71,7 @@ impl EvaluatedPart {
     }
 }
 
-fn joined([low, high]: [Vec3; 2], own: [f64; 6]) -> [Vec3; 2] {
+pub(super) fn joined([low, high]: [Vec3; 2], own: [f64; 6]) -> [Vec3; 2] {
     [
         [0, 1, 2].map(|axis| low[axis].min(own[axis])),
         [0, 1, 2].map(|axis| high[axis].max(own[axis + 3])),
@@ -96,7 +96,7 @@ fn started(
     config
 }
 
-fn body_reference(body_key: String) -> SurfacingEntityRef {
+pub(super) fn body_reference(body_key: String) -> SurfacingEntityRef {
     SurfacingEntityRef {
         body_key,
         ..Default::default()

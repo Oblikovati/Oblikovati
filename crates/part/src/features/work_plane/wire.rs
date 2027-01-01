@@ -4,7 +4,7 @@
 use super::linked;
 use super::{
     wire_add::{parse_plane_def, redefine_plane},
-    wire_display::{new_settings, require_rectangle, with_display},
+    wire_display::{editable_scalars, new_settings, require_rectangle, with_display},
 };
 use crate::{
     document::PartDocument,
@@ -239,6 +239,7 @@ fn plane_info(
     let info = WorkPlaneInfo {
         index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
+        scalars: editable_scalars(feat.definition(), doc.parameters()),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
     };
     let settings = feat.plane_display_settings();

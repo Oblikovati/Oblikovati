@@ -119,6 +119,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Query Edit", "Edit.QueryEdit"),
         entry("Group", "Edit.Group"),
         entry("Ungroup", "Edit.Ungroup"),
+        entry("Reinvoke Last", "Edit.ReinvokeLast"),
     ]
 }
 
@@ -211,6 +212,10 @@ fn frame_symmetry_entries() -> Vec<SurfacingRibbonEntry> {
             "Toggle Construction Plane",
             "Surface.ToggleConstructionPlane",
         ),
+        entry(
+            "Construction Plane Editor",
+            "Surface.ConstructionPlaneEditor",
+        ),
         entry("Symmetric Modeling", "Surface.Symmetry"),
         entry("Symmetry Plane", "Surface.SymmetryPlane"),
         entry("Align to C-Plane", "Surface.AlignCPlane"),
@@ -222,6 +227,7 @@ fn frame_symmetry_entries() -> Vec<SurfacingRibbonEntry> {
 
 pub(super) fn evaluate_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let mut entries = measurement_entries();
+    entries.extend(window_entries());
     entries.extend(comparison_entries());
     entries.extend([
         entry("Annotate", "Inspect.Annotate"),
@@ -244,7 +250,18 @@ fn measurement_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Closest Point", "Inspect.ClosestPoint"),
         entry("Dynamic Section", "Inspect.DynamicSection"),
         entry("Visual Clip", "Inspect.VisualClip"),
+        entry("Cross Section Editor", "Inspect.CrossSections"),
         entry("Mass Properties", "Inspect.MassProperties"),
+    ]
+}
+
+/// Windows that show values of the session, or that change how the application works.
+fn window_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Information Window", "Inspect.InformationWindow"),
+        entry("Error Log", "Tools.ErrorLog"),
+        entry("General Preferences", "Tools.GeneralPreferences"),
+        entry("Selection Options", "Tools.SelectionOptions"),
     ]
 }
 

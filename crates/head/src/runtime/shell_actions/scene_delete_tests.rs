@@ -93,6 +93,16 @@ fn the_delete_key_asks_before_a_picked_curve_goes_away() {
     assert_eq!(bodies(&mut rt), 2, "one undo step");
 }
 
+#[test]
+fn the_delete_key_tells_that_a_default_plane_stays() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = box_and_line();
+    rt.select_items(vec!["origin/plane/xy".into()]);
+    assert!(press_delete(&mut rt));
+    assert_eq!(rt.status_message(), PROTECTED);
+    assert!(rt.frame.sheet_notice.is_none());
+}
+
 /// Add a line 1 cm beside the last line, and return its ID.
 fn offset_last_line(rt: &mut Runtime) -> u64 {
     let source = rt.feature_order().pop().unwrap().0;

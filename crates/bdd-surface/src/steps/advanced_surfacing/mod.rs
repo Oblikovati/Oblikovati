@@ -20,6 +20,7 @@ mod joints;
 mod label_drag;
 mod layer_rows;
 mod locator_text;
+mod section_lines;
 mod section_view;
 mod selection_sets;
 pub(crate) mod shared;

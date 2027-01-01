@@ -37,6 +37,7 @@ struct SavedOptions {
     ui_scale: Option<(Option<f32>, f32)>,
     dialogs: Option<DialogMemory>,
     view_looks: Option<ViewLooks>,
+    undo_depth: Option<usize>,
 }
 
 impl SavedOptions {
@@ -57,6 +58,7 @@ impl SavedOptions {
             ui_scale: Some((scale.saved_font(), scale.icon())),
             dialogs: Some(state.wire_extensions.panels.memory.clone()),
             view_looks: Some(preferences.view_looks),
+            undo_depth: Some(preferences.options.undo_depth),
         }
     }
 
@@ -97,6 +99,17 @@ impl SavedOptions {
 
     fn restore_preferences(&mut self, state: &mut WorkspaceState) -> Result<(), String> {
         self.restore_keymap(state)?;
+        if let Some(depth) = self.undo_depth {
+            state.set_undo_depth(depth)?;
+        }
+        self.restore_marking_menus(state)?;
+        if let Some(factors) = self.ui_scale {
+            state.preferences_mut().ui_scale = ui_scale_of(factors)?;
+        }
+        Ok(())
+    }
+
+    fn restore_marking_menus(&mut self, state: &mut WorkspaceState) -> Result<(), String> {
         if let Some(menus) = self.marking_menus.take() {
             let mut restored = MarkingMenus::default();
             for menu in menus {
@@ -110,9 +123,6 @@ impl SavedOptions {
             self.marking_menu_display.take(),
         );
         put(&mut preferences.view_looks, self.view_looks.take());
-        if let Some(factors) = self.ui_scale {
-            state.preferences_mut().ui_scale = ui_scale_of(factors)?;
-        }
         Ok(())
     }
 

@@ -2,6 +2,10 @@
 //! The construction plane: the plane whose axes the typed coordinates and the grid use (#4405).
 //! The document keeps the plane, and the session keeps the change to the world axes.
 
+mod editor;
+
+pub(super) use editor::PROTECTED;
+
 use super::{DesktopRuntime, body_flags::BodyAttribute};
 use oblikovati_api::types::{SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT, VariantValue};
 use oblikovati_command_core::SelectorKind;
@@ -30,6 +34,7 @@ pub(super) struct ConstructionPlane {
     /// The documents in which the user went back to the world axes.
     in_world: BTreeSet<DocumentId>,
     awaits_pick: bool,
+    editor: Option<editor::PlaneEditor>,
 }
 
 impl ConstructionPlane {
@@ -44,6 +49,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match command {
             SET => self.set_construction_plane()?,
             TOGGLE => self.toggle_construction_plane()?,
+            editor::EDITOR => self.open_plane_editor()?,
             _ => return Ok(false),
         }
         Ok(true)
@@ -114,7 +120,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((reference, plane))
     }
 
-    fn plane_axes(&mut self, reference: &str) -> Result<ViewportPlaneFrame, String> {
+    pub(super) fn plane_axes(&mut self, reference: &str) -> Result<ViewportPlaneFrame, String> {
         let axes = self.workspace.item_axes(reference);
         let [origin, x_axis, y_axis] = axes.map_err(|cause| cause.to_string())?;
         ViewportPlaneFrame::new(origin, x_axis, y_axis)
