@@ -100,11 +100,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_handles(&mut self) {
         self.refresh_distance_handles();
         self.refresh_blend_ends();
+        self.refresh_keypoints();
     }
 
     pub(super) fn apply_handles(&self, commands: &mut GuiCommandState) {
         self.apply_distance_handles(commands);
         self.apply_blend_drags(commands);
+        self.apply_keypoint_drags(commands);
     }
 
     /// Make the arrows for the present values of the panel.
@@ -208,13 +210,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let was_held = self.holds_handle();
         let consumed = self.try_route_distance_handle(event)
             || self.try_route_blend_drag(event)
+            || self.try_route_keypoint_drag(event)
             || self.delete_key_takes_objects(event)
             || self.consume_runtime_viewport_event(event);
         consumed && !was_held && !self.holds_handle()
     }
 
     fn holds_handle(&self) -> bool {
-        self.holds_distance_handle() || self.holds_blend_drag()
+        self.holds_distance_handle() || self.holds_blend_drag() || self.holds_keypoint()
     }
 
     fn holds_distance_handle(&self) -> bool {

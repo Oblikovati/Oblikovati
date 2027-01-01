@@ -2,6 +2,7 @@
 //! Keypoint Curve: a line, an arc, a circle, or an ellipse from points in space (#4395).
 //!
 //! The API has no kind for it.
+mod drag;
 mod panel;
 mod wire_add;
 

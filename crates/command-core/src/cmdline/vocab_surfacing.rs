@@ -40,6 +40,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.EditPointCurve", "EPCURVE", &["EDITPOINTCURVE"], CommandCategory::Surface, CommandContext::Part, "Draw a 3D NURBS curve through edit points.", "EPCURVE 0,0,0 5,5,0 10,0,0"),
     CommandSpec::new("Surface.BlendCurve", "BLENDCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Create a G1/G2/G3 blend curve between two curves.", "BLENDCURVE (c1) (c2)"),
     CommandSpec::new("Surface.BlendCurveAddPoints", "BLENDCURVEADDPOINTS", &[], CommandCategory::Surface, CommandContext::Part, "Insert, add, or remove the points of a blend curve.", "BLENDCURVEADDPOINTS"),
+    CommandSpec::new("Surface.DragKeypoints", "DRAGKEYPOINTS", &[], CommandCategory::Surface, CommandContext::Part, "Drag a point of keypoint curves; all curves that have the point follow.", "DRAGKEYPOINTS"),
     CommandSpec::new("Surface.BlendCurveEdit", "BLENDCURVEEDIT", &[], CommandCategory::Surface, CommandContext::Part, "Drag the attached ends and the tangents of a blend curve.", "BLENDCURVEEDIT"),
     CommandSpec::new("Surface.BlendCurvePlanarize", "BLENDCURVEPLANARIZE", &[], CommandCategory::Surface, CommandContext::Part, "Lock a blend curve to a plane, or unlock it.", "BLENDCURVEPLANARIZE"),
     CommandSpec::new("Surface.BlendPointMakeMaster", "BLENDPOINTMAKEMASTER", &[], CommandCategory::Surface, CommandContext::Part, "Make the following curve the master of a shared blend point.", "BLENDPOINTMAKEMASTER"),

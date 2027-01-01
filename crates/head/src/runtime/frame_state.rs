@@ -204,6 +204,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
     pub(super) blend_drags: super::blend_drags::BlendDrags,
+    pub(super) keypoint_drags: super::keypoint_drags::KeypointDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
@@ -292,6 +293,7 @@ impl RuntimeFrameState {
         self.pick_tools.stop();
         self.view_tools.stop();
         self.direct_body_pick.stop();
+        self.keypoint_drags.stop();
     }
 
     pub(super) fn from_env() -> Self {

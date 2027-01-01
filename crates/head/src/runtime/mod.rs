@@ -88,6 +88,7 @@ mod image_links;
 pub mod in_place_edit;
 mod input_routing;
 mod key_routing;
+mod keypoint_drags;
 mod line_menu;
 mod live_clipping;
 #[cfg(target_os = "macos")]
