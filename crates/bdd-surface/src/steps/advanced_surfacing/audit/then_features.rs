@@ -13,7 +13,6 @@ use cucumber::{gherkin::Step, then};
     Axis 2 shows Number 2, Offset 5 mm and Scale 1\\.5|\
     Base Blend Control shows Shape, the shape lock is off, Side A Shape shows 1\\.5 and Side B Shape shows 0\\.7|\
     Base Curve Type shows Freeform, Side A Param shows 0\\.25 and Side B Param shows 0\\.4|\
-    Blend Type shows Cubic, 1-3 Boundary Blend shows 0\\.3 and 2-4 Boundary Blend shows 0\\.7|\
     CV Guide Edge shows None and Use Construction Options is on|\
     Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
     Closeout Flanges is on\
@@ -56,7 +55,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     Flow Control shows Start Edge Align, Interior Default and End Connect|\
     Gap Position is Centre line and Gap distance is 4 mm|\
     Gap Position is Primary Side and Gap distance is 5 mm|\
-    Insert at Midpoint is off|\
     Keep Continuity is on at G2|\
     Length shows 20 mm, Normal Distance shows 5 mm, Continuity shows G2 Curvature and Form Factor shows 5\
     )$")]
@@ -163,9 +161,7 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     all four surfaces face the same side as before the save|\
     an impact curve is created|\
     both input surfaces have the boundaries they had before the round|\
-    both surfaces are listed together under the feature|\
-    boundaries 2, 3 and 4 show G0 Position with Rebuild off|\
-    boundary 1 shows G1 Tangent with Rebuild on\
+    both surfaces are listed together under the feature\
     )$")]
 fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);

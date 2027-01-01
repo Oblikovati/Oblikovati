@@ -162,7 +162,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the first curve is reshaped so that its end lies on the second curve|\
     the first curve reports Chord and the second reports Uniform knot spacing|\
     the first curve reports Relaxed and the second reports Tight|\
-    the first influence factor shows 0\\.2 and the second influence factor shows 0\\.5|\
     the first layer of the reference is hidden|\
     the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
     the fit feature lists those 18 triangles of the mesh as its region|\

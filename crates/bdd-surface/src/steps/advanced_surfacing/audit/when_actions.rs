@@ -227,7 +227,6 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the revolve|\
     I save the document, reopen it and choose Edit Feature on the seam|\
     I save the document, reopen it and choose Edit Feature on the skin|\
-    I save the document, reopen it and choose Edit Feature on the square surface|\
     I save the document, reopen it and choose Edit Feature on the surface array|\
     I save the document, reopen it and choose Edit Feature on the tube flange|\
     I save the document, reopen it and choose Edit Feature on the tubular offset|\
@@ -282,7 +281,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I select the four fillets and accept|\
     I select the split curve-on-surface and build|\
     I select the three fillets and then that surface as the primary surface|\
-    I set Blend Type to Cubic|\
     I set Flow Control Start to Edge align, Interior to Free and End to Extend|\
     I set Modify Interior Allowed to Both Start And End|\
     I set Modify Interior Allowed to Only End|\

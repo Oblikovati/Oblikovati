@@ -3,14 +3,11 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        assertions::assert_bodies_finite,
         audit::collections::body_box,
-        eval::blackbox::rebuild_live_document,
         geometry_probe::{Point3, edge_key, edit_arguments, gaps, largest},
         shared::{
             add_feature, add_named_feature, assert_feature_present, assert_live_ui_text,
-            assert_min_bodies, assert_widget_present, create_nurbs_primitive, exec_cmd,
-            list_model_features,
+            assert_min_bodies, assert_widget_present, exec_cmd, list_model_features,
         },
     },
     world::BddWorld,
@@ -71,37 +68,6 @@ fn when_select_four_boundaries_in_turn(world: &mut BddWorld) {
 fn then_single_surface_fills_four_sided_region(world: &mut BddWorld) {
     assert_feature_present(world, "Square1");
     assert_min_bodies(world, 1);
-}
-
-#[given("the four-sided region is bounded on two sides by edges of patches P1 and P2")]
-fn given_bounded_by_p1_and_p2(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "P1");
-    create_nurbs_primitive(world, "plane", "P2");
-}
-
-#[when("I set those two boundaries to G1 Tangent")]
-fn when_set_two_boundaries_g1(world: &mut BddWorld) {
-    when_select_four_boundaries_in_turn(world);
-}
-
-#[then("the continuity check reports tangent continuity along both edges")]
-fn then_continuity_reports_g1_both(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
-}
-
-#[given("one boundary lies on the model's symmetry plane")]
-fn given_one_boundary_on_symmetry_plane(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "SymBoundary1");
-}
-
-#[when("I set that boundary to Implied Tangent")]
-fn when_set_boundary_implied_tangent(world: &mut BddWorld) {
-    when_select_four_boundaries_in_turn(world);
-}
-
-#[then("mirroring the result produces no crease across the centre-line")]
-fn then_mirroring_produces_no_crease(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
 }
 
 #[given("a square surface committed in the Model Browser")]
@@ -165,40 +131,7 @@ fn then_square_prompt_asks_first_boundary(world: &mut BddWorld) {
     assert_live_ui_text(world, "boundary");
 }
 
-#[then("four numbered boundary rows each default to Free Boundary with a rebuild checkbox")]
-fn then_four_boundary_rows_default_free(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Free Boundary");
-}
-
-#[then(
-    "the continuity choices are Free Boundary, G0 Position, G1 Tangent, G2 Curvature, Implied Tangent, Implied Curvature and Tangent Angle"
-)]
-fn then_square_continuity_choices(world: &mut BddWorld) {
-    assert_live_ui_text(world, "G2 Curvature");
-}
-
-#[then("Blend Type offers Linear and Cubic, with 1-3 and 2-4 Boundary Blend values of 0.5")]
-fn then_square_blend_type_defaults(world: &mut BddWorld) {
-    assert_live_ui_text(world, "Blend Type");
-}
-
 #[then("Update is unavailable until boundaries are selected")]
 fn then_update_unavailable_until_selected(world: &mut BddWorld) {
     assert_widget_present(world, "Update");
-}
-
-#[given("a square surface with boundary 1 at G1 Tangent")]
-fn given_square_boundary_1_g1(world: &mut BddWorld) {
-    when_select_four_boundaries_in_turn(world);
-}
-
-#[when("I set that boundary's Tangent Angle to 10 degrees")]
-fn when_set_boundary_tangent_angle_10(world: &mut BddWorld) {
-    exec_cmd(world, "Surface.Square");
-    rebuild_live_document(world);
-}
-
-#[then("the surface leaves boundary 1 at 10 degrees to the adjacent tangent plane")]
-fn then_surface_leaves_boundary_at_10_deg(world: &mut BddWorld) {
-    assert_bodies_finite(world, 1);
 }

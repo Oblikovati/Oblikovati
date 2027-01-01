@@ -164,9 +164,7 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
     three blend surfaces and one base surface are listed as its inputs|\
-    two influence factor fields are available|\
-    two trimmed surfaces exist|\
-    with Blend Type Linear the two influence factor fields are not available\
+    two trimmed surfaces exist\
     )$")]
 fn then_audit_group_49(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);

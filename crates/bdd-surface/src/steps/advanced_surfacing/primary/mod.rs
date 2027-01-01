@@ -7,3 +7,4 @@ mod rail_options;
 mod rail_square;
 mod revolve;
 pub(super) mod skin;
+mod square_options;

@@ -26,7 +26,7 @@ use serde_json::json;
 
 const SQUARE: &str = "SquareSurface";
 /// Rows of the Square panel, one for each boundary.
-const BOUNDARY_ROWS: [&str; 4] = ["First Curve", "Opposite Curve", "First Side", "Second Side"];
+const BOUNDARY_ROWS: [&str; 4] = ["Boundary 1", "Boundary 2", "Boundary 3", "Boundary 4"];
 const PATCH: &str = "SweepPatch";
 const SWEEP: &str = "EdgeSweep";
 const PATH: &str = "ExtrusionPath";

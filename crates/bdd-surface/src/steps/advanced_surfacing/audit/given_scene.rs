@@ -279,8 +279,7 @@ fn given_audit_group_30(world: &mut BddWorld, step: &Step) {
     two surfaces that share an edge|\
     two surfaces with facing edges and two straight profile curves that each touch both edges|\
     two untrimmed surfaces that share one edge within the stitching tolerance|\
-    two walls and a floor surface that meets both walls|\
-    whose boundaries 2, 3 and 4 are G0 Position with Rebuild off\
+    two walls and a floor surface that meets both walls\
     )$")]
 fn given_audit_group_31(world: &mut BddWorld, step: &Step) {
     if step.value == "two surfaces on different layers" {
