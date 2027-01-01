@@ -12,7 +12,6 @@ use super::{
 use crate::{
     feature::surfacing_feature::{
         FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation,
-        mesh_of_body,
     },
     features::{
         panel_input::{PanelInput, PanelRequest},

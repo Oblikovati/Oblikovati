@@ -11,9 +11,8 @@ use crate::{
     feature::{
         non_parametric_base::BrepBodyModel,
         surfacing_feature::{
-            FLAT_PATCH, MeshFeatureOptions, OFFSET_SHELL, SurfacingEvalOptions,
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation,
-            mesh_of_body,
+            FLAT_PATCH, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
+            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, mesh_of_body,
         },
     },
     features::{
