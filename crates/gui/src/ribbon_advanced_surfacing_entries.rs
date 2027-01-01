@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Panel command tables for the unified 7-panel `Surface` Part ribbon tab (#4248).
+//! Panel command tables for the unified 9-panel `Surface` Part ribbon tab (#4248).
 use crate::GuiShellAction;
 
 pub(super) type SurfacingRibbonEntry = (&'static str, GuiShellAction);
@@ -137,10 +137,12 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Set Pivot", "Surface.SetPivot"),
         entry("Local Axes", "Surface.LocalAxes"),
     ];
-    [sculpt, subdiv_entries(), mesh_entries(), pivot].concat()
+    [sculpt, mesh_entries(), pivot].concat()
 }
 
-fn subdiv_entries() -> Vec<SurfacingRibbonEntry> {
+/// These tools have their own panel, because the list of a collapsed panel does not scroll. With
+/// them, the list of Sculpt & Refine is longer than the window (#4405).
+pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Subdiv Bevel", "Surface.SubdivBevel"),
         entry("Subdiv Bridge", "Surface.SubdivBridge"),
