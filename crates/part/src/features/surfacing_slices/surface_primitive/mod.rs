@@ -87,7 +87,13 @@ const SCALARS: [ScalarArg; 8] = [
     },
 ];
 
-pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
+pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = PartSliceSpec {
+    // The user moves a new primitive, or changes its control points, next.
+    selects_result: true,
+    ..surfacing_slice_spec(PRIMITIVE_CONFIG)
+};
+
+const PRIMITIVE_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
     command_id: "Surface.Primitive",
     label: "Surface Primitive",
     tab: "Surface",
@@ -107,7 +113,7 @@ pub(crate) const PRIMITIVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     scalars,
     apply_edit,
     panel_request: panel::request,
-});
+};
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let sizes = shown_primitive(def).map_or([None; 8], |shown| shown.sizes);
