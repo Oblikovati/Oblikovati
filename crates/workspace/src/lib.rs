@@ -189,6 +189,8 @@ mod workspace_camera_tests;
 #[cfg(test)]
 mod workspace_repl_tests;
 #[cfg(test)]
+mod workspace_result_display_tests;
+#[cfg(test)]
 mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
@@ -205,6 +207,7 @@ pub use oblikovati_assembly::{
 };
 pub use oblikovati_drawing::BaselineLayout;
 pub use oblikovati_parameters::ParameterSheet;
+pub use oblikovati_part::ShownLocator;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use project::DesignProject;
 pub use session::OpenDocument;
