@@ -4,8 +4,8 @@
 use crate::{
     catalog::CommandCatalog,
     cmdline::{
-        CommandScrollback, CommandSeverity, CommandToken, CommandWindowState, match_keyword,
-        parse_coord, parse_distance, tokenize_line,
+        CommandScrollback, CommandSeverity, CommandToken, CommandWindowState, WorkingFrame,
+        match_keyword, parse_coord, parse_distance, tokenize_line,
     },
     panel::PanelValue,
     tool::{InteractiveTool, ToolPick, ToolStepOutcome},
@@ -26,6 +26,7 @@ pub struct CommandRepl {
     pending_commit: Option<Box<dyn InteractiveTool>>,
     last_command: Option<String>,
     command_bar_focused: bool,
+    working_frame: Option<WorkingFrame>,
 }
 
 impl CommandRepl {
@@ -39,7 +40,22 @@ impl CommandRepl {
             pending_commit: None,
             last_command: None,
             command_bar_focused: true,
+            working_frame: None,
         }
+    }
+
+    /// The axes of the coordinates that the user types: an origin in the unit of the typed numbers
+    /// and three unit axes. `None` is for the axes of the model.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// let axes = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]];
+    /// repl.set_working_frame(Some(([5.0, 0.0, 0.0], axes)));
+    /// ```
+    pub fn set_working_frame(&mut self, frame: Option<([f64; 3], [[f64; 3]; 3])>) {
+        self.working_frame = frame.map(|(origin, axes)| WorkingFrame { origin, axes });
     }
 
     /// Return a shared reference to the command catalog.
@@ -281,6 +297,10 @@ impl CommandRepl {
                 break;
             };
             let parsed = parse_tool_token(raw, tool.options());
+            let parsed = match self.working_frame {
+                Some(frame) => frame.token_to_model(parsed),
+                None => parsed,
+            };
             let outcome = tool.on_command_token(&parsed);
             let res = self.apply_outcome(tool, outcome, &mut output);
             if !res.error.is_empty() || !res.awaiting {

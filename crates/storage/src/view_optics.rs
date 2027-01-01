@@ -13,7 +13,7 @@ use serde_yaml_ng::Value;
 
 const OPTICS_KEY: &str = "viewOptics";
 
-/// Another scale in the vertical direction, and the clipping planes of one view.
+/// Another scale in the vertical direction, the clipping planes, and the Xray look of one view.
 ///
 /// # Example
 /// ```
@@ -32,6 +32,9 @@ pub struct ViewOptics {
     /// The distances of the near and the far plane in centimeters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub planes: Option<[f64; 2]>,
+    /// How opaque the curves behind the faces are, from 0 to 1, while Xray is on.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub xray: Option<f64>,
 }
 
 impl ViewOptics {
@@ -49,12 +52,13 @@ impl ViewOptics {
         let has_planes = self
             .planes
             .is_none_or(|it| is_positive(it) && it[0] < it[1]);
-        if has_scales && has_planes {
+        let has_opacity = self.xray.is_none_or(|it| (0.0..=1.0).contains(&it));
+        if has_scales && has_planes && has_opacity {
             return Ok(());
         }
         Err(PackageCodecError(format!(
-            "view optics {self:?}: expected scales larger than zero, and a far plane behind the \
-             near plane"
+            "view optics {self:?}: expected scales larger than zero, a far plane behind the \
+             near plane, and an Xray opacity from 0 to 1"
         )))
     }
 }

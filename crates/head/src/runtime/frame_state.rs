@@ -199,7 +199,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) datum_preview: super::datum_preview::DatumPreviewState,
     pub(super) grounded_triad: super::grounded_triad::GroundedTriad,
     pub(super) sketch_frame: super::sketch_frame_tool::SketchFrameTool,
-    pub(super) sketch_grid: Option<super::sketch_grid::GridKey>,
+    pub(super) sketch_grid: Option<(super::sketch_grid::GridKey, bool)>,
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
@@ -211,6 +211,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
     pub(super) view_tools: super::view_tools::ViewTools,
+    pub(super) construction_plane: super::construction_plane::ConstructionPlane,
     pub(super) outlines: selection_presentation::ItemOutlines,
     pub(super) client_graphics: client_graphics::ClientGraphicsState,
     pub(super) point_clouds: super::point_clouds::DrawnPointClouds,
@@ -291,6 +292,7 @@ impl RuntimeFrameState {
     pub(super) fn end_pointer_tools(&mut self) {
         self.pick_tools.stop();
         self.view_tools.stop();
+        self.construction_plane.stop();
         self.direct_body_pick.stop();
     }
 

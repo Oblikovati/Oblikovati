@@ -7,7 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     \"L1\" is the current layer|\
     \"hood\" is marked Exclusive and \"roof\" is not|\
-    \"k1\" comes before \"k2\" at the level where the group was|\
     72 copies are created in one group of the array|\
     Auto Smooth U is on and Max Smoothing Deviation shows 0\\.5 mm|\
     Auto Update is off|\

@@ -64,7 +64,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .and_then(|id| self.run_request(&req(id)?)),
             );
         }
-        self.run_design_view_choice(choice)
+        let done = self.run_design_view_choice(choice);
+        done.or_else(|| self.group_choice(choice))
     }
 
     fn run_direct_browser_choice(

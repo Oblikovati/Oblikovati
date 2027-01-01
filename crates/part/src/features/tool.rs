@@ -21,6 +21,8 @@ use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
+mod typed_point;
+
 /// A reference such as `face:<key>` or `body/0/edge/1`; an option is one word.
 fn is_reference(word: &str) -> bool {
     word.contains([':', '/'])
@@ -34,6 +36,8 @@ pub(crate) struct PartInteractiveTool {
     picks: Vec<String>,
     parameters: ParameterSheet,
     dim_focused: bool,
+    /// The selector of the panel that the user activated.
+    focus: Option<String>,
     step_prompt: String,
 }
 
@@ -52,6 +56,7 @@ impl PartInteractiveTool {
             picks,
             parameters,
             dim_focused: false,
+            focus: None,
             step_prompt: spec.meta.prompt.into(),
         }
     }
@@ -154,17 +159,6 @@ impl PartInteractiveTool {
         self.dim_focused = self.spec.meta.supports_dim_input;
         self.step_prompt = format!("{} (selected: {})", self.spec.meta.prompt, self.picks.len());
         self.continue_with("Recorded Part selection")
-    }
-
-    /// A point does not tell which entity the user wants.
-    fn refuse_point(&self, point: &[f64]) -> ToolStepOutcome {
-        let command = self.spec.meta.command_id;
-        ToolStepOutcome::Rejected {
-            reason: format!(
-                "{command} selection {point:?}: expected an entity; click it, or type its \
-                 reference, for example sketch:1/profile/0, body/0/face/2, or origin/axis/z"
-            ),
-        }
     }
 
     /// The field that a number on the command line changes.
@@ -401,6 +395,10 @@ impl InteractiveTool for PartInteractiveTool {
         panel
     }
 
+    fn focus_selector(&mut self, field_id: Option<&str>) {
+        self.focus = field_id.map(str::to_owned);
+    }
+
     fn dimension_input_focused(&self) -> bool {
         self.dim_focused
     }
@@ -420,7 +418,7 @@ impl InteractiveTool for PartInteractiveTool {
             }
             ToolPick::Entity { id, role } => self.record_pick(format!("{role}:{id}")),
             ToolPick::Point2D(point) => self.refuse_point(&point),
-            ToolPick::Point3D(point) => self.refuse_point(&point),
+            ToolPick::Point3D(point) => self.pick_point(point),
         }
     }
 
@@ -447,7 +445,7 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
         match token {
-            CommandToken::Coord(c) => self.on_viewport_pick(ToolPick::Point3D([c.x, c.y, c.z])),
+            CommandToken::Coord(typed) => self.type_point(typed),
             CommandToken::Value(v) => self.set_primary_value(*v),
             CommandToken::Keyword(word) => self.handle_keyword(word),
         }

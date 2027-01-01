@@ -3,13 +3,11 @@
 
 use crate::input_actions::KEYSYM_CONTROL_L;
 use crate::steps::advanced_surfacing::assertions::{
-    assert_active_tool_running, assert_feature_healthy, live_bodies,
+    assert_active_tool_running, assert_feature_healthy,
 };
 use crate::steps::advanced_surfacing::audit::{
-    collections::{
-        add_centred_patch, add_flat_patch, body_box, body_keys, create_collection,
-        create_set_of_panels, find_collection,
-    },
+    body_groups::{create_group_of_panels, group_bodies, ungroup},
+    collections::{add_centred_patch, add_flat_patch, body_box},
     drawn_panels::click_panel,
     notes::{recall, remember, start_not_made},
 };
@@ -23,29 +21,28 @@ use crate::steps::advanced_surfacing::{
     shared::{click_ui_widget, list_model_features},
     tool_windows::fill_tool,
     transform::known_patch::{middle, move_surface, patch_around},
+    tree_rows::{assert_children, assert_order},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::wire::CollectionsDeleteArgs;
 
 const GROUP: &str = "Group1";
 const GROUPED: [&str; 3] = ["GrpSrf1", "GrpSrf2", "GrpSrf3"];
+const CHILDREN: [&str; 2] = ["k1", "k2"];
 /// The move that the undo and the redo steps use.
 const MOVED_MM: [f64; 3] = [20.0, 0.0, 0.0];
 
 #[when("I group them")]
 fn when_group_them(world: &mut BddWorld) {
-    let bodies = live_bodies(world).into_iter();
-    let keys = bodies.map(|body| body.key).collect();
-    create_collection(world, GROUP, None, Some(keys));
+    let features = list_model_features(world);
+    let names: Vec<&str> = features.iter().map(|it| it.name.as_str()).collect();
+    group_bodies(world, GROUP, &names);
 }
 
 /// Pick one surface of the group with a click, and expect that the application picks all of them.
 fn assert_group_picked_as_one(world: &mut BddWorld, names: &[&str]) {
-    let wanted = body_keys(world, names);
-    let group = find_collection(world, GROUP);
-    assert_eq!(group.body_keys, Some(wanted), "surfaces of the group");
+    assert_children(world, GROUP, names);
     click_panel(world, names[0]);
     assert_reported(world, names);
 }
@@ -78,15 +75,14 @@ fn then_neither_surface_moves(world: &mut BddWorld) {
 
 #[given("a group of three surfaces")]
 fn given_group_of_three_surfaces(world: &mut BddWorld) {
-    create_set_of_panels(world, GROUP, &GROUPED);
+    create_group_of_panels(world, GROUP, &GROUPED);
 }
 
 #[when("I ungroup it")]
 fn when_ungroup_it(world: &mut BddWorld) {
-    let id = find_collection(world, GROUP).id;
-    let client = world.client().expect("wire client");
-    let removed = client.collections().delete(&CollectionsDeleteArgs { id });
-    removed.expect("collections.delete");
+    let features = list_model_features(world);
+    let member = features.first().expect("a member of the group");
+    ungroup(world, GROUP, &member.name);
 }
 
 #[then("the three surfaces can be picked individually")]
@@ -95,6 +91,19 @@ fn then_three_surfaces_pickable_individually(world: &mut BddWorld) {
         click_panel(world, name);
         assert_reported(world, &[name]);
     }
+}
+
+#[given("a group whose children are \"k1\" then \"k2\"")]
+fn given_group_of_two_curves(world: &mut BddWorld) {
+    for name in CHILDREN {
+        ensure_cv_curve(world, name);
+    }
+    group_bodies(world, GROUP, &CHILDREN);
+}
+
+#[then("\"k1\" comes before \"k2\" at the level where the group was")]
+fn then_children_keep_their_order(world: &mut BddWorld) {
+    assert_order(world, &CHILDREN);
 }
 
 #[given("a group translated by 10 mm containing a surface")]
