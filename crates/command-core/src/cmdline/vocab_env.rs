@@ -203,6 +203,8 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("View.DisplayControl", "DISPLAYCONTROL", &[], CommandCategory::View, CommandContext::Global, "Show the control vertices and the hulls of the picked or of all objects.", "DISPLAYCONTROL"),
     CommandSpec::new("View.Xray", "XRAY", &[], CommandCategory::View, CommandContext::Global, "Show and pick the curves behind the faces of the part.", "XRAY"),
     CommandSpec::new("View.DrawStyle", "DRAWSTYLE", &[], CommandCategory::View, CommandContext::Global, "Set the line width of the curves in the view.", "DRAWSTYLE"),
+    CommandSpec::new("View.Toggles", "TOGGLES", &[], CommandCategory::View, CommandContext::Global, "Show or hide the model, the curves, the grid or the construction objects in a window.", "TOGGLES"),
+    CommandSpec::new("View.Show", "SHOW", &[], CommandCategory::View, CommandContext::Global, "Set the kinds of objects that one window or all windows show.", "SHOW"),
     CommandSpec::new("View.ShadedAntiAlias", "SHADEDANTIALIAS", &[], CommandCategory::View, CommandContext::Global, "Smooth the edges of the shaded faces in the view.", "SHADEDANTIALIAS"),
     CommandSpec::new("View.WireframeAntiAlias", "WIREFRAMEANTIALIAS", &[], CommandCategory::View, CommandContext::Global, "Smooth the lines in the view, and set their widths.", "WIREFRAMEANTIALIAS"),
     CommandSpec::new("View.CommandWindow", "COMMANDLINE", &["CMDBAR"], CommandCategory::View, CommandContext::Global, "Toggle the Command Window.", "COMMANDLINE"),

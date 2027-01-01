@@ -126,7 +126,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn front_lines(&self) -> ShownLines {
         ShownLines {
             xray: self.xray_opacity(),
-            ..self.frame.object_looks.shown_lines()
+            ..self.lines_in(self.front_window_id().unwrap_or_default())
         }
     }
 }

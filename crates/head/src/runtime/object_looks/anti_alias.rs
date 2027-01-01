@@ -7,12 +7,11 @@
 use super::{DesktopRuntime, number_of, options_panel};
 use crate::runtime::work_overlay::WorkOverlay;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
-use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_viewport::ViewportFaces;
 use oblikovati_workspace::DocumentFiles;
 
-const SHADED: &str = "View.ShadedAntiAlias";
-const WIREFRAME: &str = "View.WireframeAntiAlias";
+pub(super) const SHADED: &str = "View.ShadedAntiAlias";
+pub(super) const WIREFRAME: &str = "View.WireframeAntiAlias";
 /// The labels of the fields, which are also their names.
 const IS_ON: &str = "Anti-Alias";
 const SAMPLES: &str = "Hardware Anti-Alias";
@@ -150,30 +149,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(panel)
     }
 
-    pub(super) fn anti_alias_panel_is_open(&self) -> bool {
-        let spec = self.shell.property_panel().active_spec();
-        spec.is_some_and(|it| [SHADED, WIREFRAME].contains(&it.command_id.as_str()))
-    }
-
-    /// Accept the panel; `false` when another panel is open. A wrong number keeps it open.
-    pub(super) fn commit_anti_alias_panel(&mut self, keep_open: bool) -> bool {
-        let spec = self.shell.property_panel().active_spec().cloned();
-        let Some(panel) = spec.filter(|_| self.anti_alias_panel_is_open()) else {
-            return false;
-        };
-        match self.apply_anti_alias(&panel) {
-            Err(cause) => {
-                let diagnostic = Diagnostic::new(Severity::Error, &panel.command_id, &cause);
-                self.shell.property_panel_mut().push_diagnostic(diagnostic);
-                self.status_message = cause;
-            }
-            Ok(()) if keep_open => {}
-            Ok(()) => self.shell.close_property_panel(),
-        }
-        true
-    }
-
-    fn apply_anti_alias(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+    pub(super) fn apply_anti_alias(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let mut wanted = smoothing_of(panel)?;
         if panel.command_id == WIREFRAME {
             self.apply_line_widths(panel)?;

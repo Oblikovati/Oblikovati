@@ -37,6 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             closed.map_err(|cause| cause.to_string())
         })?;
         self.frame.parked_sketches.remove(&id);
+        self.frame.object_looks.shown_kinds.forget(id);
         Ok(())
     }
 
@@ -73,7 +74,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn front_window_id(&self) -> Option<u64> {
+    pub(super) fn front_window_id(&self) -> Option<u64> {
         let document = self.workspace.active_document_id()?;
         let front = self.front_of_several(document);
         Some(front.map_or(document.raw(), |window| window.id()))
