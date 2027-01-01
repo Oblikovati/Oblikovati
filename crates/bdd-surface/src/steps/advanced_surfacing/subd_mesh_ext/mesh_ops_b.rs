@@ -2,7 +2,9 @@
 //! Merge, offset, patch, and repair of meshes, and curves on them. The application has the offset
 //! and the hole fill in the Edit Mesh panel (#4304, review of #4453).
 
-use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, triangles_of};
+use super::meshes::{
+    Triangle, add_mesh, begin_mesh_operation, borders, distance_to, fold_near, grid, triangles_of,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -28,14 +30,14 @@ use oblikovati_api::{
     wire::SetCameraArgs,
 };
 
-const MERGE: &str = "Mesh Merge";
+const MERGE: &str = "Merge";
 const OFFSET: &str = "Surface.MeshOffset";
 const FILL: &str = "Surface.MeshHoleFill";
 const POSITIONING: &str = "Mesh Positioning";
 const PROJECT_CURVE: &str = "Mesh Project Curve";
 const PROJECT_NORMAL: &str = "Mesh Project Normal";
 const REPAIR: &str = "Mesh Repair";
-const STITCH: &str = "Mesh Stitch";
+const STITCH: &str = "Stitch";
 const MESH: &str = "WorkMesh";
 const CURVE: &str = "SourceCurve";
 /// Largest distance in cm of a place from the mesh that it is on.
@@ -59,7 +61,7 @@ fn given_three_mesh_pieces(world: &mut BddWorld) {
 
 #[when("I merge them")]
 fn when_merge_meshes(world: &mut BddWorld) {
-    begin(world, MERGE);
+    begin_mesh_operation(world, MERGE);
     for x in [1.4, 6.4, 11.4] {
         pick_at(world, "Meshes", [x, 1.6, 0.0]);
     }
@@ -77,7 +79,7 @@ fn then_one_mesh_contains_three(world: &mut BddWorld) {
 fn given_one_mesh_picked(world: &mut BddWorld) {
     add_mesh(world, MESH, &piece(0.0));
     pick_all(world, &[MESH]);
-    begin(world, MERGE);
+    begin_mesh_operation(world, MERGE);
 }
 
 #[then("Merge is disabled")]
@@ -449,7 +451,7 @@ fn given_seam_gap_1mm_tol_0_5(world: &mut BddWorld) {
 
 #[when(regex = r"^I stitch(?: them)?$")]
 fn when_stitch_meshes(world: &mut BddWorld) {
-    begin(world, STITCH);
+    begin_mesh_operation(world, STITCH);
     pick_at(world, "Meshes", [1.4, 1.6, 0.0]);
     fill_field(world, "Tolerance", "0.5 mm");
     click_ui_widget(world, "OK");

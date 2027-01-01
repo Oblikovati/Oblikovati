@@ -45,3 +45,33 @@ fn a_hole_above_the_limit_gives_the_limit() {
     let cause = fill(&sheet(&[(1, 1)]), 3).expect_err("a hole with 4 edges");
     assert!(cause.contains("at most 3 edges"), "{cause}");
 }
+
+/// Two halves with their own vertices in the line x = 2, 0.0005 cm apart.
+fn cut_sheet() -> TriangleMesh {
+    let mut right = sheet(&[]);
+    right.vertices.iter_mut().for_each(|at| at[0] += 4.0005);
+    crate::surfacing::mesh::joined_meshes(&[sheet(&[]), right])
+}
+
+#[test]
+fn a_weld_closes_the_seam_and_one_that_changes_nothing_is_refused() {
+    let weld = |tolerance| edited_mesh(SurfacingMeshKind::MeshWeld, &cut_sheet(), 0, tolerance);
+    assert_eq!(weld(0.001).expect("a seam").vertices.len(), 45);
+    let cause = weld(0.0001).expect_err("too far apart").to_string();
+    assert!(cause.contains("no vertices"), "{cause}");
+}
+
+/// The dome has a height of 1 in its middle, where the hole is.
+#[test]
+fn a_flat_patch_adds_no_points_and_a_faired_patch_continues_the_dome() {
+    let mut dome = sheet(&[(1, 1), (1, 2), (2, 1), (2, 2)]);
+    for at in &mut dome.vertices {
+        at[2] = 1.0 - 0.1 * ((at[0] - 2.0).powi(2) + (at[1] - 2.0).powi(2));
+    }
+    let count = |factor| {
+        let filled = edited_mesh(SurfacingMeshKind::MeshHoleFill, &dome, 0, factor);
+        filled.expect("filled").vertices.len()
+    };
+    assert_eq!(count(FLAT_PATCH), dome.vertices.len());
+    assert!(count(0.0) > dome.vertices.len());
+}

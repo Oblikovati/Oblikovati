@@ -2,7 +2,9 @@
 //! Sharp edges, intersections, subsets, and welds of meshes. The application has none
 //! of these commands (#4304, review of #4453).
 
-use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, triangles_of};
+use super::meshes::{
+    Triangle, add_mesh, begin_mesh_operation, borders, distance_to, fold_near, grid, triangles_of,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -24,7 +26,7 @@ const RECONSTRUCT: &str = "Mesh Edge Reconstruct";
 const THEORETICAL: &str = "Mesh Extract Theoretical Intersection";
 const INTERSECT: &str = "Mesh Intersect";
 const SUBSET: &str = "Mesh Subset";
-const WELD: &str = "Mesh Weld Vertices";
+const WELD: &str = "Weld Vertices";
 const MESH: &str = "WorkMesh";
 /// Largest distance in cm of a place from the shape that it is on.
 const ON_CM: f64 = 1e-3;
@@ -241,6 +243,9 @@ fn then_new_mesh_100_tris(world: &mut BddWorld) {
 fn given_mesh_duplicated_seam_verts(world: &mut BddWorld) {
     let half = |low: f64| grid([low, 0.0], [low + 4.0, 4.0], 4, |_, _| 0.0, |_, _| true);
     add_mesh(world, MESH, &[half(0.0), half(4.0005)].concat());
+    // The weld takes the place of its source, thus the seam is measured here.
+    let open = borders(&triangles_of(world, MESH)).len();
+    assert_eq!(open, 2, "borders before the weld");
 }
 
 #[given("a mesh with no coincident vertices")]
@@ -250,7 +255,7 @@ fn given_mesh_no_coincident_verts(world: &mut BddWorld) {
 
 #[when("I weld vertices")]
 fn when_weld_vertices(world: &mut BddWorld) {
-    begin(world, WELD);
+    begin_mesh_operation(world, WELD);
     pick_at(world, "Meshes", [1.4, 1.6, 0.0]);
     fill_field(world, "Tolerance", "0.01 mm");
     click_ui_widget(world, "OK");
@@ -260,8 +265,7 @@ fn when_weld_vertices(world: &mut BddWorld) {
 #[then("the seam vertices are merged and shading is continuous across the seam")]
 fn then_seam_vertices_merged(world: &mut BddWorld) {
     let mesh = triangles_of(world, &made(world));
-    let counts = [triangles_of(world, MESH), mesh.clone()].map(|mesh| borders(&mesh).len());
-    assert_eq!(counts, [2, 1], "borders before and after");
+    assert_eq!(borders(&mesh).len(), 1, "borders after the weld");
     assert!(
         distance_to(&mesh, [4.0002, 2.0, 0.0]) < ON_CM,
         "expected the seam closed"

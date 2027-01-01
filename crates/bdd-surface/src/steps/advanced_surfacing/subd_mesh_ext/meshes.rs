@@ -5,8 +5,10 @@
 
 use crate::{
     steps::advanced_surfacing::{
+        edit_panel::set_open_choice,
         geometry_probe::{Point3, distance, dot, minus},
         shared::add_named_feature,
+        tool_picks::begin,
         visible_region::drawn_triangles,
     },
     world::BddWorld,
@@ -67,6 +69,15 @@ fn stl(triangles: &[Triangle]) -> String {
 pub(crate) fn add_mesh(world: &mut BddWorld, name: &str, triangles: &[Triangle]) {
     let args = json!({ "path": stl(triangles), "solid": false });
     add_named_feature(world, "mesh", args, name);
+}
+
+/// Open the Edit Mesh panel, and choose one of its operations.
+///
+/// # Example
+/// `begin_mesh_operation(world, "Merge");`
+pub(crate) fn begin_mesh_operation(world: &mut BddWorld, operation: &str) {
+    begin(world, "Surface.EditMesh");
+    set_open_choice(world, "Operation", operation);
 }
 
 /// The triangles of the mesh that the feature `name` made.

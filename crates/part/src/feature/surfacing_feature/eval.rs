@@ -431,5 +431,8 @@ pub(super) fn is_in_place_mesh(kind: SurfacingMeshKind) -> bool {
             | SurfacingMeshKind::MeshReduce
             | SurfacingMeshKind::MeshHoleFill
             | SurfacingMeshKind::MeshOffset
+            | SurfacingMeshKind::MeshWeld
+            | SurfacingMeshKind::MeshStitch
+            | SurfacingMeshKind::MeshMerge
     )
 }

@@ -372,6 +372,9 @@ pub enum SurfacingMeshKind {
     MeshHoleFill,
     MeshOffset,
     FitNurbsFromMesh,
+    MeshWeld,
+    MeshStitch,
+    MeshMerge,
 }
 
 impl SurfacingMeshKind {
@@ -383,6 +386,9 @@ impl SurfacingMeshKind {
             Self::MeshReduce => "MeshReduce",
             Self::MeshHoleFill => "MeshHoleFill",
             Self::MeshOffset => "MeshOffset",
+            Self::MeshWeld => "MeshWeld",
+            Self::MeshStitch => "MeshStitch",
+            Self::MeshMerge => "MeshMerge",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -395,6 +401,9 @@ impl SurfacingMeshKind {
             Self::MeshReduce => "Mesh Reduce",
             Self::MeshHoleFill => "Mesh Hole Fill",
             Self::MeshOffset => "Mesh Offset",
+            Self::MeshWeld => "Mesh Weld Vertices",
+            Self::MeshStitch => "Mesh Stitch",
+            Self::MeshMerge => "Mesh Merge",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

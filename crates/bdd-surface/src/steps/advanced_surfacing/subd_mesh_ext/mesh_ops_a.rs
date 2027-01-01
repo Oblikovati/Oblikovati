@@ -2,7 +2,9 @@
 //! Surfaces from meshes and scans, and mesh borders, bridges, collars, and cuts. The application
 //! has Fit Surface only (#4304, review of #4453).
 
-use super::meshes::{Triangle, add_mesh, borders, distance_to, grid, triangles_of};
+use super::meshes::{
+    Triangle, add_mesh, begin_mesh_operation, borders, distance_to, grid, triangles_of,
+};
 use crate::{
     steps::{
         advanced_surfacing::{
@@ -28,7 +30,7 @@ use serde_json::json;
 const DISPLACEMENT: &str = "Displacement Map to Mesh";
 const FIT_SCAN: &str = "Fit Scan";
 const FIT_SURFACE: &str = "Surface.FitSurface";
-const BOUNDARIES: &str = "Mesh Boundaries";
+const BOUNDARIES: &str = "Boundaries";
 const BRIDGE: &str = "Mesh Bridge";
 const COLLAR: &str = "Mesh Collar";
 const CUT: &str = "Mesh Cut";
@@ -207,7 +209,7 @@ fn given_open_mesh_one_border(world: &mut BddWorld) {
 
 #[when(regex = r"^I extract its boundar(?:y|ies)$")]
 fn when_extract_mesh_boundaries(world: &mut BddWorld) {
-    begin(world, BOUNDARIES);
+    begin_mesh_operation(world, BOUNDARIES);
     pick_at(world, "Meshes", [0.6, 0.4, 0.0]);
     accept(world);
 }

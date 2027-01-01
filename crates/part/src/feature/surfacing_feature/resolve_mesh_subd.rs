@@ -15,7 +15,7 @@ use super::resolve::ResolveCtx;
 use super::resolve_pieces::surface_and_parts;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
-use crate::surfacing::mesh::TriangleMesh;
+use crate::surfacing::mesh::{TriangleMesh, joined_meshes};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::subd::spaced_cage;
 
@@ -93,6 +93,13 @@ pub(super) fn refresh_mesh_surface(
         return Ok(());
     };
     *mesh = mesh_of_body(ctx.snapshot, r, ctx.self_id)?;
+    // Only a merge has more than one source.
+    let others = ctx.refs.body_refs.iter().skip(1);
+    let others = others.map(|it| mesh_of_body(ctx.snapshot, it, ctx.self_id));
+    let others = others.collect::<Result<Vec<_>, _>>()?;
+    if !others.is_empty() {
+        *mesh = joined_meshes(&[vec![std::mem::take(mesh)], others].concat());
+    }
     Ok(())
 }
 
