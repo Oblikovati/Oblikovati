@@ -62,7 +62,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let keys = self.filtered_keys(kind, bodies)?;
                 bodies.retain(|body| keys.contains(&body.key));
             }
-            BodyKind::Normal | BodyKind::Seen | BodyKind::Templates => {}
+            BodyKind::Normal | BodyKind::Seen | BodyKind::Templates | BodyKind::Set => {}
         }
         Ok(())
     }

@@ -37,6 +37,7 @@ pub(in crate::runtime) mod properties;
 mod representations;
 pub(in crate::runtime) mod requests;
 mod scene_delete;
+pub(in crate::runtime) mod selection_sets;
 pub(in crate::runtime) mod sheet_tools;
 pub(in crate::runtime) mod sketch_doctor;
 mod sketch_format_rows;

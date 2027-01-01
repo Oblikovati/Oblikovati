@@ -78,8 +78,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn is_head_owned_contextual_panel(&self) -> bool {
         self.workspace.repl().active_tool().is_none()
             && self.shell.property_panel().active_spec().is_some_and(|s| {
-                let is_in = |area: &&str| s.command_id.starts_with(area);
-                ["Freeform.", "Analysis.", "Layers."].iter().any(is_in) || s.command_id == VISIBLE
+                let areas = ["Freeform.", "Analysis.", "Layers.", "Select.", VISIBLE];
+                areas.iter().any(|area| s.command_id.starts_with(area))
             })
             || self.blend_point_panel_is_open()
             || self.mirror_panel_is_open()
@@ -92,7 +92,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.object_look_panel_is_open()
             || self.display_panel_is_open()
             || self.view_form_is_open()
-            || self.pick_panel_is_open()
     }
 
     pub(super) fn commit_head_owned_contextual_panel(&mut self, keep_open: bool) -> bool {
@@ -123,6 +122,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_section_panel()
             || self.commit_group_panel()
             || self.commit_layer_panel()
+            || self.commit_set_panel()
+            || self.commit_set_choice()
     }
 
     fn commit_freeform_panel(&mut self, keep_open: bool) -> bool {
