@@ -66,6 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_direct_body_command(command)?
+            || self.try_curve_tool_command(command)?
             || self.try_cv_move_command(command)?
             || self.try_cv_transform_command(command)?
             || self.try_object_move_command(command)

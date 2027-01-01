@@ -201,6 +201,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_section_plane_click(position)
             || self.try_route_construction_click(position)
             || self.try_route_direct_body_click(position)
+            || self.try_route_curve_tool_click(position)
             || self.press_query_edit(position)
     }
 

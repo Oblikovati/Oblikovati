@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Orientation of meshes and surfaces, sorted sections, and visual clip (#4304).
 
-use crate::steps::advanced_surfacing::{
-    audit::{
-        collections::{body_keys, find_collection},
-        drawn_panels::{click_panel, click_place, look_down_at},
+use crate::steps::{
+    advanced_surfacing::{
+        audit::{
+            body_groups::pick_bodies,
+            collections::{body_keys, find_collection},
+            drawn_panels::{click_panel, click_place, look_down_at},
+        },
+        eval::blackbox::assert_selection_count,
+        geometry_probe::{Point3, dot, edit_arguments},
+        section_view::{add_sectioned_box, assert_half_drawn, click_hidden_half, clip},
+        shared::{create_cv_curve, list_model_features, start_named_tool},
+        subd_mesh_ext::meshes::{Triangle, add_mesh, cross, triangles_of},
+        surfaces_ext::orientation::{add_facing, drawn_normal_z},
     },
-    eval::blackbox::assert_selection_count,
-    geometry_probe::{Point3, dot, edit_arguments},
-    section_view::{add_sectioned_box, assert_half_drawn, click_hidden_half, clip},
-    shared::{create_cv_curve, list_model_features, start_named_tool},
-    subd_mesh_ext::meshes::{Triangle, add_mesh, cross, triangles_of},
-    surfaces_ext::orientation::{add_facing, drawn_normal_z},
+    expect,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
@@ -203,7 +207,11 @@ fn given_two_x_one_z_sections(world: &mut BddWorld) {
 
 #[when(regex = r#"^I sort (?:sections|them)$"#)]
 fn when_sort_sections(world: &mut BddWorld) {
+    let features = list_model_features(world);
+    let sections: Vec<&str> = features.iter().map(|it| it.name.as_str()).collect();
+    pick_bodies(world, &sections);
     start_named_tool(world, "Sort Sections");
+    expect::status(world, &[&format!("{} curves sorted", sections.len())]);
 }
 
 /// The layer `layer` has exactly the curves `sections`.

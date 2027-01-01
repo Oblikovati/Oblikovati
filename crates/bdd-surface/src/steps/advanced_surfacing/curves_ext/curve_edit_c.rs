@@ -2,17 +2,27 @@
 //! Curve editing (part C: text, project, align) black-box steps (#4304).
 
 use crate::{
-    steps::advanced_surfacing::{
-        assertions::assert_feature_healthy,
-        audit::collections::add_centred_patch,
-        eval::blackbox::ensure_cv_curve,
-        geometry_probe::{distance, edge_degree, edge_poles, edge_spans, edge_spline},
-        nav_pick::view_pick::pick_place_with,
-        shared::{
-            add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve, exec_cmd,
-            list_model_features, start_named_tool, submit_line_raw,
+    steps::{
+        advanced_surfacing::{
+            assertions::assert_feature_healthy,
+            audit::{
+                collections::add_centred_patch,
+                drawn_panels::{click_place, look_down_at},
+            },
+            eval::blackbox::ensure_cv_curve,
+            geometry_probe::{
+                Point3, SAME_POINT_CM, distance, edge_degree, edge_poles, edge_samples, edge_spans,
+                edge_spline,
+            },
+            nav_pick::view_pick::pick_place_with,
+            shared::{
+                add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve,
+                exec_cmd, list_model_features, start_named_tool, submit_line_raw,
+            },
+            tool_picks::{keep_features, made},
+            tool_windows::fill_tool,
         },
-        tool_windows::fill_tool,
+        expect,
     },
     world::BddWorld,
 };
@@ -20,6 +30,8 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 const PROJECT_TANGENT: &str = "Project Tangent";
+/// The ends of the curve that `ensure_cv_curve` makes (cm).
+const SOURCE_ENDS: [Point3; 2] = [[0.0; 3], [10.0, 0.0, 0.0]];
 
 fn closed_curve_count(world: &BddWorld) -> usize {
     let is_closed = |name: &str| {
@@ -98,8 +110,13 @@ fn then_rebuilt_curve_deg3_4spans(world: &mut BddWorld) {
 #[then("its start becomes B and its end becomes A")]
 #[then("the curve's start and end are swapped and the arrow flips")]
 fn then_curve_reversed(world: &mut BddWorld) {
-    assert_feature_healthy(world, "ReversedCurve1");
-    assert_min_features(world, 2);
+    let [start, end] = SOURCE_ENDS;
+    let found = edge_samples(world, &made(world), 0, 2);
+    let gap = distance(found[0], end).max(distance(found[1], start));
+    assert!(
+        gap <= SAME_POINT_CM,
+        "expected {end:?} to {start:?}, got {found:?}"
+    );
 }
 
 #[given("the NURBS circle prompt")]
@@ -213,19 +230,18 @@ fn when_rebuild_deg3_4_spans(world: &mut BddWorld) {
     );
 }
 
+/// The first click shows the arrow, which starts at the middle of the curve. The second click is on
+/// the arrow.
 #[when("I reverse it")]
 #[when("I click the arrow")]
 fn when_reverse_curve(world: &mut BddWorld) {
-    let id = edit_curve_c_id(world);
-    add_named_feature(
-        world,
-        "editCurve",
-        json!({
-            "curve": { "featureId": id },
-            "operation": "reverse"
-        }),
-        "ReversedCurve1",
-    );
+    let middle = edge_samples(world, "EditCrvC", 0, 3)[1];
+    keep_features(world);
+    start_named_tool(world, "Reverse Curve");
+    look_down_at(world, middle);
+    click_place(world, middle);
+    expect::status(world, &["Click the arrow"]);
+    click_place(world, middle);
 }
 
 #[when(regex = r#"^I create the text "([^"]+)" in a chosen system font$"#)]

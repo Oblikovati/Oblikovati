@@ -5,8 +5,9 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::live_bodies,
+            audit::drawn_panels::{click_place, look_down_at},
             domain_checks::{create_keypoint_circle, create_keypoint_line},
-            geometry_probe::{Point3, SAME_POINT_CM, distance, edge_samples},
+            geometry_probe::{Point3, SAME_POINT_CM, body_edges, distance, edge_samples},
             shared::{add_named_feature, list_model_features, start_named_tool},
             tool_picks::{accept, begin, made, pick_edge_near, pick_face_near},
         },
@@ -18,6 +19,10 @@ use cucumber::{given, then, when};
 use serde_json::json;
 
 type Line = [Point3; 2];
+
+/// Places on each line, with its two ends.
+const PLACES: usize = 9;
+const VIEW_CENTER: Point3 = [5.0, 5.0, 0.0];
 
 const PAIRWISE_LINES: [Line; 3] = [
     [[0.0, 2.0, 0.0], [10.0, 2.0, 0.0]],
@@ -48,7 +53,18 @@ fn given_two_lines_crossing_midpoints(world: &mut BddWorld) {
 
 #[when("I intersect and detach them")]
 fn when_intersect_and_detach(world: &mut BddWorld) {
+    let lines: Vec<_> = live_bodies(world)
+        .into_iter()
+        .flat_map(|body| body_edges(world, body, PLACES))
+        .collect();
     start_named_tool(world, "Intersect Curves and Detach");
+    look_down_at(world, VIEW_CENTER);
+    for line in &lines {
+        // No other line comes near this place.
+        click_place(world, line[1]);
+    }
+    expect::status(world, &[&format!("{} items selected", lines.len())]);
+    world.tap_key("enter").expect("press Enter");
 }
 
 /// Fraction along `line`, in the XY plane, where `other` crosses it between its two ends.
@@ -84,8 +100,8 @@ fn same_piece(a: Line, b: Line) -> bool {
 fn assert_split_at_crossings(world: &BddWorld, lines: &[Line]) {
     let expected: Vec<_> = lines.iter().flat_map(|l| pieces_of(*l, lines)).collect();
     let found: Vec<_> = live_bodies(world)
-        .iter()
-        .map(|body| edge_samples(world, &body.feature_name, 0, 2))
+        .into_iter()
+        .flat_map(|body| body_edges(world, body, 2))
         .map(|ends| [ends[0], ends[1]])
         .collect();
     let missing = expected

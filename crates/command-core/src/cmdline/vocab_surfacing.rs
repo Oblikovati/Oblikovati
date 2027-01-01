@@ -70,6 +70,10 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.TrimCurve", "TRIMCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Trim a curve where a cutting curve crosses it.", "TRIMCURVE (curve) (cutting curve)"),
     CommandSpec::new("Surface.CombineCurves", "COMBINECURVES", &[], CommandCategory::Surface, CommandContext::Part, "Make the 3D curve of a plan curve and an elevation curve.", "COMBINECURVES (plan) (elevation)"),
     CommandSpec::new("Surface.LineTangent", "LINETANGENT", &[], CommandCategory::Surface, CommandContext::Part, "Make a line that touches two curves.", "LINETANGENT (curve) (curve)"),
+    CommandSpec::new("Surface.CurveAddPoints", "CURVEADDPOINTS", &[], CommandCategory::Surface, CommandContext::Part, "Add points after an end of a curve, one with each click.", "CURVEADDPOINTS"),
+    CommandSpec::new("Surface.BreakAtInflections", "BREAKINFLECTIONS", &[], CommandCategory::Surface, CommandContext::Part, "Divide curves where their curvature changes direction.", "BREAKINFLECTIONS (curves)"),
+    CommandSpec::new("Surface.IntersectAndDetach", "INTERSECTDETACH", &[], CommandCategory::Surface, CommandContext::Part, "Divide curves where they cross each other.", "INTERSECTDETACH (curves)"),
+    CommandSpec::new("Surface.SortSections", "SORTSECTIONS", &[], CommandCategory::Surface, CommandContext::Part, "Put section curves on layers by the axis that is normal to them.", "SORTSECTIONS (curves)"),
     // Surface — Sculpt, Deform & Mesh
     CommandSpec::new("Surface.EditCvs", "EDITCVS", &["CVMOVE"], CommandCategory::Surface, CommandContext::Part, "Interactively sculpt control vertices of curves or surfaces.", "EDITCVS (surface)"),
     CommandSpec::new("Surface.LatticeFfd", "LATTICEFFD", &["FFD"], CommandCategory::Surface, CommandContext::Part, "Deform geometry using a free-form deformation lattice.", "LATTICEFFD (surface)"),
