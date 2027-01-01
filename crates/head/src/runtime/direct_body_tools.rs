@@ -2,6 +2,7 @@
 //! Tools without options: they change the selected bodies at once, or each body that the user
 //! clicks (#4405).
 
+pub(super) mod construction_vector;
 pub(super) mod cv_moves;
 pub(super) mod object_move;
 pub(super) mod object_pivot;

@@ -6,6 +6,7 @@ mod form;
 
 use crate::runtime::{DesktopRuntime, view_tools::TypedNumbers};
 use form::RESET;
+pub(super) use form::{length as length_field, reset_button};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, Vec3};
 use oblikovati_viewport::ViewportPlaneFrame;
@@ -102,7 +103,7 @@ impl ObjectPivotTool {
 }
 
 /// A point in cm of the part, from a place along the axes of the construction plane.
-fn in_part([x, y, z]: [f64; 3], plane: Option<&ViewportPlaneFrame>) -> [f64; 3] {
+pub(super) fn in_part([x, y, z]: [f64; 3], plane: Option<&ViewportPlaneFrame>) -> [f64; 3] {
     let Some(plane) = plane else {
         return [x, y, z];
     };
@@ -303,7 +304,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The length of an expression of the front part. A number without a unit is in mm.
-    fn length_cm(&self, text: &str) -> Result<f64, String> {
+    pub(super) fn length_cm(&self, text: &str) -> Result<f64, String> {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let part = part.ok_or("expected an open part")?;
         if let Ok(mm) = text.trim().parse::<f64>() {

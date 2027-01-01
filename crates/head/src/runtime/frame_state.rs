@@ -219,6 +219,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
+    pub(super) construction_vector:
+        super::direct_body_tools::construction_vector::ConstructionVector,
     pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
@@ -318,6 +320,7 @@ impl RuntimeFrameState {
         self.cv_moves.stop();
         self.object_move.stop();
         self.object_pivot.stop();
+        self.construction_vector.stop();
         self.keypoint_drags.stop();
     }
 

@@ -301,6 +301,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.Scale", "Scale"),
     ("Surface.Move", "Move"),
     ("Surface.SetPivot", "Set Pivot"),
+    ("Surface.ConstructionVector", "Construction Vector"),
     ("Surface.CenterPivot", "Center Pivot"),
     ("Surface.MoveCv", "Move CV"),
     ("Surface.MoveCvNormal", "Move CV Normal"),

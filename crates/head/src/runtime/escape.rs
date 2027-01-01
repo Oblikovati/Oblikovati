@@ -111,6 +111,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.end_cv_move()
             || self.end_object_move()
             || self.end_object_pivot()
+            || self.end_construction_vector()
             || self.end_spatial_relation()
             || self.end_spatial_edit()
             || self.close_spatial_pick_list()

@@ -30,7 +30,10 @@ fn toggle(name: &str, checked: bool) -> PanelControlSpec {
     }
 }
 
-fn length(name: &str, expression: &str) -> PanelControlSpec {
+pub(in crate::runtime::direct_body_tools) fn length(
+    name: &str,
+    expression: &str,
+) -> PanelControlSpec {
     PanelControlSpec::QuantityInput {
         id: name.into(),
         label: name.into(),
@@ -49,7 +52,7 @@ fn shown_line(name: &str, place: [f64; 3]) -> PanelControlSpec {
     }
 }
 
-fn reset_button() -> PanelControlSpec {
+pub(in crate::runtime::direct_body_tools) fn reset_button() -> PanelControlSpec {
     PanelControlSpec::Button {
         id: RESET.into(),
         label: RESET.into(),

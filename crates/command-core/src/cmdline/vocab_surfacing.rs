@@ -103,6 +103,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.FitNurbsFromMesh", "FITNURBS", &["MESH2NURBS"], CommandCategory::Surface, CommandContext::Part, "Fit analytic NURBS patches from a polygon mesh.", "FITNURBS (mesh)"),
     // Surface — Pivot, Construction Aids & Symmetry
     CommandSpec::new("Surface.CenterPivot", "CENTERPIVOT", &[], CommandCategory::Surface, CommandContext::Part, "Put the pivots of the selected objects at their centers.", "CENTERPIVOT"),
+    CommandSpec::new("Surface.ConstructionVector", "CVECTOR", &[], CommandCategory::Surface, CommandContext::Part, "Make a work axis from a typed place toward another one.", "CVECTOR"),
     CommandSpec::new("Surface.SetPivot", "SETPIVOT", &[], CommandCategory::Surface, CommandContext::Part, "Put the pivots of the selected objects at a typed place.", "SETPIVOT 10 10 0"),
     CommandSpec::new("Surface.LocalAxes", "LOCALAXES", &[], CommandCategory::Surface, CommandContext::Part, "Toggle local coordinate axes display for surfacing.", "LOCALAXES"),
     CommandSpec::new("Surface.ConstructionPlane", "CPLANE", &[], CommandCategory::Surface, CommandContext::Part, "Create a surfacing construction plane.", "CPLANE"),
