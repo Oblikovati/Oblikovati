@@ -20,13 +20,12 @@ pub struct GuiSelectionWindow {
 /// The window is above the model and below all panels. Its border tells which entities it takes:
 /// a full line only complete ones, a broken line also those that cross it.
 pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
+    draw_lasso(ui, request);
     let Some(window) = request.commands.selection_window else {
         return;
     };
     let scale = request.layout_scale();
-    let [from, to] = window
-        .corners
-        .map(|corner| [0, 1].map(|axis| corner[axis] as f32 / scale[axis]));
+    let [from, to] = window.corners.map(|corner| in_points(corner, scale));
     let low = [from[0].min(to[0]), from[1].min(to[1])];
     let high = [from[0].max(to[0]), from[1].max(to[1])];
     let bounds = [low[0], low[1], high[0], high[1]];
@@ -36,6 +35,28 @@ pub(crate) fn draw(ui: &imgui::Ui, request: &GuiFrameRequest) {
     };
     crate::declarative::accessible_values::record_annotation(name, "", bounds, None);
     draw_window(ui, [low, high], window.crossing);
+}
+
+fn in_points(pixel: [i32; 2], scale: [f32; 2]) -> [f32; 2] {
+    [0, 1].map(|axis| pixel[axis] as f32 / scale[axis])
+}
+
+/// The line that the pointer drew, and a broken line from its end to its start.
+fn draw_lasso(ui: &imgui::Ui, request: &GuiFrameRequest) {
+    let scale = request.layout_scale();
+    let line = request.commands.selection_lasso.iter();
+    let line: Vec<_> = line.map(|pixel| in_points(*pixel, scale)).collect();
+    let [Some(first), Some(last)] = [line.first(), line.last()] else {
+        return;
+    };
+    let color = ui.style_color(StyleColor::CheckMark);
+    let list = ui.get_background_draw_list();
+    for ends in line.windows(2) {
+        list.add_line(ends[0], ends[1], color).build();
+    }
+    for [start, end] in dashes(&[*last, *first], DASH) {
+        list.add_line(start, end, color).build();
+    }
 }
 
 fn draw_window(ui: &imgui::Ui, [low, high]: [[f32; 2]; 2], crossing: bool) {

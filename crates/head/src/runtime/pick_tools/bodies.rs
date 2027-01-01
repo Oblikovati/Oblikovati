@@ -38,19 +38,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn bodies_of(&mut self, kind: BodyKind) -> Result<Vec<BodyInfo>, String> {
         let templates = self.template_bodies();
         let is_template = |body: &BodyInfo| templates.iter().any(|it| it.key == body.key);
-        let subdivisions = match kind {
-            BodyKind::Subdivision => self.subdivision_features()?,
-            _ => BTreeSet::new(),
-        };
-        let is_wanted = |body: &BodyInfo| match kind {
-            BodyKind::Templates => is_template(body),
-            BodyKind::Subdivision => !is_template(body) && subdivisions.contains(&body.feature_id),
-            BodyKind::Layer => !is_template(body) && body.face_keys.is_some(),
-            BodyKind::Normal | BodyKind::Seen => !is_template(body),
-        };
         let mut bodies = self.shown_bodies()?;
-        bodies.retain(is_wanted);
+        bodies.retain(|body| is_template(body) == (kind == BodyKind::Templates));
+        self.retain_kind(kind, &mut bodies)?;
+        if self.frame.pick_tools.options.skips_locked_layers() {
+            self.leave_out_locked_layers(&mut bodies);
+        }
         Ok(bodies)
+    }
+
+    fn retain_kind(&mut self, kind: BodyKind, bodies: &mut Vec<BodyInfo>) -> Result<(), String> {
+        match kind {
+            BodyKind::Subdivision => {
+                let features = self.subdivision_features()?;
+                bodies.retain(|body| features.contains(&body.feature_id));
+            }
+            BodyKind::Layer => bodies.retain(|body| body.face_keys.is_some()),
+            BodyKind::Chain | BodyKind::Component | BodyKind::Reference => {
+                if kind == BodyKind::Reference {
+                    let files = self.reference_files();
+                    bodies.retain(|body| files.contains_key(&body.feature_id));
+                }
+                let keys = self.filtered_keys(kind, bodies)?;
+                bodies.retain(|body| keys.contains(&body.key));
+            }
+            BodyKind::Normal | BodyKind::Seen | BodyKind::Templates => {}
+        }
+        Ok(())
     }
 
     /// The bodies that the view shows. A hidden layer hides its bodies too.
@@ -113,7 +127,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The outline of an item as the view shows it. A line that goes behind the eye stays out.
-    fn pixel_lines(&mut self, item: &str) -> Result<Vec<[Pixel; 2]>, String> {
+    pub(super) fn pixel_lines(&mut self, item: &str) -> Result<Vec<[Pixel; 2]>, String> {
         let outline = self.outline_of(item)?;
         let shown = outline.iter().filter_map(|[from, to]| {
             let [from, to] = [*from, *to].map(|at| self.view_pixel(at));

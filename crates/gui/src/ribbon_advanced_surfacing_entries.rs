@@ -29,9 +29,10 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 14] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
+        entry("Drag Keypoints", "Surface.DragKeypoints"),
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
@@ -97,6 +98,8 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Non-p Scale", "Surface.ScaleNonProportional"),
+        entry("Rotational Scale", "Surface.RotationalScale"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),

@@ -4,7 +4,7 @@
 
 use super::pick_objects::{OVERLAPPED, add_overlapped};
 use super::view_pick::{
-    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs,
+    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs, start_pick,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -13,13 +13,15 @@ use crate::steps::{
             collections::{
                 add_flat_patch, body_box, body_keys, create_collection, create_set_of_panels,
             },
-            drawn_panels::{click_place, look_down_at},
+            drawn_panels::{click_panel, click_place, look_down_at},
             saved_clouds::attach_cloud,
         },
+        edit_panel::set_open_choice,
         eval::blackbox::set_viewport_display_mode,
         eval_ext2::locators::{add_points, measure},
         geometry_probe::Point3,
-        shared::{click_ui_widget, send_key, start_named_tool},
+        shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
+        surfaces_ext::faces::add_cube,
         tree_rows::shown_rows,
     },
     expect,
@@ -27,7 +29,11 @@ use crate::steps::{
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::{SHADED_RENDERING, WIREFRAME_RENDERING};
+use oblikovati_api::{
+    types::{SHADED_RENDERING, WIREFRAME_RENDERING},
+    wire::{CreateDocumentArgs, SaveDocumentAsArgs},
+};
+use serde_json::json;
 
 const MEMBERS: [&str; 3] = ["Member1", "Member2", "Member3"];
 const SHARED: &str = "SharedSurface";
@@ -54,6 +60,8 @@ const LOCATOR: &str = "Distance1";
 #[given("a group containing two surfaces")]
 fn given_group_two_surfaces(world: &mut BddWorld) {
     create_group_of_panels(world, "Group1", &MEMBERS[..2]);
+    // The new group stays picked, and a click on a picked object removes it from the picks.
+    start_named_tool(world, "Pick Nothing");
 }
 
 #[given("all object type filters are off")]
@@ -94,15 +102,34 @@ fn given_templated_and_normal(world: &mut BddWorld) {
     add_flat_patch(world, NORMAL, [15.0, 25.0], [0.0, 10.0]);
 }
 
+/// Save a part with a box, and refer to its file from a new part. A reference takes only solids.
 #[given("a referenced file is loaded")]
 fn given_referenced_file_loaded(world: &mut BddWorld) {
-    add_flat_patch(world, REFERENCED, [0.0, 10.0], [0.0, 10.0]);
+    add_cube(world, "SourceBox", [0.0; 3], 10.0);
+    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
+    let file = folder.join("Referenced.opd").to_string_lossy().into_owned();
+    let client = world.client().expect("wire client");
+    let save = SaveDocumentAsArgs {
+        new_full_document_name: file.clone(),
+        ..SaveDocumentAsArgs::default()
+    };
+    let saved = client.documents().save_as(&save);
+    saved.unwrap_or_else(|e| panic!("documents.saveAs({save:?}): {e}"));
+    let part = CreateDocumentArgs {
+        type_: "part".into(),
+        ..CreateDocumentArgs::default()
+    };
+    let made = client.documents().create(&part);
+    made.unwrap_or_else(|e| panic!("documents.create({part:?}): {e}"));
+    add_named_feature(world, "derive", json!({ "sourcePath": file }), REFERENCED);
 }
 
 #[given("a referenced surface picked at Object level")]
 fn given_referenced_surface_picked(world: &mut BddWorld) {
     given_referenced_file_loaded(world);
-    pick_with(world, "Pick Reference", REFERENCED);
+    start_named_tool(world, "Pick Reference");
+    set_open_choice(world, "Pick Level", "Object");
+    click_panel(world, REFERENCED);
     assert_picked(world, &[REFERENCED]);
 }
 
@@ -126,7 +153,8 @@ fn given_point_cloud(world: &mut BddWorld) {
 
 #[when("I pick one surface with Pick Component")]
 fn when_pick_one_surface_component(world: &mut BddWorld) {
-    pick_with(world, "Pick Component", MEMBERS[0]);
+    start_pick(world, "Pick Component");
+    click_panel(world, MEMBERS[0]);
 }
 
 #[when("I click one of them with Pick Selection Set")]

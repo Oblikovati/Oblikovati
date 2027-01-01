@@ -156,6 +156,8 @@ pub struct GuiCommandState {
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
     /// The window that the user drags around sketch entities now.
     pub selection_window: Option<crate::GuiSelectionWindow>,
+    /// The free line around the items to pick, in window pixels; empty when the user draws none.
+    pub selection_lasso: Vec<[i32; 2]>,
     /// The start of the typed positions, while a sketch tool can take one.
     pub sketch_triad: Option<crate::GuiSketchTriad>,
     /// The toolbar and the triad of 3D Transform.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A click on a member of a group takes the full group (#4405).
 
-use super::{PickChange, Takes, bodies::body_item};
+use super::{BodyKind, PickChange, Takes, bodies::body_item};
 use crate::runtime::{
     DesktopRuntime, body_groups::BodyGroups, model_selection::ClickMode,
     shell_actions::body_visibility::is_picked,
@@ -43,13 +43,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn with_companions(&mut self, hit: Vec<String>) -> Result<Vec<String>, String> {
         let hit = self.with_layers(hit)?;
         match self.frame.pick_tools.takes() {
+            Some(Takes::Bodies(BodyKind::Reference)) => self.with_reference_level(hit),
+            // The lowest level, also in a group.
+            Some(Takes::Bodies(BodyKind::Component)) => Ok(hit),
             None | Some(Takes::Bodies(_)) => self.with_groups(hit),
             Some(_) => Ok(hit),
         }
     }
 
     /// The members of the groups of the `hit` items; an item without a group stays as it is.
-    fn with_groups(&mut self, hit: Vec<String>) -> Result<Vec<String>, String> {
+    pub(super) fn with_groups(&mut self, hit: Vec<String>) -> Result<Vec<String>, String> {
         let groups = self.body_groups()?;
         if groups.is_empty() || hit.is_empty() {
             return Ok(hit);

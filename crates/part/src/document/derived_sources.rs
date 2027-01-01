@@ -3,7 +3,7 @@
 
 use super::PartDocument;
 use crate::{eval_source::PartEvalSnapshot, feature::part::PartFeatureDefinition};
-use oblikovati_foundation::DocumentGuid;
+use oblikovati_foundation::{DatumFeatureId, DocumentGuid};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -65,5 +65,25 @@ impl PartDocument {
             _ => None,
         });
         paths.collect::<BTreeSet<_>>().into_iter().collect()
+    }
+
+    /// The Derived Part features that keep a link, each with the path of its source file.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(part.derived_links().is_empty());
+    /// ```
+    pub fn derived_links(&self) -> BTreeMap<DatumFeatureId, String> {
+        let features = self.features().features().iter();
+        let links = features.filter_map(|feature| match feature.definition() {
+            PartFeatureDefinition::DerivedPart(derived) if derived.linked() => {
+                Some((feature.id(), derived.source_path().to_owned()))
+            }
+            _ => None,
+        });
+        links.collect()
     }
 }
