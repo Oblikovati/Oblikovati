@@ -117,9 +117,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         shell_thickness_cm: f64,
     ) -> Result<MassPropertiesResult, String> {
+        self.model_mass_within(shell_thickness_cm, "")
+    }
+
+    /// The mass with an `accuracy` of the API: low, medium, high, or nothing for the usual one.
+    pub(in crate::runtime) fn model_mass_within(
+        &mut self,
+        shell_thickness_cm: f64,
+        accuracy: &str,
+    ) -> Result<MassPropertiesResult, String> {
         let args = MassPropertiesArgs {
             include_assembly: true,
             shell_thickness_cm,
+            accuracy: accuracy.into(),
             ..Default::default()
         };
         let request = WireRequest::new(METHOD_ANALYSIS_MASS_PROPERTIES, &args)?;

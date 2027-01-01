@@ -14,6 +14,7 @@ mod eval_source;
 mod export_objects;
 mod feature;
 mod features;
+mod inspection;
 mod ipart_author;
 mod ipart_factory;
 mod kernel;

@@ -67,7 +67,7 @@ mod pick;
 mod pickable;
 mod successor;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 mod tools;
 mod value_text;
 
