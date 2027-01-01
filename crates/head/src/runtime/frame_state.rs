@@ -233,6 +233,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) shown_names: super::direct_body_tools::construction_tools::names::ShownNames,
     pub(super) construction_vector:
         super::direct_body_tools::construction_vector::ConstructionVector,
+    pub(super) retained_vector: super::view_projection::RetainedVector,
     pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,

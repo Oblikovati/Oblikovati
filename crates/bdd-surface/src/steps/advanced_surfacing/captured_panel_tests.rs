@@ -124,6 +124,14 @@ fn node(name: &str, value: &str, checked: bool) -> A11yNode {
 }
 
 #[test]
+fn undo_of_a_panel_is_not_the_one_of_the_toolbar() {
+    let toolbar = [node("Undo", "", false)];
+    assert!(named(&toolbar, "Undo").is_none());
+    let both = [node("Undo", "", false), node("Undo", "", true)];
+    assert!(named(&both, "Undo").unwrap().checked);
+}
+
+#[test]
 fn a_name_can_have_parentheses_before_its_state() {
     let read = read_panel("- Set Local Axis of From (object) on; Trim (Surface) off");
     let named = |name| switch(name, name == "Set Local Axis of From (object)");

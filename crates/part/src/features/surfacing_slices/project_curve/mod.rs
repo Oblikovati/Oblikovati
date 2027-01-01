@@ -7,7 +7,7 @@ mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
-pub(crate) use panel::{disabled, is_shown, refusal};
+pub(crate) use panel::{disabled, is_shown, refusal, take_word};
 pub(crate) use vector_lines::vector_lines;
 pub(crate) use wire_add::{PROJECT_CURVE_ARGS, add_projected_curves};
 
@@ -49,7 +49,7 @@ pub(crate) const PROJECT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     primary_word: "PROJECTCOS",
     aliases: &["COS"],
     syntax: "PROJECTCOS (curve) (surface) [X|Y|Z|View|Normal]",
-    prompt: "Select a curve, then surface(s) or a projection vector. Enter X, Y or Z for axis.",
+    prompt: "Select a curve. Select surface(s) or projection vector. Enter X, Y or Z for axis.",
     options: &["X", "Y", "Z", "View", "Normal"],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 2,

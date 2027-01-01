@@ -17,6 +17,7 @@ mod captured_slider;
 mod captured_switch;
 mod captured_toolbox;
 mod captured_triplet;
+mod captured_vector;
 mod domain_checks;
 mod drawn_marks;
 mod edit_panel;
