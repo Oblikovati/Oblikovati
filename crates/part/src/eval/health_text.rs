@@ -9,27 +9,33 @@ use crate::{
     },
 };
 use oblikovati_foundation::{Defect, DomainError};
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::Arc,
-};
+use std::{collections::BTreeMap, sync::Arc};
 
 /// The state of a surface that stays after the user deleted one of its inputs.
 const HISTORY_BROKEN: &str = "History broken";
 
-/// The features that lost an input before the evaluation (#4405).
+/// The features that lost an input before the evaluation, and what the user reads about it (#4405).
 #[derive(Clone, Default)]
-pub(super) struct BrokenHistories(Arc<BTreeSet<FeatureId>>);
+pub(super) struct BrokenHistories(Arc<BTreeMap<FeatureId, String>>);
+
+/// What `definition` lost when the user deleted an object that it used.
+fn lost_input(definition: &PartFeatureDefinition) -> Option<String> {
+    match definition {
+        PartFeatureDefinition::NonParametricBase(base) => {
+            base.is_history_broken().then(|| HISTORY_BROKEN.into())
+        }
+        PartFeatureDefinition::WorkPoint(point) => point.lost_reference().map(|name| {
+            format!("lost reference: {name} is deleted, and the point keeps its last place")
+        }),
+        _ => None,
+    }
+}
 
 impl BrokenHistories {
     fn in_part(doc: &PartDocument) -> Self {
-        let is_broken = |it: &PartFeatureDefinition| match it {
-            PartFeatureDefinition::NonParametricBase(base) => base.is_history_broken(),
-            _ => false,
-        };
         let features = doc.features().features().iter();
-        let broken = features.filter(|it| is_broken(it.definition()));
-        Self(Arc::new(broken.map(|it| it.id()).collect()))
+        let broken = features.filter_map(|it| Some((it.id(), lost_input(it.definition())?)));
+        Self(Arc::new(broken.collect()))
     }
 }
 
@@ -84,9 +90,9 @@ impl EvaluatedPart {
     /// ```
     pub fn feature_defect_text(&self, feature: FeatureId) -> String {
         let failure = self.feature_health_summary(feature);
-        match failure.is_empty() && self.broken.0.contains(&feature) {
-            true => HISTORY_BROKEN.into(),
-            false => failure,
+        match self.broken.0.get(&feature) {
+            Some(lost) if failure.is_empty() => lost.clone(),
+            _ => failure,
         }
     }
 
