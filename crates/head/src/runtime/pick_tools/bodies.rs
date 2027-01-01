@@ -53,7 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let features = self.subdivision_features()?;
                 bodies.retain(|body| features.contains(&body.feature_id));
             }
-            BodyKind::Layer => bodies.retain(|body| body.face_keys.is_some()),
+            BodyKind::Layer | BodyKind::Shader => bodies.retain(|body| body.face_keys.is_some()),
             BodyKind::Chain | BodyKind::Component | BodyKind::Reference => {
                 if kind == BodyKind::Reference {
                     let files = self.reference_files();

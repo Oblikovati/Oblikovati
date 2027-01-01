@@ -11,7 +11,9 @@ use oblikovati_viewport::{DiagnosticShaderMode, ViewportDiagnosticShader};
 use oblikovati_workspace::DocumentFiles;
 
 pub(super) const CURVATURE_COMB: &str = "Inspect.CurvatureComb";
-const OFF: &str = "off";
+pub(super) const OFF: &str = "off";
+/// The grey look without highlights. The API does not have this mode, thus the window keeps it.
+pub(super) const CLAY: &str = "clay";
 /// (command, mode of the API)
 const SHADING_COMMANDS: [(&str, &str); 5] = [
     ("Inspect.Zebra", "zebra"),
@@ -43,8 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             mode: next.into(),
             ..Default::default()
         };
-        self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
-        self.sync_analysis_browser_row();
+        self.shade_surfaces(args)?;
         self.status_message = format!("Surface shading: {next}");
         Ok(())
     }
@@ -60,8 +61,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             mode: next.clone(),
             ..Default::default()
         };
-        self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
-        self.sync_analysis_browser_row();
+        self.shade_surfaces(args)?;
         self.status_message = format!("Analysis display: {next}");
         Ok(())
     }
@@ -104,9 +104,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         curvature_legend(&self.shading_args()?)
     }
 
-    fn shading_args(&self) -> Option<DiagnosticShadingArgs> {
-        let part = self.workspace.active_document()?.as_part()?;
-        Some(part.document().diagnostic_shading())
+    pub(super) fn shading_args(&self) -> Option<DiagnosticShadingArgs> {
+        let document = self.workspace.active_document()?;
+        let mut args = document.as_part()?.document().diagnostic_shading();
+        // A mode that the API sets later has priority.
+        if args.mode == OFF && self.frame.studio_tools.clay == Some(document.id()) {
+            args.mode = CLAY.into();
+        }
+        Some(args)
+    }
+
+    /// Show the colors of `args` on all surfaces of the active part.
+    pub(super) fn shade_surfaces(&mut self, mut args: DiagnosticShadingArgs) -> Result<(), String> {
+        let is_clay = args.mode == CLAY;
+        if is_clay {
+            args.mode = OFF.into();
+        }
+        self.run_wire_change(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args)?;
+        let part = self.workspace.active_document_id();
+        self.frame.studio_tools.clay = part.filter(|_| is_clay);
+        self.sync_analysis_browser_row();
+        Ok(())
     }
 
     /// The colors for the faces of the active part; `None` shows the part as usual.
@@ -128,6 +146,7 @@ fn analysis_label(mode: &str) -> &'static str {
         "gaussianCurvature" => "Gaussian Curvature",
         "meanCurvature" => "Mean Curvature",
         "draft" => "Draft Angle",
+        CLAY => "Clay",
         _ => "Analysis",
     }
 }

@@ -118,13 +118,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !is_delete_key(event) || self.delete_key_is_busy() {
             return false;
         }
-        let has_locators = self.delete_picked_locators().unwrap_or_else(|cause| {
-            self.status_message = cause;
-            true
-        });
+        let has_marks = self.delete_picked_marks();
         match self.doomed_picks() {
             Ok(picks) if picks == Doomed::default() => {
-                return has_locators || self.refuse_default_planes();
+                return has_marks || self.refuse_default_planes();
             }
             Ok(picks) if picks.features.is_empty() => {
                 self.status_message = report(0, picks.locked);
@@ -133,6 +130,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Err(cause) => self.status_message = cause,
         }
         true
+    }
+
+    /// Locators and cameras go without a question. `true` when there were some, or a refusal.
+    fn delete_picked_marks(&mut self) -> bool {
+        let locators = self.delete_picked_locators();
+        let marks = locators.and_then(|done| Ok(self.delete_picked_cameras()? || done));
+        marks.unwrap_or_else(|cause| {
+            self.status_message = cause;
+            true
+        })
     }
 
     /// A text field, a menu or a sketch uses the Delete key.

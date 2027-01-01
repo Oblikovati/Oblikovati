@@ -30,9 +30,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.prompt_preferences = loaded;
             self.frame.recent = super::recent_documents::RecentFiles::load(persist_path)?;
             self.frame.panel_presets = super::panel_presets::load(persist_path)?;
-            self.frame.clean_up = super::shell_actions::clean_up::load(persist_path)?;
-            self.frame.checkpoints =
-                super::shell_actions::file_tools::checkpoints::load(persist_path)?;
+            self.load_tool_options(persist_path)?;
             self.load_display_scales(persist_path)?;
             self.load_part_grid(persist_path)?;
             self.load_themes(persist_path)?;
@@ -42,6 +40,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.frame.prompt_prefs_path = path;
         Ok(self)
+    }
+
+    fn load_tool_options(&mut self, persist_path: &Path) -> Result<(), String> {
+        use super::shell_actions::{clean_up, file_tools::checkpoints, studio_tools};
+        self.frame.clean_up = clean_up::load(persist_path)?;
+        self.frame.checkpoints = checkpoints::load(persist_path)?;
+        self.frame.shader_folders = studio_tools::load_shader_folders(persist_path)?;
+        Ok(())
     }
 
     fn load_saved_project_and_template(&mut self, persist_path: &Path) -> Result<(), String> {

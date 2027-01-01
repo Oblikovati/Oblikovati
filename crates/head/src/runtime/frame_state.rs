@@ -191,6 +191,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
     pub(super) sheet_notice: Option<oblikovati_gui::GuiSheetNotice>,
     pub(super) image_view: Option<oblikovati_gui::GuiImageView>,
+    /// The pixels of the file for the channel buttons of `image_view`.
+    pub(super) shown_picture: Option<shell_actions::file_tools::show_image::PicturePixels>,
     pub(super) constraint_dialog: Option<oblikovati_gui::GuiConstraintDialogState>,
     pub(super) sketch_move: Option<oblikovati_gui::GuiSketchMoveStatus>,
     pub(super) sketch_move_picked: Vec<u64>,
@@ -279,6 +281,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) recent: super::recent_documents::RecentFiles,
     pub(super) panel_presets: oblikovati_gui::declarative::panel_presets::PanelPresets,
     pub(super) clean_up: super::shell_actions::clean_up::CleanUpChoice,
+    pub(super) shader_folders: super::shell_actions::studio_tools::ShaderFolders,
     pub(super) checkpoints: super::shell_actions::file_tools::checkpoints::CheckpointOptions,
     /// The graphics card that draws the view, with its driver.
     pub(super) graphics: super::shell_actions::file_tools::system_report::GraphicsAdapter,

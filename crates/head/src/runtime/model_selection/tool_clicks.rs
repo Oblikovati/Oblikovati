@@ -20,6 +20,7 @@ enum ClickTool {
     Copies,
     BlendPoints,
     Locator,
+    Shader,
     Selection,
     Freeform,
 }
@@ -36,6 +37,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             (ClickTool::Copies, Pixel(at, _)) => Some(self.place_copies_at(at)),
             (ClickTool::BlendPoints, Pixel(at, mode)) => Some(self.click_blend_point(at, mode)),
             (ClickTool::Locator, pick) => self.take_locator_pick(pick),
+            (ClickTool::Shader, Pixel(at, _)) => Some(self.use_shader_tool_at(at)),
             (ClickTool::Selection, pick) => self.toggle_tool_pick(pick),
             // A Freeform panel does not take a click beside its cage.
             (ClickTool::Freeform, Pixel(at, _)) => {
@@ -69,6 +71,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ClickTool::BlendPoints
         } else if self.locator_tool_runs() {
             ClickTool::Locator
+        } else if self.shader_tool_runs() {
+            ClickTool::Shader
         } else if self.pick_tool_runs() {
             ClickTool::Selection
         } else {

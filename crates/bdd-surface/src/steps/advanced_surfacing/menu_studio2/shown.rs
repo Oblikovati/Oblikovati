@@ -20,15 +20,16 @@ use crate::{
 /// Smallest difference in one colour channel that a user can see.
 const VISIBLE: f64 = 12.0;
 
-/// The colours near the lower left corner of the surface `name` when the camera looks down at it.
+/// The colours near the lower right corner of the surface `name` when the camera looks down at it.
 fn colours_of(world: &mut BddWorld, name: &str) -> Vec<f64> {
     let [low, high] = body_box(world, name);
     let centre: Point3 = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
     look_down_at(world, centre);
     world.settle_input();
-    // The small toolbar of a picked face is beside the click in the middle.
-    let beside = std::array::from_fn(|axis| low[axis] + (high[axis] - low[axis]) / 5.0);
-    let area = area_at(world, beside);
+    // The small toolbar of a picked face is beside the click in the middle, and a tool window can
+    // cover the left side of the view.
+    let [x, y, z] = std::array::from_fn(|axis| (high[axis] - low[axis]) / 5.0);
+    let area = area_at(world, [high[0] - x, low[1] + y, low[2] + z]);
     let picture = pictures_at(world, &[area], 2).remove(0);
     picture.concat().into_iter().map(f64::from).collect()
 }

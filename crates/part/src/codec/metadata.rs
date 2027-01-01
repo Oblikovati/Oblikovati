@@ -8,29 +8,14 @@ mod attachments;
 use crate::PartCodec;
 use attachments::{restore_attachments, restore_resources, write_attachments, write_resources};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use oblikovati_api::types::{
-    DocumentInterestRecord, INTEREST_NONE, INTERESTED, ProjectionTypeEnum,
-};
-use oblikovati_foundation::{
-    DocumentBase, DocumentGuid, DocumentInterests, DocumentProperties, NamedViewCamera, NamedViews,
-};
+use oblikovati_api::types::{DocumentInterestRecord, INTEREST_NONE, INTERESTED};
+use oblikovati_foundation::{DocumentBase, DocumentGuid, DocumentInterests, DocumentProperties};
 use oblikovati_storage::{
     PackageCodecError, RawDocumentPackage, decode_base64, read_document_properties,
     write_document_properties,
 };
 use serde::{Deserialize, Serialize};
 use serde_yaml_ng::{Mapping, Value};
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct StoredNamedView {
-    name: String,
-    eye: [f64; 3],
-    target: [f64; 3],
-    up: [f64; 3],
-    fov: f64,
-    projection: i32,
-}
 
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -52,7 +37,6 @@ struct StoredIdentity {
 }
 
 pub(super) struct RestoredBaseMetadata {
-    pub(super) named_views: NamedViews,
     pub(super) preview_picture: Option<Vec<u8>>,
     pub(super) preview_picture_raw: Option<Value>,
 }
@@ -68,7 +52,6 @@ pub(super) fn restore_into_base(
     base.mark_clean();
     let (preview_picture, preview_picture_raw) = restore_preview_picture(pkg)?;
     Ok(RestoredBaseMetadata {
-        named_views: restore_named_views(pkg)?,
         preview_picture,
         preview_picture_raw,
     })
@@ -84,6 +67,7 @@ fn populate_base_metadata(
     meta.properties = read_document_properties(pkg)?;
     meta.attributes = pkg.read_document_attributes()?;
     meta.interests = restore_interests(pkg)?;
+    meta.named_views = pkg.read_named_views()?;
     meta.attachments = restore_attachments(pkg)?;
     meta.resources = restore_resources(pkg)?;
     Ok(())
@@ -92,19 +76,18 @@ fn populate_base_metadata(
 pub(super) fn capture_from_base(
     pkg: &RawDocumentPackage,
     (base, properties): (&DocumentBase, &DocumentProperties),
-    named_views: &NamedViews,
     preview_picture: Option<&[u8]>,
     preview_picture_raw: Option<&Value>,
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut root = pkg.root().clone();
     write_base_sections(&mut root, base, properties)?;
-    write_named_views(&mut root, named_views)?;
     write_preview_picture(&mut root, preview_picture, preview_picture_raw);
     let mut manifest = pkg.manifest().clone();
     manifest.display_name = base.metadata().display_name.clone();
     manifest.sub_type = base.metadata().sub_type.clone();
     let mut out = RawDocumentPackage::from_parts(manifest, root)?;
     out.write_document_attributes(&base.metadata().attributes)?;
+    out.write_named_views(&base.metadata().named_views)?;
     Ok(out)
 }
 
@@ -158,43 +141,6 @@ fn restore_guid(pkg: &RawDocumentPackage) -> Result<Option<DocumentGuid>, Packag
         .parse::<DocumentGuid>()
         .map(Some)
         .map_err(codec_err)
-}
-
-fn restore_named_views(pkg: &RawDocumentPackage) -> Result<NamedViews, PackageCodecError> {
-    let stored: Vec<StoredNamedView> = decode_opt_vec(pkg.root().get("namedViews"))?;
-    let mut views = NamedViews::default();
-    for v in stored {
-        let cam = NamedViewCamera {
-            eye: v.eye,
-            target: v.target,
-            up: v.up,
-            fov: v.fov,
-            projection: ProjectionTypeEnum(v.projection),
-        };
-        views.capture(&v.name, cam).map_err(PackageCodecError)?;
-    }
-    Ok(views)
-}
-
-fn write_named_views(root: &mut Mapping, views: &NamedViews) -> Result<(), PackageCodecError> {
-    let stored: Vec<StoredNamedView> = views
-        .entries()
-        .map(|(name, cam)| StoredNamedView {
-            name: name.into(),
-            eye: cam.eye,
-            target: cam.target,
-            up: cam.up,
-            fov: cam.fov,
-            projection: cam.projection.0,
-        })
-        .collect();
-    if !stored.is_empty() {
-        root.insert(
-            "namedViews".into(),
-            serde_yaml_ng::to_value(stored).map_err(codec_err)?,
-        );
-    }
-    Ok(())
 }
 
 fn restore_interests(pkg: &RawDocumentPackage) -> Result<DocumentInterests, PackageCodecError> {

@@ -36,8 +36,8 @@ use crate::{
 };
 use oblikovati_assets::DocumentAssets;
 use oblikovati_foundation::{
-    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DomainError, NamedViews,
-    ParameterId, UnitsOfMeasure,
+    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DomainError, ParameterId,
+    UnitsOfMeasure,
 };
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
@@ -81,7 +81,6 @@ pub(crate) struct PartExtras {
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) export_objects: BTreeMap<String, bool>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
-    pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
     pub(crate) body_visibility: BTreeMap<String, bool>,
     pub(crate) surface_visibility: BTreeMap<String, bool>,
