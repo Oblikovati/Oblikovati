@@ -72,6 +72,7 @@ mod modify;
 pub(crate) mod object_copy;
 pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod place_tool;
 pub(crate) mod planarize;
 mod primary;
 mod primary_panels;
@@ -142,6 +143,7 @@ pub(crate) fn follow_edit(
     match command {
         align_panel::COMMAND => align_panel::follow_edit(field, values),
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
+        place_tool::COMMAND => place_tool::follow_edit(values, parameters),
         _ => {}
     }
 }
@@ -151,6 +153,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        place_tool::COMMAND => Some(place_tool::prompt(values)),
         _ => None,
     }
 }

@@ -59,7 +59,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Open the list when the click that gave a point to `field` also found other ones.
-    pub(in crate::runtime) fn offer_point_chooser(&mut self, field: &str, pixel: [i32; 2]) {
+    pub(super) fn offer_point_chooser(&mut self, field: &str, pixel: [i32; 2]) {
         self.frame.point_chooser = PointChooser::default();
         if field != POINTS || !self.curve_option(PICK_CHOOSER) {
             return;

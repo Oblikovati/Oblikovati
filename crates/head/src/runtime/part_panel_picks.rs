@@ -87,7 +87,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         self.status_message = self.click_field(&field, position);
-        self.offer_point_chooser(&field.id, position);
+        self.after_panel_click(&field.id, position);
     }
 
     fn click_field(&mut self, field: &SelectorField, position: [i32; 2]) -> String {
@@ -330,7 +330,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         clicked: Vec<String>,
     ) -> Result<Vec<String>, String> {
         let group = self.with_edge_chain(field, clicked)?;
-        self.with_face_chain(field, group)
+        let group = self.with_face_chain(field, group)?;
+        self.places_of(&field.id, group)
     }
 
     pub(super) fn store_items(&mut self, field: &str, items: Vec<String>) -> Result<(), String> {

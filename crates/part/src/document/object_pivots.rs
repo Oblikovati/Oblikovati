@@ -11,13 +11,8 @@ impl PartDocument {
     /// has it at the origin. A change of the size does not move its pivot.
     ///
     /// # Example
-    /// ```
-    /// use oblikovati_foundation::DocumentId;
-    /// use oblikovati_part::{FeatureId, PartDocument};
-    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// assert_eq!(doc.object_pivot(FeatureId(7)), [0.0; 3]);
-    /// ```
-    pub fn object_pivot(&self, id: FeatureId) -> [f64; 3] {
+    /// `assert_eq!(doc.object_pivot(FeatureId(7)), [0.0; 3]);`
+    pub(crate) fn object_pivot(&self, id: FeatureId) -> [f64; 3] {
         let own = self.extras.object_pivots.get(&id.0).copied();
         own.or_else(|| self.scale_pivot(id)).unwrap_or_default()
     }

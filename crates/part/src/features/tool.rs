@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::{follow_edit, help_note, tool_prompt},
+    surfacing_slices::{follow_edit, help_note, place_tool, tool_prompt},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -45,10 +45,11 @@ impl PartInteractiveTool {
     pub(crate) fn new(
         spec: &'static PartSliceSpec,
         mode: ToolLaunchMode,
-        initial: InitialPanelValues,
+        mut initial: InitialPanelValues,
         parameters: ParameterSheet,
     ) -> Self {
         let picks = collect_selected_tags(&initial);
+        place_tool::show_points(spec.meta.command_id, &mut initial, &parameters);
         Self {
             spec,
             mode,

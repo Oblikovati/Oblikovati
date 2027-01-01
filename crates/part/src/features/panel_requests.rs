@@ -7,7 +7,7 @@ use super::{
     sized_datum,
     spec::InitialPanelValues,
     spec_for,
-    surfacing_slices::{achieved, curve_options, symmetric_fillet},
+    surfacing_slices::{achieved, curve_options, place_tool, symmetric_fillet},
     ucs::own_items,
     wire,
     wire_helpers::wire_err,
@@ -49,6 +49,7 @@ impl PartFeatureSlice {
         let reply = self.make_from_panel(doc, eval, &values, SizeLinks::Make)?;
         let command = spec_for(self.kind()).meta.command_id;
         curve_options::store_pivot(doc, eval, (&reply, command), &values)?;
+        place_tool::store_pivot(doc, eval, command, &values)?;
         hide_used_face_sketches(doc, known)?;
         Ok(reply)
     }

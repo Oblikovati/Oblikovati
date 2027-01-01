@@ -3,6 +3,7 @@
 //! and AccessKit semantics on [`DesktopRuntime`] (#4305).
 
 mod curve_options;
+mod place_tool;
 
 pub(super) use curve_options::PointChooser;
 
@@ -17,6 +18,12 @@ const PART_PANEL_NODE: accesskit::NodeId = accesskit::NodeId(510);
 const PART_PROMPT_NODE: accesskit::NodeId = accesskit::NodeId(511);
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// What a tool does after a click that gave an item to `field`.
+    pub(super) fn after_panel_click(&mut self, field: &str, pixel: [i32; 2]) {
+        self.offer_point_chooser(field, pixel);
+        self.finish_placement(field);
+    }
+
     /// Open a declarative Part feature or datum panel in `GuiFrameEngine` and arm its viewport prompt.
     ///
     /// # Example

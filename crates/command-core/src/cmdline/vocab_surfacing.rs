@@ -33,6 +33,7 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.MoveCvNormal", "MOVECVNORMAL", &[], CommandCategory::Surface, CommandContext::Part, "Move the picked control vertices of surfaces along the normal.", "MOVECVNORMAL 3"),
     CommandSpec::new("Surface.Scale", "SURFSCALE", &[], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves by one factor.", "SURFSCALE (objects)"),
     CommandSpec::new("Surface.ScaleNonProportional", "SCALENONP", &["NPS"], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves by another factor in X, Y and Z.", "SCALENONP (objects)"),
+    CommandSpec::new("Surface.PlaceTool", "PLACETOOL", &["PLT"], CommandCategory::Surface, CommandContext::Part, "Move an object so that its points go to other points.", "PLACETOOL (object)"),
     CommandSpec::new("Surface.RotationalScale", "ROTATIONALSCALE", &["RSC"], CommandCategory::Surface, CommandContext::Part, "Change the size of surfaces and curves about a point and turn them.", "ROTATIONALSCALE (objects)"),
     CommandSpec::new("Surface.ZeroTransforms", "ZEROTRANSFORMS", &[], CommandCategory::Surface, CommandContext::Part, "Make the present position of bodies their zero position.", "ZEROTRANSFORMS (bodies)"),
     CommandSpec::new("Surface.SymmetryPlaneAlign", "SYMMETRYPLANEALIGN", &[], CommandCategory::Surface, CommandContext::Part, "Make a surface continue in its image at a symmetry plane.", "SYMMETRYPLANEALIGN (surface)"),
