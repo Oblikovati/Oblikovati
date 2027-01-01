@@ -83,20 +83,20 @@ impl BddWorld {
         self.area == Some(crate::BddArea::Sketch3d) || self.sketch.active_sketch3d_id.is_some()
     }
 
-    /// Require the next `launch_app` call to spawn an isolated `OBK_CONFIG_DIR` process and shut it
-    /// down on teardown instead of returning it to the pool.
+    /// Close the application, thus the next one starts with a new, empty profile.
+    ///
     /// # Example
     /// ```
-    /// let mut world = oblikovati_bdd_core::BddWorld::new();
-    /// world.require_fresh_profile();
-    /// assert!(world.shell.isolated_profile);
+    /// oblikovati_bdd_core::BddWorld::new().require_fresh_profile();
     /// ```
     pub fn require_fresh_profile(&mut self) {
-        self.shell.isolated_profile = true;
         self.shutdown_app();
     }
 
-    /// Launch a fresh live native `oblikovati` process (or reuse a cleaned pooled live window).
+    /// Launch a fresh live native `oblikovati` process with its own settings.
+    ///
+    /// Each scenario gets a new process. A kept window gave its settings, its open toolbars, and
+    /// the view of its dialogs to the next scenario, and it saved less than half a second (#4405).
     /// # Example
     /// ```no_run
     /// oblikovati_bdd_core::BddWorld::new().launch_app(&[]).unwrap();
@@ -104,16 +104,6 @@ impl BddWorld {
     pub fn launch_app(&mut self, documents: &[PathBuf]) -> Result<(), String> {
         self.shutdown_app();
         let mode = LaunchMode::from_env();
-        if documents.is_empty()
-            && !self.shell.isolated_profile
-            && let Some((proc, win)) = crate::process_pool::take_reusable(mode)
-        {
-            self.shell.os_window = win;
-            self.process = Some(proc);
-            return Ok(());
-        }
-        // A second window takes the keys: the focus goes to the first window with this title.
-        crate::process_pool::discard_parked();
         let proc = AppProcess::spawn(mode, documents)?;
         self.attach_os_window(mode, &proc)?;
         self.process = Some(proc);
@@ -337,23 +327,16 @@ impl BddWorld {
         Ok(())
     }
 
-    /// Return the live child process to the thread-local pool for reuse after closing documents.
+    /// End the application after a scenario. Its profile is temporary, thus it needs no clean exit.
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_bdd_core::BddWorld;
-    /// let mut world = BddWorld::new();
-    /// world.recycle_app();
+    /// oblikovati_bdd_core::BddWorld::new().discard_app();
     /// ```
-    pub fn recycle_app(&mut self) {
-        if self.shell.isolated_profile {
-            self.shell.isolated_profile = false;
-            self.shutdown_app();
-            return;
-        }
-        if let Some(proc) = self.process.take() {
-            let win = self.shell.os_window.take();
-            crate::process_pool::park_reusable(proc, win);
+    pub fn discard_app(&mut self) {
+        self.shell.os_window = None;
+        if let Some(mut process) = self.process.take() {
+            process.discard();
         }
     }
 

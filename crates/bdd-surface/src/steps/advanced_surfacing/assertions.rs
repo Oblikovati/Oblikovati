@@ -319,20 +319,6 @@ pub(crate) fn assert_work_points_min(world: &BddWorld, min: usize) {
     );
 }
 
-/// Assert an interactive surfacing command/tool is active or a panel/status reflects it.
-pub(crate) fn assert_interaction_or_status_active(world: &BddWorld) {
-    let client = cli(world);
-    let state = client.interaction().state().expect("interaction.state");
-    let status = client.status().text().expect("status.text").text;
-    let active = !state.active_command.is_empty()
-        || !state.active_tool.is_empty()
-        || !status.trim().is_empty();
-    assert!(
-        active,
-        "expected active command/tool or status, got state={state:?} status={status:?}"
-    );
-}
-
 pub(crate) use super::domain_checks::{
     assert_active_tool_running, assert_multiple_documents_open, assert_no_bodies,
 };

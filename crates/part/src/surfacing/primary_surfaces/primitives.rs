@@ -216,7 +216,7 @@ pub(super) fn primitive_torus_swept(
     check_finite_pt(center, "torus center must be finite")?;
     if !major_r.is_finite() || !minor_r.is_finite() || minor_r <= 0.0 || minor_r >= major_r {
         let msg = format!(
-            "torus major_radius ({major_r}) and minor_radius ({minor_r}) must be finite with major_radius > minor_radius > 0"
+            "torus minor radius must be smaller than the major radius and more than 0: got minor_radius ({minor_r}) and major_radius ({major_r}) in cm"
         );
         return Err(PrimarySurfaceError::InvalidInput(msg));
     }

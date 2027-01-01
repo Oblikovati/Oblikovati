@@ -115,7 +115,7 @@ fn ff_box_given_default_box_created_and_finished(world: &mut BddWorld) {
 #[when("the user opens Form1 for Freeform editing")]
 fn ff_box_when_opens_form1_for_freeform_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[when("starts Box, chooses XY Plane, and clicks a center")]

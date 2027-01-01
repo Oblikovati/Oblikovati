@@ -84,7 +84,7 @@ fn ff_plane_given_default_plane_created_and_finished(world: &mut BddWorld) {
 #[when("the user opens Form2 for Freeform editing")]
 fn ff_plane_when_opens_form2_for_freeform_editing(world: &mut BddWorld) {
     right_click_part_widget(world, "Form1");
-    click_part_widget(world, "Edit Feature");
+    panel::press(world, "Edit Feature", "list item");
 }
 
 #[when("starts Plane, selects XZ Plane, and clicks a center")]

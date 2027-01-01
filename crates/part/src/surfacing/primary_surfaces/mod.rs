@@ -7,6 +7,7 @@ pub(crate) mod basis;
 mod closest_point;
 mod compat;
 pub mod coons;
+mod no_pole_sphere;
 pub mod patch;
 mod patch_convert;
 pub mod primitives;
@@ -29,6 +30,7 @@ pub(crate) use compat::make_curves_compatible;
 pub use coons::square_coons_patch;
 pub use patch::NurbsSurfacePatch;
 pub use primitives::{primitive_plane, primitive_sphere, primitive_torus};
+pub(crate) use primitives_ext::no_pole_sphere_body;
 pub use primitives_ext::{
     primitive_cone_with_options, primitive_cube_with_options, primitive_cylinder_with_options,
     primitive_plane_with_options, primitive_sphere_with_options, primitive_torus_with_options,

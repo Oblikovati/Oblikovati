@@ -22,7 +22,6 @@ impl BddWorld {
         let window = window
             .ok_or("second display: expected an open window, got none")?
             .window_id;
-        self.shell.isolated_profile = true;
         let _monitors = platform::TwoMonitors::divide(window)?;
         action(self);
         Ok(())

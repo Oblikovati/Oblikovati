@@ -33,7 +33,7 @@ pub(super) fn edit_align_p2_to_g0(world: &mut BddWorld) {
         .right_click_widget("AlignP2ToP1")
         .expect("right-click AlignP2ToP1 in Model Browser");
     world
-        .click_widget("Edit Feature")
+        .click_widget_with_role("Edit Feature", "list item")
         .expect("click Edit Feature on AlignP2ToP1");
     world
         .click_widget("Continuity")

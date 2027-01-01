@@ -20,7 +20,7 @@ pub(super) fn open(world: &mut BddWorld, name: &str) {
         .right_click_widget(name)
         .unwrap_or_else(|e| panic!("right-click {name:?} in Model Browser: {e}"));
     world
-        .click_widget("Edit Feature")
+        .click_widget_with_role("Edit Feature", "list item")
         .unwrap_or_else(|e| panic!("click Edit Feature on {name:?}: {e}"));
     expect::dialog_open(world, true);
 }

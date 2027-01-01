@@ -85,6 +85,7 @@ pub(crate) const INTERSECTION_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
