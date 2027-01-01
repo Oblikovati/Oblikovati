@@ -22,6 +22,7 @@ mod saved_curve_continuity;
 mod saved_deviations;
 mod saved_features;
 mod saved_flanges;
+mod saved_folders;
 mod saved_gaps;
 mod saved_labels;
 mod saved_locators;

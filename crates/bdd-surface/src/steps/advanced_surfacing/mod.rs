@@ -14,6 +14,7 @@ mod edit_panel;
 mod geometry_probe;
 mod joints;
 mod label_drag;
+mod layer_rows;
 mod locator_text;
 mod section_view;
 pub(crate) mod shared;

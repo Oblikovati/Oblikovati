@@ -7,6 +7,7 @@ use crate::steps::{
         audit::collections::{add_flat_patch, create_collection, create_set_of_panels},
         eval::blackbox::ensure_part_doc,
         geometry_probe::feature_id,
+        layer_rows::{assert_no_rows, assert_row},
         nav_pick::view_pick::pick_all,
         shared::{add_named_feature, click_ui_widget, start_named_tool},
         tool_windows::{fill_tool, open_tool, window_opens},
@@ -125,16 +126,26 @@ fn given_50_layers(world: &mut BddWorld) {
     for index in 1..=50 {
         create_collection(world, &format!("Layer{index:02}"), None, None);
     }
+    when_toggle_layer_bar(world);
+    then_layer_bar_hidden(world);
 }
 
 #[when("the Collections / Layers branch is shown")]
 fn when_layer_bar_is_shown(world: &mut BddWorld) {
     start_named_tool(world, "Layer Bar");
+    expect::browser_rows(world, &[BRANCH], true);
 }
 
+/// The branch is a column, thus its arrows point up and down. The list starts at its first row.
 #[then("scroll arrows appear at its ends")]
 fn then_scroll_arrows_appear(world: &mut BddWorld) {
-    expect::widget_enabled(world, &["Scroll Left", "Scroll Right"], true);
+    expect::widget_enabled(world, &["Scroll Up"], false);
+    assert_row(world, "Layer01");
+    assert_no_rows(world, &["Layer30"]);
+    click_ui_widget(world, "Scroll Down");
+    assert_no_rows(world, &["Layer01"]);
+    assert_row(world, "Layer30");
+    expect::widget_enabled(world, &["Scroll Up"], true);
 }
 
 #[given("one saved markup")]

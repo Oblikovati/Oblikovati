@@ -54,8 +54,7 @@ fn when_audit_group_1(world: &mut BddWorld) {
     I choose Edit Feature, change Continuity to G0 and accept|\
     I choose Edit Feature, set Create Caps to Off and accept|\
     I choose Edit Feature, set Seam Depth to 2 mm and accept|\
-    I choose Edit Feature, turn Bridge Curve off and accept|\
-    I clear the layer colours, save the document and reopen it\
+    I choose Edit Feature, turn Bridge Curve off and accept\
     )$")]
 fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     ensure_part_doc(world);

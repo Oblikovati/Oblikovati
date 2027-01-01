@@ -249,7 +249,6 @@ fn given_audit_group_28(_world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     layer \"body\" with symmetry plane normal 0 1 0 and layer \"wheel\" with symmetry plane normal 1 0 0|\
     layer \"trim\" with symmetry off and a symmetry plane through 1 2 3 with normal 0 0 1|\
-    layer A has a red colour|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
     layers \"L1\" and \"L2\" with \"L1\" as the current layer|\
     no projection target is picked|\
