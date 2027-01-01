@@ -180,17 +180,20 @@ fn a_normal_projection_has_no_vector_and_no_limit() {
         Kind::ProjectCurve,
         &with(&picks, &[("vectorOptions", chosen("Normal"))]),
     );
+    assert!(part.doc.ends_with_projection());
     assert_eq!(part.shown("vector"), selected([]));
     assert_eq!(part.shown("limitProjection"), OFF);
     let of = |choice| [("vectorOptions".into(), chosen(choice))].into();
     let all = [
         "refreshVector",
+        "retainVector",
+        "createVector",
         "limitProjection",
         "positiveDistance",
         "negativeDistance",
     ];
     assert_eq!(disabled(&of("Normal")), all);
-    assert_eq!(disabled(&Default::default()), &all[2..]);
+    assert_eq!(disabled(&Default::default()), &all[4..]);
     assert!(is_shown("vector", &of("Picked")) && !is_shown("vector", &of("X")));
 }
 

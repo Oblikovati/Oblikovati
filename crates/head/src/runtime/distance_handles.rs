@@ -142,6 +142,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.apply_distance_handles(commands);
         self.apply_blend_drags(commands);
         self.apply_keypoint_drags(commands);
+        self.apply_curve_tool(commands);
     }
 
     /// Make the arrows for the present values of the panel.
@@ -197,7 +198,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let size = format!("{}{size}", handle.word);
             let lines = &mut commands.gizmo_lines;
             lines.push((vec![tip, base], COLOR, size));
-            lines.extend(head(tip, base).map(|head| (head, COLOR, String::new())));
+            lines.extend(arrow_head(tip, base).map(|head| (head, COLOR, String::new())));
         }
     }
 
@@ -328,7 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 /// The two sides of the arrow head in pixels. An arrow toward the viewer has no head.
-fn head(tip: [i32; 2], base: [i32; 2]) -> Option<Vec<[i32; 2]>> {
+pub(super) fn arrow_head(tip: [i32; 2], base: [i32; 2]) -> Option<Vec<[i32; 2]>> {
     let back = [0, 1].map(|axis| f64::from(base[axis] - tip[axis]));
     let length = back[0].hypot(back[1]);
     if length < HEAD {

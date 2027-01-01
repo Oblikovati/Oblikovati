@@ -17,6 +17,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     entries.extend(blend_curve_entries());
     entries.extend(keypoint_curve_entries());
     entries.extend(derived_curve_entries());
+    entries.extend(direct_curve_entries());
     entries
 }
 
@@ -62,6 +63,16 @@ fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
         entry("Line Tangent", "Surface.LineTangent"),
         entry("Contour", "Surface.Contour"),
         entry("Curve on Surface", "Surface.CurveOnSurface"),
+    ]
+}
+
+/// The tools without an option window.
+fn direct_curve_entries() -> [SurfacingRibbonEntry; 4] {
+    [
+        entry("Add Points", "Surface.CurveAddPoints"),
+        entry("Break at Inflections", "Surface.BreakAtInflections"),
+        entry("Intersect & Detach", "Surface.IntersectAndDetach"),
+        entry("Sort Sections", "Surface.SortSections"),
     ]
 }
 

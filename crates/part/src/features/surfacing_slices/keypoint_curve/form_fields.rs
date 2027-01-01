@@ -1,10 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Representation of an arc or a circle: exact, or an approximation without weights. A circle can
 //! also be some equal arcs (#4405).
-use super::super::{panel_parts::number, source_args::SourceArgs};
+use super::super::{
+    achieved::{USED_SPANS, current_operation},
+    panel_parts::number,
+    source_args::SourceArgs,
+};
 use crate::{
-    feature::surfacing_feature::{CurveEditRecipe, KeypointForm, KeypointShape},
+    feature::{
+        FeatureId,
+        surfacing_feature::{CurveEditRecipe, KeypointForm, KeypointShape, SurfacingOperation},
+    },
     features::{panel_input::PanelInput, spec::prelude::*, wire_helpers::wire_err},
+    surfacing::NurbsCurve3D,
     vec3::{add, cross, normalize, scale, sub},
 };
 use serde_json::{Value, json};
@@ -16,15 +24,15 @@ pub(super) const FORMS: [(&str, &str); 2] = [("Exact", "exact"), ("Approximated"
 pub(super) const DEGREE: &str = "form_degree";
 pub(super) const SPANS: &str = "spans";
 const DEGREES: RangeInclusive<f64> = 2.0..=7.0;
-const ARC_SPANS: RangeInclusive<f64> = 1.0..=64.0;
+const ARC_SPANS: RangeInclusive<f64> = 1.0..=100.0;
 const CIRCLE_SPANS: RangeInclusive<f64> = 1.0..=32.0;
 const MOST_SEGMENTS: u32 = 8;
 
 /// An exact curve has its own degree and spans.
 pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
     match values.get(FORM) {
-        Some(PanelValue::Choice(form)) if form == FORMS[1].0 => &[],
-        _ => &[DEGREE, SPANS],
+        Some(PanelValue::Choice(form)) if form == FORMS[1].0 => &[USED_SPANS],
+        _ => &[DEGREE, SPANS, USED_SPANS],
     }
 }
 
@@ -75,6 +83,28 @@ fn whole(
         format!("{} {number}", source.label(key)),
         expected,
     ))
+}
+
+/// The spans that the curve has. The approximation can need more of them than the user wants.
+pub(crate) fn show_used_spans(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelValues) {
+    let is_approximated = |def: &PartFeatureDefinition| shown_form(def).contains_key(SPANS);
+    let feature = doc.features().get(id);
+    if !feature.is_ok_and(|feature| is_approximated(feature.definition())) {
+        return;
+    }
+    let is_curve = |operation: &SurfacingOperation| operation_curve(operation).is_some();
+    let operation = current_operation(doc, None, (id, is_curve));
+    if let Some(curve) = operation.as_ref().and_then(operation_curve) {
+        let spans = curve.control_points.len() - curve.degree;
+        shown.insert(USED_SPANS.into(), PanelValue::Text(spans.to_string()));
+    }
+}
+
+fn operation_curve(operation: &SurfacingOperation) -> Option<&NurbsCurve3D> {
+    match operation {
+        SurfacingOperation::Curve3D { curve, .. } => Some(curve),
+        _ => None,
+    }
 }
 
 pub(super) fn shown_form(def: &PartFeatureDefinition) -> InitialPanelValues {

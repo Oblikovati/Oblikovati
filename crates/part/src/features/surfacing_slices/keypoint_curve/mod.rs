@@ -21,7 +21,7 @@ use crate::{
         spec::prelude::*,
     },
 };
-pub(crate) use form_fields::disabled;
+pub(crate) use form_fields::{disabled, show_used_spans};
 pub(crate) use panel::{is_shown, modes_note};
 pub(crate) use typed::{number_field, take_word};
 pub(crate) use wire_add::{KEYPOINT_CURVE_ARGS, add_keypoint_curve};

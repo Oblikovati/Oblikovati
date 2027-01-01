@@ -29,10 +29,12 @@ use oblikovati_foundation::{Dimension, Quantity};
 pub(crate) const FIELD: &str = "achievedDeviation";
 pub(crate) const REACHED: &str = "reachedContinuity";
 pub(crate) const RATE: &str = "curvatureRate";
-pub(crate) const FIELDS: &[&str] = &[FIELD, REACHED, RATE];
+pub(crate) const USED_SPANS: &str = "usedSpans";
+pub(crate) const FIELDS: &[&str] = &[FIELD, REACHED, RATE, USED_SPANS];
 pub(super) const ROW: FieldBlueprint = note(FIELD, "Achieved Deviation");
 pub(super) const REACHED_ROW: FieldBlueprint = note(REACHED, "Reached Continuity");
 pub(super) const RATE_ROW: FieldBlueprint = note(RATE, "Curvature Rate");
+pub(super) const USED_SPANS_ROW: FieldBlueprint = note(USED_SPANS, "Used Spans");
 
 pub(crate) use super::{
     achieved_curve::missed_tolerance,

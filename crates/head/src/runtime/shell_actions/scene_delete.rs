@@ -236,7 +236,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    pub(super) fn listed_layers(&mut self) -> Result<Vec<BodyCollectionInfo>, String> {
+    pub(in crate::runtime) fn listed_layers(&mut self) -> Result<Vec<BodyCollectionInfo>, String> {
         let reply: CollectionsListResult = self.listed(METHOD_COLLECTIONS_LIST)?;
         Ok(reply.collections.unwrap_or_default())
     }

@@ -2,6 +2,7 @@
 //! Seed `CommandCatalog` directly from `CommandVocabulary` plus `CreateCommandArgs` conversion.
 
 mod blend_tools;
+mod curve_tools;
 mod primitives;
 mod window_tools;
 
@@ -293,7 +294,6 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.Copy", "Copy Objects"),
     ("Edit.Cut", "Cut Objects"),
     ("Edit.Paste", "Paste Objects"),
-    ("Surface.PlanarizeCurve", "Curve Planarize"),
     ("Surface.GeometricOrientation", "Geometric Orientation"),
     ("Surface.Scale", "Scale"),
     ("Surface.Move", "Move"),
@@ -303,21 +303,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.MoveCv", "Move CV"),
     ("Surface.MoveCvNormal", "Move CV Normal"),
     ("Surface.DragKeypoints", "Drag Keypoints"),
-    ("Surface.KeypointLines", "Lines"),
-    ("Surface.FitCurve", "Fit Curve"),
-    ("Surface.SketchCurve", "New Sketch Curve"),
-    ("Surface.KeypointArc", "Arc"),
-    ("Surface.KeypointLineArc", "Line-arc"),
-    ("Surface.KeypointCircle", "Circular Arc"),
-    ("Surface.KeypointEllipse", "Ellipse"),
-    ("Surface.KeypointRectangle", "Rectangle"),
-    ("Surface.BreakJoin", "Break & Join"),
     ("Surface.PlaceTool", "Place Tool"),
-    ("Surface.ProjectCos", "Project"),
-    ("Surface.OffsetCurve", "Curve & COS Offset"),
-    ("Surface.TrimCurve", "Curve & COS Trim"),
-    ("Surface.CombineCurves", "Combine Curves"),
-    ("Surface.LineTangent", "Line Tangent"),
     ("Surface.EditCvs", "Transform CV"),
     ("Surface.SymmetryPlane", "Symmetry Plane"),
     ("Surface.SuspendSymmetry", "Suspend Symmetry"),
@@ -440,6 +426,7 @@ fn part_panel(spec: &CommandSpec) -> &'static str {
 fn display_name_for(spec: &CommandSpec) -> String {
     if let Some(&(_, name)) = DISPLAY_NAME_OVERRIDES
         .iter()
+        .chain(curve_tools::NAMES)
         .chain(blend_tools::NAMES)
         .chain(window_tools::NAMES)
         .find(|&&(id, _)| id == spec.action_id)

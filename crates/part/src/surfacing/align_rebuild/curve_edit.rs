@@ -216,8 +216,18 @@ pub fn rebuild_curve(
     deg: usize,
     spans: usize,
 ) -> Result<CurveRebuildResult, String> {
-    validate_degree(deg)?;
     validate_spans(spans)?;
+    fitted_curve(curve, deg, spans)
+}
+
+/// The same as [`rebuild_curve`], without its limit for the number of spans.
+/// Example: `let fit = fitted_curve(&circle, 6, 80)?;`.
+pub(crate) fn fitted_curve(
+    curve: &NurbsCurve3D,
+    deg: usize,
+    spans: usize,
+) -> Result<CurveRebuildResult, String> {
+    validate_degree(deg)?;
     let params = uniform_fractions(deg + spans);
     let knots = averaged_knots(&params, deg);
     let pts = sample_curve_at_arc_fractions(curve, &params);

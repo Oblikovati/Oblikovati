@@ -221,6 +221,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
+    pub(super) curve_tools: super::direct_body_tools::curve_tools::CurveTools,
     /// The document of the running Query Edit tool.
     pub(super) query_edit: Option<DocumentId>,
     /// The input curves of the feature that Query Edit opened.
@@ -232,6 +233,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) shown_names: super::direct_body_tools::construction_tools::names::ShownNames,
     pub(super) construction_vector:
         super::direct_body_tools::construction_vector::ConstructionVector,
+    pub(super) retained_vector: super::view_projection::RetainedVector,
     pub(super) object_pivot: super::direct_body_tools::object_pivot::ObjectPivotTool,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
@@ -330,6 +332,7 @@ impl RuntimeFrameState {
         self.view_tools.stop();
         self.construction_plane.stop();
         self.direct_body_pick.stop();
+        self.curve_tools.stop();
         self.query_edit = None;
         self.cv_moves.stop();
         self.cv_transform.stop();

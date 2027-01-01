@@ -66,6 +66,9 @@ fn then_scale_is(world: &mut BddWorld, factor: f64) {
     assert_value("scale", placement(world).scale, [factor; 3]);
 }
 
+/// The translation and the rotation are measured from the stored placement. The scale is a constant:
+/// Zero Transforms always answers 1, because the contract has no stored scale. The check of the
+/// scale thus proves only that the answer has the value, and not that the tool changed it.
 #[then(
     "its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\""
 )]

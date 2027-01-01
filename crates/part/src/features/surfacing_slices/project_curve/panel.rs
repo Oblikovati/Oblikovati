@@ -9,8 +9,10 @@ use super::{
     VECTOR_OPTIONS, VECTORS, VIEW_DIRECTION,
 };
 use crate::{
+    document::PartDocument,
     feature::surfacing_feature::{CurveProjection, ProjectionVector},
     features::{
+        PartFeatureKind,
         field::{one_pick, picks},
         panel_input::{PanelInput, PanelRequest},
         shown_fields::missing_selection,
@@ -21,6 +23,9 @@ use crate::{
 use serde_json::{Value, json};
 
 const REFRESH: &str = "refreshVector";
+const RETAIN: &str = "retainVector";
+const CREATE_VECTOR: &str = "createVector";
+const UNDO: &str = "undoProjection";
 const DEFAULT_VECTOR: usize = 3;
 const DEFAULT_DISTANCE: &str = "100 mm";
 
@@ -55,12 +60,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             label: "View Direction",
             required: false,
         },
-        // `head` reads the camera again.
-        FieldBlueprint::Button {
-            id: REFRESH,
-            label: "Refresh Vector",
-            press: |_| (),
-        },
+        head_button(REFRESH, "Refresh Vector"),
         picks(VECTOR, "Vector", SelectorKind::Axis, 0, Some(1)),
         toggle(LIMIT, "Limit Projection", false),
         quantity(
@@ -75,9 +75,22 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             Dimension::Length,
             DEFAULT_DISTANCE,
         ),
+        // These are not for each projection, thus the fields come first.
+        head_button(RETAIN, "Retain Vector"),
+        head_button(CREATE_VECTOR, "Create Vector"),
         RESET,
+        head_button(UNDO, "Undo"),
     ],
 )];
+
+/// A button for the camera, the scene or the history, which only `head` has.
+const fn head_button(id: &'static str, label: &'static str) -> FieldBlueprint {
+    FieldBlueprint::Button {
+        id,
+        label,
+        press: |_| (),
+    }
+}
 
 fn vector_option(values: &InitialPanelValues) -> &'static str {
     let chosen = VECTORS.iter().find(|(label, _)| {
@@ -98,9 +111,12 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
     let is_limited = values.get(LIMIT) == Some(&PanelValue::Toggle(true));
     match (vector_option(values), is_limited) {
-        ("normal", _) => &[REFRESH, LIMIT, POSITIVE, NEGATIVE],
+        ("normal", _) => &[REFRESH, RETAIN, CREATE_VECTOR, LIMIT, POSITIVE, NEGATIVE],
         ("view", false) => &[POSITIVE, NEGATIVE],
         ("view", true) => &[],
+        // The axis is a vector object already.
+        ("picked", false) => &[REFRESH, CREATE_VECTOR, POSITIVE, NEGATIVE],
+        ("picked", true) => &[REFRESH, CREATE_VECTOR],
         (_, false) => &[REFRESH, POSITIVE, NEGATIVE],
         (_, true) => &[REFRESH],
     }
@@ -110,6 +126,23 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
 pub(crate) fn refusal(field: &str, values: &InitialPanelValues) -> Option<String> {
     let needs_axis = field == VECTOR && vector_option(values) == "picked";
     (needs_axis && missing_selection(VECTOR, values)).then(|| "select an axis".into())
+}
+
+impl PartDocument {
+    /// True when the last feature is a projection of this tool.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(!part.ends_with_projection());
+    /// ```
+    pub fn ends_with_projection(&self) -> bool {
+        let last = self.features().features().last();
+        let kind = last.and_then(|feature| PartFeatureKind::from_definition(feature.definition()));
+        kind == Some(PartFeatureKind::ProjectCurve)
+    }
 }
 
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {

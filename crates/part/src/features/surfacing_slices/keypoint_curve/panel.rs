@@ -2,6 +2,7 @@
 //! The panel of Keypoint Curve. The point fields have the order of the curve.
 use super::{
     super::{
+        achieved::{self, USED_SPANS, USED_SPANS_ROW},
         curve_edit::KIND_EDIT_CURVE,
         panel_parts::{number, shown_choice},
     },
@@ -131,6 +132,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     ),
     quantity(DEGREE, "Degree", Dimension::Unitless, "6"),
     quantity(SPANS, "Spans", Dimension::Unitless, "1"),
+    USED_SPANS_ROW,
 ];
 
 /// The fields of each shape after the shape itself. Lines and arcs have a line for each mode.
@@ -142,23 +144,31 @@ const FIELDS: [(&str, &[&str]); 12] = [
         LINE_MODES[3].0,
         &[MODE, "reference", "points", "angle", "length", "degree"],
     ),
-    (ARC_MODES[0].0, &[ARC_MODE, "points", FORM, DEGREE, SPANS]),
+    (
+        ARC_MODES[0].0,
+        &[ARC_MODE, "points", FORM, DEGREE, SPANS, USED_SPANS],
+    ),
     (
         TWO_POINT_ARC,
         &[
-            ARC_MODE, "points", "axis", "radius", SIDE, "major", FORM, DEGREE, SPANS,
+            ARC_MODE, "points", "axis", "radius", SIDE, "major", FORM, DEGREE, SPANS, USED_SPANS,
         ],
     ),
-    (ARC_MODES[2].0, &[ARC_MODE, "points", FORM, DEGREE, SPANS]),
+    (
+        ARC_MODES[2].0,
+        &[ARC_MODE, "points", FORM, DEGREE, SPANS, USED_SPANS],
+    ),
     (
         CONCENTRIC_ARC,
-        &[ARC_MODE, ROUND, "points", "major", FORM, DEGREE, SPANS],
+        &[
+            ARC_MODE, ROUND, "points", "major", FORM, DEGREE, SPANS, USED_SPANS,
+        ],
     ),
     (LINE_ARC, &["points"]),
     (
         "Circle",
         &[
-            "points", "axis", SIZE, "radius", "diameter", FORM, DEGREE, SPANS, SEGMENTS,
+            "points", "axis", SIZE, "radius", "diameter", FORM, DEGREE, SPANS, USED_SPANS, SEGMENTS,
         ],
     ),
     (RECTANGLE, &["points", "axis", "width", "height"]),
@@ -192,7 +202,8 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     };
     let fields = FIELDS.iter().find(|(name, _)| *name == shape);
     let has_field = fields.is_some_and(|(_, fields)| fields.contains(&field));
-    matches!(field, "shape" | "reset") || (has_field && size_is_open(shape, field, values))
+    matches!(field, "shape" | "reset")
+        || (has_field && size_is_open(shape, field, values) && achieved::is_shown(field, values))
 }
 
 fn chosen<'a>(values: &'a InitialPanelValues, id: &str, first: &'a str) -> &'a str {

@@ -11,7 +11,7 @@ use super::{
     own_sizes::OwnSizes,
     spec::InitialPanelValues,
     spec_for,
-    surfacing_slices::{achieved, linked_sizes},
+    surfacing_slices::{achieved, keypoint_curve, linked_sizes},
     ucs::own_items,
     wire_helpers::wire_err,
     work_plane::direction,
@@ -272,6 +272,7 @@ pub(crate) fn shown_values(
     let (slice, linked) = linked_values(doc, id)?;
     let mut shown = OwnSizes::of(doc, id).shown(&linked);
     direction::show(slice.kind(), &mut shown);
+    keypoint_curve::show_used_spans(doc, id, &mut shown);
     achieved::show(doc, id, &mut shown);
     Ok((slice, shown))
 }

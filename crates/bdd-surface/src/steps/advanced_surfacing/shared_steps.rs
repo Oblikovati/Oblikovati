@@ -237,6 +237,7 @@ pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
     let is_shown = |world: &BddWorld| nodes(world).iter().any(|node| node.name == tool);
     let openers = [
         ("Surface", "tab"),
+        ("Curves", "button"),
         ("Evaluate", "button"),
         ("Modify", "button"),
         ("Sculpt & Refine", "button"),
@@ -253,12 +254,21 @@ pub(crate) fn show_tool_icon(world: &mut BddWorld, tool: &str) {
     }
 }
 
+/// The ribbon design gives some tools a short label.
+fn icon_label(tool: &str) -> &str {
+    match tool {
+        "Reverse Curve" => "Reverse",
+        _ => tool,
+    }
+}
+
 #[when(regex = r"^I double-click the (.+) tool icon$")]
 fn when_double_click_tool_icon(world: &mut BddWorld, tool: String) {
     ensure_part_doc(world);
-    show_tool_icon(world, tool.trim());
+    let icon = icon_label(tool.trim());
+    show_tool_icon(world, icon);
     world
-        .double_click_widget(tool.trim())
+        .double_click_widget(icon)
         .unwrap_or_else(|e| panic!("double-click tool icon {tool:?}: {e}"));
 }
 

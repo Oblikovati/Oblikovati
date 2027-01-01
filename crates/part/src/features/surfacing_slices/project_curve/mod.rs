@@ -49,7 +49,7 @@ pub(crate) const PROJECT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     primary_word: "PROJECTCOS",
     aliases: &["COS"],
     syntax: "PROJECTCOS (curve) (surface) [X|Y|Z|View|Normal]",
-    prompt: "Select a curve, then surface(s) or a projection vector. Enter X, Y or Z for axis.",
+    prompt: "Select a curve. Select surface(s) or projection vector. Enter X, Y or Z for axis.",
     options: &["X", "Y", "Z", "View", "Normal"],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 2,

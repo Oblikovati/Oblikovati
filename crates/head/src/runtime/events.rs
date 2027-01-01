@@ -336,6 +336,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.record_field_edit_feedback(res.error, res.prompt);
         if !refused {
             self.show_missing_click();
+            self.press_vector_button(field_id);
         }
     }
 

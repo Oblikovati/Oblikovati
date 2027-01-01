@@ -118,7 +118,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// End the tool that moves or makes points, curves and pivots in the view.
     fn escape_surface_tool(&mut self) -> bool {
-        self.end_cv_move()
+        self.end_curve_tool()
+            || self.end_cv_move()
             || self.end_cv_transform()
             || self.end_object_move()
             || self.end_object_pivot()

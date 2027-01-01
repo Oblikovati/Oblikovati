@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The direction of the camera for a surface tool that projects along the view (#4405).
 
+mod vector_buttons;
+
 use super::DesktopRuntime;
 use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_workspace::DocumentFiles;
+pub(super) use vector_buttons::RetainedVector;
 
 /// A tool that can project along the view.
 struct ViewTool {
@@ -44,6 +47,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The tool keeps the direction that the camera has when the user chooses the view. `field` is
     /// the field that changed, or an empty text at the start of the tool.
     pub(super) fn follow_view_projection(&mut self, field: &str) {
+        if field.is_empty() {
+            self.use_retained_vector();
+        }
         let tool = self.workspace.repl().active_tool();
         if !tool.is_some_and(|tool| needs_direction(tool, field)) {
             return;

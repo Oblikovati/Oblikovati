@@ -109,6 +109,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.note_last_command(command_id);
         self.note_contextual_environment(command_id);
         self.follow_view_projection("");
+        self.press_vector_button("");
     }
 
     fn note_contextual_environment(&mut self, command_id: &str) {

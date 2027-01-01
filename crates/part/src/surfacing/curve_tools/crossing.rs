@@ -40,7 +40,8 @@ pub fn trim_curve_at_crossing(
     Ok(if keep_end { after } else { before })
 }
 
-/// The parameters of `curve` where `cutter` crosses it, in rising order.
+/// The parameters of `curve` where `cutter` crosses it, in rising order. Two curves that lie on each
+/// other for a part of their length cross at the two ends of that part.
 pub(super) fn crossings(curve: &NurbsCurve3D, cutter: &NurbsCurve3D) -> Vec<f64> {
     let places = evenly(cutter);
     let nearest: Vec<_> = evenly(curve)
@@ -54,7 +55,76 @@ pub(super) fn crossings(curve: &NurbsCurve3D, cutter: &NurbsCurve3D) -> Vec<f64>
     found.sort_by(f64::total_cmp);
     let (start, end) = curve.domain();
     found.dedup_by(|b, a| *b - *a <= (end - start) * GEOM_EPS.sqrt());
-    found
+    without_inner_places(curve, cutter, &found)
+}
+
+/// Only the first and the last place of each part where the two curves lie on each other.
+fn without_inner_places(curve: &NurbsCurve3D, cutter: &NurbsCurve3D, found: &[f64]) -> Vec<f64> {
+    let touches = |a: f64, b: f64| refine_foot(curve, cutter, 0.5 * (a + b)) <= CROSSING_TOL;
+    let together: Vec<bool> = found
+        .array_windows()
+        .map(|[a, b]| touches(*a, *b))
+        .collect();
+    let joins = |gap: Option<usize>| gap.and_then(|it| together.get(it)).is_some_and(|it| *it);
+    let places = found.iter().enumerate();
+    let ends = places.filter(|(i, _)| !(joins(i.checked_sub(1)) && joins(Some(*i))));
+    ends.map(|(_, u)| *u).collect()
+}
+
+/// The distance from the place of `curve` at `u` to `cutter`.
+fn refine_foot(curve: &NurbsCurve3D, cutter: &NurbsCurve3D, u: f64) -> f64 {
+    let at = curve.eval(u);
+    let (_, mut v, _) = nearest_place(&evenly(cutter), u, at);
+    for _ in 0..MAX_STEPS {
+        let along = cutter.d1(v);
+        let length = vec3::dot(along, along).max(GEOM_EPS * GEOM_EPS);
+        v = clamped(
+            cutter,
+            v - vec3::dot(vec3::sub(cutter.eval(v), at), along) / length,
+        );
+    }
+    vec3::dist(cutter.eval(v), at)
+}
+
+/// The parameters where `curve` comes back to a place where it was before; each crossing has two.
+pub(super) fn self_crossings(curve: &NurbsCurve3D) -> Vec<f64> {
+    let places = evenly(curve);
+    let parts: Vec<Part> = places.array_windows().map(Part::between).collect();
+    let (start, end) = curve.domain();
+    let least = 1.5 * (end - start) / SPANS as f64;
+    let is_loop = |(u, v): &(f64, f64)| {
+        let apart = (u - v).abs();
+        apart > least && end - start - apart > least
+    };
+    let pairs = parts.iter().enumerate().flat_map(|(i, part)| {
+        let later = parts.iter().skip(i + 2);
+        later
+            .filter(|other| part.can_meet(other))
+            .map(|other| (part.at, other.at))
+    });
+    let met = pairs.filter_map(|seed| refine_both(curve, curve, seed));
+    met.filter(is_loop).flat_map(|(u, v)| [u, v]).collect()
+}
+
+/// The middle of a short part of a curve, and its parameter.
+struct Part {
+    at: f64,
+    middle: [f64; 3],
+    length: f64,
+}
+
+impl Part {
+    fn between([(from, start), (to, end)]: &[(f64, [f64; 3]); 2]) -> Self {
+        Self {
+            at: 0.5 * (from + to),
+            middle: vec3::lerp(*start, *end, 0.5),
+            length: vec3::dist(*start, *end),
+        }
+    }
+
+    fn can_meet(&self, other: &Self) -> bool {
+        vec3::dist(self.middle, other.middle) <= 0.5 * (self.length + other.length)
+    }
 }
 
 fn evenly(curve: &NurbsCurve3D) -> Vec<(f64, [f64; 3])> {
@@ -88,7 +158,15 @@ fn is_lowest(nearest: &[(f64, f64, f64)], i: usize) -> bool {
 
 /// Gauss-Newton steps to the smallest distance; `None` when the curves do not meet there.
 fn refine(curve: &NurbsCurve3D, cutter: &NurbsCurve3D, seed: (f64, f64)) -> Option<f64> {
-    let (mut u, mut v) = seed;
+    refine_both(curve, cutter, seed).map(|(u, _)| u)
+}
+
+/// As [`refine`], with the parameters of both curves.
+fn refine_both(
+    curve: &NurbsCurve3D,
+    cutter: &NurbsCurve3D,
+    (mut u, mut v): (f64, f64),
+) -> Option<(f64, f64)> {
     for _ in 0..MAX_STEPS {
         let gap = vec3::sub(curve.eval(u), cutter.eval(v));
         let Some((step_u, step_v)) = step_to_meet(curve.d1(u), cutter.d1(v), gap) else {
@@ -97,7 +175,7 @@ fn refine(curve: &NurbsCurve3D, cutter: &NurbsCurve3D, seed: (f64, f64)) -> Opti
         u = clamped(curve, u + step_u);
         v = clamped(cutter, v + step_v);
     }
-    (vec3::dist(curve.eval(u), cutter.eval(v)) <= CROSSING_TOL).then_some(u)
+    (vec3::dist(curve.eval(u), cutter.eval(v)) <= CROSSING_TOL).then_some((u, v))
 }
 
 /// The parameter steps that make `gap` smallest when both curves go straight on.

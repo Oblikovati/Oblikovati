@@ -48,9 +48,9 @@ fn a_circle_is_exact_until_the_user_wants_an_approximation() {
 #[test]
 fn the_degree_and_the_spans_are_only_for_an_approximation() {
     let mut values = InitialPanelValues::new();
-    assert_eq!(disabled(&values), [DEGREE, SPANS]);
+    assert_eq!(disabled(&values), [DEGREE, SPANS, USED_SPANS]);
     values.insert(FORM.into(), choice_value(FORMS[1].0));
-    assert!(disabled(&values).is_empty());
+    assert_eq!(disabled(&values), [USED_SPANS]);
 }
 
 #[test]
@@ -88,4 +88,28 @@ fn a_circle_of_segments_is_closed_arcs_on_the_same_circle() {
 fn nine_segments_are_refused() {
     let refused = segments([0.0; 3], [0.0, 0.0, 1.0], 1.0, 9).unwrap_err();
     assert!(refused.contains("segments 9"), "{refused}");
+}
+
+#[test]
+fn the_panel_shows_the_spans_that_the_approximation_needs() {
+    let mut part = fixture();
+    let approximated = (CIRCLE[1].0, chosen(CIRCLE[1].1));
+    part.panel(Kind::KeypointCurve, &circle(&[approximated]));
+    assert_eq!(part.shown(SPANS), typed("1"));
+    let PanelValue::Text(used) = part.shown(USED_SPANS) else {
+        panic!("expected a text");
+    };
+    assert!(used.parse::<usize>().unwrap() > 1, "{used}");
+    part.assert_panel_shows_all_inputs();
+}
+
+#[test]
+fn an_arc_can_have_100_spans_and_not_more() {
+    let mut part = fixture();
+    let arc = json!({ "shape": "arc", "points": [[0, 0, 0], [1, 1, 0], [2, 0, 0]] });
+    part.assert_refused("keypointCurve", &arc, "spans", json!(101));
+    let mut most = arc;
+    most["spans"] = json!(100);
+    part.add("keypointCurve", most);
+    assert_eq!(part.shown(USED_SPANS), PanelValue::Text("100".into()));
 }

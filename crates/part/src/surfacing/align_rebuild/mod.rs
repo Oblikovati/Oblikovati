@@ -37,6 +37,7 @@ pub use align_spread::{AlignSpread, aligned_part};
 pub use align_structure::AlignStructure;
 pub use align_tangents::{TangentLine, tangent_lines};
 pub use attach::{AttachRecipe, attach_curves, attach_patches};
+pub(crate) use curve_edit::fitted_curve;
 pub use curve_edit::{
     detach_curve_at, elevate_curve_degree, fair_curve_with_tangent_lock, insert_curve_knot,
     offset_curve_planar, rebuild_curve,

@@ -5,7 +5,7 @@
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
     captured_axes::axis_fields,
-    captured_buttons::{button_names, listed_names},
+    captured_buttons::{after_toolbar, button_names, listed_names},
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
@@ -17,6 +17,7 @@ use super::{
     captured_switch::{read_switched, switch_difference},
     captured_toolbox::{check_keypoint_tools, enabled, toolbox_tools},
     captured_triplet::{Triplet, triplet_difference, triplets},
+    captured_vector::check_view_vector,
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
 use std::time::Duration;
@@ -70,6 +71,7 @@ pub(super) enum Captured {
 /// `assert_captured(world, "- Quality: Faired\n- Maximum Hole Size 150");`
 pub(super) fn assert_captured(world: &mut BddWorld, text: &str) {
     let text = &check_keypoint_tools(world, text);
+    let text = &check_view_vector(world, text);
     if let Some(switched) = read_switched(text) {
         return switched.assert_live(world);
     }
@@ -464,7 +466,7 @@ pub(super) fn same(a: &str, b: &str) -> bool {
 /// of a field has no value.
 pub(super) fn named<'a>(shown: &'a [A11yNode], name: &str) -> Option<&'a A11yNode> {
     let is_control = |node: &&A11yNode| node.role != "label" && same(&node.name, name);
-    let mut controls = shown.iter().filter(is_control);
+    let mut controls = after_toolbar(shown, name).iter().filter(is_control);
     let first = controls.next()?;
     let has_value = |node: &&A11yNode| !node.value.is_empty();
     let field = std::iter::once(first).chain(controls).find(has_value);
