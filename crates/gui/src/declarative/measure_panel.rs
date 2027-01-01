@@ -10,7 +10,7 @@ use imgui::Ui;
 
 const TITLE: &str = "Measure";
 const PROMPT: &str = "Select a point or a curve.";
-const MODEL_PROMPT: &str = "Select a face or an edge.";
+const MODEL_PROMPT: &str = "Select a face, an edge, or a curve.";
 /// Space between the panel and the corner of the view.
 const MARGIN: f32 = 12.0;
 /// The longest report has two circles, and it fits without a scroll bar.

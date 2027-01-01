@@ -196,7 +196,7 @@ fn the_measure_panel_shows_its_report_and_gives_its_buttons() {
         ..GuiMeasurePanel::default()
     };
     request.commands.measure_panel = Some(on_model);
-    assert!(shown(&request).contains(&"Select a face or an edge.".into()));
+    assert!(shown(&request).contains(&"Select a face, an edge, or a curve.".into()));
     let rows = vec!["Selection 1: Curve".into(), "Length 8.000 mm".into()];
     request.commands.measure_panel = Some(GuiMeasurePanel {
         rows,
