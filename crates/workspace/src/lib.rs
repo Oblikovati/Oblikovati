@@ -57,6 +57,7 @@ mod sketch_picture_file;
 mod sketch_pictures;
 mod symmetry_display;
 mod types;
+mod undo_depth;
 mod update_slice;
 mod window_overlays;
 mod wire_extensions;

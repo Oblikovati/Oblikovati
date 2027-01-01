@@ -229,6 +229,26 @@ impl<D: Document> EditHistory<D> {
         self.generation
     }
 
+    /// Change how many transactions can be undone. The oldest ones go away first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Document, EditHistory};
+    /// fn keep_ten<D: Document>(history: &mut EditHistory<D>) {
+    ///     history.set_max_depth(10);
+    ///     assert!(history.undo_count() <= 10);
+    /// }
+    /// ```
+    pub fn set_max_depth(&mut self, max_depth: usize) {
+        self.max_depth = max_depth.max(1);
+        self.drop_oldest();
+    }
+
+    /// The number of committed transactions that can be undone.
+    pub fn undo_count(&self) -> usize {
+        self.undo_stack.len()
+    }
+
     /// Report whether at least one committed transaction can be undone.
     pub fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
@@ -368,10 +388,13 @@ impl<D: Document> EditHistory<D> {
     }
 
     fn push_undo(&mut self, snapshot: D) {
-        if self.undo_stack.len() == self.max_depth {
-            self.undo_stack.remove(0);
-        }
         self.undo_stack.push(snapshot);
+        self.drop_oldest();
+    }
+
+    fn drop_oldest(&mut self) {
+        let extra = self.undo_stack.len().saturating_sub(self.max_depth);
+        self.undo_stack.drain(..extra);
     }
 
     fn ensure_no_open_transaction(&self, op: &'static str) -> Result<(), DomainError> {
