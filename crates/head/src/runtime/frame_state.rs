@@ -11,11 +11,12 @@ use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::ViewportEvent;
 
 /// The document, its generation, the clipping planes, and the open sketch: a hidden sketch is in
-/// the scene only during its edit. The last value tells if the scene has only that sketch.
+/// the scene only during its edit. The last values tell if the scene has only that sketch, and if the
+/// front window hides the model.
 pub(super) type SceneStamp = (
     (DocumentId, u64, u64),
     Option<super::edited_sketch::EditedSketch>,
-    bool,
+    [bool; 2],
 );
 
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
@@ -45,6 +46,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) want_text_input: bool,
     /// The frame in which the user pressed a text field; the field takes the keys some frames later.
     pub(super) text_press: Option<u64>,
+    /// The Command Window already has the character of the last key.
+    pub(super) line_has_text: bool,
     /// The user does not want the editor for each new dimension.
     pub(super) places_dimension_only: bool,
     /// Dynamic dimension input fields are enabled while sketching in 3D.
@@ -210,6 +213,10 @@ pub(super) struct RuntimeFrameState {
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
+    /// The document of the running Query Edit tool.
+    pub(super) query_edit: Option<DocumentId>,
+    /// The input curves of the feature that Query Edit opened.
+    pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
@@ -301,6 +308,7 @@ impl RuntimeFrameState {
         self.view_tools.stop();
         self.construction_plane.stop();
         self.direct_body_pick.stop();
+        self.query_edit = None;
         self.cv_moves.stop();
         self.keypoint_drags.stop();
     }

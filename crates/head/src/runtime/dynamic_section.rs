@@ -198,6 +198,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_route_plane_click(position)
             || self.try_route_section_plane_click(position)
             || self.try_route_direct_body_click(position)
+            || self.press_query_edit(position)
     }
 
     pub(super) fn try_route_section_click(&mut self, position: [i32; 2]) -> bool {
@@ -339,6 +340,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.edit_badge_panel(field_id, value)
             || self.edit_locator_panel(field_id, value)
             || self.edit_clean_up_panel(field_id, value)
+            || self.edit_canvas_lister(field_id)
             || self.edit_section_panel(field_id, value)
             || self.edit_section_editor(field_id, value)
             || self.edit_plane_editor(field_id, value)

@@ -12,7 +12,7 @@ use oblikovati_api::{
     },
     wire::{AddSketch3DConstraintArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT},
 };
-use oblikovati_command_core::SelectorKind;
+use oblikovati_command_core::{OriginItem, SelectorKind};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
 use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput};
 use oblikovati_workspace::{DocumentFiles, WorkspaceError};
@@ -154,6 +154,8 @@ pub(in crate::runtime) struct SpatialRelationTool {
     sketch: (DocumentId, DocumentSketchId),
     picks: Vec<(u64, bool)>,
     face_ref: Option<String>,
+    /// The origin plane of the last relation that the command made.
+    pub(super) applied_plane: Option<OriginItem>,
 }
 
 impl SpatialRelationTool {
@@ -163,6 +165,7 @@ impl SpatialRelationTool {
             sketch,
             picks: Vec::new(),
             face_ref: None,
+            applied_plane: None,
         }
     }
 
@@ -401,6 +404,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let has_point = tool.picks.iter().any(|(_, is_point)| *is_point);
         let face_ref = tool.face_ref.take().unwrap_or_default();
         tool.picks.clear();
+        tool.applied_plane = None;
         if relation.kind == GEO3_D_COINCIDENT && !has_point {
             return Err("Coincident: expected a point as one of the two items".into());
         }
@@ -423,6 +427,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 encode_spatial_constraint(sid, &relation.kind, entities, face_ref)
             })
             .map_err(|cause| format!("{}: {cause}", relation.title))?;
+        self.note_related_plane(&relation.kind);
         if !keep_cue {
             self.frame.spatial_pick = None;
         }

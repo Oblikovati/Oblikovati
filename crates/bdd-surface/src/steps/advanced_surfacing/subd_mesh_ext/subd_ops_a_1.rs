@@ -3,7 +3,7 @@
 //! alignment only, with the name Match Edge (#4304, review of #4453).
 
 use super::{
-    cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of},
+    cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of, made_cage},
     meshes::{distance_to, triangles_of},
 };
 use crate::{
@@ -151,15 +151,22 @@ fn when_bevel_edge_2mm(world: &mut BddWorld) {
     remember(world, "bevel-edge", &edge);
     begin(world, BEVEL);
     pick_edge_near(world, "Edges", edge);
-    fill_field(world, "Offset", "2 mm");
+    // The side of the cube has two edges. The loop is both of them, from corner to corner.
+    click_ui_widget(world, "Edge Loop");
+    fill_field(world, "Distance", "2 mm");
     accept(world);
 }
 
 #[then("two new edge loops lie 2 mm either side of the edge and the edge looks tighter")]
 fn then_bevel_two_loops(world: &mut BddWorld) {
     let edge = recall(world, "bevel-edge");
-    let cage = cage_of(world, BODY);
-    for at in [[edge[0] - 0.2, 0.0, edge[2]], [edge[0], 0.0, edge[2] - 0.2]] {
+    let cage = made_cage(world);
+    let before = cage_of(world, BODY).faces.len();
+    assert_eq!(cage.faces.len(), before + 2, "faces of the cage");
+    for at in [
+        [edge[0] - 0.2, edge[1], edge[2]],
+        [edge[0], edge[1], edge[2] - 0.2],
+    ] {
         let near = cage.middle(cage.edge_near(at));
         assert!(
             distance(near, at) < 1e-3,
@@ -171,7 +178,7 @@ fn then_bevel_two_loops(world: &mut BddWorld) {
 #[given("Segments is 1")]
 fn given_segments_is_1(world: &mut BddWorld) {
     begin(world, BEVEL);
-    fill_field(world, "Segments", "1");
+    fill_field(world, "Divisions", "1");
 }
 
 #[then("Crown is disabled")]

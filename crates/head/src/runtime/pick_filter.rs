@@ -166,6 +166,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 _ => self.item_at(selector, at)?,
             };
             let item = item.filter(|item| accepts(&ModelItem::of(item)));
+            let item = item.filter(|item| !self.is_of_hidden_kind(item));
             if let Some(item) = self.allowed_item(item)? {
                 return Ok(Some(item));
             }

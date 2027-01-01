@@ -3,6 +3,7 @@
 
 mod anim_1;
 mod anim_2;
+mod anti_alias;
 mod display_a;
 mod display_b_1;
 mod display_b_2;
@@ -12,3 +13,4 @@ mod prefs_a_2;
 mod prefs_b;
 mod util;
 mod util_plugins;
+mod window_kinds;

@@ -7,6 +7,7 @@ use super::{
     SubdCage, SubdError, canonical_edge,
     split::{FacePlace, NewVertices},
 };
+use crate::vec3;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -20,12 +21,51 @@ pub struct EdgeInsertion {
     pub is_on_both_sides: bool,
     /// Move the vertices such that the surface stays at its place.
     pub keeps_surface: bool,
+    /// The distance in cm from the selected edge, which takes the place of `location`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distance_cm: Option<f64>,
+    /// The new edge starts on the selected edge and goes away from it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub crosses: bool,
+    /// The new edge divides only the face beside the selected edge.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub is_in_one_face: bool,
 }
 
 impl EdgeInsertion {
+    /// One edge in the middle of the faces beside the selected edge.
+    pub const MIDDLE: Self = Self {
+        location: 0.5,
+        is_on_both_sides: false,
+        keeps_surface: false,
+        distance_cm: None,
+        crosses: false,
+        is_in_one_face: false,
+    };
+
+    fn at_share(self, location: f64) -> Self {
+        Self {
+            location,
+            distance_cm: None,
+            ..self
+        }
+    }
+
+    /// The place of the new vertex on an edge with this length.
+    fn share_of(self, length: f64) -> Result<f64, SubdError> {
+        match self.distance_cm {
+            None => Ok(self.location),
+            Some(far) if far > 0.0 && far < length => Ok(far / length),
+            Some(far) => Err(invalid(format!(
+                "distance {far} cm, expected more than 0 and less than {length} cm"
+            ))),
+        }
+    }
+
     fn check(self, edges: usize) -> Result<(), SubdError> {
         let location = self.location;
-        match location > 0.0 && location < 1.0 {
+        let is_inside = location > 0.0 && location < 1.0;
+        match is_inside || self.distance_cm.is_some() {
             _ if edges == 0 => Err(invalid("0 edges, expected 1 or more".into())),
             false => Err(invalid(format!(
                 "location {location}, expected more than 0 and less than 1"
@@ -68,6 +108,10 @@ impl SubdCage {
         insertion.check(edges.len())?;
         let mut made = self.clone();
         for edge in edges {
+            if insertion.crosses {
+                made = made.with_edge_across(*edge, insertion)?;
+                continue;
+            }
             for start in made.sides_of(*edge, insertion.is_on_both_sides)? {
                 made = made.with_edge_beside(start, insertion)?;
             }
@@ -99,31 +143,75 @@ impl SubdCage {
         start: Rung,
         insertion: EdgeInsertion,
     ) -> Result<SubdCage, SubdError> {
-        let course = self.course_beside(start)?;
         let mut made = self.clone();
-        let rungs = course.rungs.iter();
-        let new: Vec<usize> = rungs
-            .map(|rung| made.split_edge(*rung, insertion.location))
-            .collect();
+        let course = self.course_from(start, insertion)?;
+        let shares = self.shares_on(&course, insertion)?;
+        let rungs = course.rungs.iter().zip(&shares);
+        let new = rungs.map(|(rung, share)| made.split_edge(*rung, *share));
+        let new: Vec<usize> = new.collect();
         for (face, ends) in &course.faces {
             made.divide_face(*face, ends.map(|rung| new[rung]))?;
         }
         if insertion.keeps_surface {
-            let places = self.places_on(&course, &new, insertion.location);
+            let places = self.places_on(&course, &new, &shares);
             made.move_to_surface_of(self, &places)?;
         }
         Ok(made)
     }
 
-    /// Follow the new edge from the face at `start` to both sides.
-    fn course_beside(&self, start: Rung) -> Result<Course, SubdError> {
-        let first = self.face_along(start);
-        let first = first.ok_or_else(|| invalid(format!("edge {start:?} has no face")))?;
-        let [left, right] = across(&self.faces[first], start);
+    fn shares_on(&self, course: &Course, insertion: EdgeInsertion) -> Result<Vec<f64>, SubdError> {
+        let rungs = course.rungs.iter();
+        let length = |[a, b]: &Rung| vec3::dist(self.vertices[*a], self.vertices[*b]);
+        rungs.map(|rung| insertion.share_of(length(rung))).collect()
+    }
+
+    /// New edges that start on an edge, at the same distance from one of its ends or from both.
+    fn with_edge_across(
+        &self,
+        [a, b]: Rung,
+        insertion: EdgeInsertion,
+    ) -> Result<SubdCage, SubdError> {
+        let share = insertion.share_of(vec3::dist(self.vertices[a], self.vertices[b]))?;
+        let at = |location| insertion.at_share(location);
+        if !insertion.is_on_both_sides {
+            return self.with_edge_beside([a, b], at(share));
+        }
+        let near = share.min(1.0 - share);
+        let made = self.with_edge_beside([a, b], at(near))?;
+        let middle = self.vertices.len();
+        // The second edge goes on the longer part of the divided edge.
+        match near < 0.5 {
+            true => made.with_edge_beside([b, middle], at(near / (1.0 - near))),
+            false => Ok(made),
+        }
+    }
+
+    /// A face with four corners on one side of an edge. The side along the edge comes first.
+    fn quad_beside(&self, edge: Rung) -> Result<usize, SubdError> {
+        let sides = [edge, [edge[1], edge[0]]].into_iter();
+        let mut faces = sides.filter_map(|side| self.face_along(side));
+        let quad = faces.find(|face| self.faces[*face].len() == 4);
+        quad.ok_or_else(|| {
+            let reason = format!("edge {edge:?}: expected a face with four corners beside it");
+            invalid(reason)
+        })
+    }
+
+    /// The way of the new edge from the face at `start`.
+    fn course_from(&self, start: Rung, insertion: EdgeInsertion) -> Result<Course, SubdError> {
+        let first = self.quad_beside(start)?;
+        let quad = &self.faces[first];
+        let [left, right] = match insertion.crosses {
+            true => [start, opposite(quad, start)],
+            false => across(quad, start),
+        };
         let mut course = Course {
             rungs: vec![left, right],
             faces: vec![(first, [0, 1])],
         };
+        if insertion.is_in_one_face {
+            return Ok(course);
+        }
         let is_closed = self.follow(&mut course, 1)?;
         if !is_closed {
             self.follow(&mut course, 0)?;
@@ -157,10 +245,10 @@ impl SubdCage {
         others.find(|other| *other != face && self.faces[*other].len() == 4)
     }
 
-    fn places_on(&self, course: &Course, new: &[usize], share: f64) -> NewVertices {
+    fn places_on(&self, course: &Course, new: &[usize], shares: &[f64]) -> NewVertices {
         let of_face = |(face, ends): &(usize, [usize; 2])| {
             ends.map(|rung| {
-                let at = place_on_edge(&self.faces[*face], course.rungs[rung], share);
+                let at = place_on_edge(&self.faces[*face], course.rungs[rung], shares[rung]);
                 (new[rung], FacePlace { face: *face, at })
             })
         };

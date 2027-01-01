@@ -220,9 +220,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             && spec.is_some_and(|spec| spec.command_id == EDITOR)
     }
 
-    /// A window that edits a list of the document, or the settings, is open.
+    /// The sections, a window that edits a list of the document, or the settings are open.
     pub(in crate::runtime) fn list_editor_is_open(&self) -> bool {
-        self.plane_editor_is_open()
+        self.section_panel_is_open()
+            || self.plane_editor_is_open()
             || self.section_editor_is_open()
             || self.settings_window_is_open()
     }

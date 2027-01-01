@@ -35,6 +35,8 @@ const PARTS: f64 = 40.0;
 /// A place without a distance is farther away than this number of ramps.
 const REACH: f64 = 2.0;
 const LEGEND_COLORS: i32 = 70;
+/// The note of a map that has its largest number of places before all its sides are short.
+const COARSE: &str = "The map is coarser than usual";
 const RAMP_TOO_SMALL: &str = "Ramp must exceed Acceptable";
 
 /// How a distance gets its color. The lengths are in cm.
@@ -252,14 +254,20 @@ impl EvaluatedPart {
             limit: largest_side(colored.triangles()) / PARTS,
         };
         let grids = check.grids(&colored)?;
-        let places = grids.iter().flat_map(|grid| &grid.places);
-        let share = acceptable_share(places.filter_map(|place| place.signed), &check.ramp);
         Ok(LocatorReading {
             paint: check.paint(&grids),
-            notes: vec![share],
+            notes: notes_of(&grids, &check.ramp),
             ..LocatorReading::default()
         })
     }
+}
+
+fn notes_of(grids: &[SurfaceGrid<MapPlace>], ramp: &Ramp) -> Vec<String> {
+    let places = grids.iter().flat_map(|grid| &grid.places);
+    let share = acceptable_share(places.filter_map(|place| place.signed), ramp);
+    let is_coarse = grids.iter().any(|grid| grid.is_coarse);
+    let coarse = is_coarse.then(|| COARSE.to_owned());
+    [share].into_iter().chain(coarse).collect()
 }
 
 /// How many of the measured places are in the acceptable zone, as the browser tells it.

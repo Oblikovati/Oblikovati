@@ -100,21 +100,7 @@ fn browser_search_keeps_all_letters_typed_right_after_opening() {
         "opening browser search must claim modal_text_focus immediately"
     );
     for (key, ch) in [(Key::A, 'a'), (Key::X, 'x'), (Key::I, 'i'), (Key::S, 's')] {
-        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key,
-            layout_key: key,
-            command: None,
-            pressed: true,
-            modifiers: ViewportModifiers::default(),
-        }));
-        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Text(ch)));
-        rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
-            key,
-            layout_key: key,
-            command: None,
-            pressed: false,
-            modifiers: ViewportModifiers::default(),
-        }));
+        push_letter(&mut rt, key, ch);
         frame(&mut rt);
     }
     settle(&mut rt);
@@ -125,4 +111,36 @@ fn browser_search_keeps_all_letters_typed_right_after_opening() {
         .find(|w| w.label == "Search")
         .expect("Search field");
     assert_eq!(search.value.as_deref(), Some("axis"));
+}
+
+fn push_key(rt: &mut Runtime, key: Key, pressed: bool) {
+    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::PhysicalKey {
+        key,
+        layout_key: key,
+        command: None,
+        pressed,
+        modifiers: ViewportModifiers::default(),
+    }));
+}
+
+fn push_letter(rt: &mut Runtime, key: Key, letter: char) {
+    push_key(rt, key, true);
+    rt.push_viewport_event(ViewportEvent::Input(ViewportInput::Text(letter)));
+    push_key(rt, key, false);
+}
+
+/// Dear ImGui handles the keys of one frame in many frames, thus the field also got the letters that
+/// opened the Command Window: "REL 3" became "REL 3EL 3" (#4405).
+#[test]
+fn the_command_window_has_each_letter_of_a_fast_line_one_time() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    settle(&mut rt);
+    for (key, letter) in [(Key::A, 'a'), (Key::X, 'x'), (Key::I, 'i'), (Key::S, 's')] {
+        push_letter(&mut rt, key, letter);
+    }
+    for _ in 0..4 {
+        settle(&mut rt);
+    }
+    assert_eq!(rt.shell.command_window().input(), "axis");
 }

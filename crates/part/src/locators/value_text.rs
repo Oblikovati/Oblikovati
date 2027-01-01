@@ -4,6 +4,7 @@
 use super::{
     Locator, LocatorKind,
     measurement::{LocatorValue, ValueUnit},
+    patch_precision::precision_text,
     pick::amount_text,
 };
 use oblikovati_foundation::{Dimension, UnitsOfMeasure};
@@ -11,12 +12,22 @@ use oblikovati_foundation::{Dimension, UnitsOfMeasure};
 /// What an annotation shows until the user types its words.
 const NEW_NOTE: &str = "Text";
 
+/// The text of a locator that has no measured value.
+fn own_words(locator: &Locator) -> Option<String> {
+    let typed = locator.options.text.as_str();
+    match locator.kind {
+        LocatorKind::Annotation if typed.is_empty() => Some(NEW_NOTE.to_owned()),
+        LocatorKind::Annotation => Some(typed.to_owned()),
+        LocatorKind::PatchPrecision => Some(precision_text(&locator.options)),
+        _ => None,
+    }
+}
+
 impl LocatorValue {
     /// The value in the units of the document. A star tells that a different place is as near.
     pub(crate) fn text(&self, units: &UnitsOfMeasure, locator: &Locator) -> String {
-        if locator.kind == LocatorKind::Annotation {
-            let words = locator.options.text.as_str();
-            return if words.is_empty() { NEW_NOTE } else { words }.to_owned();
+        if let Some(words) = own_words(locator) {
+            return words;
         }
         if locator.options.show_prefix || locator.kind.has_named_values() {
             return self.named_text(units);
@@ -26,10 +37,7 @@ impl LocatorValue {
 
     /// The text of the row in the browser, which always has the name of the value.
     pub(crate) fn row_text(&self, units: &UnitsOfMeasure, locator: &Locator) -> String {
-        if locator.kind == LocatorKind::Annotation {
-            return self.text(units, locator);
-        }
-        self.named_text(units)
+        own_words(locator).unwrap_or_else(|| self.named_text(units))
     }
 
     fn named_text(&self, units: &UnitsOfMeasure) -> String {

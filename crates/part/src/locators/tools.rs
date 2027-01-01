@@ -39,7 +39,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 21] = [
+const TOOLS: [LocatorTool; 22] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -236,6 +236,16 @@ const TOOLS: [LocatorTool; 21] = [
         name: "Contact Analysis",
         panel: Some("Contact Analysis Control"),
         slots: &[(LocatorSlot::Body, "Select surfaces to analyse")],
+    },
+    LocatorTool {
+        kind: LocatorKind::PatchPrecision,
+        command: "Surface.PatchPrecision",
+        name: "Patch Precision",
+        panel: None,
+        slots: &[(
+            LocatorSlot::Body,
+            "Enter number of curves per patch (ABS), with Abs/Rel entry modes",
+        )],
     },
     LocatorTool {
         kind: LocatorKind::MinMaxCurvature,

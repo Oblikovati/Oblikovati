@@ -10,6 +10,7 @@ mod cleanup;
 mod deviations;
 #[path = "locator_drawing.rs"]
 mod drawing;
+pub(super) use drawing::PICKED;
 #[path = "locator_edit.rs"]
 mod edit;
 #[path = "locator_move.rs"]
@@ -20,6 +21,8 @@ mod marker;
 mod paint;
 #[path = "locator_picks.rs"]
 mod picks;
+#[path = "locator_precision.rs"]
+mod precision;
 #[path = "locator_rows.rs"]
 mod rows;
 #[path = "locator_ruler.rs"]
@@ -76,6 +79,8 @@ pub(super) struct Locators {
     marker: Option<MarkerDrag>,
     /// The running Dynamic Measurement, whose rulers the document does not get.
     ruler: Option<ruler::RulerTool>,
+    /// The running Patch Precision, which waits for surfaces or for numbers.
+    precision: Option<precision::PrecisionTool>,
     /// The last press on a label, while no tool runs.
     last_press: LastPress,
     /// The open panel of Delete Locators or of Pick Locator.
@@ -101,13 +106,20 @@ fn is_pressed(options: &[(String, PanelValue)], button: &str) -> bool {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A command that does not use the panel of a new locator.
+    fn try_command_without_panel(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_command_of_all_locators(command)?
+            || self.try_ruler_command(command)?
+            || self.try_precision_command(command)?)
+    }
+
     /// A command that works on the locators of the document and makes no new one.
     fn try_command_of_all_locators(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_move_locator_command(command)? || self.try_locator_types_command(command)?)
     }
 
     pub(super) fn try_locator_command(&mut self, command: &str) -> Result<bool, String> {
-        if self.try_command_of_all_locators(command)? || self.try_ruler_command(command)? {
+        if self.try_command_without_panel(command)? {
             return Ok(true);
         }
         let front = self.workspace.active_document();
@@ -158,7 +170,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn locator_tool_runs(&self) -> bool {
-        self.running_locator_tool().is_some()
+        self.running_locator_tool().is_some() || self.precision_runs()
     }
 
     /// A different document in front does not get the clicks of the tool.
@@ -173,7 +185,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.locator_view_is_covered(position) {
             return false;
         }
-        if self.press_ruler(position) {
+        if self.press_ruler(position) || self.press_precision(position) {
             return true;
         }
         if self.running_locator_tool().is_none() {
@@ -298,6 +310,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.locators.mover = None;
         self.frame.locators.cleanup = None;
         self.frame.locators.ruler = None;
+        self.frame.locators.precision = None;
         if let Err(reason) = self.keep_finished_locator() {
             self.status_message = reason;
         }
@@ -430,7 +443,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Escape ends a tool that has no panel, and it keeps the finished locators.
     pub(super) fn end_locator_tool(&mut self) -> bool {
-        if self.end_label_move() || self.end_ruler() {
+        if self.end_label_move() || self.end_ruler() || self.end_precision() {
             return true;
         }
         let runs = self.running_locator_tool().is_some() && !self.locator_panel_is_open();

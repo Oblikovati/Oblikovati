@@ -205,7 +205,23 @@ pub(super) const TRIANGLE_ANGLE: NumberField = NumberField {
     limits: [std::f64::consts::PI / 3600.0, std::f64::consts::PI / 36.0], // tol:input-range — 0.05 to 5 degrees
 };
 
-const FIELDS: [&NumberField; 23] = [
+/// The curves of constant U on each span of a surface.
+pub(super) const ISOPARMS_U: NumberField = NumberField {
+    id: "isoparmsU",
+    label: "Isoparms U",
+    usual: 1.0,
+    limits: [1.0, 64.0],
+    ..SAMPLES
+};
+pub(super) const ISOPARMS_V: NumberField = NumberField {
+    id: "isoparmsV",
+    label: "Isoparms V",
+    ..ISOPARMS_U
+};
+
+const FIELDS: [&NumberField; 25] = [
+    &ISOPARMS_U,
+    &ISOPARMS_V,
     &ACCEPTABLE,
     &RAMP,
     &SPHERE_RADIUS,

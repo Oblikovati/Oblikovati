@@ -29,6 +29,7 @@ pub(super) struct SelectedStrokes {
     /// The sketch and the helix of each axis. An axis has the entity key of its helix.
     axes: BTreeSet<(u64, u64)>,
     color: Rgba,
+    width: f32,
 }
 
 impl SelectedStrokes {
@@ -39,7 +40,7 @@ impl SelectedStrokes {
                 && let SketchRenderPrimitive::Paths3D { color, width, .. } = &mut item.primitive
             {
                 *color = self.color.clone();
-                *width = width.max(f64::from(SELECTED_WIDTH));
+                *width = width.max(f64::from(self.width));
             }
         }
     }
@@ -127,6 +128,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             curves,
             axes,
             color,
+            width: self.frame.object_looks.picked_width,
         })
     }
 

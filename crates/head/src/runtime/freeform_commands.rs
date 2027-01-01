@@ -86,9 +86,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.badge_panel_is_open()
             || self.locator_panel_is_open()
             || self.cleanup_panel_is_open()
-            || self.mass_panel_is_open()
+            || self.report_panel_is_open()
             || self.clean_up_panel_is_open()
-            || self.section_panel_is_open()
+            || self.canvas_panel_is_open()
             || self.list_editor_is_open()
             || self.object_look_panel_is_open()
             || self.display_panel_is_open()
@@ -128,7 +128,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// These panels have no Apply, thus OK always ends them.
     fn commit_panel_without_apply(&mut self) -> bool {
         self.commit_mass_panel()
+            || self.commit_query_panel()
             || self.commit_clean_up_panel()
+            || self.commit_canvas_panel()
             || self.commit_section_panel()
             || self.commit_group_panel()
             || self.commit_layer_panel()

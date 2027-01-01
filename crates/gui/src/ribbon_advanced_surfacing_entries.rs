@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Panel command tables for the unified 7-panel `Surface` Part ribbon tab (#4248).
+//! Panel command tables for the unified 9-panel `Surface` Part ribbon tab (#4248).
 use crate::GuiShellAction;
 
 pub(super) type SurfacingRibbonEntry = (&'static str, GuiShellAction);
@@ -116,6 +116,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),
+        entry("Query Edit", "Edit.QueryEdit"),
         entry("Group", "Edit.Group"),
         entry("Ungroup", "Edit.Ungroup"),
         entry("Reinvoke Last", "Edit.ReinvokeLast"),
@@ -125,6 +126,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
 pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
     let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
+        entry("Patch Precision", "Surface.PatchPrecision"),
         entry("Move CV", "Surface.MoveCv"),
         entry("Move CV Normal", "Surface.MoveCvNormal"),
         entry("Lattice FFD", "Surface.DeformLattice"),
@@ -139,6 +141,26 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Local Axes", "Surface.LocalAxes"),
     ];
     [sculpt, mesh_entries(), pivot].concat()
+}
+
+/// These tools have their own panel, because the list of a collapsed panel does not scroll. With
+/// them, the list of Sculpt & Refine is longer than the window (#4405).
+pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Subdiv Bevel", "Surface.SubdivBevel"),
+        entry("Subdiv Bridge", "Surface.SubdivBridge"),
+        entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
+        entry("Subdiv Delete", "Surface.SubdivDelete"),
+        entry("Subdiv Extract", "Surface.SubdivExtract"),
+        entry("Subdiv Extrude", "Surface.SubdivExtrude"),
+        entry("Subdiv Fill Hole", "Surface.SubdivFillHole"),
+        entry("Subdiv Insert Edge", "Surface.SubdivInsertEdge"),
+        entry("Subdiv Planarize Edges", "Surface.SubdivPlanarizeEdges"),
+        entry("Subdiv Smooth", "Surface.SubdivSmooth"),
+        entry("Subdiv Thicken", "Surface.SubdivThicken"),
+        entry("Subdiv Unweld Edges", "Surface.SubdivUnweldEdges"),
+        entry("Subdiv Weld", "Surface.SubdivWeld"),
+    ]
 }
 
 fn mesh_entries() -> Vec<SurfacingRibbonEntry> {

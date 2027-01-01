@@ -70,6 +70,9 @@ mod min_max_curvature_tests;
 mod number_field;
 mod paint;
 mod panel;
+mod patch_precision;
+#[cfg(test)]
+mod patch_precision_tests;
 mod pick;
 mod pickable;
 mod successor;
@@ -124,6 +127,8 @@ pub(crate) enum LocatorKind {
     DeviationMap,
     /// Where a sphere touches surfaces, and where they are too sharp.
     ContactAnalysis,
+    /// The isoparametric curves on a surface.
+    PatchPrecision,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.

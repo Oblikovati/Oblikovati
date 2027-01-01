@@ -134,6 +134,7 @@ impl EvaluatedPart {
             LocatorKind::MinMaxCurvature => self.min_max_curvature_reading(locator),
             LocatorKind::DeviationMap => self.deviation_map_reading(locator),
             LocatorKind::ContactAnalysis => self.contact_reading(locator),
+            LocatorKind::PatchPrecision => self.patch_precision_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }
@@ -224,7 +225,7 @@ impl EvaluatedPart {
         edge.map_err(|_| "the curve is not in the model now".into())
     }
 
-    pub(super) fn locator_face(&self, key: &str) -> Result<Shape, String> {
+    pub(crate) fn locator_face(&self, key: &str) -> Result<Shape, String> {
         let key = decode_hex_key(&self.current_face_key(key))?;
         let face = self.face_of(&key);
         face.map_err(|_| "the surface is not in the model now".into())

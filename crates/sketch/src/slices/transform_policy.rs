@@ -199,6 +199,11 @@ pub(super) fn policy<'a>(recipe: &'a SketchToolRecipe, field: &str) -> &'a str {
     }
 }
 
+/// The dimensions of the changed geometry keep their values.
+pub(super) fn keeps_dimensions(recipe: &SketchToolRecipe) -> bool {
+    !recipe.copy && policy(recipe, DIMENSIONS) == NEVER
+}
+
 /// The picked geometry.
 pub(super) fn picked(recipe: &SketchToolRecipe) -> Vec<SketchEntityId> {
     let number = |pick: &String| pick.split('@').next()?.parse().ok();

@@ -43,10 +43,10 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
     },
 };
 
-/// The panel has this button, which does the same as OK.
-const FILL_ALL: FieldBlueprint = FieldBlueprint::Button {
+/// The button of an operation does the same as OK, and the operation gives its text.
+const ACCEPT: FieldBlueprint = FieldBlueprint::Button {
     id: PanelControlSpec::ACCEPT,
-    label: "Fill All",
+    label: "",
     press: |_| {},
 };
 
@@ -72,7 +72,7 @@ pub(super) const EDIT_MESH: &[SectionBlueprint] = &[open_section(
         quantity("weldTolerance", "Tolerance", Dimension::Length, "0.01 mm"),
         quantity("stitchTolerance", "Tolerance", Dimension::Length, "0.5 mm"),
         RESET,
-        FILL_ALL,
+        ACCEPT,
     ],
 )];
 

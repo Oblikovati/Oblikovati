@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Bridge between subdivision bodies, and extrusion of their faces. The application has the bridge
-//! in the Freeform panels (#4304, review of #4453).
+//! Bridge between subdivision bodies, and extrusion of their faces (#4304, review of #4453).
 
-use super::cages::{BODY, add_sheet, cage_of, cages, move_vertices};
+use super::cages::{BODY, add_sheet, cage_of, made_cage, move_vertices};
 use crate::{
     steps::{
         advanced_surfacing::{
             audit::notes::{recall, remember},
             geometry_probe::Point3,
             shared::click_ui_widget,
-            tool_picks::{accept, begin, pick_at, pick_edge_near},
+            tool_picks::{accept, assert_nothing_made, begin, pick_at, pick_edge_near},
             tool_windows::fill_field,
         },
         expect,
@@ -18,7 +17,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const BRIDGE: &str = "Freeform.Bridge";
+const BRIDGE: &str = "Subdiv Bridge";
 const EXTRUDE: &str = "Subdiv Extrude";
 const OTHER: &str = "OtherSubD";
 const PICKED: Point3 = [0.0, 0.0, 0.0];
@@ -35,23 +34,19 @@ fn given_two_subd_bodies_with_open_loops(world: &mut BddWorld) {
 #[when("I bridge the two loops")]
 fn when_bridge_the_two_loops(world: &mut BddWorld) {
     begin(world, BRIDGE);
-    pick_edge_near(world, "Side1", [5.0, 2.5, 0.0]);
-    pick_edge_near(world, "Side2", [7.0, 2.5, 0.0]);
+    pick_edge_near(world, "Edges", [5.0, 2.5, 0.0]);
+    pick_edge_near(world, "Second Edges", [7.0, 2.5, 0.0]);
     accept(world);
 }
 
-/// Each sheet has four faces.
+/// Each sheet has four faces, and one new face connects the selected edges.
 #[then("new faces connect the loops into one body")]
 fn then_new_faces_connect_into_one_body(world: &mut BddWorld) {
-    let bodies = cages(world);
-    let shape: Vec<_> = bodies
-        .iter()
-        .map(|cage| (cage.parts(), cage.faces.len() > 8))
-        .collect();
+    let cage = made_cage(world);
     assert_eq!(
-        shape,
-        [(1, true)],
-        "parts of each body, and if it has new faces"
+        (cage.parts(), cage.faces.len()),
+        (1, 9),
+        "parts and faces of the body"
     );
 }
 
@@ -66,8 +61,8 @@ fn given_pick_interior_edges(world: &mut BddWorld) {
     add_sheet(world, BODY, 4);
     keep_cage(world);
     begin(world, BRIDGE);
-    pick_edge_near(world, "Side1", [-2.5, 1.25, 0.0]);
-    pick_edge_near(world, "Side2", [2.5, 1.25, 0.0]);
+    pick_at(world, "Edges", [-2.5, 1.25, 0.0]);
+    pick_at(world, "Second Edges", [2.5, 1.25, 0.0]);
 }
 
 /// Accept the open bridge panel. A step that expects a refusal reads the panel.
@@ -81,6 +76,7 @@ pub(crate) fn bridge_picked_edges(world: &mut BddWorld) {
 #[then("the bridge is refused")]
 fn then_bridge_is_refused(world: &mut BddWorld) {
     expect::text_shown(world, &["border"]);
+    assert_nothing_made(world);
     let cage = cage_of(world, BODY);
     assert_eq!(cage.faces.len(), 16, "faces of the cage");
     assert_eq!(
@@ -110,7 +106,7 @@ fn when_extrude_face_by_10_mm(world: &mut BddWorld) {
 #[then("a new box-like protrusion 10 mm high is created on that face")]
 #[then("the face moves 10 mm along its normal with new side faces")]
 fn then_box_protrusion_10_mm_created(world: &mut BddWorld) {
-    let cage = cage_of(world, BODY);
+    let cage = made_cage(world);
     assert_eq!(cage.faces.len(), 9 + 4, "faces of the cage");
     let half = 5.0 / 3.0;
     for (x, y) in [(half, half), (-half, half), (half, -half), (-half, -half)] {

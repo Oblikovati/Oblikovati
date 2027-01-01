@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_badge_command(command)?
             || self.try_locator_command(command)?
             || self.try_mass_command(command)?
+            || self.try_query_command(command)?
             || self.try_dynamic_section_command(command)?
             || self.try_sculpt_command(command)?
             || self.try_object_look_command(command)?
@@ -54,10 +55,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
             || self.try_scene_list_command(command)?
-            || self.try_reinvoke_command(command)?
-            || self.try_settings_command(command)?
+            || self.try_session_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
+    }
+
+    fn try_session_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_reinvoke_command(command)? || self.try_settings_command(command)?)
     }
 
     fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
@@ -68,6 +72,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn try_scene_list_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_scene_delete_command(command)?
             || self.try_clean_up_command(command)?
+            || self.try_canvas_command(command)?
             || self.try_layer_command(command)?
             || self.try_selection_set_command(command)?)
     }

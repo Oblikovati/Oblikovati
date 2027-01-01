@@ -40,6 +40,8 @@ pub(super) struct SketchPick {
     list_open: bool,
     /// The list closed without a choice. The next Escape takes only the cue away (#4430).
     list_dismissed: bool,
+    /// The user saw the list, where the selected item has the mark.
+    is_chosen: bool,
 }
 
 /// The number and the kind of each entity at the click, the nearest one first.
@@ -67,6 +69,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             items,
             list_open: false,
             list_dismissed: false,
+            is_chosen: false,
         });
     }
 
@@ -300,13 +303,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let planar = self.shown_pick().map(|(pick, active)| GuiSketchPickCue {
             pixel: pick.pixel,
             candidates: pick.items.iter().enumerate().map(numbered).collect(),
-            active,
+            active: self.named_candidate(pick, active),
             list_open: pick.list_open,
         });
         commands.sketch_pick_cue = planar
             .or_else(|| self.frame.sketch_preview.cue.clone())
             .or_else(|| self.spatial_pick_cue())
             .or_else(|| self.part_item_pick_cue());
+    }
+
+    /// The candidate in the closed cue. A click names the first item at its place, for example the
+    /// relation mark beside the selected edge (viewport-entity-interaction). After the user saw the
+    /// list, the cue names the selected item.
+    fn named_candidate(&self, pick: &SketchPick, selected: usize) -> usize {
+        let names_selected = pick.list_open || pick.is_chosen || self.takes_only_entities();
+        if names_selected { selected } else { 0 }
     }
 
     /// Pick cue (`"1. Face"` or `"1. Edge"`) of the selected item in part modeling (#4429, #4432).
@@ -365,6 +376,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.give_tool_candidate(item);
         }
         self.set_pick_list_open(false);
+        if let Some(pick) = self.frame.sketch_pick.as_mut() {
+            pick.is_chosen = true;
+        }
         self.select_picked_item(item);
         Ok(())
     }
@@ -406,6 +420,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(pick) = self.frame.sketch_pick.as_mut() {
             pick.list_dismissed = !open && (pick.list_open || pick.list_dismissed);
             pick.list_open = open;
+            pick.is_chosen |= open;
         }
     }
 

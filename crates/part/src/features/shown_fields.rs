@@ -19,8 +19,8 @@ use super::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
         curve_fillet, curve_kept, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
-        object_copy, object_scale, planarize, project_curve, shape_panels, skin, surface_primitive,
-        surface_repair, symmetric_fillet, symmetry_align,
+        object_copy, object_scale, planarize, project_curve, shape_panels, skin, subdiv_tools,
+        surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -113,6 +113,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
 
 fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
+        subdiv_tools::COMMAND => subdiv_tools::is_shown(field, shown.0),
         freeform_face::CONVERT_COMMAND => freeform_face::convert_shows(field, shown.0),
         freeform_edits::WELD_COMMAND => freeform_edits::weld_shows(field, shown.0),
         freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
@@ -333,6 +334,7 @@ pub(crate) fn disabled_fields(
 ) -> &'static [&'static str] {
     match command {
         planarize::COMMAND => planarize::disabled(values),
+        subdiv_tools::COMMAND => subdiv_tools::disabled(values),
         project_curve::COMMAND => project_curve::disabled(values),
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         symmetric_fillet::COMMAND => symmetric_fillet::disabled(values),

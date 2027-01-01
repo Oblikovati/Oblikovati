@@ -28,3 +28,17 @@ fn the_sides_divide_and_the_triangles_stay_joined() {
         assert_eq!(count, if is_border { 1 } else { 2 }, "{ends:?}");
     }
 }
+
+/// A map with many places is not coarse when each of its sides is short.
+#[test]
+fn only_a_map_that_stops_too_early_is_coarse() {
+    let start = [[[0.0; 3], [4.0, 0.0, 0.0], [0.0, 4.0, 0.0]]];
+    let divided = |limit: f64| {
+        let is_long = |a: &Vec3, b: &Vec3| dist(*a, *b) > limit;
+        SurfaceGrid::new(&start, |at| Ok(*at), is_long).unwrap()
+    };
+    assert!(!divided(0.1).is_coarse);
+    let stopped = divided(0.001);
+    assert!(stopped.is_coarse && stopped.places.len() >= MOST_PLACES);
+    assert!(stopped.places.len() < 5 * MOST_PLACES);
+}

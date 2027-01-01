@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cages that a change of the edges, faces, or vertices of another cage makes (#4405).
 use super::{
-    CurveEditRecipe, SurfacingGeometryRef, SurfacingOperation,
+    CageToolUse, CurveEditRecipe, SurfacingGeometryRef, SurfacingOperation,
     cage_thicken::{source_cage, to_operation},
     resolve::ResolveCtx,
 };
@@ -36,18 +36,31 @@ pub enum CageEdit {
     },
     /// Equal distances between the edges.
     MakeUniform,
+    /// One of the subdivision tools, which can read several bodies.
+    Tool {
+        #[serde(rename = "use")]
+        applied: CageToolUse,
+    },
 }
 
 impl CageEdit {
-    /// The changed cage of the body that `source` names, as it is before `before`.
+    /// The changed cage of the bodies that `sources` name, as they are before `before`.
     pub(crate) fn operation(
         &self,
         snapshot: &PartEvalSnapshot,
-        source: &SurfacingGeometryRef,
+        sources: &[SurfacingGeometryRef],
         before: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
-        let (cage, level) = source_cage(snapshot, source, before)?;
-        let made = self.changed(&cage).map_err(|cause| cause.to_string())?;
+        let read = |source| source_cage(snapshot, source, before);
+        let read = sources.iter().map(read).collect::<Result<Vec<_>, _>>()?;
+        let level = read.iter().map(|(_, level)| *level).max();
+        let level = level.ok_or("change of a cage: expected the body that it changes")?;
+        let cages: Vec<SubdCage> = read.into_iter().map(|(cage, _)| cage).collect();
+        let made = match self {
+            Self::Tool { applied } => applied.changed(&cages),
+            _ => self.changed(&cages[0]),
+        };
+        let made = made.map_err(|cause| cause.to_string())?;
         // A change can make irregular points, which need one level to be smooth.
         Ok(to_operation(made, level.max(1)))
     }
@@ -60,6 +73,7 @@ impl CageEdit {
             Self::DivideFaces { faces, division } => cage.with_divided_faces(faces, *division),
             Self::WeldVertices { vertices, weld } => cage.welded_at(vertices, *weld),
             Self::MakeUniform => cage.with_equal_intervals(),
+            Self::Tool { applied } => applied.changed(std::slice::from_ref(cage)),
         }
     }
 }
@@ -72,8 +86,6 @@ pub(super) fn refresh_edited_cage(
     let Some(CurveEditRecipe::CageEdit { edit }) = ctx.curve_edit_recipe else {
         return Ok(false);
     };
-    let source = ctx.first_surf_ref();
-    let source = source.ok_or("change of a cage: expected the body that it changes")?;
-    *op = edit.operation(ctx.snapshot, source, ctx.self_id)?;
+    *op = edit.operation(ctx.snapshot, &ctx.refs.body_refs, ctx.self_id)?;
     Ok(true)
 }

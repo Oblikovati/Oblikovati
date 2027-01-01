@@ -40,11 +40,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Start the menu row `tool` for the quantity field `field` of the open panel.
     pub(super) fn start_quantity_tool(&mut self, field: &str, tool: QuantityTool) {
         self.end_dimension_pick();
-        if tool == QuantityTool::Tolerance {
-            let opened = self.open_field_tolerance(field);
-            self.status_message = opened.err().unwrap_or_else(|| tool.label().into());
-            return;
+        match tool {
+            QuantityTool::Reference => self.offer_dimension(field),
+            QuantityTool::Tolerance => {
+                let opened = self.open_field_tolerance(field);
+                self.status_message = opened.err().unwrap_or_else(|| tool.label().into());
+            }
+            _ => self.start_dimension_tool(field, tool),
         }
+    }
+
+    fn start_dimension_tool(&mut self, field: &str, tool: QuantityTool) {
         let Some(command) = self.panel_command() else {
             self.status_message = format!("{}: open the panel of a feature first", tool.label());
             return;
@@ -69,6 +75,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn show_parameters_for(&mut self, field: &str) {
         self.end_dimension_pick();
         self.run_command_or_status("Manage.Parameters");
+        self.wait_for_offered_dimension(field);
+    }
+
+    /// The menu of a field in a sketch tool is open: the user looks for a value, and a dimension
+    /// of the sketch can give it (scale-15).
+    fn offer_dimension(&mut self, field: &str) {
+        if self.active_sketch_tool().is_some() {
+            self.wait_for_offered_dimension(field);
+        }
+    }
+
+    fn wait_for_offered_dimension(&mut self, field: &str) {
         if let Some(command) = self.panel_command() {
             self.wait_for_dimension(DimensionPick {
                 field: field.to_owned(),

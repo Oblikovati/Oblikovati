@@ -18,7 +18,7 @@ fn click_xz_parallel_in_gallery(world: &mut BddWorld) {
 fn translucent_green_plane_highlight_appears(world: &mut BddWorld) {
     let sid = current_sketch3d(world);
     assert_has_constraint(world, sid, GEO3_D_PARALLEL_TO_XZ_PLANE.0.as_ref());
-    capture_and_verify_vulkan_frame(world, "parallel-xz-plane-highlight");
+    super::green_plane::is_shown(world, sid);
 }
 
 #[then("the command asks to select a line, arc, or spline again")]

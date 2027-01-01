@@ -14,6 +14,7 @@ use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeSet;
 use tool_clicks::ToolPick;
 
 /// Selected items of one document, in the text that a panel selector takes.
@@ -337,6 +338,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.workspace.show_window_selection(&items);
         self.frame.selection.known = items;
         self.note_wire_bodies();
+    }
+
+    /// The items stay in the model, but they are no longer picked.
+    pub(super) fn leave_model_items(&mut self, left: &BTreeSet<String>) {
+        self.model_selection()
+            .items
+            .retain(|item| !left.contains(item));
+        self.tell_model_selection();
     }
 
     pub(super) fn clear_model_items(&mut self) {

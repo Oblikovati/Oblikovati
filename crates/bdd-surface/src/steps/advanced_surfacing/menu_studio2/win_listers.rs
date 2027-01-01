@@ -9,39 +9,36 @@ use crate::steps::{
             collections::{add_flat_patch, body_keys, create_collection, find_collection},
             drawn_panels::assert_drawn,
         },
+        canvas_marks::{CanvasFile, assert_canvas_at, import_canvas, write_picture},
         eval::blackbox::ensure_part_doc,
-        shared::{click_ui_widget, create_nurbs_primitive, list_model_features},
-        tool_windows::{enter, fill_tool, open_tool},
+        geometry_probe::{edge_samples, nearest_on_surface},
+        shared::{click_ui_widget, create_nurbs_primitive, list_model_features, send_key},
+        tool_windows::{enter, fill_tool, open_tool, set_checked},
     },
     expect,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
-const CANVASES: [&str; 2] = ["side-view", "top-view"];
+/// The large canvas goes around the small one.
+const CANVASES: [CanvasFile; 2] = [
+    CanvasFile {
+        name: "side-view",
+        side: 256,
+        ink: [220, 60, 20],
+    },
+    CanvasFile {
+        name: "top-view",
+        side: 96,
+        ink: [30, 90, 220],
+    },
+];
+/// A place that only the large canvas has, and a place that the two have.
+const IN_LARGE: [f64; 3] = [2.5, 2.0, 0.0];
+const IN_BOTH: [f64; 3] = [0.6, 0.5, 0.0];
+const LISTER: &str = "Canvas Lister";
 const LAYERS: [&str; 4] = ["Layer1", "Layer2", "Layer3", "Layer4"];
 const TESSELLATED: &str = "TolerancedPatch";
-
-/// Write a picture of 8 x 8 points with one grey value, and return its path.
-fn write_picture(world: &mut BddWorld, name: &str, grey: u8) -> String {
-    let folder = world.ensure_scratch_dir().expect("scenario scratch dir");
-    let path = folder.join(format!("{name}.png"));
-    let file = std::fs::File::create(&path).unwrap_or_else(|e| panic!("create {path:?}: {e}"));
-    let mut picture = png::Encoder::new(file, 8, 8);
-    picture.set_color(png::ColorType::Grayscale);
-    let mut lines = picture.write_header().expect("header of the picture");
-    lines
-        .write_image_data(&[grey; 64])
-        .unwrap_or_else(|e| panic!("write {path:?}: {e}"));
-    drop(lines);
-    path.to_string_lossy().into_owned()
-}
-
-fn import_canvas(world: &mut BddWorld, name: &str) {
-    ensure_part_doc(world);
-    let path = write_picture(world, name, 90);
-    fill_tool(world, "Import Canvas", &[("File", &path)]);
-}
 
 fn surface_on(layer: &str) -> String {
     format!("SurfaceOn{layer}")
@@ -68,31 +65,54 @@ fn add_category(world: &mut BddWorld, name: &str, layers: &[&str]) {
 
 #[given("two canvases")]
 fn given_two_canvases(world: &mut BddWorld) {
-    for name in CANVASES {
-        import_canvas(world, name);
+    for canvas in &CANVASES {
+        import_canvas(world, canvas);
     }
 }
 
 #[given("a linked canvas whose source file was modified after import")]
 fn given_linked_canvas_modified(world: &mut BddWorld) {
-    import_canvas(world, CANVASES[0]);
-    write_picture(world, CANVASES[0], 200);
+    let [canvas, _] = CANVASES;
+    import_canvas(world, &canvas);
+    open_tool(world, LISTER);
+    expect::text_shown(world, &[&check_box(&canvas), "Linked file"]);
+    click_ui_widget(world, "OK");
+    let ink = [20, 200, 60];
+    write_picture(world, &CanvasFile { ink, ..canvas });
 }
 
 #[when(regex = r"^I open the [Cc]anvas [Ll]ister$")]
 fn when_open_canvas_lister(world: &mut BddWorld) {
-    open_tool(world, "Canvas Lister");
+    open_tool(world, LISTER);
 }
 
 #[then("both canvases are listed with visibility controls")]
 fn then_both_canvases_listed(world: &mut BddWorld) {
-    expect::text_shown(world, &CANVASES);
-    expect::widget_checked(world, &["Visible"], true);
+    let [large, small] = &CANVASES;
+    expect::widget_checked(world, &[&check_box(large), &check_box(small)], true);
+    hide_canvas(world, large);
+    assert_canvas_at(world, large, IN_LARGE, false);
+    assert_canvas_at(world, small, IN_BOTH, true);
+    open_tool(world, LISTER);
+    expect::widget_checked(world, &[&check_box(small)], true);
+    hide_canvas(world, small);
+    assert_canvas_at(world, small, IN_BOTH, false);
+}
+
+/// The name of the check box of a canvas in the list.
+fn check_box(canvas: &CanvasFile) -> String {
+    format!("Show {}", canvas.name)
+}
+
+/// Clear the check box of the canvas in the open list, and accept the list.
+fn hide_canvas(world: &mut BddWorld, canvas: &CanvasFile) {
+    set_checked(world, &check_box(canvas), false);
+    click_ui_widget(world, "OK");
 }
 
 #[then(r#"the canvas row shows "File out-of-date""#)]
 fn then_canvas_out_of_date(world: &mut BddWorld) {
-    expect::text_shown(world, &[CANVASES[0], "File out-of-date"]);
+    expect::text_shown(world, &[&check_box(&CANVASES[0]), "File out-of-date"]);
 }
 
 #[given("four layers")]

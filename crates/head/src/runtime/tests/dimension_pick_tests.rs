@@ -288,3 +288,20 @@ fn a_second_escape_ends_the_request_for_a_feature() {
     super::sketch_tool_input_tests::press(&mut rt, &escape);
     assert_eq!(rt.status_message(), "Ready");
 }
+
+/// Scenario scale-15: the open menu of the factor asks for a dimension, and a click on other geometry
+/// still goes to the tool.
+#[test]
+fn the_open_menu_of_a_sketch_value_offers_a_dimension() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = without_picks("Sketch.Scale");
+    rt.start_quantity_tool("primary", QuantityTool::Reference);
+    assert_eq!(
+        rt.status_message(),
+        "Select a dimension to reference its parameter"
+    );
+    switch(&mut rt, "optimize", true);
+    click(&mut rt, [1.5, 1.0]);
+    assert_eq!(rt.sketch_picks("entities").len(), 1);
+    assert!(rt.frame.dimension_pick.is_none(), "the offer ended");
+}

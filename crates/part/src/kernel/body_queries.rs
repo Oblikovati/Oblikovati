@@ -42,6 +42,7 @@ mod entity_order;
 mod evaluate;
 mod evaluate_helpers;
 pub(crate) mod face_curves;
+pub(crate) mod face_region;
 pub(crate) mod face_samples;
 mod facets;
 #[cfg(test)]

@@ -91,7 +91,7 @@ impl<F: DocumentFiles> Workspace<F> {
             tint_faces_of(target_id.raw(), &mut faces, color);
         }
         if !faces.iter().any(|face| face.color.is_some()) {
-            self.append_removed_faces(&request, &snapshot.faces, &mut faces)?;
+            self.mark_against_baseline(&request, &snapshot.faces, &mut faces)?;
         }
         (snapshot.faces, snapshot.result_lines) = (faces, result_lines);
         snapshot.browser_features = rows;
@@ -275,7 +275,9 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok((copy, evaluated))
     }
 
-    fn append_removed_faces(
+    /// Compare with the part that does not have the feature. An occurrence of a pattern has the name
+    /// of its source, thus its own name does not tell that the pattern made it.
+    fn mark_against_baseline(
         &mut self,
         request: &PreviewRequest,
         current: &[WorkspaceFaceMesh],
@@ -285,12 +287,9 @@ impl<F: DocumentFiles> Workspace<F> {
             ToolLaunchMode::Edit { target_id: id } => self.faces_without(request.document, id)?,
             ToolLaunchMode::Create => current.to_vec(),
         };
-        let kept: BTreeSet<Vec<u8>> = after.iter().map(|f| f.face_key.clone()).collect();
-        for mut face in baseline {
-            if !face.is_overlay && !kept.contains(&face.face_key) {
-                (face.color, face.is_overlay) = (Some(REMOVED_RGBA), true);
-                after.push(face);
-            }
+        // A face that the occurrences only cut is not a part of them.
+        if tint_new_faces(&baseline, after, change_color(&request.values)) == 0 {
+            append_removed_faces(baseline, after);
         }
         Ok(())
     }
@@ -305,6 +304,16 @@ impl<F: DocumentFiles> Workspace<F> {
         let eval = self.state.dependencies.part_service_mut(document);
         let evaluated = eval.evaluate(&mut copy)?;
         collect_part_face_meshes(&copy, &evaluated)
+    }
+}
+
+fn append_removed_faces(baseline: Vec<WorkspaceFaceMesh>, after: &mut Vec<WorkspaceFaceMesh>) {
+    let kept: BTreeSet<Vec<u8>> = after.iter().map(|f| f.face_key.clone()).collect();
+    for mut face in baseline {
+        if !face.is_overlay && !kept.contains(&face.face_key) {
+            (face.color, face.is_overlay) = (Some(REMOVED_RGBA), true);
+            after.push(face);
+        }
     }
 }
 
@@ -451,6 +460,19 @@ fn tint_changes(
     let is_new = |face: &&mut WorkspaceFaceMesh| {
         !face.is_overlay && known.get(&face.face_key) != Some(&&face.triangles)
     };
+    let new = after.iter_mut().filter(is_new);
+    new.map(|face| face.color = Some(color)).count()
+}
+
+/// Give a color to each face that the part does not have at all, and count these faces.
+fn tint_new_faces(
+    before: &[WorkspaceFaceMesh],
+    after: &mut [WorkspaceFaceMesh],
+    color: [f32; 4],
+) -> usize {
+    let known: BTreeSet<_> = before.iter().map(|face| &face.face_key).collect();
+    let is_new =
+        |face: &&mut WorkspaceFaceMesh| !face.is_overlay && !known.contains(&face.face_key);
     let new = after.iter_mut().filter(is_new);
     new.map(|face| face.color = Some(color)).count()
 }
