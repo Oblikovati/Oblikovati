@@ -10,7 +10,7 @@ use crate::steps::{
             notes::{recall, remember},
         },
         domain_checks::create_keypoint_line,
-        edit_panel::set_open_choice,
+        edit_panel::{set_open_choice, show_field},
         eval::blackbox::create_studio_appearance,
         shared::{click_ui_widget, create_nurbs_primitive, send_key},
         tool_windows::{enter, fill_tool, open_tool, window_opens},
@@ -41,6 +41,7 @@ const NEW_COLOUR: [u8; 3] = [0, 128, 192];
 const RED: [f32; 3] = [0.8, 0.05, 0.05];
 const GREEN: [f32; 3] = [0.05, 0.6, 0.1];
 const LIBRARY_MATERIAL: &str = "Copper";
+const LIBRARY_CATEGORY: &str = "Metals";
 const LIBRARY_FOLDER: &str = "shader-library";
 const LIBRARY_FILE: &str = "red.shader";
 
@@ -189,11 +190,31 @@ fn find_shader(world: &BddWorld, shader: &str) -> AppearanceInfo {
     found.clone()
 }
 
+/// Paint the picked surface with a shader of the supplied library.
+fn paint_from_supplied_library(world: &mut BddWorld) {
+    open_tool(world, "Apply Shaders");
+    set_open_choice(world, "Library", LIBRARY_CATEGORY);
+    show_field(world, LIBRARY_MATERIAL);
+    click_ui_widget(world, LIBRARY_MATERIAL);
+    click_middle_of_picked(world);
+    click_ui_widget(world, "OK");
+}
+
+fn click_middle_of_picked(world: &mut BddWorld) {
+    let [low, high] = body_box(world, PICKED);
+    let middle = std::array::from_fn(|axis| (low[axis] + high[axis]) / 2.0);
+    look_down_at(world, middle);
+    click_place(world, middle);
+}
+
 #[when("I apply a shader to it")]
 fn when_apply_shader(world: &mut BddWorld) {
     remember_colour(world, PICKED);
     use_new_shader(world);
     assign_to_picked(world, SHADER);
+    assert_new_colour(world, PICKED);
+    remember_colour(world, PICKED);
+    paint_from_supplied_library(world);
 }
 
 #[then("the surface displays the shader")]
