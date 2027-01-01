@@ -11,9 +11,8 @@ use crate::steps::{
         geometry_probe::{distance, dot, edge_samples, minus},
         nav_pick::view_pick::assert_picked,
         shared::{add_named_feature, click_ui_widget, start_named_tool},
-        subd_mesh_ext::meshes::{add_mesh, grid},
         surfaces_ext::faces::add_box,
-        tool_picks::{assert_value_refused, keep_features, new_features},
+        tool_picks::{keep_features, new_features},
         tool_windows::{fill_field, open_tool},
     },
     drawing::frame_probe::pictures_at,
@@ -28,7 +27,6 @@ const DIAGNOSTIC_COLOUR: &str = "Diagnostic Color";
 const ASSIGN: &str = "Assign Diagnostic Color as Hardware Shader";
 const CHECK_MODEL: &str = "Check Model";
 const CONTACT: &str = "Contact Analysis";
-const DEVIATION: &str = "Deviation Map";
 const HIGHLIGHTS: &str = "Highlights";
 /// Panels side by side, with their diagnostic colour.
 const COLOURED: [(&str, &str); 3] = [
@@ -38,8 +36,6 @@ const COLOURED: [(&str, &str); 3] = [
 ];
 const CHECKED: &str = "CheckedSrf";
 const PANEL: &str = "InteriorPanel";
-const SCAN: &str = "ScanMesh";
-const MEASURED: &str = "MeasuredSrf";
 
 /// Add the first `count` coloured panels.
 fn add_coloured(world: &mut BddWorld, count: usize) {
@@ -98,7 +94,7 @@ fn then_two_shaders_shared_red(world: &mut BddWorld) {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Hue {
+pub(super) enum Hue {
     Red,
     Green,
     Blue,
@@ -106,7 +102,7 @@ enum Hue {
 }
 
 /// The channel that is clearly stronger than the others, or grey.
-fn hue([red, green, blue]: [u8; 3]) -> Hue {
+pub(super) fn hue([red, green, blue]: [u8; 3]) -> Hue {
     let channels = [(red, Hue::Red), (green, Hue::Green), (blue, Hue::Blue)];
     let strongest = channels.into_iter().max_by_key(|(value, _)| *value);
     let (value, hue) = strongest.expect("three channels");
@@ -119,13 +115,18 @@ fn hue([red, green, blue]: [u8; 3]) -> Hue {
 }
 
 /// The view from the top shows the colour `expected` at the place `[x, y]` cm.
-fn assert_place_colour(world: &mut BddWorld, [x, y]: [f64; 2], expected: Hue) {
+pub(super) fn assert_place_colour(world: &mut BddWorld, [x, y]: [f64; 2], expected: Hue) {
     let at = [x, y, 0.0];
     look_down_at(world, at);
+    assert_seen_colour(world, at, expected);
+}
+
+/// The camera, as it is now, shows the colour `expected` at the place `at` in cm.
+pub(super) fn assert_seen_colour(world: &mut BddWorld, at: [f64; 3], expected: Hue) {
     let [left, top] = pixel_of(world, at);
     eventually("the colour of a place", || {
         let colour = pictures_at(world, &[[left - 2, top - 2, 4, 4]], 1)[0][0];
-        let message = || format!("[{x}, {y}] cm: expected {expected:?}, got {colour:?}");
+        let message = || format!("{at:?} cm: expected {expected:?}, got {colour:?}");
         (hue(colour) == expected).then_some(()).ok_or_else(message)
     });
 }
@@ -221,8 +222,9 @@ fn assert_not_red(world: &mut BddWorld, [x, y]: [f64; 2]) {
 /// The panel is a trough along Y with the radius `radius_mm` at its lowest place, X = 5 cm.
 #[given(regex = r"^an interior panel with a ([0-9.]+) mm concave fillet$")]
 fn given_panel_concave_fillet(world: &mut BddWorld, radius_mm: f64) {
-    // The curvature at the middle of a quadratic with this corner is 1 / radius.
-    let (half, depth) = (4.0, 8.0 / (radius_mm / 10.0));
+    // The curvature at the middle of a quadratic with this corner is depth / half^2.
+    let (half, radius) = (1.0, radius_mm / 10.0);
+    let depth = half * half / radius;
     let row = |y: f64| [[5.0 - half, y, 0.0], [5.0, y, -depth], [5.0 + half, y, 0.0]];
     let args = json!({ "uCurves": [row(0.0), row(5.0), row(10.0)] });
     add_named_feature(world, "networkSurface", args, PANEL);
@@ -236,87 +238,6 @@ fn when_set_contact_sphere_and_radius(world: &mut BddWorld, sphere_r: f64, min_r
 #[then("the fillet region shows red where the sphere can reach it")]
 fn then_fillet_shows_red(world: &mut BddWorld) {
     assert_place_colour(world, [5.0, 5.0], Hue::Red);
-}
-
-/// Start the map with its two distances in mm.
-fn start_deviation_map(world: &mut BddWorld, acceptable: f64, ramp: f64) {
-    open_tool(world, DEVIATION);
-    fill_field(world, "Acceptable Distance", &acceptable.to_string());
-    fill_field(world, "Ramp Distance", &ramp.to_string());
-}
-
-#[given(
-    regex = r"^Deviation Map is active with Acceptable Distance ([0-9.]+) mm and Ramp Distance ([0-9.]+) mm$"
-)]
-fn given_deviation_map_active(world: &mut BddWorld, accept_mm: f64, ramp_mm: f64) {
-    start_deviation_map(world, accept_mm, ramp_mm);
-}
-
-/// The mesh is on the surface at X = 0, and it goes 10 mm away from it at X = 10 cm.
-#[when("I select the surface and then the mesh")]
-fn when_select_surface_and_mesh(world: &mut BddWorld) {
-    add_flat_patch(world, MEASURED, [0.0, 10.0], [0.0, 10.0]);
-    let slope = |x: f64, _: f64| -x / 10.0;
-    let scan = grid([0.0; 2], [10.0; 2], 20, slope, |_, _| true);
-    add_mesh(world, SCAN, &scan);
-    for name in [MEASURED, SCAN] {
-        click_ui_widget(world, name);
-    }
-}
-
-#[then(regex = r"^regions within ([0-9.]+) mm are shown as acceptable$")]
-fn then_regions_acceptable(world: &mut BddWorld, mm: f64) {
-    // The distance in mm is the place along X in cm.
-    assert_place_colour(world, [mm / 2.0, 5.0], Hue::Green);
-}
-
-#[then(regex = r"^regions beyond ([0-9.]+) mm are shown in the saturated end colour$")]
-fn then_regions_saturated(world: &mut BddWorld, mm: f64) {
-    for x in [mm + 1.0, 9.5] {
-        assert_place_colour(world, [x, 5.0], Hue::Red);
-    }
-}
-
-#[then("a Ramp Distance not greater than Acceptable Distance is refused")]
-fn then_ramp_not_greater_refused(world: &mut BddWorld) {
-    let acceptable = expect::number_in_field(world, "Acceptable Distance");
-    fill_field(world, "Ramp Distance", &acceptable.to_string());
-    assert_value_refused(world, &["Ramp Distance"]);
-}
-
-#[given(
-    "a coloured surface extending beyond the reference set by more than twice the Ramp Distance"
-)]
-fn given_surface_extending_beyond_ref(world: &mut BddWorld) {
-    add_flat_patch(world, MEASURED, [0.0, 10.0], [0.0, 10.0]);
-    add_level_patch(world, "ReferenceSrf", [[0.0, 5.0], [0.0, 10.0]], -0.01);
-    start_deviation_map(world, 0.1, 1.0);
-}
-
-#[when("I build the deviation map")]
-fn when_build_deviation_map(world: &mut BddWorld) {
-    for name in [MEASURED, "ReferenceSrf"] {
-        click_ui_widget(world, name);
-    }
-    click_ui_widget(world, "OK");
-}
-
-/// A hatched area has two greys, and the area with a distance has a colour.
-#[then("those samples are drawn grey with hatching and a legend with band limits in mm is shown")]
-fn then_hatched_grey_and_legend(world: &mut BddWorld) {
-    assert_place_colour(world, [2.0, 5.0], Hue::Green);
-    look_down_at(world, [8.0, 5.0, 0.0]);
-    let [left, top] = pixel_of(world, [8.0, 5.0, 0.0]);
-    let area = pictures_at(world, &[[left - 20, top - 20, 40, 40]], 40).remove(0);
-    let is_grey = area.iter().all(|colour| hue(*colour) == Hue::Grey);
-    let level = |colour: &[u8; 3]| colour[1];
-    let levels = [area.iter().map(level).min(), area.iter().map(level).max()];
-    let contrast = levels[1].zip(levels[0]).map_or(0, |(high, low)| high - low);
-    assert!(
-        is_grey && contrast > 20,
-        "expected grey hatching, got {levels:?}"
-    );
-    expect::text_shown(world, &["0.1 mm", "1 mm"]);
 }
 
 #[given(regex = r"^Highlights is active with (\d+) lights$")]

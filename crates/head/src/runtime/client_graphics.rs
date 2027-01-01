@@ -27,6 +27,7 @@ struct GraphicsKey {
     revision: u64,
     theme: Option<u64>,
     clipping: u64,
+    locators: u64,
 }
 
 /// `[origin, direction]`, the visible parts `[enter, leave]`, and the aperture of a pick.
@@ -87,8 +88,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.client_graphics.legends = Some(key);
         let legends = self.workspace.shown_viewport_legends(&self.window_colors());
         let legends = legends.into_iter();
-        let legends = legends.map(|(spec, colors)| GuiViewportLegend { spec, colors });
+        let legends = legends.map(|(spec, colors)| GuiViewportLegend::with_numbers(spec, colors));
         let legends = legends.chain(self.shading_legend());
+        let legends = legends.chain(self.locator_legends());
         self.shell.set_viewport_legends(legends.collect());
     }
 
@@ -99,6 +101,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             revision: self.workspace.client_graphics_revision(),
             theme: self.frame.theme_revision,
             clipping: self.workspace.live_clipping().1,
+            locators: self.locator_revision(),
         }
     }
 
@@ -118,6 +121,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.report_missing_parts(&drawn.missing);
         let shown = drawn.graphics.into_iter().map(view_graphic);
         let shown = shown.collect::<Result<Vec<_>, _>>()?.into_iter();
+        let shown = shown.chain(self.locator_graphics());
         Ok(shown.filter_map(|one| one.clipped(&planes)).collect())
     }
 

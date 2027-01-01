@@ -5,6 +5,7 @@ use super::{
     Locator,
     LocatorAnchor::{self, OnEdge},
     LocatorKind,
+    paint::LocatorPaint,
 };
 use crate::{
     eval::EvaluatedPart,
@@ -82,6 +83,8 @@ pub(crate) struct LocatorReading {
     pub(crate) needles: Vec<SizedLine>,
     /// The lines of a comb, each with whether the check passes there.
     pub(crate) comb: Vec<(Vec<Vec3>, bool)>,
+    /// The colors on the surfaces.
+    pub(crate) paint: LocatorPaint,
 }
 
 /// The geometry of an anchor in the part as it is now.
@@ -129,6 +132,8 @@ impl EvaluatedPart {
             LocatorKind::ArcLength => self.arc_length_reading(locator),
             LocatorKind::MeshDeviation => self.mesh_deviation_reading(locator),
             LocatorKind::MinMaxCurvature => self.min_max_curvature_reading(locator),
+            LocatorKind::DeviationMap => self.deviation_map_reading(locator),
+            LocatorKind::ContactAnalysis => self.contact_reading(locator),
             kind if kind.has_range() => self.deviation_reading(locator),
             kind => Err(wrong_items(kind, &locator.anchors)),
         }

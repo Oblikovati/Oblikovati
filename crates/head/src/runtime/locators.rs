@@ -16,6 +16,8 @@ mod edit;
 mod label_move;
 #[path = "locator_marker.rs"]
 mod marker;
+#[path = "locator_paint.rs"]
+mod paint;
 #[path = "locator_picks.rs"]
 mod picks;
 #[path = "locator_rows.rs"]
@@ -82,6 +84,8 @@ pub(super) struct Locators {
     pickable: cleanup::ChangedFields,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
+    /// It changes with each new measurement, thus the view builds the colors again.
+    revision: u64,
 }
 
 /// The button of a comb that moves it to its other side. A second press moves it back.

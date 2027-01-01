@@ -216,7 +216,7 @@ fn eval_face_curvature(req: FaceDiffReq<'_>) -> Result<FaceDifferentialOutput, S
     Ok(out)
 }
 
-fn eval_face_curvature_at(
+pub(super) fn eval_face_curvature_at(
     surf: &BRepAdaptorSurface,
     reversed: bool,
     u: f64,

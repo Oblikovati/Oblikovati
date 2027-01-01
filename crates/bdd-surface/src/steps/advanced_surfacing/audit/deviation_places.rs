@@ -82,7 +82,11 @@ pub(super) fn assert_same_places(world: &BddWorld) {
     }
 }
 
-fn set_camera(world: &BddWorld, eye: Point3, target: Point3, up: Point3) {
+/// Put the camera at `eye`, with the place `target` in the middle of the view.
+///
+/// # Example
+/// `set_camera(world, [5.0, 5.0, -40.0], [5.0, 5.0, 0.0], [0.0, 1.0, 0.0]);`
+pub(crate) fn set_camera(world: &BddWorld, eye: Point3, target: Point3, up: Point3) {
     let point = |[x, y, z]: Point3| Point { x, y, z };
     let [x, y, z] = up;
     let camera = SetCameraArgs {

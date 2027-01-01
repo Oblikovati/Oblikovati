@@ -205,6 +205,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.DynamicMeasurement", "Dynamic Measurement"),
     ("Inspect.MinMaxCurvature", "Min/Max Curvature"),
     ("Inspect.MeshDeviation", "Mesh to Surface"),
+    ("Inspect.DeviationMap", "Deviation Map"),
+    ("Inspect.ContactAnalysis", "Contact Analysis"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("Inspect.DeleteLocators", "Delete Locators"),
