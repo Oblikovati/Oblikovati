@@ -102,14 +102,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.object_move.is_running() {
             return self.type_in_move_tool(typed);
         }
+        match self.frame.direct_body_pick.is_running() {
+            true => self.type_in_body_tool(typed),
+            false => self.type_in_placing_tool(typed),
+        }
+    }
+
+    /// The tools that place a pivot or a vector; the tools of the view are the last ones.
+    fn type_in_placing_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
         if self.frame.object_pivot.is_running() {
             return self.type_in_pivot_tool(typed);
         }
-        if self.frame.construction_vector.is_running() {
-            return self.type_in_vector_tool(typed);
-        }
-        match self.frame.direct_body_pick.is_running() {
-            true => self.type_in_body_tool(typed),
+        match self.frame.construction_vector.is_running() {
+            true => self.type_in_vector_tool(typed),
             false => self.type_in_view_tool(typed),
         }
     }
