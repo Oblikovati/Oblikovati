@@ -3,6 +3,7 @@
 
 use crate::accessibility::record_last_item_checked;
 use crate::accessible_controls::AccessibleControls;
+use crate::declarative::browser_rename_field::rename_field;
 use crate::widget_abi::double_clicked;
 use crate::{GuiAccessibleRole, GuiBrowserChoice, GuiCommandState, GuiShellAction};
 use imgui::{StyleColor, Ui};
@@ -96,20 +97,10 @@ impl LocatorRows<'_> {
     }
 
     fn name_field(&mut self, locator: &GuiBrowserLocator, actions: &mut Vec<GuiShellAction>) {
-        if self.ui.is_window_appearing() {
-            locator.name.clone_into(self.name);
-        }
-        let field = self.ui.input_text("Rename", self.name);
-        let entered = field.enter_returns_true(true).build();
-        crate::accessibility::record_input(self.ui, "Rename", self.name, true);
-        if !entered {
-            return;
-        }
-        if *self.name != locator.name {
-            let (id, name) = (locator.id, self.name.clone());
+        if let Some(name) = rename_field(self.ui, self.name, &locator.name) {
+            let id = locator.id;
             actions.push(self.action(GuiBrowserChoice::RenameLocator { id, name }));
         }
-        self.ui.close_current_popup();
     }
 
     fn action(&self, choice: GuiBrowserChoice) -> GuiShellAction {

@@ -158,8 +158,13 @@ fn a_press_without_a_picked_cv_goes_to_the_selection() {
 #[test]
 fn a_picked_cv_gets_the_keys_of_the_result() {
     let renames = vec![("cv:b:f:".into(), "cv:c:g:".into())];
-    let items = vec!["cv:b:f:1:2".into(), "cv:x:f:0:0".into()];
-    assert_eq!(renamed(items, &renames), ["cv:c:g:1:2", "cv:x:f:0:0"]);
+    let mut steps = ["cv:b:f:1:2", "cv:x:f:0:0"].map(|item| CvStep {
+        item: item.into(),
+        by: no_steps(),
+        is_picked: true,
+    });
+    rename(&mut steps, &renames);
+    assert_eq!(steps.map(|step| step.item), ["cv:c:g:1:2", "cv:x:f:0:0"]);
 }
 
 #[test]

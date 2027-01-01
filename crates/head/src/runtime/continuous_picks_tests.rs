@@ -66,3 +66,21 @@ fn a_network_surface_takes_all_plain_clicks() {
     }
     assert_eq!((skins(&rt), selection(&rt, "uCurves").len()), (0, 4));
 }
+
+/// Before the correction only an edge of a body was a section.
+#[test]
+fn the_lines_of_a_sketch_are_sections_of_a_skin() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_rectangle();
+    rt.start_command("Surface.Skin").unwrap();
+    frame(&mut rt);
+    for y in [0.0, 1.0] {
+        click_at(&mut rt, [0.7, y]);
+    }
+    let picked = selection(&rt, "uCurves");
+    let of_sketch = |item: &String| item.starts_with("sketch:") && item.contains("/entity/");
+    assert!(
+        picked.len() == 2 && picked.iter().all(of_sketch),
+        "{picked:?}"
+    );
+}

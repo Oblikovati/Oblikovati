@@ -4,16 +4,21 @@
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
-    feature::FeatureId,
+    feature::{FeatureId, FeatureReadKey, part::feature_referenced_sketches},
     features::wire_helpers::wire_err,
     kernel::CutEdgeCurve2D,
 };
 use oblikovati_api::wire::{ProjectCutEdgesArgs, ProjectGeometryResult};
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPlane};
+use std::collections::BTreeSet;
 
 // tol:geometric — 2D sketch coincidence window (cm) for matching existing projected cut edges.
 const CUT_EDGE_MATCH_TOL_CM: f64 = 1.0e-4;
+
+/// Two ends of cut edges nearer than this distance are one sketch point, so that the lines of a section
+/// make a closed profile.
+const JOINT_TOL_CM: f64 = 1.0e-6; // tol:geometric
 
 type CutEdgeRecord = (FeatureId, u32, SketchEntityId, Vec<SketchEntityId>);
 
@@ -29,7 +34,7 @@ pub(crate) fn project_cut_edges(
     let sketch_id = resolve_sketch_id(doc, args.sketch_index)?;
     let evaluated = eval.evaluate(doc)?;
     let plane = evaluated.sketch_plane(doc, sketch_id).map_err(cut_err)?;
-    let curves = collect_section_curves(&evaluated, plane)?;
+    let curves = collect_section_curves(doc, &evaluated, (sketch_id, plane))?;
     if curves.is_empty() {
         return Err(cut_err("the sketch plane cuts no solid or surface body"));
     }
@@ -59,11 +64,26 @@ pub(crate) fn sync_cut_edge_projections(
     let mut changed = false;
     for sketch_id in targets {
         if let Ok(plane) = evaluated.sketch_plane(doc, sketch_id) {
-            let curves = collect_section_curves(&evaluated, plane)?;
+            let curves = collect_section_curves(doc, &evaluated, (sketch_id, plane))?;
             changed |= sync_single_sketch(doc, sketch_id, &curves)?;
         }
     }
     Ok(changed)
+}
+
+/// The features that read the sketch, and the features that read one of them.
+fn features_made_from(doc: &PartDocument, sketch: DocumentSketchId) -> BTreeSet<FeatureId> {
+    let mut found = BTreeSet::new();
+    // A feature reads only features that are before it, thus one pass is sufficient.
+    for feature in doc.features().features() {
+        let mut keys = feature.reads().keys().iter();
+        let reads_found =
+            keys.any(|key| matches!(key, FeatureReadKey::Feature(id) if found.contains(id)));
+        if reads_found || feature_referenced_sketches(feature).any(|id| id == sketch) {
+            found.insert(feature.id());
+        }
+    }
+    found
 }
 
 fn cut_edge_sketch_ids(doc: &PartDocument) -> Vec<DocumentSketchId> {
@@ -80,12 +100,17 @@ fn resolve_sketch_id(doc: &PartDocument, raw: i64) -> Result<DocumentSketchId, D
     sketch.map(|item| item.id()).map_err(cut_err)
 }
 
+/// The section of each body that does not come from the sketch itself. A rib that starts on the
+/// sketch plane would otherwise put its own profile into the sketch again (#4405).
 fn collect_section_curves(
+    doc: &PartDocument,
     evaluated: &EvaluatedPart,
-    plane: SketchPlane,
+    (sketch, plane): (DocumentSketchId, SketchPlane),
 ) -> Result<Vec<(FeatureId, CutEdgeCurve2D)>, DomainError> {
+    let made_from_sketch = features_made_from(doc, sketch);
     let mut out = Vec::new();
-    for ((fid, _), solid) in evaluated.evaluation().ordered_body_slots() {
+    let slots = evaluated.evaluation().ordered_body_slots();
+    for ((fid, _), solid) in slots.filter(|((fid, _), _)| !made_from_sketch.contains(fid)) {
         let curves = solid
             .section_curves_on_plane(evaluated.scope(), evaluated.document_guid(), plane)
             .map_err(cut_err)?;
@@ -116,12 +141,13 @@ fn insert_missing_cut_edges(
     curves: &[(FeatureId, CutEdgeCurve2D)],
 ) -> Result<(Vec<CutEdgeRecord>, Vec<u64>), DomainError> {
     let mut next_index = placed.next_cut_edge_index();
+    let mut joints = Joints::of(placed, geom);
     let (mut added, mut created) = (Vec::new(), Vec::new());
     for &(feature, curve) in curves {
         if has_matching_cut_edge(placed, geom, feature, curve) {
             continue;
         }
-        let (entity, points) = insert_curve(doc, geom, curve)?;
+        let (entity, points) = insert_curve(doc, geom, &mut joints, curve)?;
         added.push((feature, next_index, entity, points));
         next_index += 1;
         created.push(entity.0);
@@ -153,11 +179,12 @@ fn insert_all_cut_edges(
     geom: &mut Sketch2D,
     curves: &[(FeatureId, CutEdgeCurve2D)],
 ) -> Result<Vec<CutEdgeRecord>, DomainError> {
+    let mut joints = Joints::default();
     curves
         .iter()
         .enumerate()
         .map(|(idx, &(feature, curve))| {
-            let (entity, points) = insert_curve(doc, geom, curve)?;
+            let (entity, points) = insert_curve(doc, geom, &mut joints, curve)?;
             Ok((feature, idx as u32, entity, points))
         })
         .collect()
@@ -237,34 +264,67 @@ fn pt_close(a: [f64; 2], b: [f64; 2]) -> bool {
     (a[0] - b[0]).hypot(a[1] - b[1]) < CUT_EDGE_MATCH_TOL_CM
 }
 
+/// The sketch points at the ends of the cut edges. Each place has one point.
+#[derive(Default)]
+struct Joints(Vec<(SketchEntityId, [f64; 2])>);
+
+impl Joints {
+    /// The ends of the cut edges that the sketch has.
+    fn of(placed: &PlacedSketch, geom: &Sketch2D) -> Self {
+        let owned = placed.cut_edge_owned_entities().into_iter();
+        let ends = owned.filter_map(|id| Some((id, geom.point(id).ok()?.position)));
+        Self(ends.collect())
+    }
+
+    /// The point at `place`, which is a new one when no cut edge ends there.
+    fn at(
+        &mut self,
+        doc: &mut PartDocument,
+        geom: &mut Sketch2D,
+        place: [f64; 2],
+    ) -> Result<SketchEntityId, DomainError> {
+        let is_here =
+            |known: [f64; 2]| (known[0] - place[0]).hypot(known[1] - place[1]) < JOINT_TOL_CM;
+        if let Some((id, _)) = self.0.iter().find(|(_, known)| is_here(*known)) {
+            return Ok(*id);
+        }
+        let id = SketchEntityId(doc.allocate_id()?);
+        geom.add_point(id, place).map_err(cut_err)?;
+        self.0.push((id, place));
+        Ok(id)
+    }
+}
+
 fn insert_curve(
     doc: &mut PartDocument,
     geom: &mut Sketch2D,
+    joints: &mut Joints,
     curve: CutEdgeCurve2D,
 ) -> Result<(SketchEntityId, Vec<SketchEntityId>), DomainError> {
     match curve {
-        CutEdgeCurve2D::Line { start, end } => insert_line(doc, geom, start, end),
+        CutEdgeCurve2D::Line { start, end } => insert_line(doc, geom, joints, [start, end]),
         CutEdgeCurve2D::Circle { center, radius } => insert_circle(doc, geom, center, radius),
         CutEdgeCurve2D::Arc {
             center,
             start,
             end,
             counter_clockwise,
-        } => insert_arc(doc, geom, center, start, end, counter_clockwise),
+        } => {
+            let ends = [start, end];
+            insert_arc(doc, geom, joints, (center, ends, counter_clockwise))
+        }
     }
 }
 
 fn insert_line(
     doc: &mut PartDocument,
     geom: &mut Sketch2D,
-    start: [f64; 2],
-    end: [f64; 2],
+    joints: &mut Joints,
+    [start, end]: [[f64; 2]; 2],
 ) -> Result<(SketchEntityId, Vec<SketchEntityId>), DomainError> {
-    let p0 = SketchEntityId(doc.allocate_id()?);
-    let p1 = SketchEntityId(doc.allocate_id()?);
+    let p0 = joints.at(doc, geom, start)?;
+    let p1 = joints.at(doc, geom, end)?;
     let lid = SketchEntityId(doc.allocate_id()?);
-    geom.add_point(p0, start).map_err(cut_err)?;
-    geom.add_point(p1, end).map_err(cut_err)?;
     geom.add_line(lid, [p0, p1]).map_err(cut_err)?;
     Ok((lid, vec![p0, p1]))
 }
@@ -285,18 +345,14 @@ fn insert_circle(
 fn insert_arc(
     doc: &mut PartDocument,
     geom: &mut Sketch2D,
-    center: [f64; 2],
-    start: [f64; 2],
-    end: [f64; 2],
-    ccw: bool,
+    joints: &mut Joints,
+    (center, [start, end], ccw): ([f64; 2], [[f64; 2]; 2], bool),
 ) -> Result<(SketchEntityId, Vec<SketchEntityId>), DomainError> {
     let pc = SketchEntityId(doc.allocate_id()?);
-    let ps = SketchEntityId(doc.allocate_id()?);
-    let pe = SketchEntityId(doc.allocate_id()?);
-    let aid = SketchEntityId(doc.allocate_id()?);
     geom.add_point(pc, center).map_err(cut_err)?;
-    geom.add_point(ps, start).map_err(cut_err)?;
-    geom.add_point(pe, end).map_err(cut_err)?;
+    let ps = joints.at(doc, geom, start)?;
+    let pe = joints.at(doc, geom, end)?;
+    let aid = SketchEntityId(doc.allocate_id()?);
     geom.add_arc(aid, pc, [ps, pe], ccw).map_err(cut_err)?;
     Ok((aid, vec![pc, ps, pe]))
 }
@@ -304,3 +360,7 @@ fn insert_arc(
 fn cut_err(e: impl std::fmt::Display) -> DomainError {
     wire_err("projectCutEdges", e)
 }
+
+#[cfg(test)]
+#[path = "wire_cut_edges_tests.rs"]
+mod tests;

@@ -162,6 +162,10 @@ pub enum GuiBrowserChoice {
         sketch: oblikovati_foundation::DocumentSketchId,
         shared: bool,
     },
+    RenameSketch {
+        sketch: oblikovati_foundation::DocumentSketchId,
+        name: String,
+    },
     /// Show or hide an attached point cloud.
     ScanVisible {
         name: String,

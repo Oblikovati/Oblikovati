@@ -160,10 +160,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn tangent_plane(&mut self, hit: &ViewportPickedEvent) -> Result<Frame, String> {
-        let nearest = self.evaluate_face(hit, FACE_EVAL_CLOSEST_POINT, hit.point.to_vec())?;
+        let face = [hit.body_key.as_str(), &hit.face_key];
+        let nearest = self.evaluate_face(face, FACE_EVAL_CLOSEST_POINT, hit.point.to_vec())?;
         let at = nearest.u_vs.unwrap_or_default();
-        let normal = self.evaluate_face(hit, FACE_EVAL_NORMAL_AT_PARAM, at.clone())?;
-        let along = self.evaluate_face(hit, FACE_EVAL_TANGENTS, at)?;
+        let normal = self.evaluate_face(face, FACE_EVAL_NORMAL_AT_PARAM, at.clone())?;
+        let along = self.evaluate_face(face, FACE_EVAL_TANGENTS, at)?;
         let directions = first(normal.normals).zip(first(along.u_tangents));
         let frame = directions.and_then(|(z, u)| frames::of_surface(hit.point, z, u));
         frame.ok_or_else(|| NO_TANGENT.into())

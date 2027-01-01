@@ -14,6 +14,8 @@ use std::{collections::BTreeMap, sync::Arc};
 /// The state of a surface that stays after the user deleted one of its inputs.
 const HISTORY_BROKEN: &str = "History broken";
 
+const NO_CAUSE: &str = "the feature failed, and its evaluation gave no cause";
+
 /// The features that lost an input before the evaluation, and what the user reads about it (#4405).
 #[derive(Clone, Default)]
 pub(super) struct BrokenHistories(Arc<BTreeMap<FeatureId, String>>);
@@ -61,6 +63,14 @@ impl FeatureNames {
             }
         }
         named
+    }
+
+    /// An empty text means a healthy feature, thus a failure always has a text (#4405).
+    fn of_cause(&self, cause: &str) -> String {
+        match cause.trim() {
+            "" => NO_CAUSE.into(),
+            cause => self.put_in(cause),
+        }
     }
 
     fn of(&self, features: &[FeatureId]) -> String {
@@ -112,8 +122,8 @@ impl EvaluatedPart {
         };
         match &rec.status {
             FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => String::new(),
-            FeatureEvaluationStatus::Failed(err) => self.names.put_in(&err.to_string()),
-            FeatureEvaluationStatus::ConditionFailed(err) => self.names.put_in(&err.to_string()),
+            FeatureEvaluationStatus::Failed(err) => self.names.of_cause(&err.to_string()),
+            FeatureEvaluationStatus::ConditionFailed(err) => self.names.of_cause(&err.to_string()),
             FeatureEvaluationStatus::Blocked { drivers } => {
                 format!("blocked by {}", self.names.of(drivers))
             }
