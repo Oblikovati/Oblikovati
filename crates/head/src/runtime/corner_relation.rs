@@ -45,7 +45,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The curves of `entities`, the nearest one first. All curves of a clicked corner are equally
-    /// near, thus a part of a pixel must not change their order: they come as the user drew them.
+    /// near, thus a part of a pixel must not change their order: the newest one is first, as in a 3D
+    /// sketch.
     pub(super) fn curves_in_list_order(
         &self,
         entities: &NearEntities,
@@ -54,7 +55,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut curves: Vec<_> = curves.cloned().collect();
         let corner = self.curves_of_corner(entities).unwrap_or_default();
         if !self.takes_only_entities() && curves.iter().all(|(id, _)| corner.contains(id)) {
-            curves.sort_by_key(|(id, _)| *id);
+            curves.sort_by_key(|(id, _)| std::cmp::Reverse(*id));
         }
         curves
     }

@@ -252,7 +252,7 @@ fn a_corner_of_a_drawn_rectangle_offers_one_relation_of_its_sides() {
 /// Scenario "Choose an adjoining planar curve at a rectangle corner" (#4405): the click is a part of
 /// a pixel nearer to one of the sides, and this must not change their order.
 #[test]
-fn the_sides_of_a_corner_come_in_the_order_of_the_drawing() {
+fn the_newest_side_of_a_corner_comes_first() {
     let _lease = crate::test_context::acquire();
     let mut rt = with_hidden_marks();
     for beside in [[1.04, 3.0], [1.0, 2.96]] {
@@ -262,7 +262,7 @@ fn the_sides_of_a_corner_come_in_the_order_of_the_drawing() {
             rt.workspace.selected_sketch_entities()
         });
         assert!(
-            third.len() == 1 && third < fourth,
+            third.len() == 1 && third > fourth,
             "{beside:?}: {third:?}, {fourth:?}"
         );
     }
