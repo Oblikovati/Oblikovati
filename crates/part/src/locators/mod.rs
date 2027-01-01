@@ -73,7 +73,16 @@ mod min_max_curvature;
 #[cfg(test)]
 mod min_max_curvature_tests;
 mod model_check;
+mod model_check_breaks;
+mod model_check_curves;
+mod model_check_fields;
+mod model_check_form;
+mod model_check_objects;
+mod model_check_pairs;
 mod model_check_panel;
+mod model_check_shape;
+#[cfg(test)]
+mod model_check_shape_tests;
 #[cfg(test)]
 mod model_check_tests;
 mod number_field;

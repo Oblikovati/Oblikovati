@@ -112,8 +112,13 @@ fn a_sentence_without_a_control_is_not_lost() {
 }
 
 fn node(name: &str, value: &str, checked: bool) -> A11yNode {
+    let role = if value.is_empty() {
+        "check box"
+    } else {
+        "text"
+    };
     let json = serde_json::json!({
-        "name": name, "role": "text", "value": value, "checked": checked
+        "name": name, "role": role, "value": value, "checked": checked
     });
     serde_json::from_value(json).expect("a node")
 }
@@ -250,4 +255,30 @@ fn a_slider_belongs_to_the_number_before_it() {
     let second = Captured::Second("Tolerance".into());
     let expected = [slider("Tolerance", 0.01), second, field("Tolerance", 0.01)];
     assert_eq!(read, expected);
+}
+
+/// The name of "Curve or Surface Boundary" has a remark, and one line has two sentences.
+#[test]
+fn the_captured_check_model_panel_is_read() {
+    let text = "- Curve or Surface Boundary (check) off; Indistinct Knots off, 1.0E-6\n\
+        - The note 'Wait' greys out Visual and Geometric\n\
+        - Duplicate Geometry: Within / Copies / Off (default Copies)\n\
+        - Use Custom Tolerances off. Tolerances: Max. Gap Distance G0 0.0100 mm; Curvature G2 0.1000";
+    let expected = [
+        switch("Curve or Surface Boundary", false),
+        switch("Indistinct Knots", false),
+        field("Indistinct Knots", 1.0e-6),
+        Captured::Text("Wait".into()),
+        button("Visual", false),
+        button("Geometric", false),
+        list(
+            "Duplicate Geometry",
+            &["Within", "Copies", "Off"],
+            Some("Copies"),
+        ),
+        switch("Use Custom Tolerances", false),
+        field("Max. Gap Distance G0", 0.01),
+        field("Curvature G2", 0.1),
+    ];
+    assert_eq!(read_panel(text), expected);
 }

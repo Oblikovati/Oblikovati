@@ -94,6 +94,8 @@ pub(super) struct Locators {
     last_press: LastPress,
     /// The open panel of Delete Locators or of Pick Locator.
     cleanup: Option<cleanup::TypesPanel>,
+    /// The options of the last check, and the document that has them.
+    last_check: Option<(DocumentId, cleanup::ChangedFields)>,
     /// The open panel of Check Model.
     model_check: Option<model_check::ModelCheck>,
     /// The fields of the last panel of Pick Locator: they tell what a click takes.
