@@ -152,6 +152,36 @@ impl PanelControlSpec {
     /// ```
     pub const ACCEPT: &'static str = "accept";
 
+    /// The identity of a [`Self::Button`] that removes the selection and then does the same as OK.
+    /// It is available only when OK is available.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::ACCEPT_DELETE, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const ACCEPT_DELETE: &'static str = "accept-delete";
+
+    /// The identity of a [`Self::Button`] that closes the panel: it accepts the result when OK is
+    /// available, and it cancels the panel without one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::DONE, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const DONE: &'static str = "done";
+
+    /// The identity of a [`Self::Button`] that shows the result in the view. A panel with this
+    /// button shows no result before the user selects it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::PREVIEW, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const PREVIEW: &'static str = "show-preview";
+
     /// The identity of the field that this control changes.
     ///
     /// # Example

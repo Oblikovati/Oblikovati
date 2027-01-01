@@ -39,7 +39,7 @@ const COARSE: &str = "The map is coarser than usual";
 const RAMP_TOO_SMALL: &str = "Ramp must exceed Acceptable";
 
 /// How a distance gets its color. The lengths are in cm.
-struct Ramp {
+pub(crate) struct Ramp {
     acceptable: f64,
     end: f64,
     is_absolute: bool,
@@ -47,6 +47,36 @@ struct Ramp {
 }
 
 impl Ramp {
+    /// The ramp of a distance without a sign.
+    ///
+    /// Example: `let ramp = Ramp::of_sizes(0.01, 0.1)?;`
+    pub(crate) fn of_sizes(acceptable: f64, end: f64) -> Result<Self, String> {
+        match end > acceptable {
+            true => Ok(Self {
+                acceptable,
+                end,
+                is_absolute: true,
+                has_bands: false,
+            }),
+            false => Err(RAMP_TOO_SMALL.into()),
+        }
+    }
+
+    /// Triangles with a place and its distance at each corner, in the colors of the map.
+    pub(crate) fn paint(
+        &self,
+        triangles: impl Iterator<Item = [([f64; 3], f64); 3]>,
+        units: &UnitsOfMeasure,
+    ) -> LocatorPaint {
+        let colored =
+            |corners: [([f64; 3], f64); 3]| corners.map(|(at, gap)| (at, self.color(gap)));
+        LocatorPaint {
+            triangles: triangles.map(colored).collect(),
+            legend: Some(self.legend(units)),
+            ..LocatorPaint::default()
+        }
+    }
+
     fn of(options: &LocatorOptions) -> Result<Self, String> {
         let [acceptable, end] = [ACCEPTABLE.of(options), RAMP.of(options)];
         if end <= acceptable {

@@ -6,6 +6,7 @@ use super::{
         current_operation, curve_joint, is_measured, joint, largest_distance, reached, source,
     },
     project_curve::vector_lines,
+    surface_repair::{is_measured_mesh, mesh_lines},
     symmetry_align::{edge_name, end_name},
 };
 use crate::{
@@ -173,8 +174,8 @@ fn side_report(side: i64, found: &FilletSide) -> FilletSideReport {
 }
 
 /// What the user must know of the result of a feature, one line for each fact: the continuity at
-/// the two sides of a fillet, the part of its contact line that it uses, and the vector of a
-/// projection.
+/// the two sides of a fillet, the part of its contact line that it uses, the vector of a
+/// projection, and the problems of a mesh.
 ///
 /// # Example
 /// `let lines = result_lines(doc, &evaluated, id); // "Side 1: G2"`
@@ -183,13 +184,25 @@ pub(crate) fn result_lines(
     evaluated: &EvaluatedPart,
     id: FeatureId,
 ) -> Vec<String> {
-    let is_fillet = |operation: &SurfacingOperation| {
-        matches!(operation, SurfacingOperation::SurfaceFillet { .. })
+    let has_lines = |operation: &SurfacingOperation| {
+        matches!(operation, SurfacingOperation::SurfaceFillet { .. }) || is_measured_mesh(operation)
     };
-    match current_operation(doc, Some(evaluated), (id, is_fillet)) {
+    match current_operation(doc, Some(evaluated), (id, has_lines)) {
         Some(SurfacingOperation::SurfaceFillet { spec }) => fillet_lines(&spec),
+        Some(mesh) => mesh_lines(&mesh),
         _ => vector_lines(doc, evaluated, id),
     }
+}
+
+/// The operation of a mesh tool that measures its result, with its source mesh as it is now.
+///
+/// Example: `let operation = measured_mesh(doc, &evaluated, id)?;`
+pub(crate) fn measured_mesh(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<SurfacingOperation> {
+    current_operation(doc, Some(evaluated), (id, is_measured_mesh))
 }
 
 fn fillet_lines(spec: &SurfaceFilletSpec) -> Vec<String> {

@@ -3,7 +3,7 @@
 //! state helpers on [`Workspace`] (`#4307`).
 
 use crate::{types::WorkspaceError, workspace::Workspace};
-use oblikovati_part::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
+use oblikovati_part::{PartDesignViewSection, SectionViewMode};
 use oblikovati_sketch::{DocumentSketchId, DocumentSketches, Sketch2D, SketchEntityId};
 use oblikovati_storage::DocumentFiles;
 
@@ -163,23 +163,14 @@ fn build_section_recipe(
     let Some(mode_name) = mode else {
         return Ok(None);
     };
-    let section = PartDesignViewSection {
-        mode: parse_section_mode(mode_name)?,
-        planes: section_plane_specs(planes),
-    };
+    let section = PartDesignViewSection::new(parse_section_mode(mode_name)?);
+    let section = planes
+        .iter()
+        .fold(section, |section, [origin, normal, u_axis]| {
+            section.with_plane(*origin, *normal, *u_axis)
+        });
     section.validate().map_err(WorkspaceError::Invalid)?;
     Ok(Some(section))
-}
-
-fn section_plane_specs(planes: &[[[f64; 3]; 3]]) -> Vec<SectionPlaneSpec> {
-    planes
-        .iter()
-        .map(|&[origin, normal, u_axis]| SectionPlaneSpec {
-            origin,
-            normal,
-            u_axis,
-        })
-        .collect()
 }
 
 fn parse_section_mode(name: &str) -> Result<SectionViewMode, WorkspaceError> {

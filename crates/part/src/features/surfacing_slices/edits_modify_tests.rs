@@ -134,6 +134,7 @@ fn hydrate_mesh_preserves_solid_true() {
         mesh: sample_tetra_mesh(),
         iterations: 0,
         factor: 0.0,
+        inputs: Default::default(),
     };
     let opts = Some(MeshFeatureOptions {
         solid: true,

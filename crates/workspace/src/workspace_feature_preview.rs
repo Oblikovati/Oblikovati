@@ -17,7 +17,9 @@ use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{
     DatumFeatureId, Defect, DocumentId, DocumentKind, FeatureId, ReferenceEnvelope,
 };
-use oblikovati_part::{EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice};
+use oblikovati_part::{
+    EvaluatedPart, PartDocument, PartFeatureKind, PartFeatureSlice, ShownLocator,
+};
 use oblikovati_storage::DocumentFiles;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -56,6 +58,7 @@ impl WorkspaceDisplaySnapshot {
 type PreviewedFaces = (
     Vec<WorkspaceFaceMesh>,
     Vec<String>,
+    Option<ShownLocator>,
     Vec<WorkspaceBrowserItem>,
 );
 
@@ -65,6 +68,15 @@ pub(crate) struct PreviewRequest {
     command: String,
     mode: ToolLaunchMode,
     values: BTreeMap<String, PanelValue>,
+}
+
+impl PreviewRequest {
+    fn edited_feature(&self) -> Option<DatumFeatureId> {
+        match self.mode {
+            ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
+            ToolLaunchMode::Create => None,
+        }
+    }
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -84,7 +96,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some(mut snapshot) = self.active_display_snapshot()? else {
             return Ok(None);
         };
-        let (mut faces, result_lines, rows) = self.previewed_faces(&request)?;
+        let (mut faces, lines, display, rows) = self.previewed_faces(&request)?;
         let color = change_color(&request.values);
         tint_changes(&snapshot.faces, &mut faces, color);
         if let ToolLaunchMode::Edit { target_id } = request.mode {
@@ -93,8 +105,8 @@ impl<F: DocumentFiles> Workspace<F> {
         if !faces.iter().any(|face| face.color.is_some()) {
             self.mark_against_baseline(&request, &snapshot.faces, &mut faces)?;
         }
-        (snapshot.faces, snapshot.result_lines) = (faces, result_lines);
-        snapshot.browser_features = rows;
+        (snapshot.faces, snapshot.result_lines) = (faces, lines);
+        (snapshot.result_display, snapshot.browser_features) = (display, rows);
         Ok(Some(snapshot))
     }
 
@@ -250,13 +262,11 @@ impl<F: DocumentFiles> Workspace<F> {
         if request.command == "Pattern.Mirror" {
             append_mirror_plane_overlay(&copy, &evaluated, request.mode, &mut faces);
         }
-        let edited = match request.mode {
-            ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
-            ToolLaunchMode::Create => None,
-        };
+        let edited = request.edited_feature();
         Ok((
             faces,
             PartFeatureSlice::result_lines(&copy, &evaluated, edited),
+            PartFeatureSlice::result_display(&copy, &evaluated, edited, &request.values),
             collect_part_browser_items(&copy, &evaluated),
         ))
     }

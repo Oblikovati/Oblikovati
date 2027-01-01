@@ -341,12 +341,11 @@ pub(crate) fn disabled_fields(
         keypoint_curve::COMMAND => keypoint_curve::disabled(values),
         curve_fillet::COMMAND | symmetric_fillet::COMMAND => fillet_disabled(command, values),
         detach::COMMAND => detach::disabled(values),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::disabled(values),
         extrude::COMMAND => extrude::output::disabled(),
         attach::COMMAND => attach::disabled(values),
         place_tool::COMMAND => place_tool::SHOWN_POINTS,
-        "Surface.Extend" if Shown(values).choice("extent", "Distance") == "Distance" => {
-            &["percent"]
-        }
+        "Surface.Extend" => disabled_in_extend(values),
         _ => achieved::disabled(command),
     }
 }
@@ -355,6 +354,14 @@ fn fillet_disabled(command: &str, values: &InitialPanelValues) -> &'static [&'st
     match command {
         curve_fillet::COMMAND => curve_fillet::disabled(values),
         _ => symmetric_fillet::disabled(values),
+    }
+}
+
+/// The percentage has no effect on an extension by a distance.
+fn disabled_in_extend(values: &InitialPanelValues) -> &'static [&'static str] {
+    match Shown(values).choice("extent", "Distance") == "Distance" {
+        true => &["percent"],
+        false => achieved::disabled("Surface.Extend"),
     }
 }
 

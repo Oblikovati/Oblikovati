@@ -152,6 +152,7 @@ fn recipe_round_trips_and_labels_for_curve_deform_and_mesh_operations() {
             mesh: grid_mesh.clone(),
             iterations,
             factor,
+            inputs: Default::default(),
         };
         assert_eq!(op.default_feature_prefix(), prefix);
         assert_eq!(op.browser_kind_name(), label);
@@ -397,6 +398,7 @@ fn fit_nurbs_from_mesh_preserves_degrees_4_and_5_and_rejects_out_of_range() {
             mesh: dense.clone(),
             iterations: deg,
             factor: f64::from(deg),
+            inputs: Default::default(),
         };
         let patch = op.build_patch().expect("degree 4..=5 fit");
         assert_eq!(patch.u_degree, deg as usize);
@@ -408,6 +410,7 @@ fn fit_nurbs_from_mesh_preserves_degrees_4_and_5_and_rejects_out_of_range() {
             mesh: dense.clone(),
             iterations: iters,
             factor,
+            inputs: Default::default(),
         };
         assert!(
             bad.build_patch().is_err(),
@@ -419,6 +422,7 @@ fn fit_nurbs_from_mesh_preserves_degrees_4_and_5_and_rejects_out_of_range() {
         mesh: sample_wavy_grid_mesh(4, 0.2),
         iterations: 4,
         factor: 4.0,
+        inputs: Default::default(),
     };
     assert!(too_coarse.build_patch().is_err());
 }

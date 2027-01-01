@@ -2,8 +2,8 @@
 //! Attach: one curve or one surface takes the place of two (#4405).
 use super::{
     CageEdit, CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition,
-    SurfacingGeometryRef, SurfacingOperation, inputs_resolve::resolve_curve_ref_before,
-    resolve_offset::surface_and_trim,
+    SurfacingGeometryRef, SurfacingMeshKind, SurfacingOperation,
+    inputs_resolve::resolve_curve_ref_before, resolve_offset::surface_and_trim,
 };
 use crate::{
     feature::{FeatureId, non_parametric_base::BrepBodyModel},
@@ -79,10 +79,15 @@ impl SurfacingFeatureDefinition {
             Some(CurveEditRecipe::CageEdit {
                 edit: CageEdit::Tool { .. },
             }) => &refs.body_refs,
-            _ if self.attach().is_some() => &refs.body_refs,
+            _ if self.attach().is_some() || self.merges_meshes() => &refs.body_refs,
             _ => return &[],
         };
         sources.get(1..).unwrap_or_default()
+    }
+
+    fn merges_meshes(&self) -> bool {
+        let merge = SurfacingMeshKind::MeshMerge;
+        matches!(self.operation(), SurfacingOperation::MeshSurface { kind, .. } if *kind == merge)
     }
 
     /// Whether one body takes the place of several.

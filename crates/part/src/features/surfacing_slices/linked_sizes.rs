@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sizes of a surface tool follow their model parameters (#4405).
 
+use super::surface_repair::mesh_size_field;
 use crate::{
     document::PartDocument,
-    feature::part::PartFeatureDefinition,
+    feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{linked_args::collect_texts, spec::InitialPanelValues},
 };
 use oblikovati_command_core::PanelValue;
@@ -79,7 +80,7 @@ pub(crate) fn show(
         return;
     };
     for (size, id) in surface.parameter_links() {
-        let field = field_of(size, shown);
+        let field = panel_field(surface.operation(), size, shown);
         if let (Some(PanelValue::Expression(text)), Some(state)) =
             (shown.get_mut(field), parameters.get(*id))
         {
@@ -88,11 +89,17 @@ pub(crate) fn show(
     }
 }
 
-/// The panel field of an argument. A skin has one field for each crown mode, and the height has the
-/// argument `crownValue`.
-fn field_of<'a>(size: &'a str, shown: &InitialPanelValues) -> &'a str {
-    let is_height = size == "crownValue" && shown.contains_key("crownHeight");
-    if is_height { "crownHeight" } else { size }
+/// The panel field of an argument. Most panels name a field as its argument. A skin has one field for
+/// each crown mode, and the height has the argument `crownValue`.
+fn panel_field<'a>(
+    operation: &SurfacingOperation,
+    size: &'a str,
+    shown: &InitialPanelValues,
+) -> &'a str {
+    if size == "crownValue" && shown.contains_key("crownHeight") {
+        return "crownHeight";
+    }
+    mesh_size_field(operation, size).unwrap_or(size)
 }
 
 #[cfg(test)]

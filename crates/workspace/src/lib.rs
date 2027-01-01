@@ -191,6 +191,8 @@ mod workspace_camera_tests;
 #[cfg(test)]
 mod workspace_repl_tests;
 #[cfg(test)]
+mod workspace_result_display_tests;
+#[cfg(test)]
 mod workspace_sample_tests;
 #[cfg(test)]
 mod workspace_unit_tests;
@@ -199,7 +201,7 @@ pub use addin_notices::AddInLeavings;
 pub use client_graphics::{
     DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
 };
-pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
+pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller};
 pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
@@ -207,6 +209,7 @@ pub use oblikovati_assembly::{
 };
 pub use oblikovati_drawing::BaselineLayout;
 pub use oblikovati_parameters::ParameterSheet;
+pub use oblikovati_part::ShownLocator;
 pub use oblikovati_storage::{DocumentFiles, MemoryDocumentFiles, NativeDocumentFiles};
 pub use project::DesignProject;
 pub use session::OpenDocument;

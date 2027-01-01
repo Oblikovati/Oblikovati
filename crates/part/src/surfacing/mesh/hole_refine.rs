@@ -40,6 +40,16 @@ impl FlatPatch {
         patch
     }
 
+    /// Refine the patch with edges that are also not much longer than `longest`.
+    ///
+    /// Example: `patch.refine_to(0.5);`
+    pub(super) fn refine_to(&mut self, longest: f64) {
+        for length in &mut self.lengths {
+            *length = length.min(longest);
+        }
+        self.refine();
+    }
+
     /// Add points until the edges inside the patch have about the length of the border edges near
     /// them. The border stays.
     ///

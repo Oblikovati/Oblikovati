@@ -2,7 +2,7 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::SurfacingGeometryRef;
+use super::{MeshFeatureOptions, SurfacingGeometryRef};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch,
     symmetry::SurfaceBoundaryEdge,
@@ -214,63 +214,6 @@ pub(super) fn is_zero_f64(v: &f64) -> bool {
 }
 pub(super) fn is_zero_u8(v: &u8) -> bool {
     *v == 0
-}
-
-/// Persisted mesh/fit surfacing options (`solid` body mode and explicit `fitSurface` UV counts).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MeshFeatureOptions {
-    #[serde(default)]
-    pub solid: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_spans: Option<[usize; 2]>,
-}
-
-/// Mesh processing / reverse-engineering tool kind stored on `SurfacingOperation::MeshSurface`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SurfacingMeshKind {
-    NurbsToMesh,
-    MeshSmooth,
-    MeshReduce,
-    MeshHoleFill,
-    MeshOffset,
-    FitNurbsFromMesh,
-    MeshWeld,
-    MeshStitch,
-    MeshMerge,
-}
-
-impl SurfacingMeshKind {
-    /// Default Model Browser feature name prefix for this mesh kind.
-    pub fn default_feature_prefix(self) -> &'static str {
-        match self {
-            Self::NurbsToMesh => "NurbsToMesh",
-            Self::MeshSmooth => "MeshSmooth",
-            Self::MeshReduce => "MeshReduce",
-            Self::MeshHoleFill => "MeshHoleFill",
-            Self::MeshOffset => "MeshOffset",
-            Self::MeshWeld => "MeshWeld",
-            Self::MeshStitch => "MeshStitch",
-            Self::MeshMerge => "MeshMerge",
-            Self::FitNurbsFromMesh => "FitNurbsFromMesh",
-        }
-    }
-
-    /// Model Browser display kind label for this mesh kind.
-    pub fn browser_kind_name(self) -> &'static str {
-        match self {
-            Self::NurbsToMesh => "NURBS to Mesh",
-            Self::MeshSmooth => "Mesh Smooth",
-            Self::MeshReduce => "Mesh Reduce",
-            Self::MeshHoleFill => "Mesh Hole Fill",
-            Self::MeshOffset => "Mesh Offset",
-            Self::MeshWeld => "Mesh Weld Vertices",
-            Self::MeshStitch => "Mesh Stitch",
-            Self::MeshMerge => "Mesh Merge",
-            Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
-        }
-    }
 }
 
 /// The labels of the alignment of a surface and of a curve.

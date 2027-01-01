@@ -120,7 +120,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
     I inspect the point|\
-    I intersect them and then move one of the meshes|\
     I look at the Cross Variation control|\
     I move a CV on one side by 5 mm\
     )$")]
@@ -257,7 +256,6 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
     I save the document, reopen it and move a neighbouring blend point|\
-    I save the document, reopen it and move the curve|\
     I save the document, reopen it and move the source curve|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
     I save the document, reopen it and rebuild the fillet with a new radius|\

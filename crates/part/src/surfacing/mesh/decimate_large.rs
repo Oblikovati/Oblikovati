@@ -2,7 +2,9 @@
 //! Fast O(T) spatial vertex-clustering decimation for large triangle meshes
 //! (e.g., 1,000,000-triangle scan meshes; Milestone M49 Step 9B, #4258).
 
-use super::io::TriangleMesh;
+use super::{
+    decimate_border::hold_border, decimate_flat::without_flat_triangles, io::TriangleMesh,
+};
 use std::collections::BTreeMap;
 
 /// Decimate a large triangle mesh toward `target_triangles` using Rossignac-Borrel uniform
@@ -55,7 +57,10 @@ fn cluster_pass(mesh: &TriangleMesh, lo: [f64; 3], hi: [f64; 3], cell: f64) -> T
     } else {
         cluster_sparse(&mesh.vertices, lo, inv)
     };
-    assemble_clustered_mesh(&mesh.triangles, &remap, sums, counts)
+    let mut made = assemble_clustered_mesh(&mesh.triangles, &remap, sums, counts);
+    hold_border(mesh, &remap, &mut made.vertices);
+    without_flat_triangles(&mut made);
+    made
 }
 
 fn assemble_clustered_mesh(

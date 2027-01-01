@@ -8,11 +8,11 @@ use super::{
     hole_patch::{HolePatch, PatchShape, Surroundings},
     io::TriangleMesh,
     repair_helpers::{
-        boundary_vertex_flags, build_vertex_neighbors, compact_mesh, count_undirected_edges,
-        find_best_collapsible_edge, trace_boundary_loop,
+        compact_mesh, count_undirected_edges, find_best_collapsible_edge, trace_boundary_loop,
     },
+    smooth::{SmoothLimits, smoothed_mesh},
 };
-use crate::surfacing::primary_surfaces::{vec_add, vec_dist, vec_scale, vec_sub};
+use crate::surfacing::primary_surfaces::vec_dist;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -49,18 +49,23 @@ pub fn weld_duplicate_vertices(mesh: &TriangleMesh, tol: f64) -> Result<Triangle
             "weld tolerance must be finite and >= 0, got {tol}"
         )));
     }
-    let cell = WELD_CELL_TOLERANCES * tol.max(crate::tolerances::SINGULARITY_TOL);
-    let (mut grid, mut new_verts) = (HashMap::new(), Vec::new());
-    let remap: Vec<usize> = mesh
-        .vertices
-        .iter()
-        .map(|&p| weld_or_insert_vertex(p, (cell, tol), &mut grid, &mut new_verts))
-        .collect();
+    let (remap, new_verts) = welded_places(&mesh.vertices, tol);
     let triangles = remap_non_degenerate_tris(&mesh.triangles, &remap);
     Ok(TriangleMesh {
         vertices: new_verts,
         triangles,
     })
+}
+
+/// The number of each place after the places within `tol` became one, and the places that stay.
+///
+/// Example: `let (numbers, places) = welded_places(&ends, 1.0e-6);`
+pub(super) fn welded_places(places: &[[f64; 3]], tol: f64) -> (Vec<usize>, Vec<[f64; 3]>) {
+    let cell = WELD_CELL_TOLERANCES * tol.max(crate::tolerances::SINGULARITY_TOL);
+    let (mut grid, mut kept) = (HashMap::new(), Vec::new());
+    let numbers = places.iter();
+    let numbers = numbers.map(|&at| weld_or_insert_vertex(at, (cell, tol), &mut grid, &mut kept));
+    (numbers.collect(), kept)
 }
 
 fn weld_or_insert_vertex(
@@ -122,17 +127,27 @@ pub(crate) fn fill_boundary_holes(
     max_hole_edges: usize,
     shape: PatchShape,
 ) -> Result<HoleFillReport, MeshError> {
+    fill_holes_with_edges(mesh, max_hole_edges, shape, f64::INFINITY)
+}
+
+/// As `fill_boundary_holes`, and the edges in a patch are not much longer than `longest` cm.
+///
+/// Example: `let report = fill_holes_with_edges(&mesh, 150, PatchShape::Faired, 0.5)?;`
+pub(super) fn fill_holes_with_edges(
+    mesh: &TriangleMesh,
+    max_hole_edges: usize,
+    shape: PatchShape,
+    longest: f64,
+) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let next_map = build_boundary_next_map(&mesh.triangles);
     let around = Surroundings::new(&mesh.vertices, &mesh.triangles);
     let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(mesh));
-    for (&start, targets) in &next_map {
-        for &next in targets {
-            if let Some(lv) =
-                next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges)
-            {
-                state.apply(around.patch(&lv, state.vertices.len(), shape));
-            }
+    let starts = next_map.iter();
+    for (start, next) in starts.flat_map(|(start, ends)| ends.iter().map(|end| (*start, *end))) {
+        let border = next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges);
+        if let Some(border) = border {
+            state.apply(around.patch(&border, state.vertices.len(), (shape, longest)));
         }
     }
     Ok(state.into_report())
@@ -224,32 +239,11 @@ pub fn taubin_smooth_mesh(
             "Taubin weights must be finite, got lambda={lambda}, mu={mu}"
         )));
     }
-    let verts = run_taubin_iterations(mesh, (lambda, mu), iterations, lock_boundary);
-    Ok(TriangleMesh {
-        vertices: verts,
-        triangles: mesh.triangles.clone(),
-    })
-}
-
-fn run_taubin_iterations(
-    mesh: &TriangleMesh,
-    (lambda, mu): (f64, f64),
-    iterations: usize,
-    lock_boundary: bool,
-) -> Vec<[f64; 3]> {
-    let n = mesh.vertices.len();
-    let neighbors = build_vertex_neighbors(n, &mesh.triangles);
-    let locked = if lock_boundary {
-        boundary_vertex_flags(n, &mesh.triangles)
-    } else {
-        vec![false; n]
+    let limits = SmoothLimits {
+        frees_border: !lock_boundary,
+        ..SmoothLimits::default()
     };
-    let mut verts = mesh.vertices.clone();
-    for _ in 0..iterations {
-        verts = laplacian_step(&verts, &neighbors, &locked, lambda);
-        verts = laplacian_step(&verts, &neighbors, &locked, mu);
-    }
-    verts
+    smoothed_mesh(mesh, ([lambda, mu], iterations), &limits)
 }
 
 /// Decimate a triangle mesh by iteratively collapsing the shortest topology-preserving edge
@@ -300,34 +294,4 @@ fn collapse_edge_in_tris(tris: &mut [Option<[usize; 3]>], u: usize, v: usize) ->
 fn grid_cell(p: [f64; 3], cell: f64) -> (i64, i64, i64) {
     let place = |part: f64| (part / cell + WELD_CELL_SHIFT).floor() as i64;
     (place(p[0]), place(p[1]), place(p[2]))
-}
-
-fn laplacian_step(
-    verts: &[[f64; 3]],
-    neighbors: &[Vec<usize>],
-    locked: &[bool],
-    weight: f64,
-) -> Vec<[f64; 3]> {
-    verts
-        .iter()
-        .enumerate()
-        .map(|(i, &p)| smooth_single_vertex(p, verts, &neighbors[i], locked[i], weight))
-        .collect()
-}
-
-fn smooth_single_vertex(
-    p: [f64; 3],
-    verts: &[[f64; 3]],
-    nbs: &[usize],
-    locked: bool,
-    weight: f64,
-) -> [f64; 3] {
-    if locked || nbs.is_empty() {
-        return p;
-    }
-    let sum = nbs
-        .iter()
-        .fold([0.0; 3], |acc, &nb| vec_add(acc, verts[nb]));
-    let avg = vec_scale(sum, 1.0 / nbs.len() as f64);
-    vec_add(p, vec_scale(vec_sub(avg, p), weight))
 }

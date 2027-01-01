@@ -15,6 +15,7 @@ fn body_of(points: Vec<Point>, corners: Vec<[usize; 3]>) -> BrepBodyModel {
         mesh: TriangleMesh::new(points, corners).unwrap(),
         iterations: 0,
         factor: 0.0,
+        inputs: Default::default(),
     };
     made.build_body_model_with_mesh_options(Some(MeshFeatureOptions::default()))
         .unwrap()

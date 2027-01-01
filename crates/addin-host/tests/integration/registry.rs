@@ -2,7 +2,7 @@
 use crate::{compiler, isolation};
 use oblikovati_addin_host::{AddInState, HostCallbackBinding, NativeAddInRegistry};
 use oblikovati_api::{Error, client::Caller, contract::AddInRegistry, ffi, types::*};
-use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, owner_dispatch};
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch};
 use std::{
     path::{Path, PathBuf},
     sync::{
@@ -36,7 +36,8 @@ struct RegistryHarness {
 impl RegistryHarness {
     fn new() -> Self {
         let (signal, awake) = mpsc::channel();
-        let (owner, queued) = owner_dispatch(8, Duration::from_secs(2), RegistryWake(signal));
+        let (owner, queued) =
+            OwnerDispatch::channel(8, Duration::from_secs(2), RegistryWake(signal));
         let binding = HostCallbackBinding::install(Arc::new(queued)).unwrap();
         let callbacks = binding.callbacks();
         Self {

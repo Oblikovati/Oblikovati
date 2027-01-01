@@ -34,7 +34,7 @@ pub(super) const ROW: FieldBlueprint = note(FIELD, "Achieved Deviation");
 pub(super) const REACHED_ROW: FieldBlueprint = note(REACHED, "Reached Continuity");
 pub(super) const RATE_ROW: FieldBlueprint = note(RATE, "Curvature Rate");
 
-pub(crate) use super::achieved_report::{result_lines, surface_report};
+pub(crate) use super::achieved_report::{measured_mesh, result_lines, surface_report};
 
 /// The number of places on the aligned edge.
 const STATIONS: usize = 17;

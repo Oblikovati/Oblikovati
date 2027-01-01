@@ -27,7 +27,7 @@ use oblikovati_command_core::{
     RouterContext, SketchOverlaySampler, ToolLaunchMode,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
-use oblikovati_part::PartFeatureSlice;
+use oblikovati_part::{PartFeatureSlice, ShownLocator};
 use oblikovati_storage::DocumentFiles;
 use std::sync::Arc;
 
@@ -55,6 +55,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub display_mode: DisplayModeEnum,
     /// What the user must know of the feature that a preview shows, one text for each line.
     pub result_lines: Vec<String>,
+    /// What a preview draws beside its feature. Nothing keeps it after the preview.
+    pub result_display: Option<ShownLocator>,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -379,8 +381,8 @@ impl WorkspaceState {
             doc.generation(),
         );
         let surroundings = self.in_place_surroundings(self.display_detail())?;
-        let view = (self.camera().clone(), self.display_mode());
-        Ok(build_display_snapshot(meta, payload, surroundings, view))
+        let view = (surroundings, self.camera().clone(), self.display_mode());
+        Ok(build_display_snapshot(meta, payload, view))
     }
 
     /// The picture of an open assembly with the content of `copy`; the assembly does not change.
@@ -475,8 +477,7 @@ fn display_file_name(open: &crate::session::OpenDocument) -> String {
 fn build_display_snapshot(
     (document_id, document_kind, title, generation): (DocumentId, DocumentKind, String, u64),
     (faces, sketches, browser_features): DisplaySnapshotPayload,
-    surroundings: Vec<[[f64; 3]; 3]>,
-    (camera, display_mode): (CameraState, DisplayModeEnum),
+    (surroundings, camera, display_mode): (Vec<[[f64; 3]; 3]>, CameraState, DisplayModeEnum),
 ) -> WorkspaceDisplaySnapshot {
     WorkspaceDisplaySnapshot {
         document_id,
@@ -490,5 +491,6 @@ fn build_display_snapshot(
         camera,
         display_mode,
         result_lines: Vec::new(),
+        result_display: None,
     }
 }

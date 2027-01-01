@@ -240,6 +240,31 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Stitch",
     ),
     (
+        "Surface.MeshRepair",
+        "Surface.EditMesh",
+        "operation",
+        "Repair",
+    ),
+    (
+        "Surface.MeshPatch",
+        "Surface.EditMesh",
+        "operation",
+        "Patch",
+    ),
+    ("Surface.MeshCut", "Surface.EditMesh", "operation", "Cut"),
+    (
+        "Surface.MeshSubset",
+        "Surface.EditMesh",
+        "operation",
+        "Subset",
+    ),
+    (
+        "Surface.MeshIntersect",
+        "Surface.EditMesh",
+        "operation",
+        "Intersect",
+    ),
+    (
         "Surface.MeshMerge",
         "Surface.EditMesh",
         "operation",

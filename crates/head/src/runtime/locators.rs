@@ -102,6 +102,8 @@ pub(super) struct Locators {
     pickable: cleanup::ChangedFields,
     key: Option<(DocumentId, u64)>,
     drawn: Vec<DrawnLocator>,
+    /// What the preview of a tool shows beside its result.
+    preview: Option<DrawnLocator>,
     /// It changes with each new measurement, thus the view builds the colors again.
     revision: u64,
 }

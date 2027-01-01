@@ -9,8 +9,11 @@ use super::{
     captured_handle::{ORIGIN_HANDLE, missing_origin_handle},
     captured_number::{in_panel_units, number},
     captured_options::{missing_options, radio_difference},
+    captured_rows::{named_mode, shown_rows},
     captured_sentence::{STALE_LINE, greyed_by_note, sentences, without_remark},
-    captured_slider::{SliderLine, second_difference, slider_difference, slider_line},
+    captured_slider::{
+        SliderLine, number_name, second_difference, slider_difference, slider_line, sliders,
+    },
     captured_switch::{read_switched, switch_difference},
     captured_toolbox::{check_keypoint_tools, enabled, toolbox_tools},
     captured_triplet::{Triplet, triplet_difference, triplets},
@@ -113,32 +116,13 @@ fn read_panel(text: &str) -> Vec<Captured> {
     read
 }
 
-fn number_name(field: &Captured) -> Option<String> {
-    match field {
-        Captured::Number { name, .. } => Some(name.clone()),
-        _ => None,
-    }
-}
-
-/// A slider for each number of `fields`.
-fn sliders(fields: &[Captured]) -> Vec<Captured> {
-    let slider = |field: &Captured| match field {
-        Captured::Number { name, value } => Some(Captured::Slider {
-            name: name.clone(),
-            value: *value,
-        }),
-        _ => None,
-    };
-    fields.iter().filter_map(slider).collect()
-}
-
 fn read_line(line: &str) -> Vec<Captured> {
     let line = line.trim().trim_start_matches("- ").trim();
     let places = triplets(line);
     if !places.is_empty() {
         return places.into_iter().map(Captured::Triplet).collect();
     }
-    if let Some(read) = greyed_by_note(line) {
+    if let Some(read) = greyed_by_note(line).or_else(|| shown_rows(line)) {
         return read;
     }
     let tools = toolbox_tools(line);
@@ -229,6 +213,9 @@ fn read_part(part: &str) -> Vec<Captured> {
     let part = without_stop(part);
     if part.is_empty() || part.ends_with(':') {
         return Vec::new();
+    }
+    if let Some(list) = named_mode(&part) {
+        return read_part(&list);
     }
     if let Some(fields) = axis_fields(&part) {
         return fields;

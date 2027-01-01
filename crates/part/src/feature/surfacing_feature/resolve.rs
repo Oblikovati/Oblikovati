@@ -17,7 +17,7 @@ use super::network::{
 use super::object_copy::refresh_instance;
 use super::parameter_links::apply_parameter_links;
 use super::resolve_curves::refresh_curve3d;
-use super::resolve_mesh_subd::refresh_mesh_surface;
+use super::resolve_mesh_subd::refresh_mesh;
 use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
     EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_trim_surface,
@@ -486,7 +486,7 @@ fn refresh_trim_or_curve_inputs(
         SurfacingOperation::UntrimSurface {
             body, face_index, ..
         } => refresh_untrimmed(body, face_index, ctx),
-        SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
+        SurfacingOperation::MeshSurface { mesh, inputs, .. } => refresh_mesh((mesh, inputs), ctx),
         _ => refresh_cage(op, ctx),
     }
 }

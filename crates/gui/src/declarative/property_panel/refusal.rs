@@ -2,6 +2,7 @@
 //! The reason why the values of a panel describe no feature (#4432).
 
 use super::{GenericPropertyPanel, controls};
+use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::{Defect, Diagnostic, Severity};
 use std::collections::BTreeSet;
 
@@ -38,7 +39,8 @@ impl GenericPropertyPanel {
     }
 
     /// Show what the user must know of the previewed result, for example the continuity of a fillet
-    /// at its sides. An empty list removes the lines.
+    /// at its sides. A line "Name: value" goes into the disabled text row with this name, when the
+    /// panel has one. An empty list removes the lines.
     ///
     /// # Example
     /// ```
@@ -57,7 +59,16 @@ impl GenericPropertyPanel {
             return;
         };
         spec.diagnostics.retain(|told| told.code != RESULT_LINE);
+        for id in std::mem::take(&mut self.result_rows) {
+            write_row(spec, |own, _| own == id, "");
+        }
         for line in lines {
+            let row = line.split_once(": ");
+            let row = row.and_then(|(name, value)| write_row(spec, |_, own| own == name, value));
+            if let Some(id) = row {
+                self.result_rows.insert(id);
+                continue;
+            }
             let line = Diagnostic::new(Severity::Info, RESULT_LINE, line);
             controls::push_unique_diagnostic(spec, line);
         }
@@ -119,6 +130,33 @@ impl GenericPropertyPanel {
         }
     }
 }
+
+/// Write `value` into the disabled text row that `is_row` selects by its field and its label; the
+/// answer is the field.
+fn write_row(
+    spec: &mut PropertyPanelSpec,
+    is_row: impl Fn(&str, &str) -> bool,
+    value: &str,
+) -> Option<String> {
+    let disabled = &spec.disabled_fields;
+    let mut controls = spec.sections.iter_mut().flat_map(|it| &mut it.controls);
+    controls.find_map(|control| match control {
+        PanelControlSpec::TextInput {
+            id,
+            label,
+            value: shown,
+            ..
+        } if disabled.contains(id) && is_row(id, label) => {
+            *shown = value.to_owned();
+            Some(id.clone())
+        }
+        _ => None,
+    })
+}
+
+#[cfg(test)]
+#[path = "refusal_tests.rs"]
+mod tests;
 
 fn defect_note(defects: &[Defect]) -> Option<Diagnostic> {
     let first = defects.first()?.clone();

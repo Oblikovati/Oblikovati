@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Surfaces from meshes and scans, and mesh borders, bridges, collars, and cuts. The application
-//! has Fit Surface only (#4304, review of #4453).
+//! has Fit Surface, the borders, and the cuts (#4304, review of #4453).
 
 use super::meshes::{Triangle, add_mesh, borders, distance_to, grid, triangles_of};
 use crate::{
@@ -363,7 +363,7 @@ const OUTSIDE: Point3 = [1.2, 1.4, 0.0];
 #[given(
     regex = r"^(?:a mesh with a closed degree 1 curve on it|a closed curve projected inside a mesh)$"
 )]
-fn given_mesh_with_closed_curve(world: &mut BddWorld) {
+pub(super) fn given_mesh_with_closed_curve(world: &mut BddWorld) {
     add_mesh(world, MESH, &flat(4, |_, _| true));
     let corners = [
         [3.0, 3.0, 0.0],
@@ -382,9 +382,18 @@ fn given_mesh_with_closed_curve(world: &mut BddWorld) {
 
 #[when(regex = r"^I cut(?: along the curve)?$")]
 fn when_cut_mesh(world: &mut BddWorld) {
+    cut_mesh_along_curve(world);
+}
+
+/// Cut the mesh of `given_mesh_with_closed_curve` along its curve.
+///
+/// # Example
+/// `cut_mesh_along_curve(world);`
+pub(super) fn cut_mesh_along_curve(world: &mut BddWorld) {
     begin(world, CUT);
     pick_at(world, "Meshes", OUTSIDE);
-    pick_edge_near(world, "Curves", [5.0, 3.0, 0.0]);
+    // The sides of the mesh are edges too, thus the place is away from them.
+    pick_at(world, "Curves", [4.1, 3.0, 0.0]);
     accept(world);
 }
 

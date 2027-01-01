@@ -121,7 +121,6 @@ fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
     the curve is still a keypoint line with the same start, end and middle keypoints|\
     the curve is still closed with the same continuity at its seam|\
     the curve-on-surface of the trim boundary is deleted|\
-    the cut is redone on the original mesh along the new position of the curve|\
     the destination of the rig is the same curve on the curved panel|\
     the document contains the three surfaces and no group node|\
     the document option for rational primitives is off|\
@@ -177,7 +176,6 @@ fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     the folder is Reference and layer A is stored as Pickable|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
-    the intersection curves do not change|\
     the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
     the lattice has the same number of points and edges as before the save|\
     the lattice rig exists with the same target and the same lattice points|\
