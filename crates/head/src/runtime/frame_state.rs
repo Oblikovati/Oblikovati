@@ -199,7 +199,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) datum_preview: super::datum_preview::DatumPreviewState,
     pub(super) grounded_triad: super::grounded_triad::GroundedTriad,
     pub(super) sketch_frame: super::sketch_frame_tool::SketchFrameTool,
-    pub(super) sketch_grid: Option<super::sketch_grid::GridKey>,
+    pub(super) sketch_grid: Option<(super::sketch_grid::GridKey, bool)>,
     pub(super) sampled_curves: super::curve_overlay::SampledCurves,
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
