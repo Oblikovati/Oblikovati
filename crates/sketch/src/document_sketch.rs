@@ -3,7 +3,7 @@
 use crate::sketch::{
     Sketch2D, SketchError, SketchPlane, SketchPlaneOptions, SketchPlaneRecipe, SketchRecipe,
 };
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 mod block_color;
 mod block_definitions;
 mod block_grouping;
@@ -62,6 +62,7 @@ pub(crate) mod solid_projection_refresh;
 pub use geometry_projection::{SketchGeometryProjection, SketchProjectionSource};
 mod readiness;
 mod references;
+mod source_failure;
 pub use references::{DocumentSketchReferenceIndex, SketchReferenceTarget};
 mod recompute;
 pub use health::{PlacedSketchHealth, SketchEvaluation, SketchSolveDiagnostics};
@@ -113,6 +114,7 @@ pub struct PlacedSketch {
     drafting: SketchDrafting,
     geometry: Sketch2D,
     evaluation: Option<health::SketchEvaluationStamp>,
+    source_failures: BTreeMap<&'static str, SketchEvaluation>,
 }
 /// Ordered document state; permanent ID allocators must remain outside this snapshot.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -217,7 +219,7 @@ impl DocumentSketches {
                 .sketches
                 .iter()
                 .zip(&other.sketches)
-                .all(|(first, second)| first.evaluation == second.evaluation)
+                .all(|(first, second)| first.same_evaluation(second))
     }
 
     /// Inspect records in creation order; example: `document.sketches()`.

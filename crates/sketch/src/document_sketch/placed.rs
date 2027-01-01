@@ -34,6 +34,7 @@ impl PlacedSketch {
             drafting: SketchDrafting::default(),
             geometry,
             evaluation: None,
+            source_failures: Default::default(),
         }
     }
     /// Inspect the saved local sketch ID; example: `sketch.id()`.

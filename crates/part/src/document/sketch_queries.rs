@@ -8,7 +8,7 @@ use crate::feature::{
 };
 use oblikovati_api::wire::SketchEntityInfo;
 use oblikovati_foundation::DomainError;
-use oblikovati_sketch::DocumentSketchId;
+use oblikovati_sketch::{DocumentSketchId, SketchError};
 
 impl PartDocument {
     /// The first feature behind the End of Part marker; new features read only what is before it.
@@ -83,5 +83,21 @@ impl PartDocument {
         let placed = self.sketches().get(id).ok()?;
         let failure = placed.solve_failure(self.parameters(), &anchors);
         failure.map(|failure| failure.to_string())
+    }
+
+    /// Keep why the linked geometry of a sketch did not follow the model, or remove the cause.
+    /// The sketch then has the health of a failed sketch. Returns true when this is a change.
+    pub(crate) fn set_sketch_source_failure(
+        &mut self,
+        link: (DocumentSketchId, &'static str),
+        cause: Option<DomainError>,
+    ) -> Result<bool, DomainError> {
+        let failure = cause.map(|cause| SketchError::Definition(cause.to_string()));
+        let is_new = self.sketches.set_source_failure(link, failure);
+        let is_new = is_new.map_err(|cause| validation_err("linked geometry", cause))?;
+        if is_new {
+            self.bump_generation_derived();
+        }
+        Ok(is_new)
     }
 }
