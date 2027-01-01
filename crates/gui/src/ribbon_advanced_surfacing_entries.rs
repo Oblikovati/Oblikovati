@@ -133,6 +133,12 @@ pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
 }
 
 pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let mut entries = work_feature_entries();
+    entries.extend(frame_symmetry_entries());
+    entries
+}
+
+fn work_feature_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Work Plane", "Work.Plane"),
         entry("View Plane", "Work.Plane.View"),
@@ -141,7 +147,16 @@ pub(super) fn work_symmetry_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Geom Plane", "Work.Plane.Geom"),
         entry("Work Point", "Work.Point"),
         entry("Work Axis", "Work.Axis"),
-        entry("Toggle Plane", "Work.Plane.Toggle"),
+    ]
+}
+
+fn frame_symmetry_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
+        entry("Set Construction Plane", "Surface.SetConstructionPlane"),
+        entry(
+            "Toggle Construction Plane",
+            "Surface.ToggleConstructionPlane",
+        ),
         entry("Symmetric Modeling", "Surface.Symmetry"),
         entry("Symmetry Plane", "Surface.SymmetryPlane"),
         entry("Align to C-Plane", "Surface.AlignCPlane"),

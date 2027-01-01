@@ -72,7 +72,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a profile sweep preview with two profiles on one path|\
-    a reference plane rotated 30 degrees is the active construction plane|\
     a reference with one alternative named \"Alt A\"|\
     a referenced file tessellated with a curve tolerance of 0\\.001 and a surface tolerance of 0\\.01|\
     a referenced file whose reference has been moved by \"100 0 0\"|\

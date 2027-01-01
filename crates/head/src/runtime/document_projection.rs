@@ -85,6 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn refresh_document_projection(&mut self) {
         self.drop_hidden_dimensions();
         self.follow_document_state();
+        self.refresh_construction_plane();
         self.follow_feature_dimensions();
     }
 

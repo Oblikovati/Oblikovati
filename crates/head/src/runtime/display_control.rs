@@ -49,11 +49,12 @@ fn shows(panel: &PropertyPanelSpec, part: &str) -> bool {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Start Xray, Display Control, Group, or Ungroup.
+    /// Start Xray, Display Control, or a command for groups or the construction plane.
     pub(super) fn try_display_panel_command(&mut self, command: &str) -> Result<bool, String> {
         Ok(self.try_xray_command(command)?
             || self.try_display_control(command)?
-            || self.try_group_command(command)?)
+            || self.try_group_command(command)?
+            || self.try_construction_plane_command(command)?)
     }
 
     /// The panel of one of these commands is open.

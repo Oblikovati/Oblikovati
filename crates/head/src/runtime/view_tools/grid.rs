@@ -102,7 +102,7 @@ struct Area {
 impl Area {
     /// An orthographic view has a grid without an end. The area is larger than the window, and it
     /// changes only after a large pan or zoom, because each change makes all lines again.
-    fn of(camera: &CameraState, extent_mm: f64, aspect: f64) -> Self {
+    fn of(camera: &CameraState, target: [f64; 2], extent_mm: f64, aspect: f64) -> Self {
         if !camera.orthographic {
             return Self {
                 center: [0.0; 2],
@@ -111,7 +111,7 @@ impl Area {
         }
         let shown = camera.frustum_bounds().0 / 2.0 * aspect.hypot(1.0);
         let reach = shown.log2().ceil().exp2();
-        let place = |axis: usize| (camera.target[axis] / reach).round() * reach;
+        let place = |axis: usize| (target[axis] / reach).round() * reach;
         Self {
             center: [place(0), place(1)],
             half: 2.0 * reach,
@@ -133,7 +133,7 @@ impl Area {
     }
 }
 
-/// The grid of the XY plane as the view draws it.
+/// The grid of the construction plane, or of the XY plane, as the view draws it.
 #[derive(Clone, Debug, PartialEq)]
 pub(in crate::runtime) struct PartGrid {
     pub(in crate::runtime) plane: ViewportPlaneFrame,
@@ -178,11 +178,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let [width, height] = self.view_extent().map(f64::from);
         let camera = self.workspace.camera();
-        let [x, y] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let plane = self.working_plane().unwrap_or(ViewportPlaneFrame::xy());
+        let target = plane.to_sketch(camera.target).ok()?;
+        let aspect = width / height.max(1.0);
         Some(PartGrid {
-            plane: ViewportPlaneFrame::new([0.0; 3], x, y).ok()?,
+            plane,
             preset,
-            area: Area::of(camera, preset.extent, width / height.max(1.0)),
+            area: Area::of(camera, target, preset.extent, aspect),
         })
     }
 

@@ -34,6 +34,7 @@ mod component_pattern;
 mod component_placement;
 mod component_properties;
 mod constraint_settings;
+mod construction_plane;
 mod continuity_badges;
 mod continuous_picks;
 mod curve_overlay;

@@ -218,6 +218,11 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Edit.ExpandInstances", "Expand Instances"),
     ("Edit.Group", "Group"),
     ("Edit.Ungroup", "Ungroup"),
+    ("Surface.SetConstructionPlane", "Set Construction Plane"),
+    (
+        "Surface.ToggleConstructionPlane",
+        "Toggle Construction Plane",
+    ),
     ("Edit.Copy", "Copy Objects"),
     ("Edit.Cut", "Cut Objects"),
     ("Edit.Paste", "Paste Objects"),
