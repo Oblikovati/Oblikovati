@@ -51,6 +51,19 @@ pub(super) const CURVATURE: ListField = ListField {
     usual: 3,
 };
 
+/// The curvature that is the same along a curve on a surface.
+pub(super) const ISO_CURVATURE: ListField = ListField {
+    id: "isoCurvature",
+    usual: 1,
+    ..CURVATURE
+};
+pub(super) const HORIZON: ListField = ListField {
+    id: "horizonType",
+    label: "Horizon Type",
+    options: &["Perspective", "Orthogonal"],
+    usual: 0,
+};
+
 /// The continuity of a chain of curves, and the one that Connect checks.
 pub(super) const CONNECTED: ListField = ListField {
     id: "connected",
@@ -82,8 +95,18 @@ pub(super) const PICK: ListField = ListField {
     usual: 0,
 };
 
-const FIELDS: [&ListField; 9] = [
-    &FIND, &SPACING, &DISPLAY, &SCOPE, &CURVATURE, &PICK, &PLOT, &COMB_LOOK, &CONNECTED,
+const FIELDS: [&ListField; 11] = [
+    &ISO_CURVATURE,
+    &HORIZON,
+    &FIND,
+    &SPACING,
+    &DISPLAY,
+    &SCOPE,
+    &CURVATURE,
+    &PICK,
+    &PLOT,
+    &COMB_LOOK,
+    &CONNECTED,
 ];
 
 /// Whether the panel has an option `value` for the list `id`.

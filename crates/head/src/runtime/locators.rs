@@ -27,6 +27,8 @@ mod precision;
 mod rows;
 #[path = "locator_ruler.rs"]
 mod ruler;
+#[path = "locator_sight.rs"]
+mod sight;
 
 use super::{DesktopRuntime, double_press::LastPress};
 use drawing::DrawnLocator;
@@ -40,6 +42,7 @@ pub(super) use picks::LOCATOR;
 /// The buttons that change the selected items and not an option.
 const UNPICK: &str = "unpick";
 const NEXT: &str = "next";
+const UNPICK_ALL: &str = "unpickAll";
 
 /// The running tool, with what the user selected.
 struct LocatorTool {
@@ -77,6 +80,8 @@ pub(super) struct Locators {
     /// The document of the running Move Locator, and the label that follows the mouse.
     mover: Option<(DocumentId, Option<LabelDrag>)>,
     marker: Option<MarkerDrag>,
+    /// The mouse holds the view point of the running Horizon.
+    holds_view_point: bool,
     /// The running Dynamic Measurement, whose rulers the document does not get.
     ruler: Option<ruler::RulerTool>,
     /// The running Patch Precision, which waits for surfaces or for numbers.
@@ -191,7 +196,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.running_locator_tool().is_none() {
             return self.press_locator_label(position) || self.try_open_pressed_locator(position);
         }
-        if self.press_locator_marker(position) {
+        if self.press_locator_marker(position) || self.press_view_point(position) {
             return true;
         }
         if let Err(reason) = self.use_locator_click(position) {
@@ -230,8 +235,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         );
         let found = self.workspace.pick_locator_anchor(item, sight);
         tool.view = view;
-        tool.anchors
-            .extend(found.map_err(|cause| cause.to_string())?);
+        tool.take_item(found.map_err(|cause| cause.to_string())?);
         self.show_locator_options();
         self.finish_locator_items()
     }
@@ -332,7 +336,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         match field {
-            UNPICK => self.unpick_locator_item(),
+            UNPICK => self.unpick_locator_item(1),
+            UNPICK_ALL => self.unpick_locator_item(usize::MAX),
             NEXT => return self.commit_locator_panel(true),
             _ => {
                 if let Err(reason) = self.set_locator_option(field, value) {
@@ -344,19 +349,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn set_locator_option(&mut self, field: &str, value: &PanelValue) -> Result<(), String> {
-        let Some(tool) = &mut self.frame.locators.tool else {
+        self.keep_locator_option(field, value);
+        self.follow_horizon_type(field, value);
+        self.follow_locator_choice();
+        self.show_locator_options();
+        if self.waits_for_update(field) {
             return Ok(());
+        }
+        self.frame.locators.key = None;
+        self.refresh_locators();
+        Ok(())
+    }
+
+    fn keep_locator_option(&mut self, field: &str, value: &PanelValue) {
+        let Some(tool) = &mut self.frame.locators.tool else {
+            return;
         };
         let is_second_press = field == INVERT && is_pressed(&tool.options, field);
         tool.options.retain(|(id, _)| id != field);
         if !is_second_press {
             tool.options.push((field.to_owned(), value.clone()));
         }
-        self.follow_locator_choice();
-        self.show_locator_options();
-        self.frame.locators.key = None;
-        self.refresh_locators();
-        Ok(())
     }
 
     /// An option can change the number of the items that the tool needs.
@@ -394,13 +407,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Forget the last item, thus the user can select a different one.
-    fn unpick_locator_item(&mut self) {
+    /// Forget the last items, thus the user can select different ones.
+    fn unpick_locator_item(&mut self, count: usize) {
         if self.edited_locator().is_some() {
             return;
         }
         if let Some(tool) = &mut self.frame.locators.tool {
-            tool.anchors.pop();
+            let kept = tool.anchors.len().saturating_sub(count);
+            tool.anchors.truncate(kept);
             tool.is_finished = false;
         }
         self.show_locator_options();

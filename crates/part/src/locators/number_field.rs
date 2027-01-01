@@ -219,7 +219,64 @@ pub(super) const ISOPARMS_V: NumberField = NumberField {
     ..ISOPARMS_U
 };
 
-const FIELDS: [&NumberField; 25] = [
+/// The curvature of the curves on a surface in 1/mm, or in 1/mm² for the Gaussian one.
+pub(super) const CURVATURE_VALUE: NumberField = NumberField {
+    id: "curvatureValue",
+    label: "Curvature Value",
+    dimension: Dimension::Unitless,
+    is_count: false,
+    usual: 0.0,
+    limits: [-1.0e6, 1.0e6], // tol:input-range — the limits of a Gaussian curvature
+};
+/// How many times the search for these curves halves each side of a surface.
+pub(super) const SUBDIVISIONS: NumberField = NumberField {
+    id: "subdivisions",
+    label: "Subdivisions",
+    usual: 4.0,
+    limits: [1.0, 6.0],
+    ..SAMPLES
+};
+
+/// A coordinate of the place from where an eye sees a horizon.
+const fn eye(id: &'static str, label: &'static str) -> NumberField {
+    NumberField {
+        id,
+        label,
+        dimension: Dimension::Length,
+        is_count: false,
+        usual: 0.0,
+        limits: [-1.0e5, 1.0e5], // tol:input-range — 1 km
+    }
+}
+pub(super) const EYE: [&NumberField; 3] = [
+    &eye("viewPointX", "View Point X"),
+    &eye("viewPointY", "View Point Y"),
+    &eye("viewPointZ", "View Point Z"),
+];
+
+/// A part of the direction of a parallel view. The usual one is down.
+const fn direction(id: &'static str, label: &'static str, usual: f64) -> NumberField {
+    NumberField {
+        usual,
+        dimension: Dimension::Unitless,
+        ..eye(id, label)
+    }
+}
+pub(super) const DIRECTION: [&NumberField; 3] = [
+    &direction("viewDirectionX", "View Direction X", 0.0),
+    &direction("viewDirectionY", "View Direction Y", 0.0),
+    &direction("viewDirectionZ", "View Direction Z", -1.0),
+];
+
+const FIELDS: [&NumberField; 33] = [
+    &CURVATURE_VALUE,
+    &SUBDIVISIONS,
+    EYE[0],
+    EYE[1],
+    EYE[2],
+    DIRECTION[0],
+    DIRECTION[1],
+    DIRECTION[2],
     &ISOPARMS_U,
     &ISOPARMS_V,
     &ACCEPTABLE,

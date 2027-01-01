@@ -215,6 +215,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.PatchPrecision", "Patch Precision"),
     ("Inspect.DeviationMap", "Deviation Map"),
     ("Inspect.ContactAnalysis", "Contact Analysis"),
+    ("Inspect.CurvatureEvaluation", "Curvature Evaluation"),
     ("Inspect.Annotate", "Annotate"),
     ("Inspect.MoveLocator", "Move Locator"),
     ("Inspect.DeleteLocators", "Delete Locators"),

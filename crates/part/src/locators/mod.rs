@@ -76,6 +76,10 @@ mod patch_precision_tests;
 mod pick;
 mod pickable;
 mod successor;
+mod surface_curve_panel;
+mod surface_curves;
+#[cfg(test)]
+mod surface_curves_tests;
 mod surface_grid;
 mod surface_set;
 #[cfg(test)]
@@ -129,6 +133,10 @@ pub(crate) enum LocatorKind {
     ContactAnalysis,
     /// The isoparametric curves on a surface.
     PatchPrecision,
+    /// The curves on surfaces along which a curvature has one value.
+    CurvatureCurves,
+    /// The curves where surfaces turn away from an eye or from a parallel view.
+    Horizon,
 }
 
 /// The choices of a locator. A file keeps only the ones that are not the usual ones.
@@ -187,6 +195,9 @@ impl Locator {
             LocatorKind::MinMaxCurvature => min_max_curvature::curvature_rows(&self.options),
             LocatorKind::DeviationMap => deviation_map::map_rows(&self.options, units),
             LocatorKind::ContactAnalysis => contact_analysis::contact_rows(&self.options, units),
+            kind if kind.draws_curves() => {
+                surface_curve_panel::surface_curve_rows(kind, &self.options, units)
+            }
             _ => Vec::new(),
         }
     }

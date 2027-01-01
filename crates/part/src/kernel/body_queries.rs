@@ -71,6 +71,7 @@ mod w2a_tests;
 mod wire_plane;
 #[cfg(test)]
 mod wire_plane_tests;
+pub(crate) mod zero_contour;
 pub use definition_readback::shape_to_brep_model;
 pub use differential::{
     BodyEdgeEvaluateOutput, EDGE_EVAL_CLOSEST_POINT, EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT,

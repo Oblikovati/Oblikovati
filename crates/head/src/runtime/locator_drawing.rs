@@ -140,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn apply_locators(&self, commands: &mut GuiCommandState) {
         self.draw_rulers(commands);
+        self.draw_view_point(commands);
         let front = self.workspace.active_document_id();
         if self.frame.locators.key.map(|(document, _)| document) != front {
             return;
