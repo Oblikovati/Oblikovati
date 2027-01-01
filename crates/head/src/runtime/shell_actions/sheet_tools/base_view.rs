@@ -40,8 +40,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn put_base_view(&mut self, [x, y]: [f64; 2]) {
-        let place = PanelValue::Selection(vec![format!("pt2:{x:.3},{y:.3}")]);
+    fn put_base_view(&mut self, at: [f64; 2]) {
+        let place = PanelValue::Selection(vec![ToolPick::Point2D(at).field_text()]);
         let step = self.workspace.edit_active_tool_field(PLACEMENT, place);
         self.show_panel_after(step);
     }

@@ -2,6 +2,7 @@
 //! Untrim Surface and Edit Mesh: tools that change one selected surface or mesh (#4395).
 //!
 //! The API has no kinds for them.
+mod mesh_tools;
 mod panel;
 mod wire_add;
 
@@ -13,31 +14,34 @@ use crate::{
         spec::prelude::*,
     },
 };
+pub(crate) use mesh_tools::{fit_panel, is_shown, prompt};
 pub(crate) use wire_add::{EDIT_MESH_ARGS, UNTRIM_ARGS, add_edited_mesh, add_untrim};
 
+pub(crate) const EDIT_MESH_COMMAND: &str = "Surface.EditMesh";
 pub(crate) const KIND_UNTRIM: &str = "untrim";
 pub(crate) const KIND_EDIT_MESH: &str = "editMesh";
-
-/// Panel text and API name of each mesh operation.
-const MESH_TOOLS: &[(&str, &str)] = &[
-    ("Convert", "convert"),
-    ("Fill Holes", "fillHoles"),
-    ("Smooth", "smooth"),
-    ("Reduce", "reduce"),
-    ("Offset", "offset"),
-];
 
 /// Panel text and API name of what an offset makes: a closed mesh, or the offset surface only.
 const OFFSET_OUTPUTS: &[(&str, &str)] = &[("Solid", "solid"), ("Offset", "offset")];
 
+/// Panel text and API name of the shape of the triangles in a hole.
+const QUALITIES: &[(&str, &str)] = &[("Faired", "faired"), ("Flat", "flat")];
+
 /// Panel text and API name of the trims that an untrim removes.
 const STAGES: &[(&str, &str)] = &[("All", "all"), ("Last", "last")];
 
-const SCALARS: [ScalarArg; 1] = [ScalarArg {
-    key: "distance",
-    label: "Distance",
-    unit: "cm",
-}];
+const SCALARS: [ScalarArg; 2] = [
+    ScalarArg {
+        key: "distance",
+        label: "Distance",
+        unit: "cm",
+    },
+    ScalarArg {
+        key: "tolerance",
+        label: "Tolerance",
+        unit: "cm",
+    },
+];
 
 const UNTRIM_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
     command_id: "Surface.Untrim",
@@ -64,11 +68,11 @@ const UNTRIM_CONFIG: SurfacingSliceConfig = SurfacingSliceConfig {
 pub(crate) const UNTRIM_SPEC: PartSliceSpec = surfacing_slice_spec(UNTRIM_CONFIG);
 
 pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.EditMesh",
+    command_id: EDIT_MESH_COMMAND,
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,
@@ -77,15 +81,13 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
 });
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
-    let distance = match operation(def) {
-        Some(SurfacingOperation::MeshSurface {
-            kind: SurfacingMeshKind::MeshOffset,
-            factor,
-            ..
-        }) => Some(*factor),
-        _ => None,
+    use SurfacingMeshKind as K;
+    let Some(SurfacingOperation::MeshSurface { kind, factor, .. }) = operation(def) else {
+        return Vec::new();
     };
-    scalar_list(&SCALARS, [distance])
+    let distance = (*kind == K::MeshOffset).then_some(*factor);
+    let tolerance = matches!(kind, K::MeshWeld | K::MeshStitch).then_some(*factor);
+    scalar_list(&SCALARS, [distance, tolerance])
 }
 
 fn apply_edit(

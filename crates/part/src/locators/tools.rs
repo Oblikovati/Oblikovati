@@ -22,6 +22,10 @@ pub(crate) enum LocatorSlot {
     PlaneOrObject,
     /// A full mesh.
     Mesh,
+    /// A full mesh, or a surface.
+    SurfaceOrMesh,
+    /// All surfaces that are one body.
+    Body,
 }
 
 /// The words of a tool and what it takes.
@@ -35,7 +39,7 @@ pub(crate) struct LocatorTool {
     pub(crate) slots: &'static [(LocatorSlot, &'static str)],
 }
 
-const TOOLS: [LocatorTool; 19] = [
+const TOOLS: [LocatorTool; 21] = [
     LocatorTool {
         kind: LocatorKind::Distance,
         command: "Inspect.MeasureDistance",
@@ -211,6 +215,29 @@ const TOOLS: [LocatorTool; 19] = [
         ],
     },
     LocatorTool {
+        kind: LocatorKind::DeviationMap,
+        command: "Inspect.DeviationMap",
+        name: "Deviation Map",
+        panel: Some("Deviation Map Control"),
+        slots: &[
+            (
+                LocatorSlot::SurfaceOrMesh,
+                "Select the surface or the mesh to color",
+            ),
+            (
+                LocatorSlot::SurfaceOrMesh,
+                "Select the surfaces or the meshes to measure to",
+            ),
+        ],
+    },
+    LocatorTool {
+        kind: LocatorKind::ContactAnalysis,
+        command: "Inspect.ContactAnalysis",
+        name: "Contact Analysis",
+        panel: Some("Contact Analysis Control"),
+        slots: &[(LocatorSlot::Body, "Select surfaces to analyse")],
+    },
+    LocatorTool {
         kind: LocatorKind::MinMaxCurvature,
         command: "Inspect.MinMaxCurvature",
         name: "Min Max Curvature",
@@ -281,7 +308,9 @@ impl LocatorTool {
     /// The user can select more items than the tool needs.
     pub(super) fn takes_more(&self, options: &LocatorOptions) -> bool {
         match self.kind {
-            LocatorKind::MinMaxCurvature => true,
+            LocatorKind::MinMaxCurvature
+            | LocatorKind::DeviationMap
+            | LocatorKind::ContactAnalysis => true,
             LocatorKind::SurfaceContinuity => self.kind.shows(options, INTERIOR),
             _ => false,
         }

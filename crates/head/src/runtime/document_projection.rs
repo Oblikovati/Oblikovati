@@ -229,7 +229,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             issues.push(issue);
         }
         browser.scans = self.scan_rows(issues);
-        browser.layers = self.layer_rows();
+        match self.layer_rows(browser) {
+            Ok(rows) => browser.layers = rows,
+            Err(issue) => issues.push(issue),
+        }
         self.read_part_assets(browser, issues);
         self.read_representations(browser, issues);
         let study_rows = self

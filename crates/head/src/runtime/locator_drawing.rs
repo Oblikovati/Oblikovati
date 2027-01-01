@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the view and the browser show of the locators (#4405).
 
-use super::{LocatorTool, label_move::text_width, rows::locator_row};
+use super::{label_move::text_width, paint::DrawnMap, rows::locator_row};
 use crate::runtime::{
     DesktopRuntime,
     continuity_badges::{MISS, PASS, has_label_space, station_label, station_shape},
@@ -48,6 +48,7 @@ pub(super) struct DrawnLocator {
     check: (Vec<Station>, Vec<EdgeResult>),
     /// The lines of a comb, each with whether the check passes there.
     comb: Vec<CombLine>,
+    pub(super) map: DrawnMap,
 }
 
 type CombLine = (Vec<[f64; 3]>, bool);
@@ -56,7 +57,15 @@ type Station = ([f64; 3], Option<String>);
 /// A place on an edge, the text of its result, and whether it passes.
 type EdgeResult = ([f64; 3], String, bool);
 
+fn told(cause: impl std::fmt::Display) -> String {
+    cause.to_string()
+}
+
 impl DrawnLocator {
+    fn with_map(self, map: DrawnMap) -> Self {
+        Self { map, ..self }
+    }
+
     fn new(
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
@@ -73,6 +82,7 @@ impl DrawnLocator {
             marker,
             check,
             comb,
+            map: DrawnMap::default(),
         }
     }
 }
@@ -93,6 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn measure_again(&mut self, part: Option<DocumentId>) {
         self.frame.locators.drawn.clear();
+        self.frame.locators.revision += 1;
         let front = self.workspace.active_document();
         let kept = front.and_then(|document| document.as_part());
         let has_kept = kept.is_some_and(|part| !part.document().locator_names().is_empty());
@@ -107,20 +118,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn measured_locators(&mut self, part: DocumentId) -> Result<Vec<DrawnLocator>, String> {
-        let evaluated = self.workspace.evaluate_part(part);
-        let evaluated = evaluated.map_err(|it| it.to_string())?;
+        let evaluated = self.workspace.evaluate_part(part).map_err(told)?;
         let front = self.workspace.active_document().and_then(|it| it.as_part());
         let part = front.ok_or("expected an open part")?.document();
         let tool = self.running_locator_tool().filter(|it| it.is_finished);
-        let change = tool.and_then(LocatorTool::change);
-        let new = tool.and_then(LocatorTool::draft);
+        let (change, new) = tool.map_or((None, None), |it| (it.change(), it.draft()));
         let shown = evaluated.shown_locators_during(part, (change, self.held_marker()), new);
-        let shown = shown.map_err(|cause| cause.to_string())?;
-        let drawn = shown.into_iter().map(|it| {
+        let drawn = shown.map_err(told)?.into_iter().map(|it| {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
             let shapes = ([it.lines, it.grey], it.marks, it.marker);
             let check = ((it.stations, it.edges), it.comb);
-            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
+            let bar = it
+                .paint
+                .legend
+                .map(|bar| (bar.title, bar.colors, bar.limits));
+            let map = DrawnMap::new(it.id, (it.paint.triangles, it.paint.hatches), bar);
+            DrawnLocator::new(row, (it.labels, it.is_note), shapes, check).with_map(map)
         });
         Ok(drawn.collect())
     }

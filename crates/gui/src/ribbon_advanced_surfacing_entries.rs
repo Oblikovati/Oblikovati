@@ -121,32 +121,38 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
     ]
 }
 
-fn vertex_entries() -> [SurfacingRibbonEntry; 3] {
-    [
+pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let sculpt = vec![
         entry("Edit CVs", "Surface.CvSculpt"),
         entry("Move CV", "Surface.MoveCv"),
         entry("Move CV Normal", "Surface.MoveCvNormal"),
-    ]
-}
-
-pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
-    let others = vec![
         entry("Lattice FFD", "Surface.DeformLattice"),
         entry("Bend", "Surface.DeformBend"),
         entry("Twist", "Surface.DeformTwist"),
         entry("Taper", "Surface.DeformTaper"),
         entry("Stretch", "Surface.DeformStretch"),
+    ];
+    let pivot = vec![
+        entry("Center Pivot", "Surface.CenterPivot"),
+        entry("Set Pivot", "Surface.SetPivot"),
+        entry("Local Axes", "Surface.LocalAxes"),
+    ];
+    [sculpt, mesh_entries(), pivot].concat()
+}
+
+fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("NURBS to Mesh", "Surface.NurbsToMesh"),
         entry("Mesh Smooth", "Surface.MeshSmooth"),
         entry("Mesh Reduce", "Surface.MeshReduce"),
         entry("Hole Fill", "Surface.MeshHoleFill"),
         entry("Mesh Offset", "Surface.MeshOffset"),
+        entry("Mesh Weld Vertices", "Surface.MeshWeldVertices"),
+        entry("Mesh Stitch", "Surface.MeshStitch"),
+        entry("Mesh Merge", "Surface.MeshMerge"),
+        entry("Mesh Boundaries", "Surface.MeshBoundaries"),
         entry("Fit NURBS from Mesh", "Surface.FitSurface"),
-        entry("Center Pivot", "Surface.CenterPivot"),
-        entry("Set Pivot", "Surface.SetPivot"),
-        entry("Local Axes", "Surface.LocalAxes"),
-    ];
-    vertex_entries().into_iter().chain(others).collect()
+    ]
 }
 
 pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
@@ -228,8 +234,10 @@ fn comparison_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Curve to Surface", "Inspect.CurveSurfaceDeviation"),
         entry("Surface to Surface", "Inspect.SurfaceDeviation"),
         entry("Mesh to Surface", "Inspect.MeshDeviation"),
+        entry("Deviation Map", "Inspect.DeviationMap"),
         entry("Object to Plane", "Inspect.PlaneDeviation"),
         entry("Gap Check", "Inspect.GapCheck"),
+        entry("Contact Analysis", "Inspect.ContactAnalysis"),
         entry("Surface Continuity", "Inspect.SurfaceContinuity"),
         entry("Curve Continuity", "Inspect.CurveContinuity"),
         entry("Angular Deviation", "Inspect.AngularDeviation"),

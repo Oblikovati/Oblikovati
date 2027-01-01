@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::{attach, follow_edit, keypoint_curve},
+    surfacing_slices::{follow_edit, help_note, surface_repair},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -98,7 +98,11 @@ impl PartInteractiveTool {
 
     fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
         self.picks = collect_selected_tags(&self.values);
-        follow_edit(self.spec.meta.command_id, field_id, &mut self.values);
+        let command = self.spec.meta.command_id;
+        follow_edit(command, field_id, &mut self.values, &self.parameters);
+        if command == surface_repair::EDIT_MESH_COMMAND {
+            self.step_prompt = surface_repair::prompt(&self.values).into();
+        }
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),
             Err(reason) => ToolStepOutcome::Rejected { reason },
@@ -335,16 +339,8 @@ impl PartInteractiveTool {
         {
             note_after(panel, above, "value", text);
         }
-        if let Some((above, text)) = self.help_note() {
+        if let Some((above, text)) = help_note(self.command_id(), &self.values) {
             note_after(panel, above, "help", text);
-        }
-    }
-
-    fn help_note(&self) -> Option<(&'static str, String)> {
-        match self.command_id() {
-            attach::COMMAND => attach::smoothness_note(&self.values),
-            keypoint_curve::COMMAND => keypoint_curve::modes_note(&self.values),
-            _ => None,
         }
     }
 

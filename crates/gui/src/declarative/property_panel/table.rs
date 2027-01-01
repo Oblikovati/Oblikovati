@@ -38,6 +38,24 @@ pub(super) fn draw_button_or_note(
     }
 }
 
+/// A button that does the same as OK is drawn as the OK button, thus the two cannot differ (#4405).
+pub(super) fn draw_accept_button(
+    ui: &Ui,
+    control: &PanelControlSpec,
+    can_ok: bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) -> bool {
+    let PanelControlSpec::Button { id, label, .. } = control else {
+        return false;
+    };
+    if id != PanelControlSpec::ACCEPT {
+        return false;
+    }
+    let name = format!("{label}##btn-{id}");
+    super::controls::draw_action_button(ui, &name, can_ok, PropertyPanelEvent::Ok, events);
+    true
+}
+
 /// A table draws its cells itself, thus it must know which of them are disabled (#4405).
 pub(super) fn draw_table_control(
     ui: &Ui,

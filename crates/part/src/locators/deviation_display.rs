@@ -36,7 +36,9 @@ pub(super) fn divide_comb(
 }
 
 fn is_listed(locator: &Locator) -> bool {
-    ["Deviation", "Continuity"].contains(&type_of(locator.kind))
+    // A map has a value at each place, thus a row cannot tell them.
+    locator.kind != LocatorKind::DeviationMap
+        && ["Deviation", "Continuity"].contains(&type_of(locator.kind))
 }
 
 /// The options with the changed `fields` of the panel. The view has no effect on them.

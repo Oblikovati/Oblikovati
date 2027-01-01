@@ -13,14 +13,19 @@ use crate::steps::advanced_surfacing::audit::{
     collections::{add_flat_patch, body_keys},
     saved_visibility::hide_surface,
 };
-use crate::steps::advanced_surfacing::shared::start_named_tool;
+use crate::steps::advanced_surfacing::layer_rows::{assert_no_rows, folder_of, select_layers};
+use crate::steps::advanced_surfacing::shared::{click_ui_widget, start_named_tool};
 use crate::steps::advanced_surfacing::tree_rows::assert_group_below;
+use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
 /// Surfaces that the steps put on a layer.
 const SURFACES: [&str; 2] = ["LayerSurface1", "LayerSurface2"];
 const EMPTY_LAYERS: [&str; 2] = ["Empty1", "Empty2"];
+const EMPTY_FOLDER: &str = "EmptyFolder";
+/// A folder, the folder in it, and the layer in that folder.
+const NESTED: [&str; 3] = ["OuterFolder", "InnerFolder", "NestedLayer"];
 const DEFAULT_LAYER: &str = "Default";
 
 #[given(
@@ -77,6 +82,7 @@ fn given_two_empty_layers_and_folder(world: &mut BddWorld) {
     for name in EMPTY_LAYERS {
         ensure_collection(world, name, vec![]);
     }
+    folder_of(world, EMPTY_FOLDER, &[]);
 }
 
 #[given("a layer whose only object is invisible")]
@@ -97,6 +103,7 @@ fn then_unused_removed(world: &mut BddWorld) {
     for name in EMPTY_LAYERS {
         assert_no_layer(world, name);
     }
+    assert_no_rows(world, &[EMPTY_LAYERS[0], EMPTY_LAYERS[1], EMPTY_FOLDER]);
 }
 
 #[then("the layer is kept")]
@@ -114,7 +121,12 @@ fn given_layer_with_two_surfaces(world: &mut BddWorld, name: String) {
 
 #[given("a folder with a subfolder containing a layer with a surface")]
 fn given_nested_folder_with_surface(world: &mut BddWorld) {
-    start_named_tool(world, "New Layer Folder");
+    let [outer, inner, layer] = NESTED;
+    add_flat_patch(world, SURFACES[0], [0.0, 10.0], [0.0, 10.0]);
+    let keys = live_body_keys(world);
+    ensure_collection(world, layer, keys);
+    folder_of(world, inner, &[layer]);
+    folder_of(world, outer, &[inner]);
 }
 
 #[given("layer A is current and contains a surface")]
@@ -131,12 +143,23 @@ fn given_a_layer(world: &mut BddWorld, name: String) {
 
 #[when("I delete the layer with its contents")]
 fn when_delete_layer_with_contents(world: &mut BddWorld) {
+    delete_with_contents(world, "body");
+}
+
+/// The command asks before it deletes, thus the user confirms.
+fn delete_with_contents(world: &mut BddWorld, row: &str) {
+    let before = live_body_keys(world).len();
+    select_layers(world, &[row]);
     start_named_tool(world, "Delete Layers Folders and Contents");
+    expect::dialog_open(world, true);
+    assert_eq!(live_body_keys(world).len(), before, "before the answer");
+    click_ui_widget(world, "OK");
+    expect::dialog_open(world, false);
 }
 
 #[when("I delete the folder with contents and confirm")]
 fn when_delete_folder_with_contents(world: &mut BddWorld) {
-    start_named_tool(world, "Delete Layers Folders and Contents");
+    delete_with_contents(world, NESTED[0]);
 }
 
 #[when("I delete the layer")]
@@ -153,6 +176,7 @@ fn when_delete_layer_a_confirm(world: &mut BddWorld) {
 
 #[when(regex = r#"^I duplicate it(?: with contents)?$"#)]
 fn when_duplicate_layer(world: &mut BddWorld) {
+    select_layers(world, &["body"]);
     start_named_tool(world, "Duplicate Layers and Contents");
 }
 
@@ -161,6 +185,7 @@ fn when_duplicate_layer(world: &mut BddWorld) {
 fn then_layers_and_surfaces_removed(world: &mut BddWorld) {
     let layers = list_collections(world);
     assert!(layers.is_empty(), "expected no layer, got {layers:?}");
+    assert_no_rows(world, &NESTED);
     assert_no_bodies(world);
 }
 

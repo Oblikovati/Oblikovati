@@ -167,8 +167,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
 #[given(regex = "^(?:\
     a committed revolve about the local Y axis of its profile curve|\
     a committed revolve whose axis is a picked vector object|\
-    a committed revolve whose start angle is 30 degrees and whose end angle is 120 degrees|\
-    a committed revolve with Sweep Angle 180, Segments 2, Degree 3 and Pitch 5 mm|\
     a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
     a committed square surface whose boundary 1 is G1 Tangent with Rebuild on|\
     a committed square surface with Blend Type Cubic and the influence factors 0\\.2 and 0\\.5|\
@@ -253,17 +251,13 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     a fillet flange preview with Create Flange on|\
     a fit to a scan mesh with Projection direction Surface Normal, Proximity limit 0, Match Surface off, U degree 3, V degree 1, U spans 1 and V spans 1|\
     a flat badge and a mesh of a curved panel|\
-    a folder set to Reference that contains a Pickable layer A|\
-    a folder that contains layers A and B, and layer C outside it|\
-    a folder that contains layers A, B and C in the order B, A, C\
+    a folder set to Reference that contains a Pickable layer A\
     )$")]
 fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
-    a folder with a blue colour that contains layer A without a colour|\
-    a folder with no layers in it|\
     a free Work Point at 100 50 0 and a Work Point attached to a curve|\
     a free curve and Offset Mode Explicit with Degree 3 and Spans 1|\
     a free curve whose end lies near the end of a second free curve|\

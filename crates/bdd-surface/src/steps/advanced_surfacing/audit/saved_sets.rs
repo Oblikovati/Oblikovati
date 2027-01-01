@@ -70,28 +70,6 @@ fn then_curve_on_layer_body(world: &mut BddWorld) {
     assert_members(world, "body", &["LayerCurve"]);
 }
 
-#[given("a selection set named \"hood\" containing three surfaces")]
-fn given_hood_with_three_surfaces(world: &mut BddWorld) {
-    create_set_of_panels(world, "hood", &HOOD_PANELS);
-}
-
-#[then("a selection set \"hood\" containing the same three surfaces exists")]
-fn then_hood_has_the_same_surfaces(world: &mut BddWorld) {
-    assert_members(world, "hood", &HOOD_PANELS);
-}
-
-#[given("a selection set \"hood\" with two surfaces and Visible turned off")]
-fn given_hidden_hood(world: &mut BddWorld) {
-    create_set_of_panels(world, "hood", &HOOD_PANELS[..2]);
-    set_collection_visible(world, "hood", false);
-}
-
-#[then("the Visible checkbox of \"hood\" is off")]
-fn then_hood_is_hidden(world: &mut BddWorld) {
-    assert_visible(world, "hood", false);
-    assert_members(world, "hood", &HOOD_PANELS[..2]);
-}
-
 #[given("two curves named \"k1\" and \"k2\" grouped in that order under a group named \"grp2\"")]
 fn given_grouped_curves(world: &mut BddWorld) {
     for (index, name) in GROUPED_CURVES.iter().enumerate() {

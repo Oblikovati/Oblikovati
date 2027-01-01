@@ -11,10 +11,10 @@ use oblikovati_api::{
     },
 };
 use oblikovati_foundation::DocumentId;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, Workspace};
 
 const MM_PER_CM: f64 = 10.0;
-const PROMPT: &str = "Measure: select a face or an edge";
+const PROMPT: &str = "Measure: select a face, an edge, or a curve";
 
 /// The running command, with the items that its report is about.
 #[derive(Default)]
@@ -79,6 +79,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The lines of the panel and the line of the status bar.
     fn measure_items(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
+        if items
+            .iter()
+            .any(|item| Workspace::<F>::is_finished_curve(item))
+        {
+            return self.measure_sketch_curves(items);
+        }
+        self.measure_body_items(items)
+    }
+
+    fn measure_body_items(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
         let mut rows = Vec::new();
         for (index, item) in items.iter().enumerate().take(2) {
             self.append_item_measurement(&mut rows, index, item)?;
@@ -93,6 +103,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             _ => return Err(measure_refusal(items)),
         };
+        Ok((rows, message))
+    }
+
+    /// A curve of a finished sketch gives the same rows as in the open sketch.
+    fn measure_sketch_curves(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
+        let rows = self.workspace.measure_finished_curves(items);
+        let rows = rows.map_err(|cause| format!("Measure: {cause}"))?;
+        let distance = rows.iter().find(|row| row.starts_with("Minimum Distance"));
+        let message = distance.or(rows.get(1)).cloned().unwrap_or_default();
         Ok((rows, message))
     }
 

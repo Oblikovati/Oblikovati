@@ -79,6 +79,10 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.MeshReduce", "MESHREDUCE", &[], CommandCategory::Surface, CommandContext::Part, "Decimate/reduce polygon count of a mesh.", "MESHREDUCE (mesh)"),
     CommandSpec::new("Surface.MeshHoleFill", "MESHHOLEFILL", &["HOLEFILL"], CommandCategory::Surface, CommandContext::Part, "Fill boundary holes in a polygon mesh.", "MESHHOLEFILL (mesh)"),
     CommandSpec::new("Surface.MeshOffset", "MESHOFFSET", &[], CommandCategory::Surface, CommandContext::Part, "Offset a polygon mesh by a distance.", "MESHOFFSET (mesh) 1"),
+    CommandSpec::new("Surface.MeshWeldVertices", "MESHWELD", &[], CommandCategory::Surface, CommandContext::Part, "Make one vertex of mesh vertices in the same place.", "MESHWELD (mesh)"),
+    CommandSpec::new("Surface.MeshStitch", "MESHSTITCH", &[], CommandCategory::Surface, CommandContext::Part, "Close the gaps between the borders of a mesh.", "MESHSTITCH (mesh)"),
+    CommandSpec::new("Surface.MeshMerge", "MESHMERGE", &[], CommandCategory::Surface, CommandContext::Part, "Make one mesh of two or more meshes.", "MESHMERGE (mesh) (mesh)"),
+    CommandSpec::new("Surface.MeshBoundaries", "MESHBOUNDARIES", &[], CommandCategory::Surface, CommandContext::Part, "Make a curve along each border of a mesh.", "MESHBOUNDARIES (mesh)"),
     CommandSpec::new("Surface.FitNurbsFromMesh", "FITNURBS", &["MESH2NURBS"], CommandCategory::Surface, CommandContext::Part, "Fit analytic NURBS patches from a polygon mesh.", "FITNURBS (mesh)"),
     // Surface — Pivot, Construction Aids & Symmetry
     CommandSpec::new("Surface.CenterPivot", "CENTERPIVOT", &[], CommandCategory::Surface, CommandContext::Part, "Center the active surfacing pivot to selection bounds.", "CENTERPIVOT"),

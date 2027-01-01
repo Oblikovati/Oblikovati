@@ -4,7 +4,9 @@
 
 mod drag;
 
-use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
+use crate::runtime::{
+    DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers,
+};
 use oblikovati_api::wire::{
     BodyInfo, FeatureInfo, METHOD_FEATURES_ADD, featureargs::KIND_CV_SCULPT,
 };
@@ -64,7 +66,7 @@ type Renames = Vec<(String, String)>;
 
 /// The running tool, and the steps in its panel.
 #[derive(Default)]
-pub(super) struct CvMoves {
+pub(in crate::runtime) struct CvMoves {
     tool: Option<&'static CvMoveTool>,
     steps: Steps,
     sensitivity: String,
@@ -81,16 +83,16 @@ impl CvMoves {
         }
     }
 
-    pub(super) fn stop(&mut self) {
+    pub(in crate::runtime) fn stop(&mut self) {
         *self = Self::default();
     }
 
-    pub(super) fn is_running(&self) -> bool {
+    pub(in crate::runtime) fn is_running(&self) -> bool {
         self.tool.is_some()
     }
 
     /// The numbers of a line; `None` when no tool runs or when the line is a command.
-    pub(super) fn typed(&self, line: &str) -> Option<TypedNumbers> {
+    pub(in crate::runtime) fn typed(&self, line: &str) -> Option<TypedNumbers> {
         self.tool.and_then(|_| TypedNumbers::read(line))
     }
 
@@ -217,7 +219,10 @@ fn sculpt_request(tool: &CvMoveTool, face: &str, cvs: &[[u32; 2]], steps: &Steps
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Run a command of this module; `false` when `command` is another command.
-    pub(super) fn try_cv_move_command(&mut self, command: &str) -> Result<bool, String> {
+    pub(in crate::runtime) fn try_cv_move_command(
+        &mut self,
+        command: &str,
+    ) -> Result<bool, String> {
         let Some(tool) = TOOLS.iter().find(|tool| tool.command == command) else {
             return Ok(false);
         };
@@ -234,14 +239,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    pub(super) fn cv_panel_is_open(&self) -> bool {
+    pub(in crate::runtime) fn cv_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
         let tool = self.frame.cv_moves.tool.zip(spec);
         tool.is_some_and(|(tool, spec)| spec.command_id == tool.command)
     }
 
     /// `false` when another panel is open.
-    pub(super) fn edit_cv_panel(&mut self, field: &str, value: &PanelValue) -> bool {
+    pub(in crate::runtime) fn edit_cv_panel(&mut self, field: &str, value: &PanelValue) -> bool {
         let tool = self.frame.cv_moves.tool;
         let Some(tool) = tool.filter(|_| self.cv_panel_is_open()) else {
             return false;
@@ -255,7 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// OK also ends the tool. A refusal keeps the panel open.
-    pub(super) fn commit_cv_panel(&mut self, keep_open: bool) -> bool {
+    pub(in crate::runtime) fn commit_cv_panel(&mut self, keep_open: bool) -> bool {
         let tool = self.frame.cv_moves.tool;
         let Some(tool) = tool.filter(|_| self.cv_panel_is_open()) else {
             return false;
@@ -281,7 +286,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Move the picked CVs by the typed steps, as one undo step.
-    pub(super) fn type_in_cv_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+    pub(in crate::runtime) fn type_in_cv_tool(
+        &mut self,
+        typed: &TypedNumbers,
+    ) -> Result<(), String> {
         let tool = self.frame.cv_moves.tool;
         let tool = tool.ok_or("expected a running tool, got none")?;
         let steps = typed_steps(tool, typed)?;
@@ -340,7 +348,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(starts.into_iter().zip(ends).collect())
     }
 
-    pub(super) fn end_cv_move(&mut self) -> bool {
+    pub(in crate::runtime) fn end_cv_move(&mut self) -> bool {
         let runs = self.frame.cv_moves.is_running();
         if runs {
             self.frame.cv_moves.stop();

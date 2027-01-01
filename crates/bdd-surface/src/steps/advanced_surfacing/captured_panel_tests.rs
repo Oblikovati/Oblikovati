@@ -40,7 +40,7 @@ fn the_captured_mesh_hole_fill_panel_is_read() {
         list("Quality", &["Faired"], Some("Faired")),
         field("Maximum Hole Size", 150.0),
         button("Reset", true),
-        button("Fill All", true),
+        Captured::Accept("Fill All".into()),
         Captured::Text("Pick a mesh".into()),
     ];
     assert_eq!(read_panel(text), expected);
@@ -227,5 +227,25 @@ fn a_disabled_value_has_its_value_and_its_state() {
         button("G1", false),
         button("G2", false),
     ];
+    assert_eq!(read, expected);
+}
+
+#[test]
+fn a_slider_belongs_to_the_number_before_it() {
+    let slider = |name: &str, value: f64| Captured::Slider {
+        name: name.into(),
+        value,
+    };
+    let read = read_panel("- Sphere Radius 100.0000\n- Radius 1.0000\n- Each value has a slider");
+    let expected = [
+        field("Sphere Radius", 100.0),
+        field("Radius", 1.0),
+        slider("Sphere Radius", 100.0),
+        slider("Radius", 1.0),
+    ];
+    assert_eq!(read, expected);
+    let read = read_panel("- Tolerance 0.01, with a slider and a second greyed Tolerance field");
+    let second = Captured::Second("Tolerance".into());
+    let expected = [slider("Tolerance", 0.01), second, field("Tolerance", 0.01)];
     assert_eq!(read, expected);
 }

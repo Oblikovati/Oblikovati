@@ -24,18 +24,29 @@ use martensite_tkbrep::topods::Shape;
 impl EvaluatedPart {
     /// The mesh with the face `key`; an error when the body of the face is not a mesh.
     pub(super) fn mesh_anchor(&self, key: &str) -> Result<LocatorAnchor, String> {
+        let body = self.body_of_face(key)?;
+        if !is_mesh(body.native_shape(self.scope(), self.document_guid())?)? {
+            return Err("The selected body is not a mesh".into());
+        }
+        let key = body.body_reference_key(self.scope(), self.document_guid())?;
+        Ok(LocatorAnchor::Body(hex_key(key)))
+    }
+
+    /// The full body of the face with `key`.
+    pub(super) fn body_anchor(&self, key: &str) -> Result<LocatorAnchor, String> {
+        let body = self.body_of_face(key)?;
+        let key = body.body_reference_key(self.scope(), self.document_guid())?;
+        Ok(LocatorAnchor::Body(hex_key(key)))
+    }
+
+    fn body_of_face(&self, key: &str) -> Result<&NamedSolid, String> {
         let face = decode_hex_key(key)?;
         let has_face = |body: &&NamedSolid| {
             let keys = body.face_reference_keys(self.scope(), self.document_guid());
             keys.is_ok_and(|keys| keys.contains(&face))
         };
         let body = self.evaluation().ordered_bodies().find(has_face);
-        let body = body.ok_or("the mesh is not in the model now")?;
-        if !is_mesh(body.native_shape(self.scope(), self.document_guid())?)? {
-            return Err("The selected body is not a mesh".into());
-        }
-        let key = body.body_reference_key(self.scope(), self.document_guid())?;
-        Ok(LocatorAnchor::Body(hex_key(key)))
+        body.ok_or_else(|| "the surface is not in the model now".into())
     }
 
     pub(super) fn locator_body(&self, key: &str) -> Result<Shape, String> {

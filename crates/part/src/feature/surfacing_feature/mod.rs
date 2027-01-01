@@ -82,7 +82,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use eval_mesh_edit::OFFSET_SHELL;
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
@@ -116,7 +116,7 @@ use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::mesh::TriangleMesh;
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, SkinOptions};
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions};
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
@@ -211,6 +211,9 @@ pub enum SurfacingOperation {
         axis_origin: [f64; 3],
         axis_dir: [f64; 3],
         angle_rad: f64,
+        /// A file from before has no options, and keeps its surface.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn: Option<RevolveTurn>,
     },
     PrimitivePlane {
         origin: [f64; 3],

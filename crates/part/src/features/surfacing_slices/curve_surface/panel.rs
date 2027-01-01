@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The panels of the Rail, Square, and Revolve surfaces, and their requests.
+//! The panels of the Rail and Square surfaces, and their requests.
 use super::{
     super::{
         curve_input::{shown_curve, shown_curves},
         panel_parts::{choice, operation, quantity, shown_choice},
     },
-    KIND_RAIL, KIND_REVOLVE, KIND_SQUARE,
+    KIND_RAIL, KIND_SQUARE,
 };
 use crate::{
     feature::surfacing_feature::{SurfacingFeatureDefinition, SurfacingOperation, rail_side},
     features::{
         field::{one_pick, picks},
         panel_input::{PanelInput, PanelRequest},
-        panel_values::axis_values,
         shown_fields::selected_count,
         spec::{open_section, prelude::*},
     },
@@ -73,17 +72,10 @@ pub(super) const SQUARE: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
-pub(super) const REVOLVE: &[SectionBlueprint] = &[open_section(
-    "revolve_surface",
-    "Revolved Surface",
-    &[
-        curve("profile", "Profile"),
-        one_pick("axis", "Axis", SelectorKind::Axis),
-        quantity("angle", "Angle", Dimension::Angle, "360 deg"),
-    ],
-)];
-
-fn one_curve(input: &mut PanelInput<'_>, id: &'static str) -> Result<Value, DomainError> {
+pub(super) fn one_curve(
+    input: &mut PanelInput<'_>,
+    id: &'static str,
+) -> Result<Value, DomainError> {
     input.single_pick(id)?;
     Ok(input.curves(id)?.remove(0))
 }
@@ -124,17 +116,6 @@ pub(super) fn square_request(input: &mut PanelInput<'_>) -> Result<PanelRequest,
         args[side] = one_curve(input, side)?;
     }
     Ok(PanelRequest::feature(KIND_SQUARE, args))
-}
-
-pub(super) fn revolve_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let axis = input.axis("axis")?;
-    let args = json!({
-        "profile": one_curve(input, "profile")?,
-        "axisOrigin": axis.origin,
-        "axisDirection": axis.direction,
-        "angle": input.expression("angle")?,
-    });
-    Ok(PanelRequest::feature(KIND_REVOLVE, args))
 }
 
 pub(super) fn show_rail(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
@@ -206,21 +187,4 @@ pub(super) fn show_square(def: &PartFeatureDefinition, _: &PartDocument) -> Init
         shown.extend(panel_map([(side, shown_curve(def, position))]));
     }
     shown
-}
-
-pub(super) fn show_revolve(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::Revolve {
-        axis_origin,
-        axis_dir,
-        angle_rad,
-        ..
-    }) = operation(def)
-    else {
-        return InitialPanelValues::new();
-    };
-    panel_map([
-        ("profile", shown_curve(def, 0)),
-        ("axis", axis_values(*axis_origin, *axis_dir)),
-        ("angle", expr_val(angle_rad.to_degrees(), "deg")),
-    ])
 }

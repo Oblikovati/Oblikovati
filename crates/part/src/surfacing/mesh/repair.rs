@@ -5,7 +5,7 @@
 use super::{
     MeshError, canonical_edge,
     decimate_large::decimate_mesh_spatial_clustering,
-    hole_patch::{HolePatch, Surroundings},
+    hole_patch::{HolePatch, PatchShape, Surroundings},
     io::TriangleMesh,
     repair_helpers::{
         boundary_vertex_flags, build_vertex_neighbors, compact_mesh, count_undirected_edges,
@@ -99,7 +99,10 @@ fn find_weld_match(
         .copied()
 }
 
-fn remap_non_degenerate_tris(triangles: &[[usize; 3]], remap: &[usize]) -> Vec<[usize; 3]> {
+pub(super) fn remap_non_degenerate_tris(
+    triangles: &[[usize; 3]],
+    remap: &[usize],
+) -> Vec<[usize; 3]> {
     triangles
         .iter()
         .filter_map(|&[a, b, c]| {
@@ -113,10 +116,11 @@ fn remap_non_degenerate_tris(triangles: &[[usize; 3]], remap: &[usize]) -> Vec<[
 /// close each qualifying hole with triangles. The patch of a hole in a smooth region continues the
 /// region. The outer border of a sheet stays open, and the report has the reason.
 ///
-/// Example: `let report = fill_planar_boundary_holes_with_max_size(&mesh, 150)?;`
-pub fn fill_planar_boundary_holes_with_max_size(
+/// Example: `let report = fill_boundary_holes(&mesh, 150, PatchShape::Flat)?;`
+pub(crate) fn fill_boundary_holes(
     mesh: &TriangleMesh,
     max_hole_edges: usize,
+    shape: PatchShape,
 ) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let next_map = build_boundary_next_map(&mesh.triangles);
@@ -127,7 +131,7 @@ pub fn fill_planar_boundary_holes_with_max_size(
             if let Some(lv) =
                 next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges)
             {
-                state.apply(around.patch(&lv, state.vertices.len()));
+                state.apply(around.patch(&lv, state.vertices.len(), shape));
             }
         }
     }
@@ -178,7 +182,7 @@ impl HoleFillState {
     }
 }
 
-fn build_boundary_next_map(triangles: &[[usize; 3]]) -> BTreeMap<usize, Vec<usize>> {
+pub(super) fn build_boundary_next_map(triangles: &[[usize; 3]]) -> BTreeMap<usize, Vec<usize>> {
     let edge_counts = count_undirected_edges(triangles);
     let mut next_map: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
     for &[a, b, c] in triangles {
@@ -191,7 +195,7 @@ fn build_boundary_next_map(triangles: &[[usize; 3]]) -> BTreeMap<usize, Vec<usiz
     next_map
 }
 
-fn next_unvisited_loop(
+pub(super) fn next_unvisited_loop(
     start: usize,
     first_next: usize,
     next_map: &BTreeMap<usize, Vec<usize>>,

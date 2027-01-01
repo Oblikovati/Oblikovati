@@ -79,6 +79,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             axis_origin: [0.0, 0.0, 0.0],
             axis_dir: [0.0, 0.0, 1.0],
             angle_rad: std::f64::consts::PI,
+            turn: None,
         },
         SurfacingOperation::PrimitivePlane {
             origin: [0.0, 0.0, 0.0],

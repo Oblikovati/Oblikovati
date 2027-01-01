@@ -2,6 +2,8 @@
 //! Tools without options: they change the selected bodies at once, or each body that the user
 //! clicks (#4405).
 
+pub(super) mod cv_moves;
+
 use super::{DesktopRuntime, shell_actions::requests::WireRequest, view_tools::TypedNumbers};
 use oblikovati_api::wire::{METHOD_FEATURES_ADD, featureargs::KIND_ZERO_TRANSFORMS};
 use oblikovati_foundation::DocumentId;
@@ -142,7 +144,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(true)
     }
 
-    fn picked_keys(&mut self) -> Result<Vec<String>, String> {
+    pub(super) fn picked_keys(&mut self) -> Result<Vec<String>, String> {
         let picked = self.picked_bodies()?.into_iter();
         Ok(picked.map(|body| body.key).collect())
     }

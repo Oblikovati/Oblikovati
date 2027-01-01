@@ -177,7 +177,7 @@ fn when_place_duplicate_edit_point(world: &mut BddWorld) {
 
 #[then("no point is added")]
 fn then_no_edit_point_added(world: &mut BddWorld) {
-    assert_live_ui_text(world, "duplicate");
+    assert_live_ui_text(world, "duplicate point ignored, selected: 1");
 }
 
 #[given("a CV row of a patch is picked")]

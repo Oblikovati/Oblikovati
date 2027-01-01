@@ -6,16 +6,19 @@ use super::{
     angle_comb::AUTO_SCALE,
     angular::{CHAIN_SELECT, angular_sections, disable_waiting_fields, pick_buttons},
     comb_options::{self, INVERT, comb_sections, disable_automatic_fields},
+    contact_analysis::add_contact_sliders,
     continuity::{EDGE_LABELS, MAX_LABELS, PERSISTENCE, continuity_sections},
     curve_continuity::{SIMPLE, curve_continuity_sections},
     curve_deviation::{CONNECT, curve_deviation_sections, disable_waiting_range},
     deviation::{COMB, MAX, MEAN, MIN},
+    deviation_map::{ABSOLUTE, BANDS, complete_map_panel},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
     interior::INTERIOR,
     list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
     number_field::number_field,
+    paint::painted_sections,
     tool_of_command,
 };
 use crate::document::PartDocument;
@@ -32,7 +35,9 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 15] = [
+const SWITCHES: [&str; 17] = [
+    ABSOLUTE,
+    BANDS,
     MIN,
     MEAN,
     MAX,
@@ -183,6 +188,8 @@ impl LocatorTool {
         match self.kind {
             LocatorKind::SurfaceContinuity => panel.actions.ok_label = "Go",
             LocatorKind::CurveCurvature => disable_automatic_fields(&mut panel, options),
+            LocatorKind::DeviationMap => complete_map_panel(&mut panel, options, units),
+            LocatorKind::ContactAnalysis => add_contact_sliders(&mut panel, units),
             LocatorKind::CurveDeviation => disable_waiting_range(&mut panel, options, picked),
             LocatorKind::AngularDeviation => disable_waiting_fields(&mut panel, options, picked),
             _ => {}
@@ -196,14 +203,14 @@ impl LocatorTool {
         units: &UnitsOfMeasure,
         picked: usize,
     ) -> Vec<PanelSection> {
+        let between_curves = || curve_deviation_sections(options, self.curve_controls(options));
         match self.kind {
             LocatorKind::AngularDeviation => angular_sections(options, units, picked),
             LocatorKind::GapCheck => gap_sections_of_panel(options, units),
-            LocatorKind::CurveDeviation => {
-                curve_deviation_sections(options, self.curve_controls(options))
-            }
+            LocatorKind::CurveDeviation => between_curves(),
             LocatorKind::PlaneDeviation => vec![self.plane_section(options, picked)],
             LocatorKind::MinMaxCurvature => curvature_sections(options),
+            kind if kind.is_painted() => painted_sections(kind, options, units),
             LocatorKind::SurfaceContinuity => continuity_sections(options, units),
             LocatorKind::CurveCurvature => comb_sections(options, units),
             LocatorKind::CurveContinuity => curve_continuity_sections(options, units),

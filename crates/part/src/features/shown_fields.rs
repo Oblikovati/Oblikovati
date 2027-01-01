@@ -20,7 +20,7 @@ use super::{
         curve_fillet, curve_kept, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
         object_copy, object_scale, planarize, project_curve, shape_panels, skin, surface_primitive,
-        symmetric_fillet, symmetry_align,
+        surface_repair, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -95,6 +95,7 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Modify.MoveBodies" => move_shows(field, shown),
         // A selected axis has its own place, thus the coordinate system has no effect.
         "Modify.DirectEdit" => field != "coordinate" || missing_selection("axis", shown.0),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::is_shown(field, shown.0),
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Surface.CvSculpt" => shape_panels::sculpt_shows(field, shown.choice("falloff", "None")),
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
@@ -140,6 +141,7 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         object_scale::ROTATIONAL_COMMAND => object_scale::is_shown(field, shown.0),
         "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
         curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
+        curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),
         _ => true,

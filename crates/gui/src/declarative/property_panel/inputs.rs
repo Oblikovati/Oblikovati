@@ -84,8 +84,11 @@ pub(super) struct FieldStates<'a> {
     live: &'a BTreeMap<String, String>,
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
+    pub(super) sliders: &'a BTreeMap<String, [f64; 2]>,
     pub(super) hints: PanelHints<'a>,
     diagnostics: &'a [Diagnostic],
+    /// Whether the OK button is available.
+    pub(super) can_ok: bool,
 }
 
 impl<'a> FieldStates<'a> {
@@ -97,8 +100,18 @@ impl<'a> FieldStates<'a> {
             live: &spec.live_values,
             parameters: &spec.parameters,
             lists: &spec.list_fields,
+            sliders: &spec.sliders,
             hints: PanelHints::default(),
             diagnostics: &spec.diagnostics,
+            can_ok: true,
+        }
+    }
+
+    pub(super) fn with(self, hints: PanelHints<'a>, can_ok: bool) -> Self {
+        Self {
+            hints,
+            can_ok,
+            ..self
         }
     }
 

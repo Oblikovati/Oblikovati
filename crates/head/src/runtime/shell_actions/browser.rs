@@ -59,13 +59,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(done);
         }
         if let Some((path, req)) = occurrence_request(choice) {
-            return Some(
-                self.occurrence_id(path)
-                    .and_then(|id| self.run_request(&req(id)?)),
-            );
+            let id = self.occurrence_id(path);
+            return Some(id.and_then(|id| self.run_request(&req(id)?)));
         }
-        let done = self.run_design_view_choice(choice);
-        done.or_else(|| self.group_choice(choice))
+        self.run_design_view_choice(choice)
+            .or_else(|| self.group_choice(choice))
+            .or_else(|| self.layer_choice(choice))
     }
 
     fn run_direct_browser_choice(
@@ -133,6 +132,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn clear_browser_selection(&mut self) -> Result<(), String> {
+        self.clear_layer_rows();
         self.clear_model_items();
         Ok(())
     }
@@ -343,10 +343,6 @@ fn layer_request(choice: &GuiBrowserChoice) -> Option<Request> {
     let (id, visible, locked) = match choice {
         GuiBrowserChoice::LayerVisible { id, visible } => (id, Some(*visible), None),
         GuiBrowserChoice::LayerLocked { id, locked } => (id, None, Some(*locked)),
-        GuiBrowserChoice::DeleteLayer(id) => {
-            let args = CollectionsDeleteArgs { id: id.clone() };
-            return Some(WireRequest::new(METHOD_COLLECTIONS_DELETE, &args));
-        }
         _ => return None,
     };
     let args = CollectionsSetPropertiesArgs {

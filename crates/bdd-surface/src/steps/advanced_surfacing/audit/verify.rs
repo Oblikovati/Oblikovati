@@ -10,10 +10,7 @@ use super::checks::{
     assert_listed_without_history, assert_only_edge_row_moved, assert_primitive_not_editable,
     assert_same_quadrant, assert_snapped_blend_start, assert_two_face_stitched_shell,
 };
-use super::collections::{
-    assert_hood_contains_panel_lh, assert_surface_membership, assert_surfaces_kept_layers,
-    assert_three_surfaces_no_group,
-};
+use super::collections::{assert_surfaces_kept_layers, assert_three_surfaces_no_group};
 use super::curve_checks::{
     assert_arc, assert_circle, assert_edge_box, assert_end_on_reference, assert_line,
     assert_reference_unchanged,
@@ -209,13 +206,6 @@ pub(super) fn assert_audit_scene_state(world: &BddWorld, step: &str) {
             assert_listed_without_history(world, "Sphere1");
         }
         "the same edge has crease weight 10" => assert_freeform_edge_crease(world, [0, 1], 1.0),
-        "the surface is a member of \"roof\"" => assert_surface_membership(world, "roof", true),
-        "the surface is not a member of \"hood\"" => {
-            assert_surface_membership(world, "hood", false);
-        }
-        "the set \"hood\" contains the surface \"panel_lh\"" => {
-            assert_hood_contains_panel_lh(world);
-        }
         _ => expect::not_implemented(step),
     }
 }

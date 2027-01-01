@@ -20,7 +20,6 @@ fn then_audit_group_40(world: &mut BddWorld, step: &Step) {
     the mirrored half is reflected across the plane through 1 2 3 with normal 0 0 1|\
     the modification exists as history of the surface|\
     the new layer is \"L3\"|\
-    the new set contains the same two surfaces and no new surface exists|\
     the new surface carries its own copies of the three curves-on-surface\
     )$")]
 fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
@@ -114,9 +113,6 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the section at the second profile is twice as wide, half as high and turned by 15 degrees|\
     the section lines on that surface are recomputed|\
     the sections lie on planes that share one axis|\
-    the set \"hood\" contains the surface \"panel_lh\"|\
-    the set \"hood\" is exclusive|\
-    the set \"roof\" is not exclusive|\
     the side surface of the cylinder is non-rational|\
     the side surface of the cylinder is rational|\
     the slider shows 35 with a range from 0 to 100 and a step of 5\
@@ -132,14 +128,11 @@ fn then_audit_group_46(world: &mut BddWorld, step: &Step) {
     the sphere is listed as geometry without construction history|\
     the stage list shows the second stage with the same file|\
     the star point is at the moved position with the same normal|\
-    the start angle shows 30 degrees and the end angle shows 120 degrees|\
     the stitch is built on side A only|\
     the surface \"trim_b\" is hidden|\
     the surface from that face has the same outer boundary and the same hole|\
     the surface has a curvature evaluation in its construction history|\
-    the surface is a member of \"roof\"|\
     the surface is closed in U and open in V|\
-    the surface is not a member of \"hood\"|\
     the surface is not accepted as the primary surface|\
     the surface of the first curve grows on its original side|\
     the surface of the second curve grows on the reversed side\

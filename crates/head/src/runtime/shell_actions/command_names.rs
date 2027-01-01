@@ -221,6 +221,30 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "operation",
         "Smooth",
     ),
+    (
+        "Surface.MeshWeldVertices",
+        "Surface.EditMesh",
+        "operation",
+        "Weld Vertices",
+    ),
+    (
+        "Surface.MeshStitch",
+        "Surface.EditMesh",
+        "operation",
+        "Stitch",
+    ),
+    (
+        "Surface.MeshMerge",
+        "Surface.EditMesh",
+        "operation",
+        "Merge",
+    ),
+    (
+        "Surface.MeshBoundaries",
+        "Surface.EditMesh",
+        "operation",
+        "Boundaries",
+    ),
 ];
 
 /// The panel, the field, and the choice of `command`.
