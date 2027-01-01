@@ -164,7 +164,10 @@ pub(super) fn assert_edge_fillet(world: &BddWorld) {
 }
 
 /// The unit tangent and the curvature (1/cm) of the edge of `name` at its start or its end.
-fn bend_at(world: &BddWorld, name: &str, at_end: bool) -> (Point3, f64) {
+///
+/// # Example
+/// `let (tangent, curvature) = bend_at(world, "Blend1", true);`
+pub(crate) fn bend_at(world: &BddWorld, name: &str, at_end: bool) -> (Point3, f64) {
     let range = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![]).param_range;
     let at = range[usize::from(at_end)];
     let bend = eval_edge(world, name, 0, EDGE_EVAL_CURVATURE, vec![at]);

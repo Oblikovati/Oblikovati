@@ -7,6 +7,7 @@ use crate::{
             assert_bodies_finite, assert_body_topology_min, assert_features_healthy_min,
             assert_reference_keys_min, assert_surface_health_and_bodies, assert_work_surfaces_min,
         },
+        audit::collections::add_flat_patch,
         eval::blackbox::rebuild_live_document,
         shared::{
             add_named_feature, assert_feature_present, assert_min_bodies, create_nurbs_primitive,
@@ -24,7 +25,8 @@ use serde_json::json;
 
 #[given("a surface body made by a Class-A surface tool")]
 fn given_a_surfacing_body(world: &mut BddWorld) {
-    create_nurbs_primitive(world, "plane", "ClassASrf1");
+    ensure_part_doc(world);
+    add_flat_patch(world, "ClassASrf1", [0.0, 10.0], [0.0, 10.0]);
 }
 
 #[given("a 2D sketch on a Work Plane that crosses the surface")]

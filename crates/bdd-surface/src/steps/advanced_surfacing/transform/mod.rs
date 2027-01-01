@@ -10,7 +10,7 @@ mod move_cv_normal;
 mod object_scale;
 mod pivot_place;
 mod proportional;
-mod sculpted_skin;
+pub(super) mod sculpted_skin;
 pub(super) mod symmetry_curve;
 pub(super) mod symmetry_fillet;
 mod uniform_scale;
