@@ -83,6 +83,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.refresh_badges();
         self.refresh_locators();
         self.refresh_dynamic_section();
+        self.refresh_cross_sections();
     }
 
     /// The edges and the faces that stop the previewed feature. The view draws

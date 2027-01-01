@@ -107,7 +107,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some((reference, plane))
     }
 
-    fn plane_axes(&mut self, reference: &str) -> Result<ViewportPlaneFrame, String> {
+    pub(super) fn plane_axes(&mut self, reference: &str) -> Result<ViewportPlaneFrame, String> {
         let axes = self.workspace.item_axes(reference);
         let [origin, x_axis, y_axis] = axes.map_err(|cause| cause.to_string())?;
         ViewportPlaneFrame::new(origin, x_axis, y_axis)
@@ -130,7 +130,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The reference of a plane; `None` when the item or the row is no plane.
-    fn plane_of(&mut self, item: &str) -> Option<String> {
+    pub(super) fn plane_of(&mut self, item: &str) -> Option<String> {
         let reference = match item.starts_with("origin/plane/") {
             true => item.to_owned(),
             false => self.resolve_work_plane_ref(item)?,

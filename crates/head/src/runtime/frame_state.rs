@@ -210,6 +210,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) direct_body_pick: super::direct_body_tools::DirectBodyPick,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
+    pub(super) cross_sections: super::dynamic_section::CrossSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
     pub(super) pick_tools: super::pick_tools::PickTools,
     pub(super) view_tools: super::view_tools::ViewTools,

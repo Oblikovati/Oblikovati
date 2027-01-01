@@ -192,6 +192,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Inspect.ClosestPoint", "Closest Point"),
     ("Inspect.DynamicSection", "Dynamic Section"),
     ("Inspect.VisualClip", "Visual Clip"),
+    ("Inspect.CrossSections", "Cross Section Editor"),
     ("Inspect.Deviation", "Deviation"),
     ("Inspect.CurveDeviation", "Curve to Curve"),
     ("Inspect.CurveSurfaceDeviation", "Curve to Surface"),

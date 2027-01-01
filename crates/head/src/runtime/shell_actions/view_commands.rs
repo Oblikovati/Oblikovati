@@ -71,7 +71,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn try_curve_point_command(&mut self, command: &str) -> Result<bool, String> {
-        Ok(self.try_blend_point_command(command)? || self.try_keypoint_command(command)?)
+        Ok(self.try_blend_point_command(command)?
+            || self.try_keypoint_command(command)?
+            || self.try_cross_section_command(command)?)
     }
 
     fn toggle_command_window(&mut self) {
