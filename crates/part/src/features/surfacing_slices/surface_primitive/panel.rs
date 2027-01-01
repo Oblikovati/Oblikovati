@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel of Surface Primitive. Each shape reads its own sizes; the request names the others.
-use super::{KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES, SPHERE_TYPES, shown_primitive};
+use super::{
+    HISTORY, KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES, SPHERE_TYPES, shown_primitive,
+};
 use crate::features::{
     field::{choice, note, picks, quantity, toggle},
     panel_input::{PanelInput, PanelRequest, point_text},
@@ -46,6 +48,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         length("height", "Height", "1 mm"),
         quantity("sweep", "Sweep", Dimension::Angle, "360 deg"),
         toggle("capped", "Close the Ends", false),
+        toggle(HISTORY, "Construction History", false),
     ],
 )];
 
@@ -91,6 +94,7 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
     let shape = shape.ok_or_else(|| input.refuse("shape", "a shape of the list"))?;
     let sphere_type = input.choice("sphereType")?;
     let mut args = json!({ "shape": shape.name, "position": position(input)? });
+    args[HISTORY] = json!(input.toggle(HISTORY)?);
     for field in FIELDS {
         match reads(shape, &sphere_type, field) {
             true => args[field] = field_value(input, field)?,
@@ -151,6 +155,7 @@ pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPane
         ("position", sel_val(vec![point_text(primitive.position)])),
         ("capped", PanelValue::Toggle(primitive.capped)),
         ("sphereType", choice_value(sphere_label(primitive.no_poles))),
+        (HISTORY, PanelValue::Toggle(true)),
     ]);
     if let Some(axis) = primitive.axis {
         shown.extend(panel_map([("axis", axis_values([0.0; 3], axis))]));

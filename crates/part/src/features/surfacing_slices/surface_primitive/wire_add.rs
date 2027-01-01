@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Surface Primitive.
 use super::{
-    super::source_args::SourceArgs, KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES, SPHERE_TYPES,
+    super::source_args::SourceArgs, HISTORY, KIND_PRIMITIVE, NO_POLES, PrimitiveShape, SHAPES,
+    SPHERE_TYPES,
 };
 use crate::{
-    feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
+    feature::{
+        non_parametric_base::{NonParametricBaseDefinition, NonParametricBaseOutputType},
+        surfacing_feature::{SurfacingInputRefs, SurfacingOperation as Op},
+    },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
@@ -28,7 +32,7 @@ pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
         "height",
         "sweep",
     ],
-    boolean: &["capped"],
+    boolean: &["capped", HISTORY],
     list: &["position", "axis"],
     choice: &[
         (
@@ -85,9 +89,22 @@ pub(crate) fn add_primitive(
         kind: KIND_PRIMITIVE,
     };
     let shape = named_shape(source)?;
-    source.only(&[shape.args, &["shape", "position"]].concat())?;
+    source.only(&[shape.args, &["shape", "position", HISTORY]].concat())?;
     let op = primitive_operation(doc, source, shape.name)?;
-    finalize_with_refs(doc, KIND_PRIMITIVE, op, SurfacingInputRefs::default())
+    if flag_arg(args, HISTORY, KIND_PRIMITIVE)? {
+        return finalize_with_refs(doc, KIND_PRIMITIVE, op, SurfacingInputRefs::default());
+    }
+    let base = base_of(&op).map_err(|cause| wire_err(KIND_PRIMITIVE, cause))?;
+    let definition = PartFeatureDefinition::NonParametricBase(Box::new(base));
+    Ok((op.default_feature_prefix().to_owned(), definition))
+}
+
+/// The surfaces without the sizes that made them. A primitive is a start for the work with the
+/// control points, thus it has no history unless the user asks for it (#4405).
+fn base_of(op: &Op) -> Result<NonParametricBaseDefinition, String> {
+    let body = op.build_body_model()?;
+    NonParametricBaseDefinition::new(body, NonParametricBaseOutputType::Surface)
+        .map_err(|cause| cause.to_string())
 }
 
 fn unit_axis(source: SourceArgs<'_>) -> Result<[f64; 3], DomainError> {
@@ -139,7 +156,7 @@ impl Inputs<'_> {
         if no_poles {
             // The six patches are a closed shell, thus it has no sweep.
             self.source
-                .only(&["shape", "position", "sphereType", "radius"])?;
+                .only(&["shape", "position", "sphereType", "radius", HISTORY])?;
         }
         Ok(Op::PrimitiveSphere {
             center: self.position,

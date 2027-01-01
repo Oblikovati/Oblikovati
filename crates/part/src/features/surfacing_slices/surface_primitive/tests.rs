@@ -23,9 +23,11 @@ fn surface(part: &Fixture) -> &SurfacingFeatureDefinition {
 }
 
 fn body(part: &Fixture) -> BrepBodyModel {
-    let parameters = part.doc.parameters();
-    let current = surface(part).with_current_sizes(parameters);
-    current.operation().build_body_model().unwrap()
+    let PartFeatureDefinition::NonParametricBase(base) = part.last() else {
+        let current = surface(part).with_current_sizes(part.doc.parameters());
+        return current.operation().build_body_model().unwrap();
+    };
+    base.body_definition().clone()
 }
 
 /// The control points of each face.
@@ -97,7 +99,7 @@ fn the_sizes_of_each_shape_follow_their_parameters() {
     ];
     for (shape, [first, second]) in sizes {
         let mut part = fixture();
-        let mut args = json!({ "shape": shape, first: "4 mm", second: "1 mm" });
+        let mut args = json!({ "shape": shape, first: "4 mm", second: "1 mm", "history": true });
         if shape == "cone" {
             args["height"] = json!("5 mm");
         }
@@ -112,7 +114,7 @@ fn the_sizes_of_each_shape_follow_their_parameters() {
     }
 }
 
-const ALWAYS: [&str; 3] = ["shape", "position", "typedPosition"];
+const ALWAYS: [&str; 4] = ["shape", "position", "typedPosition", "history"];
 
 /// The panel shows only the inputs of the chosen shape, and a value in a field that it does not
 /// show does not change the surface.
@@ -178,4 +180,20 @@ fn assert_no_effect(chosen: &[(&'static str, PanelValue)], hidden: &[&'static st
     let all = [chosen.to_vec(), changed.map(other).collect()].concat();
     part.panel(Kind::SurfacePrimitive, &all);
     assert_eq!(nets(&body(&part)), plain, "{hidden:?}");
+}
+
+/// A primitive keeps no sizes, and its panel makes no parameters, unless the user asks for them.
+#[test]
+fn only_a_primitive_with_history_keeps_its_sizes() {
+    for with_history in [false, true] {
+        let mut part = fixture();
+        let values = [
+            ("shape", chosen("Cylinder")),
+            ("history", PanelValue::Toggle(with_history)),
+        ];
+        part.panel(Kind::SurfacePrimitive, &values);
+        let base = matches!(part.last(), PartFeatureDefinition::NonParametricBase(_));
+        assert_eq!(base, !with_history);
+        assert_eq!(part.doc.parameters().find("d0").is_some(), with_history);
+    }
 }

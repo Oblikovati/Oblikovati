@@ -162,6 +162,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("position", selected(["1,2,3"])),
         ("width", typed("4 cm")),
         ("depth", typed("20 mm")),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &plane);
     for corner in [
@@ -178,6 +179,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("radius", typed("1 cm")),
         ("height", typed("5 cm")),
         ("capped", ON),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &cylinder);
     let body = surfacing(&part).operation().build_body_model().unwrap();
@@ -191,7 +193,11 @@ fn each_primitive_shape_shows_its_inputs_again() {
     let mut part = fixture();
     let half_turn = || ("sweep", typed("180 deg"));
     for shape in ["Cube", "Sphere", "Cone", "Torus"] {
-        let mut values = vec![("shape", chosen(shape)), ("position", selected(["1,1,1"]))];
+        let mut values = vec![
+            ("shape", chosen(shape)),
+            ("position", selected(["1,1,1"])),
+            ("history", ON),
+        ];
         if shape != "Cube" {
             values.push(half_turn());
         }

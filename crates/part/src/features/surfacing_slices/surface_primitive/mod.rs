@@ -16,6 +16,8 @@ use shown::shown_primitive;
 pub(crate) use wire_add::{PRIMITIVE_ARGS, add_primitive};
 
 pub(crate) const KIND_PRIMITIVE: &str = "surfacePrimitive";
+/// The option to keep the sizes, so that Edit Feature and the parameters can change them.
+const HISTORY: &str = "history";
 
 /// One shape: panel text, API name, and the arguments that it reads.
 struct PrimitiveShape {
