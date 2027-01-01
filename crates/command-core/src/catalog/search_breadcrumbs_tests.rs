@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for additional command search breadcrumbs.
 
-use super::super::{CatalogState, CommandCatalog, CommandDescriptor};
-use oblikovati_api::{types::SKETCH3_D_ENVIRONMENT, wire::SearchCommandsArgs};
+use super::super::{CatalogState, CommandAvailability, CommandCatalog, CommandDescriptor};
+use oblikovati_api::{
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
+    wire::SearchCommandsArgs,
+};
 
 fn search_names_and_cats(catalog: &CommandCatalog, query: &str) -> Vec<(String, String)> {
     catalog
@@ -79,4 +82,26 @@ fn equal_finds_mirror_but_does_not_start_it() {
     assert!(hits.iter().any(|(name, _)| name == "Mirror"), "{hits:?}");
     let started = catalog.resolve_id_or_alias("equal").map(|it| it.id.clone());
     assert_ne!(started.as_deref(), Some("Pattern.Mirror"));
+}
+
+/// A sketch and the Surface tab both have "Arc" and "Ellipse" (#4405).
+#[test]
+fn a_name_of_two_commands_starts_the_one_that_can_start_now() {
+    let mut catalog = CommandCatalog::new();
+    let mut sketch_arc = CommandDescriptor::builtin("Sketch.Arc", "Arc");
+    sketch_arc.environment = SKETCH_ENVIRONMENT;
+    sketch_arc.availability = CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT);
+    catalog.register(sketch_arc).expect("sketch arc");
+    catalog.seed_missing_defaults();
+    for (environment, expected) in [
+        (BASE_ENVIRONMENT, "Surface.KeypointArc"),
+        (SKETCH_ENVIRONMENT, "Sketch.Arc"),
+    ] {
+        catalog.set_catalog_state(CatalogState {
+            active_environment: environment,
+            ..CatalogState::default()
+        });
+        let found = catalog.resolve_id_or_alias("arc");
+        assert_eq!(found.map(|it| it.id.as_str()), Some(expected));
+    }
 }

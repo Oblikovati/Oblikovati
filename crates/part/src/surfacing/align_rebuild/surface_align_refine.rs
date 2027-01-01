@@ -44,7 +44,7 @@ fn extract_v_boundary(patch: &NurbsSurfacePatch, iv: usize) -> Result<NurbsCurve
 
 /// Project `target` onto `curve` via coarse grid seeding + damped Newton refinement,
 /// returning the closest normalized parameter in `[0.0, 1.0]`.
-pub(super) fn closest_param_on_curve_norm(curve: &NurbsCurve3D, target: [f64; 3]) -> f64 {
+pub(crate) fn closest_param_on_curve_norm(curve: &NurbsCurve3D, target: [f64; 3]) -> f64 {
     let (t0, t1) = curve.domain();
     let span = t1 - t0;
     if span <= DERIV_EPS {

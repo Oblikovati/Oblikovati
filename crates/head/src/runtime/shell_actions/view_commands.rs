@@ -47,7 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_locator_command(command)?
             || self.try_mass_command(command)?
             || self.try_dynamic_section_command(command)?
-            || self.try_direct_body_command(command)?
+            || self.try_sculpt_command(command)?
             || self.try_object_look_command(command)?
             || self.try_display_panel_command(command)?
             || self.try_template_command(command)?
@@ -56,6 +56,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_scene_list_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
+    }
+
+    fn try_sculpt_command(&mut self, command: &str) -> Result<bool, String> {
+        Ok(self.try_direct_body_command(command)? || self.try_cv_move_command(command)?)
     }
 
     /// Commands for the layers, the sets and the unused objects of the part.
