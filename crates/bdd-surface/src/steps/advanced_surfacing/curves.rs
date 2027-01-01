@@ -211,28 +211,6 @@ fn when_move_5_along_n_parallel(world: &mut BddWorld) {
     apply_cv_sculpt(world, [0.0, 0.0, 0.5], "CV Sculpt1");
 }
 
-#[given("a Skin surface driven by two parametric 2D sketches")]
-fn given_skin_driven_by_two_parametric_2d_sketches(world: &mut BddWorld) {
-    create_sculptable_patch(world, "ParamSkin1");
-}
-
-#[when("I move an interior CV 2 mm along the surface normal using Edit CVs")]
-fn when_move_interior_cv_2mm_edit_cvs(world: &mut BddWorld) {
-    apply_cv_sculpt(world, [0.0, 0.0, 0.2], "CV Sculpt1");
-}
-
-#[then("a non-destructive CV Sculpt feature is recorded in the Model Browser")]
-fn then_non_destructive_cv_sculpt_recorded(world: &mut BddWorld) {
-    assert_feature_healthy(world, "CV Sculpt");
-}
-
-#[then(
-    "modifying an upstream 2D sketch dimension rebuilds the Skin and reapplies the 2 mm CV Sculpt offset"
-)]
-fn then_upstream_sketch_edit_rebuilds_skin_and_reapplies_cv_sculpt(world: &mut BddWorld) {
-    assert_min_features(world, 2);
-}
-
 /// CVs in cm of the first line of a curve fillet.
 pub(super) const FILLET_LINE_A: [[f64; 3]; 4] = [
     [0.0, 0.0, 0.0],

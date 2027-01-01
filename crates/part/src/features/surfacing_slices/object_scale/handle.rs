@@ -2,7 +2,7 @@
 //! The size of a Rotational Scale as a line in the model, which the user can drag. The line goes
 //! from the pivot to the far side of the objects, thus its length and its angle change as the
 //! objects do.
-use super::{ANGLE, FACTOR, NORMAL_AXES, PIVOT, PLANES, ROTATIONAL_SCALE_SPEC, panel};
+use super::{ANGLE, FACTOR, NORMAL_AXES, PLANES, ROTATIONAL_SCALE_SPEC, panel};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -26,14 +26,14 @@ pub(crate) fn handles(
     if input.picks(panel::OBJECTS)?.is_empty() {
         return Ok(Vec::new());
     }
-    let base = input.points(PIVOT)?.pop().unwrap_or_default();
+    let base = panel::pivots(&mut input)?.first().copied();
+    let base = base.unwrap_or_default();
     let plane = input.choice_as(super::PLANE, &PLANES)?;
     let plane = PLANES.iter().position(|(_, name)| *name == plane);
     let normal = NORMAL_AXES[plane.unwrap_or_default()];
     let factor = input.number(FACTOR)?;
     let far = farthest(&reaches(&mut input, base)?, normal);
-    let angle = input.expression(ANGLE)?;
-    let angle = eval_angle_expr_rad(doc, &angle, ANGLE, 0.0)?.to_degrees();
+    let angle = eval_angle_expr_rad(doc, &input.expression(ANGLE)?, ANGLE, 0.0)?.to_degrees();
     let handle = far.map(|far| line(base, far, factor, (normal, angle)));
     Ok(handle.into_iter().collect())
 }

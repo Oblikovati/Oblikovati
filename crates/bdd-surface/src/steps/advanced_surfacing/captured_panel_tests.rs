@@ -119,6 +119,19 @@ fn node(name: &str, value: &str, checked: bool) -> A11yNode {
 }
 
 #[test]
+fn a_name_can_have_parentheses_before_its_state() {
+    let read = read_panel("- Set Local Axis of From (object) on; Trim (Surface) off");
+    let named = |name| switch(name, name == "Set Local Axis of From (object)");
+    assert_eq!(
+        read,
+        [
+            named("Set Local Axis of From (object)"),
+            named("Trim (Surface)")
+        ]
+    );
+}
+
+#[test]
 fn a_wrong_or_absent_control_is_a_difference() {
     let shown = [node("Radius", "5 mm", false), node("Trim", "", true)];
     let is_same = |item: &Captured| fixed_difference(&shown, item).is_none();

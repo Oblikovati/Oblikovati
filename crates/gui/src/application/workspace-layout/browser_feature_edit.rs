@@ -61,7 +61,7 @@ fn plane_settings(
     ])
 }
 
-pub(super) fn is_feature_selected(
+pub(crate) fn is_feature_selected(
     browser: &GuiModelBrowser,
     feature: oblikovati_foundation::DatumFeatureId,
 ) -> bool {

@@ -30,7 +30,7 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
+fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 9] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Lines", "Surface.KeypointLines"),
@@ -38,16 +38,18 @@ fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
         entry("Line-arc", "Surface.KeypointLineArc"),
         entry("Circular Arc", "Surface.KeypointCircle"),
         entry("Ellipse", "Surface.KeypointEllipse"),
+        entry("Rectangle", "Surface.KeypointRectangle"),
         entry("Break & Join", "Surface.BreakJoin"),
         entry("Drag Keypoints", "Surface.DragKeypoints"),
     ]
 }
 
-fn derived_curve_entries() -> [SurfacingRibbonEntry; 12] {
+fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
     [
         entry("Curve Fillet", "Surface.CurveFillet"),
         entry("Reverse", "Surface.ReverseCurve"),
         entry("Rebuild Curve", "Surface.RebuildCurve"),
+        entry("Fit Curve", "Surface.FitCurve"),
         entry("Fair Curve", "Surface.FairCurve"),
         entry("Planarize", "Surface.PlanarizeCurve"),
         entry("Project", "Surface.ProjectCos"),
@@ -110,9 +112,11 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Move", "Surface.Move"),
         entry("Scale", "Surface.Scale"),
         entry("Non-p Scale", "Surface.ScaleNonProportional"),
         entry("Rotational Scale", "Surface.RotationalScale"),
+        entry("Place Tool", "Surface.PlaceTool"),
         entry("Duplicate Object", "Edit.DuplicateObject"),
         entry("Duplicate Mirror", "Edit.DuplicateMirror"),
         entry("Expand Instances", "Edit.ExpandInstances"),

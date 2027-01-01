@@ -308,6 +308,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         commands.sketch_pick_cue = planar
             .or_else(|| self.frame.sketch_preview.cue.clone())
+            .or_else(|| self.point_chooser_cue())
             .or_else(|| self.spatial_pick_cue())
             .or_else(|| self.part_item_pick_cue());
     }
@@ -347,7 +348,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn use_sketch_pick_cue(&mut self, choice: GuiPickCueChoice) -> Result<(), String> {
-        if let Some(done) = self.use_spatial_pick_cue(choice) {
+        let chosen = self.use_point_chooser(choice);
+        if let Some(done) = chosen.or_else(|| self.use_spatial_pick_cue(choice)) {
             return done;
         }
         match choice {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panels of the space curves as API arguments (#4308).
 use super::curve_kept;
+use super::curve_options::{self, DEGREE_FIELD, radio, read_degree};
 use super::panel_parts::{
     choice, continuity, number, quantity, shown_choice, shown_continuity, shown_reference, toggle,
 };
@@ -31,7 +32,7 @@ const END_OPTS: &[&str] = &["Nearest", "Start", "End", PARAMETER];
 
 pub(super) const CV_CURVE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "cv_curve",
-    title: "CV Curve",
+    title: "New CV Curve Options",
     collapsed: false,
     fields: &[
         FieldBlueprint::Selector {
@@ -41,14 +42,18 @@ pub(super) const CV_CURVE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             min_count: 2,
             max_count: None,
         },
-        quantity("degree", "Degree", Dimension::Unitless, "3"),
-        choice(
+        radio(
             "parametrization",
-            "Parametrization",
+            "Knot Spacing",
             PARAMETRIZATION_OPTS,
-            "Chord",
+            "Uniform",
         ),
-        toggle("progressiveDegree", "Progressive Degree", false),
+        DEGREE_FIELD,
+        toggle("progressiveDegree", "Progressive Degree", true),
+        curve_options::FIELDS[0],
+        curve_options::FIELDS[1],
+        curve_options::FIELDS[2],
+        curve_options::FIELDS[3],
         curve_kept::FIELDS[0],
         curve_kept::FIELDS[1],
         curve_kept::FIELDS[2],
@@ -60,7 +65,7 @@ pub(super) const CV_CURVE_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
 
 pub(super) const EDIT_POINT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "edit_point_curve",
-    title: "Edit Point Curve",
+    title: "New Edit Point Curve Options",
     collapsed: false,
     fields: &[
         FieldBlueprint::Selector {
@@ -70,14 +75,18 @@ pub(super) const EDIT_POINT_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
             min_count: 2,
             max_count: None,
         },
-        quantity("degree", "Degree", Dimension::Unitless, "3"),
-        choice(
+        radio(
             "parametrization",
-            "Parametrization",
+            "Knot Spacing",
             PARAMETRIZATION_OPTS,
             "Chord",
         ),
+        DEGREE_FIELD,
         toggle("progressiveDegree", "Progressive Degree", false),
+        curve_options::FIELDS[0],
+        curve_options::FIELDS[1],
+        curve_options::FIELDS[2],
+        curve_options::FIELDS[3],
         curve_kept::FIELDS[0],
         curve_kept::FIELDS[1],
         curve_kept::FIELDS[2],
@@ -116,7 +125,7 @@ pub(super) const BLEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
 fn curve_args(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     let mut args = json!({
         "points": input.points("points")?,
-        "degree": input.count("degree")?,
+        "degree": read_degree(input)?,
         "parametrization": input.choice("parametrization")?.to_lowercase(),
         "progressiveDegree": input.toggle("progressiveDegree")?,
     });
@@ -206,7 +215,7 @@ fn snapped_panel_values(
     let param = choice_value(knot_spacing_label(spacing));
     panel_map([
         ("points", sel_val(points)),
-        ("degree", number(degree as f64)),
+        ("degree", choice_value(&degree.to_string())),
         ("parametrization", param),
         ("progressiveDegree", PanelValue::Toggle(progressive_degree)),
     ])

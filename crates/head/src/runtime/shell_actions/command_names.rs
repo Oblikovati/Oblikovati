@@ -119,6 +119,7 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "shape",
         "Torus",
     ),
+    ("Surface.FitCurve", "Surface.RebuildCurve", "purpose", "Fit"),
     (
         "Surface.KeypointLines",
         "Surface.KeypointCurve",
@@ -148,6 +149,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Surface.KeypointCurve",
         "shape",
         "Ellipse",
+    ),
+    (
+        "Surface.KeypointRectangle",
+        "Surface.KeypointCurve",
+        "shape",
+        "Rectangle",
     ),
     (
         "Surface.ReverseCurve",

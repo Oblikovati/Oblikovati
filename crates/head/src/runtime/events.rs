@@ -213,11 +213,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.refresh_construction_plane();
         self.tell_tool_focus();
-        let prev = self
-            .workspace
-            .repl()
-            .active_tool()
-            .map(|t| t.command_id().to_owned());
+        self.tell_arc_side(line);
+        let prev = self.workspace.repl().active_tool();
+        let prev = prev.map(|tool| tool.command_id().to_owned());
         let res = self.workspace.submit_command_line(line);
         if !self.promote_active_sketch3d_tool(&res.error) {
             self.finish_repl_submit(line, prev.as_deref(), &res);
@@ -295,6 +293,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.press_sketch_tool_button(field_id, &value)
             || self.browse_for_model(field_id)
             || self.press_table_button(field_id)
+            || self.press_next_curve(field_id)
+            || self.press_placement_step(field_id)
             || self.edit_label_text(field_id)
             || self.apply_sliceless_assembly_field_change(field_id, &value)
             || self.apply_sketch3d_field_edit(field_id, value.clone())

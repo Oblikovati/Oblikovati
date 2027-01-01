@@ -149,6 +149,8 @@ pub(super) struct ViewTools {
     true_scale: true_scale::TrueScale,
     /// The grid of each part view; `None` shows no grid.
     grid: Option<grid::GridPreset>,
+    /// The windows that have another grid in this session.
+    window_grids: std::collections::BTreeMap<u64, grid::GridPreset>,
 }
 
 impl ViewTools {

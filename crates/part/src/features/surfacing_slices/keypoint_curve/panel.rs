@@ -5,9 +5,12 @@ use super::{
         curve_edit::KIND_EDIT_CURVE,
         panel_parts::{number, shown_choice},
     },
-    DEFINITIONS, KIND_KEYPOINT_CURVE, LINE_ARC, LINE_AT_ANGLE, LINE_MODES, SHAPES,
-    chain::{line_arc, polyline},
+    ARC_MODES, DEFINITIONS, KIND_KEYPOINT_CURVE, LINE_ARC, LINE_AT_ANGLE, LINE_MODES, RECTANGLE,
+    SHAPES,
+    arc_modes::{ARC_MODE, SIDE, arc_request},
+    chain::{Part, line_arc, polyline},
     keypoint_shape,
+    rectangle::rectangle,
 };
 use crate::{
     feature::surfacing_feature::KeypointShape,
@@ -17,10 +20,16 @@ use crate::{
         spec::{open_section, prelude::*},
         wire_helpers::wire_err,
     },
+    vec3::dist,
 };
 use serde_json::{Value, json};
 
 const MODE: &str = "mode";
+/// The choice between a radius and a diameter for a circle.
+pub(super) const SIZE: &str = "size";
+pub(super) const RADIUS: &str = "Radius";
+pub(super) const DIAMETER: &str = "Diameter";
+pub(super) const TWO_POINT_ARC: &str = ARC_MODES[1].0;
 
 /// Reset keeps the shape, because a command of the ribbon chose it.
 const RESET: FieldBlueprint = FieldBlueprint::Button {
@@ -28,7 +37,8 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
     label: "Reset",
     press: |values| {
         values.retain(|field, value| {
-            matches!(field.as_str(), "shape" | MODE) || matches!(value, PanelValue::Selection(_))
+            matches!(field.as_str(), "shape" | MODE | ARC_MODE)
+                || matches!(value, PanelValue::Selection(_))
         });
     },
 };
@@ -56,7 +66,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     choice(
         "shape",
         "Shape",
-        &["Line", "Arc", LINE_ARC, "Circle", "Ellipse"],
+        &["Line", "Arc", LINE_ARC, "Circle", "Ellipse", RECTANGLE],
         "Line",
     ),
     FieldBlueprint::Choice {
@@ -71,6 +81,13 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
         default_selected: LINE_MODES[0].0,
         radio: true,
     },
+    FieldBlueprint::Choice {
+        id: ARC_MODE,
+        label: "Arc Mode",
+        options: &[ARC_MODES[0].0, TWO_POINT_ARC, ARC_MODES[2].0],
+        default_selected: ARC_MODES[0].0,
+        radio: true,
+    },
     picks(
         "reference",
         "Reference Line",
@@ -80,7 +97,13 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     ),
     picks("points", "Points", SelectorKind::Vertex, 1, None),
     picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
-    quantity("radius", "Radius", Dimension::Length, "1 cm"),
+    choice(SIZE, "Size", &[RADIUS, DIAMETER], RADIUS),
+    quantity("radius", RADIUS, Dimension::Length, "1 cm"),
+    quantity("diameter", DIAMETER, Dimension::Length, "2 cm"),
+    picks(SIDE, "Side", SelectorKind::Vertex, 0, Some(1)),
+    toggle("major", "Major Sweep", false),
+    quantity("width", "Width", Dimension::Length, "1 cm"),
+    quantity("height", "Height", Dimension::Length, "1 cm"),
     quantity("distance", "Distance", Dimension::Length, "1 cm"),
     quantity("angle", "Angle", Dimension::Angle, "90 deg"),
     quantity("length", "Length", Dimension::Length, "1 cm"),
@@ -88,8 +111,8 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     quantity("degree", "Degree", Dimension::Unitless, "1"),
 ];
 
-/// The fields of each shape after the shape itself. The first lines are the modes of a line.
-const FIELDS: [(&str, &[&str]); 8] = [
+/// The fields of each shape after the shape itself. Lines and arcs have a line for each mode.
+const FIELDS: [(&str, &[&str]); 11] = [
     (LINE_MODES[0].0, &[MODE, "points", "degree"]),
     (LINE_MODES[1].0, &[MODE, "points", "closed", "degree"]),
     (LINE_MODES[2].0, &[MODE, "reference", "distance"]),
@@ -97,17 +120,29 @@ const FIELDS: [(&str, &[&str]); 8] = [
         LINE_MODES[3].0,
         &[MODE, "reference", "points", "angle", "length", "degree"],
     ),
-    ("Arc", &["points"]),
+    (ARC_MODES[0].0, &[ARC_MODE, "points"]),
+    (
+        TWO_POINT_ARC,
+        &[ARC_MODE, "points", "axis", "radius", SIDE, "major"],
+    ),
+    (ARC_MODES[2].0, &[ARC_MODE, "points"]),
     (LINE_ARC, &["points"]),
-    ("Circle", &["points", "axis", "radius"]),
+    ("Circle", &["points", "axis", SIZE, "radius", "diameter"]),
+    (RECTANGLE, &["points", "axis", "width", "height"]),
     (
         "Ellipse",
         &["definition", "points", "axis", "ratio", "sweep"],
     ),
 ];
 
-/// What each mode of a line does, below the modes.
+/// What each mode of a line or of an arc does, below the modes.
 pub(crate) fn modes_note(values: &InitialPanelValues) -> Option<(&'static str, String)> {
+    if is_shown(ARC_MODE, values) {
+        let text = "Arc (three point): Draw a three-point arc. Arc (two point): Draw a two-point \
+                    arc with a radius, on the side of the pointer. Arc Tangent to Curve: Draw an \
+                    arc from the end of a keypoint curve.";
+        return Some((ARC_MODE, text.into()));
+    }
     let text = "Line: Draw a single line. Polyline: Draw a series of connected lines (polyline). \
                 Parallel Line: Draw a line parallel to a curve. Line at Angle: Draw a line at an \
                 angle to a line.";
@@ -116,16 +151,34 @@ pub(crate) fn modes_note(values: &InitialPanelValues) -> Option<(&'static str, S
 
 /// The panel shows only the fields of the chosen shape.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    let chosen = |id: &str| match values.get(id) {
-        Some(PanelValue::Choice(chosen)) => chosen.as_str(),
-        _ => "Line",
-    };
-    let shape = match chosen("shape") {
-        "Line" => chosen(MODE),
+    let shape = match chosen(values, "shape", "Line") {
+        "Line" => chosen(values, MODE, LINE_MODES[0].0),
+        "Arc" => chosen(values, ARC_MODE, ARC_MODES[0].0),
         shape => shape,
     };
     let fields = FIELDS.iter().find(|(name, _)| *name == shape);
-    matches!(field, "shape" | "reset") || fields.is_some_and(|(_, fields)| fields.contains(&field))
+    let has_field = fields.is_some_and(|(_, fields)| fields.contains(&field));
+    matches!(field, "shape" | "reset") || (has_field && size_is_open(shape, field, values))
+}
+
+fn chosen<'a>(values: &'a InitialPanelValues, id: &str, first: &'a str) -> &'a str {
+    match values.get(id) {
+        Some(PanelValue::Choice(chosen)) => chosen,
+        _ => first,
+    }
+}
+
+/// A second point gives the size of a circle or of a rectangle, thus no field gives it.
+fn size_is_open(shape: &str, field: &str, values: &InitialPanelValues) -> bool {
+    let has_size =
+        matches!(values.get("points"), Some(PanelValue::Selection(points)) if points.len() > 1);
+    let size = chosen(values, SIZE, RADIUS);
+    match (shape, field) {
+        ("Circle", "radius") => !has_size && size == RADIUS,
+        ("Circle", "diameter") => !has_size && size == DIAMETER,
+        ("Circle", SIZE) | (RECTANGLE, "width" | "height") => !has_size,
+        _ => true,
+    }
 }
 
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -139,13 +192,19 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
         "lineArc" => {
             let parts = line_arc(&input.points("points")?);
             let parts = parts.map_err(|cause| wire_err("Line-arc", cause))?;
-            let shapes = ["line", "arc"];
-            let made = parts.into_iter();
-            let made = made.map(|part| json!({ "shape": shapes[part.len() - 2], "points": part }));
-            several(made.collect())
+            several(parts.into_iter().map(part_args).collect())
         }
-        shape => round_request(input, shape),
+        "rectangle" => several(rectangle(input)?.into_iter().map(part_args).collect()),
+        "arc" => arc_request(input),
+        "circle" => circle_request(input),
+        _ => ellipse_request(input),
     }
+}
+
+/// Two points are a line, and three are an arc.
+fn part_args(part: Part) -> Value {
+    let shape = ["line", "arc"][part.len() - 2];
+    json!({ "shape": shape, "points": part })
 }
 
 fn line_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
@@ -196,21 +255,33 @@ fn several(parts: Vec<Value>) -> Result<PanelRequest, DomainError> {
     Ok(first.and(parts.collect()))
 }
 
-fn round_request(input: &mut PanelInput<'_>, shape: &str) -> Result<PanelRequest, DomainError> {
-    let mut args = json!({ "shape": shape, "points": input.points("points")? });
-    if shape == "arc" {
-        return Ok(made(args));
-    }
-    args["axis"] = json!(input.axis_or("axis", "origin/axis/z")?.direction);
-    match shape {
-        "circle" => args["radius"] = json!(input.expression("radius")?),
-        _ => {
-            args["definition"] = json!(input.choice_as("definition", &DEFINITIONS)?);
-            args["ratio"] = json!(input.number("ratio")?);
-            args["sweep"] = json!(input.expression("sweep")?);
-        }
-    }
-    Ok(made(args))
+/// The second point, when there is one, is a place on the circle.
+fn circle_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let points = input.points("points")?;
+    let is_diameter = points.len() == 1 && input.choice(SIZE)? == DIAMETER;
+    let radius = match points.as_slice() {
+        [center, place] => format!("{} cm", dist(*center, *place)),
+        [_] if is_diameter => format!("{} cm", input.length_cm("diameter")? / 2.0),
+        [_] => input.expression("radius")?,
+        _ => return Err(input.refuse("points", "the center, and one place on the circle or none")),
+    };
+    Ok(made(json!({
+        "shape": "circle",
+        "points": &points[..1],
+        "axis": input.axis_or("axis", "origin/axis/z")?.direction,
+        "radius": radius,
+    })))
+}
+
+fn ellipse_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    Ok(made(json!({
+        "shape": "ellipse",
+        "points": input.points("points")?,
+        "axis": input.axis_or("axis", "origin/axis/z")?.direction,
+        "definition": input.choice_as("definition", &DEFINITIONS)?,
+        "ratio": input.number("ratio")?,
+        "sweep": input.expression("sweep")?,
+    })))
 }
 
 pub(super) fn shape_name_and_points(shape: &KeypointShape) -> (&'static str, Vec<[f64; 3]>) {

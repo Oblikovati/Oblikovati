@@ -224,6 +224,7 @@ pub(super) struct RuntimeFrameState {
     /// The input curves of the feature that Query Edit opened.
     pub(super) query_inputs: Vec<Vec<[f64; 3]>>,
     pub(super) cv_moves: super::direct_body_tools::cv_moves::CvMoves,
+    pub(super) object_move: super::direct_body_tools::object_move::ObjectMove,
     pub(super) dynamic_sections: super::dynamic_section::DynamicSections,
     pub(super) cross_sections: super::dynamic_section::CrossSections,
     pub(super) object_looks: super::object_looks::ObjectLooks,
@@ -265,6 +266,7 @@ pub(super) struct RuntimeFrameState {
     pub(super) chooses_link_source: bool,
     pub(super) projection: document_projection::DocumentProjection,
     pub(super) named_picks: super::pick_names::NamedPicks,
+    pub(super) point_chooser: super::part_panels::PointChooser,
     pub(super) continuous_picks: super::continuous_picks::ContinuousPicks,
     pub(super) theme: Option<oblikovati_gui::GuiThemeState>,
     pub(super) theme_revision: Option<u64>,
@@ -319,6 +321,7 @@ impl RuntimeFrameState {
         self.direct_body_pick.stop();
         self.query_edit = None;
         self.cv_moves.stop();
+        self.object_move.stop();
         self.keypoint_drags.stop();
     }
 

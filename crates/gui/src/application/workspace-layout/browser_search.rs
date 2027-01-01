@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Match and draw filtered model-browser rows.
 use super::super::browser_origin;
-use super::BrowserView;
+use super::{BrowserView, search_field::MatchStep};
 use super::{
     GuiBrowserKind, GuiCommandState, GuiModelBrowser, GuiShellAction, ORIGIN_ROWS, Ui, drawing_tree,
 };
-use super::{HIGHLIGHT, NO_RESULTS, match_start};
+use super::{HIGHLIGHT, NO_RESULTS, match_range};
 use crate::accessible_controls::AccessibleControls;
+use crate::application::workspace_layout::browser_feature::edit::is_feature_selected;
+use crate::browser::GuiBrowserFeature;
+use oblikovati_foundation::DatumFeatureId;
 
 /// One line of a search's results: a match, or a row above one, kept so its place can be read.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,39 +18,33 @@ pub(super) struct ResultRow {
     pub(super) text: String,
     pub(super) is_match: bool,
     expandable: bool,
-    pub(super) origin_index: Option<usize>,
+    pub(super) item: ResultItem,
 }
-/// A branch and its matching rows; without one the branch is not shown at all.
-fn push_branch(results: &mut Vec<ResultRow>, branch: &str, depth: usize, rows: Vec<String>) {
-    if rows.is_empty() {
-        return;
-    }
-    results.push(ResultRow {
-        depth,
-        text: branch.to_owned(),
-        is_match: false,
-        expandable: false,
-        origin_index: None,
-    });
-    results.extend(rows.into_iter().map(|text| ResultRow {
-        depth: depth + 1,
-        text,
-        is_match: true,
-        expandable: false,
-        origin_index: None,
-    }));
+/// What a click on a row of the results selects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ResultItem {
+    Nothing,
+    /// The place in the list of the origin.
+    Origin(usize),
+    Feature(DatumFeatureId),
+}
+fn no_item(_: usize) -> ResultItem {
+    ResultItem::Nothing
 }
 /// A feature shows where it lives in the tree: under its solid, and among the features.
 pub(super) fn matching_rows(browser: &GuiModelBrowser, query: &str) -> Vec<ResultRow> {
     let mut results = Vec::new();
     match_bodies(&mut results, browser, query);
     if browser.has_origin {
-        push_matching_branch(&mut results, "Origin", &ORIGIN_ROWS, query, true);
+        let item = ResultItem::Origin;
+        push_matching_branch(&mut results, "Origin", &ORIGIN_ROWS, query, item);
     }
     let sketches: Vec<&str> = browser.sketches.iter().map(|r| r.name.as_str()).collect();
-    push_matching_branch(&mut results, "Sketches", &sketches, query, false);
+    push_matching_branch(&mut results, "Sketches", &sketches, query, no_item);
     let features: Vec<&str> = browser.features.iter().map(|r| r.name.as_str()).collect();
-    push_matching_branch(&mut results, "Features", &features, query, false);
+    push_matching_branch(&mut results, "Features", &features, query, |place| {
+        ResultItem::Feature(browser.features[place].id)
+    });
     results.extend(matching_occurrences(&browser.occurrences, query, 0));
     results
 }
@@ -55,9 +52,9 @@ fn match_bodies(results: &mut Vec<ResultRow>, browser: &GuiModelBrowser, query: 
     if browser.bodies.is_empty() {
         return;
     }
-    if match_start("Solid Bodies", query).is_some() {
+    if match_range("Solid Bodies", query).is_some() {
         let bodies: Vec<&str> = browser.bodies.iter().map(|b| b.name.as_str()).collect();
-        return push_matching_branch(results, "Solid Bodies", &bodies, query, false);
+        return push_matching_branch(results, "Solid Bodies", &bodies, query, no_item);
     }
     let bodies = matching_bodies(browser, query);
     if !bodies.is_empty() {
@@ -73,28 +70,36 @@ fn plain_row(depth: usize, text: String, is_match: bool) -> ResultRow {
         text,
         is_match,
         expandable: false,
-        origin_index: None,
+        item: ResultItem::Nothing,
     }
 }
-fn matching_bodies<'a>(browser: &'a GuiModelBrowser, query: &str) -> Vec<(&'a str, String)> {
-    browser
-        .bodies
-        .iter()
-        .filter_map(|body| {
-            let feature = browser.features.iter().find(|row| row.id == body.feature)?;
-            (match_start(&feature.name, query).is_some()
-                || match_start(&body.name, query).is_some())
-            .then_some((body.name.as_str(), feature.name.clone()))
-        })
-        .collect()
+fn matching_bodies<'a>(
+    browser: &'a GuiModelBrowser,
+    query: &str,
+) -> Vec<(&'a str, &'a GuiBrowserFeature)> {
+    let is_found = |name: &str| match_range(name, query).is_some();
+    let bodies = browser.bodies.iter().filter_map(|body| {
+        let feature = browser.features.iter().find(|row| row.id == body.feature)?;
+        let shown = is_found(&feature.name) || is_found(&body.name);
+        shown.then_some((body.name.as_str(), feature))
+    });
+    bodies.collect()
 }
-fn push_matching_body(results: &mut Vec<ResultRow>, body: &str, feature: String, query: &str) {
-    if match_start(body, query).is_none() {
-        push_branch(results, body, 1, vec![feature]);
-        return;
+fn push_matching_body(
+    results: &mut Vec<ResultRow>,
+    body: &str,
+    feature: &GuiBrowserFeature,
+    query: &str,
+) {
+    let item = ResultItem::Feature(feature.id);
+    if match_range(body, query).is_none() {
+        results.push(plain_row(1, body.to_owned(), false));
+        let mut row = child_result_row(&feature.name, true, item);
+        row.depth = 2;
+        return results.push(row);
     }
     let start = results.len();
-    push_matching_branch(results, body, &[&feature], query, false);
+    push_matching_branch(results, body, &[&feature.name], query, |_| item);
     for row in &mut results[start..] {
         row.depth += 1;
     }
@@ -104,15 +109,15 @@ fn push_matching_branch(
     branch: &str,
     children: &[&str],
     query: &str,
-    origin: bool,
+    item: impl Fn(usize) -> ResultItem,
 ) {
-    let hit = match_start(branch, query).is_some();
+    let hit = match_range(branch, query).is_some();
     let rows = matching_children(children, query, hit);
     if !rows.is_empty() || hit {
         results.push(branch_result_row(branch, hit));
         results.extend(
             rows.into_iter()
-                .map(|(i, t)| child_result_row(t, !hit, origin.then_some(i))),
+                .map(|(i, t)| child_result_row(t, !hit, item(i))),
         );
     }
 }
@@ -122,7 +127,7 @@ fn matching_children<'a>(children: &[&'a str], query: &str, hit: bool) -> Vec<(u
         .iter()
         .copied()
         .enumerate()
-        .filter(|(_, n)| hit || match_start(n, query).is_some())
+        .filter(|(_, n)| hit || match_range(n, query).is_some())
         .collect()
 }
 
@@ -132,17 +137,17 @@ fn branch_result_row(text: &str, hit: bool) -> ResultRow {
         text: text.into(),
         is_match: hit,
         expandable: hit,
-        origin_index: None,
+        item: ResultItem::Nothing,
     }
 }
 
-fn child_result_row(text: &str, is_match: bool, origin_index: Option<usize>) -> ResultRow {
+fn child_result_row(text: &str, is_match: bool, item: ResultItem) -> ResultRow {
     ResultRow {
         depth: 1,
         text: text.into(),
         is_match,
         expandable: false,
-        origin_index,
+        item,
     }
 }
 fn matching_occurrences(
@@ -153,7 +158,7 @@ fn matching_occurrences(
     let mut results = Vec::new();
     for row in rows {
         let children = matching_occurrences(&row.children, query, depth + 1);
-        let is_match = match_start(&row.name, query).is_some();
+        let is_match = match_range(&row.name, query).is_some();
         if is_match || !children.is_empty() {
             results.push(plain_row(depth, row.name.clone(), is_match));
             results.extend(children);
@@ -171,12 +176,41 @@ pub(super) fn matching_branches(
         .map(|(branch, rows)| {
             let matches = rows
                 .into_iter()
-                .filter(|row| match_start(row, query).is_some())
+                .filter(|row| match_range(row, query).is_some())
                 .collect();
             (branch, matches)
         })
         .filter(|(_, rows): &drawing_tree::DrawingBranch| !rows.is_empty())
         .collect()
+}
+/// A feature can have a row under its solid and one more among the features, and it counts once.
+fn found_features(rows: &[ResultRow]) -> Vec<DatumFeatureId> {
+    let mut found = Vec::new();
+    for row in rows.iter().filter(|row| row.is_match) {
+        match row.item {
+            ResultItem::Feature(id) if !found.contains(&id) => found.push(id),
+            _ => {}
+        }
+    }
+    found
+}
+/// The match after the selected one, or before it. After the last match comes the first one.
+pub(super) fn stepped_match(
+    browser: &GuiModelBrowser,
+    rows: &[ResultRow],
+    step: MatchStep,
+) -> Option<DatumFeatureId> {
+    let found = found_features(rows);
+    let count = found.len();
+    let selected = found
+        .iter()
+        .position(|id| is_feature_selected(browser, *id));
+    let place = match (step, selected) {
+        (MatchStep::Next, None) => 0,
+        (MatchStep::Next, Some(at)) => (at + 1) % count,
+        (MatchStep::Previous, at) => (at.unwrap_or(0) + count).checked_sub(1)? % count,
+    };
+    found.get(place).copied()
 }
 /// Draw the rows a query leaves, each with its match marked; example: `search_results(ui, browser, "work")`.
 pub(crate) fn search_results(
@@ -188,16 +222,34 @@ pub(crate) fn search_results(
     actions: &mut Vec<GuiShellAction>,
 ) {
     if browser.kind == GuiBrowserKind::Drawing {
-        let drawing = state
-            .document
-            .and_then(|id| state.drawing_documents.get(&id));
+        let front = state.document;
+        let drawing = front.and_then(|id| state.drawing_documents.get(&id));
         return drawing_results(ui, drawing, query);
     }
     let rows = matching_rows(browser, query);
     if rows.is_empty() {
         return ui.muted_text(NO_RESULTS);
     }
+    step_to_match((state, browser), view.match_step.take(), &rows, actions);
     draw_matching_rows(ui, state, view, actions, &rows, query);
+}
+fn step_to_match(
+    (state, browser): (&GuiCommandState, &GuiModelBrowser),
+    step: Option<MatchStep>,
+    rows: &[ResultRow],
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if let Some(feature) = step.and_then(|step| stepped_match(browser, rows, step)) {
+        push_selection(state, feature, actions);
+    }
+}
+fn push_selection(
+    state: &GuiCommandState,
+    feature: DatumFeatureId,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let document = state.document.unwrap_or(0);
+    actions.push(GuiShellAction::SelectBrowserFeature { document, feature });
 }
 fn draw_matching_rows(
     ui: &Ui,
@@ -285,13 +337,37 @@ fn draw_row_content(
     row: &ResultRow,
     query: &str,
 ) {
-    match (row.origin_index, row.is_match) {
-        (Some(idx), _) => draw_origin_result(ui, state, view, actions, row, query, idx),
-        (None, true) => result_row(ui, &row.text, query),
-        (None, false) => {
+    match (row.item, row.is_match) {
+        (ResultItem::Origin(idx), _) => {
+            draw_origin_result(ui, state, view, actions, row, query, idx);
+        }
+        (ResultItem::Feature(id), _) => feature_result(ui, state, (row, id), query, actions),
+        (ResultItem::Nothing, true) => result_row(ui, &row.text, query),
+        (ResultItem::Nothing, false) => {
             ui.muted_text(&row.text);
             crate::accessibility::record_tree_item(ui, &row.text, true);
         }
+    }
+}
+/// A click selects the feature, as in the tree.
+fn feature_result(
+    ui: &Ui,
+    state: &GuiCommandState,
+    (row, feature): (&ResultRow, DatumFeatureId),
+    query: &str,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let browser = state.browser.as_ref();
+    let is_selected = browser.is_some_and(|browser| is_feature_selected(browser, feature));
+    let _id = ui.push_id(format!("result-{}-{}", row.depth, feature.0));
+    let config = ui.choice_row_config(&row.text);
+    if config.selected(is_selected).build() {
+        push_selection(state, feature, actions);
+    }
+    let role = crate::GuiAccessibleRole::TreeItem;
+    crate::accessibility::record_last_item_checked(ui, role, &row.text, true, Some(is_selected));
+    if row.is_match {
+        highlight_last_item(ui, &row.text, query);
     }
 }
 fn draw_origin_result(
@@ -340,11 +416,9 @@ fn highlight_last_item(ui: &Ui, row: &str, query: &str) {
     highlight_item(ui, row, query, 0.);
 }
 fn highlight_item(ui: &Ui, row: &str, query: &str, label_offset: f32) {
-    let Some(start) = match_start(row, query) else {
-        return;
-    };
-    let (Some(before), Some(matched)) = (row.get(..start), row.get(start..start + query.len()))
-    else {
+    let found = match_range(row, query);
+    let found = found.and_then(|found| Some((row.get(..found.start)?, row.get(found)?)));
+    let Some((before, matched)) = found else {
         return;
     };
     let min = ui.item_rect_min();

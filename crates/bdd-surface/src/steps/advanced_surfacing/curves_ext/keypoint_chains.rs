@@ -34,7 +34,7 @@ fn open_lines(world: &mut BddWorld, mode: &str) {
 }
 
 /// Type each place, in mm, as the user does for a place without geometry.
-fn type_places(world: &mut BddWorld, places: &[[i32; 2]]) {
+pub(super) fn type_places(world: &mut BddWorld, places: &[[i32; 2]]) {
     for [x, y] in places {
         submit_line(world, &format!("{x},{y},0"));
     }
@@ -149,6 +149,16 @@ fn then_three_segments(world: &mut BddWorld) {
         &edge_poles(world, &middle, 0),
         [places[1], [20.0, 5.0, 0.0]],
     );
+}
+
+/// The new curves are straight lines of two control vertices from corner to corner, and the last
+/// one comes back to the first corner.
+pub(super) fn assert_closed_chain(world: &BddWorld, corners: &[Point3]) {
+    let next = corners.iter().cycle().skip(1);
+    let parts = chain(world, corners.len());
+    for (part, ends) in parts.iter().zip(corners.iter().zip(next)) {
+        assert_straight(part, [*ends.0, *ends.1]);
+    }
 }
 
 #[then("a closed polyline is created")]
