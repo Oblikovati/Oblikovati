@@ -2,13 +2,14 @@
 //! Toggles and Show: the kinds of objects that one window, or each window, does not show (#4405).
 //!
 //! The settings are a filter for the picture of a window. They never show an object that is hidden
-//! itself or through its layer.
+//! itself or through its layer. The view of the window keeps them, thus the file of the document has
+//! them.
 
 use super::{DesktopRuntime, ShownLines, is_checked, options_panel};
 use oblikovati_api::wire::ObjectVisibilityView;
 use oblikovati_command_core::{ModelItem, PanelControlSpec, PropertyPanelSpec};
-use oblikovati_workspace::DocumentFiles;
-use std::collections::{BTreeMap, BTreeSet};
+use oblikovati_workspace::{CameraState, DocumentFiles};
+use std::collections::BTreeSet;
 
 pub(super) const TOGGLES: &str = "View.Toggles";
 pub(super) const SHOW: &str = "View.Show";
@@ -42,37 +43,25 @@ impl ShownKind {
             Self::Construction => "Construction Objects",
         }
     }
+
+    /// The mark in the view `camera` that it does not show this kind.
+    fn mark(self, camera: &mut CameraState) -> &mut bool {
+        let hidden = &mut camera.optics.hidden;
+        match self {
+            Self::Model => &mut hidden.model,
+            Self::Curves => &mut hidden.curves,
+            Self::Grid => &mut hidden.grid,
+            Self::Construction => &mut hidden.construction,
+        }
+    }
 }
 
 type Kinds = BTreeSet<ShownKind>;
 
-/// The hidden kinds of each window by its identity, and the last choices of the two panels.
-#[derive(Debug, Default)]
-pub(in crate::runtime) struct ShownKinds {
-    hidden: BTreeMap<u64, Kinds>,
-    is_for_all_windows: bool,
-}
-
-impl ShownKinds {
-    pub(in crate::runtime) fn hidden_in(&self, window: u64) -> Kinds {
-        self.hidden.get(&window).cloned().unwrap_or_default()
-    }
-
-    /// A later window can have the identity of the closed one.
-    pub(in crate::runtime) fn forget(&mut self, window: u64) {
-        self.hidden.remove(&window);
-    }
-
-    fn set(&mut self, windows: &[u64], kind: ShownKind, is_shown: bool) {
-        for window in windows {
-            let hidden = self.hidden.entry(*window).or_default();
-            if is_shown {
-                hidden.remove(&kind);
-            } else {
-                hidden.insert(kind);
-            }
-        }
-    }
+fn hidden_by(camera: &CameraState) -> Kinds {
+    let mut camera = camera.clone();
+    let kinds = ShownKind::ALL.into_iter();
+    kinds.filter(|kind| *kind.mark(&mut camera)).collect()
 }
 
 /// The new state of each kind that the panel changes. `now` has the kinds that are in view.
@@ -129,7 +118,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn shown_kinds_panel(&self, command: &str) -> Option<PropertyPanelSpec> {
         let now = self.kinds_in_view();
         let boxes = ShownKind::ALL.map(|kind| check_box(kind.label(), now.contains(&kind)));
-        let is_for_all = self.frame.object_looks.shown_kinds.is_for_all_windows;
+        let is_for_all = self.frame.object_looks.is_for_all_windows;
         let mut controls = boxes.to_vec();
         let title = match command {
             TOGGLES => {
@@ -159,13 +148,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if changes.contains(&(ShownKind::Grid, true)) {
             self.start_part_grid()?;
         }
-        let state = &mut self.frame.object_looks.shown_kinds;
-        state.is_for_all_windows = is_for_all;
-        for (kind, is_shown) in changes {
-            state.set(&windows, kind, is_shown);
+        self.frame.object_looks.is_for_all_windows = is_for_all;
+        for window in windows {
+            self.show_kinds_in(window, &changes)?;
         }
         self.drop_hidden_picks();
         self.show_accepted_scene()
+    }
+
+    fn show_kinds_in(&mut self, window: u64, changes: &[(ShownKind, bool)]) -> Result<(), String> {
+        let view = self.workspace.window_view(window);
+        let (mut camera, _, _) = view.map_err(|cause| cause.to_string())?;
+        for (kind, is_shown) in changes {
+            *kind.mark(&mut camera) = !is_shown;
+        }
+        let kept = self.workspace.set_window_camera(window, &camera);
+        kept.map_err(|cause| cause.to_string())
+    }
+
+    /// The kinds that the view of `window` does not show.
+    pub(in crate::runtime) fn hidden_in(&self, window: u64) -> Kinds {
+        if self.front_window_id() == Some(window) {
+            return hidden_by(self.workspace.camera());
+        }
+        let view = self.workspace.window_view(window);
+        view.map_or_else(|_| Kinds::new(), |(camera, ..)| hidden_by(&camera))
     }
 
     /// The identity of each window; the first window of a document has the number of the document.
@@ -186,12 +193,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The front window does not show `kind`.
     pub(in crate::runtime) fn hides(&self, kind: ShownKind) -> bool {
-        let state = &self.frame.object_looks.shown_kinds;
-        if state.hidden.is_empty() {
-            return false;
-        }
-        let front = self.front_window_id();
-        front.is_some_and(|window| state.hidden_in(window).contains(&kind))
+        hidden_by(self.workspace.camera()).contains(&kind)
     }
 
     /// What the scene leaves out: all except the open sketch, and the model.
@@ -201,9 +203,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The looks of the lines in the window, without the lines of its hidden kinds.
     pub(in crate::runtime) fn lines_in(&self, window: u64) -> ShownLines {
-        let looks = &self.frame.object_looks;
-        let hidden = looks.shown_kinds.hidden_in(window);
-        let mut lines = looks.shown_lines();
+        let hidden = self.hidden_in(window);
+        let looks = self.workspace.view_looks();
+        let mut lines = self.frame.object_looks.shown_lines(&looks);
         if hidden.contains(&ShownKind::Model) {
             lines.boxes.clear();
         }
@@ -214,7 +216,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The work features that the window shows.
     pub(in crate::runtime) fn shown_work_features(&self, window: u64) -> ObjectVisibilityView {
         let mut visible = self.workspace.object_visibility().clone();
-        let hidden = self.frame.object_looks.shown_kinds.hidden_in(window);
+        let hidden = self.hidden_in(window);
         let is_shown = !hidden.contains(&ShownKind::Construction);
         visible.work_planes &= is_shown;
         visible.work_axes &= is_shown;

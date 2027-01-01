@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bodies, faces, and edges of the model that a client shows with its own color and place.
 
-use crate::{
-    workspace::WorkspaceError, workspace_desktop::display_mesh_options,
-    workspace_state::WorkspaceState,
-};
+use crate::{workspace::WorkspaceError, workspace_state::WorkspaceState};
 use oblikovati_api::wire::{GraphicsNode, GraphicsPrimitive};
 use oblikovati_foundation::DocumentId;
-use oblikovati_part::{EvaluatedPart, NamedFaceMesh, PartDocument};
+use oblikovati_part::{DisplayDetail, EvaluatedPart, NamedFaceMesh, PartDocument};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A part of the model, as the client names it.
@@ -36,7 +33,12 @@ impl HostShapeKey {
         })
     }
 
-    fn find(&self, evaluated: &EvaluatedPart, part: &PartDocument) -> Option<HostShape> {
+    /// The mesh of a face has the `detail` of the view, or the picture of the face covers it.
+    fn find(
+        &self,
+        (evaluated, part): (&EvaluatedPart, &PartDocument),
+        detail: DisplayDetail,
+    ) -> Option<HostShape> {
         if self.curve {
             let item = format!("edge:{}", self.key);
             return evaluated
@@ -44,7 +46,7 @@ impl HostShapeKey {
                 .ok()
                 .map(HostShape::Curve);
         }
-        let faces = evaluated.reference_mesh(&self.key, display_mesh_options());
+        let faces = evaluated.reference_mesh(&self.key, detail);
         let triangles = faces.ok()??.into_iter().flat_map(face_corners).collect();
         Some(HostShape::Surface(triangles))
     }
@@ -81,7 +83,7 @@ impl WorkspaceState {
         if wanted.is_empty() {
             return Ok((HostShapes::new(), Vec::new()));
         }
-        let evaluated = self.evaluate_part(id)?;
+        let (evaluated, detail) = (self.evaluate_part(id)?, self.display_detail());
         let part = self
             .document(id)
             .and_then(|open| open.as_part())
@@ -90,19 +92,20 @@ impl WorkspaceState {
                     "graphics of a model part in {id:?}: expected a Part"
                 ))
             })?;
-        Ok(collect_host_shapes(wanted, &evaluated, part.document()))
+        let model = (&*evaluated, part.document());
+        Ok(collect_host_shapes(wanted, model, detail))
     }
 }
 
 fn collect_host_shapes(
     wanted: &BTreeSet<HostShapeKey>,
-    evaluated: &EvaluatedPart,
-    document: &PartDocument,
+    model: (&EvaluatedPart, &PartDocument),
+    detail: DisplayDetail,
 ) -> (HostShapes, Vec<String>) {
     let mut found = HostShapes::new();
     let mut missing = Vec::new();
     for key in wanted {
-        match key.find(evaluated, document) {
+        match key.find(model, detail) {
             Some(shape) => drop(found.insert(key.clone(), shape)),
             None => missing.push(key.key.clone()),
         }

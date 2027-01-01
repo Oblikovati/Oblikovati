@@ -116,9 +116,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         (self.is_active_part() && opacity > 0.0).then_some(opacity)
     }
 
-    /// An earlier camera with the present Xray, which is no part of the view direction.
-    pub(super) fn with_present_xray(&self, mut camera: CameraState) -> CameraState {
-        camera.optics.xray = self.workspace.camera().optics.xray;
+    /// An earlier camera with the present Xray and hidden kinds, which are no part of the view
+    /// direction.
+    pub(super) fn with_present_looks(&self, mut camera: CameraState) -> CameraState {
+        let present = self.workspace.camera().optics;
+        (camera.optics.xray, camera.optics.hidden) = (present.xray, present.hidden);
         camera
     }
 

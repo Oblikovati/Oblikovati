@@ -332,6 +332,7 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Shrink Current Selection", Glyph::Select),
             ("Transparency", Glyph::AppearanceBrowser),
             ("Draw Style", Glyph::Line),
+            ("Draw Precision", Glyph::Line),
             ("Toggles", Glyph::SketchVisibility),
             ("Show", Glyph::SketchVisibility),
             ("Shaded Anti-Alias", Glyph::AppearanceBrowser),

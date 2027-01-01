@@ -69,6 +69,26 @@ fn a_hidden_model_has_no_faces_and_takes_no_clicks() {
     assert!(!rt.current_scene().triangles.is_empty());
 }
 
+/// Fit must not leave room for a curve that the window does not show (#4405).
+#[test]
+fn fit_and_view_previous_obey_the_hidden_kinds() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_line();
+    let args = json!({"shape": "line", "points": [[0.0, -0.5, 0.0], [90.0, -0.5, 0.0]]});
+    let line = json!({"kind": "keypointCurve", "args": args});
+    call_wire(&mut rt, METHOD_FEATURES_ADD, line);
+    frame(&mut rt);
+    rt.show_all();
+    let wide = rt.workspace().camera().frustum_bounds().0;
+    set_kinds(&mut rt, "View.Toggles", &[("Curves", false)]);
+    rt.show_all();
+    let near = rt.workspace().camera().frustum_bounds().0;
+    assert!(near < wide / 4.0, "{near} of {wide}");
+    rt.start_command("View.Previous").unwrap();
+    frame(&mut rt);
+    assert!(rt.hides(ShownKind::Curves));
+}
+
 #[test]
 fn only_the_front_window_changes_without_all_windows() {
     let _lease = crate::test_context::acquire();
@@ -93,7 +113,7 @@ fn only_the_front_window_changes_without_all_windows() {
     let windows = rt.workspace.document_windows();
     assert_eq!(windows.len(), 2);
     for window in windows {
-        let hidden = rt.frame.object_looks.shown_kinds.hidden_in(window.id());
+        let hidden = rt.hidden_in(window.id());
         assert!(hidden.contains(&ShownKind::Grid), "{window:?}: {hidden:?}");
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Named, complete derived face meshes for display, not geometric decisions (#4048).
 use super::*;
+use crate::kernel::DisplayDetail;
 
 /// Display triangles retained under the exact face reference that produced them.
 /// Example: compare `key` with a selected face before coloring `triangles`.
@@ -25,7 +26,7 @@ impl NamedSolid {
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<NamedFaceMesh>, String> {
         let keys = self.face_reference_keys(history, document)?;
         let faces = keys
@@ -33,8 +34,8 @@ impl NamedSolid {
             .map(|k| self.native_face(history, document, k).cloned())
             .collect::<Result<Vec<_>, _>>()?;
         let body = self.native_shape(history, document)?;
-        let display =
-            super::super::mesh::named_face_display_triangles(body, &faces, options, true)?;
+        let detail = detail.into();
+        let display = super::super::mesh::named_face_display_triangles(body, &faces, detail, true)?;
         Ok(keys
             .into_iter()
             .zip(display)

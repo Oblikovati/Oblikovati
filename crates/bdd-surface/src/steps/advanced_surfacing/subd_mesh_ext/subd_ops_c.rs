@@ -288,6 +288,22 @@ pub(crate) fn fill_cage_hole(world: &mut BddWorld) {
     accept(world);
 }
 
+/// Make a sheet of 3 x 3 faces whose middle face has five sides. An edge that ends at a hole with four
+/// sides gives the hole a fifth one, and Single Face then fills it.
+///
+/// # Example
+/// `add_sheet_with_pentagon(world);`
+pub(crate) fn add_sheet_with_pentagon(world: &mut BddWorld) {
+    given_subd_four_sided_hole(world);
+    begin(world, INSERT_EDGE);
+    pick_edge_near(world, "Edges", [0.0, 5.0, 0.0]);
+    set_open_choice(world, "Insert Mode", "Perpendicular");
+    fill_field(world, "Parameter", "0.5");
+    accept(world);
+    fill_single_face(world, [0.0, -5.0 / 3.0, 0.0]);
+    assert_one_face_with(world, 5, 10);
+}
+
 /// Two faces side by side have six edges around them.
 #[given("a six-sided hole")]
 fn given_six_sided_hole(world: &mut BddWorld) {
@@ -297,21 +313,31 @@ fn given_six_sided_hole(world: &mut BddWorld) {
 
 #[when("I fill with Single Face")]
 fn when_fill_single_face(world: &mut BddWorld) {
+    fill_single_face(world, [-1.25, 2.5, 0.0]);
+}
+
+/// Close the hole that has an edge at `edge` with one face.
+fn fill_single_face(world: &mut BddWorld, edge: Point3) {
     begin(world, FILL_HOLE);
-    pick_edge_near(world, "Edges", [-1.25, 2.5, 0.0]);
+    pick_edge_near(world, "Edges", edge);
     set_open_choice(world, "Fill Hole Mode", "Single Face");
     accept(world);
 }
 
 #[then("one hexagonal face closes it")]
 fn then_hexagonal_face_closes_it(world: &mut BddWorld) {
+    assert_one_face_with(world, 6, 15);
+}
+
+/// The cage has `count` faces, and one of them has `sides` sides.
+fn assert_one_face_with(world: &BddWorld, sides: usize, count: usize) {
     let cage = made_cage(world);
     let sizes: Vec<usize> = cage.faces.iter().map(Vec::len).collect();
-    let hexagons = sizes.iter().filter(|size| **size == 6).count();
+    let found = sizes.iter().filter(|size| **size == sides).count();
     assert_eq!(
-        (sizes.len(), hexagons),
-        (15, 1),
-        "faces, and faces with six sides"
+        (sizes.len(), found),
+        (count, 1),
+        "faces, and faces with {sides} sides"
     );
 }
 

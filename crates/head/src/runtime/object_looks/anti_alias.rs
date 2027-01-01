@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Anti-alias of the shaded faces and of the lines, and the line widths of the view (#4405).
+//! They are options of the person for all windows and documents.
 //!
 //! The renderer has one number of samples for the complete picture. Thus the larger number of the two
 //! settings smooths a view that has faces and lines.
@@ -8,7 +9,7 @@ use super::{DesktopRuntime, number_of, options_panel};
 use crate::runtime::work_overlay::WorkOverlay;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_viewport::ViewportFaces;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, ViewLooks};
 
 pub(super) const SHADED: &str = "View.ShadedAntiAlias";
 pub(super) const WIREFRAME: &str = "View.WireframeAntiAlias";
@@ -18,7 +19,6 @@ const SAMPLES: &str = "Hardware Anti-Alias";
 const SINGLE: &str = "Single Line Width";
 const DOUBLE: &str = "Double Line Width";
 const CHOICES: [&str; 4] = ["4x", "8x", "16x", "32x"];
-const START_SAMPLES: i32 = 4;
 /// The smallest and the largest width of a line in pixels.
 const WIDTHS: [f32; 2] = [1.0, 20.0];
 
@@ -29,16 +29,21 @@ struct Smoothing {
     samples: i32,
 }
 
-impl Default for Smoothing {
-    fn default() -> Self {
+impl Smoothing {
+    fn of_faces(looks: &ViewLooks) -> Self {
         Self {
-            is_on: false,
-            samples: START_SAMPLES,
+            is_on: looks.smooth_faces,
+            samples: looks.face_samples,
         }
     }
-}
 
-impl Smoothing {
+    fn of_lines(looks: &ViewLooks) -> Self {
+        Self {
+            is_on: looks.smooth_lines,
+            samples: looks.line_samples,
+        }
+    }
+
     fn used(self) -> i32 {
         if self.is_on { self.samples } else { 0 }
     }
@@ -46,22 +51,20 @@ impl Smoothing {
 
 #[derive(Debug, Default)]
 pub(in crate::runtime) struct AntiAlias {
-    faces: Smoothing,
-    lines: Smoothing,
     /// The largest number of samples of the graphics card; `None` before the first picture.
     limit: Option<i32>,
     has_warned: bool,
 }
 
-impl AntiAlias {
-    /// The samples for each pixel of a picture, or 0 without anti-alias.
-    /// A view without edges also has lines: the curves, the sketches, and the work features.
-    fn samples_for(&self, faces: ViewportFaces) -> i32 {
-        let has_faces = matches!(faces, ViewportFaces::Lit | ViewportFaces::Gray);
-        let of_faces = if has_faces { self.faces.used() } else { 0 };
-        of_faces.max(self.lines.used())
-    }
+/// The samples for each pixel of a picture, or 0 without anti-alias.
+/// A view without edges also has lines: the curves, the sketches, and the work features.
+fn samples_of(looks: &ViewLooks, faces: ViewportFaces) -> i32 {
+    let has_faces = matches!(faces, ViewportFaces::Lit | ViewportFaces::Gray);
+    let of_faces = has_faces.then(|| Smoothing::of_faces(looks).used());
+    of_faces.unwrap_or(0).max(Smoothing::of_lines(looks).used())
+}
 
+impl AntiAlias {
     /// The number of samples that the graphics card has, and the warning when it is not `wanted`.
     /// The user sees the warning one time.
     fn supported(&mut self, wanted: i32) -> (i32, Option<String>) {
@@ -133,15 +136,16 @@ impl WorkOverlay {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn anti_alias_panel(&self, command: &str) -> Option<PropertyPanelSpec> {
-        let looks = &self.frame.object_looks;
-        let state = &looks.anti_alias;
+        let looks = self.workspace.view_looks();
+        let (faces, lines) = (Smoothing::of_faces(&looks), Smoothing::of_lines(&looks));
         let mut panel = match command {
-            SHADED => smoothing_panel([SHADED, "Shaded Anti-Alias"], state.faces),
-            WIREFRAME => smoothing_panel([WIREFRAME, "Wireframe Anti-Alias"], state.lines),
+            SHADED => smoothing_panel([SHADED, "Shaded Anti-Alias"], faces),
+            WIREFRAME => smoothing_panel([WIREFRAME, "Wireframe Anti-Alias"], lines),
             _ => return None,
         };
         let controls = &mut panel.sections[0].controls;
-        controls.extend(state.limit.map(limit_note));
+        let limit = self.frame.object_looks.anti_alias.limit;
+        controls.extend(limit.map(limit_note));
         if command == WIREFRAME {
             let widths = [(SINGLE, looks.curve_width), (DOUBLE, looks.picked_width)];
             controls.extend(widths.map(|(label, width)| width_field(label, width)));
@@ -151,8 +155,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn apply_anti_alias(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let mut wanted = smoothing_of(panel)?;
+        let mut looks = self.workspace.view_looks();
         if panel.command_id == WIREFRAME {
-            self.apply_line_widths(panel)?;
+            looks.curve_width = number_of(panel, SINGLE, WIDTHS)?;
+            looks.picked_width = number_of(panel, DOUBLE, WIDTHS)?;
         }
         let state = &mut self.frame.object_looks.anti_alias;
         if wanted.is_on {
@@ -162,23 +168,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = warning.unwrap_or_else(usual);
         }
         match panel.command_id.as_str() {
-            WIREFRAME => state.lines = wanted,
-            _ => state.faces = wanted,
+            WIREFRAME => (looks.smooth_lines, looks.line_samples) = (wanted.is_on, wanted.samples),
+            _ => (looks.smooth_faces, looks.face_samples) = (wanted.is_on, wanted.samples),
         }
-        Ok(())
-    }
-
-    fn apply_line_widths(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
-        let looks = &mut self.frame.object_looks;
-        let single = number_of(panel, SINGLE, WIDTHS)?;
-        looks.picked_width = number_of(panel, DOUBLE, WIDTHS)?;
-        looks.curve_width = single;
-        Ok(())
+        self.keep_view_looks(looks)
     }
 
     /// The samples for each pixel of a picture with these faces.
     pub(in crate::runtime) fn samples_for(&self, faces: ViewportFaces) -> i32 {
-        self.frame.object_looks.anti_alias.samples_for(faces)
+        samples_of(&self.workspace.view_looks(), faces)
     }
 
     /// Keep what the graphics card can do, for the next choice of the user.
