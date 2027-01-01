@@ -168,7 +168,10 @@ fn a_finer_picture_is_in_each_window_and_does_not_change_the_document() {
     files.keep_view_looks(chosen(0.5)).unwrap();
     assert_eq!(count(&mut files, second), (usual, generation));
     let refused = files.keep_view_looks(chosen(f64::NAN)).unwrap_err();
-    assert!(refused.to_string().contains("from 0 to 1"), "{refused}");
+    assert!(
+        refused.to_string().contains("draw precision [NaN]"),
+        "{refused}"
+    );
 }
 
 fn add_ball(files: &mut Files) {
