@@ -85,7 +85,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if hidden.contains(&ShownKind::Grid) || !self.window_shows_front_document(window) {
             return None;
         }
-        self.part_grid_for(camera)
+        self.part_grid_for(window, camera)
     }
 
     pub(super) fn lines_of_grid(&self, grid: Option<&PartGrid>) -> Vec<ViewportGridLines> {
