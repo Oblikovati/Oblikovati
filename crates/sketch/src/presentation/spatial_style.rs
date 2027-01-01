@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The curves of one sketch that do not have the usual look.
 pub(super) struct SpatialCurveLooks<'a> {
+    sketch: &'a SpatialSketch,
     construction: BTreeSet<SketchEntityId>,
     /// The curves that follow the model: copies of edges, and intersections of surfaces.
     linked: BTreeSet<SketchEntityId>,
@@ -31,6 +32,7 @@ impl<'a> SpatialCurveLooks<'a> {
         // Include Geometry marks its copies as construction, but they are solid lines.
         let construction = &sketch.construction_curves() - &linked;
         Self {
+            sketch,
             construction,
             linked,
             formats: formats.map(|it| (it.curve, &it.format)).collect(),
@@ -45,7 +47,7 @@ impl<'a> SpatialCurveLooks<'a> {
         match self.construction.contains(&curve) {
             _ if self.linked.contains(&curve) => &palette.projected,
             true => &palette.construction,
-            false => &palette.geometry,
+            false => free_or_fixed(self.sketch, curve, palette),
         }
     }
 
@@ -65,6 +67,18 @@ impl<'a> SpatialCurveLooks<'a> {
             line_style: format_line_style(line_type, is_construction, false),
             width: weight_width(positive_weight(format.map(|format| format.line_weight))),
         }
+    }
+}
+
+/// A fixed item has the color of planar geometry that cannot move (sketch3d/fix).
+pub(super) fn free_or_fixed<'p>(
+    sketch: &SpatialSketch,
+    item: SketchEntityId,
+    palette: &'p SketchOverlayPalette,
+) -> &'p Rgba {
+    match sketch.is_entity_fixed(item) {
+        true => &palette.fully_constrained,
+        false => &palette.geometry,
     }
 }
 
