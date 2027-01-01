@@ -30,7 +30,7 @@ fn blend_curve_entries() -> [SurfacingRibbonEntry; 6] {
     ]
 }
 
-fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
+fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 9] {
     [
         entry("Keypoint Line/Arc/Circle", "Surface.KeypointCurve"),
         entry("Lines", "Surface.KeypointLines"),
@@ -38,6 +38,7 @@ fn keypoint_curve_entries() -> [SurfacingRibbonEntry; 8] {
         entry("Line-arc", "Surface.KeypointLineArc"),
         entry("Circular Arc", "Surface.KeypointCircle"),
         entry("Ellipse", "Surface.KeypointEllipse"),
+        entry("Rectangle", "Surface.KeypointRectangle"),
         entry("Break & Join", "Surface.BreakJoin"),
         entry("Drag Keypoints", "Surface.DragKeypoints"),
     ]

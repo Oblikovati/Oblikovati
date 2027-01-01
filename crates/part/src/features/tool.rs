@@ -2,7 +2,7 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    direct_edit, mirror,
+    mirror,
     quantity_check::{
         extract_quantity_value, note_after, range_note, rows_error, turn_error,
         validate_quantity_value,
@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::{follow_edit, help_note, tool_prompt},
+    surfacing_slices::{follow_edit, help_note, tool_prompt, typed_word},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -22,6 +22,7 @@ use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
 mod typed_point;
+mod typed_value;
 
 /// A reference such as `face:<key>` or `body/0/edge/1`; an option is one word.
 fn is_reference(word: &str) -> bool {
@@ -165,25 +166,6 @@ impl PartInteractiveTool {
         self.continue_with("Recorded Part selection")
     }
 
-    /// The field that a number on the command line changes.
-    fn primary_quantity_id(&self) -> Option<&'static str> {
-        if self.spec.meta.command_id != "Modify.DirectEdit" {
-            let primary = self.spec.primary_quantity_id?;
-            let mut shown = self.all_fields().filter(|field| self.shows(field.id()));
-            return match self.shows(primary) {
-                true => Some(primary),
-                false => shown
-                    .find_map(FieldBlueprint::quantity_id)
-                    .or(Some(primary)),
-            };
-        }
-        let mode = match self.values.get("mode") {
-            Some(PanelValue::Choice(mode)) => Some(mode.as_str()),
-            _ => None,
-        };
-        direct_edit::primary_quantity(mode)
-    }
-
     fn requires_positive(&self, id: &str) -> bool {
         if self.offsets_a_surface(id) {
             return false;
@@ -201,27 +183,12 @@ impl PartInteractiveTool {
             && self.values.get(thicken_offset::OUTPUT) == Some(&output)
     }
 
-    fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
-        let Some(id) = self.primary_quantity_id() else {
-            let command = self.spec.meta.command_id;
-            return ToolStepOutcome::Rejected {
-                reason: format!("{command} number {value}: expected a selection or an option"),
-            };
-        };
-        if let Some(reason) = validate_primary_number(value, self.requires_positive(id)) {
-            return ToolStepOutcome::Rejected { reason };
-        }
-        let formatted = format!("{value}");
-        self.values
-            .insert(id.into(), PanelValue::Expression(formatted.clone()));
-        self.dim_focused = self.spec.meta.supports_dim_input;
-        self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
-        self.continue_with(&format!("Updated {id} to {formatted}"))
-    }
-
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
+        }
+        if typed_word(self.spec.meta.command_id, word, &mut self.values) {
+            return self.continue_with(&format!("Selected {word}"));
         }
         if let Some(id) = self.sole_text_field() {
             return self.on_panel_edit(id, PanelValue::Text(word.to_owned()));
@@ -353,18 +320,6 @@ impl PartInteractiveTool {
         }
         Ok(field)
     }
-}
-
-fn validate_primary_number(value: f64, positive: bool) -> Option<String> {
-    if !value.is_finite() || (positive && value <= 0.0) {
-        let msg = if positive {
-            "numeric magnitude must be finite and strictly positive"
-        } else {
-            "numeric parameter must be finite"
-        };
-        return Some(msg.into());
-    }
-    None
 }
 
 impl InteractiveTool for PartInteractiveTool {

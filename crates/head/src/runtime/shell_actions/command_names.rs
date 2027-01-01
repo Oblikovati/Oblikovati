@@ -150,6 +150,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Ellipse",
     ),
     (
+        "Surface.KeypointRectangle",
+        "Surface.KeypointCurve",
+        "shape",
+        "Rectangle",
+    ),
+    (
         "Surface.ReverseCurve",
         "Surface.EditCurve",
         "operation",
