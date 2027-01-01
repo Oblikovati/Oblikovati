@@ -256,11 +256,9 @@ fn part_outline(
     let args: ProjectSilhouetteArgs =
         decode_wire_arguments(METHOD_SKETCH_PROJECT_SILHOUETTE, request)
             .map_err(|cause| cause.to_string())?;
-    let mut part = clone_part(ws, doc_id)
+    let part = clone_part(ws, doc_id)
         .ok_or_else(|| format!("document {doc_id:?}: expected an open part"))?;
-    let evaluated = ws.part_service_mut(doc_id).evaluate(&mut part);
-    evaluated
-        .and_then(|solid| solid.silhouette_curves(&part, &args))
+    PartFeatureSlice::silhouette_outline(&part, ws.part_service_mut(doc_id), &args)
         .map_err(|cause| cause.to_string())
 }
 

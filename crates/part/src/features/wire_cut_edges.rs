@@ -84,7 +84,7 @@ fn follow_section(
 
 /// Keep the cause on a sketch whose linked geometry did not follow, and remove it when the
 /// geometry follows again. Returns true when the part changed.
-fn record_followed(
+pub(super) fn record_followed(
     doc: &mut PartDocument,
     link: (DocumentSketchId, &'static str),
     followed: Result<bool, DomainError>,
@@ -98,7 +98,7 @@ fn record_followed(
 /// The model that the plane of the sketch cuts: the state before the first feature that reads the
 /// sketch. A later feature can put the profile of the sketch into an older body, and the section of
 /// that body would then put the profile into the sketch again (#4405).
-fn section_source(
+pub(super) fn section_source(
     doc: &PartDocument,
     eval: &mut PartEvaluationService,
     sketch: DocumentSketchId,

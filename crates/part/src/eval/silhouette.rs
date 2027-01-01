@@ -43,7 +43,15 @@ impl EvaluatedPart {
         part: &PartDocument,
         args: &ProjectSilhouetteArgs,
     ) -> Result<Vec<PlanarCurve>, DomainError> {
-        let plane = self.silhouette_plane(part, args.sketch_index)?;
+        self.silhouette_on(self.silhouette_plane(part, args.sketch_index)?, args)
+    }
+
+    /// The silhouette on a plane that the caller knows, which ignores the sketch of the request.
+    pub(crate) fn silhouette_on(
+        &self,
+        plane: SketchPlane,
+        args: &ProjectSilhouetteArgs,
+    ) -> Result<Vec<PlanarCurve>, DomainError> {
         let targets = self.silhouette_targets(args.face_ref.trim())?;
         let mut curves = Vec::new();
         for target in &targets {
