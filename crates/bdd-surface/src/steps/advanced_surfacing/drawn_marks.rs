@@ -63,6 +63,35 @@ pub(crate) fn line_width(world: &mut BddWorld, at: Point3) -> usize {
     widths.max().unwrap_or_default()
 }
 
+/// The part of a line along X through `at` that has ink, from 0 to 1. A dotted line has less than
+/// a solid one. The camera looks down at the place.
+///
+/// # Example
+/// `let is_solid = line_ink(world, [5.0, 0.8, 0.0]) > 0.95;`
+pub(crate) fn line_ink(world: &mut BddWorld, at: Point3) -> f64 {
+    look_down_at(world, at);
+    world.settle_input();
+    let [x, y] = pixel_of(world, at);
+    let side = 2 * REACH;
+    let blocks = [-4, -3, -2, -1, 0, 1, 2, 3].map(|step| [x + step * side, y - REACH, side, side]);
+    let pictures = pictures_at(world, &blocks, side as usize);
+    let columns = pictures.iter().flat_map(|picture| {
+        let column = |start: usize| picture.iter().skip(start).step_by(side as usize);
+        (0..side as usize).map(move |start| column(start).copied().collect::<Vec<_>>())
+    });
+    let inked: Vec<bool> = columns.map(|column| has_dark_mark(&column)).collect();
+    inked.iter().filter(|has_ink| **has_ink).count() as f64 / inked.len() as f64
+}
+
+/// The column has a pixel near its middle that is darker than both of its ends.
+fn has_dark_mark(column: &[[u8; 3]]) -> bool {
+    let light = |colour: &[u8; 3]| colour.iter().map(|part| u16::from(*part)).sum::<u16>();
+    let ends = light(&column[0]).min(light(&column[column.len() - 1]));
+    let middle = column.len() / 3..column.len() * 2 / 3;
+    let darkest = column[middle].iter().map(light).min();
+    darkest.is_some_and(|dark| dark + 3 * u16::from(VISIBLE) <= ends)
+}
+
 /// Colours at `places`, when the camera looks down at `target`.
 fn colours_at(world: &mut BddWorld, target: Point3, places: &[Point3]) -> Vec<f64> {
     look_down_at(world, target);
@@ -336,6 +365,17 @@ mod tests {
         let marks = [line, dot, empty].map(|it| station_mark(&it, side));
         let (hollow, filled) = (StationMark::HollowTriangle, StationMark::FilledCircle);
         assert_eq!(marks, [Some(hollow), Some(filled), None]);
+    }
+
+    #[test]
+    fn only_a_dark_pixel_in_the_middle_is_ink() {
+        let mut column = [BRIGHT; 9];
+        assert!(!has_dark_mark(&column));
+        column[4] = DARK;
+        assert!(has_dark_mark(&column));
+        // A step from a bright face to a dark face is not a line.
+        column[4..].fill(DARK);
+        assert!(!has_dark_mark(&column));
     }
 
     #[test]

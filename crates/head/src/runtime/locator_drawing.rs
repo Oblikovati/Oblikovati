@@ -42,8 +42,11 @@ pub(super) struct DrawnLocator {
     /// The place that the user can move along its curve.
     pub(super) marker: Option<[f64; 3]>,
     check: (Vec<Station>, Vec<EdgeResult>),
+    /// The lines of a comb, each with whether the check passes there.
+    comb: Vec<CombLine>,
 }
 
+type CombLine = (Vec<[f64; 3]>, bool);
 /// A place, and the value that is too large there.
 type Station = ([f64; 3], Option<String>);
 /// A place on an edge, the text of its result, and whether it passes.
@@ -54,7 +57,7 @@ impl DrawnLocator {
         row: GuiBrowserLocator,
         (labels, is_note): (Vec<Label>, bool),
         (lines, marks, marker): Shapes,
-        check: (Vec<Station>, Vec<EdgeResult>),
+        (check, comb): ((Vec<Station>, Vec<EdgeResult>), Vec<CombLine>),
     ) -> Self {
         Self {
             row,
@@ -64,6 +67,7 @@ impl DrawnLocator {
             marks,
             marker,
             check,
+            comb,
         }
     }
 }
@@ -103,7 +107,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let shown = shown.map_err(|cause| cause.to_string())?;
         let drawn = shown.into_iter().map(|it| {
             let row = locator_row((it.id, it.name), !it.hidden, it.details, it.problem);
-            let (shapes, check) = ((it.lines, it.marks, it.marker), (it.stations, it.edges));
+            let shapes = (it.lines, it.marks, it.marker);
+            let check = ((it.stations, it.edges), it.comb);
             DrawnLocator::new(row, (it.labels, it.is_note), shapes, check)
         });
         Ok(drawn.collect())
@@ -164,8 +169,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 lines.push((ends.to_vec(), color, String::new()));
             }
         }
+        lines.extend(self.comb_lines(locator));
         self.draw_locator_labels(locator, &mut commands.backed_labels);
         self.draw_check(locator, commands);
+    }
+
+    /// The comb of a check has the colors of its marks. A line with an end behind the camera is not drawn.
+    fn comb_lines(&self, locator: &DrawnLocator) -> impl Iterator<Item = Line> {
+        locator.comb.iter().filter_map(|(path, passes)| {
+            let pixels = path.iter().map(|at| self.badge_pixel(*at));
+            let pixels = pixels.collect::<Option<Vec<_>>>()?;
+            Some((pixels, if *passes { PASS } else { MISS }, String::new()))
+        })
     }
 
     fn locator_color(&self, locator: &DrawnLocator) -> [f32; 4] {

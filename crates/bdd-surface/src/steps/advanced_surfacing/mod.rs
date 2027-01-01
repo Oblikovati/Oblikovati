@@ -6,6 +6,7 @@ pub(crate) mod assertions;
 mod audit;
 mod captured_panel;
 mod captured_switch;
+mod captured_toolbox;
 mod domain_checks;
 mod drawn_marks;
 mod edit_panel;

@@ -16,7 +16,7 @@ use super::edge_eval::clamped_bezier_knots;
 pub use super::fillet_contact::FilletContact;
 use super::fillet_crown::FilletCrown;
 pub use super::fillet_size::FilletSize;
-use super::fillet_solver::FilletStation;
+use super::fillet_solver::{FilletStation, NO_CONTACT};
 use super::fillet_spans::FilletSpans;
 use super::fillet_spine::FilletSpine;
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
@@ -269,11 +269,11 @@ fn trace_with_flip_hint(
         Ok(spine) => return Ok(spine),
         Err(err) => err,
     };
-    if err.contains("No fillet: sets do not meet within radius") {
+    if err.contains(NO_CONTACT) {
         let tried = [(spec.flip_normal_a, spec.flip_normal_b)];
         if let Some((fa, fb)) = spec.probe_working_flip_combination(&tried, init_r, n) {
             return Err(format!(
-                "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
+                "{NO_CONTACT} (flipNormalA={fa}, flipNormalB={fb} succeeds)"
             ));
         }
     }

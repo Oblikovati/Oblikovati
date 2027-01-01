@@ -95,3 +95,21 @@ fn a_curve_with_two_points_refuses_to_lose_one() {
     let panel = rt.shell.property_panel().active_spec().unwrap();
     assert!(panel.diagnostics[0].message.contains(refusal));
 }
+
+/// A tool that picks points shows the hidden ones while its panel is open (#4405).
+#[test]
+fn a_click_hides_the_points_of_the_curve_and_undo_shows_them() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_curve(&[[0.2, 0.5], [1.8, 0.5]]);
+    choose(&mut rt, super::HIDE);
+    click(&mut rt, [1.0, 0.5]);
+    let status = rt.status_message().to_owned();
+    assert_eq!(status, "The blend points of the curve are hidden");
+    assert_eq!(rt.blend_point_marks().unwrap()[0].len(), 0);
+    rt.start_command("Surface.PickBlendPoint").unwrap();
+    assert_eq!(places(&mut rt).len(), 2);
+    rt.start_command(TOOL).unwrap();
+    assert_eq!(places(&mut rt).len(), 0);
+    call_wire(&mut rt, "transaction.undo", json!({}));
+    assert_eq!(places(&mut rt).len(), 2);
+}

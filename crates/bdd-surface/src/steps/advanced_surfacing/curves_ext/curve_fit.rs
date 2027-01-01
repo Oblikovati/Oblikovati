@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Fit Curve: the application has it as the operation Rebuild of Edit Curve (#4405).
+//! Fit Curve: the application has it as Rebuild Curve (#4405).
 
 use crate::{
     steps::{
         advanced_surfacing::{
             audit::notes::{recall, remember},
-            edit_panel::{self, set_open_choice},
+            edit_panel,
             geometry_probe::{Point3, distance, edge_degree, edge_samples, edge_spans, points},
             shared::create_cv_curve,
             tool_picks::{accept, begin, made, pick_edge_near},
@@ -37,8 +37,7 @@ fn given_dense_section(world: &mut BddWorld) {
 
 #[when("I fit a degree 5 curve with one span")]
 fn when_fit_one_span(world: &mut BddWorld) {
-    begin(world, "Surface.EditCurve");
-    set_open_choice(world, "Operation", "Rebuild");
+    begin(world, "Rebuild Curve");
     // The fit replaces its input, thus the shape of the input is read before it.
     let places = edge_samples(world, SECTION, 0, PLACES);
     remember(world, SECTION, &places.concat());

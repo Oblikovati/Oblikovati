@@ -318,7 +318,7 @@ fn add_curve_entity_to_recipe(
         }
         k if is_spline_kind(k) => entities_curves::add_spline(recipe, ids, request),
         k if k == SKETCH3_D_ENTITY_HELICAL.0.as_ref() || k == "helix" => {
-            entities_curves::add_helix(params, recipe, ids, request)
+            entities_helix::add_helix(params, recipe, ids, request)
         }
         k if k == SKETCH3_D_ENTITY_EQUATION_CURVE.0.as_ref() => {
             entities_curves::add_equation_curve(recipe, ids, request)

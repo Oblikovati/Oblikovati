@@ -15,6 +15,7 @@ mod window_events;
 fn scene() -> ViewportScene {
     ViewportScene {
         background: [0., 0., 1.],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             face_index: None,
             positions: [[-8., -8., 0.], [8., -8., 0.], [0., 8., 0.]],

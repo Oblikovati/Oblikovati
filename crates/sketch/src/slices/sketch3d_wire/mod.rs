@@ -6,6 +6,7 @@ mod constraints;
 mod dimensions;
 mod entities;
 mod entities_curves;
+mod entities_helix;
 mod host_context;
 mod lifecycle;
 mod model_curves;
@@ -301,7 +302,7 @@ fn dispatch_wire_command_geom(
             let args = decode_args(method, req)?;
             surface_curves::add(ctx.sketches, ctx.params, ctx.ids, ctx.host, args)
         }
-        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(ctx.sketches, ctx.params, req),
+        METHOD_SKETCH3_D_EDIT_HELIX => entities_helix::edit_helix(ctx.sketches, ctx.params, req),
         METHOD_SKETCH3_D_INCLUDE => {
             advanced::include(ctx.sketches, ctx.ids, ctx.host, decode_args(method, req)?)
         }

@@ -4,6 +4,7 @@
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
 mod panel;
+mod rebuild;
 mod shown;
 mod wire_add;
 
@@ -16,10 +17,14 @@ use crate::{
     },
 };
 pub(crate) use panel::is_shown;
+pub(crate) use rebuild::{COMMAND as REBUILD_COMMAND, REBUILD_CURVE_SPEC};
 pub(crate) use wire_add::{EDIT_CURVE_ARGS, add_edited_curve};
 
 pub(crate) const COMMAND: &str = "Surface.EditCurve";
 pub(crate) const KIND_EDIT_CURVE: &str = "editCurve";
+
+/// The operation with a panel of its own.
+const REBUILD: &str = "rebuild";
 
 /// One operation: panel text, API name, and the arguments that it reads.
 struct CurveTool {
@@ -40,8 +45,8 @@ const TOOLS: [CurveTool; 9] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
-        "rebuild",
-        &["curve", "operation", "degree", "spans"],
+        REBUILD,
+        &["curve", "operation", "degree", "spans", KEEP_ORIGINALS],
     ),
     tool(
         "Fair",
@@ -105,7 +110,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Offset|Project|Trim|Combine|Line Tangent]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Fair|Offset|Project|Trim|Combine|Line Tangent]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,

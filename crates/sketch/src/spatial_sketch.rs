@@ -90,6 +90,9 @@ pub use tangent::{SpatialSketchTangentConstraint, align_spline_cv_tangent_to_lin
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::SpatialSketchHelix;
+#[path = "spatial_sketch_helix_variation.rs"]
+mod helix_variation;
+pub use helix_variation::{HelixFlatEnd, HelixRow, HelixVariation};
 #[path = "spatial_sketch_spline.rs"]
 mod spline;
 pub use spline::*;

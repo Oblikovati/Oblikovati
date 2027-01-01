@@ -312,7 +312,7 @@ fn helical_spring_recomputes_when_helix_diameter_changes() {
     history
         .edit(&t4, |snap, _| {
             let cur = snap.sketches.spatial(DocumentSketchId(1)).unwrap().clone();
-            let mut h = cur.helices()[0];
+            let mut h = cur.helices()[0].clone();
             h.diameter = 2.4;
             let updated = cur.with_helices(vec![h]).unwrap();
             snap.sketches.replace_spatial(updated)

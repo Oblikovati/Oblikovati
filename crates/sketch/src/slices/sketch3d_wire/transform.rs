@@ -5,7 +5,8 @@
 use super::*;
 use crate::{
     spatial_sketch::{
-        SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe, delete_entities::drop_entities,
+        SpatialSketchHelix, SpatialSketchLine, SpatialSketchPoint, SpatialSketchRecipe,
+        delete_entities::drop_entities,
     },
     tolerances::PARAMETRIC_TOL,
 };
@@ -154,12 +155,8 @@ fn validate_selection(recipe: &SpatialSketchRecipe, selection: &[u64]) -> Result
 
 fn collect_point_ids(recipe: &SpatialSketchRecipe, selection: &[u64]) -> BTreeSet<SketchEntityId> {
     let sel: BTreeSet<SketchEntityId> = selection.iter().map(|&id| SketchEntityId(id)).collect();
-    let mut pts: BTreeSet<SketchEntityId> = recipe
-        .points
-        .iter()
-        .filter(|p| sel.contains(&p.id))
-        .map(|p| p.id)
-        .collect();
+    let points = recipe.points.iter().map(|p| p.id);
+    let mut pts: BTreeSet<SketchEntityId> = points.filter(|id| sel.contains(id)).collect();
     for l in recipe.lines.iter().filter(|l| sel.contains(&l.id)) {
         pts.extend(l.endpoints);
     }
@@ -168,6 +165,9 @@ fn collect_point_ids(recipe: &SpatialSketchRecipe, selection: &[u64]) -> BTreeSe
     }
     for s in recipe.splines.iter().filter(|s| sel.contains(&s.id)) {
         pts.extend(&s.control_vertices);
+    }
+    for h in recipe.helices.iter().filter(|h| sel.contains(&h.id)) {
+        pts.extend(h.endpoints.into_iter().flatten());
     }
     pts
 }
@@ -182,9 +182,7 @@ fn translate_selection(recipe: &mut SpatialSketchRecipe, selection: &[u64], v: [
         c.center = add3(c.center, v);
     }
     for h in recipe.helices.iter_mut().filter(|h| sel.contains(&h.id)) {
-        h.axis_start = add3(h.axis_start, v);
-        h.axis_end = add3(h.axis_end, v);
-        h.start_point = add3(h.start_point, v);
+        move_helix(h, v);
     }
 }
 
@@ -198,7 +196,33 @@ fn copy_selection(
     let (pt_map, mut created) = copy_selected_points(recipe, ids, &pts, selection, v)?;
     copy_selected_lines(recipe, ids, &pt_map, selection, &mut created)?;
     copy_selected_circles(recipe, ids, selection, v, &mut created)?;
+    copy_selected_helices(recipe, ids, (&pt_map, selection, v), &mut created)?;
     Ok(created)
+}
+
+fn copy_selected_helices(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &mut RecipeIdAllocator,
+    (points, selection, v): (&BTreeMap<SketchEntityId, SketchEntityId>, &[u64], [f64; 3]),
+    created: &mut Vec<u64>,
+) -> Result<(), Error> {
+    let mut copies = recipe.helices.clone();
+    copies.retain(|helix| selection.contains(&helix.id.0));
+    for mut helix in copies {
+        helix.id = alloc_entity_id(ids)?;
+        move_helix(&mut helix, v);
+        let copy_of = |end| points.get(&end).copied().unwrap_or(end);
+        helix.endpoints = helix.endpoints.map(|ends| ends.map(copy_of));
+        created.push(helix.id.0);
+        recipe.helices.push(helix);
+    }
+    Ok(())
+}
+
+fn move_helix(helix: &mut SpatialSketchHelix, v: [f64; 3]) {
+    helix.axis_start = add3(helix.axis_start, v);
+    helix.axis_end = add3(helix.axis_end, v);
+    helix.start_point = add3(helix.start_point, v);
 }
 
 fn copy_selected_circles(

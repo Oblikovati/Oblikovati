@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Compile-time exhaustive dispatch table and definition-to-kind classification for all
-//! [`PartFeatureKind`] vertical slices.
+//! Dispatch table and definition-to-kind classification for all [`PartFeatureKind`] slices.
 
 use crate::{
     feature::{
@@ -16,9 +15,10 @@ use crate::{
         spec::PartSliceSpec,
         split,
         surfacing_slices::{
-            self, attach, contour, curve_edit, curve_fillet, curve_surface, detach,
-            freeform_bridge, freeform_edits, freeform_face, freeform_mirror, freeform_round,
-            freeform_thicken, keypoint_curve,
+            self, attach, contour,
+            curve_edit::{EDIT_CURVE_SPEC, REBUILD_CURVE_SPEC},
+            curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits, freeform_face,
+            freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
             object_copy::{OBJECT_COPY_SPEC, OBJECT_MIRROR_SPEC},
             planarize, project_curve, reverse_uv, subdiv_revolve, surface_curve, surface_primitive,
             surface_repair, symmetric_fillet,
@@ -30,10 +30,10 @@ use crate::{
 };
 
 pub(super) const fn solid_kind_from_def(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
-    if let Some(k) = sketch_solid_kind(def) {
-        return Some(k);
+    match sketch_solid_kind(def) {
+        None => dressup_and_pattern_kind(def),
+        found => found,
     }
-    dressup_and_pattern_kind(def)
 }
 
 const fn sketch_solid_kind(def: &PartFeatureDefinition) -> Option<PartFeatureKind> {
@@ -370,7 +370,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::SurfacePrimitive,
         &surface_primitive::PRIMITIVE_SPEC,
     ),
-    (PartFeatureKind::EditCurve, &curve_edit::EDIT_CURVE_SPEC),
+    (PartFeatureKind::EditCurve, &EDIT_CURVE_SPEC),
     (
         PartFeatureKind::KeypointCurve,
         &keypoint_curve::KEYPOINT_CURVE_SPEC,
@@ -451,6 +451,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::ZeroTransforms, &ZERO_TRANSFORMS_SPEC),
     (PartFeatureKind::ObjectCopy, &OBJECT_COPY_SPEC),
     (PartFeatureKind::ObjectMirror, &OBJECT_MIRROR_SPEC),
+    (PartFeatureKind::RebuildCurve, &REBUILD_CURVE_SPEC),
 ];
 
 const _: () = {
@@ -490,8 +491,7 @@ fn upsert_feature(
     recipe: &PartFeatureDefinition,
 ) -> Result<(), oblikovati_foundation::DomainError> {
     if doc.features().get(id).is_ok() {
-        doc.replace_feature(id, recipe.clone())?;
-        return Ok(());
+        return doc.replace_feature(id, recipe.clone()).map(|_| ());
     }
     let name = format!("{} {}", kind.label(), doc.features().features().len() + 1);
     doc.append_feature(&name, recipe.clone())?;

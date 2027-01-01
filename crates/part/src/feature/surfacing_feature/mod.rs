@@ -34,6 +34,7 @@ pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
 mod freeform_promote;
+mod implied_symmetry;
 pub mod inputs;
 mod inputs_face_key;
 mod inputs_resolve;

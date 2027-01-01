@@ -149,8 +149,8 @@ fn all_connected_surfaces_are_one_side() {
         .unwrap();
     let face = face[0].parse().unwrap();
     let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
-    let one = evaluated.side_faces(&face, false).unwrap();
-    let all = evaluated.side_faces(&face, true).unwrap();
+    let one = evaluated.side_faces(&face, None).unwrap();
+    let all = evaluated.side_faces(&face, Some(&face)).unwrap();
     assert_eq!(one.len(), 1);
     assert_eq!(border_edges(&one).unwrap().len(), 4);
     assert!(all.len() >= 6, "{} faces", all.len());
@@ -158,6 +158,37 @@ fn all_connected_surfaces_are_one_side() {
         border_edges(&all).unwrap().is_empty(),
         "a closed body has no border"
     );
+}
+
+/// Two bodies of 50 mm along X beside each other are one side, thus the gap goes along both of them.
+#[test]
+fn a_side_goes_on_in_the_next_body() {
+    let mut model = two_sides([0.3, 0.3]);
+    let next = [10.0, 15.0, 20.0];
+    let row = |y: f64, slope: f64| next.map(|x| [x, y + (x - 10.0) * slope, 0.0]);
+    for [near, far, slope] in [[-5.0, 0.0, 0.0], [0.3, 5.0, 0.01]] {
+        let middle = 0.5 * (near + far);
+        let rows = [row(near, slope), row(middle, slope), row(far, slope)];
+        model.add("networkSurface", &json!({ "uCurves": rows }));
+    }
+    let id = model.measure(GAP, &ON_SIDES, &[switched("Surfaces", false)]);
+    assert_eq!(texts(&model.shown()), ["Min: 3 mm", "Max: 3 mm"]);
+    model
+        .doc
+        .change_locator((id, &[switched("Surfaces", true)], DOWN))
+        .unwrap();
+    let evaluated = model.eval.evaluate(&mut model.doc).unwrap();
+    let anchors = model.doc.extras.locators[0].anchors.clone();
+    let side = evaluated
+        .side_faces(&anchors[1], Some(&anchors[0]))
+        .unwrap();
+    assert_eq!(side.len(), 2);
+    assert_eq!(
+        border_edges(&side).unwrap().len(),
+        6,
+        "no border between them"
+    );
+    assert_eq!(model.shown().problem, None);
 }
 
 /// The text of a field is empty for a moment while the user types a new number.

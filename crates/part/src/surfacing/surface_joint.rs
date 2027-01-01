@@ -17,6 +17,9 @@ pub(crate) struct JointDifference {
     pub(crate) curvature_ratio: f64,
     /// The difference of the curvature rates as a part of the larger one.
     pub(crate) rate_ratio: f64,
+    /// The normal curvature (1/cm) of each surface across the joint, positive to the side of the
+    /// normal of the first one.
+    pub(crate) curvatures: [f64; 2],
 }
 
 impl JointDifference {
@@ -39,16 +42,27 @@ impl JointDifference {
         });
         let [[bend, rate], [other_bend, other_rate]] = [bends[0]?, bends[1]?];
         let angle = norm(cross(normal, other)).atan2(dot(normal, other));
-        Some(Self {
-            angle_deg: angle.to_degrees(),
-            curvature_ratio: relative_difference([bend, other_bend]),
-            rate_ratio: relative_difference([rate, other_rate]),
-        })
+        let (curvatures, rates) = ([bend, other_bend], [rate, other_rate]);
+        Some(Self::of_sections(angle.to_degrees(), curvatures, rates))
     }
 
-    /// The larger one of each difference.
-    pub(crate) fn worst(self, other: Self) -> Self {
+    /// The difference of two sections with these curvatures (1/cm) and curvature rates (1/cm²).
+    ///
+    /// Example: `JointDifference::of_sections(0.0, [2.0, 1.0], [0.0; 2]).curvature_ratio` is `0.5`.
+    pub(crate) fn of_sections(angle_deg: f64, curvatures: [f64; 2], rates: [f64; 2]) -> Self {
         Self {
+            angle_deg,
+            curvature_ratio: relative_difference(curvatures),
+            rate_ratio: relative_difference(rates),
+            curvatures,
+        }
+    }
+
+    /// The larger one of each difference, and the curvatures with the larger difference.
+    pub(crate) fn worst(self, other: Self) -> Self {
+        let is_first = self.curvature_ratio >= other.curvature_ratio;
+        Self {
+            curvatures: if is_first { self } else { other }.curvatures,
             angle_deg: self.angle_deg.max(other.angle_deg),
             curvature_ratio: self.curvature_ratio.max(other.curvature_ratio),
             rate_ratio: self.rate_ratio.max(other.rate_ratio),
