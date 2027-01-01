@@ -17,7 +17,8 @@ pub(crate) use oblikovati_bdd_core::steps::advanced_surfacing::shared::{
 };
 use serde_json::{Value, json};
 
-/// Add a first-class surfacing feature through `features.add` without swallowing errors.
+/// Add a first-class surfacing feature through `features.add`. The feature must be healthy: an
+/// unhealthy one makes no body, and the steps after it would check another model (#4405).
 pub(crate) fn add_feature(world: &mut BddWorld, kind: &str, payload: Value) -> Value {
     ensure_part_doc(world);
     let args = JsonValue::parse(&payload.to_string()).expect("valid feature args JSON");
@@ -30,7 +31,18 @@ pub(crate) fn add_feature(world: &mut BddWorld, kind: &str, payload: Value) -> V
             args,
         })
         .unwrap_or_else(|e| panic!("features.add({kind}) failed: {e}"));
-    serde_json::to_value(&reply).expect("serialize feature reply")
+    let reply = serde_json::to_value(&reply).expect("serialize feature reply");
+    assert_feature_reply_healthy(kind, &payload, &reply);
+    reply
+}
+
+/// Refuse the reply of `features.add` for a feature that is not healthy, and show the cause.
+fn assert_feature_reply_healthy(kind: &str, payload: &Value, reply: &Value) {
+    let health = reply["health"].as_str().unwrap_or_default();
+    assert!(
+        ["", "healthy"].contains(&health),
+        "features.add({kind}) made an unhealthy feature: {health:?}; its arguments are {payload}"
+    );
 }
 
 /// Submit a command line that is expected to fail or produce a diagnostic error.
