@@ -5,7 +5,7 @@ use super::{
     BodyKind, CvGroup, NO_LOOP,
     cv_net::{Cell, CvNet, Place, distance},
     loops::Boundary,
-    pixel_window::{Pixel, PixelWindow, gap_to_line, is_inside},
+    pixel_window::{Pixel, gap_to_line, is_inside},
 };
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::BodyInfo;
@@ -32,19 +32,16 @@ fn groups_of(net: &CvNet, group: CvGroup) -> Vec<Group> {
         items: cells.iter().map(|cell| net.item(*cell)).collect(),
         corners: corners.iter().map(|cell| net.place(*cell)).collect(),
     };
+    let segments = || net.segments().into_iter();
     match group {
-        CvGroup::One => net.cells().iter().map(|it| made(&[*it], &[*it])).collect(),
-        CvGroup::Segment => {
-            let segments = net.segments().into_iter();
-            segments.map(|(ends, _)| made(&ends, &ends)).collect()
+        CvGroup::One | CvGroup::EditPoint => {
+            net.cells().iter().map(|it| made(&[*it], &[*it])).collect()
         }
+        CvGroup::Segment => segments().map(|(ends, _)| made(&ends, &ends)).collect(),
         CvGroup::Face => net.faces().iter().map(|it| made(it, it)).collect(),
-        CvGroup::Row => {
-            let segments = net.segments().into_iter();
-            segments
-                .map(|(ends, axis)| made(&ends, &net.row_through(ends[0], axis)))
-                .collect()
-        }
+        CvGroup::Row => segments()
+            .map(|(ends, axis)| made(&ends, &net.row_through(ends[0], axis)))
+            .collect(),
     }
 }
 
@@ -75,7 +72,11 @@ pub(super) fn without_repeats(items: Vec<String>) -> Vec<String> {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     fn vertex_groups(&mut self, group: CvGroup) -> Result<Vec<(Group, Vec<Pixel>)>, String> {
         let nets = self.cv_nets()?;
-        let groups = nets.iter().flat_map(|net| groups_of(net, group));
+        let wants_edit_points = group == CvGroup::EditPoint;
+        let nets = nets
+            .iter()
+            .filter(|net| net.is_edit_points() == wants_edit_points);
+        let groups = nets.flat_map(|net| groups_of(net, group));
         let shown = groups.filter_map(|group| {
             let corners = group.corners.iter().map(|at| self.view_pixel(*at));
             let corners = corners.collect::<Option<Vec<_>>>()?;
@@ -94,7 +95,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(edge.map(|(_, item)| item).into_iter().collect())
             }
             CvGroup::Face => self.subdivision_face_at(at),
-            CvGroup::One | CvGroup::Row => Ok(Vec::new()),
+            CvGroup::One | CvGroup::EditPoint | CvGroup::Row => Ok(Vec::new()),
         }
     }
 
@@ -118,10 +119,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn vertices_in(
         &mut self,
         group: CvGroup,
-        window: PixelWindow,
+        is_taken: impl Fn(&[[Pixel; 2]]) -> bool,
     ) -> Result<Vec<String>, String> {
         let groups = self.vertex_groups(group)?.into_iter();
-        let hit = groups.filter(|(_, corners)| window.takes(&border(corners)));
+        let hit = groups.filter(|(_, corners)| is_taken(&border(corners)));
         Ok(without_repeats(
             hit.flat_map(|(group, _)| group.items).collect(),
         ))

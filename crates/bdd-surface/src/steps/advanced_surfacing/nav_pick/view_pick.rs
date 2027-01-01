@@ -13,7 +13,7 @@ use crate::{
             geometry_probe::{
                 Point3, SAME_POINT_CM, edge_samples, face_key, feature_body, nearest_on_edge,
             },
-            shared::start_named_tool,
+            shared::{click_ui_widget, start_named_tool},
         },
         drawing::frame_probe::pictures_at,
         shell::live_controls::eventually,
@@ -34,6 +34,16 @@ const PICKED_COLOURS: [[u8; 3]; 2] = [[94, 234, 212], [45, 212, 191]];
 pub(crate) fn pick_with(world: &mut BddWorld, tool: &str, name: &str) {
     start_named_tool(world, tool);
     click_panel(world, name);
+}
+
+/// Start a selection tool that has options, and close its panel with OK. The panel covers the left
+/// part of the view, and the tool goes on without it.
+///
+/// # Example
+/// `start_pick(world, "Pick CV");`
+pub(crate) fn start_pick(world: &mut BddWorld, tool: &str) {
+    start_named_tool(world, tool);
+    click_ui_widget(world, "OK");
 }
 
 /// Start `tool`, look down at the place `at` in cm, and click it.

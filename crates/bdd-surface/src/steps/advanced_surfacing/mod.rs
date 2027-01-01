@@ -4,6 +4,7 @@
 mod accept_buttons;
 pub(crate) mod assertions;
 mod audit;
+mod captured_buttons;
 mod captured_panel;
 mod captured_switch;
 mod captured_toolbox;

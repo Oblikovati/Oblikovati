@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 const PREFIX: &str = "cv:";
+const EDIT_POINT: &str = "ep:";
 /// tol:contact - two rows of CVs at one place (cm) are the two sides of a seam.
 const SEAM_GAP_CM: f64 = 1e-6;
 
@@ -16,6 +17,8 @@ pub(super) type Place = [f64; 3];
 pub(super) struct CvNet {
     /// The keys of the body and of its face or edge.
     owner: [String; 2],
+    /// The start of the text of its items.
+    prefix: &'static str,
     size: Cell,
     /// The last row (column) is at the same place as the first one.
     closed: [bool; 2],
@@ -30,12 +33,27 @@ impl CvNet {
         }
         let mut net = Self {
             owner,
+            prefix: PREFIX,
             size,
             closed: [false; 2],
             places,
         };
         net.closed = [0, 1].map(|axis| net.has_seam(axis));
         Some(net)
+    }
+
+    /// The places are the edit points of a curve, and not its CVs.
+    pub(super) fn of_edit_points(mut self) -> Self {
+        self.prefix = EDIT_POINT;
+        self
+    }
+
+    pub(super) fn is_edit_points(&self) -> bool {
+        self.prefix == EDIT_POINT
+    }
+
+    pub(super) fn size(&self) -> Cell {
+        self.size
     }
 
     /// The key of the body that has this net.
@@ -68,12 +86,12 @@ impl CvNet {
     pub(super) fn item(&self, cell: Cell) -> String {
         let [row, column] = self.seam_cell(cell);
         let [body, part] = &self.owner;
-        format!("{PREFIX}{body}:{part}:{row}:{column}")
+        format!("{}{body}:{part}:{row}:{column}", self.prefix)
     }
 
     /// The cell of `item`; `None` for an item of another net.
     pub(super) fn cell_of(&self, item: &str) -> Option<Cell> {
-        let mut words = item.strip_prefix(PREFIX)?.split(':');
+        let mut words = item.strip_prefix(self.prefix)?.split(':');
         let is_own = self.owner.iter().all(|key| words.next() == Some(key));
         let mut number = || words.next()?.parse().ok();
         let cell: Cell = [number()?, number()?];
@@ -177,9 +195,9 @@ pub(super) fn distance(a: Place, b: Place) -> f64 {
     (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 
-/// The item is a control vertex.
+/// The item is a control vertex or an edit point.
 pub(in crate::runtime) fn is_cv(item: &str) -> bool {
-    item.starts_with(PREFIX)
+    item.starts_with(PREFIX) || item.starts_with(EDIT_POINT)
 }
 
 #[cfg(test)]

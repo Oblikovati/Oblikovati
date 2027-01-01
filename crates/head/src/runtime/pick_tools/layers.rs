@@ -16,7 +16,7 @@ fn layer_of(layers: &[BodyCollectionInfo], body: &BodyInfo) -> Option<usize> {
 }
 
 /// The items of the `bodies` that are on a layer of one of the `hit` items.
-fn on_same_layers(
+pub(super) fn on_same_layers(
     layers: &[BodyCollectionInfo],
     bodies: &[BodyInfo],
     hit: &[String],
@@ -38,10 +38,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(hit);
         }
         let mut bodies = self.bodies_of(BodyKind::Layer)?;
+        self.leave_out_locked_layers(&mut bodies);
+        Ok(on_same_layers(self.layers(), &bodies, &hit))
+    }
+
+    pub(super) fn layers(&self) -> &[BodyCollectionInfo] {
         let part = self.workspace.active_document().and_then(|it| it.as_part());
-        let layers = part.map_or(&[][..], |part| part.document().collections());
+        part.map_or(&[][..], |part| part.document().collections())
+    }
+
+    pub(super) fn leave_out_locked_layers(&self, bodies: &mut Vec<BodyInfo>) {
+        let layers = self.layers();
         bodies.retain(|body| layer_of(layers, body).is_none_or(|at| !layers[at].reference_lock));
-        Ok(on_same_layers(layers, &bodies, &hit))
     }
 }
 

@@ -4,6 +4,7 @@
 
 use super::{
     accept_buttons::{accepts_panel, missing_selection},
+    captured_buttons::{button_names, listed_names},
     captured_switch::read_switched,
     captured_toolbox::toolbox_tools,
 };
@@ -94,6 +95,7 @@ fn read_line(line: &str) -> Vec<Captured> {
         "prompt" | "picking prompt" => vec![Captured::Text(without_stop(rest))],
         "note" => Vec::new(),
         _ if lower.starts_with("toolbox") => vec![Captured::Unread(line.into())],
+        _ if lower.ends_with("all on") || lower.ends_with("all on by default") => all_on(rest),
         _ if lower.contains("button") || lower == "actions" => read_buttons(rest),
         _ => line.split(';').flat_map(read_part).collect(),
     }
@@ -111,18 +113,17 @@ fn without_stop(text: &str) -> String {
     text.trim().trim_end_matches('.').into()
 }
 
-/// The captured words for the button that accepts the panel and leaves it open.
-const APPLY_WORDS: &str = "Apply and create new";
-/// The name of this button in the window.
-const APPLY: &str = "Apply";
+/// The switches after "Type filters, all on: ".
+fn all_on(list: &str) -> Vec<Captured> {
+    let switches = listed_names(list).map(|name| Captured::Switch { name, is_on: true });
+    switches.collect()
+}
 
-/// The names of a list such as "Reset, Unpick (greyed) and Next".
 fn read_buttons(list: &str) -> Vec<Captured> {
-    // The words of one button are not two buttons.
-    let list = without_stop(list).replace(APPLY_WORDS, APPLY);
-    let list = list.replace(" and ", ", ");
-    let names = list.split(',').map(str::trim);
-    names.filter(|name| !name.is_empty()).map(control).collect()
+    match button_names(list) {
+        Ok(names) => names.iter().map(|name| control(name)).collect(),
+        Err(sentence) => vec![Captured::Unread(sentence.into())],
+    }
 }
 
 /// A control with its name, and its state when a remark in parentheses tells it.
@@ -185,7 +186,8 @@ fn read_part(part: &str) -> Vec<Captured> {
     if let Some(values) = values_of(&part) {
         return values;
     }
-    if let Some(names) = part.strip_prefix("buttons ") {
+    let names = part.strip_prefix("buttons ");
+    if let Some(names) = names.or_else(|| part.strip_suffix(" buttons")) {
         return read_buttons(names);
     }
     if part.split_whitespace().count() <= 5 || part.contains('(') {
