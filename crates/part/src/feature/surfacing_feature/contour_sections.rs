@@ -230,19 +230,9 @@ pub(crate) fn section_plane(
         return resolve_work_plane_ref(snapshot, plane);
     }
     let (patch, _) = resolve_surface_body_ref_before(snapshot, plane, before)?;
-    flat_frame(&patch).ok_or_else(|| "planeRef: expected a work plane or a flat face".into())
-}
-
-fn flat_frame(patch: &NurbsSurfacePatch) -> Option<(Vec3, Vec3)> {
-    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
-    let origin = patch.eval(u0, v0);
-    let [along, across] = [patch.eval(u1, v0), patch.eval(u0, v1)].map(|at| vec3::sub(at, origin));
-    let normal = vec3::normalize(vec3::cross(along, across), SINGULARITY_TOL)?;
-    let height = |pole: &Vec3| vec3::dot(vec3::sub(*pole, origin), normal).abs();
-    let mut poles = patch.cv_grid.iter().flatten();
-    poles
-        .all(|pole| height(pole) <= PLANARITY_SEW_TOL)
-        .then_some((origin, normal))
+    let frame = patch.flat_frame();
+    let frame = frame.ok_or("planeRef: expected a work plane or a flat face")?;
+    Ok((frame.origin, frame.normal))
 }
 
 /// One body with one wire for each curve.

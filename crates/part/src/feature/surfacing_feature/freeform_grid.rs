@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A freeform cage whose smooth surface goes through a grid of points of another surface (#4395).
-use super::kinds::CurveEditRecipe;
+use super::CurveEditRecipe;
 use super::resolve_mesh_subd::{CageTuple, build_grid_quads, sample_patch_grid};
 use crate::{
     surfacing::primary_surfaces::{NurbsSurfacePatch, coons::COONS_CORNER_TOLERANCE},

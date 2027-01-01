@@ -306,6 +306,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.DragKeypoints", "Drag Keypoints"),
     ("Surface.KeypointLines", "Lines"),
     ("Surface.FitCurve", "Fit Curve"),
+    ("Surface.SketchCurve", "New Sketch Curve"),
     ("Surface.KeypointArc", "Arc"),
     ("Surface.KeypointLineArc", "Line-arc"),
     ("Surface.KeypointCircle", "Circular Arc"),

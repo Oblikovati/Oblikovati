@@ -4,8 +4,8 @@
 use crate::{
     steps::advanced_surfacing::{
         assertions::assert_feature_healthy,
-        audit::{collections::add_centred_patch, notes::start_not_made},
-        eval::blackbox::{ensure_cv_curve, rebuild_live_document},
+        audit::collections::add_centred_patch,
+        eval::blackbox::ensure_cv_curve,
         geometry_probe::{distance, edge_degree, edge_poles, edge_spans, edge_spline},
         nav_pick::view_pick::pick_place_with,
         shared::{
@@ -139,12 +139,6 @@ fn given_curve_with_multi_knot(world: &mut BddWorld) {
     assert_eq!(repeated_knots(world, "EditCrvC"), 1);
 }
 
-/// Edit Curve has no rebuild that makes the spans from the curvature, with a tolerance.
-#[given("a wavy curve and Curvature rebuild with Max Spans 2 and Tolerance 0.01")]
-fn given_curvature_rebuild(_world: &mut BddWorld) {
-    start_not_made("a wavy curve and Curvature rebuild with Max Spans 2 and Tolerance 0.01");
-}
-
 #[when("I offset it by 5 mm outward")]
 fn when_offset_5mm_outward(world: &mut BddWorld) {
     let id = edit_curve_c_id(world);
@@ -217,16 +211,6 @@ fn when_rebuild_deg3_4_spans(world: &mut BddWorld) {
         }),
         "RebuiltCurve1",
     );
-}
-
-#[when("I update")]
-fn when_update_rebuild(world: &mut BddWorld) {
-    rebuild_live_document(world);
-}
-
-#[then("a curve is built and the prompt shows the actual deviation in red")]
-fn then_built_with_red_deviation(world: &mut BddWorld) {
-    assert_live_ui_text(world, "deviation");
 }
 
 #[when("I reverse it")]

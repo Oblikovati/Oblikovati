@@ -12,7 +12,7 @@ use super::resolve_curve_tools::{
     refresh_projected_curve, refresh_trimmed_curve,
 };
 use super::{CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SurfacingCurveKind};
-use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve};
+use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve, refit_curve};
 use crate::surfacing::blend_curve::{
     BlendBetweenCurvesOptions, CurveEnd, build_blend_between_curves,
 };
@@ -231,11 +231,15 @@ fn refresh_rebuilt_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Resu
     let Some(parent) = ctx.first_curve()? else {
         return Ok(());
     };
-    let Some(CurveEditRecipe::Rebuild { degree, spans }) = ctx.curve_edit_recipe else {
-        return Ok(());
+    *curve = match ctx.curve_edit_recipe {
+        Some(CurveEditRecipe::Rebuild { degree, spans }) => {
+            rebuild_curve(&parent, *degree, *spans)?.curve
+        }
+        Some(CurveEditRecipe::Refit { refit }) => {
+            refit_curve(&parent, ctx.curve_at(1)?.as_ref(), refit)?
+        }
+        _ => return Ok(()),
     };
-    let rebuilt = rebuild_curve(&parent, *degree, *spans)?;
-    *curve = rebuilt.curve;
     Ok(())
 }
 

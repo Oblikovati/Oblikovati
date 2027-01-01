@@ -7,7 +7,7 @@ use super::{
     field::build_controls,
     panel_input::PanelRequestFn,
     shown_fields::{is_shown, without_unavailable},
-    surfacing_slices::{subdiv_tools, surface_repair},
+    surfacing_slices::{subdiv_tools, surface_repair, tool_title},
 };
 use crate::{
     document::PartDocument,
@@ -203,8 +203,8 @@ pub(crate) fn build_panel(
     mode: ToolLaunchMode,
     values: &BTreeMap<String, PanelValue>,
 ) -> PropertyPanelSpec {
-    let title = panel_title(spec.meta.label, mode);
     let command = spec.meta.command_id;
+    let title = panel_title(tool_title(command, values).unwrap_or(spec.meta.label), mode);
     let mut panel = PropertyPanelSpec::new(command, title);
     panel.has_small_tables = true;
     let sections = spec.sections.iter();
