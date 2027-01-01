@@ -6,6 +6,8 @@ use crate::accessible_controls::AccessibleControls;
 mod coordinate_restriction;
 #[path = "housekeeping.rs"]
 mod housekeeping;
+#[path = "layer_commands.rs"]
+mod layer_commands;
 #[path = "navigate_tools.rs"]
 mod navigate_tools;
 #[path = "object_looks.rs"]
@@ -312,6 +314,9 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Pick Edit Point", Glyph::Select),
             ("Pick Visible", Glyph::Select),
             ("Pick by Layer", Glyph::Select),
+            ("Pick Selection Set", Glyph::Select),
+            ("Create Selection Set", Glyph::Select),
+            ("Selection Sets", Glyph::Select),
             ("Pick Subdiv", Glyph::Select),
             ("Pick CV", Glyph::Select),
             ("Pick Edge", Glyph::Select),
@@ -334,6 +339,17 @@ const ADDITIONAL_PANEL_ENTRIES: &[(RibbonPanel, &[(&str, Glyph)])] = &[
             ("Delete Model", Glyph::Delete),
             ("Delete Null Nodes", Glyph::Delete),
             ("Clean Up", Glyph::Delete),
+            ("New Layer Folder", Glyph::TemplateDocument),
+            ("Layer Set Colors", Glyph::AppearanceBrowser),
+            ("Select Layers", Glyph::Select),
+            ("Layer Range", Glyph::Select),
+            ("Pick Layer Objects", Glyph::Select),
+            ("Duplicate Layers and Contents", Glyph::TemplateDocument),
+            ("Merge Duplicate Layers", Glyph::TemplateDocument),
+            ("Delete Unused Layers and Folders", Glyph::Delete),
+            ("Delete Layers Folders and Contents", Glyph::Delete),
+            ("Toggle Unused Layers in Layer Bar", Glyph::Select),
+            ("Layer Bar", Glyph::Select),
         ],
     ),
 ];
@@ -449,6 +465,7 @@ fn additional_action(label: &str) -> Option<GuiShellAction> {
             .iter()
             .chain(navigate_tools::COMMANDS)
             .chain(housekeeping::COMMANDS)
+            .chain(layer_commands::COMMANDS)
             .chain(object_looks::COMMANDS)
             .chain(selection_groups::COMMANDS)
             .find_map(|&(name, cmd)| (name == label).then_some(GuiShellAction::Command(cmd))),

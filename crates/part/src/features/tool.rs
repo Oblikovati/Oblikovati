@@ -10,7 +10,7 @@ use crate::features::{
     revolve,
     shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
-    surfacing_slices::{attach, follow_edit, tool_prompt},
+    surfacing_slices::{follow_edit, help_note, tool_prompt},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -339,10 +339,8 @@ impl PartInteractiveTool {
         {
             note_after(panel, above, "value", text);
         }
-        let is_attach = self.command_id() == attach::COMMAND;
-        let smoothness = is_attach.then(|| attach::smoothness_note(&self.values));
-        if let Some((above, text)) = smoothness.flatten() {
-            note_after(panel, above, "smoothness", text);
+        if let Some((above, text)) = help_note(self.command_id(), &self.values) {
+            note_after(panel, above, "help", text);
         }
     }
 

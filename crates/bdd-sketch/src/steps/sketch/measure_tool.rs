@@ -9,7 +9,11 @@ use super::{
 use crate::{steps::expect, wait::wait_for, world::BddWorld};
 use std::time::Duration;
 
-const PROMPT: &str = "Select a point or a curve.";
+/// The panel asks for the first item: in the open sketch, and on the model.
+const PROMPTS: [&str; 2] = [
+    "Select a point or a curve.",
+    "Select a face, an edge, or a curve.",
+];
 /// One unit of the last digit, and the error of its binary number.
 const LAST_DIGIT_MM: f64 = 1.0e-3 + 1.0e-9; // tol:test
 const DONE: &str = "Done";
@@ -76,7 +80,18 @@ pub(super) fn select_any(world: &mut BddWorld, candidates: &[Target]) {
 pub(super) fn clear(world: &mut BddWorld) {
     expect::text_shown(world, &["Clear Selections"]);
     click_ui(world, "Clear Selections");
-    expect::text_shown(world, &[PROMPT]);
+    let asks = || {
+        let shown = rows(world);
+        let first = shown.first()?;
+        PROMPTS.contains(&first.as_str()).then_some(())
+    };
+    let empty = wait_for(PANEL_TIME, asks);
+    empty.unwrap_or_else(|| {
+        panic!(
+            "Measure: expected one of {PROMPTS:?}, got {:?}",
+            rows(world)
+        )
+    });
 }
 
 /// The panel must have each of these rows, such as "Radius 20.000 mm".
@@ -199,7 +214,8 @@ pub(super) fn close(world: &mut BddWorld) {
 pub(super) fn rows(world: &BddWorld) -> Vec<String> {
     let nodes = world.query_widgets().unwrap_or_default();
     let names: Vec<String> = nodes.into_iter().map(|node| node.name).collect();
-    let is_first = |name: &String| name == PROMPT || name.starts_with("Selection 1: ");
+    let is_first =
+        |name: &String| PROMPTS.contains(&name.as_str()) || name.starts_with("Selection 1: ");
     let Some(first) = names.iter().position(is_first) else {
         return Vec::new();
     };

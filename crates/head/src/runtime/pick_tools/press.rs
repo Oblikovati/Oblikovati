@@ -135,7 +135,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let is_part = self.is_active_part();
         let in_sketch = self.is_sketch_authoring_active(self.workspace.active_document_id());
         let has_panel = self.part_panel.is_active()
-            || (self.is_head_owned_contextual_panel() && !self.pick_panel_is_open())
+            || (self.is_head_owned_contextual_panel()
+                && !self.pick_panel_is_open()
+                && !self.set_lister_is_open())
             || self.workspace.repl().active_tool().is_some();
         let waits = self.frame.pick.session.is_some()
             || self.section_view_awaits_plane()
@@ -174,6 +176,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn change_hit(&mut self, hit: Vec<String>, change: PickChange) -> Result<(), String> {
+        if self.asks_for_set(&hit, change)? {
+            return Ok(());
+        }
         let hit = self.with_companions(hit)?;
         if hit.is_empty() {
             self.status_message = "Nothing to pick at this place".into();

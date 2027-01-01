@@ -19,6 +19,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(point) = self.own_spatial_item(SelectorKind::Vertex, POINT, at)? {
             return Ok(Some(format!("{POINT}{point}")));
         }
+        self.sketch_curve_at(at)
+    }
+
+    /// The curve of a visible sketch at the pixel; a 2D sketch is before a 3D sketch.
+    pub(in crate::runtime) fn sketch_curve_at(
+        &mut self,
+        at: [i32; 2],
+    ) -> Result<Option<String>, String> {
         let kind = SelectorKind::SketchEntity;
         if let Some(curve) = self.item_at(kind, at)? {
             return Ok(Some(curve));

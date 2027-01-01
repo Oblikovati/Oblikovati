@@ -168,7 +168,7 @@ impl BrowserTree<'_> {
         self.blocks(view, actions);
         self.sketches(view, actions);
         self.features(view, actions);
-        self.layers(actions);
+        self.layers(view, actions);
         self.scans(actions);
         self.locators(view, actions);
         self.components(view).components_and_patterns(actions);
@@ -326,14 +326,14 @@ impl BrowserTree<'_> {
             }
         }
     }
-    fn layers(&self, actions: &mut Vec<GuiShellAction>) {
+    fn layers(&self, view: &mut BrowserView, actions: &mut Vec<GuiShellAction>) {
         use crate::declarative::browser_layers::{BRANCH, LayerRows};
         let layers = &self.browser.layers;
         if !layers.is_empty()
             && let Some(_layers) = self.branch(BRANCH, true)
         {
             let (ui, state) = (self.ui, self.state);
-            LayerRows { ui, state }.draw(layers, actions);
+            LayerRows { ui, state }.draw(layers, &mut view.layers, actions);
         }
     }
     fn scans(&self, actions: &mut Vec<GuiShellAction>) {

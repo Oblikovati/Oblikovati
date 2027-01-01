@@ -35,6 +35,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.load_part_grid(persist_path)?;
             self.load_themes(persist_path)?;
             self.load_application_options(persist_path);
+            self.load_ribbon_settings(persist_path);
             self.load_saved_project_and_template(persist_path)?;
         }
         self.frame.prompt_prefs_path = path;

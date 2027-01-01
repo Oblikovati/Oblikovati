@@ -18,6 +18,65 @@ pub fn keypoint_line(p0: [f64; 3], p1: [f64; 3]) -> Result<NurbsCurve3D, String>
     NurbsCurve3D::from_cvs(1, vec![p0, p1], None)
 }
 
+/// A straight curve from `p0` to `p1` of a higher degree. The control vertices are at equal
+/// distances, thus the parameter stays even along the line.
+/// Example: `keypoint_line_of_degree([0.0; 3], [9.0, 0.0, 0.0], 3)?`.
+pub fn keypoint_line_of_degree(
+    p0: [f64; 3],
+    p1: [f64; 3],
+    degree: usize,
+) -> Result<NurbsCurve3D, String> {
+    if !(1..=3).contains(&degree) {
+        return Err(format!("line degree {degree}: expected 1, 2 or 3"));
+    }
+    if degree == 1 {
+        return keypoint_line(p0, p1);
+    }
+    keypoint_line(p0, p1)?;
+    let at = |step: usize| {
+        let along = vec3::scale(vec3::sub(p1, p0), step as f64 / degree as f64);
+        vec3::add(p0, along)
+    };
+    NurbsCurve3D::from_cvs(degree, (0..=degree).map(at).collect(), None)
+}
+
+/// A place on a circle or an ellipse is `center + cos(a) * start + sin(a) * quarter`.
+pub(crate) struct TurnFrame {
+    pub(crate) center: [f64; 3],
+    pub(crate) start: [f64; 3],
+    pub(crate) quarter: [f64; 3],
+    /// In radians.
+    pub(crate) sweep: f64,
+}
+
+/// The frame of the arc that [`keypoint_arc_three_point`] makes.
+pub(crate) fn arc_turn(p0: [f64; 3], mid: [f64; 3], p1: [f64; 3]) -> Result<TurnFrame, String> {
+    let (center, u_hat, v_hat, radius) = circumcenter_frame(p0, mid, p1)?;
+    Ok(TurnFrame {
+        center,
+        start: vec3::scale(u_hat, radius),
+        quarter: vec3::scale(v_hat, radius),
+        sweep: arc_sweep_angle(p1, center, u_hat, v_hat),
+    })
+}
+
+/// The frame of the circle that [`keypoint_circle`] makes.
+pub(crate) fn circle_turn(
+    center: [f64; 3],
+    normal: [f64; 3],
+    radius: f64,
+) -> Result<TurnFrame, String> {
+    let n_hat = vec3::normalize(normal, GEOM_EPS)
+        .ok_or_else(|| format!("circle normal {normal:?}: expected a direction"))?;
+    let (u_hat, v_hat) = orthonormal_basis(n_hat);
+    Ok(TurnFrame {
+        center,
+        start: vec3::scale(u_hat, radius),
+        quarter: vec3::scale(v_hat, radius),
+        sweep: TAU,
+    })
+}
+
 /// Construct an exact rational quadratic NURBS circular arc starting at `p0`,
 /// passing through `mid`, and ending at `p1`.
 /// Example: `keypoint_arc_three_point([5.0, 0.0, 0.0], [0.0, 5.0, 0.0], [-5.0, 0.0, 0.0])?`.

@@ -46,6 +46,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(Takes::Bodies(BodyKind::Reference)) => self.with_reference_level(hit),
             // The lowest level, also in a group.
             Some(Takes::Bodies(BodyKind::Component)) => Ok(hit),
+            Some(Takes::Bodies(BodyKind::Set)) => self.with_sets(hit),
             None | Some(Takes::Bodies(_)) => self.with_groups(hit),
             Some(_) => Ok(hit),
         }

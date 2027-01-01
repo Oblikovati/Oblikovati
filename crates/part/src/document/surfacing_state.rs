@@ -219,6 +219,27 @@ impl PartDocument {
         ])
     }
 
+    /// Take the color of the layer `id` away, thus its bodies show their own colors again.
+    /// Returns `false` for an unknown layer, and then changes nothing.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(!doc.clear_collection_color("c1"));
+    /// ```
+    pub fn clear_collection_color(&mut self, id: &str) -> bool {
+        let layers = self.collections();
+        let Some(at) = layers.iter().position(|layer| layer.id == id) else {
+            return false;
+        };
+        if layers[at].color.is_some() {
+            self.mutate_collections(|layers| layers[at].color = None);
+        }
+        true
+    }
+
     /// Allocate the next unique collection id (`c1`, `c2`, ...).
     pub(crate) fn allocate_collection_id(&mut self) -> String {
         self.extras.next_collection_id += 1;

@@ -20,16 +20,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drawn.map(row).collect()
     }
 
-    /// Give the plane of a row to the running tool; `None` when the tool does not wait for a plane.
+    /// The work feature of a row, or the one body of a row as `body:<key>`.
+    fn row_item(&mut self, row: &GuiBrowserChoice) -> Option<String> {
+        let feature = match row {
+            GuiBrowserChoice::Origin(item) => return Some(item.reference().to_owned()),
+            GuiBrowserChoice::Body { key, .. } => return Some(format!("body:{key}")),
+            GuiBrowserChoice::ToggleFeatureSelection(feature) => *feature,
+            _ => return None,
+        };
+        if let Ok(datum) = self.datum_reference(feature) {
+            return Some(datum);
+        }
+        let mut bodies = self.listed_bodies().ok()?;
+        bodies.retain(|body| body.feature_id == feature.0);
+        match bodies.as_slice() {
+            [body] => Some(format!("body:{}", body.key)),
+            _ => None,
+        }
+    }
+
+    /// Give the item of a row to the running tool; `None` when the tool does not wait for it.
     pub(in crate::runtime) fn take_locator_row(
         &mut self,
         row: &GuiBrowserChoice,
     ) -> Option<Result<(), String>> {
-        let item = match row {
-            GuiBrowserChoice::Origin(item) => item.reference().to_owned(),
-            GuiBrowserChoice::ToggleFeatureSelection(row) => self.datum_reference(*row).ok()?,
-            _ => return None,
-        };
+        let item = self.row_item(row)?;
         let part = self.workspace.active_document()?.as_part()?.document();
         let tool = self.running_locator_tool()?;
         let slot = (tool.command.as_str(), tool.anchors.len());

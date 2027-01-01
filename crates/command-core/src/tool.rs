@@ -16,6 +16,23 @@ pub enum ToolPick {
     Entity { id: String, role: String },
 }
 
+impl ToolPick {
+    /// The text of this pick in the selection field of a property panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolPick;
+    /// assert_eq!(ToolPick::Point2D([1.0, 2.5]).field_text(), "pt2:1.000,2.500");
+    /// ```
+    pub fn field_text(&self) -> String {
+        match self {
+            Self::Point2D([x, y]) => format!("pt2:{x:.3},{y:.3}"),
+            Self::Point3D([x, y, z]) => format!("pt3:{x:.3},{y:.3},{z:.3}"),
+            Self::Entity { id, role } => format!("{role}:{id}"),
+        }
+    }
+}
+
 /// Outcome of one step inside an [`InteractiveTool`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolStepOutcome {

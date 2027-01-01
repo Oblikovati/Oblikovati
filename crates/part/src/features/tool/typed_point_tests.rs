@@ -115,3 +115,18 @@ fn each_other_selector_for_vertices_refuses_a_free_point() {
     assert_eq!(free, FREE_POINTS.len(), "each entry names a selector");
     assert!(refused > 5, "found only {refused} other selectors");
 }
+
+/// A control vertex can be at the place of the one before it, but an edit point cannot (#4405).
+#[test]
+fn a_second_edit_point_at_the_same_place_is_ignored() {
+    for (kind, count) in [
+        (PartFeatureKind::EditPointCurve, 3),
+        (PartFeatureKind::CvCurve, 4),
+    ] {
+        let mut curve = tool(kind, "cm");
+        for x in [0.0, 0.0, 2.0, 0.0] {
+            assert_eq!(enter(&mut curve, [x, 0.0, 0.0], false), None);
+        }
+        assert_eq!(points(&curve, "points").len(), count, "{kind:?}");
+    }
+}

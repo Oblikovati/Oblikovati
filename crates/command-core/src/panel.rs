@@ -239,6 +239,9 @@ pub struct PropertyPanelSpec {
     pub parameters: Vec<(String, Dimension, String)>,
     /// Choice fields that the user wants as a list, and not as a row of icons.
     pub list_fields: BTreeSet<String>,
+    /// Number fields that also have a slider, with the least and the largest number of its track. A
+    /// typed number can be outside it.
+    pub sliders: BTreeMap<String, [f64; 2]>,
 }
 
 impl PropertyPanelSpec {
@@ -261,6 +264,7 @@ impl PropertyPanelSpec {
             live_values: BTreeMap::new(),
             parameters: Vec::new(),
             list_fields: BTreeSet::new(),
+            sliders: BTreeMap::new(),
         }
     }
 

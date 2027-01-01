@@ -204,5 +204,5 @@ fn curvature_legend(args: &DiagnosticShadingArgs) -> Option<GuiViewportLegend> {
         ..Default::default()
     };
     let colors = (0..=LEGEND_STEPS).map(color).collect();
-    Some(GuiViewportLegend { spec, colors })
+    Some(GuiViewportLegend::with_numbers(spec, colors))
 }

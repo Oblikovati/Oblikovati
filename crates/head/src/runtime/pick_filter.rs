@@ -172,10 +172,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(None)
     }
 
-    /// Measure has a size only for an edge and a face, thus a click ignores each other item.
+    /// Measure has a size only for an edge, a curve of a sketch, and a face, thus a click ignores
+    /// each other item.
     fn measured_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
-        match self.item_at(SelectorKind::Edge, at)? {
-            Some(edge) => Ok(Some(edge)),
+        if let Some(edge) = self.item_at(SelectorKind::Edge, at)? {
+            return Ok(Some(edge));
+        }
+        match self.sketch_curve_at(at)? {
+            Some(curve) => Ok(Some(curve)),
             None => self.item_at(SelectorKind::Face, at),
         }
     }

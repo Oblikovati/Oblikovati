@@ -3,8 +3,11 @@
 
 use super::layer_checks::{assert_layer_holds, assert_layer_is_active, pick_surfaces, picked_keys};
 use crate::steps::advanced_surfacing::{
-    audit::collections::add_flat_patch, eval::blackbox::ensure_part_doc, shared::start_named_tool,
-    tree_rows::assert_in_one_folder,
+    audit::collections::add_flat_patch,
+    eval::blackbox::ensure_part_doc,
+    layer_rows::{choose_in_row_menu, folder_of, select_layers},
+    tool_windows::fill_tool,
+    tree_rows::{assert_children, assert_in_one_folder},
 };
 use crate::steps::expect;
 use crate::world::BddWorld;
@@ -20,6 +23,7 @@ use oblikovati_api::{
 
 /// Name of the layer that a step makes from the picked surfaces.
 const LAYER_OF_PICKED: &str = "PickedLayer";
+const FOLDER: &str = "LayerFolder";
 
 pub(super) fn list_collections(world: &BddWorld) -> Vec<BodyCollectionInfo> {
     world
@@ -150,6 +154,7 @@ fn given_layers_a_b_selected(world: &mut BddWorld) {
     for name in ["A", "B", "C"] {
         ensure_collection(world, name, vec![]);
     }
+    select_layers(world, &["A", "B"]);
 }
 
 /// The two surfaces that a step picks, and the surface beside them that it does not pick.
@@ -183,12 +188,14 @@ fn given_only_default_layer(world: &mut BddWorld) {
 
 #[when("I create a folder and move two layers into it")]
 fn when_create_folder_and_move_two(world: &mut BddWorld) {
-    start_named_tool(world, "New Layer Folder");
+    folder_of(world, FOLDER, &[]);
+    select_layers(world, &["LayerA", "LayerB"]);
+    choose_in_row_menu(world, FOLDER, "Move Selected Layers Here");
 }
 
 #[when("I create a new folder")]
 fn when_create_new_folder(world: &mut BddWorld) {
-    start_named_tool(world, "New Layer Folder");
+    fill_tool(world, "New Layer Folder", &[("Name", FOLDER)]);
 }
 
 #[when(regex = r#"^I create a new layer from selected(?: objects)?$"#)]
@@ -204,11 +211,13 @@ fn when_create_new_layer(world: &mut BddWorld) {
 
 #[then("the folder contains the two layers")]
 fn then_folder_contains_two(world: &mut BddWorld) {
+    assert_children(world, FOLDER, &["LayerA", "LayerB"]);
     assert_in_one_folder(world, &["LayerA", "LayerB"], &["LayerC"]);
 }
 
 #[then("A and B are inside the new folder")]
 fn then_a_b_inside_folder(world: &mut BddWorld) {
+    assert_children(world, FOLDER, &["A", "B"]);
     assert_in_one_folder(world, &["A", "B"], &["C"]);
 }
 

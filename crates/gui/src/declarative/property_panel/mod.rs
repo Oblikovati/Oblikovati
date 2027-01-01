@@ -19,6 +19,7 @@ mod preset_row;
 mod recent_values;
 mod refusal;
 mod renderer;
+mod slider;
 mod source_row;
 mod table;
 mod triggers;

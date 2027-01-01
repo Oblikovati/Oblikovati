@@ -101,6 +101,8 @@ mod extend;
 
 #[path = "spatial_sketch_loops.rs"]
 pub(crate) mod loops;
+#[path = "spatial_sketch_measure.rs"]
+mod measure;
 #[path = "spatial_sketch_mirror.rs"]
 mod mirror;
 

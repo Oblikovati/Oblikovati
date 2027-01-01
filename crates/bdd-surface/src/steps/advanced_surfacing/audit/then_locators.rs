@@ -14,7 +14,6 @@ use cucumber::{gherkin::Step, then};
     its translation reads \"0 0 0\", its rotation reads \"0 0 0\" and its scale reads \"1 1 1\"|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
     layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
-    layer A has no colour|\
     layer A is Pickable, layer B is Reference and layer C is Inactive|\
     no Z sections are drawn|\
     no corner blend surface is created at either end of the edge|\
@@ -174,18 +173,14 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\
     the five options have the same states as before the save|\
     the flange is 12 mm long at the middle of the curve|\
-    the flanges of the second side are listed in a second group|\
-    the folder contains A and B, and C is outside it\
+    the flanges of the second side are listed in a second group\
     )$")]
 fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
     assert_audit_locator_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the folder exists and is empty|\
-    the folder has the blue colour and layer A has no colour of its own|\
     the folder is Reference and layer A is stored as Pickable|\
-    the folder lists its layers in the order B, A, C|\
     the free point is at 100 50 0 and the other point is still attached to the curve|\
     the generation curve pivot parameter shows 0\\.7 and the rail pivot parameter shows 0\\.5|\
     the groove is built on side A only|\
@@ -207,7 +202,6 @@ fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
     the list offers Natural, View and Parallel|\
     the list offers Rail and Gen\\.|\
     the list offers exactly Scale, Non-proportional scale, Rotate no trim and Rotate and trim|\
-    the lister shows \"hood\" and \"roof\"|\
     the local-axis angles of the surface read \"0 0 0\"|\
     the local-axis angles of the surface read \"0 0 45\" in degrees\
     )$")]

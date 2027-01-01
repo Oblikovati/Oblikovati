@@ -104,6 +104,7 @@ mod relationship_window_tests;
 mod result_selection_tests;
 mod ribbon_area_tests;
 mod ribbon_command_guard_tests;
+mod ribbon_settings_tests;
 mod runtime_fixtures;
 mod runtime_source_tests;
 mod section_preview_tests;

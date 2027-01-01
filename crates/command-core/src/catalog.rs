@@ -291,6 +291,8 @@ impl CommandCatalog {
     }
 
     /// Resolve a command by exact ID, alias, display name, or vocabulary keyword (case-insensitive).
+    /// Of two commands with the same name, the one that can start now, and then the one of the
+    /// active environment, is used: "Arc" is a sketch tool in a sketch and a surface tool outside.
     pub fn resolve_id_or_alias(&self, input: &str) -> Option<&CommandDescriptor> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -302,7 +304,8 @@ impl CommandCatalog {
         self.order
             .iter()
             .filter_map(|id| self.entries.get(id))
-            .find(|d| matches_command_token(d, trimmed))
+            .filter(|d| matches_command_token(d, trimmed))
+            .min_by_key(|d| start_order(&self.state, d))
     }
 
     /// Serve `METHOD_COMMANDS_LIST` in deterministic registration order.
@@ -408,12 +411,15 @@ fn search_sort_key(
     rank: u8,
     idx: usize,
     desc: &CommandDescriptor,
-) -> (u8, bool, bool, usize) {
+) -> (u8, (bool, bool), usize) {
+    (rank, start_order(state, desc), idx)
+}
+
+/// Lower is better: a command that can start now, then one of the active environment.
+fn start_order(state: &CatalogState, desc: &CommandDescriptor) -> (bool, bool) {
     (
-        rank,
         !desc.is_enabled_for(state),
         desc.environment != state.active_environment,
-        idx,
     )
 }
 

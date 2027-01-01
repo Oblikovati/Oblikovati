@@ -127,3 +127,29 @@ fn typed_factors_change_the_selected_surface_as_one_step() {
     rt.escape_active_interaction();
     assert!(!rt.frame.direct_body_pick.is_running());
 }
+
+/// The name "Scale" is also a sketch tool, which cannot start without a sketch.
+#[test]
+fn one_typed_factor_changes_all_three_sizes() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = surface_box();
+    assert_eq!(rt.submit_repl_line("Scale").error, "");
+    assert!(rt.status_message().ends_with("Enter SCALE (ABS)"));
+    let picked = json!({ "refs": ["body/1"], "mode": "replace" });
+    call_wire(&mut rt, "model.select", picked);
+    for refused in ["0", "2 1"] {
+        let error = rt.submit_repl_line(refused).error;
+        assert!(error.contains("1 number that is not 0"), "{error}");
+    }
+    assert!(
+        sizes(&mut rt)
+            .iter()
+            .all(|size| (size - 1.0).abs() < 1.0e-5)
+    );
+    assert_eq!(rt.submit_repl_line("r 2").error, "");
+    let found = sizes(&mut rt);
+    assert!(
+        found.iter().all(|size| (size - 2.0).abs() < 1.0e-5),
+        "{found:?}"
+    );
+}

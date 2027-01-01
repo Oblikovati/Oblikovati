@@ -17,7 +17,7 @@ use std::{collections::BTreeSet, f64::consts::TAU};
 pub type KeypointOwner = (u64, usize);
 
 /// An edge of a chain at its keypoint: the direction in which a line arrives there.
-type Arrival = [f64; 3];
+pub(super) type Arrival = [f64; 3];
 
 impl PartDocument {
     /// The place of each keypoint of the features `shown`, and the curves that have it.
@@ -65,6 +65,13 @@ impl PartDocument {
         moved.collect()
     }
 
+    /// The places of the curve `feature` that the user can select; none for another feature.
+    pub(crate) fn curve_keypoints(&self, feature: FeatureId) -> Vec<[f64; 3]> {
+        let shape = self.keypoint_shape_of(feature.0);
+        let places = shape.and_then(|shape| shape.keypoints().ok());
+        places.unwrap_or_default()
+    }
+
     fn keypoint_shape_of(&self, feature: u64) -> Option<KeypointShape> {
         let feature = self.features().get(FeatureId(feature)).ok()?;
         keypoint_shape(feature.definition())
@@ -78,7 +85,7 @@ fn points_of(shape: KeypointShape) -> Vec<[f64; 3]> {
 /// The end of a line that is not the keypoint.
 fn far_end(shape: &KeypointShape, index: usize) -> Option<[f64; 3]> {
     match *shape {
-        KeypointShape::Line { start, end } => Some([end, start][index]),
+        KeypointShape::Line { start, end, .. } => Some([end, start][index]),
         _ => None,
     }
 }
@@ -99,7 +106,7 @@ fn moved_points(
     Ok(points)
 }
 
-fn arrival(far: [f64; 3], at: [f64; 3]) -> Result<Arrival, String> {
+pub(super) fn arrival(far: [f64; 3], at: [f64; 3]) -> Result<Arrival, String> {
     let direction = normalize(sub(at, far), CONFUSION_TOL);
     direction.ok_or_else(|| format!("a line from {far:?} to {at:?} cm: expected two places"))
 }
@@ -122,7 +129,7 @@ fn continues(shape: &KeypointShape, index: usize, at: [f64; 3], far: [f64; 3]) -
 
 /// The middle of the arc from `start` in the direction `tangent` to `end`. Only one circle has
 /// this tangent and both points.
-fn tangent_arc_middle(
+pub(super) fn tangent_arc_middle(
     start: [f64; 3],
     tangent: Arrival,
     end: [f64; 3],
@@ -143,7 +150,7 @@ fn tangent_arc_middle(
 }
 
 /// The direction from the line along `tangent` to the end of `chord`.
-fn side_of(chord: [f64; 3], tangent: Arrival) -> Option<[f64; 3]> {
+pub(super) fn side_of(chord: [f64; 3], tangent: Arrival) -> Option<[f64; 3]> {
     let beside = sub(chord, scale(tangent, dot(chord, tangent)));
     normalize(beside, CONFUSION_TOL)
 }

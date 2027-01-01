@@ -217,6 +217,72 @@ fn a_hidden_coincident_relation_is_one_candidate_at_its_point() {
     }
 }
 
+/// A drawn rectangle from (1, 1) to (4, 3) cm without visible marks.
+fn with_hidden_marks() -> Runtime {
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle").expect("tool");
+    frame(&mut rt);
+    click(&mut rt, [1.0, 1.0]);
+    click(&mut rt, [4.0, 3.0]);
+    press(&mut rt, &[ViewportPhysicalKey::Escape]);
+    rt.start_command("Sketch.HideAllConstraints").expect("hide");
+    frame(&mut rt);
+    rt
+}
+
+/// Scenario "Choose a constraint at a planar rectangle corner with glyphs hidden" (#4405): the sides
+/// have one common point, thus the corner has no Coincident relation.
+#[test]
+fn a_corner_of_a_drawn_rectangle_offers_one_relation_of_its_sides() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_hidden_marks();
+    click(&mut rt, [1.0, 3.0]);
+    let names = cue(&rt).expect("cue").candidates;
+    let wanted = [
+        "1. Point (Sketch1)",
+        "2. Constraint",
+        "3. Curve (Sketch1)",
+        "4. Curve (Sketch1)",
+    ];
+    assert_eq!(names, wanted);
+    give(&mut rt, GuiPickCueChoice::Choose(1));
+    assert_eq!(rt.workspace.selected_sketch_constraints().len(), 1);
+}
+
+/// Scenario "Choose an adjoining planar curve at a rectangle corner" (#4405): the click is a part of
+/// a pixel nearer to one of the sides, and this must not change their order.
+#[test]
+fn the_newest_side_of_a_corner_comes_first() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_hidden_marks();
+    for beside in [[1.04, 3.0], [1.0, 2.96]] {
+        click(&mut rt, beside);
+        let [third, fourth] = [2, 3].map(|row| {
+            give(&mut rt, GuiPickCueChoice::Choose(row));
+            rt.workspace.selected_sketch_entities()
+        });
+        assert!(
+            third.len() == 1 && third > fourth,
+            "{beside:?}: {third:?}, {fourth:?}"
+        );
+    }
+}
+
+/// Scenario "Pick and clear a rectangle edge in an editable sketch" (#4405).
+#[test]
+fn a_mark_on_the_middle_of_a_side_is_offered_after_the_side() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = with_hidden_marks();
+    click(&mut rt, [2.5, 1.0]);
+    let names = cue(&rt).expect("cue").candidates;
+    assert_eq!(
+        names.last().map(String::as_str),
+        Some("2. Constraint"),
+        "{names:?}"
+    );
+    assert!(rt.workspace.selected_sketch_constraints().is_empty());
+}
+
 #[test]
 fn a_hidden_coincident_relation_offers_hide_and_a_gray_delete() {
     let _lease = crate::test_context::acquire();

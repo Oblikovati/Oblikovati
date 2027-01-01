@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Clean Up: delete the unused objects of a part by category, in one undo step (#4405).
 
-use super::{WireRequest, body_visibility::is_picked, scene_delete};
+use super::{body_visibility::is_picked, scene_delete};
 use crate::runtime::{DesktopRuntime, prompt_preferences};
-use oblikovati_api::wire::{
-    BodyCollectionInfo, BodyInfo, CollectionsDeleteArgs, METHOD_COLLECTIONS_DELETE,
-};
+use oblikovati_api::wire::{BodyCollectionInfo, BodyInfo};
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{CLEAN_UP_TITLE, notice_command};
@@ -94,6 +92,8 @@ struct Unused {
     curves: Vec<DatumFeatureId>,
     shaders: Vec<String>,
     layers: Vec<String>,
+    /// The folders that have no layer after the deletion of the `layers`.
+    folders: Vec<String>,
 }
 
 /// The number of objects of each category.
@@ -106,7 +106,7 @@ impl Counts {
             unused.locators.len(),
             unused.curves.len(),
             unused.shaders.len(),
-            unused.layers.len(),
+            unused.layers.len() + unused.folders.len(),
         ])
     }
 
@@ -260,6 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if choice.takes(Category::EmptyLayers) {
             unused.layers = scene_delete::empty_layers(layers, &bodies);
+            unused.folders = self.unused_layer_folders(&unused.layers)?;
         }
         Ok(unused)
     }
@@ -307,11 +308,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for shader in &unused.shaders {
             self.workspace.delete_appearance(shader)?;
         }
-        for id in unused.layers.iter().cloned() {
-            let args = CollectionsDeleteArgs { id };
-            self.request_reply(&WireRequest::new(METHOD_COLLECTIONS_DELETE, &args)?)?;
-        }
-        Ok(())
+        self.delete_layers(&unused.layers, !unused.folders.is_empty())
     }
 }
 

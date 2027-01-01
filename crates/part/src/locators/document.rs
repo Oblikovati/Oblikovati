@@ -58,8 +58,8 @@ impl PartDocument {
         tool_of_command(command).is_some_and(|tool| tool.kind.shows(&options, PERSISTENCE))
     }
 
-    /// Whether the item `index` of the tool `command` can be the work feature `item` of a row in the
-    /// browser.
+    /// Whether the item `index` of the tool `command` can be the `item` of a row in the browser: a work
+    /// feature, or a body such as `body:<key>`.
     ///
     /// # Example
     /// ```
@@ -72,8 +72,13 @@ impl PartDocument {
     pub fn locator_takes_row(&self, (command, index): (&str, usize), item: &str) -> bool {
         let options = LocatorOptions::default();
         let slot = tool_of_command(command).and_then(|tool| tool.slot(index, &options));
-        let takes_plane = slot.is_some_and(|(slot, _)| *slot == LocatorSlot::PlaneOrObject);
-        takes_plane && (item.starts_with("plane/") || item.starts_with("origin/plane/"))
+        match slot.map(|(slot, _)| *slot) {
+            Some(LocatorSlot::PlaneOrObject) => {
+                item.starts_with("plane/") || item.starts_with("origin/plane/")
+            }
+            Some(LocatorSlot::SurfaceOrMesh | LocatorSlot::Body) => item.starts_with("body:"),
+            _ => false,
+        }
     }
 
     /// The locator that [`Self::add_locator`] adds.

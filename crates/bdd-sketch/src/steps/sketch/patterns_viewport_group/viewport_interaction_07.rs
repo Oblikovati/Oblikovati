@@ -42,7 +42,18 @@ fn rect_visible_ready(world: &mut BddWorld) {
     ops::ensure_active_sketch(world);
 }
 
+/// The top edge was drawn first, thus the mark of its Horizontal relation is on its middle.
 #[when("the user clicks the middle of one rectangle edge")]
+fn click_middle_with_mark(world: &mut BddWorld) {
+    pick::look_at_sketch(world);
+    let (shapes, _) = pick::screen_sketch(world);
+    let [from, to] = shapes.edge_line(Side::Top).expect("the top edge");
+    let middle = [0, 1].map(|axis| (from[axis] + to[axis]) / 2.0);
+    world
+        .click_at(pick::rounded(middle))
+        .expect("click the middle");
+}
+
 #[when("the user clicks the middle of its top edge away from endpoints and constraint glyphs")]
 fn click_rect_top_edge(world: &mut BddWorld) {
     pick::click(world, Target::Edge(Side::Top));

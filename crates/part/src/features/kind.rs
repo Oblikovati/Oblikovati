@@ -127,6 +127,7 @@ pub enum PartFeatureKind {
     RebuildCurve,
     AxisScale,
     RotationalScale,
+    BreakJoin,
     EditSubdiv,
 }
 
@@ -252,6 +253,7 @@ impl PartFeatureKind {
         Self::RebuildCurve,
         Self::AxisScale,
         Self::RotationalScale,
+        Self::BreakJoin,
         Self::EditSubdiv,
     ];
 
