@@ -111,6 +111,7 @@ fn shape_entries() -> Vec<SurfacingRibbonEntry> {
 /// The commands for complete objects.
 fn object_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
+        entry("Move", "Surface.Move"),
         entry("Scale", "Surface.Scale"),
         entry("Non-p Scale", "Surface.ScaleNonProportional"),
         entry("Rotational Scale", "Surface.RotationalScale"),

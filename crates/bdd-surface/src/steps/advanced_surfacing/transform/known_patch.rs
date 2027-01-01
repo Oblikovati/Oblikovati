@@ -51,6 +51,9 @@ pub(crate) fn flat_patch(world: &mut BddWorld, count: u32, step: f64, corner: Po
     });
 }
 
+/// The name of the patch in the browser.
+pub(crate) const KNOWN_PATCH: &str = "KnownPatch1";
+
 /// Make a patch through `count` by `count` points, and keep its CVs.
 pub(crate) fn shaped_patch(world: &mut BddWorld, count: u32, place: impl Fn(u32, u32) -> Point3) {
     let row = |y| (0..count).map(|x| place(x, y)).collect::<Vec<_>>();
@@ -59,7 +62,7 @@ pub(crate) fn shaped_patch(world: &mut BddWorld, count: u32, place: impl Fn(u32,
         world,
         "networkSurface",
         json!({ "uCurves": rows }),
-        "KnownPatch1",
+        KNOWN_PATCH,
     );
     keep_cvs(world);
 }
