@@ -197,7 +197,7 @@ pub use addin_notices::AddInLeavings;
 pub use client_graphics::{
     DrawnGraphic, DrawnShape, GraphicsColors, GraphicsCorner, GraphicsOwners, GraphicsPick,
 };
-pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller, owner_dispatch};
+pub use dispatch::{DispatchWakeup, OwnerDispatch, QueuedCaller};
 pub use events::DomainEvent;
 pub use host::{WorkspaceHost, decode_wire_arguments, encode_wire_reply};
 pub use oblikovati_assembly::{
