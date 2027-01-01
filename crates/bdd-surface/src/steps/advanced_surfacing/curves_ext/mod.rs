@@ -14,6 +14,7 @@ mod curve_edit_b;
 mod curve_edit_c;
 mod curve_fillet;
 mod curve_fit;
+pub(crate) mod curve_refit;
 mod curve_results;
 mod curve_trims;
 pub(crate) mod derived_curves;
