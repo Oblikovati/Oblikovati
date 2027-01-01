@@ -129,6 +129,7 @@ pub enum PartFeatureKind {
     RotationalScale,
     BreakJoin,
     EditSubdiv,
+    PlaceTool,
 }
 
 impl PartFeatureKind {
@@ -255,6 +256,7 @@ impl PartFeatureKind {
         Self::RotationalScale,
         Self::BreakJoin,
         Self::EditSubdiv,
+        Self::PlaceTool,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

@@ -57,12 +57,12 @@ fn given_uneven_blend_curve(world: &mut BddWorld) {
 
 #[when("I choose chord knot spacing")]
 fn when_choose_chord_knot_spacing(world: &mut BddWorld) {
-    edit_panel::set_choice(world, KNOT_CURVE, "Parametrization", "Chord");
+    edit_panel::set_choice(world, KNOT_CURVE, "Knot Spacing", "Chord");
 }
 
 #[when("I set Uniform knot spacing")]
 fn when_set_uniform_knot_spacing(world: &mut BddWorld) {
-    edit_panel::set_choice(world, KNOT_CURVE, "Parametrization", "Uniform");
+    edit_panel::set_choice(world, KNOT_CURVE, "Knot Spacing", "Uniform");
 }
 
 fn assert_edit_point_params(world: &BddWorld, expected: &[f64]) {

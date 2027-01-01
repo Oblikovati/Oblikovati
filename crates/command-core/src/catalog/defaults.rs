@@ -311,6 +311,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.KeypointEllipse", "Ellipse"),
     ("Surface.KeypointRectangle", "Rectangle"),
     ("Surface.BreakJoin", "Break & Join"),
+    ("Surface.PlaceTool", "Place Tool"),
     ("Surface.ProjectCos", "Project"),
     ("Surface.OffsetCurve", "Curve & COS Offset"),
     ("Surface.TrimCurve", "Curve & COS Trim"),

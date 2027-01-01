@@ -27,7 +27,7 @@ const fn factor(id: &'static str, label: &'static str) -> FieldBlueprint {
 }
 
 const OBJECT_ROW: FieldBlueprint = picks(OBJECTS, "Objects", SelectorKind::Body, 1, None);
-/// Without a pivot the origin of the part keeps its place.
+/// Without a picked pivot each object uses its own one.
 const PIVOT_ROW: FieldBlueprint = picks(PIVOT, "Pivot", SelectorKind::Vertex, 0, Some(1));
 
 pub(super) const AXIS_SECTIONS: &[SectionBlueprint] = &[open_section(
@@ -71,7 +71,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 pub(super) fn axis_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let scales = AXIS_SCALES.map(|id| nonzero(input, id));
     let scales: Vec<String> = scales.into_iter().collect::<Result<_, _>>()?;
-    let args = json!({ SCALES: scales, PIVOT: pivot(input)? });
+    let args = json!({ SCALES: scales });
     let objects = objects(input)?.into_iter();
     let made = objects.map(|object| PanelRequest::feature(KIND_AXIS_SCALE, with(&args, object)));
     first_and_rest(made.collect())
@@ -82,7 +82,6 @@ pub(super) fn rotational_request(input: &mut PanelInput<'_>) -> Result<PanelRequ
         FACTOR: nonzero(input, FACTOR)?,
         ANGLE: input.expression(ANGLE)?,
         PLANE: input.choice_as(PLANE, &PLANES)?,
-        PIVOT: pivot(input)?,
     });
     let divisions = divisions(input)?;
     let mut made = Vec::new();
@@ -122,19 +121,31 @@ fn divisions(input: &mut PanelInput<'_>) -> Result<u32, DomainError> {
     }
 }
 
-fn pivot(input: &mut PanelInput<'_>) -> Result<Option<[f64; 3]>, DomainError> {
-    Ok(input.points(PIVOT)?.pop())
+/// The pivot of each picked object: the picked one, or its own one.
+pub(super) fn pivots(input: &mut PanelInput<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
+    let picked = input.points(PIVOT)?.pop();
+    let indices = input.body_indices(OBJECTS)?.into_iter();
+    let slots: Vec<_> = input.part.evaluation().ordered_body_slots().collect();
+    let own = |index: usize| {
+        let feature = slots.get(index).map(|((feature, _), _)| *feature);
+        feature.map_or([0.0; 3], |id| input.doc.object_pivot(id))
+    };
+    Ok(indices
+        .map(|index| picked.unwrap_or_else(|| own(index)))
+        .collect())
 }
 
-fn objects(input: &mut PanelInput<'_>) -> Result<Vec<Value>, DomainError> {
+/// The reference and the pivot of each picked object.
+fn objects(input: &mut PanelInput<'_>) -> Result<Vec<(String, [f64; 3])>, DomainError> {
     input.required_picks(OBJECTS)?;
-    let keys = input.body_keys(OBJECTS)?.into_iter();
-    Ok(keys.map(|key| json!({ "referenceKey": key })).collect())
+    let keys = input.body_keys(OBJECTS)?;
+    Ok(keys.into_iter().zip(pivots(input)?).collect())
 }
 
-fn with(args: &Value, object: Value) -> Value {
+fn with(args: &Value, (key, pivot): (String, [f64; 3])) -> Value {
     let mut args = args.clone();
-    args[SOURCE] = object;
+    args[SOURCE] = json!({ "referenceKey": key });
+    args[PIVOT] = json!(pivot);
     args
 }
 

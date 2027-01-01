@@ -13,6 +13,7 @@ fn preset(spacing: f64, subdivisions: i64, extent: f64) -> GridPreset {
         spacing,
         subdivisions,
         extent,
+        ..GridPreset::default()
     }
 }
 
@@ -98,4 +99,31 @@ fn the_part_view_has_a_grid_after_ok_and_in_the_next_session() {
     assert!(rt.take_sketch_grid().is_none(), "nothing changed");
     drop(rt);
     assert_eq!(open().part_grid().unwrap().preset.spacing, 5.0);
+}
+
+#[test]
+fn a_preset_for_the_current_window_does_not_change_the_others() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let camera = rt.workspace.camera().clone();
+    let other = rt.front_window_id().unwrap() + 1;
+    let set = |rt: &mut Runtime, windows: &str, spacing: &str| {
+        rt.start_command("View.GridPreset").unwrap();
+        frame(rt);
+        change(rt, WINDOWS, PanelValue::Choice(windows.into()));
+        change(rt, SPACING, PanelValue::Text(spacing.into()));
+        assert!(rt.commit_view_form(false));
+        let others = rt.part_grid_for(other, &camera).unwrap();
+        [rt.part_grid().unwrap(), others].map(|grid| grid.preset.spacing)
+    };
+    assert_eq!(set(&mut rt, "All", "20"), [20.0; 2]);
+    assert_eq!(set(&mut rt, "Current", "5"), [5.0, 20.0]);
+    assert_eq!(set(&mut rt, "All", "50"), [50.0; 2]);
+}
+
+#[test]
+fn the_options_of_an_older_version_have_the_corner_grid() {
+    let text = "{\"spacing\": 5.0, \"subdivisions\": 2, \"extent\": 10.0}";
+    let read: GridPreset = serde_json::from_str(text).unwrap();
+    assert!(read.corner && !read.labels);
 }

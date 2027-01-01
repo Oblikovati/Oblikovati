@@ -9,7 +9,7 @@ use crate::{
                 collections::body_box,
                 notes::{recall, remember},
             },
-            edit_panel::set_open_choice,
+            edit_panel::{set_open_choice, show_field},
             eval_ext2::locators::{add_points, measure},
             geometry_probe::{Point3, distance, edge_poles, minus, nearest_on_edge},
             label_drag::{assert_label_dragged, drag_label},
@@ -17,7 +17,7 @@ use crate::{
             shared::{
                 assert_live_ui_text, click_ui_widget, create_cv_curve, exec_cmd, start_named_tool,
             },
-            tool_picks::{accept, begin},
+            tool_picks::{accept, begin, pick_at},
             tool_windows::{fill_field, fill_tool, open_tool},
             transform::known_patch::{assert_each_cv, cvs, patch_around, turned},
         },
@@ -66,11 +66,16 @@ fn given_source_and_target_points(world: &mut BddWorld) {
     add_points(world, &TARGETS);
 }
 
+/// Three corners of the surface, in the sequence of `TARGETS`.
+const SOURCES: [Point3; 3] = [[1.0, -3.0, 0.0], [7.0, -3.0, 0.0], [1.0, 3.0, 0.0]];
+const ON_SURFACE: Point3 = [4.3, 0.4, 0.0];
+
 #[given("three collinear target points")]
 fn given_collinear_target_points(world: &mut BddWorld) {
     given_pivot_surface(world);
-    add_points(world, &[[0.0, 8.0, 0.0], [3.0, 8.0, 0.0], [6.0, 8.0, 0.0]]);
-    place_part(world);
+    let targets = [[0.0, 8.0, 0.0], [3.0, 8.0, 0.0], [6.0, 8.0, 0.0]];
+    add_points(world, &targets);
+    place_part(world, &targets);
 }
 
 #[given("a distance locator whose label overlaps the model")]
@@ -252,16 +257,27 @@ fn when_rotate_local_axes_z(world: &mut BddWorld, deg: f64) {
 
 #[when("I place the part from the source points to the target points")]
 fn when_place_part_source_to_target(world: &mut BddWorld) {
-    place_part(world);
+    place_part(world, &TARGETS);
 }
 
-fn place_part(world: &mut BddWorld) {
+/// The last target ends the tool, thus there is no OK.
+fn place_part(world: &mut BddWorld, targets: &[Point3]) {
     start_named_tool(world, "Place Tool");
+    pick_at(world, "Object", ON_SURFACE);
+    for corner in SOURCES {
+        pick_at(world, "From Points", corner);
+    }
+    click_ui_widget(world, "Next");
+    for target in targets {
+        show_field(world, "To Points");
+        pick_at(world, "To Points", *target);
+    }
 }
 
 #[then("placement is refused")]
 fn then_placement_refused(world: &mut BddWorld) {
     assert_live_ui_text(world, "collinear");
+    assert_each_cv(world, |start| start);
 }
 
 #[given("a profile curve and two rail curves it does not touch")]

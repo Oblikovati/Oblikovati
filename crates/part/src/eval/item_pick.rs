@@ -273,7 +273,7 @@ impl EvaluatedPart {
 
     /// True when no surface is in front of `point`. The line goes through the point itself,
     /// because the surface beside an edge can be nearer to the eye than the edge.
-    fn is_seen(&self, sight: &Sight<'_>, point: [f64; 3]) -> Result<bool, DomainError> {
+    pub(super) fn is_seen(&self, sight: &Sight<'_>, point: [f64; 3]) -> Result<bool, DomainError> {
         let (reach, _) = sight.measure(point);
         if !sight.shows(reach) {
             return Ok(false);
@@ -306,7 +306,10 @@ impl EvaluatedPart {
         Ok(point.or_else(|| scan_point_item(sight)))
     }
 
-    fn candidate_pick_points(&self, sight: &Sight<'_>) -> Result<Vec<[f64; 3]>, DomainError> {
+    pub(super) fn candidate_pick_points(
+        &self,
+        sight: &Sight<'_>,
+    ) -> Result<Vec<[f64; 3]>, DomainError> {
         let mut points = self.vertices(sight.part)?;
         for sketch in self.seen_sketches(sight) {
             let radius = sight.radius(sketch.reach);

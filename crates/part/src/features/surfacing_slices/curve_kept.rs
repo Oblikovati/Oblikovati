@@ -44,6 +44,11 @@ pub(crate) fn is_shown(field: &str) -> bool {
     !is_end && ![KNOTS, WEIGHTS].contains(&field)
 }
 
+/// True when the values come from a curve that the panel changes.
+pub(super) fn is_edit(values: &InitialPanelValues) -> bool {
+    values.contains_key(KNOTS)
+}
+
 /// Add the kept inputs to the arguments of a curve with `points` points.
 pub(super) fn add_args(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), DomainError> {
     let spacing = args["parametrization"]

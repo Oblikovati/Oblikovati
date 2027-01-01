@@ -2,10 +2,37 @@
 //! The options of a list in a captured panel. Only an open list shows them (#4405).
 
 use super::{
-    captured_panel::{PANEL_OPENS, named},
+    captured_panel::{PANEL_OPENS, named, same},
     shared::send_key,
 };
 use crate::{a11y::A11yNode, steps::shell::live_controls::nodes, wait::wait_for, world::BddWorld};
+
+/// What is wrong in a choice that shows its options side by side: a caption and a radio button for
+/// each option.
+///
+/// # Example
+/// `radio_difference(&shown, ("Type", &["Solid".into()]), Some("Solid"), true).is_none()`
+pub(super) fn radio_difference(
+    shown: &[A11yNode],
+    (name, options): (&str, &[String]),
+    default: Option<&str>,
+    is_enabled: bool,
+) -> Option<String> {
+    let radio = |option: &str| {
+        let mut nodes = shown.iter();
+        nodes.find(|node| node.role == "radio button" && same(&node.name, option))
+    };
+    let has_caption = shown.iter().any(|node| same(&node.name, name));
+    let is_usable = |option: &String| radio(option).is_some_and(|it| it.enabled == is_enabled);
+    if !has_caption || !options.iter().all(is_usable) {
+        return Some(format!(
+            "{name:?}: expected a list or radio buttons with {options:?}, enabled = {is_enabled}"
+        ));
+    }
+    let default = default?;
+    let is_on = radio(default).is_some_and(|it| it.checked);
+    (!is_on).then(|| format!("{name:?}: expected the radio button {default:?} on"))
+}
 
 /// The options that the open list `name` does not have.
 ///
@@ -36,3 +63,7 @@ pub(super) fn missing_options(
     send_key(world, "Escape");
     (!missing.is_empty()).then(|| format!("{name:?}: the list has no {missing:?}"))
 }
+
+#[cfg(test)]
+#[path = "captured_options_tests.rs"]
+mod tests;

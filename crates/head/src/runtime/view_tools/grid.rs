@@ -18,6 +18,11 @@ const TITLE: &str = "Preset Grid Options";
 const SPACING: &str = "Grid Spacing";
 const SUBDIVISIONS: &str = "Subdivisions";
 const EXTENT: &str = "Perspective Grid Extent";
+const CORNER: &str = "Corner Perspective Grid";
+const LABELS: &str = "Labels";
+/// The windows that get the preset.
+const WINDOWS: &str = "Windows";
+const WINDOW_CHOICES: [&str; 2] = ["All", "Current"];
 /// The key of the preset in `options.yaml`.
 const SECTION: &str = "part_grid";
 /// The limits of the three values; the lengths are in millimeters.
@@ -35,6 +40,17 @@ pub(super) struct GridPreset {
     subdivisions: i64,
     /// The full width of the grid in a perspective view.
     extent: f64,
+    /// A small grid in the corner of a perspective view shows the directions of the plane.
+    #[serde(default = "is_on")]
+    corner: bool,
+    /// The major lines have their coordinates.
+    #[serde(default)]
+    labels: bool,
+}
+
+/// A file of an older version does not have the corner grid.
+fn is_on() -> bool {
+    true
 }
 
 impl Default for GridPreset {
@@ -43,6 +59,8 @@ impl Default for GridPreset {
             spacing: 100.0,
             subdivisions: 1,
             extent: 1000.0,
+            corner: is_on(),
+            labels: false,
         }
     }
 }
@@ -72,15 +90,20 @@ impl GridPreset {
             spacing: form::number_in(panel, SPACING)?,
             subdivisions: parts as i64,
             extent: form::number_in(panel, EXTENT)?,
+            corner: form::is_on(panel, CORNER),
+            labels: form::is_on(panel, LABELS),
         };
         preset.valid()
     }
 
     pub(super) fn panel(self, tool: &ViewTool) -> PropertyPanelSpec {
         let controls = vec![
+            form::radio(WINDOWS, &WINDOW_CHOICES),
             form::field(SPACING.into(), format!("{:.4}", self.spacing)),
             form::field(SUBDIVISIONS.into(), self.subdivisions.to_string()),
             form::field(EXTENT.into(), format!("{:.2}", self.extent)),
+            form::switch(CORNER, self.corner),
+            form::switch(LABELS, self.labels),
             form::button(form::RESET),
         ];
         form::panel(tool, TITLE.into(), controls)
@@ -146,17 +169,23 @@ impl PartGrid {
     /// The minor and the major lines.
     pub(in crate::runtime) fn segments(&self) -> [Vec<Segment>; 2] {
         let parts = self.preset.subdivisions;
-        let mut major = self.preset.spacing / MM_PER_CM;
-        let minor = major / parts as f64;
-        while self.area.is_too_dense(major) {
-            major *= 10.0;
-        }
+        let major = self.major_step();
+        let minor = self.preset.spacing / MM_PER_CM / parts as f64;
         let minor = if self.area.is_too_dense(minor) {
             Vec::new()
         } else {
             self.lines(minor, |index| index % parts != 0)
         };
         [minor, self.lines(major, |_| true)]
+    }
+
+    /// The distance of the major lines in centimeters.
+    fn major_step(&self) -> f64 {
+        let mut step = self.preset.spacing / MM_PER_CM;
+        while self.area.is_too_dense(step) {
+            step *= 10.0;
+        }
+        step
     }
 
     fn lines(&self, step: f64, is_drawn: impl Fn(&i64) -> bool) -> Vec<Segment> {
@@ -177,11 +206,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.hides(ShownKind::Grid) {
             return None;
         }
-        self.part_grid_for(self.workspace.camera())
+        self.part_grid_for(self.front_window_id()?, self.workspace.camera())
     }
 
     pub(in crate::runtime) fn has_part_grid(&self) -> bool {
-        self.frame.view_tools.grid.is_some()
+        let tools = &self.frame.view_tools;
+        tools.grid.is_some() || !tools.window_grids.is_empty()
     }
 
     /// Toggles and Show can show the grid before the user sets its options.
@@ -192,9 +222,26 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.keep_grid(GridPreset::default())
     }
 
-    /// The grid of the open part as `camera` shows it.
-    pub(in crate::runtime) fn part_grid_for(&self, camera: &CameraState) -> Option<PartGrid> {
-        let preset = self.frame.view_tools.grid?;
+    /// The preset of a window: its own one, or that of all windows.
+    fn grid_preset(&self, window: u64) -> Option<GridPreset> {
+        let tools = &self.frame.view_tools;
+        tools.window_grids.get(&window).copied().or(tools.grid)
+    }
+
+    /// The preset that the panel shows.
+    pub(super) fn front_grid_preset(&self) -> GridPreset {
+        let front = self.front_window_id();
+        let own = front.and_then(|window| self.grid_preset(window));
+        own.unwrap_or_default()
+    }
+
+    /// The grid of the open part in `window` as `camera` shows it.
+    pub(in crate::runtime) fn part_grid_for(
+        &self,
+        window: u64,
+        camera: &CameraState,
+    ) -> Option<PartGrid> {
+        let preset = self.grid_preset(window)?;
         if !self.is_active_part() {
             return None;
         }
@@ -210,18 +257,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn accept_grid(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
-        self.keep_grid(GridPreset::of_panel(panel)?)
+        let preset = GridPreset::of_panel(panel)?;
+        if form::choice_in(panel, WINDOWS).as_deref() == Some(WINDOW_CHOICES[1]) {
+            return self.keep_window_grid(preset);
+        }
+        self.keep_grid(preset)
+    }
+
+    /// The other windows keep their grid, and the next session starts with the new values.
+    fn keep_window_grid(&mut self, preset: GridPreset) -> Result<(), String> {
+        if let Some(front) = self.front_window_id() {
+            self.frame.view_tools.window_grids.insert(front, preset);
+        }
+        self.save_grid(preset)
     }
 
     /// The typed number is the grid spacing.
     pub(super) fn type_grid_spacing(&mut self, spacing: f64) -> Result<(), String> {
-        let present = self.frame.view_tools.grid.unwrap_or_default();
+        let present = self.front_grid_preset();
         let preset = GridPreset { spacing, ..present };
         self.keep_grid(preset.valid()?)
     }
 
     fn keep_grid(&mut self, preset: GridPreset) -> Result<(), String> {
         self.frame.view_tools.grid = Some(preset);
+        self.frame.view_tools.window_grids.clear();
+        self.save_grid(preset)
+    }
+
+    fn save_grid(&self, preset: GridPreset) -> Result<(), String> {
         let Some(options) = &self.frame.prompt_prefs_path else {
             return Ok(());
         };
@@ -235,6 +299,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 }
+
+mod marks;
 
 #[cfg(test)]
 #[path = "grid_tests.rs"]
