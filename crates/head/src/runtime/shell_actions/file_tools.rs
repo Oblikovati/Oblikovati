@@ -12,14 +12,20 @@ mod cage_file;
 pub(in crate::runtime) mod checkpoints;
 mod cloud_import;
 mod exports;
+pub(in crate::runtime) mod new_file;
+mod show_image;
 pub(in crate::runtime) mod system_report;
 mod tool_resets;
 mod vector_file;
+pub(in crate::runtime) mod window_image;
 
 const SAVE_NEXT: &str = "File.SaveNextVersion";
 /// The label of the field, which is also its name.
 const FILE_NAME: &str = "File Name";
-const PANELS: [&str; 9] = [
+const PANELS: [&str; 12] = [
+    show_image::COMMAND,
+    window_image::COMMAND,
+    new_file::COMMAND,
     cloud_import::COMMAND,
     system_report::COMMAND,
     tool_resets::COMMAND,
@@ -90,7 +96,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             cage_file::COMMAND => self.open_cage_panel()?,
             cloud_import::COMMAND => self.open_file_panel(cloud_import::panel()),
             vector_file::COMMAND => self.open_file_panel(vector_file::panel()),
+            window_image::COMMAND => self.open_file_panel(window_image::panel()),
             system_report::COMMAND => self.open_file_panel(self.system_report_panel()),
+            show_image::COMMAND => self.open_file_panel(show_image::panel()),
+            show_image::CLOSE => self.frame.image_view = None,
+            new_file::COMMAND => self.open_file_panel(self.new_file_panel()?),
             _ => {
                 return Ok(self.try_checkpoint_command(command)?
                     || self.try_reset_command(command)?
@@ -106,9 +116,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.open_property_panel(panel);
     }
 
-    /// The panels that read or write the files of the scene.
+    /// The panels that read or write the files of the scene, or change the picture of the view.
     pub(in crate::runtime) fn scene_file_panel_is_open(&self) -> bool {
-        self.canvas_panel_is_open() || self.file_panel_is_open()
+        self.canvas_panel_is_open() || self.file_panel_is_open() || self.studio_panel_is_open()
     }
 
     pub(in crate::runtime) fn file_panel_is_open(&self) -> bool {
@@ -152,6 +162,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             cage_file::COMMAND => self.export_cages(panel),
             cloud_import::COMMAND => self.import_cloud(panel),
             vector_file::COMMAND => self.export_vector_file(panel),
+            new_file::COMMAND => self.accept_new_file(panel),
+            window_image::COMMAND => self.export_window_image(panel),
+            show_image::COMMAND => self.show_image(panel),
             // These panels have no value that waits for OK.
             system_report::COMMAND | tool_resets::COMMAND => Ok("Ready".into()),
             _ => self.export_from_panel(panel),

@@ -9,7 +9,7 @@ use oblikovati_viewport::{ViewportOptions, ViewportRuntime};
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
 /// Homebrew has no Vulkan validation layer for macOS, thus only the other systems use it.
-pub(super) fn viewport_options() -> ViewportOptions {
+pub(in crate::runtime) fn viewport_options() -> ViewportOptions {
     ViewportOptions {
         validation: !cfg!(target_os = "macos"),
         ..ViewportOptions::default()

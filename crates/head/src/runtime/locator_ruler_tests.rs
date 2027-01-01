@@ -83,6 +83,38 @@ fn delete_removes_the_rulers_and_escape_ends_the_tool() {
 }
 
 #[test]
+fn a_drag_of_an_end_changes_the_length_and_adds_no_ruler() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = running();
+    press(&mut rt, [0.0; 3]);
+    press(&mut rt, [1.0, 0.0, 0.0]);
+    press(&mut rt, [1.0, 0.0, 0.0]);
+    assert_eq!(rt.status_message(), FIRST, "no new crosshair");
+    let to = pixel(&rt, [2.0, 0.0, 0.0]);
+    rt.drag_evaluation(to);
+    rt.release_evaluation(to);
+    let moved = length(&rt).expect("the length");
+    assert!((moved - 20.0).abs() < 0.2, "{moved} mm");
+    let away = pixel(&rt, [0.3, 0.5, 0.0]);
+    rt.drag_evaluation(away);
+    assert_eq!(length(&rt), Some(moved), "the released end stays");
+    let tool = rt.frame.locators.ruler.as_ref().unwrap();
+    assert_eq!((tool.placed.len(), tool.open.is_none()), (1, true));
+}
+
+#[test]
+fn a_click_on_an_end_starts_a_ruler_there() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = running();
+    press(&mut rt, [0.0; 3]);
+    press(&mut rt, [1.0, 0.0, 0.0]);
+    press(&mut rt, [1.0, 0.0, 0.0]);
+    let at = pixel(&rt, [1.0, 0.0, 0.0]);
+    rt.release_evaluation(at);
+    assert_eq!(rt.status_message(), SECOND);
+}
+
+#[test]
 fn another_command_removes_the_rulers() {
     let _lease = crate::test_context::acquire();
     let mut rt = running();

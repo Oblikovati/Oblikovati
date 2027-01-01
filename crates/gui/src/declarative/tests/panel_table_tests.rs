@@ -100,6 +100,41 @@ fn panel_with_a_cell(is_enabled: bool) -> GenericPropertyPanel {
     panel
 }
 
+/// A click on a title gives the table its name. A table without a sequence has only texts there.
+#[test]
+fn a_click_on_a_title_asks_for_a_sequence() {
+    for is_sorted in [true, false] {
+        let mut ctx = super::panel_tests::small_context();
+        let mut panel = panel_with_a_cell(true);
+        let mut spec = panel.active_spec().unwrap().clone();
+        if is_sorted {
+            spec.sorted_tables.insert("rows".into(), None);
+        }
+        panel.update_spec(spec);
+        super::panel_tests::draw_once(&mut panel, &mut ctx);
+        let shown = super::panel_tests::draw_once(&mut panel, &mut ctx);
+        let title = shown
+            .iter()
+            .find(|it| it.label == "Pitch" && it.value.is_none());
+        assert_eq!(title.is_some(), is_sorted);
+        let Some([left, top, right, bottom]) = title.map(|it| it.bounds) else {
+            continue;
+        };
+        ctx.io_mut().mouse_pos = [(left + right) / 2., (top + bottom) / 2.];
+        let mut events = Vec::new();
+        for is_down in [false, true, false] {
+            ctx.io_mut().mouse_down[0] = is_down;
+            panel.draw(ctx.frame(), None, &mut events);
+            let _ = ctx.render();
+        }
+        let wanted = PropertyPanelEvent::FieldChanged {
+            field_id: "rows".into(),
+            value: PanelValue::Choice("Pitch".into()),
+        };
+        assert_eq!(events, [wanted]);
+    }
+}
+
 /// A cell that the command does not use looked like the others (#4405).
 #[test]
 fn a_disabled_cell_tells_that_it_is_disabled() {

@@ -62,6 +62,7 @@ mod spatial_relation_plane;
 pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
 mod spline_tension;
+pub(in crate::runtime) mod studio_tools;
 mod themes;
 mod view_commands;
 pub(super) use curve_format::CurveFormatSession;

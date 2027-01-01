@@ -17,6 +17,7 @@ pub mod drawing_prompt;
 mod export_options;
 mod file_chooser;
 pub mod format_text;
+pub mod image_viewer;
 pub(crate) mod inference_scope;
 pub mod layout_component;
 mod marking_flick;
@@ -82,6 +83,7 @@ pub(crate) struct OperationDialogs {
     dimension_properties: dimension_properties::DimensionPropertiesUi,
     suppression: suppression_notice::SuppressionNoticeUi,
     sheet_notice: sheet_notice::SheetNoticeUi,
+    pub(crate) image_viewer: image_viewer::ImageViewerUi,
     style_editor: style_editor::StyleEditorUi,
     table_editor: table_editor::TableEditorUi,
     place_component: place_component::PlaceComponentUi,
@@ -261,6 +263,7 @@ impl OperationDialogs {
     ) {
         self.suppression.draw(ui, state, actions);
         self.sheet_notice.draw(ui, state, actions);
+        self.image_viewer.draw(ui, state, actions);
         self.style_editor.draw(ui, state, actions);
         self.table_editor.draw(ui, state, actions);
         self.place_component.draw(ui, state, actions);

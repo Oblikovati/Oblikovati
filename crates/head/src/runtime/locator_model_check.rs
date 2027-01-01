@@ -13,6 +13,7 @@ const COMMAND: &str = "Inspect.CheckModel";
 /// The buttons of the two panels.
 const CHECK: &str = "check";
 const OPTIONS: &str = "options";
+const ALWAYS_OPEN: &str = "alwaysOpenOptions";
 /// Half of the size of the mark, in pixels.
 const MARK: i32 = 7;
 
@@ -46,6 +47,17 @@ impl ModelCheck {
         }
     }
 
+    /// The tool already has the options of a check, and the user does not want to see them each time.
+    fn runs_at_once(&self) -> bool {
+        let always = self
+            .fields
+            .iter()
+            .rev()
+            .find(|(field, _)| field == ALWAYS_OPEN);
+        let is_open = always.is_some_and(|(_, value)| *value == PanelValue::Toggle(true));
+        !self.fields.is_empty() && !is_open
+    }
+
     fn marked_defect(&self) -> Option<&MarkedDefect> {
         self.results.as_ref()?.1.get(self.marked?)
     }
@@ -57,17 +69,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         }
         let document = self.workspace.active_document_id();
-        let check = document.map(ModelCheck::new);
-        let panel = check
-            .as_ref()
-            .and_then(|check| self.model_check_spec(check));
-        let panel = panel.ok_or("Check Model: expected an open part")?;
+        let mut check = document.map(|document| self.first_model_check(document));
+        let panel = check.as_ref().and_then(|it| self.model_check_spec(it));
+        let mut panel = panel.ok_or("Check Model: expected an open part")?;
+        self.status_message = "Set the checks, and click Check".into();
+        if let Some(check) = check.as_mut().filter(|check| check.runs_at_once()) {
+            self.find_model_defects(check);
+            panel = self.model_check_spec(check).unwrap_or(panel);
+        }
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.frame.locators.model_check = check;
         self.shell.open_property_panel(panel);
-        self.status_message = "Set the checks, and click Check".into();
         Ok(true)
+    }
+
+    /// A document keeps the options of its last check.
+    fn first_model_check(&self, document: DocumentId) -> ModelCheck {
+        let last = self.frame.locators.last_check.as_ref();
+        let fields = last.filter(|(owner, _)| *owner == document);
+        ModelCheck {
+            fields: fields.map(|(_, fields)| fields.clone()).unwrap_or_default(),
+            ..ModelCheck::new(document)
+        }
     }
 
     fn model_check_spec(&self, check: &ModelCheck) -> Option<PropertyPanelSpec> {
@@ -107,6 +131,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn find_model_defects(&mut self, check: &mut ModelCheck) {
         check.marked = None;
+        // The button is a field without an effect, thus the list also tells that a check was made.
+        let mut fields = check.fields.clone();
+        fields.retain(|(field, _)| field != CHECK);
+        fields.push((CHECK.to_owned(), PanelValue::Toggle(true)));
+        self.frame.locators.last_check = Some((check.document, fields));
         match self.model_check_results(check) {
             Ok(results) => {
                 self.status_message = format!("Check Model: {} problems", results.1.len());

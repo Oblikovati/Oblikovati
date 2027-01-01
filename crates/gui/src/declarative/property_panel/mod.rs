@@ -22,6 +22,7 @@ mod renderer;
 mod slider;
 mod source_row;
 mod table;
+mod table_titles;
 mod triggers;
 mod values;
 

@@ -137,6 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.commit_clean_up_panel()
             || self.commit_canvas_panel()
             || self.commit_file_panel()
+            || self.commit_studio_panel()
             || self.commit_section_panel()
             || self.commit_group_panel()
             || self.commit_layer_panel()

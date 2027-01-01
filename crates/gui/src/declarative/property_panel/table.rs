@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The button and the table of a property panel (#4424).
 
-use super::PropertyPanelEvent;
+use super::{PropertyPanelEvent, inputs::FieldStates, table_titles::draw_titles};
 use crate::accessibility::record_input;
 use crate::accessible_controls::AccessibleControls as _;
-use imgui::{TableFlags, Ui};
+use imgui::{ListClipper, TableFlags, Ui};
 use oblikovati_command_core::{PanelControlSpec, PanelValue};
-use std::{cell::Cell, collections::BTreeSet};
+use std::cell::Cell;
 
 thread_local! {
     static FRAME_TABLE_CELL_ACTIVE: Cell<bool> = const { Cell::new(false) };
@@ -22,6 +22,8 @@ pub(super) fn frame_cell_active() -> bool {
 
 /// More rows than this need a scroll bar.
 const VISIBLE_ROWS: usize = 12;
+/// A table with more rows than this draws only the ones that are in view (#4405).
+const MOST_DRAWN_ROWS: usize = 200;
 const COLUMN_WIDTH: f32 = 120.;
 
 pub(super) fn draw_button_or_note(
@@ -56,11 +58,11 @@ pub(super) fn draw_accept_button(
     true
 }
 
-/// A table draws its cells itself, thus it must know which of them are disabled (#4405).
+/// A table draws its cells itself, thus it must know which of them are disabled or refused (#4405).
 pub(super) fn draw_table_control(
     ui: &Ui,
     control: &mut PanelControlSpec,
-    disabled: &BTreeSet<String>,
+    fields: &FieldStates<'_>,
     events: &mut Vec<PropertyPanelEvent>,
 ) -> bool {
     let PanelControlSpec::Table {
@@ -72,7 +74,7 @@ pub(super) fn draw_table_control(
     else {
         return false;
     };
-    draw_table(ui, (id, columns), rows, (row_actions, disabled), events);
+    draw_table(ui, (id, columns), rows, (row_actions, fields), events);
     true
 }
 
@@ -93,7 +95,7 @@ fn draw_table(
     ui: &Ui,
     (id, columns): (&str, &[String]),
     rows: &mut [(String, Vec<PanelControlSpec>)],
-    states: (&[String], &BTreeSet<String>),
+    states: (&[String], &FieldStates<'_>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
     let Some(_table) = begin_property_table(ui, id, columns.len(), rows.len()) else {
@@ -103,7 +105,8 @@ fn draw_table(
     for column in columns {
         ui.table_setup_column(column);
     }
-    ui.table_headers_row();
+    let order = states.1.sorted_tables.get(id);
+    draw_titles(ui, (id, columns), order, events);
     draw_rows(ui, columns, rows, states, events);
 }
 
@@ -128,20 +131,39 @@ fn draw_rows(
     ui: &Ui,
     columns: &[String],
     rows: &mut [(String, Vec<PanelControlSpec>)],
-    (actions, disabled): (&[String], &BTreeSet<String>),
+    states: (&[String], &FieldStates<'_>),
     events: &mut Vec<PropertyPanelEvent>,
 ) {
-    for (row, cells) in rows {
-        ui.table_next_row();
-        for (title, cell) in columns.iter().zip(cells) {
-            ui.table_next_column();
-            if let PanelControlSpec::Note { id, text } = &*cell {
-                draw_note_cell(ui, (row, id), text, actions, events);
-            } else {
-                draw_cell(ui, (title, !disabled.contains(cell.id())), cell, events);
-            }
-            draw_row_menu(ui, (row, cell.id()), actions, events);
+    if rows.len() <= MOST_DRAWN_ROWS {
+        for row in rows {
+            draw_row(ui, columns, row, states, events);
         }
+        return;
+    }
+    let count = i32::try_from(rows.len()).unwrap_or(i32::MAX);
+    for index in ListClipper::new(count).begin(ui).iter() {
+        draw_row(ui, columns, &mut rows[index as usize], states, events);
+    }
+}
+
+fn draw_row(
+    ui: &Ui,
+    columns: &[String],
+    (row, cells): &mut (String, Vec<PanelControlSpec>),
+    (actions, fields): (&[String], &FieldStates<'_>),
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    ui.table_next_row();
+    for (title, cell) in columns.iter().zip(cells) {
+        ui.table_next_column();
+        let _red = fields.refusal_color(ui, cell.id());
+        if let PanelControlSpec::Note { id, text } = &*cell {
+            draw_note_cell(ui, (row, id), text, actions, events);
+        } else {
+            let is_enabled = !fields.disabled.contains(cell.id());
+            draw_cell(ui, (title, is_enabled), cell, events);
+        }
+        draw_row_menu(ui, (row, cell.id()), actions, events);
     }
 }
 

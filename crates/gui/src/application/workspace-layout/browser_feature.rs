@@ -11,6 +11,8 @@ pub(crate) mod edit;
 mod health_mark;
 #[path = "browser_feature_menus.rs"]
 mod menus;
+#[path = "browser_feature/related_mark.rs"]
+mod related_mark;
 #[path = "browser_feature_states.rs"]
 mod states;
 #[path = "browser_feature/ucs_items.rs"]
@@ -65,6 +67,7 @@ impl<'ui> FeatureCtx<'ui, '_> {
         let has_picture = glyph.is_some() || feature.problem.is_some();
         let inset = if has_picture { "      " } else { "" };
         let token = self.push_feature_node(feature, (inset, expansion), view);
+        related_mark::draw(self.ui, self.browser, feature);
         draw_feature_decorations(self.ui, feature, glyph, inset, view);
         self.handle_feature_row(feature, view, actions);
         token

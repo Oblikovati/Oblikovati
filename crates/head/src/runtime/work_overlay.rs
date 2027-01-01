@@ -7,7 +7,6 @@ use super::{
     curve_overlay::{Outline, ShownCurves},
     datum_preview::DatumPanelKey,
     object_looks::ShownLines,
-    pick_tools::is_cv,
     placement_guides::ShownGuides,
     selected_strokes::SELECTED_WIDTH,
     view_mirror::ViewMirror,
@@ -307,7 +306,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     let first = overlay.lines.len();
                     overlay.fill_plane(item, &lines, style.0);
                     overlay.add_outline(&lines, style);
-                    if is_cv(item) {
+                    if self.lifts_outline(item) {
                         overlay.lift_lines_from(first);
                     }
                 }

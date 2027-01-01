@@ -244,6 +244,10 @@ pub struct PropertyPanelSpec {
     /// Number fields that also have a slider, with the least and the largest number of its track. A
     /// typed number can be outside it.
     pub sliders: BTreeMap<String, [f64; 2]>,
+    /// Tables that the user can sort with a click on a title, which gives the field of the table the
+    /// value [`PanelValue::Choice`] with that title. The value is the title of the sorted column, and
+    /// whether its largest value is the first one.
+    pub sorted_tables: BTreeMap<String, Option<(String, bool)>>,
 }
 
 impl PropertyPanelSpec {
@@ -268,6 +272,7 @@ impl PropertyPanelSpec {
             parameters: Vec::new(),
             list_fields: BTreeSet::new(),
             sliders: BTreeMap::new(),
+            sorted_tables: BTreeMap::new(),
         }
     }
 

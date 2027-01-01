@@ -25,6 +25,12 @@ pub struct GuiEditedLevel {
     /// The position of the edited component in `components`.
     pub edited: usize,
 }
+/// The direct inputs and the direct dependents of the selected features.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiRelatedFeatures {
+    pub inputs: Vec<FeatureId>,
+    pub dependents: Vec<FeatureId>,
+}
 /// Immutable document structure; only the desktop owner can activate an edit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiModelBrowser {
@@ -78,6 +84,8 @@ pub struct GuiModelBrowser {
     pub scans: Vec<crate::GuiBrowserScan>,
     /// The measurements that the document keeps.
     pub locators: Vec<crate::GuiBrowserLocator>,
+    /// The names of the cameras of the document.
+    pub cameras: Vec<String>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
     /// The work planes that can follow the size of the model, and whether each one does.
@@ -108,6 +116,8 @@ pub struct GuiModelBrowser {
     pub selected_feature: Option<FeatureId>,
     /// All feature rows chosen in the browser (single or multi-selection).
     pub selected_features: Vec<FeatureId>,
+    /// The features that a selected feature reads, and the features that read it.
+    pub related_features: GuiRelatedFeatures,
     /// The body row a press chose, by the feature that made it.
     pub selected_body: Option<FeatureId>,
     /// The document's own row is chosen.

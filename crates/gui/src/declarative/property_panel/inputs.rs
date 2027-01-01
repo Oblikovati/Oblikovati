@@ -5,6 +5,7 @@ use super::PropertyPanelEvent;
 use super::count_field::{self, arrows_width};
 use super::{
     diagnostics::error_text, parameter_menu::draw_parameter_menu, recent_values::FieldValues,
+    table_titles::TableOrder,
 };
 use crate::{
     GuiAccessibleRole, accessible_controls::AccessibleControls,
@@ -86,6 +87,7 @@ pub(super) struct FieldStates<'a> {
     pub(super) parameters: &'a [(String, Dimension, String)],
     pub(super) lists: &'a BTreeSet<String>,
     pub(super) sliders: &'a BTreeMap<String, [f64; 2]>,
+    pub(super) sorted_tables: &'a BTreeMap<String, TableOrder>,
     pub(super) hints: PanelHints<'a>,
     diagnostics: &'a [Diagnostic],
     /// Whether the OK button is available.
@@ -103,6 +105,7 @@ impl<'a> FieldStates<'a> {
             parameters: &spec.parameters,
             lists: &spec.list_fields,
             sliders: &spec.sliders,
+            sorted_tables: &spec.sorted_tables,
             hints: PanelHints::default(),
             diagnostics: &spec.diagnostics,
             can_ok: true,

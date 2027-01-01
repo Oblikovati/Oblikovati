@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Names of the commands for new scenes, pictures, lights, and cameras (#4405).
+
+pub(super) const NAMES: &[(&str, &str)] = &[
+    ("File.NewFromTemplate", "File New"),
+    ("File.ExportWindow", "Export Current Window"),
+    ("View.HiddenLine", "Hidden Line"),
+    ("View.CameraEditor", "Camera Editor"),
+    ("View.LightLister", "Light Lister"),
+    ("View.LightEditor", "Light Editor"),
+    ("View.DeleteAllLights", "Delete All Lights"),
+    ("View.HardwareShadeOptions", "Hardware Shade Options"),
+    ("File.ShowImage", "Show Image"),
+    ("View.FourView", "Four View"),
+    ("View.NewCamera", "New Camera"),
+];

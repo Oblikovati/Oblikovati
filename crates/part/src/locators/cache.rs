@@ -9,6 +9,7 @@ use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     measurement::{LocatorReading, Resolved},
     number_field::{LEAST_SHOWN, MOST_SHOWN},
+    table_fields::PRECISION,
 };
 use crate::{eval::EvaluatedPart, kernel::body_queries::deviation_range::has_same_geometry};
 use std::{
@@ -19,7 +20,9 @@ use std::{
 /// The measurements that are correct until their own geometry or their own options change.
 #[derive(Default)]
 pub(crate) struct LocatorCache {
-    kept: BTreeMap<u64, Kept>,
+    /// The view shows a part of the values, and the Deviation Table has all of them. Thus a locator
+    /// can have two measurements, and the second one is `true`.
+    kept: BTreeMap<(u64, bool), Kept>,
     #[cfg(test)]
     measurements: usize,
 }
@@ -47,25 +50,48 @@ impl LocatorCache {
         part: &EvaluatedPart,
         locator: &Locator,
     ) -> Result<LocatorReading, String> {
+        self.read_for((locator.id, false), part, locator)
+    }
+
+    /// As [`Self::read`], for the table with all values.
+    pub(super) fn read_for_table(
+        &mut self,
+        part: &EvaluatedPart,
+        locator: &Locator,
+    ) -> Result<LocatorReading, String> {
+        self.read_for((locator.id, true), part, locator)
+    }
+
+    fn read_for(
+        &mut self,
+        key: (u64, bool),
+        part: &EvaluatedPart,
+        locator: &Locator,
+    ) -> Result<LocatorReading, String> {
         let options = locator.options.measured();
         let geometry = part.locator_geometry(locator);
-        let kept = self.kept.get(&locator.id);
-        if let Some(kept) = kept.filter(|kept| kept.is_for(locator, &options, &geometry)) {
+        let kept = self.kept.get(&key);
+        let kept = kept.filter(|kept| kept.is_for(locator, &options, &geometry));
+        if let Some(kept) = kept {
             return kept.reading.clone();
         }
+        self.count_measurement();
+        let reading = part.read_locator(locator);
+        let kept = Kept::new(locator, options, geometry, reading.clone());
+        self.kept.insert(key, kept);
+        reading
+    }
+
+    fn count_measurement(&mut self) {
         #[cfg(test)]
         {
             self.measurements += 1;
         }
-        let reading = part.read_locator(locator);
-        let kept = Kept::new(locator, options, geometry, reading.clone());
-        self.kept.insert(locator.id, kept);
-        reading
     }
 
     /// Forget the measurement of each deleted locator.
     pub(super) fn keep_only(&mut self, is_known: impl Fn(u64) -> bool) {
-        self.kept.retain(|id, _| is_known(*id));
+        self.kept.retain(|(id, _), _| is_known(*id));
     }
 }
 
@@ -113,7 +139,7 @@ impl LocatorOptions {
             text: String::new(),
             ..self.clone()
         };
-        for limit in [&LEAST_SHOWN, &MOST_SHOWN] {
+        for limit in [&LEAST_SHOWN, &MOST_SHOWN, &PRECISION] {
             measured.numbers.remove(limit.id);
         }
         measured
