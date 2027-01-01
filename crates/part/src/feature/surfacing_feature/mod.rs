@@ -48,6 +48,7 @@ mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
+mod primitive_cages;
 mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
@@ -76,6 +77,7 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
+pub(crate) use cage_thicken::to_operation as cage_operation;
 pub(crate) use cage_thicken::{cage_of_feature, source_cage};
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
@@ -111,6 +113,7 @@ pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_b
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
+pub(crate) use primitive_cages::form_cage;
 pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;

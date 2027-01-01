@@ -248,26 +248,6 @@ impl BlendNamedTopology {
         Self::from_tagged_shell_preserving_body(tag, input)
     }
 
-    pub(crate) fn from_freeform_solid(
-        history: &DocumentEditHistory,
-        document: DocumentGuid,
-        feature: FeatureId,
-        shape: Shape,
-        resolution: Option<PrismResolution>,
-    ) -> Result<Self, String> {
-        if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
-            return Self::from_tagged_shell(
-                history,
-                document,
-                feature,
-                "freeform-surface",
-                shape,
-                resolution,
-            );
-        }
-        Self::from_tagged_shell(history, document, feature, "freeform", shape, resolution)
-    }
-
     pub(crate) fn from_non_parametric_base(
         history: &DocumentEditHistory,
         document: DocumentGuid,

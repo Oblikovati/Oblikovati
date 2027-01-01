@@ -53,6 +53,21 @@ fn is_populated_shell_compound(shape: &Shape) -> Result<bool, String> {
     Ok(shell_exp.more() && face_exp.more())
 }
 
+/// Whether the shape is a solid, or a compound in which each shell belongs to a solid.
+fn is_made_of_solids(shape: &Shape) -> Result<bool, String> {
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Solid)) {
+        return Ok(true);
+    }
+    let count = |kind, outside| {
+        let found = Explorer::new(shape, kind, outside);
+        found
+            .map(Iterator::count)
+            .map_err(|e| format!("surfacing solid explorer: {e}"))
+    };
+    let free_shells = count(ShapeEnum::Shell, ShapeEnum::Solid)?;
+    Ok(free_shells == 0 && count(ShapeEnum::Solid, ShapeEnum::Shape)? > 0)
+}
+
 fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
     let edge_exp = Explorer::new(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
         .map_err(|e| format!("surfacing wire edge explorer: {e}"))?;
@@ -73,7 +88,7 @@ fn classify_surfacing_output(
             NonParametricBaseOutputType::Composite,
         ));
     }
-    if solid && matches!(raw_shape.shape_type(), Ok(ShapeEnum::Solid)) {
+    if solid && is_made_of_solids(&raw_shape)? {
         return Ok((raw_shape, NonParametricBaseOutputType::Solid));
     }
     Ok((

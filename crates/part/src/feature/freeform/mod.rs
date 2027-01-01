@@ -22,8 +22,10 @@ pub use quadball::{
 };
 pub use sphere::{FreeformSphereSpec, ResolvedFreeformSphere};
 #[cfg(test)]
-pub use thicken::{DEFAULT_THICKEN_THICKNESS_CM, FreeformThickenType};
-pub use thicken::{FreeformThickenDirection, FreeformThickenOp, ResolvedFreeformThicken};
+pub use thicken::DEFAULT_THICKEN_THICKNESS_CM;
+pub use thicken::{
+    FreeformThickenDirection, FreeformThickenOp, FreeformThickenType, ResolvedFreeformThicken,
+};
 
 use super::{
     FeatureId, FeatureReadFootprint, FeatureReadKey,

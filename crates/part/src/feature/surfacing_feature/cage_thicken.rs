@@ -62,7 +62,10 @@ pub(super) fn refresh_thick_cage(
     Ok(true)
 }
 
-pub(super) fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOperation {
+/// The operation that makes the smooth surface of `cage`.
+///
+/// Example: `let made = to_operation(cage, 1);`
+pub(crate) fn to_operation(cage: SubdCage, subdiv_levels: usize) -> SurfacingOperation {
     let creases = cage.edge_creases.into_iter();
     let creases = creases.map(|((v0, v1), sharpness)| SubdEdgeCrease { v0, v1, sharpness });
     SurfacingOperation::SubdSurface {
