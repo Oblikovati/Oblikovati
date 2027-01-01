@@ -13,6 +13,7 @@ use super::{
 };
 use crate::{
     feature::non_parametric_base::BsplinePoint3,
+    surfacing::primary_surfaces::NurbsSurfacePatch,
     tolerances::SINGULARITY_TOL,
     vec3::{dist, scale},
 };
@@ -42,6 +43,22 @@ impl Piece {
             let row = |row: &Vec<Homogeneous>| row.iter().map(|point| point[axis]).collect();
             Net::new(self.rows.iter().map(row).collect())
         })
+    }
+
+    /// The piece as a patch with the parameters 0 to 1. `u` goes from row to row.
+    pub(super) fn patch(&self) -> NurbsSurfacePatch {
+        let weights = |row: &Vec<Homogeneous>| row.iter().map(|point| point[3]).collect();
+        let points = |row: &Vec<Homogeneous>| row.iter().map(place).collect();
+        let [u_degree, v_degree] = [self.rows.len(), self.rows[0].len()].map(|count| count - 1);
+        let knots = |degree| [vec![0.0; degree + 1], vec![1.0; degree + 1]].concat();
+        NurbsSurfacePatch {
+            u_degree,
+            v_degree,
+            u_knots: knots(u_degree),
+            v_knots: knots(v_degree),
+            cv_grid: self.rows.iter().map(points).collect(),
+            weights: Some(self.rows.iter().map(weights).collect()),
+        }
     }
 
     pub(crate) fn middle(&self) -> Vec3 {
@@ -81,7 +98,7 @@ impl Piece {
         [Self { rows: left }, Self { rows: right }]
     }
 
-    fn turned(&self) -> Self {
+    pub(super) fn turned(&self) -> Self {
         let column = |at: usize| self.rows.iter().map(|row| row[at]).collect();
         let rows = (0..self.rows[0].len()).map(column).collect();
         Self { rows }

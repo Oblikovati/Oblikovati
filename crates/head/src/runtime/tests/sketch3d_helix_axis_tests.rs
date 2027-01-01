@@ -90,3 +90,53 @@ fn the_finished_helix_is_on_the_clicked_axis() {
     assert_eq!(helix.axis_end, [2.0, 0.0, 0.0]);
     assert_eq!(helix.start_point, [1.0, 0.0, 0.5]);
 }
+
+fn typed(field: &'static str, text: &str) -> (&'static str, PanelValue) {
+    (field, PanelValue::Text(text.into()))
+}
+
+/// The panel showed the table and the flat ends, but OK needed the diameter that it did not show,
+/// and the ends had no effect (#4405).
+#[test]
+fn the_finished_helix_has_the_rows_and_the_ends_of_the_panel() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = helix_with(&[
+        ("helixType", PanelValue::Choice("Variable".into())),
+        typed("helixAddRow", ""),
+        typed("helixRow1_Pitch", "5 mm"),
+        typed("helixRow2_Diameter", "30 mm"),
+        typed("helixRow3_Pitch", ""),
+        ("endCondition", PanelValue::Choice("Flat".into())),
+        ("endFlatAngle", PanelValue::Expression("180 deg".into())),
+    ]);
+    let got = finished_sizes(&mut rt);
+    assert!(is_near(got, [0.5, 3.0, 0.0]), "got {got:?}");
+    let part = rt.workspace().active_document().and_then(|it| it.as_part());
+    let sketches = part.expect("part").document().sketches().spatial_sketches();
+    let variation = &sketches[0].helices()[0].variation;
+    let rows = variation.rows.iter();
+    let rows: Vec<_> = rows
+        .map(|it| (it.revolution, it.pitch, it.diameter))
+        .collect();
+    assert_eq!(rows, [(1.0, 0.5, 1.0), (2.0, 1.0, 3.0), (3.0, 1.0, 1.0)]);
+    assert_eq!(variation.start, None);
+    let end = variation.end.expect("flat end");
+    let degrees = [end.transition_radians, end.flat_radians].map(f64::to_degrees);
+    assert!(
+        is_near([degrees[0], degrees[1], 0.0], [90.0, 180.0, 0.0]),
+        "got {degrees:?}"
+    );
+}
+
+/// The heights of the rows are in use only for this definition.
+#[test]
+fn the_heights_of_the_rows_give_the_turns() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = helix_with(&[
+        ("helixType", PanelValue::Choice("Variable".into())),
+        ("mode", PanelValue::Choice("Pitch and Height".into())),
+        typed("helixRow2_Height", "40 mm"),
+    ]);
+    let got = finished_sizes(&mut rt);
+    assert!(is_near(got, [1.0, 4.0, 0.0]), "got {got:?}");
+}

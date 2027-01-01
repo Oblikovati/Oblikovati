@@ -210,6 +210,7 @@ pub(super) fn merge_junction_max(
         angle_deg: found.tangent_angle_deg,
         curvature_ratio: found.curvature_relative_dev,
         rate_ratio: found.curvature_rate_relative_dev,
+        ..JointDifference::default()
     };
     merge_joint(report, found);
 }

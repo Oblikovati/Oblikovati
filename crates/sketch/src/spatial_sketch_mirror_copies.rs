@@ -172,7 +172,7 @@ impl Copies<'_> {
     }
 
     fn copy_helices(&mut self) -> Result<(), SketchError> {
-        for mut helix in self.source.helices().iter().copied() {
+        for mut helix in self.source.helices().iter().cloned() {
             if self.selected.contains(&helix.id) {
                 helix.axis_start = self.plane.point(helix.axis_start);
                 helix.axis_end = self.plane.point(helix.axis_end);

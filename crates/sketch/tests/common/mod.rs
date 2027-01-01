@@ -35,6 +35,14 @@ impl WireFixture {
         serde_json::from_slice(&reply).expect("decode")
     }
 
+    /// The reason for which the sketch refuses a command.
+    pub fn refusal(&mut self, method: &str, body: &serde_json::Value) -> String {
+        let raw = serde_json::to_vec(body).expect("encode");
+        let (sketches, params, ids) = (&mut self.sketches, &self.params, &mut self.ids);
+        let reply = Sketch3D::dispatch_wire_command(sketches, params, ids, method, &raw);
+        reply.expect_err("refused").to_string()
+    }
+
     pub fn query(&self, method: &str, body: serde_json::Value) -> serde_json::Value {
         let raw = serde_json::to_vec(&body).expect("encode");
         let reply = Sketch3D::dispatch_wire_query(&self.sketches, "doc-guid-1", method, &raw)

@@ -26,6 +26,7 @@ mod comb_stations;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;
+mod curvature_comb;
 mod curve_continuity;
 #[cfg(test)]
 mod curve_continuity_tests;
@@ -42,6 +43,9 @@ mod edit_tests;
 mod gap;
 #[cfg(test)]
 mod gap_tests;
+mod interior;
+#[cfg(test)]
+mod interior_tests;
 mod list_field;
 mod measurement;
 mod mesh_deviation;

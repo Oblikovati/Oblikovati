@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Parametric 3D helical curve geometry owned by a spatial sketch (#3918).
+use super::helix_variation::{HelixProfile, HelixSection, HelixVariation};
 use crate::sketch::SketchEntityId;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
 /// A 3D helical curve defined by an axis segment, start point, and Pitch-and-Revolution parameters.
-#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SpatialSketchHelix {
     pub id: SketchEntityId,
@@ -32,6 +33,10 @@ pub struct SpatialSketchHelix {
     /// Optional start and end point entity IDs owned by the parent spatial sketch.
     #[serde(default)]
     pub endpoints: Option<[SketchEntityId; 2]>,
+    /// The table of pitches and diameters, and the flat ends. With rows, `diameter` and `pitch` are
+    /// the sizes of the first row, and `revolutions` is the place of the last row.
+    #[serde(default, skip_serializing_if = "HelixVariation::is_constant")]
+    pub variation: HelixVariation,
 }
 
 /// Orthonormal frame `(foot, u, v, axis)` for evaluating a 3D helix.
@@ -57,6 +62,7 @@ impl SpatialSketchHelix {
                 "spatial helix {id:?}: expected finite axis and start coordinates"
             ));
         }
+        self.variation.validate(id)?;
         self.validate_dimensions()?;
         self.validate_angles()?;
         self.frame().map(|_| ())
@@ -90,13 +96,24 @@ impl SpatialSketchHelix {
                 "spatial helix {id:?} taper {deg}: expected an angle strictly between -90 and 90 deg"
             ));
         }
-        let end_r = self.diameter * 0.5 + self.pitch * self.revolutions * self.taper_radians.tan();
+        if self.taper_radians != 0.0 && !self.variation.rows.is_empty() {
+            return Err(format!(
+                "spatial helix {id:?}: got rows and a taper, expected one of them"
+            ));
+        }
+        self.validate_end_radius()?;
+        self.validate_start_angle()
+    }
+
+    fn validate_end_radius(&self) -> Result<(), String> {
+        let profile = HelixProfile::of(self);
+        let (id, end_r) = (self.id, profile.at(profile.turns()).radius);
         if !end_r.is_finite() || end_r <= crate::tolerances::CONFUSION_TOL {
             return Err(format!(
                 "spatial helix {id:?}: taper collapses end radius to {end_r}"
             ));
         }
-        self.validate_start_angle()
+        Ok(())
     }
 
     fn validate_start_angle(&self) -> Result<(), String> {
@@ -129,6 +146,7 @@ impl SpatialSketchHelix {
             && self.start_angle_radians.to_bits() == other.start_angle_radians.to_bits()
             && self.construction == other.construction
             && self.endpoints == other.endpoints
+            && self.variation == other.variation
     }
 
     /// Compute a default radial start point perpendicular to `[axis_start, axis_end]` at `diameter / 2`.
@@ -175,11 +193,28 @@ impl SpatialSketchHelix {
         (len.is_finite() && len > crate::tolerances::DIRECTION_TOL).then(|| scale3(v, 1.0 / len))
     }
 
-    /// Evaluate a point on the helix at turn parameter `turn` in `0.0..=self.revolutions`.
+    /// The turns of the full curve, with the turns of its flat ends.
+    /// Example: `helix.turns()` is `helix.revolutions` without a flat end.
+    pub fn turns(&self) -> f64 {
+        HelixProfile::of(self).turns()
+    }
+
+    /// The distance from the start to the place at `turn` along the axis, in cm.
+    /// Example: `helix.rise_at(helix.turns())` is the height of the curve.
+    pub fn rise_at(&self, turn: f64) -> f64 {
+        HelixProfile::of(self).at(turn).rise
+    }
+
+    /// Evaluate a point on the helix at turn parameter `turn` in `0.0..=self.turns()`.
     /// Example: `let start = helix.point_at(0.0)?;`.
     pub fn point_at(&self, turn: f64) -> Result<[f64; 3], String> {
         let f = self.frame()?;
-        Ok(point_in_frame(self, &f, turn))
+        Ok(point_in_frame(
+            self,
+            &f,
+            turn,
+            HelixProfile::of(self).at(turn),
+        ))
     }
 
     /// Evaluate the unit tangent vector at turn parameter `turn`.
@@ -191,7 +226,7 @@ impl SpatialSketchHelix {
     /// ```
     pub fn tangent_at(&self, turn: f64) -> Result<[f64; 3], String> {
         let f = self.frame()?;
-        let raw = tangent_in_frame(self, &f, turn);
+        let raw = tangent_in_frame(self, &f, turn, HelixProfile::of(self).at(turn));
         let len = norm3(raw);
         if !len.is_finite() || len <= crate::tolerances::PARAMETRIC_TOL {
             return Err(format!(
@@ -205,7 +240,7 @@ impl SpatialSketchHelix {
     /// Return `(position, unit_tangent)` at the start (`at_end = false`) or end (`at_end = true`).
     /// Example: `let (origin, normal) = helix.endpoint(false)?;`.
     pub fn endpoint(&self, at_end: bool) -> Result<([f64; 3], [f64; 3]), String> {
-        let turn = if at_end { self.revolutions } else { 0.0 };
+        let turn = if at_end { self.turns() } else { 0.0 };
         Ok((self.point_at(turn)?, self.tangent_at(turn)?))
     }
 
@@ -213,12 +248,13 @@ impl SpatialSketchHelix {
     /// Example: `let pts = helix.sample_points(12)?;`.
     pub fn sample_points(&self, steps_per_turn: usize) -> Result<Vec<[f64; 3]>, String> {
         let f = self.frame()?;
-        let steps =
-            ((self.revolutions * steps_per_turn.max(4) as f64).ceil() as usize).clamp(12, 240);
+        let profile = HelixProfile::of(self);
+        let turns = profile.turns();
+        let steps = ((turns * steps_per_turn.max(4) as f64).ceil() as usize).clamp(12, 240);
         let mut points = Vec::with_capacity(steps + 1);
         for i in 0..=steps {
-            let turn = self.revolutions * (i as f64 / steps as f64);
-            points.push(point_in_frame(self, &f, turn));
+            let turn = turns * (i as f64 / steps as f64);
+            points.push(point_in_frame(self, &f, turn, profile.at(turn)));
         }
         Ok(points)
     }
@@ -228,28 +264,35 @@ fn winding_sign(helix: &SpatialSketchHelix) -> f64 {
     if helix.clockwise { -1.0 } else { 1.0 }
 }
 
-fn tangent_in_frame(helix: &SpatialSketchHelix, f: &HelixFrame, turn: f64) -> [f64; 3] {
+fn tangent_in_frame(
+    helix: &SpatialSketchHelix,
+    f: &HelixFrame,
+    turn: f64,
+    section: HelixSection,
+) -> [f64; 3] {
     let sign = winding_sign(helix);
     let theta = helix.start_angle_radians + sign * TAU * turn;
     let (c, s) = (theta.cos(), theta.sin());
-    let rise = helix.pitch * turn;
-    let dr_dt = helix.pitch * helix.taper_radians.tan();
-    let r = helix.diameter * 0.5 + rise * helix.taper_radians.tan();
+    let (dr_dt, r, pitch) = (section.growth, section.radius, section.pitch);
     let dtheta = sign * TAU;
     let cu = dr_dt * c - r * dtheta * s;
     let cv = dr_dt * s + r * dtheta * c;
     [
-        cu * f.u[0] + cv * f.v[0] + helix.pitch * f.axis[0],
-        cu * f.u[1] + cv * f.v[1] + helix.pitch * f.axis[1],
-        cu * f.u[2] + cv * f.v[2] + helix.pitch * f.axis[2],
+        cu * f.u[0] + cv * f.v[0] + pitch * f.axis[0],
+        cu * f.u[1] + cv * f.v[1] + pitch * f.axis[1],
+        cu * f.u[2] + cv * f.v[2] + pitch * f.axis[2],
     ]
 }
 
-fn point_in_frame(helix: &SpatialSketchHelix, f: &HelixFrame, turn: f64) -> [f64; 3] {
+fn point_in_frame(
+    helix: &SpatialSketchHelix,
+    f: &HelixFrame,
+    turn: f64,
+    section: HelixSection,
+) -> [f64; 3] {
     let theta = helix.start_angle_radians + winding_sign(helix) * TAU * turn;
     let (c, s) = (theta.cos(), theta.sin());
-    let rise = helix.pitch * turn;
-    let r = helix.diameter * 0.5 + rise * helix.taper_radians.tan();
+    let (rise, r) = (section.rise, section.radius);
     [
         f.foot[0] + r * (c * f.u[0] + s * f.v[0]) + rise * f.axis[0],
         f.foot[1] + r * (c * f.u[1] + s * f.v[1]) + rise * f.axis[1],

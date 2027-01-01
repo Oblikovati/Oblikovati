@@ -5,7 +5,6 @@
 use oblikovati_api::wire::{
     METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_CREATE, METHOD_SKETCH3_D_TRANSFORM,
 };
-use oblikovati_sketch::Sketch3D;
 use serde_json::{Value, json};
 
 mod common;
@@ -89,9 +88,5 @@ fn a_mirror_adds_a_copy_across_the_plane_and_needs_the_plane() {
 }
 
 fn refusal(fx: &mut WireFixture, request: &Value) -> String {
-    let raw = serde_json::to_vec(request).expect("encode");
-    let (sketches, params, ids) = (&mut fx.sketches, &fx.params, &mut fx.ids);
-    let method = METHOD_SKETCH3_D_TRANSFORM;
-    let reply = Sketch3D::dispatch_wire_command(sketches, params, ids, method, &raw);
-    reply.expect_err("refused").to_string()
+    fx.refusal(METHOD_SKETCH3_D_TRANSFORM, request)
 }
