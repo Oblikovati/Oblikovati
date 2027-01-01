@@ -295,6 +295,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Surface.PlanarizeCurve", "Curve Planarize"),
     ("Surface.GeometricOrientation", "Geometric Orientation"),
     ("Surface.BlendCurveAddPoints", "Blend Curve Add Points"),
+    ("Surface.BlendConstraintContinuity", "Constraint Continuity"),
+    ("Surface.BlendConstraintDetach", "Detach Constraint"),
     ("Surface.BlendCurveEdit", "Blend Curve Edit"),
     ("Surface.BlendCurvePlanarize", "Blend Curve Planarize"),
     ("Surface.BlendPointMakeMaster", "Blend Pt Make Master"),
