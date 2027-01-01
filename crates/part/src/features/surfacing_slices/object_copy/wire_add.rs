@@ -57,7 +57,7 @@ pub(crate) fn add_object_copy(
     let times = times.ok().filter(|times| *times > 0);
     let times = times.ok_or_else(|| wire_err(given.label(TIMES), "a number of 1 or more"))?;
     let placement = placement(doc, given)?.times(times);
-    let source = source(doc, eval, given)?;
+    let source = ObjectSource::read(doc, eval, given)?;
     match given.choice_or_first(GEOMETRY, &GEOMETRIES)? == GEOMETRIES[1].1 {
         true => source.instance(doc, kind, placement),
         false => source.copy(doc, kind, placement),
@@ -80,7 +80,7 @@ pub(crate) fn add_object_mirror(
         mirror: Some(mirror),
         ..Default::default()
     };
-    source(doc, eval, given)?.copy(doc, kind, placement)
+    ObjectSource::read(doc, eval, given)?.copy(doc, kind, placement)
 }
 
 fn mirror_plane(given: SourceArgs<'_>) -> Result<SymmetryPlane, DomainError> {
@@ -90,20 +90,23 @@ fn mirror_plane(given: SourceArgs<'_>) -> Result<SymmetryPlane, DomainError> {
     plane.map_err(|cause| wire_err(given.label(MIRROR_PLANE), cause))
 }
 
-fn source(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    given: SourceArgs<'_>,
-) -> Result<ObjectSource, DomainError> {
-    let stored = given.count(STORED, 0)? as u64;
-    if stored != 0 {
-        return ObjectSource::stored_in(doc, FeatureId(stored), &given.label(STORED));
+impl ObjectSource {
+    /// The object of the arguments: one of the part, or the geometry that a copy keeps.
+    pub(crate) fn read(
+        doc: &mut PartDocument,
+        eval: &mut PartEvaluationService,
+        given: SourceArgs<'_>,
+    ) -> Result<Self, DomainError> {
+        let stored = given.count(STORED, 0)? as u64;
+        if stored != 0 {
+            return Self::stored_in(doc, FeatureId(stored), &given.label(STORED));
+        }
+        let label = given.label(SOURCE);
+        let selector = given.args.get(SOURCE).cloned().unwrap_or_default();
+        let selector = serde_json::from_value(selector).map_err(|cause| wire_err(&label, cause))?;
+        let part = eval.evaluate(doc)?;
+        Self::of((doc, &part), &selector, &label)
     }
-    let label = given.label(SOURCE);
-    let selector = given.args.get(SOURCE).cloned().unwrap_or_default();
-    let selector = serde_json::from_value(selector).map_err(|cause| wire_err(&label, cause))?;
-    let part = eval.evaluate(doc)?;
-    ObjectSource::of((doc, &part), &selector, &label)
 }
 
 fn normals(given: SourceArgs<'_>) -> Result<Option<UvChange>, DomainError> {
@@ -130,7 +133,12 @@ fn placement(doc: &PartDocument, given: SourceArgs<'_>) -> Result<ObjectPlacemen
     })
 }
 
-fn scale_factor(doc: &PartDocument, text: &str, label: &str) -> Result<f64, DomainError> {
+/// A number that is not 0. A negative number makes the image of the object.
+pub(crate) fn scale_factor(
+    doc: &PartDocument,
+    text: &str,
+    label: &str,
+) -> Result<f64, DomainError> {
     let number = doc.parameters().evaluate_expression(text);
     let number = number.map_err(|cause| wire_err(label, cause))?.value;
     let given = format!("{label} {text:?}");
@@ -141,7 +149,7 @@ fn scale_factor(doc: &PartDocument, text: &str, label: &str) -> Result<f64, Doma
 }
 
 /// Three expressions, for X, Y and Z.
-fn three(
+pub(crate) fn three(
     given: SourceArgs<'_>,
     key: &str,
     default: f64,

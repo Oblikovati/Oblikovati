@@ -378,6 +378,12 @@ pub enum SurfacingOperation {
         body: Box<BrepBodyModel>,
         placement: crate::surfacing::object_placement::ObjectPlacement,
     },
+    /// An object with another size in its place, about `pivot`. It replaces its source.
+    ScaledObject {
+        body: Box<BrepBodyModel>,
+        placement: crate::surfacing::object_placement::ObjectPlacement,
+        pivot: [f64; 3],
+    },
     /// The same surface with other directions of U and V.
     ReverseUv {
         base_surface: NurbsSurfacePatch,

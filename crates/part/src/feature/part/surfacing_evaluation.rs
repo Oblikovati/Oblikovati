@@ -237,8 +237,10 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         let Some(slot) = self.replaced_slot(backend, edit, source) else {
             return Ok(None);
         };
+        // A scale changes each surface of its object.
+        let is_scale = matches!(edit.2.operation(), SurfacingOperation::ScaledObject { .. });
         let made_by = edit.0.work_geometry.get(slot.feature);
-        if made_by.is_ok_and(|made_by| is_one_form(made_by.definition())) {
+        if is_scale || made_by.is_ok_and(|made_by| is_one_form(made_by.definition())) {
             return Ok(Some(slot.into()));
         }
         let place = (backend.history, backend.document);

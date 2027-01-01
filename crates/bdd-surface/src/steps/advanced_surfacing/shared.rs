@@ -8,8 +8,7 @@ use crate::{
 use oblikovati_api::{
     json::{EmptyObject, JsonValue},
     wire::{
-        AddFeatureArgs, BodyRangeBoxArgs, CommandLineResult, FeatureInfo, RenameFeatureArgs,
-        SubmitCommandLineArgs,
+        AddFeatureArgs, CommandLineResult, FeatureInfo, RenameFeatureArgs, SubmitCommandLineArgs,
     },
 };
 pub(crate) use oblikovati_bdd_core::steps::advanced_surfacing::shared::{
@@ -169,25 +168,6 @@ pub(crate) fn assert_min_bodies(world: &BddWorld, min: usize) {
         bodies.len() >= min,
         "expected >= {min} bodies in live document, got {}",
         bodies.len()
-    );
-}
-
-/// Assert that `body.range_box` for `body_index` returns 3 finite min and max coordinates.
-pub(crate) fn assert_body_range_box_finite(world: &BddWorld, body_index: i64) {
-    let rb = world
-        .client()
-        .expect("wire client")
-        .body()
-        .range_box(&BodyRangeBoxArgs {
-            body_index,
-            ..Default::default()
-        })
-        .expect("body.range_box");
-    let min = rb.min.unwrap_or_default();
-    let max = rb.max.unwrap_or_default();
-    assert!(
-        min.len() == 3 && max.len() == 3 && min.iter().chain(&max).all(|v| v.is_finite()),
-        "expected finite 3D range_box on body {body_index}, got min={min:?}, max={max:?}"
     );
 }
 

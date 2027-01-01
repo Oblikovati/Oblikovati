@@ -6,7 +6,8 @@ use crate::features::{
     surfacing_slices::{
         attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
         freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
-        object_copy, planarize, project_curve, subdiv_revolve, surface_primitive, surface_repair,
+        object_copy, object_scale, planarize, project_curve, subdiv_revolve, surface_primitive,
+        surface_repair,
     },
     ucs,
 };
@@ -289,6 +290,11 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         object_copy::KIND_OBJECT_MIRROR,
     ),
     (PartFeatureKind::RebuildCurve, curve_edit::KIND_EDIT_CURVE),
+    (PartFeatureKind::AxisScale, object_scale::KIND_AXIS_SCALE),
+    (
+        PartFeatureKind::RotationalScale,
+        object_scale::KIND_ROTATIONAL_SCALE,
+    ),
 ];
 
 const _: () = {

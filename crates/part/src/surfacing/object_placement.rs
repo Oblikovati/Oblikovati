@@ -6,7 +6,7 @@ use super::{
     transform::{SurfacingTransform, transform_brep_body},
     uv_directions::{UvChange, change_uv_directions},
 };
-use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::{feature::non_parametric_base::BrepBodyModel, vec3};
 use serde::{Deserialize, Serialize};
 
 const AXES: [[f64; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
@@ -62,6 +62,34 @@ impl ObjectPlacement {
             scale: self.scale.map(power),
             mirror: self.mirror.clone(),
         }
+    }
+
+    /// This change about `pivot` in place of the origin of the part.
+    ///
+    /// # Example
+    /// `let double = ObjectPlacement { scale: [2.0; 3], ..Default::default() }.about([1.0, 0.0, 0.0])?;`
+    pub fn about(&self, pivot: [f64; 3]) -> Result<Self, String> {
+        let turn = Self {
+            translation: [0.0; 3],
+            ..self.clone()
+        };
+        let origin = ObjectPivot::default();
+        let mut steps = turn.steps().into_iter();
+        let turned = steps.try_fold(pivot, |at, step| step.apply_point(&origin, at))?;
+        let translation = vec3::add(self.translation, vec3::sub(pivot, turned));
+        Ok(Self {
+            translation,
+            ..turn
+        })
+    }
+
+    /// Whether the scale makes an image. The direction U of each surface then turns, which keeps
+    /// the normals on the outer side.
+    ///
+    /// # Example
+    /// `assert!(!ObjectPlacement::default().reverses_u());`
+    pub fn reverses_u(&self) -> bool {
+        self.scale.iter().product::<f64>() < 0.0
     }
 
     /// The copy of `body` at this place.

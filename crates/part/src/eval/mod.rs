@@ -6,6 +6,7 @@ pub(crate) mod body_display;
 mod body_outline;
 #[cfg(test)]
 mod body_outline_tests;
+mod body_pick;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;

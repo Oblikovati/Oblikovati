@@ -456,9 +456,9 @@ fn resolve_curve3d_feature(
     let slice = feature_prefix_slice(snapshot, before_feature);
     let start = find_feature_index(slice, edge.body_feature_name()?, edge.bound_feature_id())?;
     let end = follow_surfacing_chain(slice, start, edge)?;
-    match body_operation(snapshot, &end) {
-        Ok(super::SurfacingOperation::Curve3D { curve, .. }) => Some(Ok(curve)),
-        Ok(_) => None,
+    match body_operation(snapshot, &end).map(|operation| operation.single_curve()) {
+        Ok(Some(curve)) => Some(curve),
+        Ok(None) => None,
         Err(cause) => Some(Err(format!("{:?}: {cause}", end.record.name()))),
     }
 }

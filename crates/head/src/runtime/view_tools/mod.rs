@@ -15,7 +15,7 @@ mod typed;
 use super::DesktopRuntime;
 use oblikovati_workspace::{CameraState, DocumentFiles};
 use optics::{PROPORTIONAL, read_scales, valid_planes};
-use typed::TypedNumbers;
+pub(super) use typed::TypedNumbers;
 
 const TOGGLE_SCALES: &str = "View.ToggleNonProportional";
 const TOGGLE_NAME: &str = "Toggle Non Proportional View";
