@@ -197,19 +197,13 @@ fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
     a construction plane|\
     a control vertex of the free curve is moved by 5 mm after it was added|\
     a corner lattice point is moved|\
-    a crease chain modified with Sharpness 3 and Bias 0\\.5|\
-    a cross-section group built from 10 picked planes|\
-    a cross-section group is applied to a surface and the document was saved and reopened|\
-    a cross-section group named \"Body X\" with X sections every 10 mm from -500 mm to 500 mm, curvature scale 2 and 20 curvature samples\
+    a crease chain modified with Sharpness 3 and Bias 0\\.5\
     )$")]
 fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);
 }
 
 #[given(regex = "^(?:\
-    a cross-section group with X sections every 10 mm and automatic range on|\
-    a cross-section group with X sections every 10 mm, Y sections every 20 mm and Z sections disabled|\
-    a cross-section group with radial planes enabled and the axis-aligned sections disabled|\
     a curvature evaluation created with Curvature Type Mean, Curvature Value 0\\.02 and Subdivisions 5|\
     a curve created in an active construction plane and scaled by 2 along the X axis of that plane|\
     a curve end made tangent to a surface with keep tangent length on|\

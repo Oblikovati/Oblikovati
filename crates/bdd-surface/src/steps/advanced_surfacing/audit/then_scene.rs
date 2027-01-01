@@ -111,8 +111,6 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the secondary range is from 0 to 1|\
     the section at the first profile is unchanged|\
     the section at the second profile is twice as wide, half as high and turned by 15 degrees|\
-    the section lines on that surface are recomputed|\
-    the sections lie on planes that share one axis|\
     the side surface of the cylinder is non-rational|\
     the side surface of the cylinder is rational|\
     the slider shows 35 with a range from 0 to 100 and a step of 5\
