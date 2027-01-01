@@ -251,6 +251,16 @@ fn a_distance_of_zero_fails_when_the_direction_has_more_than_one_occurrence() {
     let expected = "Edit rectangular pattern failed: spacing2 0 cm";
     let two = [("count2", typed("2")), ("spacing2", typed("0 mm"))];
     let values = plate.rectangular(&two);
+    let typed: InitialPanelValues = values
+        .iter()
+        .map(|(id, v)| ((*id).into(), v.clone()))
+        .collect();
+    let refusal = PartFeatureSlice::new(Kind::RectangularPattern).panel_refusal(
+        &mut plate.part.doc,
+        &mut plate.part.eval,
+        &typed,
+    );
+    assert!(refusal.is_none(), "OK stays enabled: {refusal:?}");
     plate
         .part
         .assert_panel_refused(Kind::RectangularPattern, &values, expected);
