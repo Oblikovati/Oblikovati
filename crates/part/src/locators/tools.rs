@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The table of the tools that measure: their words, and what each one takes (#4405).
 
-use super::{LocatorKind, LocatorOptions, continuity, gap};
+use super::{LocatorKind, LocatorOptions, continuity, gap, interior::INTERIOR};
 
 /// What one click gives to a locator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -255,15 +255,20 @@ impl LocatorTool {
         let has_one_less = match self.kind {
             LocatorKind::GapCheck => !self.kind.shows(options, gap::GUIDE),
             LocatorKind::MinMaxCurvature => options.is_for_all(),
+            LocatorKind::SurfaceContinuity => self.kind.shows(options, INTERIOR),
             _ => false,
         };
         &self.slots[..self.slots.len() - usize::from(has_one_less)]
     }
 
     /// The item `index`. The last item repeats when the tool takes more than its usual number.
-    pub(super) fn slot(&self, index: usize) -> Option<&'static (LocatorSlot, &'static str)> {
+    pub(super) fn slot(
+        &self,
+        index: usize,
+        options: &LocatorOptions,
+    ) -> Option<&'static (LocatorSlot, &'static str)> {
         let last = self.slots.len() - 1;
-        self.slots.get(if self.takes_more() {
+        self.slots.get(if self.takes_more(options) {
             index.min(last)
         } else {
             index
@@ -271,8 +276,12 @@ impl LocatorTool {
     }
 
     /// The user can select more items than the tool needs.
-    pub(super) fn takes_more(&self) -> bool {
-        self.kind == LocatorKind::MinMaxCurvature
+    pub(super) fn takes_more(&self, options: &LocatorOptions) -> bool {
+        match self.kind {
+            LocatorKind::MinMaxCurvature => true,
+            LocatorKind::SurfaceContinuity => self.kind.shows(options, INTERIOR),
+            _ => false,
+        }
     }
 }
 

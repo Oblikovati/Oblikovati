@@ -76,3 +76,53 @@ fn a_reopened_panel_draws_its_tables_at_each_scroll_position() {
         }
     }
 }
+
+/// A panel with one row, whose Pitch cell has the text "10 mm".
+fn panel_with_a_cell(is_enabled: bool) -> GenericPropertyPanel {
+    let cell = PanelControlSpec::TextInput {
+        id: "row1_Pitch".into(),
+        label: "Pitch".into(),
+        value: "10 mm".into(),
+        required: false,
+    };
+    let mut spec = full_test_panel_spec();
+    spec.sections[0].controls = vec![PanelControlSpec::Table {
+        id: "rows".into(),
+        columns: vec!["Pitch".into()],
+        rows: vec![("row1".into(), vec![cell])],
+        row_actions: Vec::new(),
+    }];
+    if !is_enabled {
+        spec.disabled_fields.insert("row1_Pitch".into());
+    }
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec);
+    panel
+}
+
+/// A cell that the command does not use looked like the others (#4405).
+#[test]
+fn a_disabled_cell_tells_that_it_is_disabled() {
+    for is_enabled in [true, false] {
+        let mut ctx = super::panel_tests::small_context();
+        let mut panel = panel_with_a_cell(is_enabled);
+        super::panel_tests::draw_once(&mut panel, &mut ctx);
+        let shown = super::panel_tests::draw_once(&mut panel, &mut ctx);
+        let cell = shown.iter().find(|it| it.value.as_deref() == Some("10 mm"));
+        assert_eq!(cell.expect("the cell").enabled, is_enabled);
+    }
+}
+
+/// A typed cell went back to its earlier text, and the command did not get it (#4405).
+#[test]
+fn a_cell_keeps_its_new_text() {
+    let mut panel = panel_with_a_cell(true);
+    let typed = panel.edit_field("row1_Pitch", PanelValue::Text("5 mm".into()));
+    assert!(typed.is_some());
+    let PanelControlSpec::Table { rows, .. } =
+        &panel.active_spec().unwrap().sections[0].controls[0]
+    else {
+        panic!("a table");
+    };
+    assert!(matches!(&rows[0].1[0], PanelControlSpec::TextInput { value, .. } if value == "5 mm"));
+}

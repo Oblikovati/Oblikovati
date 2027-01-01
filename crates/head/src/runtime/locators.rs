@@ -106,7 +106,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let (part, command) = (part.document(), tool.command.as_str());
             [
                 part.locator_takes_no_item(command, &tool.options),
-                part.locator_takes_more_items(command),
+                part.locator_takes_more_items(command, &tool.options),
             ]
         })
     }

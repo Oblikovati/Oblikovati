@@ -5,6 +5,9 @@ use crate::document_sketch::DocumentSketches;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::Dimension;
 
+/// The definition where each row of the table has its place from its height.
+const BY_HEIGHT: &str = "Pitch and Height";
+
 impl DocumentSketches {
     /// Apply a `Sketch3D.HelicalCurve` panel field change (definition mode, end condition,
     /// constant/variable type switch, or adding a variable-pitch table row) to `spec`.
@@ -24,14 +27,18 @@ impl DocumentSketches {
         field_id: &str,
         value: &str,
     ) -> bool {
-        match field_id {
+        let is_changed = match field_id {
             "mode" => apply_helix_definition_mode(spec, value),
             "startCondition" => apply_helix_end_condition(spec, "start", value),
             "endCondition" => apply_helix_end_condition(spec, "end", value),
             "helixType" => apply_helix_type_mode(spec, value),
             "helixAddRow" => append_helix_table_row(spec),
             _ => false,
+        };
+        if is_changed {
+            disable_unused_cells(spec, (field_id == "mode").then_some(value));
         }
+        is_changed
     }
 }
 
@@ -167,6 +174,29 @@ fn append_helix_table_row(spec: &mut PropertyPanelSpec) -> bool {
     false
 }
 
+fn has_rows_by_height(spec: &PropertyPanelSpec) -> bool {
+    let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+    controls.any(|control| {
+        matches!(control, PanelControlSpec::EnumChoice { id, selected, .. }
+            if id == "mode" && selected == BY_HEIGHT)
+    })
+}
+
+/// A row has its place from its turns or from its height, and Definition tells which one. The cell of
+/// the other one has no effect, thus the user cannot change it.
+fn disable_unused_cells(spec: &mut PropertyPanelSpec, new_mode: Option<&str>) {
+    let by_height = new_mode.map_or_else(|| has_rows_by_height(spec), |mode| mode == BY_HEIGHT);
+    let controls = spec.sections.iter().flat_map(|section| &section.controls);
+    let rows = controls.filter_map(|control| match control {
+        PanelControlSpec::Table { id, rows, .. } if id == "helixTable" => Some(rows.len()),
+        _ => None,
+    });
+    for row in 1..=rows.sum::<usize>() {
+        set_field_disabled(spec, &format!("helixRow{row}_Height"), !by_height);
+        set_field_disabled(spec, &format!("helixRow{row}_Revolutions"), by_height);
+    }
+}
+
 fn set_field_disabled(spec: &mut PropertyPanelSpec, id: &str, disabled: bool) {
     if disabled {
         spec.disabled_fields.insert(id.into());
@@ -184,3 +214,7 @@ fn set_qty_expr(spec: &mut PropertyPanelSpec, field_id: &str, expr: &str) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "spatial_sketch_helix_panel_tests.rs"]
+mod tests;

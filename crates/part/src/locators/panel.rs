@@ -11,6 +11,7 @@ use super::{
     deviation::{COMB, MAX, MEAN, MIN},
     document::refused,
     gap::{CHAIN, GUIDE, MODIFY_RANGE, gap_sections_of_panel},
+    interior::INTERIOR,
     list_field::{PICK, is_choice},
     min_max_curvature::curvature_sections,
     number_field::number_field,
@@ -30,7 +31,7 @@ const TRUE: &str = "True";
 const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
-const SWITCHES: [&str; 13] = [
+const SWITCHES: [&str; 14] = [
     MIN,
     MEAN,
     MAX,
@@ -44,6 +45,7 @@ const SWITCHES: [&str; 13] = [
     SIMPLE,
     AUTO_SCALE,
     CHAIN_SELECT,
+    INTERIOR,
 ];
 
 fn not_an_option(field: &str, value: &PanelValue) -> DomainError {
@@ -381,10 +383,15 @@ impl PartDocument {
     /// use oblikovati_foundation::DocumentId;
     /// use oblikovati_part::PartDocument;
     /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
-    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature"));
-    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance"));
+    /// assert!(doc.locator_takes_more_items("Inspect.MinMaxCurvature", &[]));
+    /// assert!(!doc.locator_takes_more_items("Inspect.MeasureDistance", &[]));
     /// ```
-    pub fn locator_takes_more_items(&self, command: &str) -> bool {
-        tool_of_command(command).is_some_and(|tool| tool.takes_more())
+    pub fn locator_takes_more_items(
+        &self,
+        command: &str,
+        options: &[(String, PanelValue)],
+    ) -> bool {
+        let chosen = LocatorOptions::shown(options, self.parameters().units());
+        tool_of_command(command).is_some_and(|tool| tool.takes_more(&chosen))
     }
 }

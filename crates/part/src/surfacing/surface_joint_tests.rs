@@ -13,11 +13,19 @@ fn profile(turn: f64, bend: f64, rate: f64) -> SurfaceJet {
 
 const ACROSS: [f64; 3] = [1.0, 0.0, 0.0];
 
+/// Two surfaces with the curvature 0.5 / cm and no difference.
+fn smooth() -> JointDifference {
+    JointDifference {
+        curvatures: [0.5; 2],
+        ..JointDifference::default()
+    }
+}
+
 #[test]
 fn each_difference_is_measured_alone() {
     let first = profile(0.0, 0.5, 2.0);
     let compare = |other| JointDifference::between(&first, &other, ACROSS).unwrap();
-    assert_eq!(compare(profile(0.0, 0.5, 2.0)), JointDifference::default());
+    assert_eq!(compare(profile(0.0, 0.5, 2.0)), smooth());
     assert_eq!(
         compare(profile(0.0, 0.4, 2.0)).curvature_ratio,
         0.5_f64.mul_add(1.0, -0.4) / 0.5
@@ -33,7 +41,7 @@ fn an_opposite_normal_is_not_a_difference() {
     let mut other = profile(0.0, 0.5, 2.0);
     other.first[1] = [0.0, -1.0, 0.0];
     let found = JointDifference::between(&profile(0.0, 0.5, 2.0), &other, ACROSS);
-    assert_eq!(found, Some(JointDifference::default()));
+    assert_eq!(found, Some(smooth()));
 }
 
 #[test]
@@ -42,6 +50,7 @@ fn the_worst_difference_has_the_larger_of_each_value() {
         angle_deg,
         curvature_ratio,
         rate_ratio,
+        curvatures: [curvature_ratio, 0.0],
     };
     assert_eq!(
         of(1.0, 0.2, 0.3).worst(of(0.5, 0.4, 0.1)),

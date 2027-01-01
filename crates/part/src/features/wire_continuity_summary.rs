@@ -25,7 +25,7 @@ pub(super) fn summarize_continuity(
     [result.pass_g0, result.pass_g1] = [level > 0, level > 1];
     [result.pass_g2, result.pass_g3] = [level > 2, level > 3];
     result.achieved = LEVELS[level].to_owned();
-    let samples: Vec<_> = samples.into_iter().map(|(sample, _)| sample).collect();
+    let samples: Vec<_> = samples.into_iter().map(|it| it.sample).collect();
     result.samples = (!samples.is_empty()).then_some(samples);
     result
 }
@@ -36,10 +36,10 @@ fn largest(samples: &[RatedSample], value: fn(&RatedSample) -> f64) -> f64 {
 
 fn largest_differences(samples: &[RatedSample]) -> AnalysisContinuityResult {
     AnalysisContinuityResult {
-        max_g0_gap: largest(samples, |(it, _)| it.g0_gap),
-        max_g1_angle_deg: largest(samples, |(it, _)| it.g1_angle_deg),
-        max_g2_curv_diff: largest(samples, |(it, _)| it.g2_curv_diff),
-        max_g3_rate_diff: largest(samples, |(it, _)| it.g3_rate_diff),
+        max_g0_gap: largest(samples, |it| it.sample.g0_gap),
+        max_g1_angle_deg: largest(samples, |it| it.sample.g1_angle_deg),
+        max_g2_curv_diff: largest(samples, |it| it.sample.g2_curv_diff),
+        max_g3_rate_diff: largest(samples, |it| it.sample.g3_rate_diff),
         ..Default::default()
     }
 }
@@ -47,10 +47,10 @@ fn largest_differences(samples: &[RatedSample]) -> AnalysisContinuityResult {
 /// The place in `LEVELS` of the highest continuity that each sample has.
 fn level_of(samples: &[RatedSample], tolerances: Option<&ContinuityTolerances>) -> usize {
     let found = [
-        largest(samples, |(it, _)| it.g0_gap),
-        largest(samples, |(it, _)| it.g1_angle_deg),
-        largest(samples, |(it, _)| it.g2_curv_diff),
-        largest(samples, |(_, rate_ratio)| *rate_ratio),
+        largest(samples, |it| it.sample.g0_gap),
+        largest(samples, |it| it.sample.g1_angle_deg),
+        largest(samples, |it| it.sample.g2_curv_diff),
+        largest(samples, |it| it.joint.rate_ratio),
     ];
     let met = found.iter().zip(limits(tolerances));
     met.take_while(|(value, limit)| *value <= limit).count()

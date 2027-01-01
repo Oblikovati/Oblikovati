@@ -11,12 +11,15 @@ use super::{
 use crate::{
     eval::EvaluatedPart,
     kernel::body_queries::{
-        border_edges::connected_faces,
+        collect_unique_shapes,
         deviation_range::Deviation,
         gap_sections::{GapSearch, gap_sections},
+        joined_faces::joined_faces,
+        mesh_deviation::mesh_vertices::is_mesh,
     },
 };
 use martensite_tkbrep::topods::Shape;
+use martensite_tkg3d::top_abs::ShapeEnum;
 use oblikovati_command_core::{PanelControlSpec, PanelSection};
 use oblikovati_foundation::UnitsOfMeasure;
 
@@ -79,23 +82,65 @@ impl EvaluatedPart {
             anchors => return Err(wrong_items(locator.kind, anchors)),
         };
         let is_chain = locator.kind.shows(&locator.options, CHAIN);
-        let [a, b] = sides.map(|side| self.side_faces(side, is_chain));
+        let [a, b] = [(sides[0], sides[1]), (sides[1], sides[0])]
+            .map(|(side, other)| self.side_faces(side, is_chain.then_some(other)));
         let search = gap_search(&locator.options, guide.as_ref());
         reading(locator, &gap_sections([&a?, &b?], &search)?)
     }
 
+    /// The surface of a side. With the surface of the `other` side it is a chain: all surfaces that
+    /// shared borders connect with it, also in other bodies, but not through the other side.
     pub(super) fn side_faces(
         &self,
         anchor: &LocatorAnchor,
-        is_chain: bool,
+        other: Option<&LocatorAnchor>,
     ) -> Result<Vec<Shape>, String> {
-        let Resolved::Face(face) = self.resolve(anchor)? else {
-            return Err(format!("{anchor}: expected a surface"));
-        };
-        if !is_chain {
+        let face = self.side_face(anchor)?;
+        let Some(other) = other else {
             return Ok(vec![face]);
+        };
+        let other = self.side_face(other)?;
+        let mut faces = self.faces_near(anchor)?;
+        faces.retain(|it| !it.is_same(&other));
+        joined_faces(&face, faces)
+    }
+
+    fn side_face(&self, anchor: &LocatorAnchor) -> Result<Shape, String> {
+        match self.resolve(anchor)? {
+            Resolved::Face(face) => Ok(face),
+            _ => Err(format!("{anchor}: expected a surface")),
         }
-        connected_faces(self.body_with_face(anchor)?, &face)
+    }
+
+    /// The faces of the body of `anchor`, and of each other surface body. The triangles of a mesh
+    /// are no surfaces.
+    fn faces_near(&self, anchor: &LocatorAnchor) -> Result<Vec<Shape>, String> {
+        let (scope, guid) = (self.scope(), self.document_guid());
+        let own = self.body_with_face(anchor)?;
+        let mut faces = collect_unique_shapes(own, ShapeEnum::Face, ShapeEnum::Shape)?;
+        let bodies = self.evaluation().ordered_bodies();
+        for body in bodies.filter(|body| body.is_surface()) {
+            let body = body.native_shape(scope, guid)?;
+            if !body.is_same(own) && !is_mesh(body)? {
+                let more = collect_unique_shapes(body, ShapeEnum::Face, ShapeEnum::Shape)?;
+                faces.extend(more);
+            }
+        }
+        Ok(faces)
+    }
+
+    /// The other surfaces that a gap depends on.
+    pub(super) fn chained_sides(&self, locator: &Locator) -> Vec<Shape> {
+        let is_chain =
+            locator.kind == LocatorKind::GapCheck && locator.kind.shows(&locator.options, CHAIN);
+        match locator.anchors.as_slice() {
+            [a, b, ..] if is_chain => {
+                let sides =
+                    [(a, b), (b, a)].map(|(side, other)| self.side_faces(side, Some(other)));
+                sides.into_iter().flatten().flatten().collect()
+            }
+            _ => Vec::new(),
+        }
     }
 
     fn body_with_face(&self, anchor: &LocatorAnchor) -> Result<&Shape, String> {
