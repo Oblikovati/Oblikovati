@@ -94,6 +94,7 @@ fn read_line(line: &str) -> Vec<Captured> {
         "prompt" | "picking prompt" => vec![Captured::Text(without_stop(rest))],
         "note" => Vec::new(),
         _ if lower.starts_with("toolbox") => vec![Captured::Unread(line.into())],
+        _ if lower.ends_with("all on") || lower.ends_with("all on by default") => all_on(rest),
         _ if lower.contains("button") || lower == "actions" => read_buttons(rest),
         _ => line.split(';').flat_map(read_part).collect(),
     }
@@ -116,8 +117,26 @@ const APPLY_WORDS: &str = "Apply and create new";
 /// The name of this button in the window.
 const APPLY: &str = "Apply";
 
-/// The names of a list such as "Reset, Unpick (greyed) and Next".
+/// The switches after "Type filters, all on: ".
+fn all_on(list: &str) -> Vec<Captured> {
+    let list = without_stop(list);
+    let names = list.split(',').map(|name| name.trim().into());
+    names
+        .map(|name| Captured::Switch { name, is_on: true })
+        .collect()
+}
+
+/// The names of a list such as "Reset, Unpick (greyed) and Next". A sentence after the list, such
+/// as "A Close button appears at the bottom-right of the viewport", has one more button.
 fn read_buttons(list: &str) -> Vec<Captured> {
+    if let Some((list, sentence)) = list.split_once(". A ") {
+        let Some((name, _)) = sentence.split_once(" button appears") else {
+            return vec![Captured::Unread(sentence.into())];
+        };
+        let mut buttons = read_buttons(list);
+        buttons.push(control(name));
+        return buttons;
+    }
     // The words of one button are not two buttons.
     let list = without_stop(list).replace(APPLY_WORDS, APPLY);
     let list = list.replace(" and ", ", ");
@@ -179,7 +198,8 @@ fn read_part(part: &str) -> Vec<Captured> {
     if let Some(values) = values_of(&part) {
         return values;
     }
-    if let Some(names) = part.strip_prefix("buttons ") {
+    let names = part.strip_prefix("buttons ");
+    if let Some(names) = names.or_else(|| part.strip_suffix(" buttons")) {
         return read_buttons(names);
     }
     if part.split_whitespace().count() <= 5 || part.contains('(') {

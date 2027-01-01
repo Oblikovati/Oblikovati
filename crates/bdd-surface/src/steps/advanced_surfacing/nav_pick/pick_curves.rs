@@ -12,7 +12,7 @@ use crate::steps::advanced_surfacing::{
         drawn_panels::{click_place, look_down_at},
     },
     domain_checks::create_keypoint_line,
-    geometry_probe::Point3,
+    geometry_probe::{Point3, face_key},
     ops::trim_stages::{SECOND_TRIM, given_surface_trimmed_twice},
     shared::{add_named_feature, click_ui_widget, send_key, start_named_tool},
     tool_windows::enter,
@@ -77,8 +77,12 @@ fn given_trim_loop_four_segments(world: &mut BddWorld) {
 #[given("a patch with a geometry curve-on-surface and a visual highlight curve")]
 fn given_patch_cos_and_visual_curve(world: &mut BddWorld) {
     add_flat_patch(world, "CurvePatch", [0.0, 10.0], [0.0, 10.0]);
-    create_keypoint_line(world, "GeometryCurve", [2.0, 3.0, 0.0], [8.0, 3.0, 0.0]);
-    create_keypoint_line(world, VISUAL, [2.0, 7.0, 0.0], [8.0, 7.0, 0.0]);
+    for (name, usage, across) in [("GeometryCurve", "geometry", 0.3), (VISUAL, "visual", 0.7)] {
+        let surface = json!({ "referenceKey": face_key(world, "CurvePatch") });
+        let places = [[0.2, across], [0.5, across], [0.8, across]];
+        let args = json!({ "surface": surface, "uvPoints": places, "usage": usage });
+        add_named_feature(world, "curveOnSurface", args, name);
+    }
 }
 
 #[given("three tangent-continuous curves joined end to end")]
@@ -119,6 +123,7 @@ fn when_step_edit_point_forward(world: &mut BddWorld) {
 
 #[when("I click one segment")]
 fn when_click_one_cos_segment(world: &mut BddWorld) {
+    start_named_tool(world, "Pick Curve on Surface");
     click_place(world, CLICKED_SIDE);
 }
 
@@ -127,7 +132,8 @@ fn when_click_one_cos_segment(world: &mut BddWorld) {
 fn when_pick_visual_curves_only(world: &mut BddWorld) {
     start_named_tool(world, "Pick Curve on Surface");
     click_ui_widget(world, "Geometry");
-    look_down_at(world, [5.0, 5.0, 0.0]);
+    // The panel is on the left, thus the patch must be on the right.
+    look_down_at(world, [0.0, 5.0, 0.0]);
     drag_places(world, [1.0, 9.0, 0.0], [9.0, 1.0, 0.0]);
 }
 
@@ -138,7 +144,7 @@ fn when_pick_chain_first(world: &mut BddWorld) {
 
 #[when("I set Maximum Gap to 0.1 mm")]
 fn when_set_max_gap_01(world: &mut BddWorld) {
-    enter(world, "Maximum Gap", "0.1 mm");
+    enter(world, "Maximum Gap G0", "0.1 mm");
 }
 
 /// An edit that a user can do on the picked point: Delete removes it from the curve.

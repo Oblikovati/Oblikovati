@@ -130,7 +130,8 @@ fn side_cvs(world: &BddWorld) -> Vec<Point3> {
 fn when_box_pick_four_cvs(world: &mut BddWorld) {
     start_named_tool(world, "Pick CV");
     let [low, high] = bounds(&side_cvs(world));
-    look_down_at(world, [5.0, 5.0, 0.0]);
+    // The panel is on the left, thus the box must be on the right.
+    look_down_at(world, [low[0] - 1.5, 5.0, 0.0]);
     let start = [low[0] - 0.5, high[1] + 0.5, 0.0];
     drag_places(world, start, [high[0] + 0.5, low[1] - 0.5, 0.0]);
 }
