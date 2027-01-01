@@ -183,6 +183,8 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
     ("Select.Shrink", "Shrink Current Selection"),
     ("View.BoundingBox", "Bounding Box"),
     ("View.DrawStyle", "Draw Style"),
+    ("View.ShadedAntiAlias", "Shaded Anti-Alias"),
+    ("View.WireframeAntiAlias", "Wireframe Anti-Alias"),
     ("View.DisplayControl", "Display Control"),
     ("Inspect.EdgeContinuityBadges", "Edge Continuity Badges"),
     ("Inspect.MeasureDistance", "Measure Distance"),

@@ -2,7 +2,10 @@
 //! How the view draws the bodies: as a bounding box, with transparent faces, and with the line
 //! width of the curves (#4405). The document stays as it is.
 
-use super::{DesktopRuntime, scene_upload, shell_actions::requests::WireRequest};
+use super::{
+    DesktopRuntime, scene_upload, selected_strokes::SELECTED_WIDTH,
+    shell_actions::requests::WireRequest,
+};
 use oblikovati_api::{
     types::Rgba,
     wire::{BodyInfo, BodyRangeBoxArgs, BodyRangeBoxResult, METHOD_BODY_RANGE_BOX},
@@ -12,6 +15,8 @@ use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
 use oblikovati_viewport::ViewportScene;
 use oblikovati_workspace::{DocumentFiles, WorkspaceDisplaySnapshot};
 use std::collections::BTreeSet;
+
+mod anti_alias;
 
 const BOUNDING_BOX: &str = "View.BoundingBox";
 const TRANSPARENCY: &str = "View.Transparency";
@@ -68,6 +73,9 @@ pub(super) struct ObjectLooks {
     /// From 0 for opaque faces to 100 for faces that the view does not draw.
     transparency: f32,
     curve_width: f32,
+    /// The line width of the picked objects.
+    pub(super) picked_width: f32,
+    anti_alias: anti_alias::AntiAlias,
     /// The color of the templates.
     reference: Rgba,
     boxed: BoxedBodies,
@@ -81,6 +89,8 @@ impl Default for ObjectLooks {
         Self {
             transparency: 0.0,
             curve_width: CURVE_WIDTH,
+            picked_width: SELECTED_WIDTH,
+            anti_alias: anti_alias::AntiAlias::default(),
             reference: REFERENCE_COLOR,
             boxed: BoxedBodies::default(),
             drawn: Vec::new(),
@@ -93,6 +103,7 @@ impl Default for ObjectLooks {
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct ShownLines {
     pub(super) curve_width: f32,
+    pub(super) picked_width: f32,
     pub(super) boxes: Segments,
     pub(super) templates: BTreeSet<String>,
     pub(super) reference: Rgba,
@@ -105,6 +116,7 @@ impl ObjectLooks {
         let boxes = self.drawn.iter().flat_map(|it| it.lines.iter().copied());
         ShownLines {
             curve_width: self.curve_width,
+            picked_width: self.picked_width,
             boxes: boxes.collect(),
             templates: self.templates.clone(),
             reference: self.reference.clone(),
@@ -251,23 +263,31 @@ fn color_text(color: &Rgba) -> String {
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_object_look_command(&mut self, command: &str) -> Result<bool, String> {
-        let looks = &self.frame.object_looks;
-        let panel = match command {
-            BOUNDING_BOX => return self.toggle_boxes().map(|()| true),
-            TRANSPARENCY => {
-                let fields = [(SURFACES, looks.transparency.to_string())];
-                looks_panel(command, "Transparency", &fields)
-            }
-            DRAW_STYLE => {
-                let width = (LINE_WIDTH, looks.curve_width.to_string());
-                let color = (COLOR, color_text(&looks.reference));
-                looks_panel(command, "Draw Style", &[width, color])
-            }
-            _ => return Ok(false),
+        if command == BOUNDING_BOX {
+            return self.toggle_boxes().map(|()| true);
+        }
+        let Some(panel) = self.object_look_panel(command) else {
+            return Ok(false);
         };
         self.dismiss_all_domain_panels(true);
         self.shell.open_property_panel(panel);
         Ok(true)
+    }
+
+    fn object_look_panel(&self, command: &str) -> Option<PropertyPanelSpec> {
+        let looks = &self.frame.object_looks;
+        match command {
+            TRANSPARENCY => {
+                let fields = [(SURFACES, looks.transparency.to_string())];
+                Some(looks_panel(command, "Transparency", &fields))
+            }
+            DRAW_STYLE => {
+                let width = (LINE_WIDTH, looks.curve_width.to_string());
+                let color = (COLOR, color_text(&looks.reference));
+                Some(looks_panel(command, "Draw Style", &[width, color]))
+            }
+            _ => self.anti_alias_panel(command),
+        }
     }
 
     /// Draw the picked bodies as boxes, or as usual when all of them are boxes already.
@@ -288,11 +308,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn object_look_panel_is_open(&self) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        spec.is_some_and(|it| [TRANSPARENCY, DRAW_STYLE].contains(&it.command_id.as_str()))
+        let commands = [TRANSPARENCY, DRAW_STYLE];
+        self.anti_alias_panel_is_open()
+            || spec.is_some_and(|it| commands.contains(&it.command_id.as_str()))
     }
 
     /// Accept the panel; `false` when another panel is open. A wrong number keeps it open.
     pub(super) fn commit_object_look_panel(&mut self, keep_open: bool) -> bool {
+        if self.commit_anti_alias_panel(keep_open) {
+            return true;
+        }
         let spec = self.shell.property_panel().active_spec().cloned();
         let Some(panel) = spec.filter(|_| self.object_look_panel_is_open()) else {
             return false;

@@ -34,6 +34,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             faces,
             edges,
             lights,
+            samples: self.samples_for(faces),
         }
     }
 

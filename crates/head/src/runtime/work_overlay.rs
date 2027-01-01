@@ -231,6 +231,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The selection comes after the highlight, thus its color wins on a common edge.
     fn outline_picks(&mut self, overlay: &mut WorkOverlay, key: &OverlayKey, style: (&Rgba, f64)) {
+        let first = overlay.lines.len();
         for (color, items) in &key.highlighted {
             self.outline_items(overlay, items, (color, style.1));
         }
@@ -239,6 +240,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         for copy in self.mirrored_outlines() {
             overlay.add_outline(&copy, (&PREVIEW_COLOR, style.1));
         }
+        overlay.set_width_from(first, key.lines.picked_width);
     }
 
     /// An item that stops the feature is also a selected one, thus its red line comes later.

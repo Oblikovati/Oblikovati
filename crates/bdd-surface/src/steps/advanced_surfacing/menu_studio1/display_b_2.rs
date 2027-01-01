@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps of the Display menu: Visible, Wireframe Anti-Alias, Xray and Show (#4304).
+//! Steps of the Display menu: Visible, Xray and Show (#4304).
 
 use super::display_b_1::{CURVE, ON_CURVE, PAIR, add_curve, add_pair, click_curve};
 use crate::steps::{
@@ -7,22 +7,17 @@ use crate::steps::{
         audit::{
             collections::{add_level_patch, body_keys, create_collection, set_collection_visible},
             drawn_panels::{assert_drawn, click_place},
-            notes::{recall, remember},
             saved_visibility::hide_surface,
         },
-        domain_checks::create_keypoint_line,
         drawn_marks::{line_width, steps_across, window_area},
-        eval::blackbox::{ensure_part_doc, set_viewport_orientation},
         nav_pick::view_pick::assert_reported,
-        shared::{click_ui_widget, start_named_tool},
-        tool_windows::{choose_in_tool, fill_tool, open_tool},
+        shared::click_ui_widget,
+        tool_windows::{choose_in_tool, open_tool},
     },
-    drawing::frame_probe::pictures_at,
     expect,
 };
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
-use oblikovati_api::types::FRONT_VIEW_ORIENTATION;
 
 const LAYER: &str = "HiddenLayer";
 
@@ -66,63 +61,6 @@ fn then_flag_cleared_but_hidden_by_layer(world: &mut BddWorld) {
     assert_drawn(world, PAIR[0], false);
     set_collection_visible(world, LAYER, true);
     assert_drawn(world, PAIR[0], true);
-}
-
-/// The brightness of each pixel in a vertical line at the middle of the window.
-fn middle_column(world: &mut BddWorld) -> Vec<f64> {
-    let [left, top, width, height] = world.window_bounds().expect("bounds of the window");
-    let rows = height / 2;
-    let place = [left + width / 2, top + height / 3, 1, rows];
-    let side = usize::try_from(rows).expect("height of the window");
-    let colors = pictures_at(world, &[place], side).concat();
-    let first_of_row = colors.iter().step_by(side);
-    let brightness = |color: &[u8; 3]| color.iter().map(|part| f64::from(*part)).sum();
-    first_of_row.map(brightness).collect()
-}
-
-#[given("aliased wireframe lines")]
-fn given_aliased_wireframe_lines(world: &mut BddWorld) {
-    ensure_part_doc(world);
-}
-
-#[when("I toggle wireframe anti-alias on")]
-fn when_toggle_wireframe_aa_on(world: &mut BddWorld) {
-    start_named_tool(world, "Wireframe Anti-Alias");
-}
-
-#[then("lines are drawn smoothed")]
-fn then_lines_drawn_smoothed(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Wireframe Anti-Alias"], true);
-}
-
-#[given(regex = r"^Double Line Width (\d+)$")]
-fn given_double_line_width(world: &mut BddWorld, width: f32) {
-    fill_tool(
-        world,
-        "Display Preferences",
-        &[("Double Line Width", &width.to_string())],
-    );
-}
-
-#[when("I pick a curve")]
-fn when_pick_a_curve(world: &mut BddWorld) {
-    set_viewport_orientation(world, FRONT_VIEW_ORIENTATION);
-    let before = middle_column(world);
-    remember(world, "column-before", &before);
-    create_keypoint_line(world, "PickedLine", [-5.0, 0.0, 1.0], [5.0, 0.0, 1.0]);
-    click_ui_widget(world, "PickedLine");
-}
-
-#[then(regex = r"^the curve is drawn (\d+) px wide$")]
-fn then_curve_drawn_width_px(world: &mut BddWorld, expected_px: f32) {
-    let before = recall(world, "column-before");
-    let after = middle_column(world);
-    let changed = before.iter().zip(&after).filter(|(old, new)| old != new);
-    assert_eq!(
-        changed.count(),
-        expected_px as usize,
-        "width of the line in pixels"
-    );
 }
 
 #[given("a curve hidden behind a shaded surface")]

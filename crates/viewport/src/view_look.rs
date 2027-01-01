@@ -93,4 +93,6 @@ pub struct ViewportLook {
     pub faces: ViewportFaces,
     pub edges: ViewportEdges,
     pub lights: ViewportLightRig,
+    /// Samples for each pixel, which smooth the edges of the faces and the lines; 0 is no anti-alias.
+    pub samples: i32,
 }

@@ -123,6 +123,7 @@ fn upload_look<F: DocumentFiles>(
     if let Some(background) = background {
         changed = view.set_background(background)?;
     }
+    desktop.keep_sample_limit(view.most_samples());
     match view.set_look(None, &desktop.view_look()) {
         Ok(restyled) => changed |= restyled,
         Err(cause) => desktop.report_look_failure(&cause),

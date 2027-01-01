@@ -6,6 +6,8 @@ pub(super) const COMMANDS: &[(&str, &str)] = &[
     ("Template", "View.Template"),
     ("Transparency", "View.Transparency"),
     ("Draw Style", "View.DrawStyle"),
+    ("Shaded Anti-Alias", "View.ShadedAntiAlias"),
+    ("Wireframe Anti-Alias", "View.WireframeAntiAlias"),
     ("Display Control", "View.DisplayControl"),
     ("Xray", "View.Xray"),
     ("View Flip", "View.Flip"),

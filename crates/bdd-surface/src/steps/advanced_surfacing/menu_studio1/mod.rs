@@ -3,6 +3,7 @@
 
 mod anim_1;
 mod anim_2;
+mod anti_alias;
 mod display_a;
 mod display_b_1;
 mod display_b_2;
