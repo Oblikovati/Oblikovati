@@ -11,7 +11,7 @@ use oblikovati_command_core::{
     InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode, ToolStepOutcome,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, DomainError, FeatureId};
-use oblikovati_part::PartDocument;
+use oblikovati_part::{PartDocument, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 use std::collections::BTreeMap;
 
@@ -40,7 +40,7 @@ impl<F: DocumentFiles> Workspace<F> {
             false => self.state.start_command_tool(command_id, mode)?,
         };
         self.start_drawing_panel(tool.as_mut())?;
-        self.join_first_solid(tool.as_mut());
+        self.show_first_operation(tool.as_mut(), PartFeatureSlice::first_operation);
         self.show_body_name(tool.as_mut());
         let spec = tool.panel_spec();
         let _ = self.state.repl.install_tool(tool);
@@ -213,6 +213,8 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(());
         };
         let started = self.start_drawing_panel(tool.as_mut());
+        self.show_first_operation(tool.as_mut(), PartFeatureSlice::next_operation);
+        self.show_body_name(tool.as_mut());
         self.state.repl.restore_active_tool(tool);
         started
     }

@@ -32,6 +32,7 @@ mod feature_args;
 mod field;
 mod fillet;
 mod finish;
+mod first_solid;
 mod fit_mesh_face;
 mod hole;
 mod imate;

@@ -4,7 +4,7 @@
 use crate::Workspace;
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DatumFeatureId;
-use oblikovati_part::PartFeatureSlice;
+use oblikovati_part::{EvaluatedPart, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 
 /// The fields that tell if the feature makes a body, and of which type.
@@ -23,10 +23,13 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.repl.restore_active_tool(tool);
     }
 
-    /// A new revolution or sweep joins the solid that the part has. The first one makes the solid.
-    pub(crate) fn join_first_solid(&mut self, tool: &mut dyn InteractiveTool) {
-        let is_new = tool.launch_mode() == ToolLaunchMode::Create;
-        if !is_new || !["Create.Revolve", "Create.Sweep"].contains(&tool.command_id()) {
+    /// New material joins the solid that the part has, and the first one makes the solid.
+    pub(crate) fn show_first_operation(
+        &mut self,
+        tool: &mut dyn InteractiveTool,
+        operation: impl FnOnce(&str, &EvaluatedPart) -> Option<&'static str>,
+    ) {
+        if tool.launch_mode() != ToolLaunchMode::Create {
             return;
         }
         let Ok(part) = self.picked_part() else {
@@ -35,8 +38,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok((evaluated, _)) = self.part_with_result(part) else {
             return;
         };
-        if evaluated.has_solid() {
-            tool.on_panel_edit("boolean", PanelValue::Choice("Join".into()));
+        if let Some(operation) = operation(tool.command_id(), &evaluated) {
+            tool.on_panel_edit("boolean", PanelValue::Choice(operation.into()));
         }
     }
 

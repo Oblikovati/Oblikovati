@@ -315,12 +315,21 @@ impl<'a> PanelInput<'a> {
             ("Cut", "cut"),
             ("Intersect", "intersect"),
         ];
-        let operation = self.choice_as(id, &names)?;
-        let mut bodies = self.part.evaluation().ordered_bodies();
-        let has_solid = bodies.any(|body| !body.is_surface());
-        Ok(match operation {
-            "join" if !has_solid => "new",
-            other => other,
+        self.material_operation(id, &names)
+    }
+
+    /// The choice of `names` for new material. Join has no solid to change in a part without one,
+    /// thus it is then the name of New Solid.
+    pub(crate) fn material_operation(
+        &mut self,
+        id: &'static str,
+        names: &[(&str, &'static str)],
+    ) -> Result<&'static str, DomainError> {
+        let operation = self.choice_as(id, names)?;
+        let new_solid = names.iter().find(|(label, _)| *label == NEW_SOLID);
+        Ok(match new_solid {
+            Some((_, new_solid)) if operation == "join" && !self.part.has_solid() => new_solid,
+            _ => operation,
         })
     }
 }

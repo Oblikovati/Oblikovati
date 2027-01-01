@@ -67,6 +67,7 @@ mod dynamic_section_host;
 mod edit_cost_4430;
 mod exact_silhouette_host;
 mod express_view_on_save_4433;
+mod first_operation_4405;
 mod host_caller;
 mod host_ownership_host;
 mod imported_body_is_owned;
