@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Steps of the Display menu: Template, Toggle Visibility, Toggles and Transparency (#4304).
+//! Steps of the Display menu: Template, Toggle Visibility and Transparency (#4304).
 
 use crate::steps::advanced_surfacing::{
     audit::{
         collections::{add_flat_patch, add_level_patch},
         drawn_panels::{area_at, assert_drawn, click_place, look_down_at, pixel_of},
-        notes::{recall, remember},
         saved_visibility::hide_surface,
     },
     domain_checks::create_keypoint_line,
-    drawn_marks::{assert_marks, remember_places, steps_across, view_area, window_area},
-    eval::blackbox::ensure_part_doc,
+    drawn_marks::{assert_marks, remember_places},
     geometry_probe::Point3,
     locator_text::assert_label_at,
     nav_pick::view_pick::{assert_reported, pick_place_with},
-    shared::{click_ui_widget, start_named_tool},
-    tool_windows::{fill_tool, open_tool},
+    shared::start_named_tool,
+    tool_windows::fill_tool,
 };
-use crate::steps::{drawing::frame_probe::pictures_at, expect};
+use crate::steps::drawing::frame_probe::pictures_at;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 
@@ -106,59 +104,6 @@ fn when_toggle_visibility(world: &mut BddWorld) {
 fn then_visibility_swapped(world: &mut BddWorld) {
     assert_drawn(world, PAIR[0], false);
     assert_drawn(world, PAIR[1], true);
-}
-
-#[given("the grid is displayed")]
-fn given_grid_displayed(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    open_tool(world, "Toggles");
-    expect::widget_checked(world, &["Grid"], true);
-    let area = view_area(world);
-    let steps = steps_across(world, area);
-    remember(world, "grid-steps", &[steps as f64]);
-}
-
-#[when("I toggle the grid")]
-fn when_toggle_grid(world: &mut BddWorld) {
-    click_ui_widget(world, "Grid");
-}
-
-#[then("the grid is hidden")]
-fn then_grid_hidden(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Grid"], false);
-    let before = recall(world, "grid-steps")[0];
-    let area = view_area(world);
-    let after = steps_across(world, area) as f64;
-    assert!(
-        after < before,
-        "lines across the view: {before} before, {after} after"
-    );
-}
-
-#[given("Toggle Type Grid and Current Window")]
-fn given_toggle_type_grid_current_window(world: &mut BddWorld) {
-    ensure_part_doc(world);
-    open_tool(world, "Toggles");
-    for option in ["Grid", "Current Window"] {
-        click_ui_widget(world, option);
-    }
-    click_ui_widget(world, "OK");
-}
-
-#[when(regex = r"^I invoke Toggles in the (\w+) window$")]
-fn when_invoke_toggles_in_window(world: &mut BddWorld, win_name: String) {
-    let [left, top, width, height] = window_area(world, &win_name);
-    let clicked = world.click_at([left + width / 4, top + height / 4]);
-    clicked.unwrap_or_else(|e| panic!("click in the window {win_name:?}: {e}"));
-    start_named_tool(world, "Toggles");
-}
-
-#[then(regex = r"^the grid is hidden only in the (\w+) window$")]
-fn then_grid_hidden_only_in_window(world: &mut BddWorld, win_name: String) {
-    let areas = [win_name.as_str(), "Perspective"].map(|name| window_area(world, name));
-    let [hidden, shown] = areas.map(|area| steps_across(world, area));
-    assert_eq!(hidden, 0, "grid lines across the window {win_name:?}");
-    assert!(shown > 0, "expected grid lines in the Perspective window");
 }
 
 /// The second surface is behind one half of the front surface.

@@ -269,3 +269,28 @@ fn the_intensity_changes_the_light_and_too_many_lights_are_refused() {
     let refused = stage.view.set_look(Some(&stage.scene), &look).unwrap_err();
     assert!(refused.contains("at most 8 lights"), "{refused}");
 }
+
+#[test]
+fn samples_give_mixed_colors_at_a_slanted_edge() {
+    let mut stage = Stage::new(&[(1., 0., GRAY)]);
+    // The square turns by 20 degrees with the camera.
+    let (up_y, up_x) = (20f64.to_radians().cos(), 20f64.to_radians().sin());
+    let turned = ViewportCamera {
+        up: [up_x, up_y, 0.],
+        ..from_above()
+    };
+    stage.view.set_camera(turned).expect("turned camera");
+    let shades = |picture: &[u8]| {
+        let colors = picture.as_chunks::<4>().0.iter().copied();
+        colors.collect::<std::collections::BTreeSet<_>>().len()
+    };
+    assert_eq!(shades(&stage.picture()), 2, "the face and the background");
+    assert!(stage.view.most_samples() >= 4);
+    stage.look(&ViewportLook {
+        samples: 4,
+        ..ViewportLook::default()
+    });
+    assert!(shades(&stage.picture()) > 2, "no mixed color");
+    stage.look(&ViewportLook::default());
+    assert_eq!(shades(&stage.picture()), 2, "as before");
+}

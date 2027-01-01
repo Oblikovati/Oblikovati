@@ -244,19 +244,6 @@ fn is_red([red, green, blue]: [u8; 3]) -> bool {
     i32::from(red) > 150 && i32::from(red) - other > 100
 }
 
-/// Bounds of the view window with the title `name`.
-///
-/// # Example
-/// `let top = window_area(world, "Top");`
-pub(crate) fn window_area(world: &BddWorld, name: &str) -> [i16; 4] {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let titled = nodes.iter().filter(|node| node.name == name);
-    let sized = titled.filter_map(|node| node.bounds);
-    let size = |bounds: &[i16; 4]| i32::from(bounds[2]) * i32::from(bounds[3]);
-    let largest = sized.max_by_key(size);
-    largest.unwrap_or_else(|| panic!("expected a view window with the title {name:?}"))
-}
-
 /// The part of the screen that shows the model. The view has no accessible node of its own.
 ///
 /// # Example
@@ -275,7 +262,7 @@ fn inside([left, top, width, height]: [i16; 4]) -> [i16; 4] {
 /// goes up makes two steps, and an empty view makes none.
 ///
 /// # Example
-/// `let count = steps_across(world, window_area(world, "Top"));`
+/// `let count = steps_across(world, view_area(world));`
 pub(crate) fn steps_across(world: &mut BddWorld, [left, top, width, height]: [i16; 4]) -> usize {
     world.settle_input();
     let side = width as usize;

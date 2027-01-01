@@ -59,6 +59,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(*plane)
     }
 
+    /// The reference of the active plane, such as `plane/4`.
+    pub(super) fn working_plane_reference(&self) -> Option<String> {
+        self.working_plane()?;
+        let plane = self.frame.construction_plane.plane.as_ref();
+        plane.map(|(reference, _)| reference.clone())
+    }
+
     /// Read the plane again after a change of the document.
     pub(super) fn refresh_construction_plane(&mut self) {
         let document = self.workspace.active_document();
@@ -130,7 +137,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The reference of a plane; `None` when the item or the row is no plane.
-    fn plane_of(&mut self, item: &str) -> Option<String> {
+    pub(super) fn plane_of(&mut self, item: &str) -> Option<String> {
         let reference = match item.starts_with("origin/plane/") {
             true => item.to_owned(),
             false => self.resolve_work_plane_ref(item)?,
@@ -162,7 +169,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.activate_plane(&newest)
     }
 
-    fn newest_plane(&self) -> Option<String> {
+    pub(super) fn newest_plane(&self) -> Option<String> {
         let part = self.workspace.active_document()?.as_part()?;
         let mut features = part.document().features().features().iter().rev();
         let plane = features.find(|it| it.definition().kind() == "work-plane")?;

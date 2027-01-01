@@ -4,6 +4,7 @@
 mod accept_buttons;
 pub(crate) mod assertions;
 mod audit;
+pub(crate) mod canvas_marks;
 mod captured_buttons;
 mod captured_number;
 mod captured_options;

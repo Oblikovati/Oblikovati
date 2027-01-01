@@ -7,9 +7,7 @@ use crate::{
         panel_input::{PanelInput, PanelRequest, along},
         pattern_args::HOST_OPTIONS,
         spec::FieldBlueprint,
-        wire_helpers::wire_err,
     },
-    tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
 use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
@@ -30,13 +28,9 @@ pub(super) const REVERSE_2: FieldBlueprint = reverse_box("reverse2", "Reverse Di
 fn step(
     input: &mut PanelInput<'_>,
     direction: [f64; 3],
-    [count, spacing, reverse]: [&'static str; 3],
+    [spacing, reverse]: [&'static str; 2],
 ) -> Result<[f64; 3], DomainError> {
     let length = input.length_cm(spacing)?;
-    if length.abs() < GEOMETRIC_COINCIDENCE_TOL && input.count(count)? > 1 {
-        let subject = format!("Edit rectangular pattern failed: {spacing} {length} cm");
-        return Err(wire_err(subject, "a distance between the occurrences"));
-    }
     let is_reversed = input.toggle(reverse)?;
     Ok(along(direction, if is_reversed { -length } else { length }))
 }
@@ -44,8 +38,8 @@ fn step(
 fn grid_steps(input: &mut PanelInput<'_>) -> Result<([f64; 3], [f64; 3]), DomainError> {
     let first = input.axis_or("direction1", "origin/axis/x")?.direction;
     let second = input.axis_or("direction2", "origin/axis/y")?.direction;
-    let step_x = step(input, first, ["count1", "spacing1", "reverse1"])?;
-    let step_y = step(input, second, ["count2", "spacing2", "reverse2"])?;
+    let step_x = step(input, first, ["spacing1", "reverse1"])?;
+    let step_y = step(input, second, ["spacing2", "reverse2"])?;
     Ok((step_x, step_y))
 }
 

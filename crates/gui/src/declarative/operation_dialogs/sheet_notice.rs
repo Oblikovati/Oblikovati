@@ -22,6 +22,8 @@ pub const DELETE_MODEL_TITLE: &str = "Delete Model";
 pub const CLEAN_UP_TITLE: &str = "Clean Up";
 /// The title of the question before the selected layers go away with their bodies.
 pub const DELETE_LAYERS_TITLE: &str = "Delete Layers Folders and Contents";
+/// The title of the question before the pictures of the construction planes go away.
+pub const DELETE_CANVASES_TITLE: &str = "Delete Canvases";
 /// The title of the question before all instances of the part become independent.
 pub const EXPAND_INSTANCES_TITLE: &str = "Expand Instances";
 
@@ -38,6 +40,7 @@ pub fn notice_command(title: &str) -> Option<&'static str> {
         DELETE_MODEL_TITLE => Some("Edit.DeleteModel.Confirm"),
         CLEAN_UP_TITLE => Some("Edit.CleanUp.Confirm"),
         DELETE_LAYERS_TITLE => Some("Layers.DeleteWithContents.Confirm"),
+        DELETE_CANVASES_TITLE => Some("Edit.DeleteCanvases.Confirm"),
         EXPAND_INSTANCES_TITLE => Some("Edit.ExpandInstances.Confirm"),
         _ => None,
     }

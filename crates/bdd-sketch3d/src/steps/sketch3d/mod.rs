@@ -22,6 +22,7 @@ mod equation_curve;
 mod extend;
 mod fix;
 mod geometry_trace;
+mod green_plane;
 mod helical_curve;
 mod include_geometry;
 mod insert_acad;

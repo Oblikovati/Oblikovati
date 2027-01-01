@@ -64,6 +64,18 @@ fn the_menu_of_a_quantity_opens_the_parameter_table() {
     assert_eq!(events, [PropertyPanelEvent::OpenParameters { field_id }]);
 }
 
+/// Scale-15: the status bar asks for a dimension when the menu opened.
+#[test]
+fn the_open_menu_of_a_quantity_offers_a_dimension() {
+    let (mut panel, mut ctx) = (open_panel(), small_context());
+    let events = click_events(&mut panel, &mut ctx, "Distance menu");
+    let (field_id, tool) = ("distance".into(), QuantityTool::Reference);
+    assert_eq!(
+        events,
+        [PropertyPanelEvent::QuantityTool { field_id, tool }]
+    );
+}
+
 #[test]
 fn the_menu_of_a_quantity_starts_a_tool_for_its_field() {
     let (mut panel, mut ctx) = (open_panel(), small_context());

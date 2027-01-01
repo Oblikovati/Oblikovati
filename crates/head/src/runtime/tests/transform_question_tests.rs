@@ -173,3 +173,17 @@ fn a_length_in_the_factor_shows_the_two_units() {
     rt.apply_panel_field_change("primary", factor("2"));
     assert!(panel(&rt).diagnostics.is_empty());
 }
+
+/// Scale-15: the user sees the result of an expression, and no result of an incomplete one.
+#[test]
+fn an_expression_in_the_factor_has_its_result_below_the_pointer() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = spaced_pair();
+    rt.start_command("Sketch.Scale").expect("scale");
+    frame(&mut rt);
+    for (text, result) in [("2/2", Some("1.000 ul")), ("2/", None), ("3 mm", None)] {
+        rt.apply_panel_field_change("primary", PanelValue::Expression(text.into()));
+        let shown = panel(&rt).expression_values;
+        assert_eq!(shown.get("primary").map(String::as_str), result, "{text:?}");
+    }
+}

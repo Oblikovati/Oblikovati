@@ -44,7 +44,7 @@ const DRIVEN: &str = "DrivenSrf";
 
 /// Add a flat square that stands on one corner, thus its bounding box has empty corners, and its
 /// sides are not parallel to the rows of pixels.
-fn add_diamond(world: &mut BddWorld) {
+pub(super) fn add_diamond(world: &mut BddWorld) {
     let row = |x: f64, y: f64| [0.0, 2.5, 5.0].map(|step| [x + step, y + step, 0.0]);
     let args = json!({ "uCurves": [row(5.0, 0.0), row(2.5, 2.5), row(0.0, 5.0)] });
     add_named_feature(world, "networkSurface", args, DIAMOND);
@@ -314,43 +314,4 @@ fn when_make_curve_invisible_and_move(world: &mut BddWorld) {
 #[then("the surface updates")]
 fn then_surface_updates(world: &mut BddWorld) {
     assert_follows_boundary(world, DRIVEN);
-}
-
-#[given("a shaded model with jagged edges")]
-fn given_shaded_model_jagged(world: &mut BddWorld) {
-    add_diamond(world);
-}
-
-#[when("I toggle shaded anti-alias on")]
-fn when_toggle_shaded_aa_on(world: &mut BddWorld) {
-    start_named_tool(world, "Shaded Anti-Alias");
-}
-
-#[then("shaded edges are smoothed")]
-fn then_shaded_edges_smoothed(world: &mut BddWorld) {
-    expect::widget_checked(world, &["Shaded Anti-Alias"], true);
-}
-
-#[given(regex = r"^the GPU supports at most (\d+) samples$")]
-fn given_gpu_max_samples(world: &mut BddWorld, max_samples: u32) {
-    open_tool(world, "Display Preferences");
-    expect::text_shown(world, &[&format!("Maximum samples {max_samples}")]);
-}
-
-#[when(regex = r"^I choose (\d+) samples$")]
-fn when_choose_aa_samples(world: &mut BddWorld, requested: u32) {
-    for label in ["Samples", &requested.to_string()] {
-        click_ui_widget(world, label);
-    }
-    click_ui_widget(world, "Apply");
-}
-
-#[then(regex = r"^(\d+) samples are used and a warning is shown once$")]
-fn then_samples_used_and_warning_once(world: &mut BddWorld, expected: u32) {
-    expect::field_value(world, "Samples", &expected.to_string());
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let warnings = nodes
-        .iter()
-        .filter(|node| node.name.contains("samples are not available"));
-    assert_eq!(warnings.count(), 1, "warnings about the samples");
 }

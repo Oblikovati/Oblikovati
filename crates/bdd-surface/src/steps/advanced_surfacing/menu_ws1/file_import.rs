@@ -3,8 +3,8 @@
 
 use crate::steps::advanced_surfacing::assertions::{
     assert_appearances_state, assert_freeform_cage_min_faces, assert_reference_keys_min,
-    assert_work_planes_min,
 };
+use crate::steps::advanced_surfacing::canvas_marks::{CanvasFile, assert_canvas_at, import_canvas};
 use crate::steps::advanced_surfacing::eval::blackbox::{
     click_ui, create_studio_appearance, ensure_part_doc, ensure_subd_body, tap_named_key,
 };
@@ -15,6 +15,15 @@ use crate::steps::expect;
 use crate::world::BddWorld;
 use cucumber::{given, then, when};
 use oblikovati_api::json::EmptyObject;
+
+/// 256 points are 6.8 cm.
+const CANVAS: CanvasFile = CanvasFile {
+    name: "front-view",
+    side: 256,
+    ink: [220, 60, 20],
+};
+/// A place in the picture that is not on an axis of the part.
+const IN_CANVAS: [f64; 3] = [2.0, 1.5, 0.0];
 
 /// The number of points in all point clouds of the document.
 fn total_cloud_points(world: &BddWorld) -> i64 {
@@ -95,12 +104,15 @@ fn then_both_textures_point_under(world: &mut BddWorld, expected_prefix: String)
 
 #[when(regex = r#"^I import it as (?:a new canvas|a canvas)$"#)]
 fn when_import_as_canvas(world: &mut BddWorld) {
-    click_ui(world, "OK");
+    // The plane of the view has nothing there, thus the picture is what the last step sees.
+    assert_canvas_at(world, &CANVAS, IN_CANVAS, false);
+    import_canvas(world, &CANVAS);
 }
 
 #[then("a sketch canvas showing the image is created")]
 fn then_sketch_canvas_created(world: &mut BddWorld) {
-    assert_work_planes_min(world, 1);
+    expect::browser_rows(world, &[CANVAS.name], true);
+    assert_canvas_at(world, &CANVAS, IN_CANVAS, true);
 }
 
 /// Row of the canvas in the Model Browser: the name of the image without its extension.

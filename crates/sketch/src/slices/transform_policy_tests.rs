@@ -116,3 +116,29 @@ fn the_base_point_of_stretch_keeps_the_policies() {
     let stretch = SketchToolSlice::new(SketchToolKind::Stretch);
     assert_eq!(stretch.transform_question(&end, &corner()), None);
 }
+
+/// Scale-20: the preview of Scale is the result of Apply, thus the relations hold the line again when
+/// the dimensions keep their values.
+#[test]
+fn the_preview_of_scale_obeys_the_policy_never() {
+    use crate::{
+        sketch::{PlanarConstraint, SketchConstraintId},
+        slices::click_preview::changed_copy,
+    };
+    let mut sketch = corner();
+    for (id, point, position) in [(1, 1, [2.0, 1.0]), (2, 2, [0.0, 1.0])] {
+        let point = SketchEntityId(point);
+        let fixed = PlanarConstraint::Fix { point, position };
+        let added = sketch.add_constraint(SketchConstraintId(id), fixed);
+        added.expect("a fixed point");
+    }
+    let sheet = ParameterSheet::new(Default::default());
+    let free_end = |policy: &str| {
+        let values = values("2", &[("dimensions", policy)]);
+        let recipe = SketchToolRecipe::from_values(SketchToolKind::Scale, &values);
+        let (shown, _) = changed_copy(&recipe, &sketch, &sheet).expect("a preview");
+        shown.point(SketchEntityId(1)).expect("the end").position[0]
+    };
+    assert!((free_end("Never") - 2.0).abs() < 1.0e-9);
+    assert!((free_end("Always") - 4.0).abs() < 1.0e-9);
+}

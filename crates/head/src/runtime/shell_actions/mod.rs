@@ -6,6 +6,7 @@
 pub(in crate::runtime) mod assembly_menu;
 pub(in crate::runtime) mod body_visibility;
 mod browser;
+pub(in crate::runtime) mod canvases;
 mod catalog_dispatch;
 pub(in crate::runtime) mod clean_up;
 pub(in crate::runtime) mod close_loop;
@@ -56,6 +57,7 @@ mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;
 pub(in crate::runtime) mod spatial_pick_cue;
 mod spatial_polygon;
+mod spatial_relation_plane;
 pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
 mod spline_tension;

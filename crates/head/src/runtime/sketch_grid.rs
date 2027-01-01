@@ -2,12 +2,12 @@
 
 //! Grid and axes of the open sketch as lines in the model (#4308, #4429).
 
-use super::{DesktopRuntime, view_tools::grid::PartGrid};
+use super::{DesktopRuntime, object_looks::shown_kinds::ShownKind, view_tools::grid::PartGrid};
 use oblikovati_api::types::{Rgba, SketchSettings};
 use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_viewport::{ViewportBackground, ViewportGridLines, ViewportPlaneFrame};
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{CameraState, DocumentFiles};
 
 /// The grid shows this many major cells on each side of the origin.
 const MAJOR_CELLS_PER_SIDE: i64 = 12;
@@ -63,19 +63,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             settings: self.active_sketch_settings(),
         });
         let grid = sketch.or_else(|| self.part_grid().map(GridKey::Part));
-        let scheme = self.color_scheme();
-        let is_light = scheme.is_ok_and(|scheme| is_light(scheme.background()));
-        let key = grid.map(|grid| (grid, is_light));
+        let key = grid.map(|grid| (grid, self.has_light_background()));
         if self.frame.sketch_grid == key {
             return None;
         }
         let grid = key.as_ref().map_or_else(Vec::new, |(grid, is_light)| {
-            let colors = if *is_light { &DARK_LINES } else { &LIGHT_LINES };
-            grid_lines(grid, colors)
+            grid_lines(grid, line_colors(*is_light))
         });
         self.frame.sketch_grid = key;
         Some(grid)
     }
+
+    fn has_light_background(&self) -> bool {
+        let scheme = self.color_scheme();
+        scheme.is_ok_and(|scheme| is_light(scheme.background()))
+    }
+
+    /// The part grid of a window behind the front one, as its camera shows it.
+    pub(super) fn window_grid(&self, window: u64, camera: &CameraState) -> Option<PartGrid> {
+        let hidden = self.frame.object_looks.shown_kinds.hidden_in(window);
+        if hidden.contains(&ShownKind::Grid) || !self.window_shows_front_document(window) {
+            return None;
+        }
+        self.part_grid_for(camera)
+    }
+
+    pub(super) fn lines_of_grid(&self, grid: Option<&PartGrid>) -> Vec<ViewportGridLines> {
+        let colors = line_colors(self.has_light_background());
+        let lines = grid.map(|grid| grid_lines(&GridKey::Part(grid.clone()), colors));
+        lines.unwrap_or_default()
+    }
+}
+
+fn line_colors(is_light: bool) -> &'static [Rgba; 2] {
+    if is_light { &DARK_LINES } else { &LIGHT_LINES }
 }
 
 /// The middle of the background is nearer to white than to black.

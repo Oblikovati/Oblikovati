@@ -54,6 +54,18 @@ impl<F: DocumentFiles> Workspace<F> {
         })?
     }
 
+    /// The value field of the active sketch tool, and the result of its expression.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_tool_value_text(), None);
+    /// ```
+    pub fn sketch_tool_value_text(&self) -> Option<(&'static str, String)> {
+        self.with_active_tool(|tool, values, (_, parameters)| tool.value_text(values, parameters))?
+    }
+
     /// The values with which Equation Curve edits the curve `id` of the open sketch.
     ///
     /// # Example

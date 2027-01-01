@@ -17,7 +17,7 @@ use super::{
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform, entity_id};
 use oblikovati_command_core::PanelValue;
-use oblikovati_foundation::{Dimension, DomainError};
+use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
 use std::{collections::BTreeMap, f64::consts::TAU};
 
@@ -87,6 +87,39 @@ impl SketchToolSlice {
         let name = |it| Some(parameters.units().preferred_name(it)).filter(|name| !name.is_empty());
         let [wanted, found] = [wanted, value.dimension].map(|it| name(it).unwrap_or("ul"));
         (!fits).then(|| format!("Expected [{wanted}] but found [{found}]"))
+    }
+
+    /// The result of the expression in the value field of Rotate or Scale, with its unit. There is
+    /// none for a value that the tool refuses (scale-15).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelValue;
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
+    /// let values = [("primary".to_owned(), PanelValue::Expression("2/2".into()))];
+    /// let result = SketchToolSlice::new(SketchToolKind::Scale).value_text(&values.into(), &sheet);
+    /// assert_eq!(result, Some(("primary", "1.000 ul".to_owned())));
+    /// ```
+    pub fn value_text(
+        &self,
+        values: &BTreeMap<String, PanelValue>,
+        parameters: &ParameterSheet,
+    ) -> Option<(&'static str, String)> {
+        let wanted = match self.kind() {
+            SketchToolKind::Rotate => Dimension::Angle,
+            SketchToolKind::Scale => Dimension::Unitless,
+            _ => return None,
+        };
+        let recipe = SketchToolRecipe::from_values(self.kind(), values);
+        if self.units_conflict(values, parameters).is_some() {
+            return None;
+        }
+        let value = value_of(&recipe, parameters).ok()?;
+        let units = parameters.units();
+        let shown = units.to_preferred(Quantity::new(value, wanted));
+        let unit = Some(units.preferred_name(wanted)).filter(|name| !name.is_empty());
+        Some((ANGLE, format!("{shown:.3} {}", unit.unwrap_or("ul"))))
     }
 
     /// The refusal of a rotation that a relation or a dimension stops.

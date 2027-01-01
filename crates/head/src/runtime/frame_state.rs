@@ -11,11 +11,12 @@ use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::ViewportEvent;
 
 /// The document, its generation, the clipping planes, and the open sketch: a hidden sketch is in
-/// the scene only during its edit. The last value tells if the scene has only that sketch.
+/// the scene only during its edit. The last values tell if the scene has only that sketch, and if the
+/// front window hides the model.
 pub(super) type SceneStamp = (
     (DocumentId, u64, u64),
     Option<super::edited_sketch::EditedSketch>,
-    bool,
+    [bool; 2],
 );
 
 /// Per-frame and transient UI/window state grouped on [`DesktopRuntime`].
