@@ -7,7 +7,7 @@ use oblikovati_api::{
     client::Client,
     json::EmptyObject,
     types::DisplayModeEnum,
-    wire::{BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs, ModelHealthArgs},
+    wire::{BodyInfo, BodyRangeBoxArgs, FreeformGetCageArgs, ListViewsArgs},
 };
 
 fn cli(world: &BddWorld) -> Client<&WireCaller> {
@@ -138,17 +138,6 @@ pub(crate) fn assert_freeform_cage_min_faces(world: &BddWorld, min_faces: usize)
         verts.len(),
         faces.len()
     );
-}
-
-/// Assert `analysis.model_health` is ok with zero sick features and at least `min_bodies` finite bodies.
-pub(crate) fn assert_surface_health_and_bodies(world: &BddWorld, min_bodies: usize) {
-    let health = cli(world)
-        .analysis()
-        .model_health(&ModelHealthArgs::default())
-        .expect("analysis.model_health");
-    assert_eq!(health.overall, "ok", "expected ok model health: {health:?}");
-    assert_eq!(health.sick_count, 0, "expected 0 sick features: {health:?}");
-    assert_bodies_finite(world, min_bodies);
 }
 
 /// Assert `model.reference_keys` reports at least `min_bodies` body reference keys.

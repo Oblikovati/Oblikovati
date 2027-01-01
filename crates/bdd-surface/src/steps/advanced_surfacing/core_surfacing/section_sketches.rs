@@ -3,6 +3,7 @@
 //! (#4405).
 
 use crate::{
+    a11y::A11yNode,
     steps::{
         advanced_surfacing::{
             assertions::assert_feature_healthy,
@@ -10,7 +11,7 @@ use crate::{
             geometry_probe::{
                 Point3, distance, dot, edit_arguments, feature_body, minus, nearest_on_surface,
             },
-            shared::{add_named_feature, ensure_part_doc, exec_cmd},
+            shared::{add_named_feature, click_ui_widget, ensure_part_doc},
             surfaces_ext::faces::{edges_of, volume_of},
         },
         expect,
@@ -34,7 +35,11 @@ const SURFACE: &str = "ClassASrf1";
 const FENDER: &str = "Fender1";
 const RIB: &str = "MountingRib1";
 const STATION: &str = "rib_station";
-const CUT: &str = "Sketch.ProjectCutEdges";
+const CUT: &str = "Project Cut Edges";
+/// The button with an arrow that opens the row of Project Cut Edges.
+const CUT_MENU: &str = "Project Geometry";
+/// The arrow touches its button; the scale of the window can add this distance, in pixels.
+const ARROW_GAP: i16 = 6;
 /// Side in cm of the flat surface, and Y in cm of the plane that crosses it.
 const SIDE: f64 = 10.0;
 const CROSSING: f64 = 4.0;
@@ -113,6 +118,26 @@ pub(super) fn finish_sketch(world: &BddWorld, sketch_index: i64) {
     done.unwrap_or_else(|cause| panic!("sketch.exitEdit({sketch_index}): {cause}"));
 }
 
+/// The command is a row below the arrow beside Project Geometry in the tab Sketch.
+fn press_cut_edges(world: &mut BddWorld) {
+    click_ui_widget(world, "Sketch");
+    expect::text_shown(world, &[CUT_MENU]);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let arrow = arrow_of(&nodes).unwrap_or_else(|| panic!("no arrow beside {CUT_MENU:?}"));
+    world.click_at(arrow).expect("click the arrow");
+    expect::text_shown(world, &[CUT]);
+    click_ui_widget(world, CUT);
+}
+
+fn arrow_of(nodes: &[A11yNode]) -> Option<[i16; 2]> {
+    let button = nodes.iter().find(|node| node.name == CUT_MENU)?.bounds?;
+    let corner = [button[0] + button[2], button[1]];
+    let is_beside = |at: [i16; 4]| (0..2).all(|i| (at[i] - corner[i]).abs() <= ARROW_GAP);
+    let is_arrow =
+        |node: &&A11yNode| node.name.starts_with('▼') && node.bounds.is_some_and(is_beside);
+    nodes.iter().find(is_arrow)?.center()
+}
+
 /// Open the only sketch, press the command, and close the sketch.
 fn project_cut_edges(world: &mut BddWorld) {
     let client = world.client().expect("wire client");
@@ -120,7 +145,7 @@ fn project_cut_edges(world: &mut BddWorld) {
         .sketch()
         .edit(&SketchArgs { sketch_index: 0 })
         .expect("sketch.edit");
-    exec_cmd(world, CUT);
+    press_cut_edges(world);
     let drawn = wait_for(SETTLE, || (!curves(world).is_empty()).then_some(()));
     assert!(drawn.is_some(), "Project Cut Edges made no curve");
     finish_sketch(world, 0);
