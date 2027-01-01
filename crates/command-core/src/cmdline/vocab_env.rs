@@ -159,6 +159,7 @@ pub(super) const ENV_AND_APP_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Edit.Ungroup", "UNGROUP", &[], CommandCategory::View, CommandContext::Global, "Remove the group of the picked objects; the objects stay.", "UNGROUP"),
     CommandSpec::new("Surface.ConstructionPlaneEditor", "CPLANEEDIT", &[], CommandCategory::WorkPlane, CommandContext::Part, "List the planes of the part, and activate, change or delete them.", "CPLANEEDIT"),
     CommandSpec::new("Surface.SetConstructionPlane", "SETCPLANE", &[], CommandCategory::WorkPlane, CommandContext::Part, "Type coordinates in the axes of the picked plane.", "SETCPLANE"),
+    CommandSpec::new("Edit.ReinvokeLast", "REINVOKE", &[], CommandCategory::View, CommandContext::Global, "Start the last command again on the picked objects.", "REINVOKE"),
     CommandSpec::new("Edit.Copy", "COPYCLIP", &[], CommandCategory::View, CommandContext::Global, "Copy the picked surfaces and curves to the clipboard.", "COPYCLIP"),
     CommandSpec::new("Edit.Cut", "CUTCLIP", &[], CommandCategory::View, CommandContext::Global, "Move the picked surfaces and curves to the clipboard.", "CUTCLIP"),
     CommandSpec::new("Edit.Paste", "PASTECLIP", &[], CommandCategory::View, CommandContext::Global, "Add the objects of the clipboard to the part.", "PASTECLIP"),

@@ -256,6 +256,7 @@ const DISPLAY_NAME_OVERRIDES: &[(&str, &str)] = &[
         "Surface.ToggleConstructionPlane",
         "Toggle Construction Plane",
     ),
+    ("Edit.ReinvokeLast", "Reinvoke Last"),
     ("Edit.Copy", "Copy Objects"),
     ("Edit.Cut", "Cut Objects"),
     ("Edit.Paste", "Paste Objects"),

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Start a command or the edit of a feature, and open or close its panel.
 
+mod last_command;
+
+pub(super) use last_command::LastCommand;
+
 use super::{DesktopRuntime, shell_actions};
 use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_foundation::{DatumFeatureId, FeatureId};
@@ -87,8 +91,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let command_id = shell_actions::command_names::panel_name(command_id);
         self.refuse_deferred_command(command_id)?;
         if self.try_dispatch_known_command(command_id)? {
-            self.note_contextual_environment(raw_id);
-            self.follow_view_projection("");
+            self.note_started_command(raw_id);
             return Ok(());
         }
         if !self.workspace.repl().has_tool(command_id) {
@@ -100,6 +103,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err(format!("unknown command {word:?}"));
         }
         self.execute_command_line_fallback(command_id)
+    }
+
+    fn note_started_command(&mut self, command_id: &str) {
+        self.note_last_command(command_id);
+        self.note_contextual_environment(command_id);
+        self.follow_view_projection("");
     }
 
     fn note_contextual_environment(&mut self, command_id: &str) {

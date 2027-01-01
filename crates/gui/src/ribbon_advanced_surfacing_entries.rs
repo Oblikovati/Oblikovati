@@ -118,6 +118,7 @@ fn object_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Expand Instances", "Edit.ExpandInstances"),
         entry("Group", "Edit.Group"),
         entry("Ungroup", "Edit.Ungroup"),
+        entry("Reinvoke Last", "Edit.ReinvokeLast"),
     ]
 }
 

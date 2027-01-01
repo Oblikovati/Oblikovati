@@ -54,6 +54,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             || self.try_pick_command(command)?
             || self.try_view_tool_command(command)?
             || self.try_scene_list_command(command)?
+            || self.try_reinvoke_command(command)?
             || self.try_object_clipboard_command(command)?
             || self.try_body_visibility_command(command)?)
     }
