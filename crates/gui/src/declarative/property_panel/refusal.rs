@@ -11,6 +11,9 @@ const REFUSED_INPUT: &str = "panel.refused";
 const DEFECT_NOTE: &str = "panel.defect";
 /// The code of the lines that [`GenericPropertyPanel::set_result_lines`] gives.
 const RESULT_LINE: &str = "panel.result";
+/// The code of the line that [`GenericPropertyPanel::set_result_fault`] gives. It is red, but it does
+/// not stop OK.
+pub(super) const RESULT_FAULT: &str = "panel.resultFault";
 
 impl GenericPropertyPanel {
     /// Stop OK and Apply with the reason why the values make no feature; `None` permits them again.
@@ -60,6 +63,31 @@ impl GenericPropertyPanel {
         for line in lines {
             let line = Diagnostic::new(Severity::Info, RESULT_LINE, line);
             controls::push_unique_diagnostic(spec, line);
+        }
+    }
+
+    /// Show in red which demand of the panel the previewed result does not obey, for example its
+    /// tolerance. `None` removes the text.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Surface.RebuildCurve", "Rebuild Curve"));
+    /// panel.set_result_fault(Some("Deviation 4 mm, more than the tolerance 1 mm"));
+    /// assert!(panel.active_spec().unwrap().is_valid(), "the result is a curve");
+    /// panel.set_result_fault(None);
+    /// assert!(panel.active_spec().unwrap().diagnostics.is_empty());
+    /// ```
+    pub fn set_result_fault(&mut self, fault: Option<&str>) {
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        spec.diagnostics.retain(|told| told.code != RESULT_FAULT);
+        if let Some(fault) = fault {
+            let fault = Diagnostic::new(Severity::Warning, RESULT_FAULT, fault);
+            controls::push_unique_diagnostic(spec, fault);
         }
     }
 

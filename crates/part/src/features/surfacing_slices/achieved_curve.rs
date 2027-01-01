@@ -6,11 +6,14 @@ use crate::{
     feature::{
         FeatureId,
         part::PartFeatureDefinition,
-        surfacing_feature::{SurfacingCurveKind, SurfacingOperation, resolve_curve_ref_before},
+        surfacing_feature::{
+            CurveEditRecipe, SurfacingCurveKind, SurfacingOperation, resolve_curve_ref_before,
+        },
     },
     surfacing::{NurbsCurve3D, align_rebuild::closest_point_distance},
     vec3,
 };
+use oblikovati_foundation::{Dimension, Quantity};
 
 /// Places in each span of the curve that has more spans.
 const PLACES: usize = 8;
@@ -30,6 +33,34 @@ pub(super) fn moved_curve_distance(doc: &PartDocument, id: FeatureId) -> Option<
     let source = surface.input_refs().sketch_curve_refs.first()?;
     let source = resolve_curve_ref_before(&doc.to_eval_snapshot(), source, Some(id)).ok()?;
     Some(largest_curve_distance(&source, curve))
+}
+
+/// The text for a rebuilt curve that is farther from its source than its tolerance. The limit of the
+/// spans can stop a rebuild before that, and the curve is built anyway (#4405).
+///
+/// # Example
+/// `let fault = missed_tolerance(doc, id); // "Deviation 4.2 mm, more than the tolerance 0.01 mm"`
+pub(crate) fn missed_tolerance(doc: &PartDocument, id: FeatureId) -> Option<String> {
+    let tolerance = tolerance_of(doc, id)?;
+    let distance = moved_curve_distance(doc, id).filter(|distance| *distance > tolerance)?;
+    let units = doc.parameters().units();
+    let shown = |length| units.format_precise(Quantity::new(length, Dimension::Length));
+    let (distance, tolerance) = (shown(distance).ok()?, shown(tolerance).ok()?);
+    Some(format!(
+        "Deviation {distance}, more than the tolerance {tolerance}"
+    ))
+}
+
+/// The tolerance in cm of a rebuilt curve. `None` for each other feature.
+fn tolerance_of(doc: &PartDocument, id: FeatureId) -> Option<f64> {
+    let feature = doc.features().get(id).ok()?;
+    let PartFeatureDefinition::Surfacing(surface) = feature.definition() else {
+        return None;
+    };
+    let CurveEditRecipe::Refit { refit } = surface.curve_edit_recipe()? else {
+        return None;
+    };
+    refit.method.has_tolerance().then_some(refit.tolerance)
 }
 
 /// Only these edits must keep the shape of their source.

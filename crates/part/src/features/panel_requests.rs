@@ -131,6 +131,18 @@ impl PartFeatureSlice {
         feature.map_or_else(Vec::new, |id| achieved::result_lines(doc, evaluated, id))
     }
 
+    /// The demand of the panel that the result of its feature does not obey. The feature is valid, and
+    /// the panel shows the text in red. `feature` is as for [`Self::result_lines`].
+    ///
+    /// # Example
+    /// ```ignore
+    /// let fault = PartFeatureSlice::result_fault(&doc, None); // "Deviation 4.2 mm, more than ..."
+    /// ```
+    pub fn result_fault(doc: &PartDocument, feature: Option<FeatureId>) -> Option<String> {
+        let newest = || doc.features().features().last().map(|it| it.id());
+        achieved::missed_tolerance(doc, feature.or_else(newest)?)
+    }
+
     /// As [`Self::create_from_panel`]; `links` tells if the sizes become parameters.
     pub(super) fn make_from_panel(
         &self,

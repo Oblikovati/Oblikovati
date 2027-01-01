@@ -7,7 +7,7 @@
 mod helpers;
 
 use crate::sketch_pictures::SketchPictureStore;
-use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
+use crate::workspace_face_mesh::{ResultNotes, WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
@@ -53,8 +53,8 @@ pub struct WorkspaceDisplaySnapshot {
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
-    /// What the user must know of the feature that a preview shows, one text for each line.
-    pub result_lines: Vec<String>,
+    /// What the user must know of the feature that a preview shows.
+    pub result_notes: ResultNotes,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -489,6 +489,6 @@ fn build_display_snapshot(
         browser_features,
         camera,
         display_mode,
-        result_lines: Vec::new(),
+        result_notes: ResultNotes::default(),
     }
 }

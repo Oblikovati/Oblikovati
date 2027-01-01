@@ -41,6 +41,13 @@ pub enum RebuildType {
     MatchKnots {},
 }
 
+impl RebuildType {
+    /// The other types have exact demands for their knots, thus they accept each distance.
+    pub(crate) fn has_tolerance(self) -> bool {
+        !matches!(self, Self::UniformKnots { .. } | Self::MatchKnots {})
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum SpanLimit {
