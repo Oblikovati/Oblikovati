@@ -4,6 +4,8 @@
 //! The API has no kinds for them.
 mod curves;
 mod cut;
+#[cfg(test)]
+mod entity_places_tests;
 mod mesh_tools;
 mod panel;
 mod reduce;

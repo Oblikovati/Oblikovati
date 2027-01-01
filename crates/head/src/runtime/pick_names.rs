@@ -56,11 +56,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return FieldPicks::new();
         }
         // Without the bodies the field still shows the kind of each pick.
-        let bodies = self.listed_bodies().unwrap_or_default();
+        let bodies = self.active_body_rows().unwrap_or_default();
+        let document = self.workspace.active_document_id();
+        let part = document.and_then(|id| self.workspace.evaluate_part(id).ok());
+        let places = part.as_ref().map(|part| part.entity_places());
         self.refresh_document_projection();
         let projection = &self.frame.projection;
         let known = KnownNames {
             bodies: &bodies,
+            place_of: &|kind, key| places.as_ref()?(kind, key),
             browser: projection.browser(),
             components: projection.components(),
         };
@@ -73,7 +77,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 struct KnownNames<'a> {
+    /// The bodies without the keys of their faces and edges. A mesh has a million of them, and their
+    /// texts stopped the window for 20 seconds after a pick (#4405).
     bodies: &'a [BodyInfo],
+    /// The body of a face or an edge, its index in this body, and the number of such entities.
+    place_of: &'a dyn Fn(GeometryKind, &str) -> Option<(usize, usize, usize)>,
     browser: Option<&'a GuiModelBrowser>,
     components: &'a [(String, GuiOccurrencePath)],
 }
@@ -106,13 +114,22 @@ impl KnownNames<'_> {
     /// The name of the owner is sufficient for its only edge or face.
     fn geometry(&self, geometry: (GeometryKind, &str)) -> String {
         let kind = kind_word(geometry.0);
-        let mut bodies = self.bodies.iter();
-        let found = bodies.find_map(|body| Some((body, place_in(body, geometry)?)));
-        match found {
+        match self.place(geometry) {
             None => kind.to_owned(),
             Some((body, None)) => owner_name(body),
             Some((body, Some(number))) => format!("{}: {kind} {number}", owner_name(body)),
         }
+    }
+
+    /// The body of an item, and the number of an edge or a face in it; `None` inside when the body
+    /// has no other one.
+    fn place(&self, (kind, key): (GeometryKind, &str)) -> Option<(&BodyInfo, Option<usize>)> {
+        if kind == GeometryKind::Body {
+            let body = self.bodies.iter().find(|body| body.key == key);
+            return body.map(|body| (body, None));
+        }
+        let (body, at, count) = (self.place_of)(kind, key)?;
+        Some((self.bodies.get(body)?, (count > 1).then_some(at + 1)))
     }
 
     fn component(&self, path: &[u64], part: Option<ComponentItem<'_>>) -> String {
@@ -162,9 +179,8 @@ impl KnownNames<'_> {
     fn bare_key(&self, key: &str) -> Option<String> {
         let kinds = [GeometryKind::Edge, GeometryKind::Face, GeometryKind::Body];
         let mut parts = kinds.map(|kind| (kind, key)).into_iter();
-        let is_known =
-            |it: &(GeometryKind, &str)| self.bodies.iter().any(|b| place_in(b, *it).is_some());
-        parts.find(is_known).map(|part| self.geometry(part))
+        let known = parts.find(|part| self.place(*part).is_some());
+        known.map(|part| self.geometry(part))
     }
 
     fn part_of_sketch(&self, text: &str) -> Option<String> {
@@ -203,18 +219,6 @@ fn owner_name(body: &BodyInfo) -> String {
         true => body.name.clone(),
         false => body.feature_name.clone(),
     }
-}
-
-/// The number of an edge or a face in its body; `None` inside when the body has no other one.
-fn place_in(body: &BodyInfo, (kind, picked): (GeometryKind, &str)) -> Option<Option<usize>> {
-    let keys = match kind {
-        GeometryKind::Face => body.face_keys.as_deref()?,
-        GeometryKind::Edge => body.edge_keys.as_deref()?,
-        GeometryKind::Body => return (body.key == picked).then_some(None),
-        GeometryKind::Vertex => return None,
-    };
-    let at = keys.iter().position(|key| key == picked)?;
-    Some((keys.len() > 1).then_some(at + 1))
 }
 
 const fn kind_word(kind: GeometryKind) -> &'static str {

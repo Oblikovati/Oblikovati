@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::runtime::tests::call_wire;
-use oblikovati_api::wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD};
+use oblikovati_api::wire::{
+    METHOD_BREP_CREATE_PRIMITIVE, METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD,
+};
 use oblikovati_command_core::PanelValue;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -17,11 +19,24 @@ fn body(name: &str, index: i64, edges: &[&str]) -> BodyInfo {
     }
 }
 
+fn place_in(bodies: &[BodyInfo], kind: GeometryKind, key: &str) -> Option<(usize, usize, usize)> {
+    bodies.iter().enumerate().find_map(|(index, body)| {
+        let keys = match kind {
+            GeometryKind::Face => body.face_keys.as_deref()?,
+            GeometryKind::Edge => body.edge_keys.as_deref()?,
+            _ => return None,
+        };
+        let at = keys.iter().position(|it| it == key)?;
+        Some((index, at, keys.len()))
+    })
+}
+
 #[test]
 fn a_pick_has_the_name_of_its_feature_and_a_number_when_it_is_not_alone() {
     let bodies = [body("Loop", 0, &["a"]), body("Patch", 1, &["b", "c"])];
     let known = KnownNames {
         bodies: &bodies,
+        place_of: &|kind, key| place_in(&bodies, kind, key),
         browser: None,
         components: &[],
     };
@@ -79,6 +94,26 @@ fn the_open_panel_names_the_curves_in_the_picked_order() {
     let names = rt.names_of_picks(&rt.panel_picks());
     let wanted = [1, 0].map(|at| bodies[at].feature_name.clone());
     assert_eq!(names[&field], wanted);
+    // An edge of a body with more edges has a number, and a key that is not there has only its kind.
+    let block = json!({"kind": "block", "min": [10, 0, 0], "max": [12, 1, 1]});
+    let made: serde_json::Value = call_wire(&mut rt, METHOD_BREP_CREATE_PRIMITIVE, block);
+    let args = json!({"kind": "nonParametricBaseFeature", "args": {"bodyHandle": made["handle"]}});
+    call_wire(&mut rt, METHOD_FEATURES_ADD, args);
+    let solid = rt.listed_bodies().unwrap().pop().unwrap();
+    let (edges, faces) = (solid.edge_keys.unwrap(), solid.face_keys.unwrap());
+    let items = vec![
+        format!("edge:{}", edges[7]),
+        format!("face:{}", faces[2]),
+        format!("edge:{}", faces[2]),
+    ];
+    let names = rt.names_of_picks(&BTreeMap::from([("picks".to_owned(), items)]));
+    let name = &solid.feature_name;
+    let wanted_solid = [
+        format!("{name}: Edge 8"),
+        format!("{name}: Face 3"),
+        "Edge".to_owned(),
+    ];
+    assert_eq!(names["picks"], wanted_solid);
     let widgets = rt.step_frame([1280, 800], [1.0; 2], 0.016).unwrap();
     let shown = widgets.accessible_widgets.iter();
     let mut shown = shown.filter_map(|widget| widget.value.as_deref());
