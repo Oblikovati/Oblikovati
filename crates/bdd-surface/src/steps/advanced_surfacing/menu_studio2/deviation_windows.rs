@@ -124,11 +124,11 @@ fn assert_title_sorts(world: &mut BddWorld) {
         .map(|at| format!("CurveDeviation{at}"))
         .collect();
     let down: Vec<_> = up.iter().rev().cloned().collect();
-    for (title, wanted) in [("Max", up), ("Max +", down)] {
-        click_ui_widget(world, title);
+    for wanted in [up, down] {
+        click_ui_widget(world, "Max");
         eventually("the sequence of the rows", || {
             let found = names_from_top(world);
-            let message = || format!("after {title:?}: expected {wanted:?}, got {found:?}");
+            let message = || format!("expected {wanted:?}, got {found:?}");
             (found == wanted).then_some(()).ok_or_else(message)
         });
     }
