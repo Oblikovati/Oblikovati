@@ -50,20 +50,26 @@ pub(crate) fn present_forms(
         name_references(program, &old);
         Ok(())
     })?;
+    let mut package = with_moved_cages(part, &old)?;
+    let forms: BTreeSet<u64> = old.iter().map(|form| form.id.0).collect();
+    body_keys::rename_bodies(package.root_mut(), &forms);
+    let replaced = old.into_iter().map(|form| ReplacedForm::new(form.name));
+    let replaced = replaced.collect();
+    Ok(Some(PresentForms { package, replaced }))
+}
+
+/// Put the changes of the user at the same places of the present cages.
+fn with_moved_cages(
+    part: DocumentPackage,
+    old: &[OldForm],
+) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut cages = part.restore_freeform_cages()?;
-    for form in &old {
+    for form in old {
         if let Some(edits) = cages.get_mut(&form.id.0) {
             *edits = form.numbers.moved(edits);
         }
     }
-    let mut package = part.with_freeform_cages(&cages)?.raw;
-    let forms: BTreeSet<u64> = old.iter().map(|form| form.id.0).collect();
-    body_keys::rename_bodies(package.root_mut(), &forms);
-    let replaced = old.into_iter().map(|form| ReplacedForm::new(form.name));
-    Ok(Some(PresentForms {
-        package,
-        replaced: replaced.collect(),
-    }))
+    Ok(part.with_freeform_cages(&cages)?.raw)
 }
 
 /// Most files have no old form, thus this does not decode the features.

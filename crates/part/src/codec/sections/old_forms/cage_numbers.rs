@@ -54,13 +54,7 @@ impl CageNumbers {
         let [old, start] = before.map_or([0, 0], |part| {
             [part.old.end, part.start + part.layer * part.layers]
         });
-        let (rings, has_caps) = match primitive {
-            FreeformPrimitive::Cylinder(can) => {
-                let along = can.height_faces as usize;
-                (Some([layer / (along + 1), along]), can.capped)
-            }
-            _ => (None, false),
-        };
+        let (rings, has_caps) = rings_of(primitive, layer);
         let count = rings.map_or(layer, |[around, _]| 2 * around);
         self.parts.push(PartNumbers {
             old: old..old + count,
@@ -104,6 +98,15 @@ impl CageNumbers {
         }
         moved
     }
+}
+
+/// The faces around and along a cylinder with `vertices` vertices, and whether it has caps.
+fn rings_of(primitive: &FreeformPrimitive, vertices: usize) -> (Option<[usize; 2]>, bool) {
+    let FreeformPrimitive::Cylinder(can) = primitive else {
+        return (None, false);
+    };
+    let along = can.height_faces as usize;
+    (Some([vertices / (along + 1), along]), can.capped)
 }
 
 impl PartNumbers {

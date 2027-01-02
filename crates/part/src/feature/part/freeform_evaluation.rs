@@ -11,8 +11,8 @@ use crate::{
         FeatureId,
         freeform::{FreeformDefinition, ResolvedFreeform},
         surfacing_feature::{
-            FORM_TAG, SurfacingFeatureDefinition, SurfacingOperation, cage_operation, edited_cage,
-            form_cage,
+            FORM_TAG, ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingOperation,
+            cage_operation, edited_cage, form_cage,
         },
         work_axis::WorkAxisReferenceExt,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
@@ -34,12 +34,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         }
         let form = self.resolve_freeform_input(backend, definition)?;
         let edits = snapshot.freeform_cages.get(&feature.0);
-        let op = subdivided_form(&form, edits).map_err(PartFeatureFailure::BodyReference)?;
-        let surface = SurfacingFeatureDefinition::new(op);
-        let mut surface = surface
-            .map_err(PartFeatureFailure::BodyReference)?
-            .resolve();
-        surface.body_name = Some(FORM_TAG);
+        let surface = form_surface(&form, edits).map_err(PartFeatureFailure::BodyReference)?;
         let body = backend.evaluate_surfacing_feature(feature, surface)?;
         self.register_single_body(feature, body)
     }
@@ -61,6 +56,17 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             )
             .map_err(PartFeatureFailure::BodyReference)
     }
+}
+
+/// The surface of the form, with the name that the keys of its body have.
+fn form_surface(
+    form: &ResolvedFreeform,
+    edits: Option<&FreeformCageEdits>,
+) -> Result<ResolvedSurfacingFeature, String> {
+    let op = subdivided_form(form, edits)?;
+    let mut surface = SurfacingFeatureDefinition::new(op)?.resolve();
+    surface.body_name = Some(FORM_TAG);
+    Ok(surface)
 }
 
 /// The smooth surface of the form. The surface without a change of the cage follows the same rule as

@@ -46,22 +46,12 @@ pub(super) fn resolve_body_face_slot(
     backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<BodySlot, String> {
-    resolve_reference(
-        bodies,
-        lineage,
-        reference.source(),
-        reference.key(),
-        |body| backend.verify_face_reference(body, reference.key()),
-    )
-    .map(|(slot, ())| slot)
-    .map_err(|cause| {
-        cause_of_form(
-            bodies,
-            backend,
-            (reference.source(), reference.key()),
-            cause,
-        )
+    let (source, key) = (reference.source(), reference.key());
+    resolve_reference(bodies, lineage, source, key, |body| {
+        backend.verify_face_reference(body, key)
     })
+    .map(|(slot, ())| slot)
+    .map_err(|cause| cause_of_form(bodies, backend, (source, key), cause))
 }
 
 pub(super) fn resolve_body_face(
@@ -70,22 +60,12 @@ pub(super) fn resolve_body_face(
     backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<crate::sketch::SketchPlane, WorkGeometryError> {
-    resolve_reference(
-        bodies,
-        lineage,
-        reference.source(),
-        reference.key(),
-        |body| backend.resolve_planar_face(body, reference.key()),
-    )
-    .map(|(_, plane)| plane)
-    .map_err(|cause| {
-        cause_of_form(
-            bodies,
-            backend,
-            (reference.source(), reference.key()),
-            cause,
-        )
+    let (source, key) = (reference.source(), reference.key());
+    resolve_reference(bodies, lineage, source, key, |body| {
+        backend.resolve_planar_face(body, key)
     })
+    .map(|(_, plane)| plane)
+    .map_err(|cause| cause_of_form(bodies, backend, (source, key), cause))
     .map_err(WorkGeometryError::BodyReference)
 }
 

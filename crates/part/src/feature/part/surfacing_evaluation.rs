@@ -40,7 +40,11 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             let made = (feature, definition);
             return self.evaluate_projected_curves(snapshot, backend, made, projection);
         }
-        self.evaluate_resolved(backend, (snapshot, feature, definition))
+        let edit = (snapshot, feature, definition);
+        if let Err(cause) = definition.require_present_forms(snapshot, feature) {
+            return self.fail_without_source(backend, edit, cause);
+        }
+        self.evaluate_resolved(backend, edit)
     }
 
     fn evaluate_resolved(
@@ -49,9 +53,6 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         edit: SurfacingEdit<'_>,
     ) -> Result<(), SurfacingFailure> {
         let (snapshot, feature, definition) = edit;
-        if let Err(cause) = definition.require_present_forms(snapshot, feature) {
-            return self.fail_without_source(backend, edit, cause);
-        }
         let sources = self.with_live_inputs(snapshot, backend, feature, definition);
         match definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature)) {
             Ok(resolved) if resolved.sides.is_empty() => {

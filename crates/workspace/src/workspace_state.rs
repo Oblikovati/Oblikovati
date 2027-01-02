@@ -356,10 +356,9 @@ impl WorkspaceState {
         self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
-        self.events.publish(DomainEvent::ActiveDocumentChanged {
-            previous,
-            current: Some(id),
-        });
+        let current = Some(id);
+        self.events
+            .publish(DomainEvent::ActiveDocumentChanged { previous, current });
     }
 
     fn apply_active_camera(

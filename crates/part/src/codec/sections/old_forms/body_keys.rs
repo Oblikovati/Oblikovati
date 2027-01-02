@@ -65,11 +65,9 @@ fn present_key(text: &str, forms: &BTreeSet<u64>) -> Option<String> {
         let name = SemanticReferenceName::new(document, form, BODY_KIND, tag, "body", &[1]);
         name.ok()?.encode().ok()
     };
-    let is_old = OLD_TAGS.iter().any(|tag| named(tag).as_ref() == Some(&key));
-    is_old
-        .then(|| named(FORM_TAG))
-        .flatten()
-        .map(|key| hex_key(&key))
+    let mut old = OLD_TAGS.iter().filter_map(|tag| named(tag));
+    old.find(|name| *name == key)?;
+    named(FORM_TAG).map(|key| hex_key(&key))
 }
 
 #[cfg(test)]
