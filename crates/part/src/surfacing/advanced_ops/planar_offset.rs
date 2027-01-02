@@ -157,15 +157,36 @@ fn build_bounded_plane_and_uv(
 /// The exact offset of a surface, which a NURBS surface can only approach.
 pub(super) struct OffsetRule<'a> {
     source: &'a NurbsSurfacePatch,
-    distance: f64,
+    distances: OffsetDistances,
+}
+
+/// The distance of an offset in cm along the normal.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum OffsetDistances {
+    Constant(f64),
+    /// At the corners (U min, V min), (U max, V min), (U max, V max) and (U min, V max). Between them
+    /// the distance is bilinear in U and V.
+    Corners([f64; 4]),
+}
+
+impl OffsetDistances {
+    fn is_finite(&self) -> bool {
+        match self {
+            Self::Constant(distance) => distance.is_finite(),
+            Self::Corners(distances) => distances.iter().all(|one| one.is_finite()),
+        }
+    }
 }
 
 impl<'a> OffsetRule<'a> {
-    pub(super) fn constant(source: &'a NurbsSurfacePatch, distance: f64) -> Result<Self, String> {
-        match distance.is_finite() {
-            true => Ok(Self { source, distance }),
+    pub(super) fn new(
+        source: &'a NurbsSurfacePatch,
+        distances: OffsetDistances,
+    ) -> Result<Self, String> {
+        match distances.is_finite() {
+            true => Ok(Self { source, distances }),
             false => Err(format!(
-                "offset distance {distance}: expected a finite length"
+                "offset distance {distances:?}: expected a finite length"
             )),
         }
     }
@@ -178,7 +199,20 @@ impl<'a> OffsetRule<'a> {
     /// Move `at` as the offset moves the place of the source at U and V.
     pub(super) fn moved(&self, at: [f64; 3], u: f64, v: f64) -> Result<[f64; 3], String> {
         let normal = safe_surface_normal(self.source, u, v)?;
-        Ok(vec3::add(at, vec3::scale(normal, self.distance)))
+        Ok(vec3::add(at, vec3::scale(normal, self.distance_at(u, v))))
+    }
+
+    fn distance_at(&self, u: f64, v: f64) -> f64 {
+        let [low, right, high, left] = match self.distances {
+            OffsetDistances::Constant(distance) => return distance,
+            OffsetDistances::Corners(distances) => distances,
+        };
+        let share = |at: f64, (start, end): (f64, f64)| (at - start) / (end - start);
+        let [s, t] = [
+            share(u, self.source.u_domain()),
+            share(v, self.source.v_domain()),
+        ];
+        (1.0 - t) * ((1.0 - s) * low + s * right) + t * ((1.0 - s) * left + s * high)
     }
 }
 

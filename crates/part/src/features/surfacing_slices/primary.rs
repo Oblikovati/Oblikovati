@@ -9,8 +9,8 @@ use super::{
     boundary_panel::{BOUNDARY_SECTIONS, boundary_request},
     edits::{
         boundary_patch_edit, boundary_patch_scalars, bridge_edit, bridge_scalars, fill_edit,
-        fill_scalars, fit_edit, fit_scalars, network_edit, network_scalars, offset_edit,
-        offset_scalars, ruled_edit, ruled_scalars,
+        fill_scalars, fit_edit, fit_scalars, network_edit, network_scalars, ruled_edit,
+        ruled_scalars,
     },
     fill_panel::{FILL_SECTIONS, fill_request, hydrate_fill},
     primary_panels::{FIT_SECTIONS, NETWORK_SECTIONS, RULED_SECTIONS, RULING_OPTS, hydrate_fit},
@@ -169,7 +169,7 @@ pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     primary_quantity_id: Some("distance"),
     require_positive_primary: false,
     hydrate_edit: surface_offset::hydrate,
-    scalars: offset_scalars,
-    apply_edit: offset_edit,
+    scalars: surface_offset::offset_scalars,
+    apply_edit: surface_offset::offset_edit,
     panel_request: surface_offset::request,
 });

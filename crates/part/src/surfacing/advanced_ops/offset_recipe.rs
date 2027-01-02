@@ -4,7 +4,7 @@
 use super::{
     offset_edges::with_accurate_edges,
     offset_fit::{FitLimits, axes_of, fit_once, fit_over},
-    planar_offset::OffsetRule,
+    planar_offset::{OffsetDistances, OffsetRule},
 };
 use crate::surfacing::{
     fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
@@ -14,6 +14,12 @@ use serde::{Deserialize, Serialize};
 
 /// The smallest length that the contract permits for a span: 0.001 mm.
 pub(crate) const LEAST_SPAN_CM: f64 = 1.0e-4; // tol:surface-fit — smallest `minSpanLength`
+
+/// Why an offset with a distance for each corner refuses its source.
+pub(crate) const TRIMMED_SOURCE: &str = "Trimmed surfaces are not supported";
+
+/// The place of a corner distance in a request, before its number.
+const CORNER_PLACE: &str = "cornerDistances/";
 
 /// With Edge Accuracy, an edge of an automatic offset has this part of the permitted deviation.
 const EDGE_SHARE: f64 = 0.1;
@@ -52,6 +58,10 @@ pub struct OffsetRecipe {
     /// Keep the edges nearer to the exact offset than the interior.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub edge_accuracy: bool,
+    /// The distances in cm at the corners (U min, V min), (U max, V min), (U max, V max) and
+    /// (U min, V max), in place of the one distance. The source has no trims.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corners: Option<[f64; 4]>,
 }
 
 impl OffsetRecipe {
@@ -105,6 +115,22 @@ impl OffsetRecipe {
         }
     }
 
+    fn follow_corner(&mut self, corner: &str, cm: f64) -> bool {
+        let corner = self.corners.as_mut().zip(corner.parse().ok());
+        let distance = corner.and_then(|(corners, index): (_, usize)| corners.get_mut(index));
+        distance.map(|distance| *distance = cm).is_some()
+    }
+
+    /// Refuse a trimmed source for an offset with a distance for each corner: a trim can remove them.
+    ///
+    /// Example: `recipe.require_untrimmed(base_body.is_some())?;`
+    pub(crate) fn require_untrimmed(&self, is_trimmed: bool) -> Result<(), String> {
+        match self.corners.is_some() && is_trimmed {
+            true => Err(TRIMMED_SOURCE.into()),
+            false => Ok(()),
+        }
+    }
+
     /// The place of the exact offset over the parameters `uv` of the source.
     ///
     /// Example: `let place = recipe.exact_point(&patch, 0.5, [0.0, 1.0])?;`
@@ -122,7 +148,12 @@ impl OffsetRecipe {
         source: &'a NurbsSurfacePatch,
         distance: f64,
     ) -> Result<OffsetRule<'a>, String> {
-        OffsetRule::constant(source, if self.flipped { -distance } else { distance })
+        let side = if self.flipped { -1.0 } else { 1.0 };
+        let distances = match self.corners {
+            None => OffsetDistances::Constant(side * distance),
+            Some(corners) => OffsetDistances::Corners(corners.map(|corner| side * corner)),
+        };
+        OffsetRule::new(source, distances)
     }
 
     fn fit(
@@ -149,6 +180,13 @@ impl OffsetRecipe {
     ///
     /// Example: `recipe.follow("deviationTolerance", 0.01);`
     pub(crate) fn follow(&mut self, name: &str, cm: f64) -> bool {
+        match name.strip_prefix(CORNER_PLACE) {
+            Some(corner) => self.follow_corner(corner, cm),
+            None => self.follow_mode(name, cm),
+        }
+    }
+
+    fn follow_mode(&mut self, name: &str, cm: f64) -> bool {
         let OffsetMode::Automatic {
             mut tolerance,
             mut min_span,
@@ -156,11 +194,12 @@ impl OffsetRecipe {
         else {
             return false;
         };
-        match name {
-            "deviationTolerance" => tolerance = cm,
-            "minSpanLength" => min_span = cm,
+        let size = match name {
+            "deviationTolerance" => &mut tolerance,
+            "minSpanLength" => &mut min_span,
             _ => return false,
-        }
+        };
+        *size = cm;
         self.mode = Self::stored(OffsetMode::Automatic {
             tolerance,
             min_span,

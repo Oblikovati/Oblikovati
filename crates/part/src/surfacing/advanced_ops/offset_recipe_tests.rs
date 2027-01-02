@@ -141,6 +141,31 @@ fn the_sizes_of_the_recipe_follow_their_parameters() {
 }
 
 #[test]
+fn a_corner_distance_follows_its_parameter() {
+    let mut recipe = OffsetRecipe {
+        corners: Some([1.0; 4]),
+        ..OffsetRecipe::default()
+    };
+    assert!(recipe.follow("cornerDistances/2", 3.0));
+    assert_eq!(recipe.corners, Some([1.0, 1.0, 3.0, 1.0]));
+    assert!(!recipe.follow("cornerDistances/4", 1.0));
+}
+
+#[test]
+fn the_distance_between_the_corners_is_bilinear() {
+    let source = arch(0.0);
+    let recipe = OffsetRecipe {
+        corners: Some([0.1, 0.2, 0.3, 0.4]),
+        ..OffsetRecipe::default()
+    };
+    let offset = recipe.offset(&source, 0.0).expect("an offset");
+    for ([u, v], height) in [([0.0, 0.0], 0.1), ([2.0, 0.0], 0.2), ([2.0, 1.0], 0.3)] {
+        assert!((offset.eval(u, v)[2].abs() - height).abs() < 1e-9);
+    }
+    assert!((offset.eval(0.5, 0.5)[2].abs() - 0.25).abs() < 1e-3);
+}
+
+#[test]
 fn a_plain_recipe_has_one_form_and_an_old_file_reads_it() {
     let plain = OffsetRecipe::default();
     assert_eq!(OffsetRecipe::stored(plain.effective_mode()), None);

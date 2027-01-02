@@ -24,6 +24,10 @@ pub(in super::super) fn achieved_deviation(doc: &PartDocument, id: FeatureId) ->
     else {
         return None;
     };
+    // The distances of the corners have only the automatic mode, and no row for its result.
+    if recipe.corners.is_some() {
+        return None;
+    }
     largest_deviation(&source, distance, &recipe)
 }
 

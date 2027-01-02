@@ -11,7 +11,7 @@ pub mod planar_offset;
 #[cfg(test)]
 mod tests;
 
-pub(crate) use offset_recipe::LEAST_SPAN_CM;
+pub(crate) use offset_recipe::{LEAST_SPAN_CM, TRIMMED_SOURCE};
 pub use offset_recipe::{OffsetMode, OffsetRecipe};
 pub use offset_trimmed::{
     is_trimmed, offset_trimmed_sheet, refuse_trimmed_side, surface_parts, trimmed_face_sheet,

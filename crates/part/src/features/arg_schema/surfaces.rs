@@ -70,7 +70,6 @@ pub(crate) const SURFACE_OFFSET: ArgTable = ArgTable {
         &["automatic", "cvOffset", "explicit", "original"],
     )],
     limited: &[
-        ("cornerDistances", &[]),
         ("bothSides", &["false"]),
         ("createWall", &["false"]),
         ("keepContinuity", &["none"]),

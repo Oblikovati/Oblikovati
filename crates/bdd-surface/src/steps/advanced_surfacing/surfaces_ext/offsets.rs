@@ -4,7 +4,7 @@
 use crate::{
     steps::{
         advanced_surfacing::{
-            audit::collections::add_flat_patch,
+            audit::{collections::add_flat_patch, reopened_surfaces::edit_last_feature},
             domain_checks::create_keypoint_line,
             edit_panel::set_open_choice,
             geometry_probe::{
@@ -17,6 +17,7 @@ use crate::{
             tool_windows::fill_field,
         },
         expect,
+        part::panel_scroll::reveal,
     },
     world::BddWorld,
 };
@@ -197,6 +198,23 @@ fn then_var_offset_corners_match(world: &mut BddWorld) {
 fn then_offset_at_centre(world: &mut BddWorld) {
     let read = offset_at(world, "BilinearP1", [0.5, 0.5]);
     assert!((read - 0.2).abs() <= NEAR_CM, "expected 0.2 cm, got {read}");
+}
+
+#[given("a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm")]
+fn given_made_variable_offset(world: &mut BddWorld) {
+    preview_variable_offset(world, "P1");
+    enter_corner_distances(world, [1, 2, 3, 4]);
+}
+
+#[then("Edit Feature shows 1, 2, 3 and 4 mm at the same four corners")]
+fn then_panel_shows_corner_distances(world: &mut BddWorld) {
+    then_var_offset_corners_match(world);
+    edit_last_feature(world);
+    for corner in 1..=4 {
+        let field = format!("Corner {corner}");
+        reveal(world, &field);
+        expect::field_value(world, &field, &format!("{corner} mm"));
+    }
 }
 
 #[then("selecting a trimmed surface is refused")]

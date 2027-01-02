@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The options of a surface offset in a request.
 use super::{
-    super::source_args::SourceArgs, DEGREES, EDGE_ACCURACY, EXPLICIT, FIRST_DEGREE, FIRST_SPANS,
-    FLIPS, MIN_SPAN, MODE, MODES, SHRINK, SPANS, STRUCTURE, TOLERANCE,
+    super::source_args::SourceArgs, CORNERS, DEGREES, EDGE_ACCURACY, EXPLICIT, FIRST_DEGREE,
+    FIRST_SPANS, FLIPS, MIN_SPAN, MODE, MODES, SHRINK, SPANS, STRUCTURE, TOLERANCE,
 };
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
-    feature::{part::PartFeatureDefinition, surfacing_feature::offset_operation},
+    feature::surfacing_feature::offset_operation,
     features::{
         add_registry::AddedFeature,
-        arg_edit::edit_with_args,
         panel_edit::same_number,
-        spec::prelude::EditFeatureArgs,
         wire_helpers::wire_err,
         wire_surfacing_refs::{
             eval_length_expr, finalize_with_refs, live_sources, single_body_refs,
@@ -23,7 +21,7 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::{KIND_SURFACE_OFFSET, SurfaceOffset};
 use oblikovati_foundation::DomainError;
-use serde_json::{Map, Value};
+use serde_json::Value;
 use std::{fmt::Display, ops::RangeInclusive};
 
 const MM_PER_CM: f64 = 10.0;
@@ -31,6 +29,17 @@ const MM_PER_CM: f64 = 10.0;
 const TOLERANCES: RangeInclusive<f64> = 1.0e-5..=1.0; // tol:surface-fit — 0.0001 to 10 mm
 const SPAN_LENGTHS: RangeInclusive<f64> = LEAST_SPAN_CM..=100.0;
 const FIRST_SIZE: f64 = 0.01;
+const MAX_DISTANCE: f64 = 100.0;
+/// The options that an offset with a distance for each corner does not have.
+const OTHER_OPTIONS: &[&str] = &[
+    MODE,
+    TOLERANCE,
+    MIN_SPAN,
+    STRUCTURE,
+    FLIPS,
+    SHRINK,
+    EDGE_ACCURACY,
+];
 const DEGREE_LIMITS: RangeInclusive<usize> = 1..=11;
 const SPAN_LIMITS: RangeInclusive<usize> = 1..=100;
 
@@ -43,8 +52,8 @@ pub(crate) fn add_surface_offset(
     args: &Value,
 ) -> AddedFeature {
     let typed = serde_json::from_value::<SurfaceOffset>(args.clone()).map_err(refuse)?;
-    let distance = eval_length_expr(doc, &typed.distance, "surfaceOffset.distance")?;
     let recipe = read_recipe(doc, args)?;
+    let distance = read_distance(doc, &typed.distance, &recipe)?;
     let selected = selected_surfaces(doc, eval, args, 1, KIND_SURFACE_OFFSET)?.remove(0);
     let source = selected.geom_ref;
     let source = source.ok_or_else(|| refuse("a referenced surface"))?;
@@ -58,24 +67,59 @@ fn refuse(cause: impl Display) -> DomainError {
     wire_err(KIND_SURFACE_OFFSET, cause)
 }
 
-/// Edit an offset with the arguments of `features.add`. Another mode does not keep the sizes of the
-/// mode before it, which the client possibly never gave.
-///
-/// Example: `edit_surface_offset(doc, eval, &request)?;`
-pub(in super::super) fn edit_surface_offset(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    request: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let mut request = request.clone();
-    let changes = request.args.0.as_mut().and_then(Value::as_object_mut);
-    let has_mode = |changes: &&mut Map<String, Value>| changes.contains_key(MODE);
-    if let Some(changes) = changes.filter(has_mode) {
-        for key in [TOLERANCE, MIN_SPAN, STRUCTURE] {
-            changes.entry(key).or_insert(Value::Null);
-        }
+/// The one distance, which is zero when each corner has its own.
+fn read_distance(
+    doc: &PartDocument,
+    text: &str,
+    recipe: &OffsetRecipe,
+) -> Result<f64, DomainError> {
+    let label = "surfaceOffset.distance";
+    if recipe.corners.is_some() && text.is_empty() {
+        return Ok(0.0);
     }
-    edit_with_args(doc, eval, &request, &[])
+    let distance = eval_length_expr(doc, text, label)?;
+    match recipe.corners {
+        Some(_) if distance == 0.0 => Ok(distance),
+        Some(_) => Err(wire_err(
+            format!("{label} {text:?}"),
+            format!("0 mm with {CORNERS}"),
+        )),
+        None => check_distances(label, &[distance]).map(|()| distance),
+    }
+}
+
+fn check_distances(label: &str, distances: &[f64]) -> Result<(), DomainError> {
+    let subject = || format!("{label} {:?} cm", distances);
+    if distances
+        .iter()
+        .any(|distance| distance.abs() > MAX_DISTANCE)
+    {
+        return Err(wire_err(subject(), "lengths from -1000 to 1000 mm"));
+    }
+    match distances.iter().all(|distance| *distance == 0.0) {
+        true => Err(wire_err(subject(), "Offset distance must be non-zero")),
+        false => Ok(()),
+    }
+}
+
+/// The distances at the four corners. An option of the other offsets has no effect with them.
+fn read_corners(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+) -> Result<Option<[f64; 4]>, DomainError> {
+    let given = source.args.get(CORNERS).filter(|given| !given.is_null());
+    let Some(given) = given else {
+        return Ok(None);
+    };
+    let label = source.label(CORNERS);
+    let texts: [String; 4] = serde_json::from_value(given.clone())
+        .map_err(|_| wire_err(format!("{label} {given}"), "four lengths"))?;
+    let mut distances = [0.0; 4];
+    for (distance, text) in distances.iter_mut().zip(&texts) {
+        *distance = eval_length_expr(doc, text, &label)?;
+    }
+    check_distances(&label, &distances)?;
+    Ok(Some(distances))
 }
 
 /// The options of the request `args`.
@@ -87,7 +131,12 @@ fn read_recipe(doc: &PartDocument, args: &Value) -> Result<OffsetRecipe, DomainE
         args,
         kind: KIND_SURFACE_OFFSET,
     };
+    let corners = read_corners(doc, source)?;
+    if corners.is_some() {
+        refuse_given(source, OTHER_OPTIONS, &format!("no value with {CORNERS}"))?;
+    }
     Ok(OffsetRecipe {
+        corners,
         mode: read_mode(doc, source)?,
         flipped: read_flip(source)?,
         full_surface: !source.switch(SHRINK, true)?,
@@ -121,12 +170,16 @@ fn refuse_unused(source: SourceArgs<'_>, mode: &str) -> Result<(), DomainError> 
         "explicit" => &[TOLERANCE, MIN_SPAN],
         _ => &[TOLERANCE, MIN_SPAN, STRUCTURE],
     };
+    refuse_given(source, unused, &format!("no value with {MODE} {mode:?}"))
+}
+
+fn refuse_given(source: SourceArgs<'_>, keys: &[&str], expected: &str) -> Result<(), DomainError> {
     let is_given = |key: &&&str| source.args.get(**key).is_some_and(|value| !value.is_null());
-    match unused.iter().find(is_given) {
+    match keys.iter().find(is_given) {
         None => Ok(()),
         Some(key) => Err(wire_err(
             format!("{} {}", source.label(key), source.args[*key]),
-            format!("no value with {MODE} {mode:?}"),
+            expected,
         )),
     }
 }

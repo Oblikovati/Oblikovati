@@ -32,6 +32,7 @@ pub(super) fn refresh_offset_source(
     let SurfacingOperation::SurfaceOffset {
         base_surface,
         base_body,
+        recipe,
         ..
     } = op
     else {
@@ -39,6 +40,7 @@ pub(super) fn refresh_offset_source(
     };
     if let Some(source) = ctx.first_surf_ref() {
         (*base_surface, *base_body) = surface_and_trim(ctx.snapshot, source, ctx.self_id)?;
+        recipe.require_untrimmed(base_body.is_some())?;
     }
     Ok(true)
 }
@@ -54,6 +56,7 @@ pub(crate) fn offset_operation(
     (distance, recipe): (f64, OffsetRecipe),
 ) -> Result<SurfacingOperation, String> {
     let (base_surface, base_body) = surface_and_trim(snapshot, source, before)?;
+    recipe.require_untrimmed(base_body.is_some())?;
     Ok(SurfacingOperation::SurfaceOffset {
         base_surface,
         base_body,

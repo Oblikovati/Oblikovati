@@ -103,6 +103,7 @@ fn a_request_gives_the_switches() {
         flipped: true,
         full_surface: true,
         edge_accuracy: true,
+        corners: None,
     };
     assert_eq!(recipe(&part), wanted);
     part.assert_panel_shows_all_inputs();
