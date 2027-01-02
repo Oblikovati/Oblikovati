@@ -11,6 +11,7 @@ pub mod fillet;
 mod inflection;
 pub mod keypoint_ext;
 mod math;
+pub(crate) mod reshape;
 mod sample_fit;
 mod stroke_fit;
 mod tangent_line;
@@ -33,6 +34,7 @@ mod tangent_line_tests;
 mod tests;
 
 pub(crate) use division::{crossing_places, divisions};
+use division::{places_between, settled_places};
 pub(crate) use inflection::inflections;
 pub(crate) use sample_fit::fit_through;
 pub(crate) use stroke_fit::{StrokeFit, fit_stroke};

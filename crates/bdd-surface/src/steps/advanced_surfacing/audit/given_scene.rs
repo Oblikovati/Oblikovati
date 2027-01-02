@@ -82,7 +82,6 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
     a shell with one face that has an outer boundary and one hole|\
     a soft proportional modification made with Type SmoothStep, Proportionality Method Diffusion and Max Iterations 100|\
     a stitch and seam preview along a curve-on-surface|\
-    a straight line with two CVs whose end touches a surface|\
     a subdivision body crossed by a plane surface|\
     a subdivision body imported from an OBJ file with one edge creased at sharpness 10|\
     a subdivision body reformed from a mesh with Target Face Number 50 and Reduce to % 50, with history|\

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportOptions {
@@ -28,6 +28,8 @@ pub struct ViewportScene {
     pub background: [f64; 3],
     /// Faces of the last valid shape of a feature that does not build now. Their edges are dotted.
     pub dotted_faces: BTreeSet<usize>,
+    /// The linear RGB color of the edges of a face that do not have the color of the look.
+    pub edge_colors: BTreeMap<usize, [f32; 3]>,
     pub triangles: Vec<ViewportTriangle>,
 }
 impl ViewportScene {

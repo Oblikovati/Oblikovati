@@ -27,7 +27,6 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     Edit Feature shows Rebuild Type Match Knots and the same reference curve|\
     Edit Feature shows Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on|\
     Edit Feature shows Trim Type Range, Segment on and Display Original Template|\
-    Edit Feature shows position and tangent matching on, curvature matching off and keep tangent length on|\
     Edit Feature shows the body, not one of its surfaces, as one side|\
     Edit Feature shows the same Distance, Curve Break Connection, Curve Cutting Radius and Curve Loop Cutting values|\
     Edit Feature shows the same Offset Mode, Offset Distance, Edge Accuracy, Both Sides and Keep Continuity values|\
@@ -186,8 +185,7 @@ fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     it reports the form periodic, five spans and five different CVs|\
-    its control point positions and knot values are unchanged|\
-    its end lies on the surface and its end tangent lies in the surface's tangent plane\
+    its control point positions and knot values are unchanged\
     )$")]
 fn then_audit_group_11(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
