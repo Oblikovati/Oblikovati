@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The mesh that a smooth, reduce, hole-fill, or offset operation makes (#4258, #4395).
-use super::{MeshToolInputs, SurfacingMeshKind};
+use super::{
+    MeshToolInputs, SurfacingMeshKind,
+    last_mesh_edit::{LastMeshEdit, MeasuredMesh, MeshEditKey},
+};
 use crate::{
     surfacing::{
         mesh::{
@@ -14,7 +17,7 @@ use crate::{
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
-use std::fmt::Display;
+use std::{fmt::Display, sync::Arc};
 
 /// The `iterations` of an offset that makes a closed mesh. A file from before has 0, and keeps the
 /// offset surface only.
@@ -39,6 +42,48 @@ pub(crate) fn edited_mesh(
     (iterations, factor): (u32, f64),
     inputs: &MeshToolInputs,
 ) -> EditedMesh {
+    let made = measured_edit(kind, mesh, (iterations, factor), inputs)?;
+    Ok(match Arc::try_unwrap(made) {
+        Ok(only) => only.mesh,
+        Err(kept) => kept.mesh.clone(),
+    })
+}
+
+/// [`edited_mesh`] with the deviation that the tool measured. The panel asks for the result of the
+/// preview again, and then it is the kept one.
+///
+/// Example: `let made = measured_edit(kind, &mesh, (0, 0.005), &inputs)?;`
+pub(crate) fn measured_edit(
+    kind: SurfacingMeshKind,
+    mesh: &TriangleMesh,
+    numbers: (u32, f64),
+    inputs: &MeshToolInputs,
+) -> Result<Arc<MeasuredMesh>, PrimarySurfaceError> {
+    static LAST_EDIT: LastMeshEdit = LastMeshEdit::new();
+    let key = MeshEditKey {
+        kind,
+        mesh,
+        numbers,
+        inputs,
+    };
+    LAST_EDIT.get_or_make(key, || {
+        if kind != SurfacingMeshKind::MeshReduce {
+            let mesh = new_edit(kind, mesh, numbers, inputs)?;
+            let deviation = None;
+            return Ok(MeasuredMesh { mesh, deviation });
+        }
+        let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
+        let (mesh, deviation) = reduced_mesh(&welded, numbers, inputs.percent)?;
+        Ok(MeasuredMesh { mesh, deviation })
+    })
+}
+
+fn new_edit(
+    kind: SurfacingMeshKind,
+    mesh: &TriangleMesh,
+    (iterations, factor): (u32, f64),
+    inputs: &MeshToolInputs,
+) -> EditedMesh {
     use SurfacingMeshKind as K;
     let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
     match kind {
@@ -49,23 +94,19 @@ pub(crate) fn edited_mesh(
         K::MeshStitch => stitch_borders(&welded, factor).map_err(refused),
         K::MeshMerge => Ok(welded),
         K::MeshRepair if inputs.only_check => Ok(mesh.clone()),
-        _ => edited_by_inputs(kind, &welded, (iterations, factor), inputs),
+        _ => edited_by_inputs(kind, &welded, factor, inputs),
     }
 }
 
 fn edited_by_inputs(
     kind: SurfacingMeshKind,
     welded: &TriangleMesh,
-    (iterations, factor): (u32, f64),
+    factor: f64,
     inputs: &MeshToolInputs,
 ) -> EditedMesh {
     use SurfacingMeshKind as K;
     match kind {
         K::MeshReverse => reversed_shells(welded, inputs.shell).map_err(refused),
-        K::MeshReduce => {
-            let made = reduced_mesh(welded, (iterations, factor), inputs.percent);
-            made.map(|(reduced, _)| reduced)
-        }
         K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
         K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
         K::MeshCut => cut_piece(welded, inputs),
@@ -126,7 +167,7 @@ fn weld(mesh: &TriangleMesh, tolerance: f64) -> EditedMesh {
 /// takes more time than the reduction, thus the report of the panel uses it again.
 ///
 /// Example: `let (light, deviation) = reduced_mesh(&mesh, (0, 0.005), 10)?;`
-pub(crate) fn reduced_mesh(
+fn reduced_mesh(
     mesh: &TriangleMesh,
     (triangles, deviation): (u32, f64),
     percent: u32,

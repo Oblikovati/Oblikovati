@@ -2,9 +2,7 @@
 //! What the panel of a mesh tool tells of its result (#4405).
 use super::{reduce, repair, smooth, subset};
 use crate::{
-    feature::surfacing_feature::{
-        SurfacingMeshKind, SurfacingOperation, edited_mesh, reduced_mesh,
-    },
+    feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation, measured_edit},
     surfacing::mesh::weld_duplicate_vertices,
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
@@ -49,11 +47,12 @@ fn measured_lines(operation: &SurfacingOperation) -> Option<Vec<String>> {
     match kind {
         SurfacingMeshKind::MeshRepair => Some(repair::result_lines(&source, inputs)),
         SurfacingMeshKind::MeshSubset => subset::result_lines(&source, inputs),
-        SurfacingMeshKind::MeshReduce => reduced_mesh(&source, settings, inputs.percent)
-            .map(|made| reduce::result_lines(&source, made))
-            .ok(),
-        _ => edited_mesh(*kind, &source, settings, inputs)
-            .map(|made| smooth::result_lines(&source, &made))
-            .ok(),
+        _ => {
+            let made = measured_edit(*kind, mesh, settings, inputs).ok()?;
+            Some(match kind {
+                SurfacingMeshKind::MeshReduce => reduce::result_lines(&source, &made),
+                _ => smooth::result_lines(&source, &made.mesh),
+            })
+        }
     }
 }

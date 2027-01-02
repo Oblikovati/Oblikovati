@@ -65,7 +65,13 @@ fn a_typed_number_selects_its_mode_and_the_panel_shows_the_limit_again() {
 
 #[test]
 fn the_rows_tell_the_size_and_the_deviation() {
-    let lines = result_lines(&sheet(2, |_, _| 0.0), (sheet(1, |_, _| 0.01), None));
+    let lines = result_lines(
+        &sheet(2, |_, _| 0.0),
+        &MeasuredMesh {
+            mesh: sheet(1, |_, _| 0.01),
+            deviation: None,
+        },
+    );
     let expected = [
         "Num Triangles: 2",
         "Num Vertices: 4",
