@@ -16,7 +16,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{live_sources, surface_reference},
     },
@@ -24,6 +24,7 @@ use crate::{
         BevelWidth, CageSmoothing, EdgeBevel, EdgeInsertion, EdgePlane, HoleFill, VertexWeld,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 /// The names of the arguments.
@@ -58,30 +59,27 @@ pub(super) mod keys {
 use keys as k;
 
 pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &[k::OPERATION, k::DISTANCE, k::TOLERANCE, k::MODE],
-    number: &[
-        k::SHARE,
-        k::DIVISIONS,
-        k::PIECE,
-        k::CROWN,
-        k::SHARPNESS,
-        k::STRENGTH,
+    limited: &[
+        ("rotation", &["0", "0 deg"]),
+        ("flip1", &["false"]),
+        ("flip2", &["false"]),
+        ("bridgeProfile", &["linear"]),
+        ("path", &[]),
+        ("cutPath", &[]),
+        ("directionType", &["normal"]),
+        ("direction", &[]),
+        ("weldTogether", &["true"]),
+        ("edgesAsNewBodies", &["false"]),
+        ("alignTarget", &[]),
+        ("align", &["controlCage"]),
+        ("approximation", &["0"]),
+        ("projection", &["closest"]),
+        ("distribution", &["parameter"]),
+        ("rangeStart", &["0"]),
+        ("rangeEnd", &["1"]),
+        ("plane", &[]),
     ],
-    boolean: &[
-        k::BRIDGES_FACES,
-        k::EDGE_LOOP,
-        k::ONE_FACE,
-        k::EDGE_FLOW,
-        k::CROSSES,
-        k::BOTH_SIDES,
-        k::SINGLE_FACE,
-        k::ADAPTIVE,
-        k::LOCK_ENDS,
-        k::CREASE_EDGES,
-        k::KEEP_ORIGINAL,
-    ],
-    list: &[k::BODIES, k::PICKS, k::OTHER_PICKS, k::NORMAL],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::EditSubdiv>)
 };
 
 /// The document that evaluates the lengths, and the arguments.

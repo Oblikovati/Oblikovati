@@ -10,11 +10,12 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::finalize_with_curve_recipe,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 /// `lineAtAngle` makes a line; a later edit sees the two points of that line.
@@ -24,15 +25,12 @@ const POINTS_OF_SHAPES: &str =
     "two points for a line or an ellipse, three for an arc, or the center of a circle";
 
 pub(crate) const KEYPOINT_CURVE_ARGS: ArgTable = ArgTable {
-    text: &["radius", "sweep", "angle", "length"],
-    number: &["ratio", "degree", "spans"],
-    list: &["points", "axis"],
-    object: &["curve"],
     choice: &[
         ("shape", WIRE_SHAPES),
         ("definition", &[DEFINITIONS[0].1, DEFINITIONS[1].1]),
     ],
-    ..NO_ARGS
+    limited: &[("projected", &["false"]), ("fromCurve", &["true"])],
+    ..ArgTable::of(fields_of::<featureargs::KeypointCurve>)
 };
 
 /// Make an exact line, arc, circle, or ellipse.

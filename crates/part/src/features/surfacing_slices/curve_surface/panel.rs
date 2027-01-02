@@ -20,7 +20,7 @@ use crate::{
 use serde_json::{Value, json};
 
 pub(super) const fn curve(id: &'static str, label: &'static str) -> FieldBlueprint {
-    one_pick(id, label, SelectorKind::Edge)
+    one_pick(id, label, SelectorKind::Curve)
 }
 
 pub(super) const CROWN: FieldBlueprint = quantity("crown", "Crown", Dimension::Length, "0 cm");
@@ -29,10 +29,10 @@ pub(super) const RAIL: &[SectionBlueprint] = &[open_section(
     "rail_surface",
     "Rail Surface",
     &[
-        picks("profile", "Generation Curves", SelectorKind::Edge, 1, None),
+        picks("profile", "Generation Curves", SelectorKind::Curve, 1, None),
         curve("rail1", "First Rail"),
         continuity(CONTINUITIES[0], "First Rail Continuity"),
-        picks("rail2", "Second Rail", SelectorKind::Edge, 0, Some(1)),
+        picks("rail2", "Second Rail", SelectorKind::Curve, 0, Some(1)),
         continuity(CONTINUITIES[1], "Second Rail Continuity"),
         rail_options::TRANSFORM_ROW,
         rail_options::MODE_ROW,

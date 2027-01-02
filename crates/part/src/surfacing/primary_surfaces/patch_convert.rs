@@ -79,6 +79,9 @@ impl NurbsSurfacePatch {
     pub fn from_bspline_surface_model(
         model: &BsplineSurfaceModel,
     ) -> Result<Self, PrimarySurfaceError> {
+        if model.periodic_u {
+            return Self::from_bspline_surface_model(&model.opened_u()?);
+        }
         let (u_deg, v_deg, pu, pv, expected) = parse_bspline_dims(model)?;
         let cv_grid = unpack_bspline_poles(&model.poles, pu, pv, expected)?;
         let weights = unpack_bspline_weights(model.weights.as_deref(), pu, pv, expected)?;

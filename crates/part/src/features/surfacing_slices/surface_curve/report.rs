@@ -12,6 +12,7 @@ use crate::{
         surfacing_slices::achieved::current_operation, wire_ext::body_key_and_topo,
         wire_surfacing_refs::feature_of_edge,
     },
+    history::DocumentEditHistory,
     kernel::body_queries::hex_key,
 };
 use oblikovati_api::wire::{CurveOnSurfaceReport, SurfaceReport};
@@ -25,7 +26,8 @@ pub(crate) fn curve_report(
     evaluated: &EvaluatedPart,
     id: FeatureId,
 ) -> Option<SurfaceReport> {
-    let (usage, max_distance) = usage_and_distance(doc, evaluated, id)?;
+    let drawn = usage_and_distance(doc, evaluated, id);
+    let (usage, max_distance) = drawn.or_else(|| projected_distance(doc, evaluated, id))?;
     let report = CurveOnSurfaceReport {
         surface_key: surface_key(doc, id)?,
         usage: usage.into(),
@@ -56,6 +58,27 @@ fn usage_and_distance(
         )),
         _ => None,
     }
+}
+
+/// A projection that belongs to the surface is always geometry, and it can trim.
+fn projected_distance(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    id: FeatureId,
+) -> Option<(&'static str, f64)> {
+    let PartFeatureDefinition::Surfacing(made) = doc.features().get(id).ok()?.definition() else {
+        return None;
+    };
+    let SurfacingOperation::ProjectedCurves {
+        on_surface: true, ..
+    } = made.operation()
+    else {
+        return None;
+    };
+    let target = made.input_refs().body_refs.first()?;
+    let place: (&DocumentEditHistory, _) = (evaluated.scope(), evaluated.document_guid());
+    let gap = evaluated.evaluation().projection_gap(place, id, target);
+    gap.ok().map(|gap| ("geometry", gap))
 }
 
 fn surface_key(doc: &PartDocument, id: FeatureId) -> Option<String> {

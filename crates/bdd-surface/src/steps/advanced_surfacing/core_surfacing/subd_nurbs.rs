@@ -7,7 +7,8 @@ use crate::{
         advanced_surfacing::{
             domain_checks::set_freeform_edge_crease,
             geometry_probe::{
-                Point3, distance, feature_body, feature_id, live_faces, nearest_on_face,
+                Point3, distance, eval_keyed_face, feature_body, feature_id, gaps, live_faces,
+                points,
             },
             ops::fillet::add_fillet_on,
             shared::add_named_feature,
@@ -19,7 +20,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    FreeformConvertToNurbsArgs, MoveFreeformVerticesArgs, ProjectCutEdgesArgs,
+    FACE_EVAL_CLOSEST_POINT, FreeformConvertToNurbsArgs, MoveFreeformVerticesArgs,
+    ProjectCutEdgesArgs,
 };
 use serde_json::json;
 
@@ -66,11 +68,20 @@ fn then_nurbs_body_in_browser(world: &mut BddWorld) {
     let sides = source.face_keys.unwrap_or_default();
     let faces = faces(world);
     assert!(!faces.is_empty(), "{NURBS:?} has no face");
-    for (_, at) in faces {
-        let gap = |face: &String| distance(nearest_on_face(world, &source.key, face, at).0, at);
-        let gap = sides.iter().map(gap).fold(f64::INFINITY, f64::min);
+    let middles: Vec<Point3> = faces.into_iter().map(|(_, at)| at).collect();
+    let near = |face: &String| gaps_to_face(world, (&source.key, face), &middles);
+    let near: Vec<Vec<f64>> = sides.iter().map(near).collect();
+    for (number, at) in middles.iter().enumerate() {
+        let gap = near.iter().map(|gaps| gaps[number]);
+        let gap = gap.fold(f64::INFINITY, f64::min);
         assert!(gap <= SHAPE_CM, "{at:?} cm is {gap} cm from {SUBD:?}");
     }
+}
+
+/// The distance of each place to one face. It is one request, because a body has many faces.
+fn gaps_to_face(world: &BddWorld, (body, face): (&str, &str), places: &[Point3]) -> Vec<f64> {
+    let hit = eval_keyed_face(world, body, face, FACE_EVAL_CLOSEST_POINT, places.concat());
+    gaps(&points(hit.points), places)
 }
 
 /// The key and the middle of each face of the converted body.

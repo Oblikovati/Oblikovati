@@ -41,7 +41,6 @@ fn when_audit_group_1(world: &mut BddWorld) {
 }
 
 #[when(regex = "^(?:\
-    I change the direction of the vector object|\
     I change the tangent tolerance of the document to 0\\.5 degrees|\
     I choose Edit Feature on the accelerated surface|\
     I choose Edit Feature on the combined surface|\

@@ -57,7 +57,7 @@ fn digest(lines: &[String]) -> u64 {
 }
 
 /// Waves on `cells` x `cells` squares of 1 cm from `x`, without the squares that `is_hole` names.
-pub(super) fn sheet(cells: usize, x: f64, is_hole: fn(usize, usize) -> bool) -> Vec<Triangle> {
+pub(crate) fn sheet(cells: usize, x: f64, is_hole: fn(usize, usize) -> bool) -> Vec<Triangle> {
     let at = |i: usize, j: usize| {
         let x = x + i as f64;
         [x, j as f64, 0.3 * (x * 0.7).sin()]
@@ -81,7 +81,7 @@ fn fan(x: f64) -> Vec<Triangle> {
     all.collect()
 }
 
-pub(super) fn mesh_part(triangles: &[Triangle]) -> Fixture {
+pub(crate) fn mesh_part(triangles: &[Triangle]) -> Fixture {
     let mut text = String::from("solid mesh\n");
     for corners in triangles {
         text.push_str("facet normal 0 0 0\nouter loop\n");

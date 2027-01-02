@@ -54,9 +54,8 @@ fn apply_part_commit(
     values: &BTreeMap<String, PanelValue>,
     source: Option<LoadedSource>,
 ) -> Result<(), WorkspaceError> {
-    let mut eval = PartEvaluationService::new();
-    state.edit_part(doc_id, label, |doc| {
-        change_part(doc, &mut eval, way, values, source)
+    state.edit_evaluated_part(doc_id, label, |doc, eval| {
+        change_part(doc, eval, way, values, source)
     })?;
     state.evaluate_part(doc_id)?;
     Ok(())
@@ -67,10 +66,9 @@ pub(crate) fn give_parameters(
     document: DocumentId,
     feature: FeatureId,
 ) -> Result<(), WorkspaceError> {
-    let mut eval = PartEvaluationService::new();
     let id = DatumFeatureId(feature.raw());
-    state.edit_part(document, "Make Size Parameters", |doc| {
-        PartFeatureSlice::give_parameters(doc, &mut eval, id)
+    state.edit_evaluated_part(document, "Make Size Parameters", |doc, eval| {
+        PartFeatureSlice::give_parameters(doc, eval, id)
     })?;
     state.evaluate_part(document).map(drop)
 }

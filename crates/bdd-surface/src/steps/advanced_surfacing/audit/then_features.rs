@@ -77,7 +77,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
     Modify range is on and the path range shows 0\\.25 to 0\\.75|\
     Number shows 7|\
     P2 differs from its shape before the alignment only in the edge CV row|\
-    Periodic is on|\
     Plane shows XZ and Mode shows Linear\
     )$")]
 fn then_audit_group_4(world: &mut BddWorld, step: &Step) {

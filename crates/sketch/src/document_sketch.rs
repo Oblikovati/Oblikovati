@@ -61,6 +61,7 @@ mod projection_refresh;
 pub(crate) mod solid_projection_refresh;
 pub use geometry_projection::{SketchGeometryProjection, SketchProjectionSource};
 mod outline_shape;
+mod planar_curves;
 mod readiness;
 mod references;
 mod silhouette_links;

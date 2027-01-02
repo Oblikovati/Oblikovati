@@ -10,21 +10,19 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{live_sources, single_body_refs, surface_reference},
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 /// The weld distance when the request gives none.
 const DEFAULT_WELD_CM: f64 = 0.001;
 
-pub(crate) const FREEFORM_MIRROR_ARGS: ArgTable = ArgTable {
-    text: &["body", PLANE, TOLERANCE],
-    boolean: &[WELD],
-    ..NO_ARGS
-};
+pub(crate) const FREEFORM_MIRROR_ARGS: ArgTable =
+    ArgTable::of(fields_of::<featureargs::FreeformMirror>);
 
 /// Mirror a subdivision body. A weld that finds a common border replaces the body with the joined
 /// body; in all other cases the image is a new body.

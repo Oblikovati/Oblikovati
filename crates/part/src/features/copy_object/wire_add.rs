@@ -11,7 +11,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         feature_args::{flag_arg, named_arg, require_unused},
         selection::{body_key_list, find_body_by_key},
         spec::prelude::*,
@@ -27,11 +27,8 @@ const OUTPUTS: &[(&str, (Method, Output))] = &[
 ];
 
 pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &[TARGET],
-    boolean: &["deleteOriginal"],
-    list: &["bodyKeys"],
     choice: &[("output", &["surface", "composite", "join"])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::CopyObject>)
 };
 
 fn resolve_existing_target(
