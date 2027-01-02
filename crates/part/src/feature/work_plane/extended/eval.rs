@@ -13,8 +13,9 @@ use crate::{
             WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt,
             WorkPlaneResolver,
         },
-        work_point::CentroidSource,
+        work_point::{CentroidSource, PointAttachment},
     },
+    kernel::body_queries::attached_place::AttachedPlace,
     parameter::ParameterCollection,
     sketch::{SketchError, SketchPlane, SketchPlaneOptions, normalize_direction, point_difference},
 };
@@ -61,6 +62,15 @@ pub trait WorkPlaneExtendedResolver: WorkPlaneResolver {
     fn centroid(&self, source: &CentroidSource) -> Result<[f64; 3], WorkPlaneError> {
         Err(WorkPlaneError::BodyReference(format!(
             "centroid of {source:?}: expected a current body resolver"
+        )))
+    }
+    /// The place of a point at fixed parameters of a curve or a surface.
+    fn attached_place(
+        &self,
+        attachment: &PointAttachment,
+    ) -> Result<AttachedPlace, WorkPlaneError> {
+        Err(WorkPlaneError::BodyReference(format!(
+            "point on {attachment:?}: expected a current body resolver"
         )))
     }
     /// All points where a line or an edge meets a plane or a face, in the direction of the curve.

@@ -2,7 +2,7 @@
 //! Where a click of a construction tool is on the objects, in the active plane or in the view.
 
 use super::{
-    Creation, Tool,
+    Creation, Snap,
     frames::{self, Frame, Place},
     plane_request,
 };
@@ -10,13 +10,18 @@ use crate::runtime::{
     DesktopRuntime,
     shell_actions::{file_tools::view_directions, requests::WireRequest},
 };
-use oblikovati_api::wire::{
-    BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyEdgeGeometryResult,
-    EDGE_EVAL_POINT, FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_TANGENTS,
-    METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY, ViewportPickedEvent,
+use oblikovati_api::{
+    types::{WORK_POINT_ON_CURVE, WORK_POINT_ON_SURFACE},
+    wire::{
+        BodyEdgeEvaluateArgs, BodyEdgeEvaluateResult, BodyEdgeGeometryArgs, BodyEdgeGeometryResult,
+        CreateWorkPointArgs, EDGE_EVAL_POINT, FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM,
+        FACE_EVAL_TANGENTS, METHOD_BODY_EDGE_EVALUATE, METHOD_BODY_EDGE_GEOMETRY,
+        METHOD_WORK_POINTS_CREATE, ViewportPickedEvent, featureargs::SurfacingEntityRef,
+    },
 };
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::Vec3;
+use oblikovati_viewport::{ViewportEvent, ViewportInput};
 use oblikovati_workspace::DocumentFiles;
 
 /// The number of parts of a curve between its samples.
@@ -33,6 +38,13 @@ struct SampledEdge {
 fn triples(values: Option<Vec<f64>>) -> Vec<Place> {
     let values = values.unwrap_or_default();
     values.as_chunks::<3>().0.to_vec()
+}
+
+fn by_key(reference_key: String) -> SurfacingEntityRef {
+    SurfacingEntityRef {
+        reference_key,
+        ..Default::default()
+    }
 }
 
 fn first(values: Option<Vec<f64>>) -> Option<Place> {
@@ -64,27 +76,102 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if Some(document) != front || self.view_is_covered(pixel) {
             return false;
         }
-        if let Err(reason) = self.click_construction(tool, pixel) {
+        let done = match tool.makes_plane {
+            true => self.click_plane(pixel),
+            false => self.click_point(pixel),
+        };
+        if let Err(reason) = done {
             self.status_message = format!("{}: {reason}", tool.name);
         }
         true
     }
 
-    fn click_construction(&mut self, tool: &Tool, pixel: [i32; 2]) -> Result<(), String> {
-        let creation = self.frame.construction_tool.creation;
-        let place = match creation {
-            Creation::Slice if tool.makes_plane => {
+    pub(in crate::runtime) fn note_construction_snap(&mut self, event: &ViewportEvent) {
+        let ViewportEvent::Input(ViewportInput::Button { modifiers, .. }) = event else {
+            return;
+        };
+        self.frame.construction_tool.snap = match (modifiers.control, modifiers.alt) {
+            (true, _) => Snap::Curve,
+            (_, true) => Snap::Surface,
+            _ => Snap::Free,
+        };
+    }
+
+    fn click_point(&mut self, pixel: [i32; 2]) -> Result<(), String> {
+        if self.frame.construction_tool.snap != Snap::Free {
+            return self.attach_point(pixel);
+        }
+        let place = self.place_of_click(pixel)?;
+        self.take_place(place)
+    }
+
+    /// Put the point at fixed parameters of the curve or the surface under the cursor.
+    fn attach_point(&mut self, pixel: [i32; 2]) -> Result<(), String> {
+        let (kind, (attachment, at)) = match self.frame.construction_tool.snap {
+            Snap::Surface => (WORK_POINT_ON_SURFACE, self.surface_place(pixel)?),
+            _ => (WORK_POINT_ON_CURVE, self.curve_place(pixel)?),
+        };
+        let args = CreateWorkPointArgs {
+            kind: kind.0.into(),
+            at: Some(at.to_vec()),
+            attachment: Some(Box::new(attachment)),
+            ..Default::default()
+        };
+        self.frame.construction_tool.last = Some(at);
+        self.place_construction(&WireRequest::new(METHOD_WORK_POINTS_CREATE, &args)?)
+    }
+
+    fn surface_place(&mut self, pixel: [i32; 2]) -> Result<(SurfacingEntityRef, Place), String> {
+        let hit = self.pick_surface_at(pixel)?;
+        let hit = hit.ok_or("expected a surface under the cursor")?;
+        Ok((by_key(hit.face_key), hit.point))
+    }
+
+    /// The edge or the sketch curve under the cursor, and the place on it that is nearest.
+    fn curve_place(&mut self, pixel: [i32; 2]) -> Result<(SurfacingEntityRef, Place), String> {
+        let item = self.item_at(SelectorKind::Curve, pixel)?;
+        let item = item.ok_or("expected a curve under the cursor")?;
+        let lines = self.workspace.item_outline(&item);
+        let lines = lines.map_err(|cause| cause.to_string())?;
+        let near = lines.iter().filter_map(|[start, end]| {
+            let ends = [self.badge_pixel(*start)?, self.badge_pixel(*end)?];
+            let (part, distance) = nearest_part(pixel, ends);
+            Some((distance, Vec3::lerp(*start, *end, part)))
+        });
+        let nearest = near.min_by(|a, b| a.0.total_cmp(&b.0));
+        let (_, at) = nearest.ok_or("the curve is behind the camera")?;
+        Ok((self.curve_selector(&item)?, at))
+    }
+
+    fn curve_selector(&self, item: &str) -> Result<SurfacingEntityRef, String> {
+        if let Some(key) = item.strip_prefix("edge:") {
+            return Ok(by_key(key.into()));
+        }
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let number = part.and_then(|part| part.document().sketch_curve_number(item));
+        let (sketch, entity_id) =
+            number.ok_or_else(|| format!("{item}: expected an edge or a sketch curve"))?;
+        Ok(SurfacingEntityRef {
+            sketch_index: Some(Box::new(sketch)),
+            entity_id,
+            ..Default::default()
+        })
+    }
+
+    fn click_plane(&mut self, pixel: [i32; 2]) -> Result<(), String> {
+        let place = match self.frame.construction_tool.creation {
+            Creation::Slice => {
                 self.frame.construction_tool.pressed = Some(pixel);
                 return Ok(());
             }
-            Creation::Geometry if tool.makes_plane => {
+            Creation::Geometry => {
                 let frame = self.frame_of_item(pixel)?;
-                return self.place_construction(&plane_request(creation, frame)?);
+                return self.place_construction(&plane_request(Creation::Geometry, frame)?);
             }
-            Creation::View if tool.makes_plane => match self.place_on_object(pixel)? {
-                Some(place) => place,
-                None => self.place_in_view(pixel)?,
-            },
+            Creation::View => {
+                let place = self.place_on_object(pixel)?;
+                place.map_or_else(|| self.place_in_view(pixel), Ok)?
+            }
             _ => self.place_of_click(pixel)?,
         };
         self.take_place(place)

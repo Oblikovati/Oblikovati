@@ -108,13 +108,22 @@ impl WorkPlaneDefinitionRecipe {
         })
     }
 
+    /// An attached point, a view or slice plane, and an axis with an end.
+    fn is_placed_datum(&self) -> bool {
+        match self {
+            Self::WorkPoint(point) => point.is_attached(),
+            Self::WorkPlaneExtended(plane) => plane.definition.is_placed(),
+            Self::WorkAxis(axis) => axis.has_end(),
+            _ => false,
+        }
+    }
+
     fn version_pair_datum(&self) -> Option<(u32, u32)> {
         Some(match self {
+            _ if self.is_placed_datum() => (92, 103),
             Self::WorkPoint(_) => (56, 66),
-            Self::WorkPlaneExtended(plane) if plane.definition.is_placed() => (92, 103),
             Self::WorkPlaneExtended(_) => (58, 68),
             Self::Ucs(_) => (59, 69),
-            Self::WorkAxis(axis) if axis.has_end() => (92, 103),
             Self::WorkAxis(_) => (89, 99),
             Self::AtAngleAboutAxis(_) => (10, 15),
             Self::ThroughTwoAxes(_) => (9, 14),

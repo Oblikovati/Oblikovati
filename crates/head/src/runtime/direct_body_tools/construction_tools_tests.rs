@@ -6,6 +6,7 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{frame, runtime_over_box, runtime_over_rectangle},
 };
 use oblikovati_gui::GuiCommandState;
+use oblikovati_viewport::{ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
@@ -214,4 +215,90 @@ fn reset_sets_the_defaults_of_the_tool() {
     let state = &rt.frame.construction_tool;
     assert_eq!((state.creation, state.shows_name), (Creation::View, true));
     assert!(!rt.edit_construction_panel("Size", &PanelValue::Toggle(true)));
+}
+
+/// Click with a key down, as the window gives it.
+fn press_with(rt: &mut Runtime, at: Place, modifiers: ViewportModifiers) {
+    let position = rt.badge_pixel(at).expect("a place in the view");
+    let click = ViewportEvent::Input(ViewportInput::Button {
+        button: ViewportButton::Left,
+        pressed: true,
+        position,
+        modifiers,
+    });
+    assert!(rt.try_route_pointer_event(&click), "{}", rt.status_message);
+}
+
+const CONTROL: ViewportModifiers = ViewportModifiers {
+    control: true,
+    shift: false,
+    alt: false,
+    super_key: false,
+};
+const ALT: ViewportModifiers = ViewportModifiers {
+    alt: true,
+    control: false,
+    ..CONTROL
+};
+
+#[test]
+fn control_puts_a_point_on_a_curve_and_alt_on_a_surface() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started(runtime_over_box(), POINT);
+    press_with(&mut rt, [0.5, 0.5, 0.5], ALT);
+    press_with(&mut rt, [0.5, 0.0, 0.5], CONTROL);
+    press_with(&mut rt, [0.5, 0.5, 0.5], ViewportModifiers::default());
+    let points = own(&mut rt, "workPoints.list", "points");
+    let kinds: Vec<&str> = points.iter().filter_map(|it| it["kind"].as_str()).collect();
+    assert_eq!(kinds, ["on-surface", "on-curve", "position"]);
+    assert!(points[0]["attachment"]["referenceKey"].is_string());
+    let at: Place = serde_json::from_value(points[1]["position"].clone()).unwrap();
+    assert!((at[0] - 0.5).abs() < 0.02 && at[1].abs() < 1e-9, "{at:?}");
+}
+
+#[test]
+fn control_puts_a_point_on_a_sketch_curve_or_refuses_the_click() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = started(runtime_over_rectangle(), POINT);
+    press_with(&mut rt, [0.5, 0.5, 0.0], CONTROL);
+    assert!(own(&mut rt, "workPoints.list", "points").is_empty());
+    assert!(rt.status_message.contains("expected a curve"));
+    press_with(&mut rt, [2.0, 0.5, 0.0], CONTROL);
+    let points = own(&mut rt, "workPoints.list", "points");
+    assert_eq!(points[0]["kind"], "on-curve");
+    assert_eq!(points[0]["attachment"]["sketchIndex"], 0);
+    let at: Place = serde_json::from_value(points[0]["position"].clone()).unwrap();
+    assert!(
+        (at[0] - 2.0).abs() < 1e-9 && (at[1] - 0.5).abs() < 0.02,
+        "{at:?}"
+    );
+}
+
+/// The box becomes lower than the point on its vertical edge.
+#[test]
+fn a_point_past_the_end_of_its_edge_has_the_warning_color() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let edges: Vec<String> = rt.listed_bodies().unwrap().remove(0).edge_keys.unwrap();
+    let is_vertical = |rt: &mut Runtime, key: &str| {
+        let lines = rt.workspace.item_outline(&format!("edge:{key}")).unwrap();
+        lines.iter().all(|[a, b]| a[0] == b[0] && a[1] == b[1])
+    };
+    let edge = edges.into_iter().find(|key| is_vertical(&mut rt, key));
+    let args = json!({ "kind": "on-curve", "attachment": { "referenceKey": edge }, "param": 0.4 });
+    call_wire(&mut rt, "workPoints.create", args);
+    let yellow = |rt: &mut Runtime| {
+        rt.frame.work_overlay = Default::default();
+        let overlay = rt.take_work_overlay().unwrap();
+        let is_yellow = |line: &&oblikovati_viewport::ViewportDatumAxis| {
+            line.color.r > 0.9 && line.color.g > 0.7 && line.color.b < 0.3
+        };
+        overlay.lines.iter().filter(is_yellow).count()
+    };
+    assert_eq!(yellow(&mut rt), 0);
+    let part = rt.workspace.active_document().unwrap().as_part().unwrap();
+    let solid = part.document().features().features()[0].id();
+    let edit = json!({ "id": solid.0, "scalars": [{ "index": 0, "value": "2 mm" }] });
+    call_wire(&mut rt, "features.edit", edit);
+    assert!(yellow(&mut rt) > 0);
 }

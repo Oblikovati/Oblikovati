@@ -121,7 +121,8 @@ fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
         | P::PlaneAndLine { .. }
         | P::ThreePlanes(_)
         | P::CurveAndEntity { .. } => Some(PartFeatureKind::WorkPointIntersection),
-        P::Grounded(_) | P::OfUcs(_) => None,
+        // The parameters of an attached point have no field in a panel.
+        P::Grounded(_) | P::OfUcs(_) | P::Attached(_) => None,
     }
 }
 

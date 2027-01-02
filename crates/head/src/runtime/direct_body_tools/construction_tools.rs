@@ -106,11 +106,21 @@ impl Creation {
     }
 }
 
+/// What the next point goes on. Control gives a curve, and Alt gives a surface (#4430).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Snap {
+    #[default]
+    Free,
+    Curve,
+    Surface,
+}
+
 /// The running tool, and the choices in its panel.
 pub(in crate::runtime) struct ConstructionTool {
     run: Option<(&'static Tool, DocumentId)>,
     shows_name: bool,
     creation: Creation,
+    snap: Snap,
     /// The places in cm for the next object.
     points: Vec<Place>,
     /// The last place, from which a relative entry goes.
@@ -127,6 +137,7 @@ impl Default for ConstructionTool {
             run: None,
             shows_name: false,
             creation: Creation::View,
+            snap: Snap::Free,
             points: Vec::new(),
             last: None,
             pressed: None,

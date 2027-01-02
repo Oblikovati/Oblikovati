@@ -3,8 +3,10 @@
 
 use super::{PartDocument, validation_err};
 use crate::{
-    feature::surfacing_feature::sketch2d_curves, surfacing::NurbsCurve3D,
-    tolerances::SPATIAL_CLOSURE_TOL_CM, vec3,
+    feature::{surfacing_feature::sketch2d_curves, work_point::SketchCurveRef},
+    surfacing::NurbsCurve3D,
+    tolerances::SPATIAL_CLOSURE_TOL_CM,
+    vec3,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{
@@ -30,6 +32,23 @@ impl PartDocument {
         let chain = self.curves_in_chain(sketch, curve)?;
         let text = |curve: &SketchEntityId| format!("sketch:{}/entity/{}", sketch.0, curve.0);
         Ok(chain.iter().map(text).collect())
+    }
+
+    /// The index of the sketch and the number of the curve that the API gives to `item`, a text
+    /// `sketch:<id>/entity/<n>`. Gives nothing for another item.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert_eq!(part.sketch_curve_number("edge:00"), None);
+    /// ```
+    pub fn sketch_curve_number(&self, item: &str) -> Option<(i64, u64)> {
+        let (sketch, curve) = sketch_curve(item)?;
+        let number = SketchCurveRef { sketch, curve }.number(self.sketches())?;
+        let index = self.sketches().path_index(sketch).ok()?;
+        Some((index, u64::try_from(number).ok()?))
     }
 
     /// As [`Self::sketch_curve_chain`], for a curve of a known sketch.

@@ -8,7 +8,9 @@ use crate::{
     feature::{
         part::PartFeatureDefinition,
         work_plane::{WorkPlaneReference, WorkPlaneTopologyRef},
-        work_point::{CentroidSource, WorkPointConstruction as Point, WorkPointDefinition},
+        work_point::{
+            CentroidSource, PointAttachment, WorkPointConstruction as Point, WorkPointDefinition,
+        },
     },
     features::{
         datum_refs::{
@@ -31,9 +33,9 @@ use crate::{
 use oblikovati_api::{
     types::{
         SMALL_ICON_BUTTON, WORK_POINT_CENTROID, WORK_POINT_CLOUD, WORK_POINT_CURVE_AND_ENTITY,
-        WORK_POINT_FACE_CENTER, WORK_POINT_MIDPOINT_OF_EDGE, WORK_POINT_ON_POINT,
-        WORK_POINT_PLANE_AXIS_INTERSECTION, WORK_POINT_POSITION, WORK_POINT_THREE_PLANES,
-        WORK_POINT_TWO_LINES, WorkPointKind,
+        WORK_POINT_FACE_CENTER, WORK_POINT_MIDPOINT_OF_EDGE, WORK_POINT_ON_CURVE,
+        WORK_POINT_ON_POINT, WORK_POINT_ON_SURFACE, WORK_POINT_PLANE_AXIS_INTERSECTION,
+        WORK_POINT_POSITION, WORK_POINT_THREE_PLANES, WORK_POINT_TWO_LINES, WorkPointKind,
     },
     wire::{EditFeatureArgs, METHOD_WORK_POINTS_CREATE},
 };
@@ -291,7 +293,12 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
     if let Point::Grounded(_) = point.construction() {
         return (String::new(), Vec::new());
     }
-    let (kind, refs) = described_point(point.construction());
+    let (kind, refs) = match point.attachment() {
+        // The attachment of the API tells the parent.
+        Some(PointAttachment::Surface { .. }) => (WORK_POINT_ON_SURFACE, Vec::new()),
+        Some(_) => (WORK_POINT_ON_CURVE, Vec::new()),
+        None => described_point(point.construction()),
+    };
     (kind.0.into_owned(), refs)
 }
 

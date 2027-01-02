@@ -12,6 +12,7 @@ use crate::{
         FeatureId, part::PartFeatureDefinition, ucs::ResolvedUcs,
         work_geometry::WorkPlaneDisplaySettings,
     },
+    kernel::body_queries::attached_place::AttachedPlace,
     sketch::SketchPlane,
 };
 use oblikovati_foundation::DomainError;
@@ -46,6 +47,37 @@ impl EvaluatedPart {
             .datum_evaluation()
             .ucs(feature)
             .map_err(|e| eval_err("ucs", e))
+    }
+
+    /// Where the attached point `id` is on its curve or surface.
+    ///
+    /// Example: `let is_clamped = evaluated.attached_place(id).is_some_and(|it| it.is_out_of_range);`
+    pub(crate) fn attached_place(&self, id: FeatureId) -> Option<AttachedPlace> {
+        self.evaluation().attached_place(id)
+    }
+
+    /// The places of the visible points whose parameters are past the end of their curve or
+    /// surface. The view shows them in the warning color (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.points_out_of_range(&part).is_empty());
+    /// ```
+    pub fn points_out_of_range(&self, part: &PartDocument) -> Vec<[f64; 3]> {
+        let snapshot = part.to_eval_snapshot();
+        let ids = part
+            .features()
+            .features()
+            .iter()
+            .map(|feature| feature.id());
+        let places = ids.filter_map(|id| Some((id, self.attached_place(id)?)));
+        let clamped =
+            places.filter(|(id, it)| it.is_out_of_range && datum_is_shown(&snapshot, *id));
+        clamped.map(|(_, it)| it.position).collect()
     }
 
     /// The visible work planes (four corners), axes (two ends), and points (one position), each

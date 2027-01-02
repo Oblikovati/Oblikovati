@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, list, scalar, and edit handlers for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
-use super::linked;
+use super::{attached, linked};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -19,7 +19,8 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        WORK_POINT_CLOUD, WORK_POINT_CURVE_AND_ENTITY, WORK_POINT_ON_POINT, WORK_POINT_POSITION,
+        WORK_POINT_CLOUD, WORK_POINT_CURVE_AND_ENTITY, WORK_POINT_ON_CURVE, WORK_POINT_ON_POINT,
+        WORK_POINT_ON_SURFACE, WORK_POINT_POSITION,
     },
     wire::{
         CreateWorkPointArgs, CreateWorkPointResult, EditFeatureArgs, FeatureScalar,
@@ -35,7 +36,7 @@ pub(crate) fn create(
     eval: &mut PartEvaluationService,
     req: &CreateWorkPointArgs,
 ) -> Result<CreateWorkPointResult, DomainError> {
-    let def = parse_point_def(doc, req)?;
+    let def = parse_point_def(doc, eval, req)?;
     let label = DatumLabel {
         name: &req.name,
         shows_name: req.show_name,
@@ -73,7 +74,7 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkPointsRe
         .zip(WorkList::Points.origin_items()..)
         .map(|(f, index)| WorkPointInfo {
             index: index as i64,
-            ..point_info(f, eval)
+            ..attached::with_parent(point_info(f, eval), (doc, eval), (f.id(), f.definition()))
         });
     let mut points = vec![super::super::work_plane::origin_frame::center_point(
         doc.origin_visibility(),
@@ -178,21 +179,36 @@ fn on_reference(doc: &PartDocument, raw: &str) -> Result<PartFeatureDefinition, 
 }
 
 fn parse_point_def(
-    doc: &PartDocument,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     req: &CreateWorkPointArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let has_references = req.kind == WORK_POINT_CURVE_AND_ENTITY.0;
-    let unused = [
-        ("construction", req.construction),
-        ("proximity", req.proximity.is_some() && !has_references),
-    ];
-    refuse_unused(METHOD_WORK_POINTS_CREATE, &unused)?;
+    let is_attached = [WORK_POINT_ON_CURVE, WORK_POINT_ON_SURFACE]
+        .iter()
+        .any(|it| it.0 == req.kind);
+    refuse_unused_args(req, is_attached)?;
+    if is_attached {
+        let evaluated = eval.evaluate(doc)?;
+        return attached::from_request((doc, &evaluated), req);
+    }
     match req.kind.as_str() {
         "" => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_POSITION.0 => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_CLOUD.0 => parse_on_cloud(doc, req),
         other => parse_linked(doc, other, req),
     }
+}
+
+fn refuse_unused_args(req: &CreateWorkPointArgs, is_attached: bool) -> Result<(), DomainError> {
+    let has_references = req.kind == WORK_POINT_CURVE_AND_ENTITY.0;
+    let unused = [
+        ("construction", req.construction),
+        ("attachment", req.attachment.is_some() && !is_attached),
+        ("param", req.param.is_some() && !is_attached),
+        ("uv", req.uv.is_some() && !is_attached),
+        ("proximity", req.proximity.is_some() && !has_references),
+    ];
+    refuse_unused(METHOD_WORK_POINTS_CREATE, &unused)
 }
 
 fn parse_linked(

@@ -15,6 +15,7 @@ pub(crate) mod object_pivots;
 mod replaced_forms;
 mod sample;
 mod sketch_chain;
+mod sketch_curve_points;
 mod sketch_delete;
 mod sketch_dimensions;
 mod sketch_marks;
