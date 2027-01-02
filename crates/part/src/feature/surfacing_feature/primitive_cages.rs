@@ -4,6 +4,7 @@
 //! A freeform body is always the smooth surface of its cage. The cage of a round primitive is larger
 //! than the primitive, thus the surface has the size that the user gave.
 use crate::{
+    document::FreeformCageEdits,
     feature::freeform::{
         FreeformBoxDirection, FreeformCylinderDirection, FreeformThickenType, ResolvedFreeform,
         ResolvedFreeformBox, ResolvedFreeformCylinder, ResolvedFreeformPlane,
@@ -11,8 +12,8 @@ use crate::{
     },
     sketch::SketchPlane,
     surfacing::subd::{
-        SubdCage, SubdError, ThickenBorder, subd_cylinder_cage, subd_round_sphere_cage,
-        subd_round_torus_cage,
+        SubdCage, SubdError, ThickenBorder, canonical_edge, subd_cylinder_cage,
+        subd_round_sphere_cage, subd_round_torus_cage,
     },
     vec3,
 };
@@ -37,6 +38,49 @@ pub(crate) fn form_cage(form: &ResolvedFreeform) -> Result<SubdCage, String> {
     let cage = SubdCage::joined(&cages.map_err(|cause| cause.to_string())?);
     cage.validate().map_err(|cause| cause.to_string())?;
     Ok(cage)
+}
+
+/// The number of vertices of each primitive of a form, without the thickness of the form.
+///
+/// Example: `let sizes = layer_sizes(&resolved)?;`
+pub(crate) fn layer_sizes(form: &ResolvedFreeform) -> Result<Vec<usize>, String> {
+    let sizes = form.primitives.iter().map(|primitive| {
+        let cage = placed_cage(primitive).map_err(|cause| cause.to_string())?;
+        Ok(cage.vertices.len())
+    });
+    sizes.collect()
+}
+
+/// The cage of a form with the changes of the user, and how often it is divided before each of its
+/// faces becomes a patch. Beside a corner where other than four faces meet, a patch is only near the
+/// surface, and the first division makes that area smaller. Without such a corner it would only make
+/// four faces from each one.
+///
+/// Example: `let (cage, level) = edited_cage(form_cage(&resolved)?, edits);`
+pub(crate) fn edited_cage(
+    mut cage: SubdCage,
+    edits: Option<&FreeformCageEdits>,
+) -> (SubdCage, usize) {
+    if let Some(edits) = edits {
+        add_edits(&mut cage, edits);
+    }
+    let level = match edits.map_or(1, |edits| edits.level.clamp(1, 3)) {
+        1 if cage.has_exact_patches() => 0,
+        level => level as usize,
+    };
+    (cage, level)
+}
+
+/// Move the vertices and sharpen the edges that the user changed.
+pub(super) fn add_edits(cage: &mut SubdCage, edits: &FreeformCageEdits) {
+    for (vertex, offset) in &edits.vertex_offsets {
+        if let Some(at) = cage.vertices.get_mut(*vertex) {
+            *at = vec3::add(*at, *offset);
+        }
+    }
+    let creases = edits.edge_creases.iter();
+    let creases = creases.map(|(&[a, b], &sharpness)| (canonical_edge(a, b), sharpness));
+    cage.edge_creases.extend(creases);
 }
 
 fn thickened(cage: &SubdCage, thicken: &ResolvedFreeformThicken) -> Result<SubdCage, SubdError> {

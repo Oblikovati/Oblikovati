@@ -3,13 +3,12 @@
 use super::{
     CurveEditRecipe, SubdEdgeCrease, SurfacingGeometryRef, SurfacingOperation,
     freeform_promote::freeform_to_subd_cage, inputs_resolve::feature_prefix_slice,
-    resolve::ResolveCtx,
+    primitive_cages::add_edits, resolve::ResolveCtx,
 };
 use crate::{
     eval_source::PartEvalSnapshot,
     feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
     surfacing::subd::{SubdCage, ThickenBorder, canonical_edge},
-    vec3,
 };
 use serde::{Deserialize, Serialize};
 
@@ -83,6 +82,7 @@ pub(crate) fn source_cage(
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,
 ) -> Result<(SubdCage, usize), String> {
+    source.require_present_cage()?;
     let mut features = feature_prefix_slice(snapshot, before).iter();
     let feature = features.find(|feature| Some(feature.id()) == source.bound_feature_id());
     cage_made_by(
@@ -133,14 +133,7 @@ fn with_edits(
     let Some(edits) = snapshot.freeform_cages.get(&feature.0) else {
         return (cage, 0);
     };
-    for (vertex, offset) in &edits.vertex_offsets {
-        if let Some(at) = cage.vertices.get_mut(*vertex) {
-            *at = vec3::add(*at, *offset);
-        }
-    }
-    let creases = edits.edge_creases.iter();
-    let creases = creases.map(|([a, b], sharpness)| (canonical_edge(*a, *b), *sharpness));
-    cage.edge_creases.extend(creases);
+    add_edits(&mut cage, edits);
     (cage, edits.level.clamp(0, 3) as usize)
 }
 

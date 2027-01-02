@@ -148,3 +148,16 @@ pub enum CurveEditRecipe {
         end_snap: Option<CurveSnapRecipe>,
     },
 }
+
+impl CurveEditRecipe {
+    /// Whether the recipe changes the control cage of its source body.
+    pub(crate) const fn reads_cage(&self) -> bool {
+        matches!(
+            self,
+            Self::CageThicken { .. }
+                | Self::CageBridge { .. }
+                | Self::CageEdit { .. }
+                | Self::CageMirror { .. }
+        )
+    }
+}

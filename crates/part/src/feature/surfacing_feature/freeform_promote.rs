@@ -20,7 +20,10 @@ use crate::surfacing::{
 };
 use crate::vec3;
 
-use super::primitive_cages::form_cage;
+use super::{
+    form_names::FORM_TAG,
+    primitive_cages::{edited_cage, form_cage},
+};
 
 /// Convert an authored `Freeform` feature into its `SubdCage` in world coordinates.
 /// Shared by analytic-to-NURBS promotion and automation `convertFreeformToNurbs` / `surfaceFromSubdiv`.
@@ -76,8 +79,10 @@ pub(crate) fn promote_freeform_face(
     target: (usize, Option<&str>),
     owner_name: (crate::feature::FeatureId, &str),
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let cage = freeform_to_subd_cage(snapshot, def)?;
-    let conv = subd_to_nurbs_patches(&cage, 1).map_err(|e| e.to_string())?;
+    // The same faces as in the body, because a key has the number of a face in the body.
+    let edits = snapshot.freeform_cages.get(&owner_name.0.0);
+    let (cage, level) = edited_cage(freeform_to_subd_cage(snapshot, def)?, edits);
+    let conv = subd_to_nurbs_patches(&cage, level).map_err(|e| e.to_string())?;
     let idx = resolve_freeform_face_idx(conv.patches.len(), target, owner_name)?;
     let n = conv.patches.len();
     let patch = conv
@@ -93,7 +98,7 @@ fn resolve_freeform_face_idx(
     (face_index, ref_key): (usize, Option<&str>),
     (owner, name): (crate::feature::FeatureId, &str),
 ) -> Result<usize, String> {
-    let tags = &["base-solid", "base-surface"];
+    let tags = &[FORM_TAG];
     super::inputs_face_key::resolve_tagged_face_index(len, tags, name, face_index, ref_key, owner)
 }
 

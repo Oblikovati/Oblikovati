@@ -148,9 +148,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         res: Option<PrismResolution>,
     ) -> Result<BlendNamedTopology, String> {
         let (h, d) = (self.history, self.document);
-        let tag = input.role.map(OutputRole::tag);
+        let tag = input.role.map(OutputRole::tag).or(input.body_name);
         match (tag, input.operation.curve_parents()) {
-            // An additional body has the name of its role in its keys (#4405).
+            // An additional body has the name of its role in its keys, and a form has its own (#4405).
             (Some(tag), _) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
             (_, Some(from)) => {
                 BlendNamedTopology::from_section_curves(h, (d, feature), &from, shape, res)

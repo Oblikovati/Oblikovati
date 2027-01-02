@@ -49,6 +49,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         edit: SurfacingEdit<'_>,
     ) -> Result<(), SurfacingFailure> {
         let (snapshot, feature, definition) = edit;
+        if let Err(cause) = definition.require_present_forms(snapshot, feature) {
+            return self.fail_without_source(backend, edit, cause);
+        }
         let sources = self.with_live_inputs(snapshot, backend, feature, definition);
         match definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature)) {
             Ok(resolved) if resolved.sides.is_empty() => {
@@ -68,8 +71,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         (_, feature, definition): SurfacingEdit<'_>,
         cause: String,
     ) -> Result<(), SurfacingFailure> {
-        // The joined sources stay in the part, thus the accepted shape would be one more body.
-        if definition.side_roles().is_empty() && !definition.joins_sources() {
+        // The replaced sources stay in the part, thus the accepted shape would be one more body.
+        if definition.side_roles().is_empty() && definition.replacements().next().is_none() {
             self.keep_accepted_shape(backend, feature, definition)?;
         }
         Err(PartFeatureFailure::BodyReference(cause))
