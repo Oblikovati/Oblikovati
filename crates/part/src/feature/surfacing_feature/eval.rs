@@ -194,6 +194,7 @@ impl SurfacingOperation {
             | Self::SymmetryAlignCurve { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
+            | Self::CurvePieces { .. }
             | Self::CvSculpt { .. } => true,
             // Without a merge the extension is a surface of its own, and its source stays.
             Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
@@ -306,7 +307,9 @@ impl SurfacingOperation {
                 Some(eval_curve_3d_body(curve))
             }
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
-            Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
+            Self::ProjectedCurves { curves, .. } | Self::CurvePieces { curves, .. } => {
+                Some(eval_curves_body(curves))
+            }
             Self::SymmetryAlignCurve { .. } => self.mirror_aligned_body(),
             Self::MeshSurface { .. } => self.mesh_body(mesh_options),
             _ => None,
@@ -451,5 +454,10 @@ fn is_in_place_curve(kind: SurfacingCurveKind) -> bool {
             | SurfacingCurveKind::FairCurve
             | SurfacingCurveKind::PlanarizeCurve
             | SurfacingCurveKind::TrimmedCurve
+            | SurfacingCurveKind::ExtendedCurve
+            | SurfacingCurveKind::StretchedCurve
+            | SurfacingCurveKind::FittedCurve
+            | SurfacingCurveKind::RailedCurve
+            | SurfacingCurveKind::ProjectedTangent
     )
 }

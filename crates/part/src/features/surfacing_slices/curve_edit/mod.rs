@@ -3,11 +3,14 @@
 //! (#4395, #4405).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
+mod division_args;
 pub(crate) mod fit;
 mod panel;
 mod rebuild;
 mod refit;
+mod reshape_args;
 mod shown;
+mod tangent_args;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, keep_source::KEEP_ORIGINALS, surfacing_slice_spec};
@@ -43,10 +46,29 @@ const KEPT_PARTS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
 
 /// Panel text and API name of a direction along a principal axis.
 const AXES: [(&str, &str); 3] = [("X", "x"), ("Y", "y"), ("Z", "z")];
-/// The arguments that name a second curve.
-const OTHER_CURVES: [&str; 2] = ["cutter", "second"];
+/// Panel text and API name of an end of the curve.
+const ENDS: [(&str, &str); 2] = [("End", "end"), ("Start", "start")];
+/// The panel fields of the position of a stretched end.
+const POSITION: [&str; 3] = ["positionX", "positionY", "positionZ"];
+/// The two curves whose crossing takes the place of a surface.
+const TARGET_CURVES: &str = "targetCurves";
+/// The arguments with a list of curves.
+const CURVE_LISTS: [&str; 3] = ["moreCurves", "cutters", TARGET_CURVES];
+/// The arguments that name more curves, in the order of the references of the feature.
+const OTHER_CURVES: [&str; 7] = [
+    "cutter",
+    "second",
+    "rail1",
+    "rail2",
+    CURVE_LISTS[0],
+    CURVE_LISTS[1],
+    CURVE_LISTS[2],
+];
 
-const TOOLS: [CurveTool; 9] = [
+/// The operation that can also read a curve inside a surface.
+const DUPLICATE: &str = "duplicate";
+
+const TOOLS: [CurveTool; 18] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
@@ -107,6 +129,103 @@ const TOOLS: [CurveTool; 9] = [
         "Line Tangent",
         "tangentLine",
         &["curve", "operation", "second", "solution"],
+    ),
+    tool(
+        "Add Points",
+        "addPoints",
+        &["curve", "operation", "points", "end", KEEP_ORIGINALS],
+    ),
+    tool(
+        "Stretch",
+        "stretch",
+        &[
+            "curve",
+            "operation",
+            "movedEnd",
+            "position",
+            "fixedEnd",
+            KEEP_ORIGINALS,
+        ],
+    ),
+    tool(
+        "Section",
+        "section",
+        &[
+            "curve",
+            "operation",
+            "sectionMode",
+            "sliceOutput",
+            "criterion",
+            "cutters",
+            "plane",
+            "parameters",
+            "count",
+            "distance",
+            "repeat",
+            KEEP_ORIGINALS,
+        ],
+    ),
+    tool("Duplicate", DUPLICATE, &["curve", "operation"]),
+    tool(
+        "Break at Inflections",
+        "breakAtInflections",
+        &["curve", "operation", KEEP_ORIGINALS],
+    ),
+    tool(
+        "Break at Crossings",
+        "breakAtCrossings",
+        &["curve", "operation", "cutters", KEEP_ORIGINALS],
+    ),
+    tool(
+        "Fit",
+        "fit",
+        &[
+            "curve",
+            "operation",
+            "moreCurves",
+            "degree",
+            "spans",
+            "tolerance",
+            KEEP_ORIGINALS,
+        ],
+    ),
+    tool(
+        "Transform to Rails",
+        "transformToRails",
+        &[
+            "curve",
+            "operation",
+            "rail1",
+            "rail2",
+            "param1",
+            "param2",
+            "transform",
+            KEEP_ORIGINALS,
+        ],
+    ),
+    tool(
+        "Project Tangent",
+        "projectTangent",
+        &[
+            "curve",
+            "operation",
+            "surface",
+            TARGET_CURVES,
+            "targetUv",
+            "end",
+            "matchPosition",
+            "matchTangent",
+            "matchCurvature",
+            "tangentAlign",
+            "parameter",
+            "tangentScale",
+            "keepTangentLength",
+            "rotation",
+            "reverse",
+            "region",
+            "contactTolerance",
+            KEEP_ORIGINALS,
+        ],
     ),
 ];
 
@@ -169,3 +288,5 @@ fn apply_edit(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod wire_tests;

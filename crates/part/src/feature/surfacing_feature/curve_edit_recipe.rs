@@ -3,6 +3,7 @@
 use super::{CurveSnapRecipe, KeypointForm, KeypointShape};
 use crate::surfacing::{
     KnotSpacing, align_rebuild::CurveRefit, blend_curve::BlendBetweenCurvesOptions,
+    curve_tools::reshape::CurveDivision,
 };
 use serde::{Deserialize, Serialize};
 
@@ -93,6 +94,14 @@ pub enum CurveEditRecipe {
     /// All projections of a curve on the current faces of a surface.
     ProjectOn {
         projection: super::CurveProjection,
+    },
+    /// The same curve with another length, place, or end.
+    Reshape {
+        reshape: super::CurveReshape,
+    },
+    /// The parts of a curve between its cuts.
+    Divide {
+        division: CurveDivision,
     },
     Keypoint {
         shape: KeypointShape,

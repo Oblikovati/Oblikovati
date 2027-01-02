@@ -242,7 +242,7 @@ impl super::SurfacingOperation {
 
     fn delegated_labels(&self) -> Option<(&'static str, &'static str)> {
         match self {
-            Self::Curve3D { kind, .. } => {
+            Self::Curve3D { kind, .. } | Self::CurvePieces { kind, .. } => {
                 Some((kind.default_feature_prefix(), kind.browser_kind_name()))
             }
             Self::ProjectedCurves { on_surface, .. } => Some(match on_surface {

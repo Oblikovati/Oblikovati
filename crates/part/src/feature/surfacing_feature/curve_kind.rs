@@ -22,6 +22,14 @@ pub enum SurfacingCurveKind {
     /// The curve in space of two views.
     CombinedCurve,
     TangentLine,
+    ExtendedCurve,
+    StretchedCurve,
+    DuplicateCurve,
+    FittedCurve,
+    /// A profile that a transform put on two rails.
+    RailedCurve,
+    ProjectedTangent,
+    BrokenCurve,
 }
 
 impl SurfacingCurveKind {
@@ -43,6 +51,13 @@ impl SurfacingCurveKind {
             Self::ProjectedCurve => "ProjectedCurve",
             Self::CombinedCurve => "CombinedCurve",
             Self::TangentLine => "TangentLine",
+            Self::ExtendedCurve => "ExtendedCurve",
+            Self::StretchedCurve => "StretchedCurve",
+            Self::DuplicateCurve => "DuplicateCurve",
+            Self::FittedCurve => "FittedCurve",
+            Self::RailedCurve => "TransformedCurve",
+            Self::ProjectedTangent => "ProjectedTangent",
+            Self::BrokenCurve => "BrokenCurve",
         }
     }
 
@@ -64,6 +79,13 @@ impl SurfacingCurveKind {
             Self::ProjectedCurve => "Projected Curve",
             Self::CombinedCurve => "Combined Curve",
             Self::TangentLine => "Tangent Line",
+            Self::ExtendedCurve => "Extended Curve",
+            Self::StretchedCurve => "Stretched Curve",
+            Self::DuplicateCurve => "Duplicate Curve",
+            Self::FittedCurve => "Fitted Curve",
+            Self::RailedCurve => "Transformed Curve",
+            Self::ProjectedTangent => "Projected Tangent",
+            Self::BrokenCurve => "Broken Curve",
         }
     }
 }

@@ -6,13 +6,17 @@ use super::{
         keep_source::{KEEP_ORIGINALS, replaces_source},
         panel_parts::{number, shown_reference, shown_surfaces},
     },
-    AXES, KEPT_PARTS, edited_curve,
+    AXES, KEPT_PARTS,
+    division_args::shown_division,
+    edited_curve,
+    reshape_args::shown_reshape,
 };
 use crate::{
     feature::surfacing_feature::{
         CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation,
     },
     features::spec::prelude::*,
+    surfacing::curve_tools::reshape::CutPlaces,
 };
 
 pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -26,6 +30,8 @@ pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
         ("operation", choice_value(shown_tool(edited))),
         ("cutter", shown_curve(def, 1)),
         ("second", shown_curve(def, 1)),
+        ("rail1", shown_curve(def, 1)),
+        ("rail2", shown_curve(def, 2)),
     ]);
     let keeps = PanelValue::Toggle(!replaces_source(edited, doc));
     shown.insert(KEEP_ORIGINALS.into(), keeps);
@@ -41,8 +47,10 @@ fn shown_plane(edited: &SurfacingFeatureDefinition) -> PanelValue {
 
 /// A curve of a different tool shows no operation, and the edit then refuses the feature.
 fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
-    let SurfacingOperation::Curve3D { kind, .. } = edited.operation() else {
-        return "";
+    let kind = match edited.operation() {
+        SurfacingOperation::CurvePieces { .. } => return shown_cuts(edited),
+        SurfacingOperation::Curve3D { kind, .. } => kind,
+        _ => return "",
     };
     match kind {
         SurfacingCurveKind::ReverseCurve => "Reverse",
@@ -56,7 +64,24 @@ fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
         SurfacingCurveKind::ProjectedCurve => "Project",
         SurfacingCurveKind::CombinedCurve => "Combine",
         SurfacingCurveKind::TangentLine => "Line Tangent",
+        SurfacingCurveKind::ExtendedCurve => "Add Points",
+        SurfacingCurveKind::StretchedCurve => "Stretch",
+        SurfacingCurveKind::DuplicateCurve => "Duplicate",
+        SurfacingCurveKind::FittedCurve => "Fit",
+        SurfacingCurveKind::RailedCurve => "Transform to Rails",
+        SurfacingCurveKind::ProjectedTangent => "Project Tangent",
         _ => "",
+    }
+}
+
+fn shown_cuts(edited: &SurfacingFeatureDefinition) -> &'static str {
+    let Some(CurveEditRecipe::Divide { division }) = edited.curve_edit_recipe() else {
+        return "";
+    };
+    match division.places {
+        CutPlaces::Inflections {} => "Break at Inflections",
+        CutPlaces::Crossings { with_itself: true } => "Break at Crossings",
+        _ => "Section",
     }
 }
 
@@ -120,6 +145,8 @@ fn shown_two_curves(recipe: &CurveEditRecipe) -> InitialPanelValues {
     match recipe {
         CurveEditRecipe::Trim { keep_end } => shown_kept_part(*keep_end),
         CurveEditRecipe::Combine { directions } => shown_directions(*directions),
+        CurveEditRecipe::Reshape { reshape } => shown_reshape(reshape),
+        CurveEditRecipe::Divide { division } => shown_division(division),
         CurveEditRecipe::TangentLine { solution } => {
             panel_map([("solution", number(*solution as f64))])
         }

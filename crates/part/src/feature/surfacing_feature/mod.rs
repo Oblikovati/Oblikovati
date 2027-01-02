@@ -16,7 +16,9 @@ mod contour_sections;
 mod curve_edit_recipe;
 mod curve_kind;
 mod curve_parents;
+mod curve_pieces;
 mod curve_projection;
+mod curve_reshape;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
@@ -50,6 +52,7 @@ mod network;
 mod object_copy;
 mod parameter_links;
 mod primitive_cages;
+mod replaced_source;
 mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
@@ -87,6 +90,7 @@ pub use curve_edit_recipe::CurveEditRecipe;
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
+pub use curve_reshape::{CurveReshape, IsoLine};
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
@@ -112,7 +116,7 @@ pub use kinds::{
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
-pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
+pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SubdEdgeCrease, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
 pub(crate) use primitive_cages::{edited_cage, form_cage, layer_sizes};
@@ -146,15 +150,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubdEdgeCrease {
-    pub v0: usize,
-    pub v1: usize,
-    pub sharpness: f64,
-}
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -448,6 +443,12 @@ pub enum SurfacingOperation {
         on_surface: bool,
         /// The face of each curve, which gives its key. A file from before #4405 has none.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parents: Vec<CurveParents>,
+    },
+    /// The parts of one curve between its cuts, or the curve that the cuts give.
+    CurvePieces {
+        kind: SurfacingCurveKind,
+        curves: Vec<NurbsCurve3D>,
         parents: Vec<CurveParents>,
     },
     DeformSurface {

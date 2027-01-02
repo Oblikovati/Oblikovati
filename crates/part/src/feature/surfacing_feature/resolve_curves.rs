@@ -3,6 +3,7 @@
 //! (`cvCurve`, `editPointCurve`, `blendCurve`, `rebuildCurve`, `fairCurve`,
 //! `planarizeCurve`, `reverseCurve`, `sectionCurve`) (#4250, #4254).
 
+use super::curve_reshape::refresh_reshaped_curve;
 use super::inputs::{
     resolve_curve_ref_before, resolve_surface_body_ref_before, resolve_work_plane_ref,
 };
@@ -52,11 +53,11 @@ pub(super) fn refresh_curve3d(
         K::KeypointCurve => refresh_direct_curve(curve, ctx),
         K::OffsetCurve => refresh_offset_curve(curve, ctx),
         K::ProjectedCurve => refresh_projected_curve(curve, ctx),
-        _ => refresh_from_two_curves(kind, curve, ctx),
+        _ => refresh_from_several(kind, curve, ctx),
     }
 }
 
-fn refresh_from_two_curves(
+fn refresh_from_several(
     kind: SurfacingCurveKind,
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
@@ -66,7 +67,8 @@ fn refresh_from_two_curves(
         SurfacingCurveKind::CombinedCurve | SurfacingCurveKind::TangentLine => {
             refresh_combined_curve(curve, ctx)
         }
-        _ => refresh_curve_fillet(curve, ctx),
+        SurfacingCurveKind::CurveFillet => refresh_curve_fillet(curve, ctx),
+        _ => refresh_reshaped_curve(curve, ctx),
     }
 }
 

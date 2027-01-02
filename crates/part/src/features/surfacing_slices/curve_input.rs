@@ -112,10 +112,14 @@ pub(super) fn followed_curves(
     source: SourceArgs<'_>,
     (first, others): (&str, &[&str]),
 ) -> Result<(NurbsCurve3D, SurfacingInputRefs), DomainError> {
-    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
+    let args = source.args;
+    let mut curves = CurveInputs::new(doc, eval, args, source.kind);
     let curve = curves.curve(first)?;
     for key in others {
-        curves.curve(key)?;
+        match args.get(key) {
+            Some(Value::Array(_)) => curves.listed_curves(key).map(|_| ())?,
+            _ => curves.curve(key).map(|_| ())?,
+        }
     }
     let refs = curves.references()?;
     match refs.sketch_curve_refs.is_empty() {

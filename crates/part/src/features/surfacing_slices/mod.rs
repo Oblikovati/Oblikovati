@@ -417,6 +417,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
         O::Curve3D { kind, .. } => curve_kind(*kind),
         O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
+        O::CurvePieces { .. } => PartFeatureKind::EditCurve,
         O::MeshSurface { kind, .. } => mesh_kind(*kind),
         _ => PartFeatureKind::NetworkSurface,
     }
