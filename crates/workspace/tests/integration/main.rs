@@ -146,6 +146,7 @@ mod sketch_window_4429;
 mod spline_polygon_4430;
 mod stl_import_host;
 mod subassembly_rows_and_mirrors;
+mod surface_checks_4405;
 mod surfacing_f03_curves_host;
 mod surfacing_f04_primary_host;
 mod surfacing_f05_fillets_host;

@@ -97,6 +97,7 @@ mod pick;
 mod pickable;
 mod subdiv_check;
 mod subdiv_check_fields;
+mod subdiv_check_forms;
 mod subdiv_check_panel;
 #[cfg(test)]
 mod subdiv_check_tests;
@@ -115,6 +116,7 @@ mod table_view;
 pub(crate) mod tests;
 mod tools;
 mod value_text;
+mod wire;
 
 pub(crate) use anchor::LocatorAnchor;
 pub(crate) use cache::LocatorCache;
@@ -124,6 +126,7 @@ pub use pick::ShownLocator;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub(crate) use tools::{LocatorSlot, LocatorTool, tool_of_command};
+pub(crate) use wire::try_dispatch_model_tools;
 
 /// The tool that made a locator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -81,6 +81,7 @@ fn try_dispatch_extended_groups(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| crate::locators::try_dispatch_model_tools(doc, eval, method, json))
         .or_else(|| try_dispatch_object_transforms(doc, eval, method, json))
         .or_else(|| {
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)

@@ -2,8 +2,9 @@
 //! Part feature, datum, B-Rep, work-surface, and body wire routing for [`crate::WorkspaceHost`].
 
 use super::{
-    decode_wire_arguments, encode_wire_reply, mass_properties,
-    reference_layer_selection::deselect_reference_bodies, sketch3d::hex_key,
+    decode_wire_arguments, encode_wire_reply, mass_properties, model_check::check_model,
+    reference_layer_selection::deselect_reference_bodies, requested_part::requested_part_id,
+    sketch3d::hex_key,
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
@@ -88,7 +89,12 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_BODY_MINIMUM_DISTANCE,
     METHOD_FACE_CALCULATE_FACETS,
     METHOD_FACE_CALCULATE_STROKES,
+    METHOD_ANALYSIS_CHECK_MODEL,
+    METHOD_ANALYSIS_CONTACT,
     METHOD_ANALYSIS_CONTINUITY,
+    METHOD_FREEFORM_CHECK_CAGES,
+    METHOD_SURFACES_GET_PATCH_PRECISION,
+    METHOD_SURFACES_SET_PATCH_PRECISION,
     METHOD_ANALYSIS_MASS_PROPERTIES,
     METHOD_ANALYSIS_MEASURE,
     METHOD_ANALYSIS_MODEL_HEALTH,
@@ -160,6 +166,7 @@ pub(super) fn try_dispatch(
             Some(mass_properties::analysis_mass_properties(ws, request))
         }
         METHOD_BODY_FACE_GEOMETRY => Some(body_face_geometry(ws, request)),
+        METHOD_ANALYSIS_CHECK_MODEL => Some(check_model(ws, request)),
         _ if METHODS.contains(&method) => Some(dispatch_part_slice(ws, method, request)),
         _ => None,
     }
@@ -219,7 +226,7 @@ pub(super) fn dispatch_prepared(
     request: &[u8],
     prepare: impl FnOnce(&mut oblikovati_part::PartDocument),
 ) -> Result<Vec<u8>, Error> {
-    let id = active_part_id(ws)?;
+    let id = requested_part_id(ws, request)?;
     let json = request_str(request)?;
     let mut candidate = part_for(ws, id, method)?;
     prepare(&mut candidate);
@@ -358,6 +365,7 @@ const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_SYMMETRY_SET,
     METHOD_SYMMETRY_REALIZE,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
+    METHOD_SURFACES_SET_PATCH_PRECISION,
     METHOD_COLLECTIONS_CREATE,
     METHOD_COLLECTIONS_RENAME,
     METHOD_COLLECTIONS_DELETE,
