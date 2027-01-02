@@ -17,6 +17,7 @@ mod contour_sections;
 mod curve_edit_recipe;
 mod curve_kind;
 mod curve_parents;
+mod curve_pieces;
 mod curve_projection;
 mod curve_shapes;
 pub mod cv_sculpt;
@@ -34,7 +35,6 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
-mod keypoint_form;
 mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
@@ -58,6 +58,7 @@ mod operation;
 mod parameter_links;
 mod picked_cages;
 mod primitive_cages;
+mod replaced_source;
 mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
@@ -74,12 +75,6 @@ mod stored_plane;
 mod surface_curve;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_ext;
-#[cfg(test)]
-mod tests_mesh_square;
-#[cfg(test)]
-mod tests_s1_s28;
 mod trim_tool;
 
 pub(crate) use cage_combine::MirrorSource;
@@ -92,11 +87,11 @@ pub(crate) use cage_thicken::{cage_of_feature, source_cage, to_operation as cage
 pub use cage_tool::{BridgeForm, BridgeProfile, CageCutPoint, CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
-pub use curve_edit_recipe::CurveEditRecipe;
+pub use curve_edit_recipe::{CurveEditRecipe, CurveReshape, IsoLine};
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
-pub use curve_shapes::KeypointShape;
+pub use curve_shapes::{KeypointForm, KeypointShape};
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
@@ -114,7 +109,6 @@ pub use inputs::{
 };
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
-pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,

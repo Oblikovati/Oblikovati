@@ -144,9 +144,13 @@ impl ObjectLooks {
         }
     }
 
+    /// The edges also get the color: a template is one reference, and a body with many small faces
+    /// would show more of its edges than of the color.
     fn color_templates(&self, scene: &mut ViewportScene, faces: &BTreeSet<usize>) {
         let is_template = |face| faces.contains(&face);
         let &Rgba { r, g, b, .. } = &self.reference;
+        let edges = faces.iter().map(|face| (*face, [r, g, b]));
+        scene.edge_colors.extend(edges);
         for triangle in &mut scene.triangles {
             if triangle.face_index.is_some_and(is_template) {
                 triangle.color = [r, g, b, triangle.color[3]];

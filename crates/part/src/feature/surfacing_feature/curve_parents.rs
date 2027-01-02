@@ -20,7 +20,7 @@ pub struct CurveParents {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<String>,
     /// The number of the plane from the fixed origin. A projection has 0 where it comes
-    /// in through the face, and 1 where it leaves.
+    /// in through the face, and 1 where it leaves. A piece of a curve has its number from the start.
     #[serde(default)]
     pub place: i64,
 }
@@ -67,6 +67,9 @@ impl SurfacingOperation {
                 curves.iter().map(|curve| curve.parents.as_ref()).collect()
             }
             Self::ProjectedCurves {
+                curves, parents, ..
+            }
+            | Self::CurvePieces {
                 curves, parents, ..
             } if parents.len() == curves.len() => Some(parents.iter().collect()),
             _ => None,

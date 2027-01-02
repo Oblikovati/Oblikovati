@@ -13,6 +13,7 @@ mod chamfer;
 mod circular_pattern;
 mod coil;
 mod combine;
+mod command_traits;
 mod copy_object;
 mod datum_refs;
 mod decal;
@@ -71,7 +72,6 @@ mod shown_fields;
 mod simplify;
 mod sized_datum;
 mod sketch_driven_pattern;
-mod slice_registration;
 mod slot;
 mod source_files;
 #[cfg(test)]
@@ -258,25 +258,19 @@ mod wire_wave4_r17_tests;
 mod wire_wave4_tests;
 
 use crate::{
-    document::PartDocument,
-    eval::{EvaluatedPart, PartEvaluationService},
-    feature::{FeatureId as PartFeatureId, part::PartFeatureDefinition},
+    document::PartDocument, eval::PartEvaluationService, feature::FeatureId as PartFeatureId,
 };
 pub use kind::PartFeatureKind;
 use oblikovati_command_core::{
-    BindableOperation, CommandBarGrammar, CommandDescriptor, CommandSlice, FeatureSlice,
-    InteractiveTool, PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
+    BindingError, CommandCatalog, CommandError, CommandRepl, InteractiveTool, KeyboardRouter,
+    ToolLaunchMode,
 };
 use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
-use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
 pub(crate) use work_plane::wire::list as listed_work_planes;
 
-use spec::{
-    InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
-    part_recipe_codec,
-};
+use spec::InitialPanelValues;
 use tool::PartInteractiveTool;
 
 /// Exhaustive compile-time vertical `FeatureSlice` for any [`PartFeatureKind`].
@@ -305,6 +299,60 @@ impl PartFeatureSlice {
     /// ```
     pub fn addable_kinds() -> Vec<oblikovati_api::wire::FeatureKindInfo> {
         add_registry::feature_kinds()
+    }
+
+    /// Register all 24 Part feature and Datum slices into one [`CommandCatalog`].
+    pub fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
+        for &kind in PartFeatureKind::ALL {
+            catalog.register_slice(&Self::new(kind))?;
+        }
+        Ok(())
+    }
+
+    /// Register interactive tool factories for all Part slices on [`CommandRepl`] using default
+    /// units; prefer [`Self::register_tool_factories_with_parameters`] for live documents.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories(&mut repl);
+    /// ```
+    pub fn register_tool_factories(repl: &mut CommandRepl) {
+        let units = UnitsOfMeasure::default();
+        Self::register_tool_factories_with_parameters(repl, move || {
+            ParameterSheet::new(units.clone())
+        });
+    }
+
+    /// Register interactive tool factories resolving live parameters from `parameters_provider`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
+    /// use oblikovati_foundation::UnitsOfMeasure;
+    /// use oblikovati_parameters::ParameterSheet;
+    /// let mut repl = CommandRepl::new(CommandCatalog::new());
+    /// oblikovati_part::PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
+    /// ```
+    pub fn register_tool_factories_with_parameters<F>(
+        repl: &mut CommandRepl,
+        parameters_provider: F,
+    ) where
+        F: Fn() -> ParameterSheet + 'static,
+    {
+        let provider = std::rc::Rc::new(parameters_provider);
+        for &kind in PartFeatureKind::ALL {
+            tool::register_one_factory(repl, Self::new(kind), std::rc::Rc::clone(&provider));
+        }
+    }
+
+    /// Register all Part slice bindable keyboard operations into [`KeyboardRouter`].
+    pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
+        for &kind in PartFeatureKind::ALL {
+            router.register_slice(&Self::new(kind))?;
+        }
+        Ok(())
     }
 
     /// Open a pre-populated Browser Edit [`InteractiveTool`] (`PropertyPanelSpec`) for `feature_id`.
@@ -390,58 +438,5 @@ impl PartFeatureSlice {
         file: Vec<u8>,
     ) -> Result<String, DomainError> {
         wire_documents::import::handle_import(doc, eval, request_json, file)
-    }
-}
-
-impl CommandSlice for PartFeatureSlice {
-    fn command_descriptor(&self) -> Surface<CommandDescriptor> {
-        Surface::Provided(build_descriptor(spec_for(self.kind)))
-    }
-
-    fn bindable_operations(&self) -> Surface<Vec<BindableOperation>> {
-        Surface::Provided(build_bindings(spec_for(self.kind)))
-    }
-
-    fn command_bar_grammar(&self) -> Surface<CommandBarGrammar> {
-        Surface::Provided(build_grammar(spec_for(self.kind)))
-    }
-
-    fn ui_panel_spec(&self) -> Surface<PropertyPanelSpec> {
-        let init = InitialPanelValues::new();
-        Surface::Provided(build_panel(
-            spec_for(self.kind),
-            ToolLaunchMode::Create,
-            &init,
-        ))
-    }
-
-    fn start_tool(&self, mode: ToolLaunchMode) -> Surface<Box<dyn InteractiveTool>> {
-        let units = UnitsOfMeasure::default();
-        let params = ParameterSheet::new(units);
-        let tool = self.start_tool_with_parameters(mode, params);
-        Surface::Provided(tool)
-    }
-
-    fn wire_handler(&self) -> Surface<Vec<WireEndpoint>> {
-        Surface::Provided(spec_for(self.kind).meta.wire_endpoints.to_vec())
-    }
-}
-
-impl FeatureSlice for PartFeatureSlice {
-    type Recipe = PartFeatureDefinition;
-    type EvalContext<'a> = (&'a mut PartDocument, &'a mut PartEvaluationService);
-    type EvalOutput = EvaluatedPart;
-
-    fn codec(&self) -> Surface<RecipeCodec<Self::Recipe>> {
-        Surface::Provided(part_recipe_codec())
-    }
-
-    fn evaluate(
-        &self,
-        feature_id: FeatureId,
-        recipe: &Self::Recipe,
-        ctx: &mut Self::EvalContext<'_>,
-    ) -> Surface<Result<Self::EvalOutput, DomainError>> {
-        Surface::Provided(evaluate_part_slice(self.kind, feature_id, recipe, ctx))
     }
 }

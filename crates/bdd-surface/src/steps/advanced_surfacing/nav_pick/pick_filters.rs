@@ -4,7 +4,8 @@
 
 use super::pick_objects::{OVERLAPPED, THREE, add_overlapped};
 use super::view_pick::{
-    assert_drawn_picked, assert_picked, box_around, drag_places, pick_with, picked_refs, start_pick,
+    assert_drawn_picked, assert_picked, assert_picked_in_turn, box_around, drag_places, pick_with,
+    picked_refs, start_pick,
 };
 use crate::steps::{
     advanced_surfacing::{
@@ -254,7 +255,8 @@ fn then_only_front_surface_picked(world: &mut BddWorld) {
 
 #[then(regex = r"^(?:the templated surface becomes picked|only the templated surface is picked)$")]
 fn then_only_templated_picked(world: &mut BddWorld) {
-    assert_picked(world, &[TEMPLATED]);
+    // The view of two surfaces is too small for the full border of one of them.
+    assert_picked_in_turn(world, &[TEMPLATED]);
 }
 
 #[then("the referenced surface is picked")]

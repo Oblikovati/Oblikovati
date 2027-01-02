@@ -102,7 +102,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the copies are listed in one group of the path array|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
-    the curve has four CVs|\
     the curve has no construction history|\
     the curve has the same shape as before the save|\
     the curve has the symmetry plane alignment in its history|\
@@ -135,7 +134,6 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     the feature refers to the same mesh|\
     the feature reports that it was built with a tangent tolerance of 0\\.1 degrees|\
     the feature shows Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
-    the feature still refers to the same surface and the same contact point on it|\
     the fillet definition records Section Type Bias with side selection side 2 only|\
     the fillet definition records the three choices independently\
     )$")]

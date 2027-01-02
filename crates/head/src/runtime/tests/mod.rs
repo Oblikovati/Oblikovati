@@ -35,6 +35,7 @@ mod component_pattern_tests;
 mod component_properties_tests;
 mod constraint_notice_tests;
 mod constraint_settings_tests;
+mod copied_iso_curve_tests;
 mod created_mark_tests;
 mod curve_overlay_tests;
 mod cut_edges_tests;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curves from given points: a line, an arc, a circle, and an ellipse (#4395, #4405).
-use super::KeypointForm;
+mod keypoint_form;
+
 use crate::{
     surfacing::{
         curves::NurbsCurve3D,
@@ -14,6 +15,8 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::f64::consts::{FRAC_PI_2, TAU};
+
+pub use keypoint_form::KeypointForm;
 
 const fn lowest_degree() -> usize {
     1

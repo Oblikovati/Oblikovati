@@ -326,6 +326,12 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         parents: Vec<CurveParents>,
     },
+    /// The parts of one curve between its cuts, or the curve that the cuts give.
+    CurvePieces {
+        kind: SurfacingCurveKind,
+        curves: Vec<NurbsCurve3D>,
+        parents: Vec<CurveParents>,
+    },
     DeformSurface {
         kind: SurfacingDeformKind,
         base_surface: NurbsSurfacePatch,

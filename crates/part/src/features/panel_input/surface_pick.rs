@@ -49,7 +49,12 @@ impl PanelInput<'_> {
             let (sketch, number) = self.curve_number(id, item)?;
             return Ok(json!({ "sketchIndex": sketch.index, "entityId": number }));
         }
-        Ok(json!({ "referenceKey": self.entity_key(id, item, "edge")? }))
+        // Only some tools can use a curve inside a surface; the others refuse its name.
+        let key = match IsoCurve::parse(item) {
+            Some(curve) => curve.map_err(|cause| self.refuse(id, cause))?.to_string(),
+            None => self.entity_key(id, item, "edge")?,
+        };
+        Ok(json!({ "referenceKey": key }))
     }
 
     /// Edges as keys, and curves of a sketch as `sketch:<id>/entity/<n>`. A field without a

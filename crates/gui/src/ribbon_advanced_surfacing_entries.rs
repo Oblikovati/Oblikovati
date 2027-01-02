@@ -17,6 +17,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     entries.extend(blend_curve_entries());
     entries.extend(keypoint_curve_entries());
     entries.extend(derived_curve_entries());
+    entries.extend(reshaped_curve_entries());
     entries.extend(direct_curve_entries());
     entries
 }
@@ -63,6 +64,17 @@ fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
         entry("Line Tangent", "Surface.LineTangent"),
         entry("Contour", "Surface.Contour"),
         entry("Curve on Surface", "Surface.CurveOnSurface"),
+    ]
+}
+
+/// The tools that change, cut, or copy a curve (#4405).
+fn reshaped_curve_entries() -> [SurfacingRibbonEntry; 5] {
+    [
+        entry("Stretch", "Surface.StretchCurve"),
+        entry("Curve Section", "Surface.CurveSection"),
+        entry("Duplicate Curve", "Surface.DuplicateCurve"),
+        entry("Transform Curve", "Surface.TransformCurve"),
+        entry("Project Tangent", "Surface.ProjectTangent"),
     ]
 }
 

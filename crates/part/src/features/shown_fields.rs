@@ -354,6 +354,7 @@ pub(crate) fn disabled_fields(
         subdiv_tools::COMMAND => subdiv_tools::disabled(values),
         project_curve::COMMAND => project_curve::disabled(values),
         keypoint_curve::COMMAND => keypoint_curve::disabled(values),
+        curve_edit::COMMAND => curve_edit::disabled(values),
         curve_fillet::COMMAND | symmetric_fillet::COMMAND => fillet_disabled(command, values),
         detach::COMMAND => detach::disabled(values),
         surface_repair::EDIT_MESH_COMMAND => surface_repair::disabled(values),

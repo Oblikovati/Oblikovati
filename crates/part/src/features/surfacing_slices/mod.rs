@@ -172,6 +172,7 @@ pub(crate) fn follow_edit(
 pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
     match command {
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_title(values),
+        curve_edit::COMMAND => curve_edit::title(values),
         _ => None,
     }
 }
@@ -197,6 +198,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
         mesh_curves::COMMAND => Some(mesh_curves::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
+        curve_edit::COMMAND => curve_edit::prompt(values),
         place_tool::COMMAND => Some(place_tool::prompt(values)),
         rolled_edge::panel_gap::COMMAND => Some(rolled_edge::panel_gap::prompt(values)),
         _ => None,
@@ -396,6 +398,7 @@ fn freeform_kind_from_def(
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
     match op {
         SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
+        SurfacingOperation::MeshSurface { kind, .. } => return mesh_kind(*kind),
         SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
         SurfacingOperation::PlacedCopy { .. } => return PartFeatureKind::ObjectCopy,
         SurfacingOperation::ScaledObject { .. } => return PartFeatureKind::AxisScale,
@@ -454,7 +457,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
         O::Curve3D { kind, .. } => curve_kind(*kind),
         O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
-        O::MeshSurface { kind, .. } => mesh_kind(*kind),
+        O::CurvePieces { .. } => PartFeatureKind::EditCurve,
         _ => PartFeatureKind::NetworkSurface,
     }
 }

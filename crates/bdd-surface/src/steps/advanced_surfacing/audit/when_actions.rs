@@ -140,7 +140,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I place a cylinder primitive by typing the position 0 0 0|\
     I place a sphere primitive by typing the position 0 0 0|\
     I place two blend points on the interior of the surface and finish|\
-    I project tangent at that end with Transform Control Tangent|\
     I read its structure|\
     I rebuild it with Rebuild Type Reduce Spans|\
     I reform a subdivision body to it with Create History on\
@@ -154,8 +153,6 @@ fn when_audit_group_6(world: &mut BddWorld, step: &Step) {
     } else if step.value == "I place two blend points on the interior of the surface and finish" {
         // Blend Curve attaches a point to a curve end only, and not to a place on a surface.
         start_not_made(&step.value);
-    } else if step.value.starts_with("I project ") {
-        open_audit_properties_panel(world, &step.value);
     }
 }
 

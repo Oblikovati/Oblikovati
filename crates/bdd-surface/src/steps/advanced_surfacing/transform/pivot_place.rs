@@ -8,12 +8,12 @@ use crate::{
             audit::notes::{recall, remember},
             edit_panel::{set_open_choice, show_field},
             eval_ext2::locators::{add_points, measure},
-            geometry_probe::{Point3, distance, edge_poles, nearest_on_edge},
+            geometry_probe::{Point3, distance, edge_poles, edge_samples, nearest_on_edge},
             label_drag::{assert_label_dragged, drag_label},
             locator_text::{MM, assert_value_shown, shown_with_unit},
             shared::{assert_live_ui_text, click_ui_widget, create_cv_curve, start_named_tool},
-            tool_picks::{accept, begin, pick_at},
-            tool_windows::{fill_field, open_tool},
+            tool_picks::{accept, begin, made, pick_at, pick_edge_near},
+            tool_windows::fill_field,
             transform::known_patch::{assert_each_cv, cvs, patch_around},
         },
         expect,
@@ -118,7 +118,7 @@ fn then_sources_on_targets(world: &mut BddWorld) {
 /// Each end of the profile is on the rail of its side, and the ends keep their sides.
 #[then("the profile's end points lie on the two rails")]
 fn then_profile_ends_on_rails(world: &mut BddWorld) {
-    let poles = edge_poles(world, PROFILE, 0);
+    let poles = edge_poles(world, &made(world), 0);
     let ends = [poles[0], poles[poles.len() - 1]];
     for (rail, end) in RAILS.into_iter().zip(ends) {
         let gap = nearest_on_edge(world, rail, 0, &[end]).distances[0];
@@ -139,7 +139,7 @@ fn then_profile_on_rails_and_doubled(world: &mut BddWorld) {
 
 /// Distance in cm between the two ends of the profile.
 fn chord(world: &BddWorld) -> f64 {
-    let poles = edge_poles(world, PROFILE, 0);
+    let poles = edge_poles(world, &made(world), 0);
     distance(poles[0], poles[poles.len() - 1])
 }
 
@@ -228,24 +228,26 @@ fn given_profile_chord_and_rails_apart(world: &mut BddWorld, chord_mm: f64, rail
     add_profile_and_rails(world, chord_mm / MM_IN_CM, rail_mm / MM_IN_CM);
 }
 
+/// The specification reads this scenario with Rotate_Scale, because a movement alone puts only the
+/// first end on its rail (`transform-curve`, C1).
 #[when("I transform the profile onto the rails")]
-fn when_transform_profile_onto_rails(world: &mut BddWorld) {
-    open_tool(world, TRANSFORM_CURVE);
-    pick_profile_and_rails(world);
-}
-
-fn pick_profile_and_rails(world: &mut BddWorld) {
-    for curve in [PROFILE, RAILS[0], RAILS[1]] {
-        click_ui_widget(world, curve);
-    }
-    click_ui_widget(world, "OK");
-}
-
 #[when("I transform it with Rotate_Scale")]
 fn when_transform_with_rotate_scale(world: &mut BddWorld) {
-    open_tool(world, TRANSFORM_CURVE);
+    begin(world, TRANSFORM_CURVE);
     set_open_choice(world, "Transform type", "Rotate_Scale");
     pick_profile_and_rails(world);
+    accept(world);
+}
+
+/// Click each curve at a place where no other curve is over it. An end of the profile can be over
+/// the middle of a rail.
+fn pick_profile_and_rails(world: &mut BddWorld) {
+    let fields = ["Curve", "First Rail", "Second Rail"];
+    for (field, name) in fields.into_iter().zip([PROFILE, RAILS[0], RAILS[1]]) {
+        let place = edge_samples(world, name, 0, 9)[6];
+        show_field(world, field);
+        pick_edge_near(world, field, place);
+    }
 }
 
 #[given(regex = r#"^a distance locator showing (\d+(?:\.\d+)?)$"#)]

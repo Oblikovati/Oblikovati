@@ -15,7 +15,7 @@ use crate::{
     eval_source::PartEvalSnapshot,
     feature::work_point::cloud_anchor::cloud_item,
     kernel::{
-        NamedSolid, SKETCH_PROJECTION_MIN_NORMAL_COSINE, body_queries::hex_key,
+        SKETCH_PROJECTION_MIN_NORMAL_COSINE, body_queries::hex_key,
         sketch_prism::pick_sketch_region_index, sketch_projection,
     },
     sketch::SketchPlane,
@@ -31,13 +31,6 @@ const VERTEX_KEY: u32 = 3;
 /// The reference of an edge, and a position on it.
 pub(super) type EdgeHit = (String, [f64; 3]);
 
-/// The distance of an edge from the view line, its distance along the line, and the edge.
-pub(super) type NearestEdge = ([f64; 2], EdgeHit);
-
-/// Two edges whose distances from the cursor differ by less than this part of the pick radius are
-/// at one place of the picture.
-const SAME_PLACE_SHARE: f64 = 0.05; // tol:screen — less than one pixel of the pick radius
-
 /// The reference key of a vertex, and its position.
 type NamedPoint = (Vec<u8>, [f64; 3]);
 
@@ -46,7 +39,7 @@ pub(super) struct Sight<'a> {
     pub(super) part: &'a PartDocument,
     pub(super) line: [[f64; 3]; 2],
     pub(super) spans: &'a [VisibleSpan],
-    aperture: [f64; 2],
+    pub(super) aperture: [f64; 2],
     snapshot: OnceCell<PartEvalSnapshot>,
 }
 
@@ -95,16 +88,6 @@ impl<'a> Sight<'a> {
     /// The pick radius in model units at `reach`; it grows with the distance in a perspective view.
     pub(super) fn radius(&self, reach: f64) -> f64 {
         self.aperture[0] + self.aperture[1] * reach.max(0.0)
-    }
-
-    /// True when a click takes the first of two items, each with its distance from the line and
-    /// along the line. An item in front of another one covers it in the picture (#4405).
-    fn is_before(&self, [distance, reach]: [f64; 2], [best, best_reach]: [f64; 2]) -> bool {
-        let gap = distance / self.radius(reach) - best / self.radius(best_reach);
-        match gap.abs() <= SAME_PLACE_SHARE {
-            true => reach < best_reach,
-            false => gap < 0.0,
-        }
     }
 
     pub(super) fn shows(&self, reach: f64) -> bool {
@@ -232,32 +215,13 @@ impl EvaluatedPart {
     }
 
     pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
-        let mut nearest = None;
-        let bodies = self.evaluation().ordered_bodies();
-        for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
-            self.collect_body_edge_hits(body, sight, &mut nearest)?;
+        let mut near = Vec::new();
+        let bodies = self.evaluation().ordered_bodies().enumerate();
+        for (index, body) in bodies.filter(|(_, body)| self.is_shown(sight.part, body)) {
+            near.extend(self.edges_near(index, body, sight)?);
         }
-        Ok(nearest.map(|(_, item)| item))
-    }
-
-    pub(super) fn collect_body_edge_hits(
-        &self,
-        body: &NamedSolid,
-        sight: &Sight<'_>,
-        nearest: &mut Option<NearestEdge>,
-    ) -> Result<(), DomainError> {
-        let (scope, document) = (self.scope(), self.document_guid());
-        let hits = body.edge_hits_in_cone(scope, document, sight.line, sight.aperture);
-        for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
-            let place = [hit.distance, hit.reach];
-            let best = nearest.as_ref().map(|(best, _)| *best);
-            let closer = best.is_none_or(|best| sight.is_before(place, best));
-            if closer && self.is_seen(sight, hit.point)? {
-                let edge = format!("edge:{}", hex_key(&hit.key));
-                *nearest = Some((place, (edge, hit.point)));
-            }
-        }
-        Ok(())
+        let front = self.front_edge(sight, &near)?;
+        Ok(front.map(|edge| (format!("edge:{}", hex_key(&edge.hit.key)), edge.hit.point)))
     }
 
     /// True when no surface is in front of `point`. The line goes through the point itself,
