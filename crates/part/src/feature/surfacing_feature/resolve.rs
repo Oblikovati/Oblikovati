@@ -23,6 +23,7 @@ use super::resolve_pieces::{
     EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_trim_surface,
     refresh_untrimmed,
 };
+use super::rolled_edge::refresh_rolled_edge;
 use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -447,6 +448,7 @@ fn refresh_surface_pair_op_inputs(
 ) -> Result<bool, String> {
     match op {
         SurfacingOperation::SurfaceFillet { spec } => refresh_fillet(spec, ctx)?,
+        SurfacingOperation::RolledEdge { spec } => refresh_rolled_edge(spec, ctx)?,
         SurfacingOperation::FreeformBlend { spec } => {
             ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }

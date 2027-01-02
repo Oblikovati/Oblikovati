@@ -260,6 +260,10 @@ fn pair_or_mesh_cv_count(operation: &SurfacingOperation) -> Option<usize> {
             slave_surface,
             ..
         } => patch_cv_count(master_surface) + patch_cv_count(slave_surface),
+        Op::RolledEdge { spec } => {
+            let panels = spec.sides.iter().map(|side| patch_cv_count(&side.panel));
+            panels.sum()
+        }
         Op::UntrimSurface { body, .. } => brep_cv_count(body),
         Op::SubdSurface { vertices, .. } => vertices.len(),
         Op::MeshSurface { mesh, .. } => mesh.vertices.len(),

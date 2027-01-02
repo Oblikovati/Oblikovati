@@ -2,7 +2,7 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::{MeshFeatureOptions, SurfacingGeometryRef};
+use super::{MeshFeatureOptions, SurfacingGeometryRef, rolled_edge::rolled_edge_labels};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch,
     symmetry::SurfaceBoundaryEdge,
@@ -257,6 +257,7 @@ impl super::SurfacingOperation {
             }
             Self::CurveOnSurface { .. } => Some(("CurveOnSurface", "Curve on Surface")),
             Self::ContourSections { .. } => Some(("Contour", "Contour")),
+            Self::RolledEdge { spec } => Some(rolled_edge_labels(spec)),
             _ => self.object_labels(),
         }
     }

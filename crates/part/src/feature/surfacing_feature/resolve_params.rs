@@ -5,7 +5,9 @@
 use super::{SurfacingOperation, mesh_sizes::apply_mesh_size};
 use crate::parameter::ParameterCollection;
 use crate::quantity::{Dimension, Quantity};
-use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFilletSpec};
+use crate::surfacing::fillets_blends::{
+    FilletSize, SurfaceFilletMode, SurfaceFilletSpec, edge_roll::NewSize,
+};
 use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
 use std::collections::BTreeMap;
 
@@ -66,6 +68,17 @@ pub(super) fn apply_single_parameter(
     scale: f64,
 ) -> bool {
     let cm = quantity_to_cm(qty, scale);
+    if let SurfacingOperation::RolledEdge { spec } = op {
+        let (degrees, number) = (quantity_to_deg(qty), qty.value);
+        return spec.set_size(
+            key,
+            NewSize {
+                cm,
+                degrees,
+                number,
+            },
+        );
+    }
     apply_primary_parameter(op, key, qty, cm)
         || apply_square_parameter(op, key, qty, cm)
         || apply_blend_or_modify_parameter(op, key, qty, cm)

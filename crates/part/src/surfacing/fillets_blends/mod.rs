@@ -5,6 +5,7 @@
 mod contact_build;
 mod contact_line;
 pub mod edge_eval;
+pub mod edge_roll;
 mod fillet_ball;
 mod fillet_contact;
 mod fillet_crown;

@@ -59,6 +59,7 @@ mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
 mod resolve_pieces;
+mod rolled_edge;
 mod side_outputs;
 mod sketch_curves;
 mod stored_plane;
@@ -128,7 +129,9 @@ pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
+use crate::surfacing::fillets_blends::{
+    FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec, edge_roll::RolledEdgeSpec,
+};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
 };
@@ -326,6 +329,9 @@ pub enum SurfacingOperation {
     },
     SurfaceFillet {
         spec: Box<SurfaceFilletSpec>,
+    },
+    RolledEdge {
+        spec: Box<RolledEdgeSpec>,
     },
     TrimSurface {
         base_surface: NurbsSurfacePatch,
