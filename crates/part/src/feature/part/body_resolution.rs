@@ -33,7 +33,7 @@ fn cause_of_form(
     let body = bodies.get(&source.into());
     let present = body.map(|body| body.body_reference_key(backend.history, backend.document));
     match present {
-        Some(Ok(present)) if is_old_form_name(&present, key) => {
+        Some(Ok(present)) if is_old_form_name(present, key) => {
             old_form_cause(&format!("{source:?}"), &hex_key(key))
         }
         _ => cause,

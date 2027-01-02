@@ -65,6 +65,7 @@ mod drawing_wire_parity_ext;
 mod driven_rectangle_4436;
 mod dynamic_section_host;
 mod edit_cost_4430;
+mod edited_form_faces_4405;
 mod exact_silhouette_host;
 mod express_view_on_save_4433;
 mod first_operation_4405;
