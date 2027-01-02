@@ -4,7 +4,12 @@
 
 use super::tests_ext::sample_wavy_grid_mesh;
 use super::*;
+use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
+use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
 use crate::surfacing::mesh::TriangleMesh;
+use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
+use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 
 fn sample_unwelded_tetrahedron_mesh() -> TriangleMesh {
     let (v0, v1, v2, v3) = (
@@ -212,10 +217,6 @@ fn curved_dome_patch(x0: f64, x1: f64, y0: f64, y1: f64) -> NurbsSurfacePatch {
 
 #[test]
 fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
-    use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
-    use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
-    use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-
     let bottom = curved_dome_patch(0.0, 6.0, -6.0, 0.0);
     let top = curved_dome_patch(0.0, 6.0, 6.0, 12.0);
     let left = curved_dome_patch(-6.0, 0.0, 0.0, 6.0);
@@ -299,9 +300,7 @@ fn square_adjacent_surface_constraints_achieve_real_g1_and_g2_continuity() {
 
 #[test]
 fn square_guide_rails_deflect_interior_while_preserving_boundaries_and_g1() {
-    use crate::surfacing::align_rebuild::measure_surface_edge_continuity;
     use crate::surfacing::primary_surfaces::primitive_plane;
-    use crate::surfacing::symmetry::SurfaceBoundaryEdge;
 
     let left = primitive_plane([-6.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 6.0, 6.0)
         .expect("left wing");
@@ -424,7 +423,6 @@ fn normal_angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 #[test]
 fn square_six_sided_subrange_constraints_preserve_exact_g0_and_g1() {
-    use crate::surfacing::fillets_blends::{SurfaceEdgeSide, extract_edge_curve};
     use crate::surfacing::symmetry::SurfaceBoundaryEdge as SBE;
 
     let (b0, b1) = (
