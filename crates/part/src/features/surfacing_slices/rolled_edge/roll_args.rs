@@ -288,9 +288,9 @@ pub(super) fn read_line(
         chain: picks.chain,
     };
     let line = curve_line((doc, eval), &request)?;
-    let sources = live_sources(doc, eval)?;
     let host = line.host.geom_ref.as_ref();
     let host = host.ok_or_else(|| wire_err(&label, "a curve on a body"))?;
+    let sources = live_sources(doc, eval, [host])?;
     let panel = rolled_panel(&sources, host, doc.first_rolled_back())
         .map_err(|cause| wire_err(&label, cause))?;
     Ok(SideLine { line, panel })
