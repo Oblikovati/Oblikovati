@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Construction Point with Control on a curve and with Alt on a surface: the point keeps its
+//! Work Points on a curve, with Control in Construction Point, and on a surface: the point keeps its
 //! parameters in the saved document and reports the directions of its parent (#4430).
 
 use super::{
@@ -24,7 +24,7 @@ use oblikovati_api::{
     types::{WORK_POINT_ON_CURVE, WORK_POINT_ON_SURFACE},
     wire::{CreateWorkPointArgs, WorkPointFrame, WorkPointInfo, featureargs::SurfacingEntityRef},
 };
-use oblikovati_bdd_core::{HeldDrag, KEYSYM_ALT_L, KEYSYM_CONTROL_L};
+use oblikovati_bdd_core::{HeldDrag, KEYSYM_CONTROL_L};
 
 const TOOL: &str = "Construction Point";
 const SURFACE: &str = "BaseSurface";
@@ -35,15 +35,15 @@ const PICKED_CM: f64 = 0.1; // tol:display
 /// The change of `move_curve`.
 const STEP_CM: Point3 = [0.0, 2.0, 1.0];
 
-/// Run Construction Point, and click at `at` while `key` is down.
-fn snap_point(world: &mut BddWorld, at: Point3, key: u32) {
+/// Run Construction Point, and click at `at` with Control for a place on a curve.
+fn click_on_curve(world: &mut BddWorld, at: Point3) {
     look_down_at(world, at);
     start_named_tool(world, TOOL);
     expect::panel_open(world, &["Construction Point Options"], true);
     let pixel = pixel_of(world, at);
     let held = HeldDrag {
         button: 1,
-        keys: &[key],
+        keys: &[KEYSYM_CONTROL_L],
     };
     let clicked = world.drag_with(held, pixel, pixel);
     clicked.unwrap_or_else(|cause| panic!("click {at:?} cm at {pixel:?}: {cause}"));
@@ -61,7 +61,7 @@ fn only_point(world: &BddWorld) -> WorkPointInfo {
 fn given_point_on_curve(world: &mut BddWorld) {
     ensure_cv_curve(world, CURVE);
     let middle = edge_samples(world, CURVE, 0, 3)[1];
-    snap_point(world, middle, KEYSYM_CONTROL_L);
+    click_on_curve(world, middle);
     let point = only_point(world);
     assert_eq!(point.kind, WORK_POINT_ON_CURVE.0, "{point:?}");
     assert!(
@@ -70,31 +70,46 @@ fn given_point_on_curve(world: &mut BddWorld) {
     );
 }
 
-#[given("a Work Point attached to a surface")]
-fn given_point_on_surface(world: &mut BddWorld) {
-    add_centred_patch(world, SURFACE);
-    let at = [2.0, 1.0, 0.0];
-    snap_point(world, at, KEYSYM_ALT_L);
-    let point = only_point(world);
-    assert_eq!(point.kind, WORK_POINT_ON_SURFACE.0, "{point:?}");
-    assert!(distance(work_point(world), at) <= PICKED_CM, "{point:?}");
-}
-
-#[given("a Work Point placed on a surface at u 0.25 and v 0.625")]
-fn given_point_at_parameters(world: &mut BddWorld) {
+/// The window manager of the test display takes a click with Alt, thus the request makes the point.
+/// It uses the same function as the click.
+fn create_on_surface(world: &mut BddWorld, place: CreateWorkPointArgs) {
     add_centred_patch(world, SURFACE);
     let args = CreateWorkPointArgs {
         kind: WORK_POINT_ON_SURFACE.0.into(),
-        uv: Some(UV.to_vec()),
         attachment: Some(Box::new(SurfacingEntityRef {
             feature_id: surface_id(world),
             ..Default::default()
         })),
-        ..Default::default()
+        ..place
     };
     let client = world.client().expect("wire client");
     let made = client.work_points().create(&args);
     made.unwrap_or_else(|cause| panic!("workPoints.create({args:?}): {cause}"));
+}
+
+#[given("a Work Point attached to a surface")]
+fn given_point_on_surface(world: &mut BddWorld) {
+    let at = [2.0, 1.0, 0.0];
+    let place = CreateWorkPointArgs {
+        at: Some(at.to_vec()),
+        ..Default::default()
+    };
+    create_on_surface(world, place);
+    let point = only_point(world);
+    assert_eq!(point.kind, WORK_POINT_ON_SURFACE.0, "{point:?}");
+    assert!(
+        distance(work_point(world), at) <= SAME_POINT_CM,
+        "{point:?}"
+    );
+}
+
+#[given("a Work Point placed on a surface at u 0.25 and v 0.625")]
+fn given_point_at_parameters(world: &mut BddWorld) {
+    let place = CreateWorkPointArgs {
+        uv: Some(UV.to_vec()),
+        ..Default::default()
+    };
+    create_on_surface(world, place);
 }
 
 fn surface_id(world: &BddWorld) -> u64 {
