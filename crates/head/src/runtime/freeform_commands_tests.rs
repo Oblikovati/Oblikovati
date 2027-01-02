@@ -16,7 +16,7 @@ use oblikovati_gui::{GuiAuthoringContext, GuiShellAction, PropertyPanelEvent};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
-fn panel_valid(rt: &DesktopRuntime<MemoryDocumentFiles>) -> bool {
+fn panel_valid(rt: &Runtime) -> bool {
     rt.shell()
         .property_panel()
         .active_spec()
@@ -24,7 +24,7 @@ fn panel_valid(rt: &DesktopRuntime<MemoryDocumentFiles>) -> bool {
         .is_valid()
 }
 
-fn add_freeform_box(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
+fn add_freeform_box(rt: &mut Runtime) -> u64 {
     let args = json!({
         "kind": "freeformBox",
         "args": { "sizeX": "4 cm", "sizeY": "3 cm", "sizeZ": "2 cm" }
@@ -33,7 +33,7 @@ fn add_freeform_box(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> u64 {
     reply["id"].as_u64().unwrap()
 }
 
-fn get_cage(rt: &mut DesktopRuntime<MemoryDocumentFiles>, id: u64) -> FreeformGetCageResult {
+pub(in crate::runtime) fn get_cage(rt: &mut Runtime, id: u64) -> FreeformGetCageResult {
     let reply = call_wire(rt, METHOD_FREEFORM_GET_CAGE, json!({"id": id}));
     serde_json::from_value(reply).unwrap()
 }
@@ -140,7 +140,7 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
     assert_eq!(get_cage(&mut rt, ff_id).level, 0);
 
     // Subdivide adds a feature that replaces the form, and undo takes it away.
-    let forms = |rt: &DesktopRuntime<MemoryDocumentFiles>| {
+    let forms = |rt: &Runtime| {
         let document = rt.workspace().active_document().unwrap();
         document.as_part().unwrap().document().shown_forms()
     };
@@ -170,7 +170,7 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
     assert!(!rt.shell().property_panel().is_open());
     let creased = get_cage(&mut rt, ff_id).creased_edges.unwrap_or_default();
     assert_eq!(creased.len(), 1);
-    assert!((creased[0].sharpness - 1.0).abs() < 1e-9);
+    assert_eq!(creased[0].sharpness, 0.1, "1.00 of 10 in the panel");
 
     // AddDistance computes real distance from cage vertex to XY plane (not hardcoded 50.000 mm).
     let cage = get_cage(&mut rt, ff_id);
@@ -232,14 +232,14 @@ fn freeform_subdivide_crease_add_distance_and_convert_dispatch_real_workspace_op
     assert_eq!(after_count, before_count + 1);
 }
 
+type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+
 /// A sheet of 4 x 4 cm with 2 x 2 cage faces under a camera that looks down.
-fn runtime_over_sheet() -> (DesktopRuntime<MemoryDocumentFiles>, u64) {
+pub(in crate::runtime) fn runtime_over_sheet() -> (Runtime, u64) {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
-    let sheet = json!({
-        "kind": "freeformPlane",
-        "args": { "sizeX": "4 cm", "sizeY": "4 cm", "level": 2 }
-    });
+    let args = json!({ "sizeX": "4 cm", "sizeY": "4 cm", "level": 2 });
+    let sheet = json!({ "kind": "freeformPlane", "args": args });
     let id = call_wire(&mut rt, METHOD_FEATURES_ADD, sheet)["id"].as_u64();
     let camera = json!({"eye": [0, 0, 20], "target": [0, 0, 0], "up": [0, 1, 0], "fov": 0.4});
     call_wire(&mut rt, METHOD_VIEW_SET_CAMERA, camera);
@@ -247,11 +247,11 @@ fn runtime_over_sheet() -> (DesktopRuntime<MemoryDocumentFiles>, u64) {
     (rt, id.unwrap())
 }
 
-fn frame(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+fn frame(rt: &mut Runtime) {
     rt.step_frame([1280, 800], [1.0; 2], 0.016).expect("frame");
 }
 
-fn click_at(rt: &mut DesktopRuntime<MemoryDocumentFiles>, at: [f64; 3], toggle: bool) {
+pub(in crate::runtime) fn click_at(rt: &mut Runtime, at: [f64; 3], toggle: bool) {
     let action = GuiShellAction::ClickModel {
         document: rt.workspace().active_document_id().unwrap().raw(),
         pixel: rt.view_pixel(at).expect("a place in the view"),

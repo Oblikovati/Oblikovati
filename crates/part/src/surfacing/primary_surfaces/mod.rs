@@ -18,7 +18,7 @@ pub mod primitives_ext;
 pub mod rail;
 mod rail_contacts;
 mod rail_frames;
-mod rail_shape;
+pub(crate) mod rail_shape;
 pub mod revolve;
 mod revolve_turn;
 pub mod skin;

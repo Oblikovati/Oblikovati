@@ -6,6 +6,7 @@
 use super::{
     SubdCage, SubdError,
     borders::{border_edges, face_edges},
+    bridge_rails::{BridgeShape, PathFrames, Rail, RailForm},
 };
 use crate::{surfacing::curve_tools::GEOM_EPS, tolerances::INTEGER_ROUND_TOL, vec3};
 use std::collections::{BTreeMap, BTreeSet};
@@ -59,15 +60,16 @@ impl SubdCage {
     /// the borders have the same number of edges. Sides that look away from each other get a
     /// tunnel through the body, and all other sides get an arch outside it.
     ///
-    /// Example: `let ring = cage.bridged(&[vec![0], vec![1]], path)?;`
+    /// Example: `let ring = cage.bridged(&[vec![0], vec![1]], path, BridgeShape::Blend)?;`
     pub(crate) fn bridged(
         &self,
         sides: &[Vec<usize>; 2],
         path: BridgePath,
+        shape: BridgeShape<'_>,
     ) -> Result<SubdCage, SubdError> {
         let removed = self.bridge_sides(sides)?;
         let holes = [self.hole(&sides[0])?, self.hole(&sides[1])?];
-        let tube = Tube::new(self, &holes, path)?;
+        let tube = Tube::new(self, &holes, (path, shape))?;
         let kept = self.faces.iter().enumerate();
         let kept = kept.filter(|(face, _)| !removed.contains(face));
         let mut faces: Vec<_> = kept.map(|(_, face)| face.clone()).collect();
@@ -76,6 +78,19 @@ impl SubdCage {
         let rings = tube.rings(&mut cage.vertices);
         faces.extend(rings.windows(2).flat_map(|pair| row(&pair[0], &pair[1])));
         cage.with_faces(faces)
+    }
+
+    /// The turns of a bridge from `side` that are nearest to a rotation: it goes on by complete
+    /// edges.
+    ///
+    /// Example: `let twists = cage.nearest_twists(&[0], 80.0)?;` is a quarter for a face with 4 edges.
+    pub(crate) fn nearest_twists(
+        &self,
+        side: &[usize],
+        rotation_deg: f64,
+    ) -> Result<f64, SubdError> {
+        let count = self.hole(side)?.vertices.len() as f64;
+        Ok((rotation_deg * count / 360.0).round() / count)
     }
 
     /// The faces of both sides. A face can be in one side only.
@@ -94,11 +109,9 @@ impl SubdCage {
     /// A rail on an edge of the body makes a wall without thickness between the bridge and the
     /// faces beside it. This occurs for a tunnel between two sides at a corner of a box.
     fn refuse_rails_on_edges(&self, tube: &Tube, kept: &[Vec<usize>]) -> Result<(), SubdError> {
-        let rails = tube
-            .rails
-            .iter()
-            .filter(|rail| rail.ends[0] != rail.ends[1]);
-        let middles: Vec<_> = rails.map(|rail| rail.point(0.5)).collect();
+        let rails = tube.rails.iter().enumerate();
+        let rails = rails.filter(|(_, rail)| rail.ends[0] != rail.ends[1]);
+        let middles: Vec<_> = rails.map(|(at, _)| tube.point(at, 0.5)).collect();
         let has_rail = |edge: &[usize; 2]| {
             let [a, b] = edge.map(|vertex| self.vertices[vertex]);
             let length = vec3::dist(a, b);
@@ -161,31 +174,43 @@ fn one_loop(border: Vec<[usize; 2]>) -> Result<Vec<usize>, SubdError> {
 /// The rails from the first hole to the second hole.
 struct Tube {
     rails: Vec<Rail>,
+    form: RailForm,
     rows: usize,
     /// The number of rails that the twist goes over from the first ring to the last ring.
     shift: f64,
 }
 
-/// A curve with a start and an end vertex, their places, and the directions there.
-struct Rail {
-    ends: [usize; 2],
-    places: [Vector; 2],
-    tangents: [Vector; 2],
+fn rail_form(
+    holes: &[Hole; 2],
+    rows: usize,
+    shape: BridgeShape<'_>,
+) -> Result<RailForm, SubdError> {
+    Ok(match shape {
+        BridgeShape::Straight => RailForm::Straight,
+        BridgeShape::Blend => RailForm::Blend(vec![tangents(holes); holes[0].vertices.len()]),
+        BridgeShape::Along(curve) => {
+            let centers = holes.each_ref().map(|hole| hole.center);
+            RailForm::Along(PathFrames::new(curve, rows, centers)?)
+        }
+    })
 }
 
 impl Tube {
-    fn new(cage: &SubdCage, holes: &[Hole; 2], path: BridgePath) -> Result<Self, SubdError> {
+    fn new(
+        cage: &SubdCage,
+        holes: &[Hole; 2],
+        (path, shape): (BridgePath, BridgeShape<'_>),
+    ) -> Result<Self, SubdError> {
         let shift = path.checked_shift(holes.each_ref().map(|hole| hole.vertices.len()))?;
-        let tangents = tangents(holes);
         let starts = holes[0].vertices.iter().copied();
         let ends = starts.zip(nearest_order(cage, holes));
         let rail = |(a, b): (usize, usize)| Rail {
             ends: [a, b],
             places: [cage.vertices[a], cage.vertices[b]],
-            tangents,
         };
         Ok(Self {
             rails: ends.map(rail).collect(),
+            form: rail_form(holes, path.rows, shape)?,
             rows: path.rows,
             shift,
         })
@@ -212,36 +237,19 @@ impl Tube {
         }
         let turned = self.shift * along;
         let beside = [turned.floor(), turned.floor() + 1.0];
-        let [a, b] = beside.map(|step| self.rails[self.rail_after(at, step)].point(along));
+        let [a, b] = beside.map(|step| self.point(self.rail_after(at, step), along));
         vertices.push(vec3::lerp(a, b, turned - turned.floor()));
         vertices.len() - 1
+    }
+
+    fn point(&self, at: usize, along: f64) -> Vector {
+        self.form.point((at, &self.rails[at]), along)
     }
 
     /// The rail that is `steps` rails after the rail `at`.
     fn rail_after(&self, at: usize, steps: f64) -> usize {
         let count = self.rails.len();
         (at + steps.rem_euclid(count as f64) as usize) % count
-    }
-}
-
-impl Rail {
-    /// A cubic curve through both ends. Its speed is the speed of a circular arc with the same
-    /// chord and turn, thus parallel sides get straight rails and sides in one plane an arch.
-    fn point(&self, along: f64) -> Vector {
-        let [start, end] = self.places;
-        let [from, to] = self.tangents;
-        let half_turn = ((1.0 + vec3::dot(from, to)) / 2.0).clamp(0.0, 1.0).sqrt();
-        let speed = vec3::dist(start, end) * 2.0 / (1.0 + half_turn);
-        let (t, rest) = (along, 1.0 - along);
-        let ends = vec3::add(
-            vec3::scale(start, rest * rest * (1.0 + 2.0 * t)),
-            vec3::scale(end, t * t * (1.0 + 2.0 * rest)),
-        );
-        let bend = vec3::sub(
-            vec3::scale(from, rest * rest * t),
-            vec3::scale(to, t * t * rest),
-        );
-        vec3::add(ends, vec3::scale(bend, speed))
     }
 }
 

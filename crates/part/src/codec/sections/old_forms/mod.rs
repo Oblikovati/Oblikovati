@@ -6,6 +6,7 @@
 //! the program knows the old shape, and a saved file has only present forms.
 mod body_keys;
 mod cage_numbers;
+mod face_counts;
 
 use super::{DocumentPackage, PackageCodecError, RawDocumentPackage, Value};
 use crate::{
@@ -17,6 +18,7 @@ use crate::{
     },
 };
 use cage_numbers::CageNumbers;
+use face_counts::raise_face_counts;
 use std::collections::BTreeSet;
 
 /// A file that has only present forms, and the forms that it had before.
@@ -107,6 +109,7 @@ fn replace_forms(program: &mut PartFeatureProgramRecipe) -> Result<Vec<OldForm>,
 
 fn replace_form(form: &mut FreeformRecipe) -> Result<CageNumbers, String> {
     form.version = FORM_VERSION;
+    form.primitives.iter_mut().for_each(raise_face_counts);
     CageNumbers::of(&FreeformDefinition::from_recipe(form.clone())?)
 }
 

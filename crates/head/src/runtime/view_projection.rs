@@ -6,6 +6,7 @@ mod vector_buttons;
 use super::DesktopRuntime;
 use oblikovati_command_core::{InteractiveTool, PanelValue};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
 pub(super) use vector_buttons::RetainedVector;
 
 /// A tool that can project along the view.
@@ -18,7 +19,7 @@ struct ViewTool {
     is_default: bool,
 }
 
-const TOOLS: [ViewTool; 5] = [
+const TOOLS: [ViewTool; 6] = [
     ViewTool {
         command: "Surface.FilletFlange",
         choice: "draftVector",
@@ -49,6 +50,12 @@ const TOOLS: [ViewTool; 5] = [
         view: "View Based",
         is_default: true,
     },
+    ViewTool {
+        command: "Surface.EditSubdiv",
+        choice: "curveProjection",
+        view: "View",
+        is_default: false,
+    },
 ];
 /// The hidden field that takes the direction.
 const DIRECTION: &str = "viewDirection";
@@ -76,10 +83,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 }
 
 fn needs_direction(tool: &dyn InteractiveTool, field: &str) -> bool {
-    let Some(kind) = TOOLS.iter().find(|kind| kind.command == tool.command_id()) else {
-        return false;
-    };
     let values = tool.commit_values();
+    let mut kinds = TOOLS
+        .iter()
+        .filter(|kind| kind.command == tool.command_id());
+    kinds.any(|kind| reads_camera(kind, &values, field))
+}
+
+fn reads_camera(kind: &ViewTool, values: &BTreeMap<String, PanelValue>, field: &str) -> bool {
     let is_view = values.get(kind.choice).map_or(
         kind.is_default,
         |value| matches!(value, PanelValue::Choice(choice) if choice == kind.view),

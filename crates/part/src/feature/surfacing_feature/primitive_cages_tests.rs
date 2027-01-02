@@ -3,6 +3,7 @@
 use super::*;
 use crate::feature::freeform::{
     FreeformCylinderSpec, FreeformDefinition, FreeformPlaneSpec, FreeformThickenOp,
+    FreeformTorusSpec,
 };
 
 fn cage_of(form: &FreeformDefinition) -> SubdCage {
@@ -30,6 +31,34 @@ fn a_capped_cylinder_has_caps_and_all_faces_along_its_axis() {
         cage_of(&form).faces.len()
     };
     assert_eq!((faces(spec), faces(open)), (26, 24));
+}
+
+/// A cage with more faces than the recipe would be a wrong result without a message.
+#[test]
+fn a_form_has_the_least_numbers_of_faces_that_its_recipe_can_have() {
+    let sheet = FreeformPlaneSpec {
+        length_faces: 1,
+        width_faces: 1,
+        ..FreeformPlaneSpec::default()
+    };
+    let can = FreeformCylinderSpec {
+        diameter_faces: 3,
+        height_faces: 1,
+        capped: false,
+        ..FreeformCylinderSpec::default()
+    };
+    let ring = FreeformTorusSpec {
+        radius_faces: 3,
+        ring_faces: 3,
+        ..FreeformTorusSpec::default()
+    };
+    let forms = [
+        FreeformDefinition::from_plane(sheet, true),
+        FreeformDefinition::from_cylinder(can, true),
+        FreeformDefinition::from_torus(ring, true),
+    ];
+    let faces = forms.map(|form| cage_of(&form.unwrap()).faces.len());
+    assert_eq!(faces, [1, 3, 9]);
 }
 
 /// The plane XZ has its normal along y, thus the thickness goes along y.

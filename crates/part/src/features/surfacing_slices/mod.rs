@@ -57,6 +57,7 @@ mod edits_network;
 #[cfg(test)]
 mod edits_network_tests;
 mod edits_stitch;
+mod face_ranges;
 pub(crate) mod fill_panel;
 pub(crate) mod fillet_panel;
 mod fillet_shape_panel;
@@ -160,7 +161,7 @@ pub(crate) fn follow_edit(
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         place_tool::COMMAND => place_tool::follow_edit(values, parameters),
         surface_repair::EDIT_MESH_COMMAND => surface_repair::follow_edit(field, values),
-        _ => {}
+        _ => face_ranges::follow_edit(command, field, values, parameters),
     }
 }
 
