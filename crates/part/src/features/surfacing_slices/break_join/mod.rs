@@ -36,9 +36,9 @@ const SECTIONS: &[SectionBlueprint] = &[open_section(
             default_selected: ACTIONS[0],
             radio: true,
         },
-        one_pick(CURVE, "Curve", SelectorKind::Edge),
+        one_pick(CURVE, "Curve", SelectorKind::Curve),
         one_pick(KEYPOINT, "Keypoint", SelectorKind::Vertex),
-        picks(CURVES, "Curves", SelectorKind::Edge, 2, Some(2)),
+        picks(CURVES, "Curves", SelectorKind::Curve, 2, Some(2)),
     ],
 )];
 

@@ -3,10 +3,14 @@
 use super::*;
 use crate::{
     feature::surfacing_feature::{BridgeForm, BridgeProfile, CageTool},
-    features::surfacing_slices::subdiv_tools::ARGS,
+    features::{
+        arg_schema::contract::fields_of,
+        surfacing_slices::subdiv_tools::table::{SUBDIV_TOOLS, args_of},
+    },
 };
-use oblikovati_api::wire::featureargs::{CagePathPoint, EditSubdiv, SurfacingEntityRef};
+use oblikovati_api::wire::featureargs::EditSubdiv;
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 /// The vertices of the sheet on its side at X = 5 cm.
 fn side(part: &mut Fixture, id: u64) -> PanelValue {
@@ -271,71 +275,14 @@ fn a_bridge_of_an_old_file_keeps_its_form() {
     assert_eq!(serde_json::to_value(extrude).unwrap(), old);
 }
 
-/// A complete request of the contract type has no name that the table does not have.
+/// An argument of the contract that no operation reads would have no effect and no message.
 #[test]
-fn the_table_has_the_arguments_of_the_contract() {
-    let target = || {
-        Some(Box::new(SurfacingEntityRef {
-            feature_id: 1,
-            ..Default::default()
-        }))
-    };
-    let request = EditSubdiv {
-        picks: Some(vec![[0, 1]]),
-        other_picks: Some(vec![[0, 1]]),
-        keep_original: true,
-        edge_loop: true,
-        piece: Some(Box::new(1)),
-        distance: "1".into(),
-        share: Some(Box::new(0.5)),
-        divisions: 1,
-        crown: Some(Box::new(1.0)),
-        bridges_faces: true,
-        rotation: "1".into(),
-        flip1: true,
-        flip2: true,
-        bridge_profile: "linear".into(),
-        path: target(),
-        sharpness: Some(Box::new(1.0)),
-        cut_path: Some(vec![CagePathPoint { edge: 1, at: 0.5 }]),
-        direction_type: "normal".into(),
-        direction: Some(vec![1.0]),
-        weld_together: Some(Box::new(true)),
-        edges_as_new_bodies: true,
-        single_face: true,
-        both_sides: true,
-        edge_flow: true,
-        crosses: true,
-        one_face: true,
-        normal: Some(vec![1.0]),
-        adaptive: true,
-        lock_ends: Some(Box::new(true)),
-        mode: "smooth".into(),
-        strength: Some(Box::new(1.0)),
-        crease_edges: true,
-        tolerance: "1".into(),
-        align_target: target(),
-        align: "controlCage".into(),
-        approximation: 3,
-        projection: "closest".into(),
-        distribution: "parameter".into(),
-        range_start: Some(Box::new(0.0)),
-        range_end: Some(Box::new(1.0)),
-        plane: "xy".into(),
-        ..Default::default()
-    };
-    let request = serde_json::to_value(request).unwrap();
-    let mut given: Vec<&str> = request
-        .as_object()
-        .unwrap()
-        .keys()
-        .map(String::as_str)
-        .collect();
-    let mut known: Vec<&str> = ARGS.names();
-    known.retain(|name| *name != "name");
-    given.sort_unstable();
-    known.sort_unstable();
-    assert_eq!(given, known);
+fn each_argument_of_the_contract_has_an_operation() {
+    let operations = SUBDIV_TOOLS.iter().map(|(_, name)| args_of(name));
+    let read: BTreeSet<&str> = operations.flatten().collect();
+    let contract = fields_of::<EditSubdiv>().into_iter().map(|(name, _)| name);
+    let contract: BTreeSet<&str> = contract.collect();
+    assert_eq!(read, contract);
 }
 
 fn refusal(part: &mut Fixture, args: Value) -> String {

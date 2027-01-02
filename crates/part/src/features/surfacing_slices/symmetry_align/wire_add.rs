@@ -11,7 +11,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_plane_ref::resolve_origin_or_work_plane,
         wire_surfacing_fillets::resolve_set_surface,
@@ -28,7 +28,7 @@ use crate::{
     },
 };
 use oblikovati_api::wire::featureargs::{
-    KIND_SYMMETRY_PLANE_ALIGN, SurfacingEntityRef, SymmetryPlaneAlign,
+    self, KIND_SYMMETRY_PLANE_ALIGN, SurfacingEntityRef, SymmetryPlaneAlign,
 };
 use serde_json::Value;
 
@@ -40,15 +40,12 @@ const SIDES: [SurfaceBoundaryEdge; 4] = [
 ];
 
 pub(crate) const SYMMETRY_ALIGN_ARGS: ArgTable = ArgTable {
-    object: &[TARGET],
-    text: &[PLANE, SCALE],
-    boolean: &[PROJECT],
     choice: &[
         (EDGE, &[EDGES[0].1, EDGES[1].1, EDGES[2].1, EDGES[3].1]),
         (CURVE_END, &[ENDS[0].1, ENDS[1].1]),
         (CONTINUITY, &["g0", "g1", "g2", "g3"]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SymmetryPlaneAlign>)
 };
 
 /// Align one side of a surface, or one end of a free curve, to its image, in the place of the source.

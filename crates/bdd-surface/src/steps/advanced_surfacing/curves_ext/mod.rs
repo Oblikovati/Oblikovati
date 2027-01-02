@@ -31,7 +31,7 @@ mod keypoints_b;
 mod planarize;
 mod project_closed;
 mod project_curve;
-mod project_inputs;
+pub(super) mod project_inputs;
 mod saved_sections;
 mod section_curves;
 mod sketch_curve;

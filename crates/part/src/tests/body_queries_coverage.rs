@@ -16,8 +16,8 @@ use crate::kernel::body_queries::{
     compute_surface_curvature, curve_curvature_and_normal, shape_to_brep_model,
 };
 use crate::kernel::{
-    AnalyticEdgeAxisKind, CertifiedNamedSolidEvaluator, CutEdgeCurve2D, NamedSolid,
-    PrismResolution, PrismResolutionPolicy,
+    AnalyticEdgeAxisKind, CertifiedNamedSolidEvaluator, NamedSolid, PrismResolution,
+    PrismResolutionPolicy,
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchPlane, SketchPlaneOptions};
 use crate::tests::harness::{TestHistory, document_snapshot};
@@ -31,6 +31,7 @@ use oblikovati_api::wire::{
     FACE_EVAL_CLOSEST_POINT, FACE_EVAL_NORMAL_AT_PARAM, FACE_EVAL_POINT_AT_PARAM,
     FACE_EVAL_TANGENTS,
 };
+use oblikovati_foundation::PlanarCurve;
 use oblikovati_sketch::DocumentSketchId;
 use std::str::FromStr;
 
@@ -389,10 +390,10 @@ fn differential_nurbs_work_plane_cut_edges_and_face_match() {
     let opts = SketchPlaneOptions::default();
     let mid = SketchPlane::from_origin_normal([0., 0., 1.], [0., 0., 1.], opts).unwrap();
     let bc = bs.section_curves_on_plane(&bh, bg, mid).unwrap();
-    assert!(bc.len() == 4 && bc.iter().all(|c| matches!(c, CutEdgeCurve2D::Line { .. })));
+    assert!(bc.len() == 4 && bc.iter().all(|c| matches!(c, PlanarCurve::Segment { .. })));
     let cc = cs.section_curves_on_plane(&ch, cg, mid).unwrap();
     assert!(cc.iter().any(
-        |c| matches!(c, CutEdgeCurve2D::Circle { radius, .. } if (*radius - 2.).abs() < 1e-4)
+        |c| matches!(c, PlanarCurve::Arc(arc) if arc.is_closed() && (arc.radii[0] - 2.).abs() < 1e-4)
     ));
 
     let bm = |p, n| {

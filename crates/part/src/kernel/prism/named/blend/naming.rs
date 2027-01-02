@@ -28,6 +28,9 @@ pub struct BlendNamedData {
     pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
     pub(super) cached_body_properties:
         std::sync::Arc<std::sync::OnceLock<crate::kernel::AnalyticBodyProperties>>,
+    /// The boxes of the faces for a pick, made at the first one (#4482).
+    pub(in crate::kernel::prism::named) sight_index:
+        std::sync::Arc<std::sync::OnceLock<sight_index::SightIndex>>,
     pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
 }
 

@@ -91,27 +91,6 @@ const WEIGHTS: [&str; 2] = ["blend13", "blend24"];
 const INFLUENCES: [&str; 2] = ["influence13", "influence24"];
 const MIDPOINT: &str = "insertAtMidpoint";
 
-pub(super) const TEXT_ARGS: &[&str] = &[
-    "crown",
-    BOUNDARIES[0].continuity,
-    BOUNDARIES[1].continuity,
-    BOUNDARIES[2].continuity,
-    BOUNDARIES[3].continuity,
-    BOUNDARIES[0].angle,
-    BOUNDARIES[1].angle,
-    BOUNDARIES[2].angle,
-    BOUNDARIES[3].angle,
-    BLEND,
-];
-pub(super) const NUMBER_ARGS: &[&str] = &[WEIGHTS[0], WEIGHTS[1], INFLUENCES[0], INFLUENCES[1]];
-pub(super) const SWITCH_ARGS: &[&str] = &[
-    BOUNDARIES[0].rebuild,
-    BOUNDARIES[1].rebuild,
-    BOUNDARIES[2].rebuild,
-    BOUNDARIES[3].rebuild,
-    MIDPOINT,
-];
-
 const fn order_row(at: usize, label: &'static str) -> FieldBlueprint {
     let names = &[
         "Free Boundary",

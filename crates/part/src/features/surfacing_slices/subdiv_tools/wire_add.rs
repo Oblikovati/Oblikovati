@@ -19,7 +19,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{live_sources, surface_reference},
     },
@@ -75,57 +75,7 @@ pub(super) mod keys {
 }
 use keys as k;
 
-pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &[
-        k::OPERATION,
-        k::DISTANCE,
-        k::ROTATION,
-        k::BRIDGE_PROFILE,
-        k::DIRECTION_TYPE,
-        k::MODE,
-        k::TOLERANCE,
-        k::ALIGN,
-        k::PROJECTION,
-        k::DISTRIBUTION,
-        k::PLANE,
-    ],
-    integer: &[k::DIVISIONS, k::PIECE, k::APPROXIMATION],
-    number: &[
-        k::SHARE,
-        k::CROWN,
-        k::SHARPNESS,
-        k::STRENGTH,
-        k::RANGE[0],
-        k::RANGE[1],
-    ],
-    boolean: &[
-        k::KEEP_ORIGINAL,
-        k::EDGE_LOOP,
-        k::BRIDGES_FACES,
-        k::FLIPS[0],
-        k::FLIPS[1],
-        k::WELD_TOGETHER,
-        k::AS_NEW_BODIES,
-        k::SINGLE_FACE,
-        k::BOTH_SIDES,
-        k::EDGE_FLOW,
-        k::CROSSES,
-        k::ONE_FACE,
-        k::ADAPTIVE,
-        k::LOCK_ENDS,
-        k::CREASE_EDGES,
-    ],
-    list: &[
-        k::BODIES,
-        k::PICKS,
-        k::OTHER_PICKS,
-        k::CUT_PATH,
-        k::DIRECTION,
-        k::NORMAL,
-    ],
-    object: &[k::PATH, k::ALIGN_TARGET],
-    ..NO_ARGS
-};
+pub(crate) const ARGS: ArgTable = ArgTable::of(fields_of::<EditSubdiv>);
 
 /// Change subdivision bodies. The result takes the place of all of them, or it is a new body.
 pub(crate) fn add(

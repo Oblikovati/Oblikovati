@@ -15,32 +15,15 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::resolve_canonical_surface,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
-    integer: &[
-        "degree",
-        "spans",
-        "iterations",
-        "solution",
-        "maxSpans",
-        "cvs",
-    ],
-    number: &["smoothing", "maxSpansFactor"],
-    text: &["surface", "plane", "distance", "tolerance"],
-    boolean: &[
-        "lockEnds",
-        "cutLoops",
-        KEEP_ORIGINALS,
-        "automaticDirection",
-        "smooth",
-    ],
-    object: &["curve", OTHER_CURVES[0], OTHER_CURVES[1]],
     choice: &[
         (
             "operation",
@@ -61,7 +44,54 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
         ("direction2", &[AXES[0].1, AXES[1].1, AXES[2].1]),
         ("keep", &[KEPT_PARTS[0].1, KEPT_PARTS[1].1]),
     ],
-    ..NO_ARGS
+    limited: &[
+        ("moreCurves", &[]),
+        ("offsetMode", &["automatic"]),
+        ("offsetMeasure", &["arcLength"]),
+        ("deviationTolerance", &[]),
+        ("minimumSpanLength", &[]),
+        ("bothSides", &["false"]),
+        ("attach", &["false"]),
+        ("restoreConnection", &["false"]),
+        ("blendContinuity", &["none"]),
+        ("startCondition", &["free"]),
+        ("endCondition", &["free"]),
+        ("trimType", &[]),
+        ("cutters", &[]),
+        ("keptPieces", &[]),
+        ("rangeStart", &["0"]),
+        ("rangeEnd", &["1"]),
+        ("points", &[]),
+        ("end", &["end"]),
+        ("movedEnd", &["end"]),
+        ("position", &[]),
+        ("fixedEnd", &["locked"]),
+        ("sectionMode", &["segment"]),
+        ("sliceOutput", &["curve"]),
+        ("criterion", &["geometry"]),
+        ("parameters", &[]),
+        ("count", &["0"]),
+        ("repeat", &["0"]),
+        ("rail1", &[]),
+        ("rail2", &[]),
+        ("param1", &[]),
+        ("param2", &[]),
+        ("transform", &["translate"]),
+        ("targetUv", &[]),
+        ("targetCurves", &[]),
+        ("matchPosition", &["true"]),
+        ("matchTangent", &["true"]),
+        ("matchCurvature", &["false"]),
+        ("keepTangentLength", &["false"]),
+        ("tangentAlign", &["normal"]),
+        ("parameter", &[]),
+        ("tangentScale", &["0"]),
+        ("rotation", &[]),
+        ("reverse", &["false"]),
+        ("region", &["local"]),
+        ("contactTolerance", &[]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::EditCurve>)
 };
 
 fn resolve_curve_refs(

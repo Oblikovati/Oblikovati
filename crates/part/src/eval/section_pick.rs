@@ -48,17 +48,6 @@ impl EvaluatedPart {
         failure.map_or(Ok(None), Err)
     }
 
-    /// The sketch curve at the cursor, or else the edge.
-    pub(super) fn edge_or_curve_item(
-        &self,
-        sight: &Sight<'_>,
-    ) -> Result<Option<String>, DomainError> {
-        match self.curve_item(sight, false) {
-            Some(curve) => Ok(Some(curve)),
-            None => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
-        }
-    }
-
     /// A work axis at the cursor, or else a line of a sketch.
     pub(super) fn axis_or_line_item(&self, sight: &Sight<'_>) -> Option<String> {
         let axis = self.axis_item(sight);

@@ -9,7 +9,7 @@ use crate::{
     feature::FeatureId,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
     },
     surfacing::{
@@ -18,6 +18,7 @@ use crate::{
         uv_directions::UvChange,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 /// The API name of each result for the normals of a mirror image. The first one is the default.
@@ -29,20 +30,15 @@ const CHANGES: [(&str, UvChange); 3] = [
 ];
 
 pub(crate) const OBJECT_COPY_ARGS: ArgTable = ArgTable {
-    integer: &[STORED, TIMES],
-    list: &[TRANSLATION, ROTATION, SCALE],
-    object: &[SOURCE],
     choice: &[(GEOMETRY, &[GEOMETRIES[0].1, GEOMETRIES[1].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::DuplicateObject>)
 };
 pub(crate) const OBJECT_MIRROR_ARGS: ArgTable = ArgTable {
-    integer: &[STORED],
-    object: &[SOURCE],
     choice: &[
         (MIRROR_PLANE, &[PLANES[0].1, PLANES[1].1, PLANES[2].1]),
         (NORMALS, &[REFLECTED, "swapUv", "reverseU", "reverseV"]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::DuplicateMirror>)
 };
 
 /// Copy number `times` of an object in a row of copies.

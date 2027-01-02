@@ -29,7 +29,7 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
 const FIELDS: &[FieldBlueprint] = &[
     refit::TYPE_FIELD,
     refit::REFERENCE_FIELD,
-    one_pick("curve", "Curve", SelectorKind::Edge),
+    one_pick("curve", "Curve", SelectorKind::Curve),
     refit::CHANGE_DEGREE,
     quantity("degree", "Degree", Dimension::Unitless, "3"),
     quantity("spans", "Spans", Dimension::Unitless, "4"),

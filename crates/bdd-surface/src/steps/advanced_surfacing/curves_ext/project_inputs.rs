@@ -21,10 +21,12 @@ use serde_json::json;
 
 pub(super) const PATCH: &str = "ProjPatch";
 pub(super) const SOURCE: &str = "ProjSourceCurve";
+/// The line that the vector object follows.
+pub(in crate::steps::advanced_surfacing) const GUIDE: &str = "Guide";
 /// The Model Browser row of the vector object.
-pub(super) const AXIS_ROW: &str = "Work Axis1";
+pub(in crate::steps::advanced_surfacing) const AXIS_ROW: &str = "Work Axis1";
 /// A direction that is not a principal direction, from the source beside the arch through it.
-pub(super) const GUIDE_DIRECTION: Point3 = [1.0, 0.1, 0.1];
+pub(in crate::steps::advanced_surfacing) const GUIDE_DIRECTION: Point3 = [1.0, 0.1, 0.1];
 /// Over the low side of the arch, less than 17.5 mm from it, and not over its middle, because the
 /// steps click the arch there.
 pub(super) const ABOVE: [Point3; 4] = [
@@ -40,7 +42,7 @@ const BESIDE: [Point3; 4] = [
     [-3.0, 5.0, 0.5],
     [-3.0, 7.0, 0.6],
 ];
-const GUIDE_START: Point3 = [-7.0, -3.0, 0.0];
+pub(in crate::steps::advanced_surfacing) const GUIDE_START: Point3 = [-7.0, -3.0, 0.0];
 const GUIDE_LENGTH: f64 = 5.0;
 /// Distance in cm of the camera from the place that it shows.
 const CAMERA_CM: f64 = 40.0;
@@ -59,9 +61,9 @@ pub(super) fn add_beside(world: &mut BddWorld) {
 }
 
 /// A work axis along a line, made with its panel.
-pub(super) fn add_vector_object(world: &mut BddWorld) {
+pub(in crate::steps::advanced_surfacing) fn add_vector_object(world: &mut BddWorld) {
     let at = |length: f64| std::array::from_fn(|i| GUIDE_START[i] + length * GUIDE_DIRECTION[i]);
-    create_keypoint_line(world, "Guide", GUIDE_START, at(GUIDE_LENGTH));
+    create_keypoint_line(world, GUIDE, GUIDE_START, at(GUIDE_LENGTH));
     begin(world, "WorkAxis.FromGeometry");
     pick_edge_near(world, "Edge", at(GUIDE_LENGTH / 2.0));
     expect::field_value(world, "Edge", "1/1");
@@ -70,7 +72,7 @@ pub(super) fn add_vector_object(world: &mut BddWorld) {
 }
 
 /// Make the selection `field` of the open panel active, and click the browser row `row`.
-pub(super) fn pick_row(world: &mut BddWorld, field: &str, row: &str) {
+pub(in crate::steps::advanced_surfacing) fn pick_row(world: &mut BddWorld, field: &str, row: &str) {
     for (name, role) in [(field, "button"), (row, "tree item")] {
         let clicked = world.click_widget_with_role(name, role);
         clicked.unwrap_or_else(|e| panic!("click the {role} {name:?}: {e}"));

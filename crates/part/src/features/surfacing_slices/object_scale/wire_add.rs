@@ -6,12 +6,12 @@ use super::{
         source_args::SourceArgs,
     },
     ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
-    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, SOURCE, STEP,
+    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, STEP,
 };
 use crate::{
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
     },
     surfacing::{
@@ -19,21 +19,14 @@ use crate::{
         object_placement::ObjectPlacement,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
-pub(crate) const AXIS_SCALE_ARGS: ArgTable = ArgTable {
-    text: &[AXIS_PLANE],
-    list: &[SCALES, PIVOT],
-    object: &[SOURCE],
-    ..NO_ARGS
-};
+pub(crate) const AXIS_SCALE_ARGS: ArgTable =
+    ArgTable::of(fields_of::<featureargs::ScaleNonProportional>);
 pub(crate) const ROTATIONAL_SCALE_ARGS: ArgTable = ArgTable {
-    integer: &[STEP, DIVISIONS],
-    text: &[FACTOR, ANGLE],
-    list: &[PIVOT, ROTATE_PIVOT],
-    object: &[SOURCE],
     choice: &[(PLANE, &[PLANES[0].1, PLANES[1].1, PLANES[2].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::RotationalScale>)
 };
 
 /// Change the size of an object in X, Y and Z about a pivot.
