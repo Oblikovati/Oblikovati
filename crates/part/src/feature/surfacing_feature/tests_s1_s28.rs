@@ -2,10 +2,13 @@
 //! Targeted unit tests for M49 Product Fix 2 (S1–S3, S7–S8, S15/S20/S21/S28, S24).
 
 use super::*;
-use crate::surfacing::fillets_blends::{FilletTrimType, SurfaceFilletMode};
+use crate::surfacing::fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{
-    SkinCrownMode, SkinOptions, primitive_plane, skin::SkinTopology,
+    NurbsSurfacePatch, SkinCrownMode, SkinOptions, primitive_plane, skin::SkinTopology,
 };
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
+use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
+use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 
 fn base_plane() -> NurbsSurfacePatch {
     primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 4.0, 4.0).expect("plane")
