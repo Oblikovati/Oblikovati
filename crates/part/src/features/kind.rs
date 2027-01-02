@@ -138,6 +138,8 @@ pub enum PartFeatureKind {
     TubeFlange,
     PanelGap,
     VariableSurfaceOffset,
+    ShellStitch,
+    SetPlanar,
 }
 
 impl PartFeatureKind {
@@ -270,6 +272,8 @@ impl PartFeatureKind {
         Self::TubeFlange,
         Self::PanelGap,
         Self::VariableSurfaceOffset,
+        Self::ShellStitch,
+        Self::SetPlanar,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

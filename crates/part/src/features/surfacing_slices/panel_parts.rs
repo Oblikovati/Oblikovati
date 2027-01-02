@@ -142,6 +142,12 @@ pub(super) const RESET: FieldBlueprint = FieldBlueprint::Button {
     press: |values| values.retain(|_, value| matches!(value, PanelValue::Selection(_))),
 };
 
+/// A button that the panel window itself uses, thus it changes no value.
+pub(super) const fn window_button(id: &'static str, label: &'static str) -> FieldBlueprint {
+    let press = |_: &mut InitialPanelValues| {};
+    FieldBlueprint::Button { id, label, press }
+}
+
 pub(super) fn number(value: f64) -> PanelValue {
     expr_val(value, "")
 }

@@ -140,3 +140,15 @@ fn an_offset_without_a_trim_is_written_as_before_and_opens() {
     assert_eq!(&old, surface.operation());
     assert_eq!(reach(&mut part, 1.0), [0, 6000]);
 }
+
+/// FUNCTIONAL.md of the offset: "Shrink to Trim: offsets only the trimmed region".
+#[test]
+fn shrink_to_trim_offsets_only_the_trimmed_region() {
+    for (shrinks, sides) in [(true, [0, 3000]), (false, [0, 6000])] {
+        let (mut part, _) = cut_surface("divide");
+        let key = face_key(&mut part, [1.5, 3.0, 0.0]);
+        let args = json!({ "surfaceKeys": [key], "distance": "10 mm", "shrinkToTrim": shrinks });
+        part.add("surfaceOffset", args);
+        assert_eq!(reach(&mut part, 1.0), sides, "shrinkToTrim {shrinks}");
+    }
+}

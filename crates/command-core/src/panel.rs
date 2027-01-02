@@ -42,18 +42,19 @@ impl SelectorKind {
     /// ```
     pub const SURFACE_POINTS: &str = "surface_points";
 
-    /// True for a field with points at each place of a surface. A panel with two of these fields has
-    /// a word before [`Self::SURFACE_POINTS`] in each identifier.
+    /// True for the identifier of a field that takes places of a surface. A panel with more than
+    /// one such field adds a word before or after [`Self::SURFACE_POINTS`].
     ///
     /// # Example
     /// ```
     /// use oblikovati_command_core::SelectorKind;
     /// assert!(SelectorKind::takes_surface_points("source_surface_points"));
-    /// assert!(!SelectorKind::takes_surface_points("points"));
+    /// assert!(SelectorKind::takes_surface_points("surface_points_discard"));
+    /// assert!(!SelectorKind::takes_surface_points("surfaces"));
     /// ```
     #[must_use]
-    pub fn takes_surface_points(field: &str) -> bool {
-        field.ends_with(Self::SURFACE_POINTS)
+    pub fn takes_surface_points(id: &str) -> bool {
+        id.contains(Self::SURFACE_POINTS)
     }
 
     /// True when `item` of a [`Self::Section`] field is an open curve or an edge, and not a closed

@@ -31,5 +31,6 @@ fn a_complete_or_optional_selection_is_not_missing() {
 #[test]
 fn only_ok_and_apply_accept_a_panel() {
     assert!(accepts_panel("OK") && accepts_panel("Apply"));
+    assert!(accepts_panel("Stitch"));
     assert!(!accepts_panel("Reset") && !accepts_panel("Cancel"));
 }

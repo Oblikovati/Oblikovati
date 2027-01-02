@@ -7,6 +7,30 @@ fn default_maintain_as_surface() -> bool {
     true
 }
 
+/// The tolerance of the document for gaps between surfaces, in millimeters. A document has no setting
+/// for it.
+pub(crate) const DOCUMENT_TOLERANCE_MM: f64 = 0.01; // tol:class-a-g0
+
+/// What a stitch does with its input surfaces before and after the sewing.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StitchOptions {
+    /// The tolerance is the one of the document.
+    pub use_document_tolerance: bool,
+    /// Divide each closed surface at its seam.
+    pub detach_periodic: bool,
+    /// Divide each edge that is a closed curve.
+    pub detach_single_curve_edges: bool,
+    /// The input bodies stay in the part.
+    pub keep_originals: bool,
+}
+
+impl StitchOptions {
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// Persisted Part Surface Stitch recipe (Part program version 74, source version 64).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,6 +49,9 @@ pub struct StitchRecipe {
     /// Analyze tab option: highlight near-tangent stitched boundaries.
     #[serde(default)]
     pub show_near_tangent: bool,
+    /// A stitch from an older version has no options.
+    #[serde(default, skip_serializing_if = "StitchOptions::is_default")]
+    pub options: StitchOptions,
 }
 
 /// Validated authored Stitch definition.
@@ -44,6 +71,7 @@ pub struct ResolvedStitch {
     pub maximum_tolerance_mm: f64,
     pub show_edge_conditions: bool,
     pub show_near_tangent: bool,
+    pub options: StitchOptions,
 }
 
 fn check_one_stitch_surface<'a>(
@@ -81,10 +109,22 @@ fn validate_stitch_surfaces(surfaces: &[Vec<u8>]) -> Result<Vec<FeatureId>, Stri
         .collect()
 }
 
+fn require_tolerance(tolerance_mm: f64) -> Result<(), String> {
+    match tolerance_mm.is_finite() && tolerance_mm > 0.0 {
+        true => Ok(()),
+        false => Err(format!(
+            "stitch maximum_tolerance_mm {tolerance_mm}: expected a finite positive tolerance in mm"
+        )),
+    }
+}
+
 impl StitchDefinition {
     /// Validate and construct a Stitch definition from its serialized recipe.
     /// Example: `StitchDefinition::from_recipe(recipe)?`.
-    pub fn from_recipe(recipe: StitchRecipe) -> Result<Self, String> {
+    pub fn from_recipe(mut recipe: StitchRecipe) -> Result<Self, String> {
+        if recipe.options.use_document_tolerance {
+            recipe.maximum_tolerance_mm = DOCUMENT_TOLERANCE_MM;
+        }
         if recipe.version != 1 {
             return Err(format!(
                 "stitch recipe version {}: expected 1",
@@ -92,12 +132,7 @@ impl StitchDefinition {
             ));
         }
         let surface_sources = validate_stitch_surfaces(&recipe.surfaces)?;
-        if !recipe.maximum_tolerance_mm.is_finite() || recipe.maximum_tolerance_mm <= 0.0 {
-            let tol = recipe.maximum_tolerance_mm;
-            return Err(format!(
-                "stitch maximum_tolerance_mm {tol}: expected a finite positive tolerance in mm"
-            ));
-        }
+        require_tolerance(recipe.maximum_tolerance_mm)?;
         Ok(Self {
             recipe,
             surface_sources,
@@ -129,6 +164,11 @@ impl StitchDefinition {
         self.recipe.maximum_tolerance_mm
     }
 
+    /// How the stitch uses its input surfaces; example: `definition.options().keep_originals`.
+    pub fn options(&self) -> StitchOptions {
+        self.recipe.options
+    }
+
     /// Whether Show Edge Conditions is enabled on the Analyze tab.
     pub fn show_edge_conditions(&self) -> bool {
         self.recipe.show_edge_conditions
@@ -158,6 +198,7 @@ impl StitchDefinition {
             maximum_tolerance_mm: self.recipe.maximum_tolerance_mm,
             show_edge_conditions: self.recipe.show_edge_conditions,
             show_near_tangent: self.recipe.show_near_tangent,
+            options: self.recipe.options,
         }
     }
 }

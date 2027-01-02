@@ -138,6 +138,7 @@ fn stitch_sews_two_adjacent_zero_offset_surfaces_and_reports_exact_free_edges() 
         maximum_tolerance_mm: 0.5,
         show_edge_conditions: true,
         show_near_tangent: false,
+        options: Default::default(),
     })
     .unwrap();
     let stitch_reads = stitch_def.reads();

@@ -18,6 +18,8 @@ mod straight_runs;
 pub mod trim;
 pub mod trim_3d;
 pub mod trim_chain;
+mod trim_regions;
+mod uv_arrangement;
 mod uv_notch;
 mod uv_poly;
 
@@ -52,6 +54,8 @@ pub use trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
 pub(crate) use trim_chain::trim_body_by_uv_line;
 pub use trim_chain::{trim_body_by_3d_curve, trim_body_by_plane, trim_body_with_uv_loop};
 
+pub use trim_regions::{RegionAction, RegionPin};
+pub(crate) use trim_regions::{TrimLine, require_short_projection, trim_body_at_pins};
 pub(crate) use uv_poly::point_in_polygon;
 
 use super::primary_surfaces::PrimarySurfaceError;

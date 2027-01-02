@@ -48,8 +48,6 @@ mod mirror;
 mod move_body;
 mod new_datum;
 mod own_sizes;
-#[cfg(test)]
-mod own_sizes_tests;
 mod panel_edit;
 pub(crate) mod panel_input;
 mod panel_requests;
@@ -127,6 +125,7 @@ mod wire_surfacing_studio;
 mod wire_surfacing_subd;
 mod wire_surfacing_trim;
 mod wire_threads_model;
+mod wire_trim_regions;
 mod work_axis;
 mod work_feature_edit;
 mod work_plane;
@@ -223,8 +222,6 @@ mod repeated_cut_tests;
 #[cfg(test)]
 mod revolve_direction_tests;
 #[cfg(test)]
-mod sized_datum_tests;
-#[cfg(test)]
 mod slot_tests;
 #[cfg(test)]
 mod spatial_item_tests;
@@ -240,8 +237,6 @@ mod text_emboss_tests;
 mod thread_tests;
 #[cfg(test)]
 mod tool_tests;
-#[cfg(test)]
-mod wire_plane_ref_tests;
 #[cfg(test)]
 mod wire_surfacing_assoc_tests;
 #[cfg(test)]

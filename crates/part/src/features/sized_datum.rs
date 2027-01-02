@@ -214,3 +214,7 @@ pub(super) fn lengths(doc: &PartDocument, texts: &Value) -> Result<[DatumLength;
     };
     Ok([one(0)?, one(1)?, one(2)?])
 }
+
+#[cfg(test)]
+#[path = "sized_datum_tests.rs"]
+mod tests;

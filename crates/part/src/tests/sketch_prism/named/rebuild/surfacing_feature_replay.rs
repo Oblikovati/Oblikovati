@@ -175,6 +175,7 @@ fn surfacing_skin_and_primitive_plane_produce_named_surface_bodies_and_stitch_wi
         maximum_tolerance_mm: 0.5,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options: Default::default(),
     })
     .expect("StitchDefinition accepts Skin1 + Extrude surface body keys");
 

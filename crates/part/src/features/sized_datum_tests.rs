@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sizes of work features follow a parameter, also after an edit (#4432).
-use super::{
+use super::super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, fixture, selected, typed},
 };

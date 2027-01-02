@@ -90,12 +90,15 @@ pub(crate) mod project_curve;
 pub(crate) mod refine_panels;
 pub(crate) mod reverse_uv;
 pub(crate) mod rolled_edge;
+pub(crate) mod set_planar;
 #[cfg(test)]
 mod several_bodies_tests;
 pub(crate) mod shape_panels;
 mod sketch_loop;
 pub(crate) mod skin;
 mod source_args;
+pub(crate) mod stitch_options;
+pub(crate) mod stitch_panels;
 mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
@@ -106,6 +109,8 @@ pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+mod trim_edits;
+mod trim_panel;
 mod view_vector;
 pub(crate) mod zero_transforms;
 
@@ -123,8 +128,8 @@ pub(crate) use freeform_mesh::{
     MESH_SPEC,
 };
 pub(crate) use modify::{
-    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, STITCH_SPEC,
-    SURFACE_FILLET_SPEC, TRIM_SPEC,
+    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, SURFACE_FILLET_SPEC,
+    TRIM_SPEC,
 };
 pub(crate) use primary::{
     BOUNDARY_PATCH_SPEC, BRIDGE_SURFACE_SPEC, FILL_SURFACE_SPEC, FIT_SURFACE_SPEC,

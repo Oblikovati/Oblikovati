@@ -17,6 +17,7 @@ use serde::Serialize;
 
 const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
     (PartFeatureKind::BoundaryPatch, "2.0"),
+    (PartFeatureKind::SetPlanar, "2.0"),
     (PartFeatureKind::RuledSurface, "0.5"),
     (PartFeatureKind::NetworkSurface, "0.4"),
     (PartFeatureKind::FillSurface, "0.3"),
@@ -41,6 +42,7 @@ const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
     (PartFeatureKind::ConvertToBaseFeature, "2"),
     (PartFeatureKind::Mesh, "1"),
     (PartFeatureKind::Stitch, "0.05"),
+    (PartFeatureKind::ShellStitch, "0.05"),
 ];
 
 impl PartFixture {
@@ -62,7 +64,9 @@ impl PartFixture {
 
     fn create_primary_or_modify_surface(&mut self, kind: PartFeatureKind) -> Option<u64> {
         Some(match kind {
-            PartFeatureKind::BoundaryPatch => self.create_boundary_patch(),
+            PartFeatureKind::BoundaryPatch | PartFeatureKind::SetPlanar => {
+                self.create_boundary_patch()
+            }
             PartFeatureKind::RuledSurface => self.create_ruled_surface(),
             PartFeatureKind::NetworkSurface => self.create_curve_network(),
             PartFeatureKind::FillSurface => self.create_fill_surface(),
@@ -76,7 +80,7 @@ impl PartFixture {
             PartFeatureKind::AlignSurface => self.create_align_surface(),
             PartFeatureKind::RebuildSurface => self.create_rebuild_surface(),
             PartFeatureKind::FairSurface => self.create_fair_surface(),
-            PartFeatureKind::Stitch => self.create_stitch(),
+            PartFeatureKind::Stitch | PartFeatureKind::ShellStitch => self.create_stitch(),
             _ => return None,
         })
     }

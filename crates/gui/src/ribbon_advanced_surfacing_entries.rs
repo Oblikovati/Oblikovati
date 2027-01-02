@@ -248,9 +248,11 @@ fn mesh_curve_entries() -> Vec<SurfacingRibbonEntry> {
 pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Stitch", "Surface.Stitch"),
+        entry("Shell Stitch", "Surface.ShellStitch"),
         entry("Thicken / Offset", "Modify.Thicken"),
         entry("Sculpt", "Surface.Sculpt"),
         entry("Boundary Patch", "Surface.BoundaryPatch"),
+        entry("Set Planar", "Surface.SetPlanar"),
     ]
 }
 

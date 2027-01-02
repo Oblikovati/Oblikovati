@@ -23,6 +23,7 @@ fn stitch_validates_inputs_and_round_trips_v74_v64() {
         maximum_tolerance_mm: 0.5,
         show_edge_conditions: true,
         show_near_tangent: true,
+        options: StitchOptions::default(),
     };
     let def = StitchDefinition::from_recipe(recipe.clone()).unwrap();
     assert_eq!(def.surfaces().len(), 2);
@@ -86,4 +87,36 @@ fn stitch_validates_inputs_and_round_trips_v74_v64() {
     assert_eq!(program.version, 74);
     let restored_seq = FeatureSequence::from_part_recipe(&program).unwrap();
     assert_eq!(restored_seq.features().len(), 3);
+}
+
+fn two_surfaces(options: StitchOptions) -> StitchRecipe {
+    let doc: DocumentGuid = "11111111-2222-3333-4444-555555555555".parse().unwrap();
+    StitchRecipe {
+        version: 1,
+        surfaces: vec![body_key(doc, 2), body_key(doc, 3)],
+        maintain_as_surface: true,
+        maximum_tolerance_mm: 0.5,
+        show_edge_conditions: false,
+        show_near_tangent: false,
+        options,
+    }
+}
+
+#[test]
+fn the_document_tolerance_replaces_the_one_of_the_recipe() {
+    let options = StitchOptions {
+        use_document_tolerance: true,
+        ..StitchOptions::default()
+    };
+    let stitch = StitchDefinition::from_recipe(two_surfaces(options)).unwrap();
+    assert!((stitch.maximum_tolerance_mm() - DOCUMENT_TOLERANCE_MM).abs() < 1e-12);
+    assert_eq!(stitch.resolve().options, options);
+}
+
+#[test]
+fn a_stitch_without_options_is_written_as_before_and_opens() {
+    let recipe = two_surfaces(StitchOptions::default());
+    let text = serde_json::to_string(&recipe).unwrap();
+    assert!(!text.contains("options"), "{text}");
+    assert_eq!(serde_json::from_str::<StitchRecipe>(&text).unwrap(), recipe);
 }

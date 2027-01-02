@@ -248,6 +248,7 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
                     uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
                 },
                 keep: TrimKeepRegion::KeepInside,
+                regions: Default::default(),
             },
         ),
         (

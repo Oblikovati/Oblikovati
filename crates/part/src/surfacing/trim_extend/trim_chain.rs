@@ -46,7 +46,7 @@ pub fn trim_body_by_plane(
 }
 
 /// Trim the faces of `body`, and record the trim as a new stage of each face that it changes.
-fn trim_each_face(
+pub(super) fn trim_each_face(
     body: &BrepBodyModel,
     mut trim: impl FnMut(&BrepFaceModel, &mut Vec<BrepFaceModel>) -> Result<(), TrimExtendError>,
 ) -> Result<BrepBodyModel, TrimExtendError> {
@@ -246,7 +246,7 @@ fn clip_face_by_open_curve(
     Ok(())
 }
 
-fn face_patch(face: &BrepFaceModel) -> Result<NurbsSurfacePatch, TrimExtendError> {
+pub(super) fn face_patch(face: &BrepFaceModel) -> Result<NurbsSurfacePatch, TrimExtendError> {
     let bs = face.surface.bspline.as_ref().ok_or_else(|| {
         TrimExtendError::InvalidInput("trimmed face missing bspline surface payload".into())
     })?;
@@ -280,7 +280,7 @@ fn single_face_shells(count: usize) -> Vec<BrepShellModel> {
         .collect()
 }
 
-fn make_bspline_face(
+pub(super) fn make_bspline_face(
     patch: &NurbsSurfacePatch,
     outer_ccw: &[[f64; 2]],
     holes_cw: &[Vec<[f64; 2]>],

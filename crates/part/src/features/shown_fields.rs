@@ -21,8 +21,8 @@ use super::{
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
         mesh_curves, object_copy, object_scale, place_tool, planarize, project_curve,
         rolled_edge::{fillet_flange, panel_gap, tube_flange},
-        shape_panels, subdiv_tools, surface_offset, surface_primitive, surface_repair,
-        symmetric_fillet, symmetry_align,
+        shape_panels, stitch_panels, subdiv_tools, surface_offset, surface_primitive,
+        surface_repair, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -146,14 +146,17 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),
-        surface_offset::COMMAND => surface_offset::is_shown(field, shown.0),
-        place_tool::COMMAND => place_tool::is_shown(field, shown.0),
-        _ => flange_tool_shows(command, field, shown),
+        _ => body_tool_shows(command, field, shown),
     }
 }
 
-fn flange_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+fn body_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
+        surface_offset::COMMAND => surface_offset::is_shown(field, shown.0),
+        place_tool::COMMAND => place_tool::is_shown(field, shown.0),
+        stitch_panels::COMMAND | stitch_panels::SHELL_COMMAND => {
+            stitch_panels::is_shown(command, field, shown.0)
+        }
         fillet_flange::COMMAND => fillet_flange::is_shown(field, shown.0),
         tube_flange::COMMAND => tube_flange::is_shown(field, shown.0),
         panel_gap::COMMAND => panel_gap::is_shown(field, shown.0),

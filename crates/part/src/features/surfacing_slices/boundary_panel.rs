@@ -26,7 +26,9 @@ use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
 use serde_json::json;
 
 pub(crate) const COMMAND: &str = "Surface.BoundaryPatch";
-const EDGES: &str = "edges";
+pub(super) const EDGES: &str = "edges";
+pub(super) const CHAIN: &str = "automaticEdgeChain";
+pub(super) const REQUIRE_PLANAR: &str = "requirePlanar";
 const PER_EDGE: &str = "perEdge";
 /// The selected boundaries that are free curves, one on each line. The window writes this, because
 /// a selection text does not tell which body has the edge. The user does not see it.
@@ -85,7 +87,8 @@ pub(super) const BOUNDARY_SECTIONS: &[SectionBlueprint] = &[
                 max_count: None,
             },
             note(FREE, "Free Boundaries"),
-            toggle("automaticEdgeChain", "Automatic Edge Chain", true),
+            toggle(CHAIN, "Automatic Edge Chain", true),
+            toggle(REQUIRE_PLANAR, "Require Planar Boundary", false),
             continuity("condition", "Continuity", "G0"),
             quantity("weight", "Tangent Weight", Dimension::Unitless, "1.0"),
             quantity("crown", "Crown", Dimension::Length, "0 cm"),
@@ -159,8 +162,8 @@ fn is_free_curve(index: usize, values: &InitialPanelValues) -> bool {
     is_noted || item.starts_with("sketch:")
 }
 
-fn edge_arguments(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
-    let chained = input.toggle("automaticEdgeChain")?;
+pub(super) fn edge_arguments(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
+    let chained = input.toggle(CHAIN)?;
     if let Some(profile) = sketch_loop(input, EDGES, chained)? {
         return Ok(profile);
     }
@@ -190,6 +193,7 @@ pub(super) fn boundary_request(input: &mut PanelInput<'_>) -> Result<PanelReques
     args["tangentWeight"] = json!(input.number("weight")?);
     args["crown"] = json!(input.expression("crown")?);
     args["guideRailRefs"] = json!(rails);
+    args[REQUIRE_PLANAR] = json!(input.toggle(REQUIRE_PLANAR)?);
     Ok(PanelRequest::feature(KIND_BOUNDARY_PATCH, args))
 }
 
@@ -201,7 +205,7 @@ fn boundaries_with_one_order(input: &mut PanelInput<'_>) -> Result<Value, Domain
 
 /// Only a selected boundary has a field for its continuity, thus the request adds no edge.
 fn boundaries_with_own_orders(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
-    input.not_applicable(&["condition", "automaticEdgeChain"]);
+    input.not_applicable(&["condition", CHAIN]);
     let edges = input.edge_or_curve_refs(EDGES)?;
     if edges.is_empty() || edges.len() > NAMES.len() {
         return Err(input.refuse(EDGES, "1 to 8 edges or curves, each with its continuity"));
@@ -262,19 +266,23 @@ pub(super) fn shown_edges(surface: &SurfacingFeatureDefinition) -> InitialPanelV
     let Some(orders) = edge_orders(&options, edges.len()) else {
         return InitialPanelValues::new();
     };
-    let crown = match surface.operation() {
-        SurfacingOperation::Square { crown, .. } => *crown,
-        _ => 0.0,
-    };
     let mut shown = panel_map([
         (EDGES, shown_list(&edges)),
-        ("automaticEdgeChain", PanelValue::Toggle(true)),
+        (CHAIN, PanelValue::Toggle(true)),
+        (REQUIRE_PLANAR, PanelValue::Toggle(options.require_planar)),
         ("weight", number(tangent_weight(&options))),
-        ("crown", expr_val(crown, "cm")),
+        ("crown", expr_val(crown(surface), "cm")),
         ("guideRails", shown_list(&options.guide_rail_refs)),
     ]);
     show_orders(&orders, &mut shown);
     shown
+}
+
+fn crown(surface: &SurfacingFeatureDefinition) -> f64 {
+    match surface.operation() {
+        SurfacingOperation::Square { crown, .. } => *crown,
+        _ => 0.0,
+    }
 }
 
 fn show_orders(orders: &[ContinuityOrder], shown: &mut InitialPanelValues) {

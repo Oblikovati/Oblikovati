@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Set Planar: a flat surface inside closed curves. The application has it with the name Boundary
-//! Patch (#4304, review of #4453).
+//! Set Planar: a flat surface inside closed curves (#4304, #4405).
 
 use crate::{
     steps::{
@@ -19,8 +18,10 @@ use crate::{
 use cucumber::{given, then, when};
 use serde_json::json;
 
-const SET_PLANAR: &str = "Surface.BoundaryPatch";
-const LOOPS: &str = "Edges or Profile";
+const SET_PLANAR: &str = "Surface.SetPlanar";
+const LOOPS: &str = "Curves";
+/// The panel of Boundary Patch changes the surface, and it has this name for the curves.
+const EDITED_LOOPS: &str = "Edges or Profile";
 /// A place on the curve below that no plane holds, and on the one in the fixture.
 const NOT_FLAT: [Point3; 6] = [
     [0.0, 0.0, 3.0],
@@ -141,5 +142,9 @@ fn given_planar_of_two_loops(world: &mut BddWorld) {
 
 #[then("the outer loop and the inner loop are listed as its boundary curves in the picked order")]
 fn then_loops_are_listed(world: &mut BddWorld) {
-    expect::field_value(world, &format!("Picks of {LOOPS}"), "OuterLoop, InnerLoop");
+    expect::field_value(
+        world,
+        &format!("Picks of {EDITED_LOOPS}"),
+        "OuterLoop, InnerLoop",
+    );
 }

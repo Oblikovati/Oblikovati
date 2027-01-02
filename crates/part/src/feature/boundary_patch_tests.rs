@@ -19,6 +19,7 @@ fn validates_recipe_and_tracks_sketch_reads() {
             weight: 0.7,
         }],
         guide_rails: vec![],
+        require_planar: false,
     };
     let def = BoundaryPatchDefinition::from_recipe(recipe.clone()).unwrap();
     assert_eq!(def.recipe(), recipe);
@@ -38,6 +39,7 @@ fn rejects_invalid_version_empty_sets_negative_weight_and_duplicates() {
             weight: 1.0,
         }],
         guide_rails: vec![],
+        require_planar: false,
     };
     assert!(
         BoundaryPatchDefinition::from_recipe(BoundaryPatchRecipe {

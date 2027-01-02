@@ -16,7 +16,7 @@ use serde_json::json;
 
 impl Fixture {
     /// The lowest and the highest x of the newest body, to a tenth of a micrometer.
-    fn span_x(&mut self) -> [f64; 2] {
+    pub(super) fn span_x(&mut self) -> [f64; 2] {
         let part = self.eval.evaluate(&mut self.doc).unwrap();
         let slots = part.evaluation().ordered_body_slots();
         let (_, solid) = slots.last().unwrap();

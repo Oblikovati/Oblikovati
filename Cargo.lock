@@ -3279,6 +3279,7 @@ dependencies = [
  "martensite-tkoffset",
  "martensite-tkprim",
  "martensite-tkrwmesh",
+ "martensite-tkshhealing",
  "martensite-tksketch",
  "martensite-tktopalgo",
  "martensite-tkxcaf",

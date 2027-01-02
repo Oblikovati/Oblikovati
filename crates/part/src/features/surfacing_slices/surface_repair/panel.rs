@@ -3,6 +3,7 @@
 use super::{
     super::panel_parts::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
+        window_button,
     },
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge,
     curves::{boundary_curves, crossing_curves},
@@ -45,12 +46,6 @@ const RESET: FieldBlueprint = FieldBlueprint::Button {
         })
     },
 };
-
-/// A button that the panel window itself uses, thus it changes no value.
-const fn window_button(id: &'static str, label: &'static str) -> FieldBlueprint {
-    let press = |_: &mut InitialPanelValues| {};
-    FieldBlueprint::Button { id, label, press }
-}
 
 /// The fields that are the first ones of each operation, and those with a small group.
 const COMMON: &[FieldBlueprint] = &[

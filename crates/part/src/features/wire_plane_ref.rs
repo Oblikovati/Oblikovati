@@ -108,3 +108,7 @@ pub(crate) fn plane_at_index(
     let feature = WorkList::Planes.feature_at(doc, index)?;
     Ok(ResolvedPlaneRef::WorkPlane(feature))
 }
+
+#[cfg(test)]
+#[path = "wire_plane_ref_tests.rs"]
+mod tests;

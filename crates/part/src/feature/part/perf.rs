@@ -240,9 +240,7 @@ fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {
         | Op::CvSculpt { base_surface, .. } => patch_cv_count(base_surface),
         Op::SymmetryAlignCurve { base_curve, .. } => base_curve.control_points.len(),
         Op::Flange { spec } => patch_cv_count(&spec.base_surface),
-        Op::TrimSurface {
-            base_surface, tool, ..
-        } => patch_cv_count(base_surface) + trim_tool_cv_count(tool),
+        Op::TrimSurface { .. } => return trim_cv_count(operation),
         _ => return None,
     })
 }
@@ -272,6 +270,21 @@ fn pair_or_mesh_cv_count(operation: &SurfacingOperation) -> Option<usize> {
         Op::MeshSurface { mesh, .. } => mesh.vertices.len(),
         _ => return None,
     })
+}
+
+fn trim_cv_count(operation: &SurfacingOperation) -> Option<usize> {
+    let SurfacingOperation::TrimSurface {
+        base_surface,
+        tool,
+        regions,
+        ..
+    } = operation
+    else {
+        return None;
+    };
+    let later = regions.stages.iter().flat_map(|stage| &stage.tools);
+    let tools = std::iter::once(tool).chain(later).map(trim_tool_cv_count);
+    Some(patch_cv_count(base_surface) + tools.sum::<usize>())
 }
 
 fn trim_tool_cv_count(tool: &SurfaceTrimTool) -> usize {

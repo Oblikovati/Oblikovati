@@ -31,7 +31,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
     the output is the same offset curve|\
-    the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
     the picked input is the same curve\
     )$")]
@@ -58,7 +57,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the reference reports a curve tolerance of 0\\.001 and a surface tolerance of 0\\.01|\
     the reference reports the curve and surface tessellation tolerances it was displayed with|\
     the referenced geometry is not stored inside the document|\
-    the region pin is shown at the same place on the patch with the same action|\
     the result is a curve-on-surface on the same patch|\
     the retopo feature lists no projection target\
     )$")]

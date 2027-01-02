@@ -6,19 +6,10 @@ use oblikovati_api::wire::featureargs;
 pub(crate) const STITCH: ArgTable = ArgTable {
     // Requests of the previous host use this name for the bodies.
     list: &["surfaces"],
-    limited: &[
-        ("useDocumentTolerance", &["false"]),
-        ("detachPeriodic", &["false"]),
-        ("detachSingleCurveEdges", &["false"]),
-        ("keepOriginals", &["false"]),
-    ],
     ..ArgTable::of(fields_of::<featureargs::Stitch>)
 };
 
-pub(crate) const BOUNDARY_PATCH: ArgTable = ArgTable {
-    limited: &[("requirePlanar", &["false"])],
-    ..ArgTable::of(fields_of::<featureargs::BoundaryPatch>)
-};
+pub(crate) const BOUNDARY_PATCH: ArgTable = ArgTable::of(fields_of::<featureargs::BoundaryPatch>);
 
 pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
     limited: &[("draft", &["false", "default", "off"])],
@@ -92,11 +83,6 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
 
 pub(crate) const TRIM: ArgTable = ArgTable {
     choice: &[("trimMode", &["keepInside", "keepOutside", "divide"])],
-    limited: &[
-        ("regionPins", &[]),
-        ("stages", &[]),
-        ("limitProjection", &["0", "0 mm"]),
-    ],
     ..ArgTable::of(fields_of::<featureargs::Trim>)
 };
 

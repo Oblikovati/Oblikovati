@@ -4,6 +4,11 @@
 use crate::surfacing::NurbsCurve3D;
 use serde::{Deserialize, Serialize};
 
+mod stages;
+pub(crate) use stages::ToolReferences;
+pub use stages::{TrimRegions, TrimStage};
+pub(super) use stages::{eval_trim, refresh_trim};
+
 /// Trimming boundary tool for a first-class `TrimSurface` feature.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(

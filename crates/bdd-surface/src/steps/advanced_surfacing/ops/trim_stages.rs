@@ -9,6 +9,7 @@ use crate::{
             drawn_panels::{click_place, look_down_at},
         },
         domain_checks::create_keypoint_line,
+        edit_panel::show_field,
         geometry_probe::{Point3, edge_key, face_key, feature_body, feature_id, gaps, largest},
         shared::{add_named_feature, exec_cmd, list_model_features},
         visible_region::{Place, assert_drawn_at, drawn_triangles},
@@ -21,7 +22,7 @@ use oblikovati_api::wire::FeatureRefArgs;
 use serde_json::json;
 
 /// The patch covers 0 to 10 cm along X and Y.
-const PATCH: &str = "TrimPatch1";
+pub(super) const PATCH: &str = "TrimPatch1";
 const CORNERS: [Place; 4] = [[0.3, 0.31], [9.7, 0.31], [9.7, 9.71], [0.3, 9.71]];
 /// Places inside and outside the circle with a radius of 2 cm in the middle of the patch.
 pub(crate) const IN_CIRCLE: [Place; 3] = [[5.0, 5.01], [5.0, 6.8], [3.3, 5.01]];
@@ -31,6 +32,7 @@ const FIRST_TRIM: &str = "TrimStage1";
 pub(crate) const SECOND_TRIM: &str = "TrimStage2";
 const REMOVED_FIRST: Place = [9.0, 5.01];
 const REMOVED_SECOND: Place = [1.0, 5.01];
+const PIN_FIELD: &str = "Points in Regions to Keep";
 const KEPT: Place = [5.0, 5.01];
 /// Largest difference in cm between a trimmed side and its curve.
 const SIDE_CM: f64 = 1e-3;
@@ -73,7 +75,7 @@ fn assert_reach(world: &BddWorld, name: &str, low: f64, high: f64) {
 }
 
 #[given("a patch with a closed curve-on-surface inside it")]
-fn given_patch_with_closed_cos(world: &mut BddWorld) {
+pub(super) fn given_patch_with_closed_cos(world: &mut BddWorld) {
     add_patch(world);
     let circle = json!({ "shape": "circle", "points": [[5.0, 5.0, 0.0]], "radius": "2 cm" });
     add_named_feature(world, "keypointCurve", circle, "TrimCircle");
@@ -134,8 +136,6 @@ fn given_open_cos_not_reaching_edge(world: &mut BddWorld) {
     create_keypoint_line(world, "OpenLine", [4.0, -1.0, 0.0], [4.0, 6.0, 0.0]);
 }
 
-/// The application has no region pin: the Surface Trim panel takes the surface that the user clicks
-/// and the choice in Keep Region. The refusal does not depend on that choice.
 #[when("I place a region pin")]
 fn when_place_region_pin(world: &mut BddWorld) {
     exec_cmd(world, "Surface.Trim");
@@ -144,14 +144,22 @@ fn when_place_region_pin(world: &mut BddWorld) {
     look_down_at(world, [-5.0, 5.0, 0.0]);
     pick_in_view(world, "Target Surface", [2.0, 3.0, 0.0]);
     pick_in_view(world, "Cutting Plane, Edge, or Curve", [4.0, -0.5, 0.0]);
+    show_field(world, PIN_FIELD);
+    press_field(world, PIN_FIELD);
+    click_place(world, [7.0, 3.0, 0.0]);
+    expect::field_value(world, PIN_FIELD, "1 (min 0)");
 }
 
 /// Make the selection `field` of the open panel active, and click `at` for its one item.
 fn pick_in_view(world: &mut BddWorld, field: &str, at: Point3) {
-    let pressed = world.click_widget_with_role(field, "button");
-    pressed.unwrap_or_else(|e| panic!("press {field:?}: {e}"));
+    press_field(world, field);
     click_place(world, at);
     expect::field_value(world, field, "1/1");
+}
+
+fn press_field(world: &mut BddWorld, field: &str) {
+    let pressed = world.click_widget_with_role(field, "button");
+    pressed.unwrap_or_else(|e| panic!("press {field:?}: {e}"));
 }
 
 #[then("no trim is performed")]

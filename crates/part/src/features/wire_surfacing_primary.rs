@@ -40,20 +40,20 @@ pub(crate) fn wire_add_boundary_patch(
 
 fn sketch_boundary_recipe(
     edges: Vec<BoundaryCurveRef>,
-    condition: BoundaryCondition,
-    weight: f64,
-) -> BoundaryPatchRecipe {
+    args: &BoundaryPatch,
+) -> Result<BoundaryPatchRecipe, DomainError> {
     let edge_set = BoundaryEdgeSet {
         edges,
-        condition,
-        weight,
+        condition: parse_sketch_condition(&args.condition)?,
+        weight: parse_sketch_weight(args.tangent_weight)?,
     };
-    BoundaryPatchRecipe {
+    Ok(BoundaryPatchRecipe {
         version: 1,
         automatic_edge_chain: true,
         edge_sets: vec![edge_set],
         guide_rails: Vec::new(),
-    }
+        require_planar: args.require_planar,
+    })
 }
 
 fn parse_sketch_condition(raw: &str) -> Result<BoundaryCondition, DomainError> {
@@ -83,14 +83,12 @@ fn build_sketch_boundary_patch(
     args: &BoundaryPatch,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     refuse_edge_only_args(doc, args)?;
-    let condition = parse_sketch_condition(&args.condition)?;
-    let weight = parse_sketch_weight(args.tangent_weight)?;
     let sketch = doc
         .sketches()
         .at_wire_index(args.sketch_index)
         .map_err(|cause| wire_err("boundaryPatch.sketchIndex", cause))?;
     let edges = profile_edges(doc, sketch, args.profile_index)?;
-    let recipe = sketch_boundary_recipe(edges, condition, weight);
+    let recipe = sketch_boundary_recipe(edges, args)?;
     let def = BoundaryPatchDefinition::from_recipe(recipe)
         .map_err(|cause| wire_err(KIND_BOUNDARY_PATCH, cause))?;
     Ok((

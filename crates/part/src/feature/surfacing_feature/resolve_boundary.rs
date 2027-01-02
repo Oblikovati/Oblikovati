@@ -100,6 +100,7 @@ fn refresh_and_sync_boundary(
     };
     let mut refreshed = refresh_boundary_options(opts, ctx)?;
     sync_square_edges_from_options(op, &mut refreshed, closers_synthetic, ctx)?;
+    super::planar_rule::check_planar(op, &refreshed)?;
     add_implied_sides(op, &mut refreshed)?;
     Ok(Some(refreshed))
 }

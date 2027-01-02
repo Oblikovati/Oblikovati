@@ -9,7 +9,7 @@ use super::{
     spec_for,
     surfacing_slices::{
         achieved, curve_edit, curve_line::refused_line_pick, curve_options, piece_names,
-        place_tool, surface_lines, surface_offset, surface_repair,
+        place_tool, stitch_panels, surface_lines, surface_offset, surface_repair,
     },
     ucs::own_items,
     wire,
@@ -247,6 +247,7 @@ fn finish_new_body(
     };
     let id = FeatureId(id);
     body_name::store(doc, eval, (command, id), values)?;
+    stitch_panels::hide_originals(doc, id);
     match command {
         curve_edit::REBUILD_COMMAND => curve_edit::fit::add_locators(doc, eval, id, values),
         surface_repair::EDIT_MESH_COMMAND => hide_subset(doc, eval, (id, values)),

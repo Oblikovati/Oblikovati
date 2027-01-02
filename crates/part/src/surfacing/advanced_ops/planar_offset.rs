@@ -259,7 +259,7 @@ fn sample_polyline_boundary(cvs: &[[f64; 3]]) -> Vec<[f64; 3]> {
     pts
 }
 
-fn sample_smooth_boundary(boundary: &NurbsCurve3D) -> Vec<[f64; 3]> {
+pub(super) fn sample_smooth_boundary(boundary: &NurbsCurve3D) -> Vec<[f64; 3]> {
     let (t0, t1) = boundary.domain();
     let even = |i: usize| t0 + (t1 - t0) * (i as f64) / (SMOOTH_BOUNDARY_SAMPLES as f64);
     let mut places: Vec<f64> = (0..SMOOTH_BOUNDARY_SAMPLES).map(even).collect();
@@ -298,7 +298,7 @@ fn push_distinct_point(pts: &mut Vec<[f64; 3]>, p: [f64; 3]) {
     pts.push(p);
 }
 
-fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
+pub(super) fn best_fit_plane(points: &[[f64; 3]]) -> Result<([f64; 3], [f64; 3]), String> {
     let centroid = points_centroid(points);
     let newell = newell_normal(points, centroid);
     let cov = covariance_3x3(points, centroid);

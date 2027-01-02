@@ -5,6 +5,7 @@
 
 use super::edits::{parse_bounded_int, rebuild_surfacing};
 pub(super) use super::edits_stitch::{stitch_edit, stitch_scalars};
+use super::trim_edits::{changes_regions, edit_regions, refuse_mode_with_pins};
 use crate::{
     feature::{
         extend_surface::{ExtendSurfaceDefinition, ExtendSurfaceExtent},
@@ -109,9 +110,12 @@ pub(super) fn trim_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
 }
 
 fn surfacing_trim_scalars(op: &SurfacingOperation) -> Vec<FeatureScalar> {
-    let SurfacingOperation::TrimSurface { keep, .. } = op else {
+    let SurfacingOperation::TrimSurface { keep, regions, .. } = op else {
         return Vec::new();
     };
+    if !regions.pins.is_empty() {
+        return Vec::new();
+    }
     vec![scalar(0, "Trim Mode", "ul", trim_keep_to_scalar(*keep))]
 }
 
@@ -129,7 +133,11 @@ pub(super) fn trim_edit(
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let args = validate_trim_args(req.args.0.as_ref())?;
+    let args = req.args.0.as_ref();
+    if matches!(current, PartFeatureDefinition::Surfacing(_)) && changes_regions(args) {
+        return edit_regions(doc, eval, req);
+    }
+    let args = validate_trim_args(args)?;
     match current {
         PartFeatureDefinition::Surfacing(s) => edit_trim_surfacing(s, args, req),
         PartFeatureDefinition::SurfaceTrim(t) => edit_native_trim(doc, eval, t, args, req),
@@ -241,7 +249,8 @@ fn edit_trim_surfacing(
     let raw = extract_opt_trim_mode(args, req, "trim.trimMode", exp)?
         .ok_or_else(|| wire_err("trim.trimMode", exp))?;
     let mut op = s.operation().clone();
-    if let SurfacingOperation::TrimSurface { keep, .. } = &mut op {
+    if let SurfacingOperation::TrimSurface { keep, regions, .. } = &mut op {
+        refuse_mode_with_pins(regions)?;
         *keep = parse_trim_keep_token(raw)?;
     }
     rebuild_surfacing(s, op, "trim.edit")

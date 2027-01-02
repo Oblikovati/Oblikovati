@@ -73,7 +73,24 @@ pub(super) fn build_edge_loop_patch(
         kinds::require_free_curves(&edges)?;
     }
     let (rails, rail_refs) = resolve_guide_rails(doc, eval, args.guide_rail_refs.as_deref())?;
-    finalize_edge_loop_patch(doc, edges, crown, rails, rail_refs)
+    let (name, made) = finalize_edge_loop_patch(doc, edges, crown, rails, rail_refs)?;
+    Ok((name, with_planar_rule(made, args.require_planar)?))
+}
+
+/// Record that the boundary must be planar, and refuse it when it is not.
+fn with_planar_rule(
+    made: PartFeatureDefinition,
+    is_required: bool,
+) -> Result<PartFeatureDefinition, DomainError> {
+    match made {
+        PartFeatureDefinition::Surfacing(surface) if is_required => {
+            let surface = surface.with_planar_boundary();
+            let surface =
+                surface.map_err(|cause| wire_err("boundaryPatch.requirePlanar", cause))?;
+            Ok(PartFeatureDefinition::Surfacing(Box::new(surface)))
+        }
+        other => Ok(other),
+    }
 }
 
 fn finalize_edge_loop_patch(

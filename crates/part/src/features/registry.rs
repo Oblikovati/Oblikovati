@@ -191,7 +191,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         &surfacing_slices::CONVERT_TO_BASE_SPEC,
     ),
     (PartFeatureKind::Mesh, &surfacing_slices::MESH_SPEC),
-    (PartFeatureKind::Stitch, &surfacing_slices::STITCH_SPEC),
+    (
+        PartFeatureKind::Stitch,
+        &surfacing_slices::stitch_panels::STITCH_SPEC,
+    ),
     (PartFeatureKind::Coil, &coil::SPEC),
     (PartFeatureKind::Emboss, &emboss::SPEC),
     (PartFeatureKind::Rib, &rib::SPEC),
@@ -322,6 +325,14 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (
         PartFeatureKind::VariableSurfaceOffset,
         &surfacing_slices::surface_offset::VARIABLE_OFFSET_SPEC,
+    ),
+    (
+        PartFeatureKind::ShellStitch,
+        &surfacing_slices::stitch_panels::SHELL_STITCH_SPEC,
+    ),
+    (
+        PartFeatureKind::SetPlanar,
+        &surfacing_slices::set_planar::SPEC,
     ),
 ];
 

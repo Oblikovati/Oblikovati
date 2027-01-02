@@ -154,6 +154,7 @@ impl SurfacingFeatureDefinition {
             || (self.mesh_curve_tool().is_some() && self.input_refs().has_geometry())
             || self.reads_side_output()
             || self.has_implied_side()
+            || self.must_be_planar()
             || self.followed_axis().is_some()
     }
 

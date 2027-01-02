@@ -244,6 +244,7 @@ fn s24_trim_divide_produces_two_shells_and_two_faces() {
             uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
         },
         keep: TrimKeepRegion::Divide,
+        regions: Default::default(),
     };
     let body = op.build_body_model().expect("divide body");
     assert_eq!(body.faces.len(), 2);

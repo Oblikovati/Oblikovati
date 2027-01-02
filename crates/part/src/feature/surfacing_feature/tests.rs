@@ -249,6 +249,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
                 uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
             },
             keep: TrimKeepRegion::KeepInside,
+            regions: Default::default(),
         },
         SurfacingOperation::TrimSurface {
             base_surface: base_plane(),
@@ -258,6 +259,7 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
                 normal: [1.0, 0.0, 0.0],
             },
             keep: TrimKeepRegion::KeepInside,
+            regions: Default::default(),
         },
         SurfacingOperation::UntrimSurface {
             body: Box::new(trimmed),
