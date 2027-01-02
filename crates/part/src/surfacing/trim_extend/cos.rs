@@ -106,12 +106,7 @@ pub fn project_curve_onto_surface(
     patch: &NurbsSurfacePatch,
     direction: Option<[f64; 3]>,
 ) -> Result<CurveOnSurface2D, TrimExtendError> {
-    let direction = direction.map(unit_direction).transpose()?;
-    fit_projection(&CurveProjection {
-        curve,
-        patch,
-        direction,
-    })
+    fit_projection(&CurveProjection::new(curve, patch, direction)?)
 }
 
 fn unit_direction(direction: [f64; 3]) -> Result<[f64; 3], TrimExtendError> {
@@ -134,7 +129,31 @@ pub(super) struct CurveProjection<'a> {
     direction: Option<[f64; 3]>,
 }
 
-impl CurveProjection<'_> {
+impl<'a> CurveProjection<'a> {
+    pub(super) fn new(
+        curve: &'a NurbsCurve3D,
+        patch: &'a NurbsSurfacePatch,
+        direction: Option<[f64; 3]>,
+    ) -> Result<Self, TrimExtendError> {
+        let direction = direction.map(unit_direction).transpose()?;
+        Ok(Self {
+            curve,
+            patch,
+            direction,
+        })
+    }
+
+    /// The foot at the fraction `alpha`, and its distance from the curve.
+    pub(super) fn reach(
+        &self,
+        alpha: f64,
+        seed: Option<[f64; 2]>,
+    ) -> Result<([f64; 2], f64), TrimExtendError> {
+        let foot = self.foot(alpha, seed)?;
+        let point = self.patch.eval(foot[0], foot[1]);
+        Ok((foot, vec3::dist(point, self.source_point(alpha))))
+    }
+
     /// The curve point at the fraction `alpha` of the parameter range.
     fn source_point(&self, alpha: f64) -> [f64; 3] {
         let (t0, t1) = self.curve.domain();

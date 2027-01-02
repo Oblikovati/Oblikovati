@@ -13,7 +13,7 @@ use crate::{
 };
 
 const BOUNDARY_TOL: f64 = 1e-6;
-const NO_REGION: &str = "Boundary does not enclose a region";
+pub(super) const NO_REGION: &str = "Boundary does not enclose a region";
 
 type UvLoopPair = (Vec<[f64; 2]>, Vec<[f64; 2]>);
 
@@ -42,7 +42,10 @@ pub(super) fn split_uv_domain_with_open_curve(
 
 /// The projection of a curve that continues past the surface goes along the edge. That part cuts
 /// nothing.
-fn without_ends_along_edge<'a>(curve: &'a [[f64; 2]], edge: &[[f64; 2]]) -> &'a [[f64; 2]] {
+pub(super) fn without_ends_along_edge<'a>(
+    curve: &'a [[f64; 2]],
+    edge: &[[f64; 2]],
+) -> &'a [[f64; 2]] {
     let along = |pair: &[[f64; 2]]| {
         let middle = [
             0.5 * (pair[0][0] + pair[1][0]),
@@ -61,7 +64,7 @@ fn without_ends_along_edge<'a>(curve: &'a [[f64; 2]], edge: &[[f64; 2]]) -> &'a 
 }
 
 /// The place on the natural edge that closes the boundary at this end of the curve.
-fn closed_end(
+pub(super) fn closed_end(
     patch: &NurbsSurfacePatch,
     end: [f64; 2],
     region: LoopPair<'_>,
@@ -97,7 +100,7 @@ fn length_in_region(
     inside.map(|(a, b)| vec3::dist(point(a), point(b))).sum()
 }
 
-fn is_in_region(place: [f64; 2], (outer, holes): LoopPair<'_>) -> bool {
+pub(super) fn is_in_region(place: [f64; 2], (outer, holes): LoopPair<'_>) -> bool {
     point_in_polygon(place, outer)
         && !point_on_polygon_boundary(place, outer)
         && !holes.iter().any(|hole| point_in_polygon(place, hole))

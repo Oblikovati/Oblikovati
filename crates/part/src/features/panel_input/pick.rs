@@ -147,7 +147,7 @@ impl PanelInput<'_> {
         normal.ok_or_else(|| self.refuse(id, "a planar face or a plane"))
     }
 
-    pub(super) fn entity_key(
+    pub(crate) fn entity_key(
         &self,
         id: &str,
         item: &str,

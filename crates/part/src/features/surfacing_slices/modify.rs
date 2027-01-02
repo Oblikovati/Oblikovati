@@ -5,9 +5,7 @@
 use super::{
     SurfacingSliceConfig,
     align_panel::{self, ALIGN_SECTIONS, hydrate_align},
-    cut_panels::{
-        EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, TRIM_SECTIONS, hydrate_extend, hydrate_trim,
-    },
+    cut_panels::{EXTEND_MODE_OPTS, EXTEND_SECTIONS, hydrate_extend},
     edits_modify::{
         align_edit, align_scalars, extend_edit, extend_scalars, fair_edit, fair_scalars,
         fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, trim_edit, trim_scalars,
@@ -15,6 +13,7 @@ use super::{
     fillet_panel::{FILLET_SECTIONS, SECTION_MODE_OPTS, hydrate_fillet},
     refine_panels::{FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_fair, hydrate_rebuild},
     surfacing_slice_spec,
+    trim_panel::{KEEP_OPTS, TRIM_SECTIONS, hydrate_trim},
 };
 use crate::features::spec::prelude::*;
 
@@ -59,7 +58,7 @@ pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceC
     hydrate_edit: hydrate_trim,
     scalars: trim_scalars,
     apply_edit: trim_edit,
-    panel_request: super::cut_panels::trim_request,
+    panel_request: super::trim_panel::trim_request,
 });
 
 pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

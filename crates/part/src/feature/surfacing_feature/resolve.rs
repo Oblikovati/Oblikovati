@@ -21,11 +21,11 @@ use super::resolve_curves::refresh_curve3d;
 use super::resolve_mesh_subd::refresh_mesh;
 use super::resolve_offset::refresh_offset_source;
 use super::resolve_pieces::{
-    EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_trim_surface,
-    refresh_untrimmed,
+    EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_untrimmed,
 };
 use super::rolled_edge::refresh_rolled_edge;
 use super::surface_curve::refresh_surface_curve;
+use super::trim_tool::refresh_trim;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
@@ -470,12 +470,7 @@ fn refresh_trim_or_curve_inputs(
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
     match op {
-        SurfacingOperation::TrimSurface {
-            base_surface,
-            base_body,
-            tool,
-            ..
-        } => refresh_trim_surface(base_surface, base_body, tool, ctx),
+        SurfacingOperation::TrimSurface { .. } => refresh_trim(op, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
         SurfacingOperation::UntrimSurface {
             body, face_index, ..

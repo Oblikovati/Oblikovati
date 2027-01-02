@@ -83,11 +83,6 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
 
 pub(crate) const TRIM: ArgTable = ArgTable {
     choice: &[("trimMode", &["keepInside", "keepOutside", "divide"])],
-    limited: &[
-        ("regionPins", &[]),
-        ("stages", &[]),
-        ("limitProjection", &["0", "0 mm"]),
-    ],
     ..ArgTable::of(fields_of::<featureargs::Trim>)
 };
 

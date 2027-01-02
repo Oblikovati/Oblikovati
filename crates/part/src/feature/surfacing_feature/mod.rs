@@ -137,4 +137,5 @@ pub(crate) use resolve_offset::{offset_operation, selected_face, surface_and_tri
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
-pub use trim_tool::SurfaceTrimTool;
+pub(crate) use trim_tool::ToolReferences;
+pub use trim_tool::{SurfaceTrimTool, TrimRegions, TrimStage};

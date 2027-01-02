@@ -121,6 +121,7 @@ fn car_flank_trim_op() -> SurfacingOperation {
             normal: [1.0, 0.0, 0.0],
         },
         keep: TrimKeepRegion::KeepInside,
+        regions: Default::default(),
     }
 }
 

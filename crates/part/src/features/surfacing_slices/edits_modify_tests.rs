@@ -109,6 +109,7 @@ fn hydrate_trim_preserves_keep_outside() {
             uv_loop: vec![[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]],
         },
         keep: TrimKeepRegion::KeepOutside,
+        regions: Default::default(),
     };
     let def =
         PartFeatureDefinition::Surfacing(Box::new(SurfacingFeatureDefinition::new(op).unwrap()));

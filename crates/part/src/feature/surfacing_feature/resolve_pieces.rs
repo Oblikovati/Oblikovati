@@ -4,8 +4,7 @@
 //! The body of the source can have other surfaces. They are not an input of the tool, because they
 //! stay in their body (#4405).
 use super::{
-    ResolvedSurfacingFeature, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingGeometryRef,
-    SurfacingOperation,
+    ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation,
     inputs_resolve::{resolve_surface_body_ref_before, resolve_work_plane_ref},
     resolve::{ResolveCtx, refresh_single_curve, refresh_single_surface},
     resolve_offset::selected_face,
@@ -187,7 +186,6 @@ pub(super) fn refresh_untrimmed(
 pub(super) fn refresh_trim_surface(
     base_surface: &mut NurbsSurfacePatch,
     base_body: &mut Option<Box<BrepBodyModel>>,
-    tool: &mut SurfaceTrimTool,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
     if let Some(source) = ctx.first_surf_ref() {
@@ -195,15 +193,7 @@ pub(super) fn refresh_trim_surface(
         *base_surface = surface;
         *base_body = parts.map(|(body, _)| Box::new(body));
     }
-    refresh_trim_tool(tool, ctx)
-}
-
-fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    match tool {
-        SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
-        SurfaceTrimTool::Plane { origin, normal } => refresh_plane(origin, normal, ctx),
-        SurfaceTrimTool::UvLoop { .. } => Ok(()),
-    }
+    Ok(())
 }
 
 fn refresh_plane(

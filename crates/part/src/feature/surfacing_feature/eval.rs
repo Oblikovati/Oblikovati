@@ -16,6 +16,7 @@ use super::eval_ops::{
 use super::eval_ops_prim::{eval_body_only, eval_primitive_surface_op};
 use super::eval_primitives::eval_primitive_body;
 use super::network::eval_network;
+use super::trim_tool::eval_trim;
 use super::{
     MeshFeatureOptions, MeshToolInputs, SurfaceTrimTool, SurfacingCurveKind, SurfacingEvalOptions,
     SurfacingMeshKind, SurfacingOperation,
@@ -224,12 +225,7 @@ impl SurfacingOperation {
 
     fn try_eval_trim_or_untrim_body(&self) -> Option<Result<BrepBodyModel, String>> {
         match self {
-            Self::TrimSurface {
-                base_surface: s,
-                base_body: b,
-                tool,
-                keep,
-            } => Some(eval_trim_body(s, b.as_deref(), tool, *keep)),
+            Self::TrimSurface { .. } => eval_trim(self),
             Self::UntrimSurface {
                 body,
                 face_index,
@@ -416,7 +412,7 @@ fn reversed_patch(
     NurbsSurfacePatch::from_bspline_surface_model(&surface)
 }
 
-fn eval_trim_body(
+pub(super) fn eval_trim_body(
     base: &NurbsSurfacePatch,
     base_body: Option<&BrepBodyModel>,
     tool: &SurfaceTrimTool,

@@ -126,6 +126,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
                 normal: [1.0, 0.0, 0.0],
             },
             keep: TrimKeepRegion::KeepInside,
+            regions: Default::default(),
         },
         SurfacingInputRefs {
             body_refs: vec![SurfacingGeometryRef::surface_body("BasePlane", 0)],

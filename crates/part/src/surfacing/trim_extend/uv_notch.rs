@@ -114,7 +114,7 @@ pub(super) fn edge_split_params(a0: [f64; 2], a1: [f64; 2], other: &[[f64; 2]]) 
     ts
 }
 
-fn point_on_segment_param(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<f64> {
+pub(super) fn point_on_segment_param(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> Option<f64> {
     let dx = b[0] - a[0];
     let dy = b[1] - a[1];
     let len2 = dx * dx + dy * dy;
@@ -156,7 +156,7 @@ fn boundary_edge_same_direction(mid: [f64; 2], dir: [f64; 2], poly: &[[f64; 2]])
     None
 }
 
-fn segment_intersection_params(
+pub(super) fn segment_intersection_params(
     a0: [f64; 2],
     a1: [f64; 2],
     b0: [f64; 2],
@@ -211,7 +211,7 @@ fn build_directed_edge_graph(edges: &[([f64; 2], [f64; 2])]) -> DirectedEdgeGrap
     (verts, dir_edges, adj)
 }
 
-fn intern_vertex(verts: &mut Vec<[f64; 2]>, pt: [f64; 2]) -> usize {
+pub(super) fn intern_vertex(verts: &mut Vec<[f64; 2]>, pt: [f64; 2]) -> usize {
     if let Some(idx) = verts.iter().position(|&v| hypot2(v, pt) <= SNAP_TOL) {
         return idx;
     }
@@ -261,7 +261,7 @@ fn pick_next_ccw_edge(
         })
 }
 
-fn turn_angle_ccw(in_dir: [f64; 2], v: [f64; 2], next_pt: [f64; 2]) -> f64 {
+pub(super) fn turn_angle_ccw(in_dir: [f64; 2], v: [f64; 2], next_pt: [f64; 2]) -> f64 {
     let out_dir = [next_pt[0] - v[0], next_pt[1] - v[1]];
     let cross = in_dir[0] * out_dir[1] - in_dir[1] * out_dir[0];
     let dot = in_dir[0] * out_dir[0] + in_dir[1] * out_dir[1];

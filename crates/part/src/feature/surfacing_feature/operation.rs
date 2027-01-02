@@ -8,7 +8,7 @@ use super::kinds::{
 use super::{
     CurveParents, CvSculptOffset, CvSculptReach, MeshToolInputs, SectionCurve, SectionPlanes,
     SubdEdgeCrease, SurfaceCurveShape, SurfaceTrimTool, SurfacingCurveKind, SurfacingDeformKind,
-    SurfacingMeshKind,
+    SurfacingMeshKind, TrimRegions,
 };
 use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
 use crate::surfacing::{
@@ -209,6 +209,8 @@ pub enum SurfacingOperation {
         base_body: Option<Box<BrepBodyModel>>,
         tool: SurfaceTrimTool,
         keep: TrimKeepRegion,
+        #[serde(default, skip_serializing_if = "TrimRegions::is_default")]
+        regions: TrimRegions,
     },
     UntrimSurface {
         body: Box<BrepBodyModel>,

@@ -54,7 +54,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Hidden Line draws no color of a face, and the edge of the body would hide the outline.
     pub(super) fn lifts_outline(&self, item: &str) -> bool {
         let is_bare = self.workspace.display_mode() == WIREFRAME_NO_HIDDEN_EDGES;
-        is_cv(item) || is_bare && ModelItem::of(item).is_own_face()
+        // A place on a surface is a cross in that surface, which would hide it (#4405).
+        is_cv(item) || is_place(item) || is_bare && ModelItem::of(item).is_own_face()
     }
 
     /// A control vertex is a point, a light has no place in the view, and a locator draws itself.
@@ -109,3 +110,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel.ok().flatten()
     }
 }
+
+/// The item is a place in the model, such as `1,0,2.5` in centimeters.
+fn is_place(item: &str) -> bool {
+    let parts: Vec<_> = item.split(',').map(|part| part.parse::<f64>()).collect();
+    parts.len() == 3 && parts.iter().all(Result::is_ok)
+}
+
+#[cfg(test)]
+#[path = "selection_presentation_tests.rs"]
+mod tests;

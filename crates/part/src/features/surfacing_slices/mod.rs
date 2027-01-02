@@ -108,6 +108,8 @@ pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+mod trim_edits;
+mod trim_panel;
 mod view_vector;
 pub(crate) mod zero_transforms;
 

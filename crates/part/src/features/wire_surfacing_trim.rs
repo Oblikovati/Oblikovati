@@ -19,12 +19,13 @@ use crate::{
         wire_helpers::wire_err,
         wire_plane_ref::{ResolvedPlaneRef, resolve_origin_or_work_plane},
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr,
-            finalize_with_refs, parse_vec3_slice, resolve_canonical_surface, resolve_curve_input,
-            resolve_sketch_curve_input,
+            ResolvedCurveInput, ResolvedSurfaceInput, collect_refs, eval_length_expr,
+            eval_scalar_expr, finalize_with_refs, parse_vec3_slice, resolve_canonical_surface,
+            resolve_curve_input, resolve_sketch_curve_input, resolve_sketch_item,
         },
         wire_surfacing_selected::resolve_latest_surface_input,
         wire_surfacing_side::resolve_extend_target,
+        wire_trim_regions::trim_regions,
     },
     surfacing::{
         symmetry::SurfaceBoundaryEdge,
@@ -45,13 +46,15 @@ pub(crate) fn wire_add_trim(
     refuse_trim_unused(&args)?;
     let target = resolve_trim_target(doc, eval, &args)?;
     let (tool, tool_refs) = parse_trim_tool(doc, eval, &args)?;
+    let (regions, stage_refs) = trim_regions((doc, eval), &args, &tool)?;
     let op = SurfacingOperation::TrimSurface {
         base_surface: target.patch,
         base_body: target.body.map(Box::new),
         tool,
         keep: parse_trim_keep(&args)?,
+        regions,
     };
-    let refs = trim_input_refs(target.geom_ref, tool_refs);
+    let refs = trim_input_refs(target.geom_ref, [tool_refs, stage_refs].concat());
     finalize_with_refs(doc, KIND_TRIM, op, refs)
 }
 
@@ -106,7 +109,8 @@ fn parse_trim_tool(
         return Ok((plane, Vec::new()));
     }
     if !args.tool_ref.trim().is_empty() {
-        return resolve_tool_ref(doc, eval, args);
+        let tool = (args.tool_ref.as_str(), projection_direction(args)?);
+        return resolve_tool_ref(doc, eval, tool, "trim.toolRef");
     }
     if let Some(sk_idx) = args.tool_sketch_index.as_deref().copied() {
         return resolve_sketch_trim_tool(doc, sk_idx, args);
@@ -122,10 +126,7 @@ fn resolve_sketch_trim_tool(
     sk_idx: i64,
     args: &Trim,
 ) -> Result<(SurfaceTrimTool, Vec<SurfacingGeometryRef>), DomainError> {
-    let direction = parse_vec3_slice(
-        args.projection_direction.as_deref(),
-        "trim.projectionDirection",
-    )?;
+    let direction = projection_direction(args)?;
     let line = u64::try_from(args.tool_line_index.max(0)).unwrap_or(0);
     let curve = resolve_sketch_curve_input(doc, sk_idx, line, "trim.toolSketchIndex")?;
     Ok((
@@ -147,51 +148,69 @@ fn parse_explicit_trim_plane(args: &Trim) -> Result<Option<SurfaceTrimTool>, Dom
     }
 }
 
-fn resolve_tool_ref(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &Trim,
-) -> Result<(SurfaceTrimTool, Vec<SurfacingGeometryRef>), DomainError> {
-    let raw = args.tool_ref.trim();
-    if let Ok(plane_ref) = resolve_origin_or_work_plane(doc, raw, "trim.toolRef") {
-        let reference = plane_reference(doc, plane_ref)?;
-        let frame = resolve_work_plane_ref(&doc.to_eval_snapshot(), &reference);
-        let (origin, normal) = frame.map_err(|cause| wire_err("trim.toolRef", cause))?;
-        return Ok((SurfaceTrimTool::Plane { origin, normal }, vec![reference]));
-    }
-    resolve_curve_tool_ref(doc, eval, args, raw)
+/// The direction in which the curves of all stages go to the surface.
+pub(super) fn projection_direction(args: &Trim) -> Result<Option<[f64; 3]>, DomainError> {
+    let direction = args.projection_direction.as_deref();
+    parse_vec3_slice(direction, "trim.projectionDirection")
 }
 
-fn resolve_curve_tool_ref(
+/// The cutting tool of a reference: a plane, an edge, or `sketch:<id>/entity/<n>`. A curve goes to
+/// the surface along the direction.
+pub(super) fn resolve_tool_ref(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    args: &Trim,
-    raw: &str,
+    (raw, direction): (&str, Option<[f64; 3]>),
+    label: &str,
 ) -> Result<(SurfaceTrimTool, Vec<SurfacingGeometryRef>), DomainError> {
-    let proj = args.projection_direction.as_deref();
-    let direction = parse_vec3_slice(proj, "trim.projectionDirection")?;
+    let raw = raw.trim();
+    if let Ok(plane) = resolve_origin_or_work_plane(doc, raw, label) {
+        return plane_tool(doc, plane, label);
+    }
+    let found = match resolve_sketch_item(doc, raw, label) {
+        Some(curve) => curve?,
+        None => resolve_curve_tool(doc, eval, raw, label)?,
+    };
+    let curve = found.curve;
+    let tool = SurfaceTrimTool::Curve3D { curve, direction };
+    Ok((tool, collect_refs([found.geom_ref])))
+}
+
+fn plane_tool(
+    doc: &PartDocument,
+    plane: ResolvedPlaneRef,
+    label: &str,
+) -> Result<(SurfaceTrimTool, Vec<SurfacingGeometryRef>), DomainError> {
+    let reference = plane_reference(doc, plane)?;
+    let frame = resolve_work_plane_ref(&doc.to_eval_snapshot(), &reference);
+    let (origin, normal) = frame.map_err(|cause| wire_err(label, cause))?;
+    Ok((SurfaceTrimTool::Plane { origin, normal }, vec![reference]))
+}
+
+fn resolve_curve_tool(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    raw: &str,
+    label: &str,
+) -> Result<ResolvedCurveInput, DomainError> {
     let sel = SurfacingEntityRef {
         reference_key: raw.to_owned(),
         ..Default::default()
     };
-    let c = resolve_curve_input(doc, eval, &sel, "trim.toolRef")?;
-    refuse_visual_tool(doc, c.geom_ref.as_ref())?;
-    let tool = SurfaceTrimTool::Curve3D {
-        curve: c.curve,
-        direction,
-    };
-    Ok((tool, collect_refs([c.geom_ref])))
+    let found = resolve_curve_input(doc, eval, &sel, label)?;
+    refuse_visual_tool(doc, found.geom_ref.as_ref(), label)?;
+    Ok(found)
 }
 
 fn refuse_visual_tool(
     doc: &PartDocument,
     tool: Option<&SurfacingGeometryRef>,
+    label: &str,
 ) -> Result<(), DomainError> {
     let Some(SurfacingGeometryRef::ModelEdge { feature_id, .. }) = tool else {
         return Ok(());
     };
     let refusal = feature_id.and_then(|id| visual_curve_refusal(doc, id));
-    refusal.map_or(Ok(()), |cause| Err(wire_err("trim.toolRef", cause)))
+    refusal.map_or(Ok(()), |cause| Err(wire_err(label, cause)))
 }
 
 pub(super) fn plane_reference(
