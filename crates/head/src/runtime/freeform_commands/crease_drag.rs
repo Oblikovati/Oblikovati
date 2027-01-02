@@ -42,11 +42,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 pressed,
                 position,
                 ..
-            }) => match pressed {
-                true => self.hold_crease_at(*position),
-                false => self.drop_crease(*position),
-            },
+            }) => self.press_crease(*pressed, *position),
             _ => false,
+        }
+    }
+
+    fn press_crease(&mut self, is_pressed: bool, position: [i32; 2]) -> bool {
+        match is_pressed {
+            true => self.hold_crease_at(position),
+            false => self.drop_crease(position),
         }
     }
 
