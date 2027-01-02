@@ -192,7 +192,18 @@ pub(super) fn chosen_checks(
     copies.into_iter().chain(titled).collect()
 }
 
+/// Each check that has a switch.
+pub(super) fn switched_checks() -> impl Iterator<Item = Check> {
+    all_checks().map(|(check, ..)| *check)
+}
+
 impl Check {
+    /// The identity of the switch and the limit; `None` for a check that has a list.
+    pub(super) fn row(self) -> Option<(&'static str, Option<&'static NumberField>)> {
+        let found = all_checks().find(|(check, ..)| *check == self);
+        found.map(|(_, id, _, _, limit)| (*id, *limit))
+    }
+
     pub(super) fn is_on(self, options: &LocatorOptions) -> bool {
         let found = all_checks().find(|(check, ..)| *check == self);
         found.is_some_and(|(_, id, _, usual, _)| {

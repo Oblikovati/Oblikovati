@@ -4,6 +4,7 @@
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiShellAction, GuiSketchLineStyle};
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 /// One API call: the method and its JSON body.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,18 @@ impl WireRequest {
         let body = serde_json::to_vec(args)
             .map_err(|cause| format!("{method}: expected arguments that JSON can hold: {cause}"))?;
         Ok(Self { method, body })
+    }
+
+    /// The same request with more arguments; an argument that it has gets the new value.
+    pub(in crate::runtime) fn with(
+        &self,
+        extra: impl IntoIterator<Item = (&'static str, Value)>,
+    ) -> Result<Self, String> {
+        let body: Result<Map<String, Value>, _> = serde_json::from_slice(&self.body);
+        let mut body =
+            body.map_err(|cause| format!("{}: expected an object: {cause}", self.method))?;
+        body.extend(extra.into_iter().map(|(name, value)| (name.into(), value)));
+        Self::new(self.method, &body)
     }
 
     pub(in crate::runtime) fn without_arguments(method: &'static str) -> Self {
@@ -120,3 +133,7 @@ pub(super) fn line_style_requests(
 fn format_hex_color([r, g, b]: [u8; 3]) -> String {
     format!("#{r:02x}{g:02x}{b:02x}")
 }
+
+#[cfg(test)]
+#[path = "requests_tests.rs"]
+mod tests;

@@ -91,6 +91,9 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Cube", "Surface.Cube"),
         entry("SubD", "Surface.Subd"),
         entry("Subdiv Revolve", "Freeform.Revolve"),
+        entry("Fillet Flange", "Surface.FilletFlange"),
+        entry("Tube Flange", "Surface.TubeFlange"),
+        entry("Panel Gap", "Surface.PanelGap"),
     ]
 }
 

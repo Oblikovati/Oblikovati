@@ -39,6 +39,24 @@ impl<F: DocumentFiles> Workspace<F> {
         }
     }
 
+    /// The visible points of the front part that are past the end of their curve or surface.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.points_out_of_range().unwrap().is_empty());
+    /// ```
+    pub fn points_out_of_range(&mut self) -> Result<Vec<[f64; 3]>, WorkspaceError> {
+        let front = self.active_document();
+        let part = front.filter(|document| document.as_part().is_some());
+        let Some(id) = part.map(|document| document.id()) else {
+            return Ok(Vec::new());
+        };
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.points_out_of_range(part))
+    }
+
     /// Half the size of an origin plane or an origin axis around a model with these lowest and
     /// highest corners, in centimeters. A click in the view uses the same size.
     ///

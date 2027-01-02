@@ -7,8 +7,8 @@ mod lookup;
 
 pub(in crate::features) use lookup::{
     eval_length_expr, eval_length_expr_or, eval_scalar_expr, eval_scalar_expr_or,
-    locate_surface_slot, parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input,
-    resolve_sketch_item,
+    locate_curve_slot, locate_surface_slot, parse_canonical_points, parse_continuity_str,
+    resolve_sketch_curve_input, resolve_sketch_item,
 };
 
 use crate::{
@@ -22,7 +22,7 @@ use crate::{
         surfacing_feature::{
             CurveEditRecipe, MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
             SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, edge_nurbs,
-            resolve_curve_ref_before, resolve_surface_body_ref_before,
+            resolve_curve_ref_before, resolve_surface_body_ref_before, selected_face,
         },
     },
     features::wire_helpers::wire_err,
@@ -44,17 +44,18 @@ pub(super) struct AdjacentSurface {
 pub(super) struct ResolvedSurfaceInput {
     pub(super) patch: NurbsSurfacePatch,
     pub(super) body: Option<BrepBodyModel>,
+    /// The place of the selected face in `body`.
+    pub(super) face: usize,
     pub(super) geom_ref: Option<SurfacingGeometryRef>,
 }
 
 impl ResolvedSurfaceInput {
     /// Whether the selected face is only a part of its surface.
     pub(super) fn is_trimmed(&self) -> bool {
-        let place = match &self.geom_ref {
-            Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
-            _ => 0,
-        };
-        let face = self.body.as_ref().and_then(|body| body.faces.get(place));
+        let face = self
+            .body
+            .as_ref()
+            .and_then(|body| body.faces.get(self.face));
         face.is_some_and(|face| !face.loops.is_empty())
     }
 }
@@ -145,8 +146,8 @@ pub(super) fn resolve_surface_input(
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let geom_ref = surface_reference(doc, eval, selector, label)?;
-    let snap = live_sources(doc, eval)?;
-    build_resolved_surface((doc, &snap), geom_ref, label)
+    let evaluated = eval.evaluate(doc)?;
+    build_resolved_surface((doc, &evaluated), geom_ref, label)
 }
 
 /// The reference of a selected body or face. The body can be a mesh, which has no NURBS surface.
@@ -184,18 +185,24 @@ pub(super) fn resolve_surface_in(
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let geom_ref = surface_reference_in((doc, evaluated), selector, label)?;
-    let snap = live_snapshot(doc, evaluated, &[]);
-    build_resolved_surface((doc, &snap), geom_ref, label)
+    build_resolved_surface((doc, evaluated), geom_ref, label)
 }
 
 fn build_resolved_surface(
-    (doc, snap): (&PartDocument, &PartEvalSnapshot),
+    (doc, evaluated): (&PartDocument, &EvaluatedPart),
     geom_ref: SurfacingGeometryRef,
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
-    let found = resolve_surface_body_ref_before(snap, &geom_ref, doc.first_rolled_back());
+    let snap = live_snapshot(doc, evaluated, [&geom_ref]);
+    let before = doc.first_rolled_back();
+    let found = resolve_surface_body_ref_before(&snap, &geom_ref, before);
     let (patch, body) = found.map_err(|e| wire_err(label, e))?;
+    let face = match &body {
+        Some(body) => selected_face(&snap, &geom_ref, before, (&patch, body)),
+        None => Ok(0),
+    };
     Ok(ResolvedSurfaceInput {
+        face: face.map_err(|e| wire_err(label, e))?,
         patch,
         body,
         geom_ref: Some(geom_ref),
@@ -238,21 +245,22 @@ pub(super) fn feature_of_edge(
     found.ok().map(|(feature, _, _)| feature)
 }
 
-/// The inputs of `doc` with the geometry of its evaluated bodies.
-pub(super) fn live_sources(
+/// As [`live_snapshot`], in a part that is not evaluated yet.
+pub(super) fn live_sources<'a>(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    references: impl IntoIterator<Item = &'a SurfacingGeometryRef>,
 ) -> Result<PartEvalSnapshot, DomainError> {
     let evaluated = eval.evaluate(doc)?;
-    Ok(live_snapshot(doc, &evaluated, &[]))
+    Ok(live_snapshot(doc, &evaluated, references))
 }
 
-/// The inputs of `doc` with the geometry of its evaluated bodies, and with the exact curves of the
-/// model edges in `references`.
-pub(super) fn live_snapshot(
+/// The inputs of `doc` with the geometry of its evaluated bodies, and with the edges and the faces that
+/// a new feature selects with `references`.
+pub(super) fn live_snapshot<'a>(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
-    references: &[SurfacingGeometryRef],
+    references: impl IntoIterator<Item = &'a SurfacingGeometryRef>,
 ) -> PartEvalSnapshot {
     let place: (&crate::history::DocumentEditHistory, _) =
         (evaluated.scope(), evaluated.document_guid());
@@ -270,7 +278,7 @@ fn build_resolved_curve(
     geom_ref: SurfacingGeometryRef,
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
-    let snap = live_snapshot(doc, evaluated, std::slice::from_ref(&geom_ref));
+    let snap = live_snapshot(doc, evaluated, [&geom_ref]);
     let curve = resolve_curve_ref_before(&snap, &geom_ref, doc.first_rolled_back());
     let curve = curve.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedCurveInput {

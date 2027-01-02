@@ -79,6 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn track_pointer_motion_and_releases(&mut self, event: &ViewportEvent) {
+        self.note_construction_snap(event);
         if let ViewportEvent::Input(ViewportInput::Motion { position, .. }) = event {
             self.note_cursor(*position);
             self.frame.marks.entity_first = self.entity_has_priority(*position);

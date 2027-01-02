@@ -50,6 +50,7 @@ mod studio;
 mod studio_locators;
 mod subd_mesh_ext;
 mod surfaces_ext;
+mod table_cells;
 mod tool_picks;
 mod tool_windows;
 mod transform;

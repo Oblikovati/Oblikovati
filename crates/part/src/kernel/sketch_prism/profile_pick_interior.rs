@@ -26,8 +26,8 @@ pub(super) fn find_closed_loop(
     curves: &[ProfileCurve],
     target: ProfileCurveId,
 ) -> Option<Vec<ProfileCurveId>> {
-    let target_curve = curves.iter().find(|curve| curve_id(curve) == target)?;
-    let Some((start, end)) = curve_endpoints(target_curve) else {
+    let target_curve = curves.iter().find(|curve| curve.id() == target)?;
+    let Some([start, end]) = target_curve.ends() else {
         return Some(vec![target]);
     };
     if start == end {
@@ -41,11 +41,11 @@ pub(super) fn find_closed_loop(
 fn build_curve_adjacency(curves: &[ProfileCurve], exclude: ProfileCurveId) -> CurveAdjacency {
     let mut adj: CurveAdjacency = BTreeMap::new();
     for curve in curves {
-        let id = curve_id(curve);
+        let id = curve.id();
         if id == exclude {
             continue;
         }
-        if let Some((u, v)) = curve_endpoints(curve) {
+        if let Some([u, v]) = curve.ends() {
             adj.entry(u).or_default().push((v, id));
             adj.entry(v).or_default().push((u, id));
         }
@@ -125,7 +125,7 @@ fn filter_curves(profile: &SketchProfile, ids: &[ProfileCurveId]) -> Vec<Profile
     profile
         .curves
         .iter()
-        .filter(|c| keep.contains(&curve_id(c)))
+        .filter(|c| keep.contains(&c.id()))
         .cloned()
         .collect()
 }
@@ -133,34 +133,9 @@ fn filter_curves(profile: &SketchProfile, ids: &[ProfileCurveId]) -> Vec<Profile
 fn collect_used_vertices(curves: &[ProfileCurve]) -> BTreeSet<ProfileVertexId> {
     let mut used = BTreeSet::new();
     for curve in curves {
-        if let Some((start, end)) = curve_endpoints(curve) {
-            used.insert(start);
-            used.insert(end);
-        }
+        used.extend(curve.ends().into_iter().flatten());
     }
     used
-}
-
-fn curve_id(curve: &ProfileCurve) -> ProfileCurveId {
-    match curve {
-        ProfileCurve::Line { id, .. }
-        | ProfileCurve::Circle { id, .. }
-        | ProfileCurve::Arc { id, .. }
-        | ProfileCurve::Ellipse { id, .. }
-        | ProfileCurve::EllipticArc { id, .. }
-        | ProfileCurve::Spline { id, .. } => *id,
-    }
-}
-
-fn curve_endpoints(curve: &ProfileCurve) -> Option<(ProfileVertexId, ProfileVertexId)> {
-    match curve {
-        ProfileCurve::Line { start, end, .. }
-        | ProfileCurve::Arc { start, end, .. }
-        | ProfileCurve::EllipticArc { start, end, .. } => Some((*start, *end)),
-        ProfileCurve::Circle { .. }
-        | ProfileCurve::Ellipse { .. }
-        | ProfileCurve::Spline { .. } => None,
-    }
 }
 
 pub(super) fn analytic_interior_point(

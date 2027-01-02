@@ -297,3 +297,7 @@ fn set_source(
 fn is_list(text: &str) -> bool {
     text.starts_with(['[', '{'])
 }
+
+#[cfg(test)]
+#[path = "own_sizes_tests.rs"]
+mod tests;

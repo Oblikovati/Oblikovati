@@ -104,7 +104,9 @@ fn volume(shape: &Shape) -> f64 {
 
 fn assert_round_trip(label: &str, shape: &Shape) {
     let definition = shape_to_brep_model(shape, true, false).expect(label);
-    let (rebuilt, _, _) = build_model_definition_shape(&definition).expect(label);
+    let rebuilt = build_model_definition_shape(&definition)
+        .expect(label)
+        .shape;
     certify_shape(&rebuilt, label).unwrap();
     let (actual, expected) = (volume(&rebuilt), volume(shape));
     let error = (actual - expected).abs() / expected;
@@ -155,7 +157,7 @@ fn a_lump_with_several_shells_finds_its_voids() {
             shape_to_brep_model(solid, true, false).unwrap(),
         );
     }
-    let (rebuilt, _, _) = build_model_definition_shape(&joined).unwrap();
+    let rebuilt = build_model_definition_shape(&joined).unwrap().shape;
     certify_shape(&rebuilt, "lump").unwrap();
     assert!((volume(&rebuilt) - 64.0).abs() < 64.0 * VOLUME_RATIO);
     let lumps = shape_to_brep_model(&rebuilt, true, false).unwrap().lumps;

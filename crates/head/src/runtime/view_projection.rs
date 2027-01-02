@@ -19,7 +19,19 @@ struct ViewTool {
     is_default: bool,
 }
 
-const TOOLS: [ViewTool; 4] = [
+const TOOLS: [ViewTool; 6] = [
+    ViewTool {
+        command: "Surface.FilletFlange",
+        choice: "draftVector",
+        view: "View",
+        is_default: true,
+    },
+    ViewTool {
+        command: "Surface.TubeFlange",
+        choice: "draftVector",
+        view: "View",
+        is_default: true,
+    },
     ViewTool {
         command: "Surface.PlanarizeCurve",
         choice: "projection",

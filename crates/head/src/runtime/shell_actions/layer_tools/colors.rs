@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Layer Set Colors: a different color for each layer without one, one color, or no color (#4405).
 
-use super::{LayerRow, LayerTarget, folders::LayerFolders};
+use super::{LayerTarget, folders::folder_rgb};
 use crate::runtime::{
     DesktopRuntime,
     object_looks::{options_panel, text_of},
@@ -9,7 +9,11 @@ use crate::runtime::{
 };
 use oblikovati_api::{
     types::Color,
-    wire::{BodyCollectionInfo, CollectionsSetPropertiesArgs, METHOD_COLLECTIONS_SET_PROPERTIES},
+    wire::{
+        BodyCollectionInfo, CollectionFolder, CollectionFoldersSetPropertiesArgs,
+        CollectionsSetPropertiesArgs, METHOD_COLLECTION_FOLDERS_SET_PROPERTIES,
+        METHOD_COLLECTIONS_SET_PROPERTIES,
+    },
 };
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_workspace::DocumentFiles;
@@ -28,10 +32,6 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 type Rgb = [u8; 3];
 /// A layer or a folder and its color.
 type Colored = (LayerTarget, Option<Rgb>);
-
-fn rgb_of(layer: &BodyCollectionInfo) -> Option<Rgb> {
-    layer.color.as_ref().map(|it| [it.r, it.g, it.b])
-}
 
 /// A bright color with this place from 0 to 1 on the color circle.
 fn hue(place: f64) -> Rgb {
@@ -82,20 +82,50 @@ fn typed_color(panel: &PropertyPanelSpec) -> Result<Rgb, String> {
     color.ok_or_else(|| format!("{COLOR} {text:?}: expected red, green and blue from 0 to 255"))
 }
 
-fn color_request(id: &str, [r, g, b]: Rgb) -> Result<WireRequest, String> {
-    let color = Color {
-        r,
-        g,
-        b,
-        opacity: 1.0,
-        ..Default::default()
-    };
+/// A request without a color takes the present color away.
+fn color_request(target: &LayerTarget, color: Option<Rgb>) -> Result<WireRequest, String> {
+    let clear_color = color.is_none();
+    let color = color.map(|[r, g, b]| {
+        Box::new(Color {
+            r,
+            g,
+            b,
+            opacity: 1.0,
+            ..Default::default()
+        })
+    });
+    match target {
+        LayerTarget::Layer(id) => layer_color_request(id, color, clear_color),
+        LayerTarget::Folder(id) => folder_color_request(id, color, clear_color),
+    }
+}
+
+fn layer_color_request(
+    id: &str,
+    color: Option<Box<Color>>,
+    clear_color: bool,
+) -> Result<WireRequest, String> {
     let args = CollectionsSetPropertiesArgs {
         id: id.into(),
-        color: Some(Box::new(color)),
+        color,
+        clear_color,
         ..Default::default()
     };
     WireRequest::new(METHOD_COLLECTIONS_SET_PROPERTIES, &args)
+}
+
+fn folder_color_request(
+    id: &str,
+    color: Option<Box<Color>>,
+    clear_color: bool,
+) -> Result<WireRequest, String> {
+    let args = CollectionFoldersSetPropertiesArgs {
+        id: id.into(),
+        color,
+        clear_color,
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_COLLECTION_FOLDERS_SET_PROPERTIES, &args)
 }
 
 /// The targets that get another color, each with that color. Random colors keep a present color.
@@ -120,17 +150,15 @@ fn color_changes(
 /// Each target with its present color.
 fn colored(
     targets: Vec<String>,
-    folders: &LayerFolders,
+    folders: &[CollectionFolder],
     layers: &[BodyCollectionInfo],
 ) -> Vec<Colored> {
     let found = targets.into_iter().filter_map(|id| {
-        let folder = folders
-            .get(&id)
-            .map(|it| (LayerTarget::Folder(id.clone()), it.color));
-        folder.or_else(|| {
-            let layer = layers.iter().find(|it| it.id == id)?;
-            Some((LayerTarget::Layer(id), rgb_of(layer)))
-        })
+        if let Some(folder) = folders.iter().find(|it| it.id == id) {
+            return Some((LayerTarget::Folder(id), folder_rgb(folder.color.as_deref())));
+        }
+        let layer = layers.iter().find(|it| it.id == id)?;
+        Some((LayerTarget::Layer(id), folder_rgb(layer.color.as_deref())))
     });
     found.collect()
 }
@@ -138,7 +166,7 @@ fn colored(
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The panel shows the color of the first selected layer or folder.
     pub(super) fn open_layer_colors(&mut self) -> Result<(), String> {
-        let (folders, layers) = (self.layer_folders()?, self.listed_layers()?);
+        let (folders, layers) = (self.layer_folders(), self.listed_layers()?);
         let chosen = self.chosen_layer_rows()?;
         let shown = colored(chosen, &folders, &layers)
             .first()
@@ -149,15 +177,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The selected layers and folders, or all layers when no row is selected.
     fn color_targets(&mut self) -> Result<Vec<Colored>, String> {
-        let (folders, layers) = (self.layer_folders()?, self.listed_layers()?);
+        let (folders, layers) = (self.layer_folders(), self.listed_layers()?);
         let mut ids = self.chosen_layer_rows()?;
         if ids.is_empty() {
-            let rows = folders.rows(&layers).into_iter();
-            let own = rows.filter_map(|row| match row {
-                LayerRow::Layer(_, layer) => Some(layer.id.clone()),
-                LayerRow::Folder(..) => None,
-            });
-            ids = own.collect();
+            let rows = self.layer_browser_rows().into_iter().map(|(_, id)| id);
+            ids = rows
+                .filter(|id| layers.iter().any(|it| it.id == *id))
+                .collect();
         }
         Ok(colored(ids, &folders, &layers))
     }
@@ -165,7 +191,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn commit_layer_colors(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let targets = self.color_targets()?;
         let count = targets.len();
-        let used = self.listed_layers()?.iter().filter_map(rgb_of).collect();
+        let used = self.listed_layers()?;
+        let used = used.iter().filter_map(|it| folder_rgb(it.color.as_deref()));
+        let used = used.collect();
         let changes = color_changes(panel, targets, used)?;
         let changed = changes.len();
         if changed > 0 {
@@ -176,39 +204,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn write_layer_colors(&mut self, changes: Vec<Colored>) -> Result<(), String> {
-        let mut folders = self.layer_folders()?;
-        let before = folders.clone();
-        for (target, color) in changes {
-            match target {
-                LayerTarget::Layer(id) => self.write_layer_color(&id, color)?,
-                LayerTarget::Folder(id) => {
-                    if let Some(folder) = folders.get_mut(&id) {
-                        folder.color = color;
-                    }
-                }
-            }
-        }
-        self.write_layer_folders(&before, &folders)
+        let mut changes = changes.iter();
+        changes.try_for_each(|(target, color)| self.write_row_color(target, *color))
     }
 
-    fn write_layer_color(&mut self, id: &str, color: Option<Rgb>) -> Result<(), String> {
-        match color {
-            Some(color) => self.request_reply(&color_request(id, color)?).map(|_| ()),
-            None => self.clear_layer_color(id),
-        }
-    }
-
-    /// A request without a color changes nothing, thus the API cannot take a color away.
-    fn clear_layer_color(&mut self, id: &str) -> Result<(), String> {
-        let document = self.workspace.active_document_id();
-        let document = document.ok_or("Layer Set Colors: expected an open part")?;
-        let cleared = self
-            .workspace
-            .edit_part(document, TITLE, |part| Ok(part.clear_collection_color(id)));
-        match cleared.map_err(|cause| cause.to_string())? {
-            (true, _) => Ok(()),
-            (false, _) => Err(format!("layer {id:?}: expected a layer of the part")),
-        }
+    pub(super) fn write_row_color(
+        &mut self,
+        target: &LayerTarget,
+        color: Option<Rgb>,
+    ) -> Result<(), String> {
+        self.request_reply(&color_request(target, color)?).map(drop)
     }
 }
 

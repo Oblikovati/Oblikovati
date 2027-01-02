@@ -2,12 +2,13 @@
 //! Find the feature that has the current shape of a body after the edits that replaced it.
 use super::{
     OutputRole, SurfacingFeatureDefinition, SurfacingGeometryRef,
-    inputs_face_key::{FacePlace, producer_of_key},
+    inputs_face_key::{FacePlace, face_order_of, producer_of_key},
     inputs_resolve::feature_prefix_slice,
 };
 use crate::{
     feature::{AuthoredFeature, FeatureId, work_geometry::WorkGeometryDefinition},
     history::DocumentSnapshot,
+    kernel::transient_brep::FaceOrder,
 };
 
 type Record = AuthoredFeature<WorkGeometryDefinition>;
@@ -36,11 +37,12 @@ impl ChainEnd<'_> {
 
 /// Follow the body of the feature at `start` that `reader` reads through the features after it.
 pub(super) fn follow_surfacing_chain<'a>(
+    snapshot: &DocumentSnapshot,
     slice: &'a [Record],
     start: usize,
     reader: &SurfacingGeometryRef,
 ) -> Option<ChainEnd<'a>> {
-    let (record, role) = last_body(slice, start, reader);
+    let (record, role) = last_body(snapshot, slice, start, reader);
     Some(ChainEnd {
         record,
         definition: surfacing_def(record)?,
@@ -63,19 +65,25 @@ pub(crate) fn current_body(
     let slice = feature_prefix_slice(snapshot, Some(before));
     match slice.iter().position(|record| record.id() == first) {
         Some(start) => {
-            let (record, role) = last_body(slice, start, source);
+            let (record, role) = last_body(snapshot, slice, start, source);
             (record.id(), role)
         }
         None => (first, OutputRole::of_reference(source)),
     }
 }
 
-fn last_body<'a>(slice: &'a [Record], start: usize, reader: &SurfacingGeometryRef) -> Body<'a> {
+fn last_body<'a>(
+    snapshot: &DocumentSnapshot,
+    slice: &'a [Record],
+    start: usize,
+    reader: &SurfacingGeometryRef,
+) -> Body<'a> {
     let root = (&slice[start], OutputRole::of_reference(reader));
+    let order = face_order_of_base(snapshot, root.0);
     let mut current = root;
     for later in &slice[(start + 1)..] {
         let edit = surfacing_def(later).filter(|def| def.can_replace(root.0.definition()));
-        if let Some(role) = edit.and_then(|edit| role_in(edit, [current, root], reader)) {
+        if let Some(role) = edit.and_then(|edit| role_in(edit, [current, root], (reader, &order))) {
             current = (later, role);
         }
     }
@@ -86,10 +94,10 @@ fn last_body<'a>(slice: &'a [Record], start: usize, reader: &SurfacingGeometryRe
 fn role_in(
     edit: &SurfacingFeatureDefinition,
     [current, root]: [Body<'_>; 2],
-    reader: &SurfacingGeometryRef,
+    (reader, order): (&SurfacingGeometryRef, &FaceOrder),
 ) -> Option<Option<OutputRole>> {
     let is_other_surface = |source: &SurfacingGeometryRef| {
-        has_separate_surfaces(root.0) && !FacePlace::may_be_same(source, reader)
+        has_separate_surfaces(root.0) && !FacePlace::may_be_same(source, reader, order)
     };
     let mut replaced = edit.replacements();
     let found = replaced.find(|(_, source)| {
@@ -97,6 +105,16 @@ fn role_in(
             || (is_body(source, root) && !is_other_surface(source))
     });
     found.map(|(role, _)| role)
+}
+
+/// The order of the faces of a base feature. The other bodies with several surfaces do not have a
+/// definition, thus a number and a key do not tell there if they are the same face.
+fn face_order_of_base(snapshot: &DocumentSnapshot, record: &Record) -> FaceOrder {
+    let WorkGeometryDefinition::NonParametricBase(base) = record.definition() else {
+        return FaceOrder::default();
+    };
+    // A base feature that has no valid shape has no later edit of its faces.
+    face_order_of(&snapshot.live_inputs, record.id(), base.body_definition()).unwrap_or_default()
 }
 
 /// The faces of a surface tool or of a form are parts of one shape, thus its body changes as one.

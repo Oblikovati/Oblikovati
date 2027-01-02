@@ -46,6 +46,20 @@ fn the_status_shows_the_vector_into_the_scene_while_the_view_gives_it() {
     assert!(!rt.status_message.contains("Vector: ("));
 }
 
+/// The draft vector of a flange is the view until the user selects an axis.
+#[test]
+fn a_flange_tool_takes_the_direction_of_the_view() {
+    let _guard = crate::runtime::tests::lock_gui_runtime();
+    for command in ["Surface.FilletFlange", "Surface.TubeFlange"] {
+        let mut rt = runtime_over_box();
+        rt.workspace.camera_mut().eye = [0.0, 0.0, 9.0];
+        rt.workspace.camera_mut().target = [0.0; 3];
+        rt.start_command(command).unwrap();
+        let view = Some(PanelValue::Text("0,0,9".into()));
+        assert_eq!(rt.vector_field("viewDirection"), view, "{command}");
+    }
+}
+
 #[test]
 fn a_retained_vector_is_there_at_the_next_start() {
     let _guard = crate::runtime::tests::lock_gui_runtime();

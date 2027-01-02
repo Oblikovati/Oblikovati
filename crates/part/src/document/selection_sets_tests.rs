@@ -36,36 +36,44 @@ fn a_name_is_used_one_time() {
     assert!(
         sets.add(set("set#1", false, &[]))
             .unwrap_err()
+            .to_string()
             .contains("already exists")
     );
     assert_eq!(sets.free_name(), "set#2");
-    sets.delete("set#1");
-    assert_eq!(sets.text(), Ok(None));
+    sets.delete("set#1").unwrap();
+    assert!(sets.is_empty());
+    assert_eq!(sets.add(SelectionSet::default()).unwrap(), "set#1");
 }
 
 #[test]
 fn a_copy_has_the_same_bodies_and_is_not_exclusive() {
     let mut sets = sets(&[set("hood", true, &["a", "b"])]);
-    assert_eq!(sets.duplicate("hood").as_deref(), Some("hood#2"));
+    assert_eq!(sets.duplicate("hood").unwrap(), "hood#2");
     assert_eq!(sets.get("hood#2"), Some(&set("hood#2", false, &["a", "b"])));
     assert_eq!(sets.get("hood").unwrap().members.len(), 2);
-    let text = sets.text().unwrap().unwrap();
-    assert_eq!(SelectionSets::parse(&text), Ok(sets));
-    assert!(
-        SelectionSets::parse("{}")
-            .unwrap_err()
-            .contains("expected a list")
-    );
 }
 
 #[test]
-fn the_sets_of_a_body_come_in_their_order() {
-    let mut sets = sets(&[set("A", false, &["a"]), set("B", false, &["a", "b"])]);
-    let keys = ["a".to_owned()];
-    let names = |sets: &SelectionSets| -> Vec<String> {
-        sets.with_any(&keys).map(|set| set.name.clone()).collect()
-    };
-    assert_eq!(names(&sets), ["A", "B"]);
-    sets.assign("B", vec!["b".into()]);
-    assert_eq!(names(&sets), ["A"]);
+fn a_set_gets_new_bodies() {
+    let mut sets = sets(&[set("A", true, &["a"]), set("B", true, &["b"])]);
+    sets.assign("B", vec!["a".into()]).unwrap();
+    assert!(sets.get("A").unwrap().members.is_empty());
+    assert_eq!(sets.get("B"), Some(&set("B", true, &["a"])));
+}
+
+#[test]
+fn an_unknown_name_is_refused() {
+    let mut sets = sets(&[set("hood", false, &["a"])]);
+    let causes = [
+        sets.set_exclusive("roof", true).unwrap_err(),
+        sets.assign("roof", Vec::new()).unwrap_err(),
+        sets.duplicate("roof").unwrap_err(),
+        sets.delete("roof").unwrap_err(),
+    ];
+    for cause in causes.map(|cause| cause.to_string()) {
+        assert!(
+            cause.contains("\"roof\"") && cause.contains("1 sets"),
+            "{cause}"
+        );
+    }
 }

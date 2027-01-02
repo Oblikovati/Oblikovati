@@ -5,14 +5,15 @@ use crate::{
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{FeatureId, body_placement::BodyPlacement, part::PartFeatureDefinition},
     features::{
+        surfacing_slices::object_pivots::set_object_transforms,
         wire_ext::{body_key_and_topo, encode_json},
         wire_helpers::{dto::decode_wire_ref, wire_err},
     },
     kernel::body_queries::hex_key,
 };
 use oblikovati_api::wire::{
-    METHOD_OBJECT_TRANSFORMS_GET as GET, ObjectTransformInfo, ObjectTransformsGetArgs,
-    ObjectTransformsResult, SurfaceReport,
+    METHOD_OBJECT_TRANSFORMS_GET as GET, METHOD_OBJECT_TRANSFORMS_SET as SET, ObjectTransformInfo,
+    ObjectTransformsGetArgs, ObjectTransformsResult, SurfaceReport,
 };
 use oblikovati_foundation::DomainError;
 use std::collections::BTreeMap;
@@ -20,14 +21,18 @@ use std::collections::BTreeMap;
 /// A scale changes the geometry of a body, thus the placement has none.
 const NO_SCALE: [f64; 3] = [1.0; 3];
 
-/// Answer `objectTransforms.get`; `None` for each other method.
+/// Answer `objectTransforms.get` and `objectTransforms.set`; `None` for each other method.
 pub(crate) fn try_dispatch_object_transforms(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     method: &str,
     json: &str,
 ) -> Option<Result<String, DomainError>> {
-    (method == GET).then(|| object_transforms(doc, eval, json))
+    match method {
+        GET => Some(object_transforms(doc, eval, json)),
+        SET => Some(set_object_transforms(doc, eval, json)),
+        _ => None,
+    }
 }
 
 fn object_transforms(
@@ -45,7 +50,7 @@ fn object_transforms(
 }
 
 /// The transforms of the bodies in the sequence of `wanted`; an empty list gives all bodies.
-fn transforms_of(
+pub(crate) fn transforms_of(
     (doc, part): (&PartDocument, &EvaluatedPart),
     wanted: &[String],
 ) -> Result<Vec<ObjectTransformInfo>, DomainError> {
@@ -83,6 +88,7 @@ fn transform_info(
     placement: &BodyPlacement,
     pivots: ObjectPivots,
 ) -> ObjectTransformInfo {
+    let is_at_pivot = [pivots.rotate, pivots.scale].contains(&pivots.handle);
     ObjectTransformInfo {
         body_key,
         translation: placement.translation(),
@@ -90,6 +96,7 @@ fn transform_info(
         scale: NO_SCALE,
         rotate_pivot: pivots.rotate,
         scale_pivot: pivots.scale,
+        handle: (!is_at_pivot).then(|| Box::new(pivots.handle)),
         ..Default::default()
     }
 }

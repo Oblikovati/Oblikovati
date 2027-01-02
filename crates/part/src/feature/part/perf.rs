@@ -13,7 +13,7 @@ use crate::{
         surfacing_feature::{SurfaceTrimTool, SurfacingOperation},
     },
     history::DocumentSnapshot,
-    surfacing::primary_surfaces::NurbsSurfacePatch,
+    surfacing::{fillets_blends::edge_roll::RolledEdgeSpec, primary_surfaces::NurbsSurfacePatch},
 };
 use oblikovati_foundation::Instant;
 use serde::{Deserialize, Serialize};
@@ -246,20 +246,26 @@ fn single_patch_cv_count(operation: &SurfacingOperation) -> Option<usize> {
     })
 }
 
+fn pair_cv_count(first: &NurbsSurfacePatch, second: &NurbsSurfacePatch) -> usize {
+    patch_cv_count(first) + patch_cv_count(second)
+}
+
+fn panels_cv_count(spec: &RolledEdgeSpec) -> usize {
+    let panels = spec.sides.iter();
+    panels.map(|side| patch_cv_count(&side.panel)).sum()
+}
+
 fn pair_or_mesh_cv_count(operation: &SurfacingOperation) -> Option<usize> {
     use SurfacingOperation as Op;
     Some(match operation {
-        Op::FreeformBlend { spec } => {
-            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
-        }
-        Op::SurfaceFillet { spec } => {
-            patch_cv_count(&spec.surface_a) + patch_cv_count(&spec.surface_b)
-        }
+        Op::FreeformBlend { spec } => pair_cv_count(&spec.surface_a, &spec.surface_b),
+        Op::SurfaceFillet { spec } => pair_cv_count(&spec.surface_a, &spec.surface_b),
         Op::AlignSurface {
             master_surface,
             slave_surface,
             ..
-        } => patch_cv_count(master_surface) + patch_cv_count(slave_surface),
+        } => pair_cv_count(master_surface, slave_surface),
+        Op::RolledEdge { spec } => panels_cv_count(spec),
         Op::UntrimSurface { body, .. } => brep_cv_count(body),
         Op::SubdSurface { vertices, .. } => vertices.len(),
         Op::MeshSurface { mesh, .. } => mesh.vertices.len(),

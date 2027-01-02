@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sizes of a feature are model parameters, and an edit changes them (#4432).
-use super::{
+use super::super::{
     PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, chosen, fixture, typed},
 };

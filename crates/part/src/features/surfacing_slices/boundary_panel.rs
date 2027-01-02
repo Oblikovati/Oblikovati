@@ -3,11 +3,11 @@
 //! boundary has its own one. A boundary at a surface continues that surface, and a free curve can
 //! only continue the mirror image of the patch (#4308, #4405).
 use super::{
+    curve_line::curve_edges,
     edge_loops::with_complete_loops,
     panel_parts::{choice, continuity, number, quantity, shown_continuity, toggle},
     primary_values::{boundary_edge_refs, shown_list},
     sketch_loop::sketch_loop,
-    symmetric_fillet::curve_edges,
 };
 use crate::{
     feature::surfacing_feature::{

@@ -422,7 +422,7 @@ fn face_aliases(key: &[u8], face_ordinal: usize) -> Vec<String> {
     aliases
 }
 
-pub(super) fn hex_key(bytes: &[u8]) -> String {
+pub(crate) fn hex_key(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for b in bytes {
         use std::fmt::Write as _;

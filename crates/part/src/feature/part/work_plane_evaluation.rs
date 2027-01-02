@@ -8,6 +8,7 @@ use super::{
 };
 use crate::kernel::{
     EvaluationFailure, NamedSolid, PartKernelEvaluator,
+    body_queries::attached_place::{AttachedPlace, place_on_edge, place_on_face},
     prism::named::work_point_queries::{
         MeetingCurve, MeetingSurface, curve_meetings, edges_centroid, face_centroid,
         surface_normal_line,
@@ -25,7 +26,7 @@ use crate::{
             WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver,
             WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
         },
-        work_point::{CentroidSource, WorkPointDefinition},
+        work_point::{CentroidSource, PointAttachment, WorkPointDefinition},
     },
     history::DocumentSnapshot,
     sketch::SketchPlane,
@@ -73,10 +74,16 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         id: FeatureId,
         definition: &WorkPointDefinition,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let failed = |cause| PartFeatureFailure::Datum(Box::new(cause));
         let resolver = self.work_geometry_resolver(snapshot, backend);
+        if let Some(attachment) = definition.attachment() {
+            let place = resolver.attached_place(attachment).map_err(failed)?;
+            self.datums.insert_attached_point(id, place);
+            return Ok(());
+        }
         let point = definition.evaluate(&snapshot.parameters, &resolver);
-        let point = point.map_err(|cause| PartFeatureFailure::Datum(Box::new(cause)))?;
-        self.datums.insert_evaluated_point(id, point);
+        self.datums
+            .insert_evaluated_point(id, point.map_err(failed)?);
         Ok(())
     }
 
@@ -232,6 +239,22 @@ impl WorkPlaneExtendedResolver for PartWorkPlaneResolver<'_> {
             CentroidSource::Face(surface) => face_centroid(&self.face_shape(&surface.face)?),
         };
         center.map_err(WorkGeometryError::BodyReference)
+    }
+
+    fn attached_place(
+        &self,
+        attachment: &PointAttachment,
+    ) -> Result<AttachedPlace, WorkGeometryError> {
+        let place = match attachment {
+            PointAttachment::Edge { edge, param } => place_on_edge(&self.edge_shape(edge)?, *param),
+            PointAttachment::SketchCurve { curve, param } => curve
+                .edge(&self.snapshot.sketches, self.datums)
+                .and_then(|edge| place_on_edge(&edge, *param)),
+            PointAttachment::Surface { surface, uv } => {
+                place_on_face(&self.face_shape(&surface.face)?, *uv)
+            }
+        };
+        place.map_err(WorkGeometryError::BodyReference)
     }
 
     fn curve_meetings(

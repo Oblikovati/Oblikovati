@@ -121,7 +121,8 @@ fn linked_point_kind(point: &WorkPointConstruction) -> Option<PartFeatureKind> {
         | P::PlaneAndLine { .. }
         | P::ThreePlanes(_)
         | P::CurveAndEntity { .. } => Some(PartFeatureKind::WorkPointIntersection),
-        P::Grounded(_) | P::OfUcs(_) => None,
+        // The parameters of an attached point have no field in a panel.
+        P::Grounded(_) | P::OfUcs(_) | P::Attached(_) => None,
     }
 }
 
@@ -131,7 +132,7 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         P::MidplaneTwoPlanes { .. } | P::MidplaneOfTorus { .. } => {
             Some(PartFeatureKind::WorkPlaneMidplane)
         }
-        P::OfUcs { .. } => None,
+        P::OfUcs { .. } | P::Placed(_) => None,
         P::ThreePoints { .. } => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
         P::ParallelThroughPoint { .. } => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
         P::LineAndPoint { .. } => Some(PartFeatureKind::WorkPlaneLineThroughPoint),

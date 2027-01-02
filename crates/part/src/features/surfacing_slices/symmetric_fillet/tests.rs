@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Symmetric Fillet through its panel and its `features.add` arguments (#4405).
-use super::{COMMAND, CONTACT_CURVES, disabled, is_shown};
+use super::{super::curve_line::CONTACT_CURVES, COMMAND, disabled, is_shown};
 use crate::features::{
     PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},

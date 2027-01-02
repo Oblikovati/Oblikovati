@@ -45,7 +45,7 @@ fn selection_texts(
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let keys = evaluated.live_body_keys();
     let keys = keys.map_err(|cause| Error(cause.to_string()))?;
-    let bodies = body_topology(ws)?;
+    let bodies = body_topology(ws, id)?;
     let mut texts = BTreeSet::new();
     for (index, (key, body)) in keys.iter().zip(&bodies).enumerate() {
         let key = hex_key(key).to_ascii_lowercase();
@@ -57,8 +57,10 @@ fn selection_texts(
     Ok(texts)
 }
 
-fn body_topology(ws: &mut WorkspaceState) -> Result<Vec<BodyTopology>, Error> {
-    let reply = dispatch_prepared(ws, METHOD_MODEL_REFERENCE_KEYS, b"{}", |_| ())?;
+fn body_topology(ws: &mut WorkspaceState, id: DocumentId) -> Result<Vec<BodyTopology>, Error> {
+    let request = format!("{{\"document\":{}}}", id.raw());
+    let request = request.as_bytes();
+    let reply = dispatch_prepared(ws, METHOD_MODEL_REFERENCE_KEYS, request, |_| ())?;
     let topology: ReferenceKeysResult =
         serde_json::from_slice(&reply).map_err(|cause| Error(cause.to_string()))?;
     Ok(topology.bodies.unwrap_or_default())

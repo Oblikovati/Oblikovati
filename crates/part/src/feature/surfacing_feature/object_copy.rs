@@ -80,7 +80,7 @@ pub(crate) fn object_body(
     let id = source.bound_feature_id();
     let start = slice.iter().position(|record| Some(record.id()) == id);
     let start = start.ok_or_else(|| format!("the source {source:?} of the copy: not found"))?;
-    if let Some(end) = follow_surfacing_chain(slice, start, source) {
+    if let Some(end) = follow_surfacing_chain(snapshot, slice, start, source) {
         return surfacing_body(snapshot, &end);
     }
     if let Some(body) = complete_body(snapshot, &slice[start]) {

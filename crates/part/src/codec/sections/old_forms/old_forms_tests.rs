@@ -82,10 +82,10 @@ fn a_tool_on_a_cage_with_other_numbers_fails_and_leaves_the_form() {
 fn a_saved_file_has_only_present_forms() {
     for file in [PLANE, CYLINDER, DIVIDED] {
         let part = open(file.as_bytes());
-        assert_eq!(part.replaced_forms().len(), 1);
+        assert_eq!(part.opened_file_notes().len(), 1);
         let saved = PartCodec::save_opd(&part).unwrap();
         let again = open(&saved);
-        assert!(again.replaced_forms().is_empty());
+        assert!(again.opened_file_notes().is_empty());
         assert_eq!(PartCodec::save_opd(&again).unwrap(), saved);
     }
 }

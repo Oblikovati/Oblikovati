@@ -2,9 +2,11 @@
 //! Topology-aware associative Work Plane definitions (Program v68, Source v58, #3918).
 
 mod eval;
+mod placed;
 
 pub(in crate::feature) use eval::PlainPlaneResolver;
 pub use eval::WorkPlaneExtendedResolver;
+pub use placed::{PlacedPlane, PlaneSource};
 
 use super::{WorkPlaneError, WorkPlaneFaceReference, WorkPlaneReference, WorkPlaneReferenceExt};
 use crate::{
@@ -242,6 +244,8 @@ pub enum WorkPlaneExtendedDefinition {
         ucs: FeatureId,
         plane: UcsPlane,
     },
+    /// A frame that a view gave (#4430).
+    Placed(PlacedPlane),
 }
 
 /// Versioned persisted source recipe for extended work-plane definitions (Source v58 / Program v68).
@@ -252,6 +256,11 @@ pub struct WorkPlaneExtendedRecipe {
 }
 
 impl WorkPlaneExtendedDefinition {
+    /// True for a plane with a frame from a view; example: `definition.is_placed()`.
+    pub fn is_placed(&self) -> bool {
+        matches!(self, Self::Placed(_))
+    }
+
     /// Capture authored source recipe; example: `definition.recipe()`.
     pub fn recipe(&self) -> WorkPlaneExtendedRecipe {
         WorkPlaneExtendedRecipe {
@@ -263,6 +272,9 @@ impl WorkPlaneExtendedDefinition {
     pub fn from_recipe(recipe: WorkPlaneExtendedRecipe) -> Result<Self, WorkPlaneError> {
         if let Self::AngleToPlaneAroundEdge { angle, .. } = &recipe.definition {
             angle.validate_source()?;
+        }
+        if let Self::Placed(placed) = &recipe.definition {
+            placed.plane()?;
         }
         Ok(recipe.definition)
     }
@@ -332,6 +344,10 @@ impl WorkPlaneExtendedDefinition {
         }
     }
 
+    fn follows_no_body(&self) -> bool {
+        self.is_placed() || matches!(self, Self::NormalToCurveAtPoint { .. } | Self::OfUcs { .. })
+    }
+
     /// Report whether replay must resolve named B-rep entities on a solid body.
     pub fn requires_topology(&self) -> bool {
         match self {
@@ -350,7 +366,7 @@ impl WorkPlaneExtendedDefinition {
             Self::TwoCoplanarEdges { first, second } => {
                 first.requires_topology() || second.requires_topology()
             }
-            _ => !matches!(self, Self::NormalToCurveAtPoint { .. } | Self::OfUcs { .. }),
+            _ => !self.follows_no_body(),
         }
     }
 

@@ -5,6 +5,7 @@ mod add_registry;
 mod arg_edit;
 mod arg_schema;
 mod bend_part;
+mod body_keys;
 mod body_name;
 mod body_rows;
 mod broken_history;
@@ -44,9 +45,8 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod new_datum;
 mod own_sizes;
-#[cfg(test)]
-mod own_sizes_tests;
 mod panel_edit;
 pub(crate) mod panel_input;
 mod panel_requests;
@@ -61,6 +61,7 @@ mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
+mod scene_lists;
 mod sculpt;
 mod selection;
 mod shell;
@@ -95,6 +96,7 @@ mod wire_index;
 mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
+mod wire_options;
 mod wire_perf;
 mod wire_plane_ref;
 mod wire_silhouette_links;
@@ -123,6 +125,7 @@ mod wire_surfacing_subd;
 mod wire_surfacing_trim;
 mod wire_threads_model;
 mod work_axis;
+mod work_feature_edit;
 mod work_plane;
 mod work_point;
 
@@ -211,11 +214,11 @@ mod part_kinds_tests;
 #[cfg(test)]
 mod pattern_options_tests;
 #[cfg(test)]
+mod picked_face_tests;
+#[cfg(test)]
 mod repeated_cut_tests;
 #[cfg(test)]
 mod revolve_direction_tests;
-#[cfg(test)]
-mod sized_datum_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]
@@ -232,8 +235,6 @@ mod text_emboss_tests;
 mod thread_tests;
 #[cfg(test)]
 mod tool_tests;
-#[cfg(test)]
-mod wire_plane_ref_tests;
 #[cfg(test)]
 mod wire_surfacing_assoc_tests;
 #[cfg(test)]
@@ -264,6 +265,7 @@ use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
+pub(crate) use work_plane::wire::list as listed_work_planes;
 
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,

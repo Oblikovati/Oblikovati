@@ -7,7 +7,9 @@ use crate::{
     kernel::body_queries::hex_key,
     sketch::{Sketch2D, SketchPlane},
 };
-use oblikovati_api::wire::{METHOD_FEATURES_DELETE, METHOD_SKETCH_PROJECT_CUT_EDGES};
+use oblikovati_api::wire::{
+    METHOD_FEATURES_DELETE, METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_SKETCH_PROJECT_CUT_EDGES,
+};
 use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{PlacedSketch, SketchKernelService};
 use serde_json::json;
@@ -226,4 +228,86 @@ fn a_section_of_a_free_surface_has_one_smooth_curve_for_each_face() {
     assert!(!changed.unwrap(), "the section did not change");
     let args = json!({ "sketchIndex": 0, "distance": "10 mm", "operation": "newSolid" });
     part.add("extrude", args);
+}
+
+fn block(min: [f64; 3], max: [f64; 3]) -> serde_json::Value {
+    json!({ "kind": "block", "min": min, "max": max })
+}
+
+/// The volume of an extrusion of 1 cm from the first region of the section of these bodies.
+fn extruded_section(bodies: &[serde_json::Value]) -> f64 {
+    let mut part = empty_part();
+    bodies.iter().for_each(|body| part.add_primitive(body));
+    project(&mut part);
+    extrude_section(&mut part)
+}
+
+fn extrude_section(part: &mut Fixture) -> f64 {
+    let before = part.volume();
+    let args = json!({ "sketchIndex": 0, "distance": "10 mm", "operation": "newSolid" });
+    part.add("extrude", args);
+    part.volume() - before
+}
+
+/// The curves of the two sections lie on each other, fully or with a part of their length. The
+/// extrusion was refused with "join pair unavailable" (#4405).
+#[test]
+fn sections_with_common_curves_are_profiles() {
+    let first = block([0., 0., -1.], [2., 3., 1.]);
+    let others = [
+        (block([0., 0., -1.], [2., 3., 1.]), 6.0),
+        (block([2., 0., -1.], [4., 3., 1.]), 6.0),
+        (block([2., 1., -1.], [4., 2., 1.]), 6.0),
+        (block([1., 0., -1.], [4., 3., 1.]), 3.0),
+    ];
+    for (other, volume) in others {
+        let made = extruded_section(&[first.clone(), other.clone()]);
+        assert!((made - volume).abs() < 1e-9, "{other}: {made} cm3");
+    }
+    let rod = json!({ "kind": "cylinderCone", "bottom": [0, 0, -1], "top": [0, 0, 1],
+        "bottomRadius": 1.0, "topRadius": 1.0 });
+    let made = extruded_section(&[rod.clone(), rod]);
+    assert!((made - std::f64::consts::PI).abs() < 1e-9, "{made} cm3");
+}
+
+/// A plane through the middle of a box of 10 cm.
+fn middle_plane() -> SketchPlane {
+    let points = [[0., 0., 5.], [1., 0., 5.], [0., 1., 5.]];
+    let [origin, x, y] = points;
+    SketchPlane::through_points(origin, x, y, Default::default()).unwrap()
+}
+
+/// The freeform body and its NURBS copy have the same contour of splines.
+#[test]
+fn the_section_of_a_form_and_its_nurbs_copy_is_one_profile() {
+    let size = json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" });
+    let mut part = empty_part();
+    let form = part.add("freeformBox", size);
+    let mut alone = part.clone_of();
+    project_on(&mut alone, middle_plane());
+    let one_body = extrude_section(&mut alone);
+    let args = json!({ "id": form["id"], "replace": false, "name": "Copy" });
+    part.request(METHOD_FREEFORM_CONVERT_TO_NURBS, &args)
+        .unwrap();
+    project_on(&mut part, middle_plane());
+    let two_bodies = extrude_section(&mut part);
+    assert!(
+        (one_body - two_bodies).abs() < 1e-9,
+        "{one_body} {two_bodies}"
+    );
+}
+
+/// The arrangement ignored a spline. The plane x = 0 divides the contour in two equal parts.
+#[test]
+fn a_contour_of_splines_that_lines_cross_gives_its_parts() {
+    let size = json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" });
+    let mut part = empty_part();
+    part.add("freeformBox", size);
+    let mut alone = part.clone_of();
+    project_on(&mut alone, middle_plane());
+    let full = extrude_section(&mut alone);
+    part.add_primitive(&block([0., -9., 4.], [9., 9., 6.]));
+    project_on(&mut part, middle_plane());
+    let half = extrude_section(&mut part);
+    assert!((half - full / 2.0).abs() < 1e-5, "{half} of {full}");
 }

@@ -2,7 +2,9 @@
 
 //! Deletion of sketch geometry with everything that only this geometry used (#4308).
 
-use super::{PartDocument, invariants, model_states, validation_err};
+use super::{
+    PartDocument, invariants, model_states, sketch_curve_points::CurvePoints, validation_err,
+};
 use crate::feature::{AuthoredFeature, FeatureId, FeatureReadKey, part::PartFeatureDefinition};
 use oblikovati_foundation::{DomainError, SketchConstraintId};
 use oblikovati_sketch::{DocumentSketchId, SketchEntityId, SketchError};
@@ -36,6 +38,20 @@ impl PartDocument {
         self.replace_sketch_geometry(sketch, geometry)?;
         self.remove_unread_parameters(&before)?;
         Ok(deleted.entities.len())
+    }
+
+    /// Solve the sketches after an edit. The parameters of deleted `dimensions` go away, and the
+    /// `points` on deleted curves become free.
+    pub(super) fn finish_sketch_parameter_edit(
+        &mut self,
+        (dimensions, points): (BTreeSet<u64>, CurvePoints),
+    ) -> Result<(), DomainError> {
+        self.free_points_without_curve(points)?;
+        self.solve_dirty_sketches()?;
+        self.refresh_feature_reads()?;
+        self.remove_unread_parameters(&dimensions)?;
+        self.bump_generation();
+        Ok(())
     }
 
     /// The parameters of all sketch dimensions.

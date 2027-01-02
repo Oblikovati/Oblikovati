@@ -3,8 +3,8 @@
 //! step, and a locked layer keeps its bodies.
 
 use super::{
-    NO_LAYER, WireRequest,
-    folders::LayerFolders,
+    LayerTarget, NO_LAYER, WireRequest,
+    folders::{creation, folder_around, folder_rgb},
     names,
     scene_delete::{self, Doomed},
 };
@@ -35,15 +35,6 @@ fn ids_of(layers: &[BodyCollectionInfo]) -> Vec<String> {
     layers.iter().map(|layer| layer.id.clone()).collect()
 }
 
-/// The rows that are not in a folder of a different selected row.
-fn outermost(chosen: &[String], folders: &LayerFolders) -> Vec<String> {
-    let is_inside = |id: &String| {
-        let mut others = chosen.iter().filter(|it| *it != id);
-        others.any(|other| folders.below(other).contains(id))
-    };
-    chosen.iter().filter(|id| !is_inside(id)).cloned().collect()
-}
-
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The selected rows with all that is below the folders.
     fn chosen_with_contents(&mut self) -> Result<Vec<String>, String> {
@@ -51,9 +42,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if chosen.is_empty() {
             return Err(NO_LAYER.into());
         }
-        let folders = self.layer_folders()?;
         let mut rows = Vec::new();
-        for id in chosen.iter().flat_map(|id| folders.below(id)) {
+        for id in chosen.iter().flat_map(|id| self.row_content(id)) {
             if !rows.contains(&id) {
                 rows.push(id);
             }
@@ -82,21 +72,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn delete_unused_rows(&mut self, step: &str) -> Result<usize, String> {
         let (layers, bodies) = (self.listed_layers()?, self.listed_bodies()?);
         let unused = scene_delete::empty_layers(layers, &bodies);
-        let count = unused.len() + self.unused_layer_folders(&unused)?.len();
+        let count = unused.len() + self.unused_layer_folders(&unused).len();
         if count > 0 {
             self.in_one_step(step, |rt| rt.delete_layers(&unused, true))?;
         }
         Ok(count)
-    }
-
-    /// The folders that have no layer after the deletion of the layers `gone`.
-    pub(in crate::runtime) fn unused_layer_folders(
-        &mut self,
-        gone: &[String],
-    ) -> Result<Vec<String>, String> {
-        let mut layers = ids_of(&self.listed_layers()?);
-        layers.retain(|id| !gone.contains(id));
-        Ok(self.layer_folders()?.unused(&layers))
     }
 
     /// Delete the layers and their places in the folders, and with `folders_too` also the folders
@@ -106,18 +86,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ids: &[String],
         folders_too: bool,
     ) -> Result<(), String> {
-        let old = self.layer_folders()?;
-        let mut new = old.clone();
         let unused = match folders_too {
-            true => self.unused_layer_folders(ids)?,
+            true => self.unused_layer_folders(ids),
             false => Vec::new(),
         };
         for id in ids {
             self.request_reply(&deletion(id)?)?;
-            new.take_out(id);
         }
-        unused.iter().for_each(|id| new.dissolve(id));
-        self.write_layer_folders(&old, &new)
+        self.dissolve_layer_folders(&unused)
     }
 
     fn doomed_layers(&mut self) -> Result<DoomedLayers, String> {
@@ -158,19 +134,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.request_reply(&request)?;
         }
         let live = ids_of(&self.listed_layers()?);
-        let (layers, folders): (Vec<_>, Vec<_>) = doomed
+        let (layers, mut folders): (Vec<_>, Vec<_>) = doomed
             .rows
             .iter()
             .cloned()
             .partition(|id| live.contains(id));
         self.delete_layers(&layers, false)?;
-        let old = self.layer_folders()?;
-        let mut new = old.clone();
         // A folder with a locked layer stays.
-        let unused = old.unused(&ids_of(&self.listed_layers()?));
-        let empty = folders.iter().filter(|id| unused.contains(id));
-        empty.for_each(|id| new.dissolve(id));
-        self.write_layer_folders(&old, &new)
+        let unused = self.unused_layer_folders(&[]);
+        folders.retain(|id| unused.contains(id));
+        self.dissolve_layer_folders(&folders)
     }
 
     pub(super) fn duplicate_layers(&mut self) -> Result<(), String> {
@@ -188,35 +161,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// The rows that are not in a folder of a different selected row.
+    fn outermost_rows(&self, chosen: &[String]) -> Vec<String> {
+        let is_inside = |id: &String| {
+            let mut others = chosen.iter().filter(|it| *it != id);
+            others.any(|other| self.row_content(other).contains(id))
+        };
+        chosen.iter().filter(|id| !is_inside(id)).cloned().collect()
+    }
+
     /// Each copy goes into the folder of its source.
     fn duplicate_rows(&mut self, chosen: &[String]) -> Result<Vec<String>, String> {
-        let old = self.layer_folders()?;
-        let mut folders = old.clone();
+        let before = self.layer_folders();
         let mut copies = Vec::new();
-        for id in outermost(chosen, &old) {
-            let copy = self.duplicate_row(&id, &mut folders)?;
-            if let Some(parent) = old.parent(&id) {
-                folders.put_in(&parent, std::slice::from_ref(&copy));
+        for id in self.outermost_rows(chosen) {
+            let copy = self.duplicate_row(&id)?;
+            if let Some(parent) = folder_around(&before, &id) {
+                self.send_rows_to(vec![copy.clone()], &parent)?;
             }
             copies.push(copy);
         }
-        self.write_layer_folders(&old, &folders)?;
         Ok(copies)
     }
 
     /// Copy the layer or the folder `id` with its content. Returns the identity of the copy.
-    fn duplicate_row(&mut self, id: &str, folders: &mut LayerFolders) -> Result<String, String> {
-        let Some(source) = folders.get(id).cloned() else {
+    fn duplicate_row(&mut self, id: &str) -> Result<String, String> {
+        let source = self.layer_folders().into_iter().find(|it| it.id == id);
+        let Some(source) = source else {
             return self.duplicate_layer(id);
         };
         let mut copies = Vec::new();
-        for member in &source.members {
-            copies.push(self.duplicate_row(member, folders)?);
+        for member in source.members.iter().flatten() {
+            copies.push(self.duplicate_row(member)?);
         }
-        let name = names::copy_name(&source.name, |name| folders.has_name(name));
-        let copy = folders.create(&name, &copies);
-        if let Some(folder) = folders.get_mut(&copy) {
-            folder.color = source.color;
+        let folders = self.layer_folders();
+        let name = names::copy_name(&source.name, |name| {
+            folders.iter().any(|it| it.name == name)
+        });
+        let copy = self.changed_folder(&creation(&name, copies)?)?;
+        if let Some(color) = folder_rgb(source.color.as_deref()) {
+            self.write_row_color(&LayerTarget::Folder(copy.clone()), Some(color))?;
         }
         Ok(copy)
     }

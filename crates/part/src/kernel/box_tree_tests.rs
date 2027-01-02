@@ -110,3 +110,19 @@ fn an_error_of_the_look_stops_the_search() {
     let stopped = tree.visit(&down(3.5, 7.5), |_| Err("stop".into()));
     assert_eq!(stopped, Err("stop".to_owned()));
 }
+
+#[test]
+fn the_end_of_a_line_is_at_the_last_corner_of_the_boxes() {
+    let tree = BoxTree::new([cube([0.0; 3]), cube([10.0, 0.0, 0.0])]);
+    let all = ItemBox::around(&tree.items);
+    let along_x = tree.farthest_reach([[-5.0, 3.0, 0.0], [1.0, 0.0, 0.0]]);
+    assert_eq!(along_x, Ok(Some(all.high[0] + 5.0)));
+    let back = tree.farthest_reach([[-5.0, 3.0, 0.0], [-1.0, 0.0, 0.0]]);
+    assert_eq!(back, Ok(Some(-5.0 - all.low[0])));
+    assert_eq!(
+        BoxTree::new([]).farthest_reach([[0.0; 3], [1.0, 0.0, 0.0]]),
+        Ok(None)
+    );
+    let unknown = BoxTree::new([ItemBox::EVERYWHERE]);
+    assert!(unknown.farthest_reach([[0.0; 3], [1.0, 0.0, 0.0]]).is_err());
+}

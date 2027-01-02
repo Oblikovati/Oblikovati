@@ -29,13 +29,13 @@ impl NamedSolid {
         let shape = self.native_edge(history, document, key)?;
         edge_segments(shape, deflection).map_err(|cause| format!("edge {key:?}: {cause}"))
     }
-    /// Query named edges on a forward view ray over the analytic body bounds.
+    /// The named edges that are not more than `tolerance` beside a forward view ray.
     /// Example: `body.edge_hits_on_ray(&history, document, [point, direction], tolerance)?`.
     pub fn edge_hits_on_ray(
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        [point, direction]: [[f64; 3]; 2],
+        ray: [[f64; 3]; 2],
         tolerance: f64,
     ) -> Result<Vec<NamedEdgeHit>, String> {
         if !tolerance.is_finite() || tolerance <= 0. {
@@ -43,11 +43,43 @@ impl NamedSolid {
                 "edge pick tolerance {tolerance}: expected a finite positive length"
             ));
         }
-        let body = self.native_shape(history, document)?;
-        let Some(end) = ray_end(body, point, direction, tolerance)? else {
-            return Ok(Vec::new());
-        };
-        self.edge_hits_on_segment(history, document, [point, end])
+        self.edge_hits_in_cone(history, document, ray, [tolerance, 0.0])
+    }
+
+    /// The named edges in a cone around a forward view ray, in the order of their distance from the
+    /// eye. `aperture` is the radius of the cone at the eye, and its growth for each unit of length.
+    /// Example: `body.edge_hits_in_cone(&history, document, [point, direction], [0.1, 0.0])?`.
+    pub fn edge_hits_in_cone(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        ray: [[f64; 3]; 2],
+        aperture: [f64; 2],
+    ) -> Result<Vec<NamedEdgeHit>, String> {
+        let found = self.counted_edge_hits((history, document), ray, aperture)?;
+        Ok(found.0)
+    }
+
+    /// [`Self::edge_hits_in_cone`] with the number of exact distances that it took.
+    fn counted_edge_hits(
+        &self,
+        owner: (&DocumentEditHistory, DocumentGuid),
+        [point, direction]: [[f64; 3]; 2],
+        [start, growth]: [f64; 2],
+    ) -> Result<(Vec<NamedEdgeHit>, usize), String> {
+        let ray = [point, normalize_pick_ray(point, direction)?];
+        let radius = |reach: f64| start + growth * reach.max(0.0);
+        let mut hits = Vec::new();
+        let tests = self.visit_edges_near(owner, ray, radius, |key, edge, segment| {
+            let (line, _) = segment_edge(segment)?;
+            let hit = edge_distance(edge, &line, key, point, ray[1])?;
+            if hit.distance <= radius(hit.reach) {
+                hits.push(hit);
+            }
+            Ok(())
+        })?;
+        hits.sort_by(compare_edge_hits);
+        Ok((hits, tests))
     }
     /// Query analytic edge distances in deterministic depth order.
     /// Example: `body.edge_hits_on_segment(&history, document, [near, far])?`.
@@ -101,20 +133,6 @@ fn compare_edge_hits(a: &NamedEdgeHit, b: &NamedEdgeHit) -> std::cmp::Ordering {
         .then(a.key.cmp(&b.key))
 }
 
-fn ray_end(
-    body: &Shape,
-    pt: [f64; 3],
-    dir: [f64; 3],
-    tol: f64,
-) -> Result<Option<[f64; 3]>, String> {
-    let unit = normalize_pick_ray(pt, dir)?;
-    let (min, max) = body_bounds(body)?;
-    let Some(far) = expanded_bounds_exit(pt, unit, min, max, tol)? else {
-        return Ok(None);
-    };
-    Ok(Some(std::array::from_fn(|a| pt[a] + unit[a] * (far + tol))))
-}
-
 fn normalize_pick_ray(point: [f64; 3], dir: [f64; 3]) -> Result<[f64; 3], String> {
     let len = dir[0].hypot(dir[1]).hypot(dir[2]);
     if !len.is_finite() || len == 0. || point.iter().any(|v| !v.is_finite()) {
@@ -123,59 +141,6 @@ fn normalize_pick_ray(point: [f64; 3], dir: [f64; 3]) -> Result<[f64; 3], String
         ));
     }
     Ok(dir.map(|v| v / len))
-}
-
-fn body_bounds(body: &Shape) -> Result<([f64; 3], [f64; 3]), String> {
-    use martensite_tkmath::bnd::BoundingBox3;
-    use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
-    let mut bounds = BoundingBox3::default();
-    BRepBndLib::add_optimal(body, &mut bounds, false, false).map_err(|c| c.to_string())?;
-    if bounds.is_void() {
-        return Err("edge ray bounds: expected a nonempty body".into());
-    }
-    let l = bounds.limits();
-    Ok(([l.x_min, l.y_min, l.z_min], [l.x_max, l.y_max, l.z_max]))
-}
-
-fn expanded_bounds_exit(
-    pt: [f64; 3],
-    dir: [f64; 3],
-    min: [f64; 3],
-    max: [f64; 3],
-    tol: f64,
-) -> Result<Option<f64>, String> {
-    let (mut enter, mut exit) = (0.0_f64, f64::INFINITY);
-    for a in 0..3 {
-        let Some((ne, nx)) = slab_clip(pt[a], dir[a], min[a] - tol, max[a] + tol, (enter, exit))?
-        else {
-            return Ok(None);
-        };
-        (enter, exit) = (ne, nx);
-    }
-    if !exit.is_finite() {
-        return Err(format!("edge ray exit {exit}: expected finite body bounds"));
-    }
-    Ok(Some(exit))
-}
-
-fn slab_clip(
-    p: f64,
-    d: f64,
-    low: f64,
-    high: f64,
-    (enter, exit): (f64, f64),
-) -> Result<Option<(f64, f64)>, String> {
-    if !low.is_finite() || !high.is_finite() || low > high {
-        return Err(format!(
-            "edge bounds {low}..{high}: expected finite ordered bounds"
-        ));
-    }
-    if d == 0. {
-        return Ok((p >= low && p <= high).then_some((enter, exit)));
-    }
-    let (t0, t1) = ((low - p) / d, (high - p) / d);
-    let (ne, nx) = (enter.max(t0.min(t1)), exit.min(t0.max(t1)));
-    Ok((ne <= nx).then_some((ne, nx)))
 }
 
 fn segment_edge([start, end]: [[f64; 3]; 2]) -> Result<(Shape, [f64; 3]), String> {
@@ -294,3 +259,7 @@ fn eval_edge_points(
     }
     Ok(pts)
 }
+
+#[cfg(test)]
+#[path = "edge_pick_tests.rs"]
+mod tests;

@@ -7,7 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     its first point is attached to the same curve end at G2 and its last point is free|\
     its geometry is displayed but is not stored inside the scene file|\
-    its origin and axes are unchanged by the scaling|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
@@ -130,8 +129,6 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the feature owns a fillet surface and a separate flange surface|\
-    the feature owns a tube surface and a separate flange surface|\
     the feature owns the swept surface only|\
     the feature owns the swept surface, a start cap surface and an end cap surface|\
     the feature owns two flanges on the first side and two flanges on the second side|\
@@ -159,7 +156,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the fit feature refers to the mesh as its scan data|\
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\
     the five options have the same states as before the save|\
-    the flange is 12 mm long at the middle of the curve|\
     the flanges of the second side are listed in a second group\
     )$")]
 fn then_audit_group_28(world: &mut BddWorld, step: &Step) {

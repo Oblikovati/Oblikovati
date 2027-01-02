@@ -12,6 +12,13 @@ use crate::document::PartDocument;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::UnitsOfMeasure;
 
+/// What 1/cm is in the unit of the field for the curvature, which is 1/mm, or 1/mm² for the Gaussian
+/// curvature. `chosen` is the index of the type in its list.
+pub(super) fn curvature_per_mm(chosen: usize) -> f64 {
+    const GAUSSIAN: usize = 1;
+    if chosen == GAUSSIAN { 0.01 } else { 0.1 }
+}
+
 /// The view follows each change. Without it, the view waits for the button Update.
 pub(super) const AUTO_UPDATE: &str = "autoUpdate";
 pub(super) const UPDATE: &str = "update";

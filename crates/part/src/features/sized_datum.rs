@@ -5,12 +5,13 @@
 //! parameter of their own, as the size of an extrusion does. Thus `width / 2` follows `width`.
 use super::{
     PartFeatureSlice,
-    feature_args::datum_length,
+    feature_args::{datum_length, positive_length},
     linked_args::{SizeLinks, define_with_sizes},
+    new_datum::DatumLabel,
     own_sizes::OwnSizes,
     wire_ext::encode_json,
     wire_helpers::wire_err,
-    work_axis,
+    work_axis::{self, located::LocatedAxis},
     work_plane::{self, direction},
     work_point,
 };
@@ -36,16 +37,16 @@ pub(super) fn create_from_panel(
     (method, body): (&str, &Value),
     links: SizeLinks,
 ) -> Result<String, DomainError> {
-    let is_text = |key: &str| body[key][0].is_string();
+    let (label, is_text) = (DatumLabel::default(), |key: &str| body[key][0].is_string());
     match method {
         METHOD_WORK_PLANES_CREATE => work_plane::wire::create_from_json(doc, eval, body, links),
         METHOD_WORK_POINTS_CREATE if is_text("at") => {
             let point = point_definition(doc, body, links)?;
-            encode_json(&work_point::wire::place(doc, eval, point)?)
+            encode_json(&work_point::wire::place(doc, eval, point, label)?)
         }
         METHOD_WORK_AXES_CREATE if is_text("origin") => {
             let axis = axis_definition(doc, body, links)?;
-            encode_json(&work_axis::wire::place(doc, eval, axis)?)
+            encode_json(&work_axis::wire::place(doc, eval, axis, label)?)
         }
         _ => PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string()),
     }
@@ -60,12 +61,7 @@ fn point_definition(doc: &mut PartDocument, body: &Value, links: SizeLinks) -> D
 fn axis_definition(doc: &mut PartDocument, body: &Value, links: SizeLinks) -> Definition {
     let direction = serde_json::from_value(body["direction"].clone());
     let direction = direction.map_err(|cause| wire_err("work axis direction", cause))?;
-    with_sizes(
-        doc,
-        &json!({ "origin": body["origin"] }),
-        links,
-        |doc, sizes| work_axis::wire::located(lengths(doc, &sizes["origin"])?, direction),
-    )
+    work_axis::located::from_sizes(doc, body, direction, links)
 }
 
 /// Make a definition from the texts in `sizes`, with a parameter for each text that it reads.
@@ -140,8 +136,10 @@ pub(super) fn edit_expression(
 fn has_size(def: &PartFeatureDefinition, index: i64) -> bool {
     match def {
         PartFeatureDefinition::Point(_) => (0..3).contains(&index),
-        _ if work_axis::wire::located_parts(def).is_some() => (0..3).contains(&index),
-        _ => index == 0 && work_plane::has_number(def),
+        _ => match LocatedAxis::of(def) {
+            Some(axis) => axis.sizes().any(|(size, ..)| size == index),
+            None => index == 0 && work_plane::has_number(def),
+        },
     }
 }
 
@@ -154,12 +152,25 @@ fn with_size(
     if let PartFeatureDefinition::Point(place) = def {
         return with_length(doc, *place, (index, size)).map(PartFeatureDefinition::Point);
     }
-    match work_axis::wire::located_parts(def) {
-        Some((origin, direction)) => {
-            work_axis::wire::located(with_length(doc, origin, (index, size))?, direction)
-        }
+    match LocatedAxis::of(def) {
+        Some(axis) => with_axis_size(doc, axis, (index, size)),
         None => work_plane::with_number(doc, def, size.as_str().unwrap_or_default()),
     }
+}
+
+pub(super) fn with_axis_size(
+    doc: &PartDocument,
+    mut axis: LocatedAxis,
+    (index, size): (i64, &Value),
+) -> Definition {
+    match index {
+        LocatedAxis::LENGTH => {
+            let args = json!({ "length": size });
+            axis.length = Some(positive_length(doc, &args, "length", "work axis")?);
+        }
+        _ => axis.origin = with_length(doc, axis.origin, (index, size))?,
+    }
+    axis.definition()
 }
 
 fn with_length(
@@ -196,10 +207,14 @@ pub(super) fn with_opposite_size(
     })
 }
 
-fn lengths(doc: &PartDocument, texts: &Value) -> Result<[DatumLength; 3], DomainError> {
+pub(super) fn lengths(doc: &PartDocument, texts: &Value) -> Result<[DatumLength; 3], DomainError> {
     let one = |place: usize| {
         let length = datum_length(doc, &json!({ "coordinate": texts[place] }), "coordinate")?;
         length.ok_or_else(|| wire_err(format!("coordinates {texts}"), "three lengths"))
     };
     Ok([one(0)?, one(1)?, one(2)?])
 }
+
+#[cfg(test)]
+#[path = "sized_datum_tests.rs"]
+mod tests;

@@ -27,6 +27,9 @@ pub struct WorkPlaneFeatureRecipe {
         skip_serializing_if = "is_default_datum_visibility"
     )]
     pub visible: bool,
+    /// The view shows the name of the datum (#4430).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shows_name: bool,
     pub condition: Option<FeatureSuppressionRecipe>,
     pub definition_reads: FeatureReadFootprint,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -50,11 +53,17 @@ pub struct PartFeatureProgramRecipe {
 }
 
 impl AuthoredFeature<WorkPlaneDefinition> {
-    fn work_plane_record(&self) -> Result<WorkPlaneFeatureRecipe, PartFeatureProgramRecipeError> {
-        self.validate_plane_metadata()
-            .map_err(PartFeatureProgramRecipeError::Plane)?;
+    /// The inputs to save, which a later reader accepts.
+    fn checked_definition(&self) -> Result<WorkPlaneRecipe, super::WorkPlaneError> {
+        self.validate_plane_metadata()?;
         let definition = self.definition.recipe();
-        WorkPlaneDefinition::from_recipe(definition.clone())
+        WorkPlaneDefinition::from_recipe(definition.clone())?;
+        Ok(definition)
+    }
+
+    fn work_plane_record(&self) -> Result<WorkPlaneFeatureRecipe, PartFeatureProgramRecipeError> {
+        let definition = self
+            .checked_definition()
             .map_err(PartFeatureProgramRecipeError::Plane)?;
         Ok(WorkPlaneFeatureRecipe {
             id: self.id,
@@ -63,6 +72,7 @@ impl AuthoredFeature<WorkPlaneDefinition> {
             suppressed: self.suppressed,
             construction: self.construction_datum,
             visible: self.datum_visible,
+            shows_name: self.shows_name,
             condition: self.condition.map(FeatureSuppressionCondition::recipe),
             definition_reads: self.definition_reads.clone(),
             owned_scalars: self.owned_scalars.clone(),
@@ -94,6 +104,7 @@ impl AuthoredFeature<WorkPlaneDefinition> {
         self.suppressed = recipe.suppressed;
         self.construction_datum = recipe.construction;
         self.datum_visible = recipe.visible;
+        self.shows_name = recipe.shows_name;
         self.owned_scalars = recipe.owned_scalars.clone();
         self.plane_normal_flipped = recipe.normal_flipped;
         self.plane_display = recipe.plane_display.clone();

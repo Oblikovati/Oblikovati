@@ -117,6 +117,14 @@ impl<Body, Failure> PartFeatureEvaluation<Body, Failure> {
         }
         datums
     }
+    /// Where an attached point is on its parent, without a copy of the datums.
+    /// Example: `replay.attached_place(id)` for the flags of a point.
+    pub(crate) fn attached_place(
+        &self,
+        id: FeatureId,
+    ) -> Option<crate::kernel::body_queries::attached_place::AttachedPlace> {
+        self.datums.attached_place(id).copied()
+    }
     pub(super) fn empty() -> Self {
         Self {
             datums: WorkGeometryEvaluation::default(),

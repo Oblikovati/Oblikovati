@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The curves of the active part. A curve has no face, thus no triangle of the scene shows it (#4405).
 
-use super::DesktopRuntime;
+use super::{DesktopRuntime, work_overlay::WorkOverlay};
+use oblikovati_api::types::Rgba;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiBrowserBody, GuiModelBrowser};
 use oblikovati_workspace::DocumentFiles;
+
+/// The color of an object that is not where its inputs put it.
+const WARNING_COLOR: Rgba = Rgba {
+    r: 0.96,
+    g: 0.78,
+    b: 0.18,
+    a: 1.0,
+};
 
 type Segments = Vec<[[f64; 3]; 2]>;
 
@@ -55,6 +64,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.frame.sampled_curves = SampledCurves { curves, outlines };
         }
         self.frame.sampled_curves.outlines.clone()
+    }
+
+    /// The cross of a point past the end of its curve or surface covers its normal one (#4430).
+    pub(super) fn add_points_out_of_range(
+        &mut self,
+        overlay: &mut WorkOverlay,
+        cross: f64,
+    ) -> Result<(), String> {
+        if !self.front_work_features().work_points {
+            return Ok(());
+        }
+        let points = self.workspace.points_out_of_range();
+        let points = points.map_err(|cause| cause.to_string())?;
+        let marks: Segments = points.into_iter().map(|at| [at, at]).collect();
+        overlay.add_outline(&marks, (&WARNING_COLOR, cross));
+        Ok(())
     }
 
     fn sample_curves(&mut self, items: &[String]) -> Vec<Outline> {

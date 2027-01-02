@@ -23,7 +23,6 @@ use super::reopened_surfaces::edit_last_feature;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
-    I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
     I build a ball corner from the three fillets and the primary surface|\
     I build an accelerated surface from the curve-on-surface without changing an option|\
@@ -67,8 +66,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
     I create a line from 0 0 0 to 20 0 0|\
-    I create a tube flange on the curve with Create Flange on|\
-    I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I delete the corner blend feature|\
     I delete the round feature|\
@@ -99,10 +96,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
         || step.value.starts_with("I create a vector ")
     {
         ensure_cv_curve(world, "AuditCurve1");
-    } else if step.value.starts_with("I create a tube flange ")
-        || step.value.starts_with("I build ")
-    {
-        start_not_made(&step.value);
     }
 }
 
@@ -116,7 +109,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I evaluate pedestrian protection on a hood surface|\
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
-    I inspect the point|\
     I look at the Cross Variation control|\
     I move a CV on one side by 5 mm\
     )$")]
@@ -264,14 +256,12 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it|\
     I select a region of 18 triangles and create a degree 3 x 3 surface with history|\
     I select one edge as side 1, the facing edge as side 2 and both profile curves|\
     I select one wall as side A, the other wall as side B and the floor as the bridge, and build|\
     I select the end of the first curve and then the second curve|\
     I select the four curves in loop order and confirm|\
     I select the four fillets and accept|\
-    I select the split curve-on-surface and build|\
     I select the three fillets and then that surface as the primary surface|\
     I set Flow Control Start to Edge align, Interior to Free and End to Extend|\
     I set Modify Interior Allowed to Both Start And End|\
@@ -293,8 +283,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set Modify to Both with Intersection Fixed|\
     I set Modify to Both with Intersection Free|\
     I set Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees on the second profile|\
-    I set Variable back to Radius|\
-    I set Variable to Length and add a length station of 12 mm at the middle of the curve|\
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\

@@ -57,7 +57,8 @@ fn an_old_form_gives_one_warning_below_the_name_of_its_file() {
     ] {
         assert!(text.contains(part_of_text), "{text}");
     }
-    assert_eq!(part.workspace.take_file_warnings(), [text]);
+    let shown = format!("{}: {text}", kept_path(PATH));
+    assert_eq!(part.workspace.take_file_warnings(), [shown]);
     assert!(part.workspace.take_file_warnings().is_empty());
 }
 
