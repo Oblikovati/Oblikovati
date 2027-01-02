@@ -16,7 +16,7 @@ use oblikovati_sketch::SketchCodec;
 use oblikovati_storage::{
     DocumentPackageCodec, PackageCodecError, RawDocumentPackage, is_ole_compound_file,
 };
-use sections::{PartPackage, body_visibility::BodyVisibility};
+use sections::{PartPackage, body_visibility::BodyVisibility, old_forms::present_forms};
 use serde_yaml_ng::Value;
 
 /// Public `.opd` / `.obk` / `.ipt` codec facade for [`PartDocument`].
@@ -63,9 +63,12 @@ impl DocumentPackageCodec for PartDocument {
 
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
         require_part_kind(package)?;
-        let part_pkg = PartPackage::from_raw(package.clone());
-        let (core, meta) = decode_core(package, &part_pkg)?;
-        decode_part_fields(&part_pkg, core, meta, package.clone())
+        if let Some(present) = present_forms(package)? {
+            let mut part = decode_present(&present.package)?;
+            part.extras.replaced_forms = present.replaced;
+            return Ok(part);
+        }
+        decode_present(package)
     }
 }
 
@@ -83,6 +86,13 @@ impl PartDocument {
             .with_exposed_properties(&self.base().metadata().properties)
             .map_err(|cause| PackageCodecError::new(cause.to_string()))
     }
+}
+
+/// Decode a file that has only present forms.
+fn decode_present(package: &RawDocumentPackage) -> Result<PartDocument, PackageCodecError> {
+    let part_pkg = PartPackage::from_raw(package.clone());
+    let (core, meta) = decode_core(package, &part_pkg)?;
+    decode_part_fields(&part_pkg, core, meta, package.clone())
 }
 
 fn decode_core(

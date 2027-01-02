@@ -11,6 +11,7 @@ mod model_state_properties;
 mod model_states;
 mod mutations;
 pub(crate) mod object_pivots;
+mod replaced_forms;
 mod sample;
 mod sketch_chain;
 mod sketch_delete;
@@ -23,6 +24,7 @@ mod surfacing_state;
 mod ucs_inputs;
 
 pub(crate) use derived_sources::{DerivedSource, DerivedSources};
+pub use replaced_forms::ReplacedForm;
 
 use crate::{
     design_view::PartDesignViews,
@@ -85,6 +87,8 @@ pub(crate) struct PartExtras {
     pub(crate) body_visibility: BTreeMap<String, bool>,
     pub(crate) surface_visibility: BTreeMap<String, bool>,
     pub(crate) freeform_cages: BTreeMap<u64, FreeformCageEdits>,
+    /// The forms that got a new shape when the file was opened; a file does not keep them.
+    pub(crate) replaced_forms: Vec<ReplacedForm>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     /// The sketch curves that show a curvature comb in this session; a file does not keep them.

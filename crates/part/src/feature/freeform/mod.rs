@@ -76,6 +76,12 @@ impl FreeformPrimitive {
     }
 }
 
+/// The version of a form whose body is the smooth surface of its cage.
+pub const FORM_VERSION: u32 = 2;
+/// The version of a form from before #4405. Its body was planes, arcs, and round faces until the
+/// first change of its cage. The reader of a file replaces it.
+pub(crate) const OLD_FORM_VERSION: u32 = 1;
+
 /// Persisted Part Freeform feature recipe (Box: v87/v77; Sphere: v90/v80; Cylinder: v92/v82; Torus: v93/v83; Quadball: v94/v84; Plane: v95/v85; Thicken: v96/v86).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -152,9 +158,9 @@ impl FreeformDefinition {
     /// Validate and construct a Freeform definition from its serialized recipe.
     /// Example: `FreeformDefinition::from_recipe(recipe)?`.
     pub fn from_recipe(recipe: FreeformRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
+        if recipe.version != FORM_VERSION {
             return Err(format!(
-                "freeform recipe version {}: expected 1",
+                "freeform recipe version {}: expected {FORM_VERSION}",
                 recipe.version
             ));
         }
@@ -172,56 +178,35 @@ impl FreeformDefinition {
 
     /// Construct a single-box Freeform definition; example: `FreeformDefinition::from_box(spec, false)?`.
     pub fn from_box(spec: FreeformBoxSpec, finished: bool) -> Result<Self, String> {
-        Self::from_recipe(FreeformRecipe {
-            version: 1,
-            finished,
-            primitives: vec![FreeformPrimitive::Box(spec)],
-            thickens: Vec::new(),
-        })
+        Self::of_primitive(FreeformPrimitive::Box(spec), finished)
     }
 
     /// Construct a single-sphere Freeform definition.
     pub fn from_sphere(spec: FreeformSphereSpec, finished: bool) -> Result<Self, String> {
-        Self::from_recipe(FreeformRecipe {
-            version: 1,
-            finished,
-            primitives: vec![FreeformPrimitive::Sphere(spec)],
-            thickens: Vec::new(),
-        })
+        Self::of_primitive(FreeformPrimitive::Sphere(spec), finished)
     }
     /// Construct a single-cylinder Freeform definition.
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
-        Self::from_recipe(FreeformRecipe {
-            version: 1,
-            finished,
-            primitives: vec![FreeformPrimitive::Cylinder(spec)],
-            thickens: Vec::new(),
-        })
+        Self::of_primitive(FreeformPrimitive::Cylinder(spec), finished)
     }
     /// Construct a single-torus Freeform definition.
     pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
-        Self::from_recipe(FreeformRecipe {
-            version: 1,
-            finished,
-            primitives: vec![FreeformPrimitive::Torus(spec)],
-            thickens: Vec::new(),
-        })
+        Self::of_primitive(FreeformPrimitive::Torus(spec), finished)
     }
     /// Construct a single-quadball Freeform definition.
     pub fn from_quadball(spec: FreeformQuadballSpec, finished: bool) -> Result<Self, String> {
-        Self::from_recipe(FreeformRecipe {
-            version: 1,
-            finished,
-            primitives: vec![FreeformPrimitive::Quadball(spec)],
-            thickens: Vec::new(),
-        })
+        Self::of_primitive(FreeformPrimitive::Quadball(spec), finished)
     }
     /// Construct a single-plane Freeform definition.
     pub fn from_plane(spec: FreeformPlaneSpec, finished: bool) -> Result<Self, String> {
+        Self::of_primitive(FreeformPrimitive::Plane(spec), finished)
+    }
+
+    fn of_primitive(primitive: FreeformPrimitive, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
-            version: 1,
+            version: FORM_VERSION,
             finished,
-            primitives: vec![FreeformPrimitive::Plane(spec)],
+            primitives: vec![primitive],
             thickens: Vec::new(),
         })
     }

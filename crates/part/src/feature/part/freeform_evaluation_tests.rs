@@ -8,7 +8,7 @@ use crate::feature::freeform::{
 
 fn form(primitive: FreeformPrimitive) -> ResolvedFreeform {
     let recipe = FreeformRecipe {
-        version: 1,
+        version: crate::feature::freeform::FORM_VERSION,
         finished: true,
         primitives: vec![primitive],
         thickens: Vec::new(),
