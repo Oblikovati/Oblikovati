@@ -55,7 +55,7 @@ pub(in crate::features) fn loop_edges_to_square(
         guide_rails,
         guide_rail_refs,
         side_curve_refs: part.side_curve_refs,
-        edge_orders: Vec::new(),
+        ..SquareBoundaryOptions::default()
     };
     Ok((op, opts))
 }

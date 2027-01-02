@@ -54,6 +54,7 @@ mod network;
 mod object_copy;
 mod parameter_links;
 mod picked_cages;
+mod planar_rule;
 mod primitive_cages;
 mod replacement_chain;
 mod resolve;

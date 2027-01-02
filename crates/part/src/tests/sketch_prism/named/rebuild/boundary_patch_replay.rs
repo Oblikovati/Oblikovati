@@ -99,6 +99,7 @@ fn boundary_patch_builds_five_surface_bodies_and_persists_condition_weight() {
                 weight,
             }],
             guide_rails: vec![],
+            require_planar: false,
         })
         .unwrap();
         let token = history
@@ -179,6 +180,7 @@ fn boundary_patch_rejects_single_edge_and_builds_two_edge_and_guide_rail_surface
             weight: 1.0,
         }],
         guide_rails: vec![],
+        require_planar: false,
     })
     .unwrap();
     let token = history.begin("SingleEdge").unwrap();
@@ -225,6 +227,7 @@ fn boundary_patch_rejects_single_edge_and_builds_two_edge_and_guide_rail_surface
             sketch: DocumentSketchId(1),
             entity: SketchEntityId(8),
         }],
+        require_planar: false,
     })
     .unwrap();
     let token = history.begin("EditTwoWithRail").unwrap();

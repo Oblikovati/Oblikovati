@@ -47,6 +47,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.VariableOffset", "VARSURFOFFSET", &[], CommandCategory::Surface, CommandContext::Part, "Offset an untrimmed surface by a distance for each corner.", "VARSURFOFFSET (surface)"),
     CommandSpec::new("Surface.Ruled", "RULESURF", &["RULED"], CommandCategory::Surface, CommandContext::Part, "Create a ruled surface between two curves.", "RULESURF (curve1) (curve2)"),
     CommandSpec::new("Surface.Stitch", "SURFSTITCH", &["STITCH"], CommandCategory::Surface, CommandContext::Part, "Stitch surfaces into a quilt or solid.", "SURFSTITCH (surfaces)"),
+    CommandSpec::new("Surface.SetPlanar", "SETPLANAR", &[], CommandCategory::Surface, CommandContext::Part, "Make a flat surface inside closed planar curves.", "SETPLANAR (curves)"),
     CommandSpec::new("Surface.ShellStitch", "SHELLSTITCH", &[], CommandCategory::Surface, CommandContext::Part, "Stitch surfaces into a shell and keep the originals.", "SHELLSTITCH (surfaces)"),
     CommandSpec::new("Surface.Sculpt", "SCULPT", &[], CommandCategory::Surface, CommandContext::Part, "Sculpt a solid from bounding surfaces.", "SCULPT (surfaces)"),
     CommandSpec::new("Surface.MidSurface", "MIDSURFACE", &[], CommandCategory::Surface, CommandContext::Part, "Create a midsurface between face pairs.", "MIDSURFACE (faces)"),

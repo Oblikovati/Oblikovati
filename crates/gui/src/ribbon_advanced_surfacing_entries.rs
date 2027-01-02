@@ -221,6 +221,7 @@ pub(super) fn solidify_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Thicken / Offset", "Modify.Thicken"),
         entry("Sculpt", "Surface.Sculpt"),
         entry("Boundary Patch", "Surface.BoundaryPatch"),
+        entry("Set Planar", "Surface.SetPlanar"),
     ]
 }
 

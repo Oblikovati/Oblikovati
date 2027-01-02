@@ -137,6 +137,7 @@ impl SurfacingFeatureDefinition {
             || is_on_surface
             || self.reads_side_output()
             || self.has_implied_side()
+            || self.must_be_planar()
             || self.followed_axis().is_some()
     }
 

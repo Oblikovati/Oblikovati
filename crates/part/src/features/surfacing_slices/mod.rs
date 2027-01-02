@@ -87,6 +87,7 @@ mod primary_values;
 pub(crate) mod project_curve;
 pub(crate) mod refine_panels;
 pub(crate) mod reverse_uv;
+pub(crate) mod set_planar;
 #[cfg(test)]
 mod several_bodies_tests;
 pub(crate) mod shape_panels;

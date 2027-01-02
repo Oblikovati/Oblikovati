@@ -322,6 +322,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
         PartFeatureKind::ShellStitch,
         &surfacing_slices::stitch_panels::SHELL_STITCH_SPEC,
     ),
+    (
+        PartFeatureKind::SetPlanar,
+        &surfacing_slices::set_planar::SPEC,
+    ),
 ];
 
 const _: () = {

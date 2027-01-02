@@ -20,7 +20,7 @@ use crate::{
 use cucumber::{given, then, when};
 
 const PLANARIZE: &str = "Curve Planarize";
-const SET_PLANAR: &str = "Surface.BoundaryPatch";
+const SET_PLANAR: &str = "Surface.SetPlanar";
 /// The control points of a closed curve, at most 2 mm from each other in height.
 const NEARLY_FLAT: [Point3; 6] = [
     [2.0, 0.0, 0.0],
@@ -83,7 +83,7 @@ fn then_points_in_one_plane(world: &mut BddWorld) {
 #[then("the curve can then be used by Set Planar")]
 fn then_set_planar_takes_curve(world: &mut BddWorld) {
     begin(world, SET_PLANAR);
-    pick_edge_near(world, "Edges or Profile", ON_CURVE);
+    pick_edge_near(world, "Curves", ON_CURVE);
     accept(world);
     let planar = made(world);
     assert_eq!(face_count(world, &planar), 1, "surfaces of {planar:?}");

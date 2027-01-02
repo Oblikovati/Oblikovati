@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The values that the boundary, ruled, and network panels show for a feature (#4308).
-use super::panel_parts::{number, shown_choice, shown_reference};
+use super::{
+    boundary_panel::REQUIRE_PLANAR,
+    panel_parts::{number, shown_choice, shown_reference},
+};
 use crate::{
     feature::{
         part::PartFeatureDefinition,
@@ -88,6 +91,10 @@ fn hydrate_sketch_boundary(
     panel_map([
         ("edges", sel_val(profile.into_iter().collect())),
         ("automaticEdgeChain", chain),
+        (
+            REQUIRE_PLANAR,
+            PanelValue::Toggle(patch.recipe().require_planar),
+        ),
         ("condition", choice_value(cond)),
         ("weight", number(weight)),
     ])

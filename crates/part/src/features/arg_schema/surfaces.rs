@@ -9,10 +9,7 @@ pub(crate) const STITCH: ArgTable = ArgTable {
     ..ArgTable::of(fields_of::<featureargs::Stitch>)
 };
 
-pub(crate) const BOUNDARY_PATCH: ArgTable = ArgTable {
-    limited: &[("requirePlanar", &["false"])],
-    ..ArgTable::of(fields_of::<featureargs::BoundaryPatch>)
-};
+pub(crate) const BOUNDARY_PATCH: ArgTable = ArgTable::of(fields_of::<featureargs::BoundaryPatch>);
 
 pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
     limited: &[("draft", &["false", "default", "off"])],

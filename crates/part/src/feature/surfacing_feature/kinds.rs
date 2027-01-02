@@ -89,6 +89,9 @@ pub struct SquareBoundaryOptions {
     /// The chosen continuity at each input edge, in the order of the input references (#4405).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub edge_orders: Vec<ContinuityOrder>,
+    /// Refuse a boundary that is not planar.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_planar: bool,
 }
 
 impl SquareBoundaryOptions {
@@ -103,6 +106,7 @@ impl SquareBoundaryOptions {
         self.constraints.is_empty()
             && self.guide_rails.is_empty()
             && self.side_curve_refs.is_empty()
+            && !self.require_planar
     }
 
     /// Bind the references of the boundary to the identities in `snapshot`.

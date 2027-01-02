@@ -120,6 +120,9 @@ pub struct BoundaryPatchRecipe {
     pub edge_sets: Vec<BoundaryEdgeSet>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub guide_rails: Vec<BoundaryCurveRef>,
+    /// Refuse a boundary that is not planar. The profile of a sketch always is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub require_planar: bool,
 }
 
 const fn default_auto_chain() -> bool {

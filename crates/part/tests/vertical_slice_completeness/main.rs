@@ -141,6 +141,7 @@ fn edit_panel_of(kind: PartFeatureKind) -> PartFeatureKind {
         PartFeatureKind::BreakJoin => PartFeatureKind::Detach,
         PartFeatureKind::PlaceTool => PartFeatureKind::MoveBody,
         PartFeatureKind::ShellStitch => PartFeatureKind::Stitch,
+        PartFeatureKind::SetPlanar => PartFeatureKind::BoundaryPatch,
         other => other,
     }
 }

@@ -303,6 +303,7 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         featureargs::KIND_SURFACE_OFFSET,
     ),
     (PartFeatureKind::ShellStitch, featureargs::KIND_STITCH),
+    (PartFeatureKind::SetPlanar, featureargs::KIND_BOUNDARY_PATCH),
 ];
 
 const _: () = {

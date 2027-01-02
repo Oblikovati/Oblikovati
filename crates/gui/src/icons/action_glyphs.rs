@@ -96,6 +96,7 @@ const COMMAND_GLYPHS: &[(&str, IconGlyph)] = &[
     ("Surface.Stitch", IconGlyph::Stitch),
     ("Surface.ShellStitch", IconGlyph::Stitch),
     ("Surface.BoundaryPatch", IconGlyph::BoundaryPatch),
+    ("Surface.SetPlanar", IconGlyph::BoundaryPatch),
     ("Surface.RuledSurface", IconGlyph::RuledSurface),
     ("Surface.Trim", IconGlyph::Trim),
     ("Surface.Extend", IconGlyph::Trim),
