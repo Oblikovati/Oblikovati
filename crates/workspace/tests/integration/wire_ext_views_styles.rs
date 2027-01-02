@@ -193,6 +193,7 @@ fn styles_and_lighting_round_trip() {
         .lighting()
         .add_light(&AddLightArgs {
             definition_type: POINT_LIGHT,
+            ..Default::default()
         })
         .expect("lighting.addLight");
     assert_eq!(added.index, 2);
@@ -202,6 +203,7 @@ fn styles_and_lighting_round_trip() {
         .set_light(&SetLightArgs {
             index: 2,
             light: added,
+            ..Default::default()
         })
         .expect("lighting.setLight");
     assert!((updated.intensity - 4.5).abs() < 1e-9);

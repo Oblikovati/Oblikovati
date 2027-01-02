@@ -154,7 +154,7 @@ fn pt_row(pts: &[[f64; 3]]) -> Option<Vec<Option<Vec<f64>>>> {
 fn net_u(rows: Vec<Option<Vec<Option<Vec<f64>>>>>) -> NetworkSurface {
     NetworkSurface {
         u_curves: Some(rows),
-        v_curves: None,
+        ..Default::default()
     }
 }
 
@@ -174,11 +174,10 @@ fn create_rect_sketch(host: &dyn Caller) -> i64 {
     let sk = call(host, METHOD_SKETCH_CREATE, json!({ "plane": "xy" }))["sketchIndex"]
         .as_i64()
         .unwrap();
-    let corners = [[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]];
-    for i in 0..4 {
-        let pts = [corners[i], corners[(i + 1) % 4]];
-        let p = json!({ "sketchIndex": sk, "kind": "line", "points": pts });
-        call(host, METHOD_SKETCH_ADD_ENTITY, p);
+    let corners = [[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0], [0.0, 0.0]];
+    for pts in corners.windows(2) {
+        let line = json!({ "sketchIndex": sk, "kind": "line", "points": pts });
+        call(host, METHOD_SKETCH_ADD_ENTITY, line);
     }
     sk
 }
@@ -187,6 +186,7 @@ fn fill_dto(cont: &str, sides: i64) -> FillSurface {
     FillSurface {
         continuity: cont.into(),
         sides,
+        ..Default::default()
     }
 }
 
@@ -225,6 +225,7 @@ fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
             &BridgeSurface {
                 continuity_a: "g2".into(),
                 continuity_b: "g2".into(),
+                ..Default::default()
             },
         );
         add_ok(host, &fill_dto("g1", 4));
@@ -236,12 +237,14 @@ fn surfacing_f04_primary_surfaces_all_canonical_kinds_undo_and_opd_roundtrip() {
                 degree: 3,
                 nu: 4,
                 nv: 4,
+                ..Default::default()
             },
         );
         let offset = add_ok(
             host,
             &SurfaceOffset {
                 distance: "1.25 cm".into(),
+                ..Default::default()
             },
         );
         let id = offset["id"].as_u64().unwrap();
@@ -295,6 +298,7 @@ fn surfacing_f04_network_surface_honors_v_curves_measurably() {
             NetworkSurface {
                 u_curves: Some(vec![u(0.0), u(6.0)]),
                 v_curves: Some(vec![v(0.0, 0.0), v(3.0, z), v(6.0, 0.0)]),
+                ..Default::default()
             }
         };
         add_ok(host, &gordon(0.0));
@@ -311,6 +315,7 @@ fn surfacing_f04_network_surface_honors_v_curves_measurably() {
         let sq = NetworkSurface {
             u_curves: Some(vec![ue(0.0), ue(6.0)]),
             v_curves: Some(vec![va(0.0, 2.0), va(6.0, 2.0)]),
+            ..Default::default()
         };
         add_ok(host, &sq);
         assert!(eval_last_surface_center_z(host) > 0.8);

@@ -3,7 +3,7 @@
 
 use oblikovati_api::{
     types::{
-        ABOVE_SHADOW, DIRECTIONAL_LIGHT, MODEL_SPACE_LIGHT, NO_GROUND_SHADOW, Point, Rgba,
+        ABOVE_SHADOW, DIRECTIONAL_LIGHT, MODEL_SPACE_LIGHT, NO_GROUND_SHADOW, Rgba,
         STANDARD_LIGHTING_STYLE, VIEW_SPACE_LIGHT, Vector,
     },
     wire::{LightInfo, LightingStyleView, ShadowSettings},
@@ -50,10 +50,8 @@ pub(super) fn directional_light(
         color: rgb(color),
         intensity,
         direction: dir_vec(dir),
-        position: Point::default(),
-        spot_inner_angle: 0.0,
-        spot_outer_angle: 0.0,
         attenuation: [1.0, 0.0, 0.0],
+        ..Default::default()
     }
 }
 

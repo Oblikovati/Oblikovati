@@ -64,6 +64,7 @@ fn add_flat_panel(host: &dyn Caller) -> (u64, String) {
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(2.0), row(4.0), row(6.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
@@ -110,6 +111,7 @@ fn surfacing_f12_lattice_bend_twist_taper_stretch_undo_redo_and_opd_roundtrip() 
                 range_min: rmin.into(),
                 range_max: rmax.into(),
                 lattice_counts: counts,
+                ..Default::default()
             },
         );
         assert!(res["health"].as_str().unwrap_or_default().is_empty());
@@ -176,6 +178,7 @@ fn surfacing_f12_axis_origin_changes_deformed_surface_measurably() {
             range_min: "0.0".into(),
             range_max: "1.0".into(),
             lattice_counts: [0, 0, 0],
+            ..Default::default()
         },
     );
 
@@ -192,6 +195,7 @@ fn surfacing_f12_axis_origin_changes_deformed_surface_measurably() {
             range_min: "0.0".into(),
             range_max: "1.0".into(),
             lattice_counts: [0, 0, 0],
+            ..Default::default()
         },
     );
 
