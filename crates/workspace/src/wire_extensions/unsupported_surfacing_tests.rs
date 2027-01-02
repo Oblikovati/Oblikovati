@@ -9,6 +9,9 @@ fn a_method_without_a_host_names_what_it_needs() {
         missing_part(METHOD_LIGHTING_DELETE_LIGHT),
         Some(NO_LIGHT_STEP)
     );
-    assert_eq!(missing_part(METHOD_WORK_FEATURES_EDIT), Some(NO_FUNCTION));
+    assert_eq!(
+        missing_part(METHOD_FREEFORM_SET_CAGE_VISIBLE),
+        Some(NO_FUNCTION)
+    );
     assert_eq!(missing_part(METHOD_BODY_LIST), None);
 }

@@ -64,6 +64,7 @@ pub(super) fn handle_continuity(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: AnalysisContinuityArgs = decode_json(METHOD_ANALYSIS_CONTINUITY, json)?;
+    super::wire_options::refuse_rate_ratio(args.tolerances.as_deref())?;
     let (norm, norm_name) = CurvatureNormMode::parse(&args.curvature_normalization)?;
     let evaluated = eval.evaluate(doc)?;
     let solid_a = resolve_side_body(&evaluated, &args.a)?;

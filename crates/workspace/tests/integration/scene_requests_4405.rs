@@ -5,7 +5,7 @@ use crate::{
     host_caller::{call, call_err},
     part_harness::{TestPart, part_mm},
 };
-use oblikovati_api::wire::*;
+use oblikovati_api::{types::POINT_LIGHT, wire::*};
 use serde_json::{Value, json};
 
 fn plane(part: &mut TestPart) -> Value {
@@ -147,4 +147,44 @@ fn a_folder_and_a_set_are_one_undo_step_each() {
     undo(&mut part);
     let folders = call(&part.host(), METHOD_COLLECTION_FOLDERS_LIST, json!({}));
     assert_eq!(folders, json!({"folders": []}));
+}
+
+/// The lights belong to the session, thus an option for one document has no effect.
+#[test]
+fn a_light_tells_its_source_and_refuses_what_it_cannot_keep() {
+    let mut part = part_mm();
+    let light = json!({ "definitionType": POINT_LIGHT });
+    let added = call(&part.host(), METHOD_LIGHTING_ADD_LIGHT, light);
+    let listed = call(&part.host(), METHOD_LIGHTING_LIST_LIGHTS, json!({}));
+    assert_eq!(listed["lights"][0]["fromStyle"], true);
+    assert!(listed["lights"][1].get("fromStyle").is_none());
+    let mut named = added;
+    named["name"] = json!("Sun");
+    for (method, args, wanted) in [
+        (
+            METHOD_LIGHTING_LIST_LIGHTS,
+            json!({ "document": 7 }),
+            "document 7",
+        ),
+        (
+            METHOD_LIGHTING_ADD_LIGHT,
+            json!({ "definitionType": POINT_LIGHT, "document": 7 }),
+            "document 7",
+        ),
+        (
+            METHOD_LIGHTING_SET_LIGHT,
+            json!({ "index": 1, "light": named, "document": 7 }),
+            "document 7",
+        ),
+        (
+            METHOD_LIGHTING_SET_LIGHT,
+            json!({ "index": 1, "light": named }),
+            "Sun",
+        ),
+    ] {
+        let refused = call_err(&part.host(), method, args);
+        assert!(refused.contains(wanted), "{refused}: expected {wanted}");
+    }
+    let after = call(&part.host(), METHOD_LIGHTING_LIST_LIGHTS, json!({}));
+    assert_eq!(after, listed);
 }

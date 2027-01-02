@@ -128,7 +128,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub(crate) use tools::{LocatorSlot, LocatorTool, tool_of_command};
 pub(crate) use wire::{
-    bodies::{body_of_key, keyed_bodies},
+    bodies::{KeyedBody, body_of_key, keyed_bodies},
     try_dispatch_model_tools,
 };
 

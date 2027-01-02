@@ -9,8 +9,6 @@ const NO_FUNCTION: &str = "a function of the modeler that does not exist yet";
 
 const NOT_MADE: &[&str] = &[
     METHOD_BLEND_CURVE_POINT_AT,
-    METHOD_BODY_KEYS,
-    METHOD_BODY_OWNERS,
     METHOD_DOCUMENT_GET_MODELING_SETTINGS,
     METHOD_DOCUMENT_SET_MODELING_SETTINGS,
     METHOD_FREEFORM_SET_CAGE_VISIBLE,
