@@ -24,7 +24,7 @@ use crate::{
     features::{
         add_registry::AddedFeature,
         arg_edit::edit_with_args,
-        arg_schema::ArgTable,
+        arg_schema::{ArgTable, contract::fields_of},
         field::picks,
         panel_input::{PanelInput, PanelRequest},
         shown_fields::selected_count,
@@ -196,23 +196,6 @@ pub(crate) fn prompt(values: &InitialPanelValues) -> &'static str {
 }
 
 pub(crate) const PANEL_GAP_ARGS: ArgTable = ArgTable {
-    integer: &["gapCheckSamples"],
-    number: &[
-        PRIMARY_RANGE.ends[0],
-        PRIMARY_RANGE.ends[1],
-        SECONDARY_RANGE.ends[0],
-        SECONDARY_RANGE.ends[1],
-    ],
-    text: &[DISTANCE, "gapCheckThreshold"],
-    boolean: &[FLIP_SURFACE, FLIP_GAP, CLOSEOUT, "gapCheck"],
-    list: &[PRIMARY_CURVES, SECONDARY_CURVES, "gapStations"],
-    object: &[
-        PRIMARY.section[0],
-        SECONDARY.section[0],
-        PRIMARY.flange[0],
-        SECONDARY.flange[0],
-        "structure",
-    ],
     choice: &[
         (POSITION, &[POSITIONS[0].1, POSITIONS[1].1]),
         (TRIM, &[TRIMS[0].1, TRIMS[1].1]),
@@ -225,6 +208,7 @@ pub(crate) const PANEL_GAP_ARGS: ArgTable = ArgTable {
         ("gapCheckSamples", &["0", "50"]),
         ("gapCheckThreshold", &["0.01 mm"]),
     ],
+    ..ArgTable::of(fields_of::<PanelGap>)
 };
 
 /// True when the panel shows `field`.

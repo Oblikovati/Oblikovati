@@ -38,7 +38,7 @@ pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
     "symmetric_fillet",
     "Symmetric Fillet Control",
     &[
-        picks(CONTACT_CURVES, "Set A", SelectorKind::Edge, 1, None),
+        picks(CONTACT_CURVES, "Set A", SelectorKind::Curve, 1, None),
         picks(SET_B, "Set B", SelectorKind::Face, 1, Some(1)),
         choice(
             SHAPE,

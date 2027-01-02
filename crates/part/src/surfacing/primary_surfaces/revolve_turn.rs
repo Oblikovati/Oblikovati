@@ -30,6 +30,15 @@ pub struct RevolveTurn {
     pub pitch: f64,
     /// A side glass: one exact arc between two angles.
     pub barrel: bool,
+    /// The surface has no start and no end. Only a full turn without a pitch can be periodic.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub periodic: bool,
+}
+
+impl RevolveTurn {
+    fn can_be_periodic(&self, angle: f64) -> bool {
+        !self.barrel && self.pitch == 0.0 && (angle - TAU).abs() <= DIRECTION_TOL
+    }
 }
 
 /// Turn `profile` about the axis `(origin, direction)` through `angle_rad`.
@@ -78,6 +87,12 @@ fn validate_angle(angle: f64, turn: &RevolveTurn) -> Result<(), PrimarySurfaceEr
     } else if turn.barrel && angle > PI + DIRECTION_TOL {
         let degrees = angle.to_degrees();
         format!("side glass turn {degrees} deg must be 180 deg or less")
+    } else if turn.periodic && !turn.can_be_periodic(angle) {
+        let degrees = angle.to_degrees();
+        format!(
+            "periodic turn of {degrees} deg with a pitch of {pitch} cm: expected a freeform turn \
+             of 360 deg without a pitch"
+        )
     } else {
         return Ok(());
     };

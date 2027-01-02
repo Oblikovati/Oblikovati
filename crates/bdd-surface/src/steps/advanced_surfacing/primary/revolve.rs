@@ -18,18 +18,23 @@ use crate::{
 use cucumber::{given, then, when};
 
 const TOOL: &str = "Surface.Revolve";
-const PROFILE: &str = "Profile1";
+pub(super) const PROFILE: &str = "Profile1";
 const GLASS: &str = "SideGlassCrv";
 const CROSSING: &str = "CrossingLine";
 /// The surface has the exact places of its profile, and the probe adds its own error.
 const CLOSE_CM: f64 = 1e-5;
 const TURN_STEPS: u32 = 12;
 
-/// Open the panel, and pick the curve `name` and the Z axis of the part.
-fn open_revolve(world: &mut BddWorld, name: &str) {
+/// Open the panel, and pick the curve `name`.
+pub(super) fn open_with_profile(world: &mut BddWorld, name: &str) {
     begin(world, TOOL);
     let place = edge_samples(world, name, 0, 9)[6];
     pick_from_corner(world, "Profile", place);
+}
+
+/// Open the panel, and pick the curve `name` and the Z axis of the part.
+fn open_revolve(world: &mut BddWorld, name: &str) {
+    open_with_profile(world, name);
     let pressed = world.click_widget_with_role("Axis", "button");
     pressed.unwrap_or_else(|e| panic!("press the axis selection: {e}"));
     click_ui_widget(world, "Z Axis");
@@ -79,7 +84,7 @@ fn total_turn(places: &[Point3]) -> f64 {
 }
 
 #[given("a disposable scene contains a planar profile curve beside the Z axis")]
-fn given_planar_profile_beside_z(world: &mut BddWorld) {
+pub(super) fn given_planar_profile_beside_z(world: &mut BddWorld) {
     let points = [
         [5.0, 0.0, 0.0],
         [5.0, 0.0, 5.0],
@@ -144,7 +149,7 @@ fn then_sweep_angle_shows_180(world: &mut BddWorld) {
 }
 
 /// Make a revolve of the profile about Z with these values in its panel.
-fn commit_revolve(world: &mut BddWorld, values: &[(&str, &str)]) {
+pub(super) fn commit_revolve(world: &mut BddWorld, values: &[(&str, &str)]) {
     given_planar_profile_beside_z(world);
     open_revolve(world, PROFILE);
     for (field, value) in values {

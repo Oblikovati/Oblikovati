@@ -3,6 +3,7 @@
 //! number (#4405).
 use super::{result_map, wire_add::above_zero};
 use crate::{
+    feature::surfacing_feature::MeasuredMesh,
     features::{
         field::{choice, note, quantity, size},
         panel_input::PanelInput,
@@ -166,11 +167,10 @@ pub(super) fn shown((count, deviation): (u32, f64), percent: u32) -> InitialPane
 /// when the reduction did not do it.
 ///
 /// Example: `result_lines(&source, (reduced, None))[0]` is "Num Triangles: 26".
-pub(super) fn result_lines(
-    source: &TriangleMesh,
-    (reduced, measured): (TriangleMesh, Option<f64>),
-) -> Vec<String> {
-    let deviation = 10.0 * measured.unwrap_or_else(|| mesh_deviation(source, &reduced));
+pub(super) fn result_lines(source: &TriangleMesh, made: &MeasuredMesh) -> Vec<String> {
+    let reduced = &made.mesh;
+    let measured = made.deviation;
+    let deviation = 10.0 * measured.unwrap_or_else(|| mesh_deviation(source, reduced));
     vec![
         format!("Num Triangles: {}", reduced.triangles.len()),
         format!("Num Vertices: {}", reduced.vertices.len()),

@@ -57,14 +57,14 @@ pub(super) const NETWORK_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "uCurves",
             label: "U Curves",
-            kind: SelectorKind::Edge,
+            kind: SelectorKind::Curve,
             min_count: 2,
             max_count: None,
         },
         FieldBlueprint::Selector {
             id: "vCurves",
             label: "V Curves",
-            kind: SelectorKind::Edge,
+            kind: SelectorKind::Curve,
             min_count: 2,
             max_count: None,
         },

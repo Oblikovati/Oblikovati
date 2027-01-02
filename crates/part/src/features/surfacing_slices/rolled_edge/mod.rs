@@ -21,7 +21,7 @@ use super::panel_parts::operation;
 use crate::{
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
     features::{
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::InitialPanelValues,
     },
     surfacing::fillets_blends::{
@@ -29,6 +29,7 @@ use crate::{
         edge_roll::{RollMeasure, RolledEdgeSpec},
     },
 };
+use oblikovati_api::wire::featureargs::SurfaceStructure;
 use oblikovati_command_core::PanelValue;
 pub(crate) use side_names::size_field;
 pub(crate) use value_limits::refusal;
@@ -70,9 +71,6 @@ const TRIMS: [(&str, &str); 2] = [("Off", "off"), ("Automatic", "auto")];
 
 /// The arguments that divide the surfaces have only their automatic values yet.
 const STRUCTURE_ARGS: ArgTable = ArgTable {
-    integer: &["degreeU", "degreeV", "spansU", "spansV", "maxSpans"],
-    text: &["surfaceType", "shortEdgeTolerance"],
-    boolean: &["explicitControl", "bezier"],
     limited: &[
         ("degreeU", &["0"]),
         ("degreeV", &["0"]),
@@ -84,7 +82,7 @@ const STRUCTURE_ARGS: ArgTable = ArgTable {
         ("explicitControl", &["false"]),
         ("bezier", &["false"]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<SurfaceStructure>)
 };
 
 fn rolled_edge(def: &PartFeatureDefinition) -> Option<&RolledEdgeSpec> {

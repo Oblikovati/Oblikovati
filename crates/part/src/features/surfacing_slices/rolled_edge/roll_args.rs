@@ -16,7 +16,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{eval_scalar_expr, finalize_with_refs, live_sources},
     },
@@ -24,14 +24,13 @@ use crate::{
         RollEnd, RollFlange, RollLaw, RollSection, RollSide, RollStart, RolledEdgeSpec,
     },
 };
-use oblikovati_api::wire::featureargs::SurfacingEntityRef;
+use oblikovati_api::wire::featureargs::{
+    FlangeSection, RollSection as SectionArgs, SurfacingEntityRef,
+};
 
 pub(super) type Part<'a> = (&'a mut PartDocument, &'a mut PartEvaluationService);
 
 const SECTION_ARGS: ArgTable = ArgTable {
-    text: &["radius", "centerRadius", "tangentOffset", "formFactor"],
-    boolean: &["flip"],
-    list: &["radiusStations"],
     choice: &[
         (
             "sectionMode",
@@ -39,14 +38,11 @@ const SECTION_ARGS: ArgTable = ArgTable {
         ),
         ("specify", &[SPECIFIES[0].1, SPECIFIES[1].1, SPECIFIES[2].1]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<SectionArgs>)
 };
 const FLANGE_ARGS: ArgTable = ArgTable {
-    text: &["angle", "length"],
-    boolean: &["create", "flip"],
-    list: &["angleStations", "lengthStations"],
     choice: &[("type", &[ENDS[0].1, ENDS[1].1, ENDS[2].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<FlangeSection>)
 };
 
 /// Refuse a value of `structure` that has no function yet.

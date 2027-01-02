@@ -72,7 +72,6 @@ fn then_audit_group_44(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the revolve rebuilds about the new direction|\
     the rig has a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     the rig has the same constraint curve and the same clamp point|\
     the rig has the same target, the same free modifier and the same pair of curves|\

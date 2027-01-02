@@ -5,7 +5,7 @@ use crate::{
     feature::fit_mesh_face::{FitMeshFaceDefinition, FitMeshFaceRecipe, FitMeshFaceType},
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         feature_args::{named_arg, optional_index_arg, positive_length},
         selection::{BodySelection, face_selection, find_body_by_key},
         spec::prelude::*,
@@ -15,11 +15,8 @@ use crate::{
 const TYPES: &[&str] = &["automatic", "plane", "cylinder", "cone", "sphere"];
 
 pub(crate) const ARGS: ArgTable = ArgTable {
-    integer: &["brushSize"],
-    text: &["tolerance"],
-    list: &["facetRefs"],
     choice: &[("faceType", TYPES)],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::FitMeshFace>)
 };
 
 fn fit_tolerance_cm(doc: &PartDocument, v: &Value) -> Result<f64, DomainError> {

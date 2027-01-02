@@ -22,7 +22,7 @@ use crate::{
     features::{
         add_registry::AddedFeature,
         arg_edit::edit_with_args,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::picks,
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
@@ -127,14 +127,11 @@ pub(crate) const TUBE_FLANGE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacin
 });
 
 pub(crate) const TUBE_FLANGE_ARGS: ArgTable = ArgTable {
-    number: &[RANGE.ends[0], RANGE.ends[1]],
-    list: &[CONTACT_CURVES, PULL],
-    object: &["section", "flange", "structure"],
     choice: &[
         (VARIABLE, &[VARIABLES[0].1, VARIABLES[1].1, VARIABLES[2].1]),
         (TRIM, &[TRIMS[0].1, TRIMS[1].1]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<TubeFlange>)
 };
 
 /// True when the panel shows `field`.

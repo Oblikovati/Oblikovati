@@ -146,6 +146,7 @@ impl EvaluatedPart {
             SelectorKind::AnyEntity => self.any_item(sight),
             SelectorKind::Boundary => self.boundary_item(sight),
             SelectorKind::Edge => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
+            SelectorKind::Curve => self.edge_or_curve_item(sight),
             _ => self.pick_secondary_item(sight, kind),
         }
     }
@@ -188,22 +189,6 @@ impl EvaluatedPart {
         };
         let pick = pick.filter(|pick| is_plane(&pick.hit.face_key));
         Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
-    }
-
-    /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
-    fn any_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        match self.edge_or_curve_item(sight)? {
-            Some(curve) => Ok(Some(curve)),
-            None => self.surface_item(sight),
-        }
-    }
-
-    /// The smallest boundary under the cursor: a point, then a work plane or a face.
-    fn boundary_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(point) = self.point_item(sight)? {
-            return Ok(Some(point));
-        }
-        self.surface_item(sight)
     }
 
     /// The visible edge under a view line as `edge:<key>`, and the exact position on it that is

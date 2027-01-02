@@ -22,7 +22,7 @@ use crate::{
     features::{
         add_registry::AddedFeature,
         arg_edit::edit_with_args,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::picks,
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
@@ -148,11 +148,6 @@ pub(crate) const FILLET_FLANGE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
 });
 
 pub(crate) const FILLET_FLANGE_ARGS: ArgTable = ArgTable {
-    number: &[RANGE.ends[0], RANGE.ends[1]],
-    text: &[WALL_ANGLE],
-    boolean: &[FLIP_WALL, SHOW_WALL, CHAIN],
-    list: &[CONTACT_CURVES, WALL_DIRECTION, "wallAngleStations"],
-    object: &["wallDirectionRef", "section", "flange", "structure"],
     choice: &[
         (WALL_TYPE, &[WALLS[0].1, WALLS[1].1]),
         (SHIFT, &[SHIFTS[0].1]),
@@ -169,7 +164,7 @@ pub(crate) const FILLET_FLANGE_ARGS: ArgTable = ArgTable {
     ],
     // The draft does not follow a work axis yet; the vector gives the same direction.
     limited: &[("wallDirectionRef", &[])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<FilletFlange>)
 };
 
 /// True when the panel shows `field`.

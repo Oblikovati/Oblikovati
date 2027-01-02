@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact nearest surface point of a view line, inside its visible parts.
-use super::snapshot::{PICK_TOLERANCE, sight_line};
 use super::*;
+use super::{sight_index::SightIndex, snapshot::PICK_TOLERANCE};
 use martensite_tkbrep::{brep_adaptor::BRepAdaptorSurface, topods};
 use martensite_tkg3d::{adaptor3d::Adaptor3dSurface, top_abs::Orientation};
 use martensite_tkmath::{geom_abs::SurfaceType, gp::Line3};
@@ -26,20 +26,30 @@ impl NamedSolid {
         &self,
         history: &DocumentEditHistory,
         document: DocumentGuid,
-        [point, direction]: [[f64; 3]; 2],
+        line: [[f64; 3]; 2],
         span: [f64; 2],
     ) -> Result<Option<NamedSurfaceHit>, String> {
-        let line = sight_line(point, direction)?;
-        let mut best: Option<NamedSurfaceHit> = None;
-        for key in self.face_reference_keys(history, document)? {
-            let face = self.native_face(history, document, &key)?;
-            if let Some(hit) = face_hit(face, &line, span, &key)?
-                && is_nearer_hit(&hit, best.as_ref())
-            {
-                best = Some(hit);
-            }
+        let found = self.counted_surface_hit((history, document), line, span)?;
+        Ok(found.0)
+    }
+
+    /// [`Self::surface_hit_on_line`] with the number of exact intersections that it took.
+    fn counted_surface_hit(
+        &self,
+        (history, document): (&DocumentEditHistory, DocumentGuid),
+        line: [[f64; 3]; 2],
+        span: [f64; 2],
+    ) -> Result<(Option<NamedSurfaceHit>, usize), String> {
+        if let Self::Derived(body) = self {
+            return body.surface_hit((history, document), line, span);
         }
-        Ok(best)
+        let keys = self.face_reference_keys(history, document)?;
+        let faces = keys
+            .iter()
+            .map(|key| self.native_face(history, document, key));
+        let faces = faces.collect::<Result<Vec<_>, _>>()?;
+        let index = SightIndex::new(faces.iter().copied().enumerate());
+        index.nearest_hit(line, span, |at| Ok((keys[at].as_slice(), faces[at])))
     }
 
     /// The plane of a face as `[origin, u axis, v axis, outward normal]`; `None` when the face is
@@ -66,13 +76,14 @@ impl NamedSolid {
     }
 }
 
-fn is_nearer_hit(hit: &NamedSurfaceHit, best: Option<&NamedSurfaceHit>) -> bool {
-    best.is_none_or(|b| {
-        hit.distance
-            .total_cmp(&b.distance)
-            .then(hit.face_key.cmp(&b.face_key))
-            .is_lt()
-    })
+impl NamedSurfaceHit {
+    /// A total order, thus the sequence of the intersections does not change the answer.
+    pub(super) fn is_nearer(&self, than: Option<&Self>) -> bool {
+        than.is_none_or(|best| {
+            let order = self.distance.total_cmp(&best.distance);
+            order.then(self.face_key.cmp(&best.face_key)).is_lt()
+        })
+    }
 }
 
 fn planar_frame_axes(frame: martensite_tkmath::gp::Axis3, sign: f64) -> [[f64; 3]; 4] {
@@ -97,7 +108,7 @@ pub(super) fn outward_sign(face: &Shape) -> f64 {
     }
 }
 
-fn face_hit(
+pub(super) fn face_hit(
     face: &Shape,
     line: &Line3,
     [enter, leave]: [f64; 2],
@@ -143,3 +154,7 @@ fn unit_outward_normal(face: &Shape, normal: martensite_tkmath::gp::Vector3) -> 
     (len > crate::tolerances::SINGULARITY_TOL)
         .then(|| [normal.x(), normal.y(), normal.z()].map(|c| sign * c / len))
 }
+
+#[cfg(test)]
+#[path = "surface_pick_count_tests.rs"]
+mod count_tests;

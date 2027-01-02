@@ -146,8 +146,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a committed revolve about the local Y axis of its profile curve|\
-    a committed revolve whose axis is a picked vector object|\
-    a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
     a committed surface array with Primary Rotation on and a rotation per step of 0, 0 and 15 degrees|\
     a committed surface array with Primary Specify Number, Number 6, Start 0\\.1, End 0\\.9, Scale 1\\.2, Offset 2 mm and Stagger on|\
     a committed surface array with Primary Specify Spacing and Spacing 25 mm|\

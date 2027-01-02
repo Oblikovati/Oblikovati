@@ -11,7 +11,7 @@ use crate::{
     feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_fillets::{parse_curvature_side, parse_trim_type, resolve_set_surface},
         wire_surfacing_refs::{
@@ -24,7 +24,7 @@ use crate::{
         primary_surfaces::NurbsSurfacePatch,
     },
 };
-use oblikovati_api::wire::featureargs::{KIND_SYMMETRIC_FILLET, SymmetricFillet};
+use oblikovati_api::wire::featureargs::{self, KIND_SYMMETRIC_FILLET, SymmetricFillet};
 use serde_json::Value;
 
 /// The start of the name of a new feature.
@@ -32,11 +32,6 @@ const NAME: &str = "SymmetricFillet";
 const SET_B_LABEL: &str = "symmetricFillet.setB";
 
 pub(crate) const SYMMETRIC_FILLET_ARGS: ArgTable = ArgTable {
-    number: &["rangeStart", "rangeEnd"],
-    text: &["formFactor"],
-    boolean: &["flipFillet", "chainSelect"],
-    list: &[CONTACT_CURVES, "setB"],
-    object: &["flowControl"],
     choice: &[
         (
             "sectionMode",
@@ -46,7 +41,7 @@ pub(crate) const SYMMETRIC_FILLET_ARGS: ArgTable = ArgTable {
         ("trimType", &[TRIMS[0].1, TRIMS[1].1, TRIMS[2].1]),
     ],
     limited: &[("flowControl", &[FLOWS[0].1, FLOWS[1].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SymmetricFillet>)
 };
 
 /// Make a fillet from a curve on one surface to a second surface.

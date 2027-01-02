@@ -211,6 +211,9 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     ) -> Cow<'a, DocumentSnapshot> {
         let place = (backend.history, backend.document);
         self.live_inputs = self.live_inputs_for(place, Some(feature), definition.edge_references());
+        if let Some(axis) = definition.followed_axis() {
+            self.live_inputs.set_axis(axis, self.datums.axis(axis).ok());
+        }
         if self.live_inputs.is_empty() {
             return Cow::Borrowed(snapshot);
         }
