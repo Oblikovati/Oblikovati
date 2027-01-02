@@ -13,19 +13,17 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
     },
     surfacing::NurbsCurve3D,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const SUBDIV_REVOLVE_ARGS: ArgTable = ArgTable {
-    integer: &["radialSegments", "profileSegments"],
-    text: &["sweepStart", "sweepEnd"],
-    object: &["curve"],
     choice: &[("axis", &[AXES[0].1, AXES[1].1, AXES[2].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SubdivRevolve>)
 };
 
 /// Make a cage from a curve of the part that turns about a principal axis.

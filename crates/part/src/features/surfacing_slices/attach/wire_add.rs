@@ -16,12 +16,13 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{finalize_surfacing_def, live_sources},
     },
     surfacing::align_rebuild::AttachRecipe,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 const NAME: &str = "Attach";
@@ -30,12 +31,8 @@ const BLEND_ONLY: [&str; 2] = ["blendBias", "insertSpans"];
 const DEFAULT_POSITION_CM: f64 = 0.01;
 
 pub(crate) const ATTACH_ARGS: ArgTable = ArgTable {
-    number: &[BLEND_ONLY[0]],
-    text: &["position", "surface", "secondSurface"],
-    boolean: &[BLEND_ONLY[1], KEEP_ORIGINALS],
-    object: &["curve", "secondCurve"],
     choice: &[("type", &[TYPES[0].1, TYPES[1].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::Attach>)
 };
 
 /// Join two curves or two surfaces of the part. The result replaces them, or the part keeps them.

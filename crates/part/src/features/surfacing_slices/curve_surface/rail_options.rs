@@ -52,31 +52,6 @@ const PARTS: [[&str; 2]; 3] = [
 ];
 const REBUILD: &str = "rebuildRails";
 
-/// The arguments of these options, by their type.
-pub(super) const TEXT_ARGS: &[&str] = &[
-    "crown",
-    "rail1Continuity",
-    "rail2Continuity",
-    TRANSFORM,
-    MODE,
-    VIEW,
-    PIVOT,
-    FIXED,
-    ROTATION,
-];
-pub(super) const NUMBER_ARGS: &[&str] = &[
-    PIVOT_PLACES[0],
-    PIVOT_PLACES[1],
-    SCALE,
-    PARTS[0][0],
-    PARTS[0][1],
-    PARTS[1][0],
-    PARTS[1][1],
-    PARTS[2][0],
-    PARTS[2][1],
-];
-pub(super) const SWITCH_ARGS: &[&str] = &[SEGMENTS, REBUILD];
-
 const fn share(id: &'static str, label: &'static str, default: &'static str) -> FieldBlueprint {
     quantity(id, label, Dimension::Unitless, default)
 }

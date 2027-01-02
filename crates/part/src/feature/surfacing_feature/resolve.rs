@@ -7,6 +7,7 @@ pub use super::resolve_params::apply_parameter_expressions;
 
 use super::cage_revolve::refresh_cage;
 use super::contour_sections::refresh_sections;
+use super::followed_axis::refresh_axis;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
 };
@@ -26,9 +27,7 @@ use super::resolve_pieces::{
 use super::surface_curve::refresh_surface_curve;
 use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::feature::{
-    FeatureId, FeatureReadFootprint, FeatureReadKey, work_axis::WorkAxisReference,
-};
+use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
@@ -57,7 +56,7 @@ impl SurfacingFeatureDefinition {
             keys.extend(r.bound_feature_id().map(FeatureReadKey::Feature));
             keys.extend(r.bound_sketch_id().map(|s| FeatureReadKey::Sketch(s.0)));
         }
-        keys.extend(self.picked_axis().map(FeatureReadKey::Feature));
+        keys.extend(self.followed_axis().map(FeatureReadKey::Feature));
         keys.extend(
             refs.parameter_ids
                 .iter()
@@ -66,14 +65,6 @@ impl SurfacingFeatureDefinition {
                 .map(FeatureReadKey::Parameter),
         );
         FeatureReadFootprint::new(keys, false)
-    }
-
-    /// The work axis that gives the direction of a projection.
-    fn picked_axis(&self) -> Option<FeatureId> {
-        match self.curve_projection()?.picked? {
-            WorkAxisReference::Feature(axis) => Some(axis),
-            _ => None,
-        }
     }
 
     /// Return a copy of this definition with all `input_refs` bound to stable document IDs
@@ -192,6 +183,7 @@ impl SurfacingFeatureDefinition {
             refresh_symmetry(&mut op, &ctx)?;
             trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
+        refresh_axis(&mut op, part)?;
         refresh_sizes(&mut op, refs, part)?;
         refresh_curves_on_surfaces(&mut op, refs, part, self_id)?;
         Ok((op, trims))

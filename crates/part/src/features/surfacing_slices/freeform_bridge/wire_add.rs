@@ -11,23 +11,19 @@ use crate::{
     feature::surfacing_feature::{CageBridge, CurveEditRecipe, SurfacingEvalOptions},
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{live_sources, single_body_refs, surface_reference},
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 /// The number of faces along the bridge when the request gives none.
 const DEFAULT_ROWS: usize = 2;
 
-pub(crate) const FREEFORM_BRIDGE_ARGS: ArgTable = ArgTable {
-    text: &["body"],
-    integer: &[FACES],
-    number: &[TWISTS],
-    list: &SIDES,
-    ..NO_ARGS
-};
+pub(crate) const FREEFORM_BRIDGE_ARGS: ArgTable =
+    ArgTable::of(fields_of::<featureargs::FreeformBridge>);
 
 /// Connect two sides of a subdivision body. The result replaces the body and follows it.
 pub(crate) fn add_bridged_cage(
