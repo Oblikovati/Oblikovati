@@ -36,6 +36,7 @@ mod keypoint_form;
 mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
+mod followed_axis;
 mod form_names;
 mod freeform_grid;
 mod freeform_promote;
@@ -129,7 +130,7 @@ pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
-use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
@@ -214,6 +215,9 @@ pub enum SurfacingOperation {
         axis_origin: [f64; 3],
         axis_dir: [f64; 3],
         angle_rad: f64,
+        /// The work axis that gives the two values above. The axes of the part do not move.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axis_feature: Option<FeatureId>,
         /// A file from before has no options, and keeps its surface.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         turn: Option<RevolveTurn>,

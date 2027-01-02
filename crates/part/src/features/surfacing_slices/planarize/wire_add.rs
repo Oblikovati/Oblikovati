@@ -15,17 +15,14 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const PLANARIZE_ARGS: ArgTable = ArgTable {
-    text: &["plane"],
-    boolean: &["lockEnds", "keepOriginals"],
-    list: &["viewDirection"],
-    object: &["curve"],
     choice: &[
         (
             "projection",
@@ -45,7 +42,7 @@ pub(crate) const PLANARIZE_ARGS: ArgTable = ArgTable {
             ],
         ),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::PlanarizeCurve>)
 };
 
 /// Make a flat curve from a curve of the part; `projection` names what gives the plane.

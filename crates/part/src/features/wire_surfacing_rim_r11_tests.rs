@@ -164,6 +164,7 @@ fn revolve_barrel_def(profile: NurbsCurve3D) -> PartFeatureDefinition {
         axis_origin: [0.0; 3],
         axis_dir: [0.0, 0.0, 1.0],
         angle_rad: std::f64::consts::TAU,
+        axis_feature: None,
         turn: None,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();

@@ -6,6 +6,7 @@ mod panel;
 mod rail_add;
 mod rail_options;
 mod revolve;
+mod revolve_axis;
 mod square_options;
 mod wire_add;
 

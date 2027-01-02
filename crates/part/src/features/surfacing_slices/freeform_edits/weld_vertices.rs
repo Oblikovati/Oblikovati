@@ -9,13 +9,14 @@ use crate::{
     feature::surfacing_feature::CageEdit,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::{choice, picks, quantity},
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
     surfacing::subd::VertexWeld,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::{Value, json};
 
 pub(crate) const KIND: &str = "freeformWeldVertices";
@@ -32,11 +33,7 @@ const NAMES: [(&str, &str); 3] = [
     ("Weld to Tolerance", "tolerance"),
 ];
 
-pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &["body", MODE, TOLERANCE],
-    list: &[VERTICES],
-    ..NO_ARGS
-};
+pub(crate) const ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformWeldVertices>);
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
     "freeform_weld_vertices",

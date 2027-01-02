@@ -354,6 +354,7 @@ fn eval_revolve_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Primary
         axis_dir,
         angle_rad,
         turn,
+        ..
     } = op
     else {
         return unexpected_variant_err("revolve");

@@ -137,6 +137,7 @@ impl SurfacingFeatureDefinition {
             || is_on_surface
             || self.reads_side_output()
             || self.has_implied_side()
+            || self.followed_axis().is_some()
     }
 
     /// The accepted shape has no implied condition, thus it cannot take the place of the result.

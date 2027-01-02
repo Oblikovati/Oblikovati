@@ -11,7 +11,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         feature_args::flag_arg,
         spec::prelude::*,
         wire_surfacing_refs::finalize_with_refs,
@@ -19,21 +19,10 @@ use crate::{
     tolerances::DIRECTION_TOL,
     vec3,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
-    text: &[
-        "radius",
-        "secondRadius",
-        "majorRadius",
-        "minorRadius",
-        "width",
-        "depth",
-        "height",
-        "sweep",
-    ],
-    boolean: &["capped", HISTORY],
-    list: &["position", "axis"],
     choice: &[
         (
             "shape",
@@ -48,7 +37,8 @@ pub(crate) const PRIMITIVE_ARGS: ArgTable = ArgTable {
         ),
         ("sphereType", &[SPHERE_TYPES[0].1, SPHERE_TYPES[1].1]),
     ],
-    ..NO_ARGS
+    limited: &[("rational", &["true"]), ("degree", &["0"])],
+    ..ArgTable::of(fields_of::<featureargs::SurfacePrimitive>)
 };
 
 /// The surfaces of a new plane and of a new cube are bicubic with one span, thus their control
