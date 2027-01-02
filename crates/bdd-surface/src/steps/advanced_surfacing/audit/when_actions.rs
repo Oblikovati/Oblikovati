@@ -25,8 +25,6 @@ use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
     I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
-    I align the row to the curve with Create History on|\
-    I align the row to the patch with Create History on|\
     I build a ball corner from the three fillets and the primary surface|\
     I build an accelerated surface from the curve-on-surface without changing an option|\
     I change Blend Control to Form Factor, set Form Factor 1\\.5 and change Blend Control back to Shape|\
@@ -229,7 +227,6 @@ fn when_audit_group_7(world: &mut BddWorld, step: &Step) {
     I save the document, reopen it and choose Edit Feature on the tube flange|\
     I save the document, reopen it and choose Edit Feature on the tubular offset|\
     I save the document, reopen it and create a new layer|\
-    I save the document, reopen it and edit the align feature|\
     I save the document, reopen it and edit the collar feature|\
     I save the document, reopen it and edit the feature|\
     I save the document, reopen it and edit the fit feature\

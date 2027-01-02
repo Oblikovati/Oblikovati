@@ -31,6 +31,12 @@ impl SubdCage {
 
     /// Move the vertices such that the surface goes through one target for each vertex.
     pub(super) fn move_surface_to(&mut self, targets: &[Point]) -> Result<(), SubdError> {
+        let all: Vec<(usize, Point)> = targets.iter().copied().enumerate().collect();
+        self.move_surface_at(&all)
+    }
+
+    /// Move some vertices such that the surface goes through the target of each of them.
+    pub(super) fn move_surface_at(&mut self, targets: &[(usize, Point)]) -> Result<(), SubdError> {
         let mut largest = f64::INFINITY;
         for _ in 0..MOST_STEPS {
             let errors = self.surface_errors(targets)?;
@@ -38,30 +44,28 @@ impl SubdCage {
             if largest <= GEOMETRIC_COINCIDENCE_TOL {
                 return Ok(());
             }
-            let vertices = self.vertices.iter_mut().zip(errors);
-            vertices.for_each(|(at, error)| *at = vec3::add(*at, vec3::scale(error, STEP)));
+            for ((vertex, _), error) in targets.iter().zip(errors) {
+                let at = &mut self.vertices[*vertex];
+                *at = vec3::add(*at, vec3::scale(error, STEP));
+            }
         }
         Err(SubdError::InvalidCage(format!(
             "the surface moves by {largest} cm, expected {GEOMETRIC_COINCIDENCE_TOL} cm or less"
         )))
     }
 
-    /// From the surface at each vertex to its target.
-    fn surface_errors(&self, targets: &[Point]) -> Result<Vec<Point>, SubdError> {
-        let now = corners(&catmull_clark_subdivide(self, 1)?, targets.len())?;
-        let errors = targets.iter().zip(now).map(|(to, at)| vec3::sub(*to, at));
+    /// From the surface at each vertex to its target. One level keeps the numbers of the vertices.
+    fn surface_errors(&self, targets: &[(usize, Point)]) -> Result<Vec<Point>, SubdError> {
+        let fine = catmull_clark_subdivide(self, 1)?;
+        let points = PatchPoints::new(&fine)?;
+        let errors = targets.iter();
+        let errors = errors.map(|(vertex, to)| vec3::sub(*to, points.corner(*vertex)));
         Ok(errors.collect())
     }
 }
 
 fn largest_of(errors: &[Point]) -> f64 {
     errors.iter().map(|by| vec3::norm(*by)).fold(0.0, f64::max)
-}
-
-/// The points of the surface at the first `count` vertices. One level keeps their numbers.
-fn corners(fine: &SubdCage, count: usize) -> Result<Vec<Point>, SubdError> {
-    let points = PatchPoints::new(fine)?;
-    Ok((0..count).map(|vertex| points.corner(vertex)).collect())
 }
 
 /// The points at the old vertices and then at the new ones, `count` in total.

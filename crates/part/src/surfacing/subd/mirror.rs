@@ -19,12 +19,12 @@ impl MirrorPlane {
         Ok(Self { origin, normal })
     }
 
-    fn height(self, at: [f64; 3]) -> f64 {
+    pub(super) fn height(self, at: [f64; 3]) -> f64 {
         vec3::dot(vec3::sub(at, self.origin), self.normal)
     }
 
     /// The point `steps` heights below `at`: 1 gives the plane, and 2 gives the other side.
-    fn lowered(self, at: [f64; 3], steps: f64) -> [f64; 3] {
+    pub(super) fn lowered(self, at: [f64; 3], steps: f64) -> [f64; 3] {
         vec3::sub(at, vec3::scale(self.normal, steps * self.height(at)))
     }
 }

@@ -7,7 +7,11 @@ use super::{
     },
     panel::{PLANES, SMOOTH_MODES, WELDS, fields as f},
     request::KEEPS_SOURCE,
+    show_targets::{
+        curve_values, cut_points, extrusion_values, form_values, surface_values, symmetry_values,
+    },
     table::SUBDIV_TOOLS,
+    tool_args::SHARPEST,
 };
 use crate::{
     feature::surfacing_feature::{CageEdit, CagePick, CageTool, SurfacingFeatureDefinition},
@@ -17,7 +21,7 @@ use crate::{
     },
 };
 
-type Shown = Vec<(&'static str, PanelValue)>;
+pub(super) type Shown = Vec<(&'static str, PanelValue)>;
 
 pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let Some((cage, CageEdit::Tool { applied })) = edit_of(def) else {
@@ -43,7 +47,8 @@ fn tool(cage: &SurfacingFeatureDefinition, tool: &CageTool) -> (&'static str, Sh
     let (name, edges, mut shown) = match tool {
         CageTool::Bevel { edges, bevel } => ("bevel", edges, bevel_values(*bevel)),
         CageTool::Crease { edges, sharpness } => {
-            ("crease", edges, vec![(f::SHARPNESS, number(*sharpness))])
+            let shown = number(*sharpness * SHARPEST);
+            ("crease", edges, vec![(f::SHARPNESS, shown)])
         }
         CageTool::FillHole { edges, fill } => ("fillHole", edges, vec![fill_mode(*fill)]),
         CageTool::InsertEdge { edges, insertion } => {
@@ -70,9 +75,12 @@ fn form_tool(cage: &SurfacingFeatureDefinition, tool: &CageTool) -> (&'static st
     match tool {
         CageTool::Delete { faces } => ("delete", vec![on_faces(faces)]),
         CageTool::Extract { faces } => ("extract", vec![on_faces(faces)]),
-        CageTool::Extrude { faces, distance_cm } => {
-            let distance = (f::EXTRUDE_DISTANCE, expr_val(*distance_cm, "cm"));
-            ("extrude", vec![on_faces(faces), distance])
+        CageTool::Extrude { .. } => ("extrude", extrusion_values(cage, tool)),
+        CageTool::Cut { path } => ("cut", vec![cut_points(cage, path)]),
+        CageTool::AlignToCurve { .. } => ("alignToCurve", curve_values(cage, tool)),
+        CageTool::AlignToSurface { .. } => ("alignToSurface", surface_values(cage, tool)),
+        CageTool::SymmetryAlign { tolerance_cm } => {
+            ("symmetryAlign", symmetry_values(cage, *tolerance_cm))
         }
         CageTool::Thicken { .. } => ("thicken", thicken_values(cage, tool)),
         CageTool::Smooth { .. } => ("smooth", smooth_values(cage, tool)),
@@ -104,6 +112,12 @@ fn smooth_mode(mode: CageSmoothing) -> (&'static str, PanelValue) {
     (f::SMOOTH_MODE, shown_choice(SMOOTH_MODES, name))
 }
 
+pub(super) fn shown_bodies(cage: &SurfacingFeatureDefinition) -> (&'static str, PanelValue) {
+    let bodies = source_ids(cage).into_iter();
+    let bodies = bodies.map(|id| format!("freeform/{id}")).collect();
+    (f::BODIES, sel_val(bodies))
+}
+
 fn thicken_values(cage: &SurfacingFeatureDefinition, tool: &CageTool) -> Shown {
     let CageTool::Thicken {
         thickness_cm,
@@ -112,33 +126,42 @@ fn thicken_values(cage: &SurfacingFeatureDefinition, tool: &CageTool) -> Shown {
     else {
         return Vec::new();
     };
-    let bodies = source_ids(cage).into_iter();
-    let bodies = bodies.map(|id| format!("freeform/{id}")).collect();
     vec![
-        (f::BODIES, sel_val(bodies)),
+        shown_bodies(cage),
         (f::THICKNESS, expr_val(*thickness_cm, "cm")),
         (f::CREASE_EDGES, PanelValue::Toggle(*has_creases)),
     ]
 }
 
 fn two_sides(cage: &SurfacingFeatureDefinition, tool: &CageTool) -> (&'static str, Shown) {
-    let edges = |[first, second]: &[Vec<CagePick>; 2]| {
-        let [first, second] = [first, second].map(|side| CagePart::Edge.shown_of(cage, side));
-        vec![(f::EDGES, first), (f::OTHER_EDGES, second)]
+    let edges = |sides| shown_sides(cage, (CagePart::Edge, EDGE_SIDES), sides);
+    let (shown, form) = match tool {
+        CageTool::Weld { sides, weld } => {
+            let weld = weld_values(*weld).into_iter().collect();
+            return ("weld", [edges(sides), weld].concat());
+        }
+        CageTool::BridgeFaces { sides, rows, form } => {
+            let faces = shown_sides(cage, (CagePart::Face, FACE_SIDES), sides);
+            (bridge(faces, "Faces", *rows), form)
+        }
+        CageTool::BridgeEdges { sides, rows, form } => (bridge(edges(sides), "Edges", *rows), form),
+        _ => return ("bridge", Vec::new()),
     };
-    let faces = |[first, second]: &[Vec<CagePick>; 2]| {
-        let [first, second] = [first, second].map(|side| CagePart::Face.shown_of(cage, side));
-        vec![(f::FACES, first), (f::OTHER_FACES, second)]
-    };
-    match tool {
-        CageTool::Weld { sides, weld } => (
-            "weld",
-            [edges(sides), weld_values(*weld).into_iter().collect()].concat(),
-        ),
-        CageTool::BridgeFaces { sides, rows } => ("bridge", bridge(faces(sides), "Faces", *rows)),
-        CageTool::BridgeEdges { sides, rows } => ("bridge", bridge(edges(sides), "Edges", *rows)),
-        _ => ("bridge", Vec::new()),
-    }
+    ("bridge", [shown, form_values(cage, *form)].concat())
+}
+
+const EDGE_SIDES: [&str; 2] = [f::EDGES, f::OTHER_EDGES];
+const FACE_SIDES: [&str; 2] = [f::FACES, f::OTHER_FACES];
+
+fn shown_sides(
+    cage: &SurfacingFeatureDefinition,
+    (part, fields): (CagePart, [&'static str; 2]),
+    sides: &[Vec<CagePick>; 2],
+) -> Shown {
+    let sides = fields.into_iter().zip(sides);
+    sides
+        .map(|(field, side)| (field, part.shown_of(cage, side)))
+        .collect()
 }
 
 fn bridge(mut sides: Shown, type_name: &str, rows: usize) -> Shown {

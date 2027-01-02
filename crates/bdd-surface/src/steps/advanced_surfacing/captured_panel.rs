@@ -324,7 +324,9 @@ fn named_value(name: &str, value: &str) -> Vec<Captured> {
     if let Some(own) = own {
         return with_state(vec![own], value);
     }
-    if let Some(controls) = values_of(value) {
+    // "Degree 2 (dropdown)" is the option of a list, and no field "Degree".
+    let is_list = value.ends_with("(dropdown)");
+    if let Some(controls) = values_of(value).filter(|_| !is_list) {
         return controls;
     }
     vec![choice(name, value)]
