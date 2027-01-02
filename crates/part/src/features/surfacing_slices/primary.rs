@@ -72,7 +72,7 @@ pub(crate) const NETWORK_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surf
     alias: "NETS",
     primary_word: "NETWORKSURF",
     aliases: &["NETWORK"],
-    syntax: "NETWORKSURF (uCurves)",
+    syntax: "NETWORKSURF (uCurves) (vCurves)",
     prompt: "Select U and V curve network",
     options: &[],
     button_style: LARGE_ICON_BUTTON,

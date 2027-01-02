@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The fields of the Loft panel, and the `features.add` request that they make.
-use super::wire_add::profile_index;
+use super::{open_sections, wire_add::profile_index};
 use crate::document::PartDocument;
 use crate::feature::sketch_loft::SketchLoftOutput;
 use crate::feature::sketch_loft::SketchLoftRecipe;
@@ -11,6 +11,7 @@ use crate::features::{
     field::toggle,
     panel_input::{PanelInput, PanelRequest, SketchPick},
     spec::FieldBlueprint,
+    surfacing_slices::skin,
 };
 use oblikovati_api::wire::featureargs;
 use oblikovati_command_core::{PanelValue, SelectorKind};
@@ -30,7 +31,7 @@ pub(super) const CURVES: &[FieldBlueprint] = &[
     FieldBlueprint::Selector {
         id: "sections",
         label: "Sections",
-        kind: SelectorKind::Profile,
+        kind: SelectorKind::Section,
         min_count: 2,
         max_count: None,
     },
@@ -142,6 +143,14 @@ fn fill_loft_modifiers(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(
 }
 
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    if open_sections::are_open(input)? {
+        return open_sections::request(input);
+    }
+    input.not_applicable(skin::FIELDS);
+    profile_request(input)
+}
+
+fn profile_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let mut args = json!({
         "sections": sections(input)?,
         "operation": input.choice_as("output", &[("Solid", "new"), ("Surface", "surface")])?,

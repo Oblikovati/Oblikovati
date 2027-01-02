@@ -202,16 +202,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if count == 0 {
             return Ok(none.into());
         }
-        let mut divisions = divisions.iter();
-        self.in_one_step(work.name(), |rt| {
-            let mut made = Vec::new();
-            for curve in picked {
-                let cuts = edges_of(curve).iter().zip(&mut divisions);
-                made.push((curve.name.clone(), rt.divide_edges(cuts)?));
-            }
-            rt.name_pieces(&made)
-        })?;
+        self.in_one_step(work.name(), |rt| rt.make_divisions(picked, &divisions))?;
         Ok(counted(count, "division"))
+    }
+
+    /// Divide the curves at the places of `divisions`, one list for each edge of each curve.
+    fn make_divisions(
+        &mut self,
+        picked: &[BodyInfo],
+        divisions: &[Vec<f64>],
+    ) -> Result<(), String> {
+        let mut divisions = divisions.iter();
+        let mut made = Vec::new();
+        for curve in picked {
+            let cuts = edges_of(curve).iter().zip(&mut divisions);
+            made.push((curve.name.clone(), self.divide_edges(cuts)?));
+        }
+        self.name_pieces(&made)
     }
 
     /// Divide the edges of one curve, and give the features that did it.

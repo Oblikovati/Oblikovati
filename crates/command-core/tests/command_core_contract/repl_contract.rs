@@ -24,7 +24,7 @@ fn command_repl_drives_inline_tokens_relative_coords_repeat_escape_and_panel_spe
         line: "SURFSKIN".into(),
     });
     // The mock host registers no tool for this command, so the command must not report success.
-    assert!(surf.error.contains("\"Surface.Skin\" is not available"));
+    assert!(surf.error.contains("\"Create.Loft\" is not available"));
 
     repl.catalog_mut().set_catalog_state(CatalogState {
         has_active_document: true,

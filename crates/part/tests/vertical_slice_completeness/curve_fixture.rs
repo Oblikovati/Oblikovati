@@ -21,6 +21,14 @@ fn cage_change(kind: PartFeatureKind) -> Option<(&'static str, Value)> {
 }
 
 impl PartFixture {
+    /// A flat square with its four sides as the curves of two directions.
+    pub(crate) fn create_curve_network(&mut self) -> u64 {
+        let along = [[[0, 0, 0], [6, 0, 0]], [[0, 6, 0], [6, 6, 0]]];
+        let across = [[[0, 0, 0], [0, 6, 0]], [[6, 0, 0], [6, 6, 0]]];
+        let args = json!({ "uCurves": along, "vCurves": across });
+        self.add_feature("networkSurface", args)
+    }
+
     /// Make one feature of this file, or give the kind to the surfacing fixture.
     pub(crate) fn curve_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
         let (name, args) = match kind {

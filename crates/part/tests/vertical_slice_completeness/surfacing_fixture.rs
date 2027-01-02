@@ -96,7 +96,7 @@ impl PartFixture {
         Some(match kind {
             PartFeatureKind::BoundaryPatch => self.create_boundary_patch(),
             PartFeatureKind::RuledSurface => self.create_ruled_surface(),
-            PartFeatureKind::NetworkSurface => self.create_network_surface(0.0, 0.0),
+            PartFeatureKind::NetworkSurface => self.create_curve_network(),
             PartFeatureKind::FillSurface => self.create_fill_surface(),
             PartFeatureKind::FitSurface => self.create_fit_surface(),
             PartFeatureKind::BridgeSurface => self.create_bridge_surface(),
