@@ -3,6 +3,7 @@
 //! and AccessKit semantics on [`DesktopRuntime`] (#4305).
 
 mod curve_options;
+mod geometry_tip;
 mod place_tool;
 
 pub(super) use curve_options::PointChooser;

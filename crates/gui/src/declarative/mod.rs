@@ -166,7 +166,8 @@ pub use operation_dialogs::section_view::types::*;
 pub use operation_dialogs::sheet_notice::{
     CLEAN_UP_TITLE, DELETE_ACTIVE_TITLE, DELETE_CANVASES_TITLE, DELETE_LAYERS_TITLE,
     DELETE_LIGHTS_TITLE, DELETE_MODEL_TITLE, EXPAND_INSTANCES_TITLE, FACTORY_RESET_TITLE,
-    OPEN_CHECKPOINT_TITLE, OUTDATED_COMPONENT_TITLE, notice_command,
+    LOFT_TIP_TITLE, OPEN_CHECKPOINT_TITLE, OUTDATED_COMPONENT_TITLE, SWEEP_TIP_TITLE,
+    notice_command, notice_help,
 };
 pub use operation_dialogs::simplify_window::*;
 pub use operation_dialogs::sketch_doctor::{

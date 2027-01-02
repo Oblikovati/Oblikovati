@@ -10,7 +10,7 @@ use crate::{
         expect,
         part::{
             panel, preview_view,
-            shared::{assert_widget_disabled, undo_part_wire},
+            shared::{assert_widget_disabled, execute_part_command, undo_part_wire},
         },
     },
     world::BddWorld,
@@ -29,7 +29,7 @@ fn source_sketches_visible(world: &mut BddWorld) {
 
 #[when("Sweep is clicked")]
 fn click_sweep(world: &mut BddWorld) {
-    panel::open(world, COMMAND, TITLE);
+    execute_part_command(world, COMMAND);
 }
 
 #[when("Sweep is invoked")]
@@ -41,7 +41,7 @@ fn invoke_sweep(world: &mut BddWorld) {
     "the MCAD Software displays a tip describing the geometry combinations required to create a sweep"
 )]
 fn geometry_tip(world: &mut BddWorld) {
-    expect::text_shown(world, &[TITLE]);
+    expect::text_shown(world, &["Sweep requires a profile and a path"]);
 }
 
 #[then("the panel shows 1 Profile and 1 Curve")]
