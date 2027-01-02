@@ -21,7 +21,12 @@ fn trimmed(region: &[[f64; 2]], keep: TrimKeepRegion) -> BrepBodyModel {
 
 fn offset_of(body: &BrepBodyModel, face: usize) -> BrepBodyModel {
     let sheet = trimmed_face_sheet(body, face).expect("face");
-    offset_trimmed_sheet(&sheet.expect("a trim with an effect"), 0.5).expect("offset")
+    offset_trimmed_sheet(
+        &sheet.expect("a trim with an effect"),
+        0.5,
+        &OffsetRecipe::default(),
+    )
+    .expect("offset")
 }
 
 #[test]
@@ -106,7 +111,7 @@ fn an_input_without_a_correct_offset_is_refused() {
     let refusal = |body: &BrepBodyModel, face| trimmed_face_sheet(body, face).expect_err("refusal");
     assert!(refusal(&source, 3).contains("face_index 3 out of range 0..1"));
     let parts = trimmed(&LEFT_HALF, TrimKeepRegion::Divide);
-    let many = offset_trimmed_sheet(&parts, 0.5).expect_err("two faces");
+    let many = offset_trimmed_sheet(&parts, 0.5, &OffsetRecipe::default()).expect_err("two faces");
     assert!(many.contains("2 faces: expected one face"));
     source.faces[0].loops[0].uses[0].pcurve = None;
     assert!(refusal(&source, 0).contains("no curve in U and V"));

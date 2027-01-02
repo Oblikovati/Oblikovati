@@ -311,6 +311,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::BreakJoin, &break_join::BREAK_JOIN_SPEC),
     (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
     (PartFeatureKind::PlaceTool, &place_tool::SPEC),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        &surfacing_slices::surface_offset::VARIABLE_OFFSET_SPEC,
+    ),
 ];
 
 const _: () = {

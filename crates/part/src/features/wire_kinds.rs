@@ -298,6 +298,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     (PartFeatureKind::BreakJoin, detach::KIND_DETACH),
     (PartFeatureKind::EditSubdiv, subdiv_tools::KIND),
     (PartFeatureKind::PlaceTool, featureargs::KIND_MOVE_BODY),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        featureargs::KIND_SURFACE_OFFSET,
+    ),
 ];
 
 const _: () = {
