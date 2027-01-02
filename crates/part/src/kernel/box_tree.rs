@@ -144,6 +144,29 @@ impl BoxTree {
         Ok(farthest)
     }
 
+    /// How far along a line with a unit direction the last corner of the boxes is, or nothing in an
+    /// empty tree.
+    ///
+    /// # Example
+    /// `let end = tree.farthest_reach([eye, view])?;`
+    pub(crate) fn farthest_reach(
+        &self,
+        [point, direction]: [Vec3; 2],
+    ) -> Result<Option<f64>, String> {
+        let Some(ItemBox { low, high }) = self.nodes.first().map(|root| root.bounds) else {
+            return Ok(None);
+        };
+        let far = |axis: usize| {
+            let corners = [low[axis], high[axis]].map(|at| (at - point[axis]) * direction[axis]);
+            corners[0].max(corners[1])
+        };
+        let reach: f64 = (0..3).map(far).sum();
+        match reach.is_finite() {
+            true => Ok(Some(reach)),
+            false => Err(format!("boxes {low:?} to {high:?}: expected finite limits")),
+        }
+    }
+
     fn opened(&self, place: usize, probe: &BoxProbe) -> Option<(f64, usize)> {
         let enter = self.nodes.get(place)?.bounds.entry(probe)?;
         Some((enter, place))

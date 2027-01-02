@@ -33,6 +33,9 @@ pub struct BlendNamedData {
     /// The boxes of the faces for a pick, made at the first one (#4482).
     pub(in crate::kernel::prism::named) sight_index:
         std::sync::Arc<std::sync::OnceLock<sight_index::SightIndex>>,
+    /// The same for the edges (#4405).
+    pub(in crate::kernel::prism::named) edge_index:
+        std::sync::Arc<std::sync::OnceLock<sight_index::SightIndex>>,
     pub(super) cached_topology_summary: std::sync::Arc<std::sync::OnceLock<PrismTopologySummary>>,
 }
 
