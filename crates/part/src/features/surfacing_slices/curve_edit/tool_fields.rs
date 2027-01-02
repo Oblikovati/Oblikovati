@@ -2,6 +2,7 @@
 //! The fields of the tools that change, copy, or cut a curve, in the panel of Edit Curve (#4405).
 //! Each tool has a section of its own with the name of its window.
 use super::{
+    super::keep_source::KEEP_ORIGINALS,
     super::{
         curve_options::radio,
         panel_parts::{choice, quantity, toggle},
@@ -26,6 +27,15 @@ pub(super) const CONTROL: &str = "transformControl";
 const END_LABELS: &[&str] = &[ENDS[0].0, ENDS[1].0];
 const CRITERION: &str = "criterion";
 const MODE: &str = "sectionMode";
+
+/// Keep Originals of the operations that change a curve in place, thus it starts without a mark.
+pub(super) const KEEP_SOURCE: &str = "keepSource";
+const IN_PLACE: [&str; 4] = [
+    "Stretch",
+    "Section",
+    "Transform to Rails",
+    "Project Tangent",
+];
 
 /// The operations that work on many curves at once. Each curve gets a feature.
 const MANY: [&str; 4] = [
@@ -179,6 +189,17 @@ pub(super) fn chosen<'a>(values: &'a InitialPanelValues, field: &str) -> &'a str
     }
 }
 
+/// The result replaces the curve, except when the user wants to keep both.
+pub(super) fn changes_in_place(operation: &str) -> bool {
+    IN_PLACE.contains(&operation)
+}
+
+/// A new curve at each cut is not a replacement for the curve.
+pub(super) fn only_adds(values: &InitialPanelValues) -> bool {
+    let output = chosen(values, "sliceOutput");
+    chosen(values, MODE) == MODES[1].0 && ["", SLICES[0].0].contains(&output)
+}
+
 pub(super) fn takes_many(operation: &str) -> bool {
     MANY.contains(&operation)
 }
@@ -188,6 +209,11 @@ pub(super) fn is_shown(field: &str, operation: &str, values: &InitialPanelValues
     match field {
         "curves" => return Some(takes_many(operation)),
         "curve" => return Some(!takes_many(operation)),
+        KEEP_ORIGINALS if changes_in_place(operation) => return Some(false),
+        KEEP_SOURCE => {
+            let only_adds = operation == MANY[0] && only_adds(values);
+            return Some(changes_in_place(operation) && !only_adds);
+        }
         "cutters" if operation == MANY[3] => return Some(true),
         "keep" | "plane" | "distance" if operation == MANY[0] => {
             return Some(section_shows(field, values));

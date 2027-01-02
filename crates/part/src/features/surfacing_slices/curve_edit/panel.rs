@@ -82,6 +82,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
         KEPT_PARTS[0].0,
     ),
     keep_originals(true),
+    toggle(tool_fields::KEEP_SOURCE, "Keep Originals", false),
     picks("second", "Second Curve", SelectorKind::Curve, 0, Some(1)),
     quantity("solution", "Solution", Dimension::Unitless, "1"),
     achieved::ROW,
@@ -160,7 +161,7 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
 
 /// The fields of the other tools stay without a use. Each request reads its own fields.
 fn leave_out_others(input: &mut PanelInput<'_>, tool: &CurveTool) {
-    input.not_applicable(&[achieved::FIELD, "curve", "curves"]);
+    input.not_applicable(&[achieved::FIELD, "curve", "curves", tool_fields::KEEP_SOURCE]);
     input.not_applicable(&tool_fields::of_others(tool.label));
     let others = FIELDS.iter().filter(|(_, arg)| !tool.args.contains(arg));
     input.not_applicable(&others.map(|(field, _)| *field).collect::<Vec<_>>());

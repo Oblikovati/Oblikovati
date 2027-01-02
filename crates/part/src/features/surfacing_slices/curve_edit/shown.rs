@@ -10,6 +10,7 @@ use super::{
     division_args::shown_division,
     edited_curve,
     reshape_args::shown_reshape,
+    tool_fields::KEEP_SOURCE,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -32,7 +33,8 @@ pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
     ]);
     shown.extend(shown_others(edited, def));
     let keeps = PanelValue::Toggle(!replaces_source(edited, doc));
-    shown.insert(KEEP_ORIGINALS.into(), keeps);
+    shown.insert(KEEP_ORIGINALS.into(), keeps.clone());
+    shown.insert(KEEP_SOURCE.into(), keeps);
     let sizes = edited.curve_edit_recipe().map(shown_sizes);
     shown.extend(sizes.unwrap_or_default());
     shown

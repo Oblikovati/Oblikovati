@@ -6,7 +6,9 @@ use super::{
     division_args::{CRITERIA, MODES, SLICES, TRIM},
     reshape_args::{FIXED_ENDS, TRANSFORMS},
     tangent_args::{ALIGNS, REGIONS, TURNS},
-    tool_fields::{CONTROL, CONTROLS, POINTS, takes_many},
+    tool_fields::{
+        CONTROL, CONTROLS, KEEP_SOURCE, POINTS, changes_in_place, only_adds, takes_many,
+    },
 };
 use crate::features::{
     panel_input::{PanelInput, PanelRequest},
@@ -28,8 +30,18 @@ pub(super) fn request(
     input.single_pick("curve")?;
     args["curve"] = input.curves("curve")?.remove(0);
     args["operation"] = json!(tool.name);
-    args[KEEP_ORIGINALS] = json!(input.toggle(KEEP_ORIGINALS)?);
+    args[KEEP_ORIGINALS] = json!(keeps_source(input, tool)?);
     Ok(Some(PanelRequest::feature(KIND_EDIT_CURVE, args)))
+}
+
+/// The panel shows one of the two fields, because their first values are different.
+fn keeps_source(input: &mut PanelInput<'_>, tool: &CurveTool) -> Result<bool, DomainError> {
+    input.not_applicable(&[KEEP_ORIGINALS, KEEP_SOURCE]);
+    let only_adds = tool.name == "section" && only_adds(input.values());
+    match changes_in_place(tool.label) {
+        true => Ok(only_adds || input.toggle(KEEP_SOURCE)?),
+        false => input.toggle(KEEP_ORIGINALS),
+    }
 }
 
 /// The arguments of a tool that changes one curve.
@@ -48,7 +60,11 @@ fn one_curve(input: &mut PanelInput<'_>, tool: &CurveTool) -> Result<Option<Valu
 /// One feature for each curve. One undo removes all of them.
 fn many(input: &mut PanelInput<'_>, tool: &CurveTool) -> Result<PanelRequest, DomainError> {
     let args = match tool.label {
-        "Section" => section(input)?,
+        "Section" => {
+            let mut args = section(input)?;
+            args[KEEP_ORIGINALS] = json!(keeps_source(input, tool)?);
+            args
+        }
         // A copy always keeps its source.
         "Duplicate" => json!({ "operation": tool.name }),
         _ => breaks(input, tool)?,
@@ -65,7 +81,7 @@ fn many(input: &mut PanelInput<'_>, tool: &CurveTool) -> Result<PanelRequest, Do
 
 /// The cutting curves are in the panel only for the crossings.
 fn breaks(input: &mut PanelInput<'_>, tool: &CurveTool) -> Result<Value, DomainError> {
-    let keeps = input.toggle(KEEP_ORIGINALS)?;
+    let keeps = keeps_source(input, tool)?;
     let mut args = json!({ "operation": tool.name, KEEP_ORIGINALS: keeps });
     if tool.args.contains(&"cutters") {
         args["cutters"] = json!(listed(input, "cutters")?);
@@ -114,7 +130,6 @@ fn section(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
         return Err(input.refuse("criterion", expected));
     }
     add_cuts(input, rule, &mut args)?;
-    args[KEEP_ORIGINALS] = json!(input.toggle(KEEP_ORIGINALS)?);
     Ok(args)
 }
 

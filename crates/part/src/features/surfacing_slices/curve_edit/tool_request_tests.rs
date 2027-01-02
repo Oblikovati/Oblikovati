@@ -7,7 +7,7 @@ use super::super::{
 use crate::features::{
     PartFeatureKind as Kind,
     spec::InitialPanelValues,
-    test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
+    test_args_fixture::{Fixture, OFF, ON, chosen, fixture, selected, typed},
 };
 use oblikovati_command_core::PanelValue;
 use serde_json::json;
@@ -50,6 +50,27 @@ fn a_stretch_goes_to_the_selected_place() {
     assert_near(ends(&curves(&part)[0])[1], [7.0, 0.0, 0.0]);
     part.assert_panel_shows_all_inputs();
     assert_eq!(part.shown("position"), selected(["7,0,0"]));
+}
+
+/// Captured: the tools that change a curve replace it, and a slice only adds its curves.
+#[test]
+fn a_changed_curve_replaces_its_source_when_the_user_does_not_keep_it() {
+    let (mut part, curve) = part_with_line();
+    let base = [("curve", curve.clone()), ("position", selected(["7,0,0"]))];
+    run(&mut part, "Stretch", &base);
+    assert_eq!(part.shown("keepSource"), OFF);
+    let other = line(&mut part, [0.0, 1.0, 0.0], [4.0, 1.0, 0.0]);
+    let kept = [("curve", other), base[1].clone(), ("keepSource", ON)];
+    run(&mut part, "Stretch", &kept);
+    assert_eq!(part.shown("keepSource"), ON);
+    let slice = [
+        ("curves", curve),
+        ("sectionMode", chosen("Slice")),
+        ("plane", selected(["origin/plane/yz"])),
+    ];
+    let all = [&[("operation", chosen("Section"))], &slice[..]].concat();
+    assert!(!is_shown("keepSource", &values(&all)));
+    assert!(!is_shown("keepOriginals", &values(&all)));
 }
 
 #[test]
