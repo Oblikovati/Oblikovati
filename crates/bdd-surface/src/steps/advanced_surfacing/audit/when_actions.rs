@@ -23,7 +23,6 @@ use super::reopened_surfaces::edit_last_feature;
 use crate::world::BddWorld;
 use cucumber::{gherkin::Step, when};
 #[when(regex = "^(?:\
-    I accept the fillet flange|\
     I add a highlight evaluation to the same surface|\
     I align the row to the curve with Create History on|\
     I align the row to the patch with Create History on|\
@@ -70,7 +69,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
     I create a line from 0 0 0 to 20 0 0|\
-    I create a tube flange on the curve with Create Flange on|\
     I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I delete the corner blend feature|\
@@ -102,10 +100,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
         || step.value.starts_with("I create a vector ")
     {
         ensure_cv_curve(world, "AuditCurve1");
-    } else if step.value.starts_with("I create a tube flange ")
-        || step.value.starts_with("I build ")
-    {
-        start_not_made(&step.value);
     }
 }
 
@@ -276,7 +270,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
     I select the end of the first curve and then the second curve|\
     I select the four curves in loop order and confirm|\
     I select the four fillets and accept|\
-    I select the split curve-on-surface and build|\
     I select the three fillets and then that surface as the primary surface|\
     I set Flow Control Start to Edge align, Interior to Free and End to Extend|\
     I set Modify Interior Allowed to Both Start And End|\
@@ -298,8 +291,6 @@ fn when_audit_group_10(world: &mut BddWorld, step: &Step) {
     I set Modify to Both with Intersection Fixed|\
     I set Modify to Both with Intersection Free|\
     I set Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees on the second profile|\
-    I set Variable back to Radius|\
-    I set Variable to Length and add a length station of 12 mm at the middle of the curve|\
     I set its degree to 7|\
     I set its visual orientation away from the camera|\
     I set the symmetry plane origin to 1 2 3 and the normal to 0 0 1|\

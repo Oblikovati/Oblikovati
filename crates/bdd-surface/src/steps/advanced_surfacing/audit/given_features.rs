@@ -42,7 +42,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
 }
 
 #[given(regex = "^(?:\
-    Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
     Scale target to full axis length is off|\
     Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
@@ -119,12 +118,6 @@ fn given_audit_group_4(_world: &mut BddWorld, step: &Step) {
     a committed corner blend over three fillets with Base Curve Type Freeform, Side A Param 0\\.25 and Side B Param 0\\.4|\
     a committed extrusion of a closed planar profile with Create Caps Cap Both|\
     a committed extrusion of a closed planar profile with Style Flat, Create Caps Cap Start and Extrude Pivot Component|\
-    a committed fillet flange with Modify Range on, start 0\\.1 and end 0\\.8|\
-    a committed fillet flange with Show Wall on and Auto Trim on|\
-    a committed fillet flange with Variable \"Angle\" and three stations at the start, the middle and the end of the boundary|\
-    a committed fillet flange with Variable \"Length\" and three stations at the start, the middle and the end of the boundary|\
-    a committed fillet flange with Variable \"Radius\" and three stations at the start, the middle and the end of the boundary|\
-    a committed fillet flange with Wall Type Draft, Angle 5 degrees, wall Flip on, Shift Method Flange\\+Fillet, Radius 3 mm, fillet Flip on, Sweep Angle 60 degrees and Length 12 mm|\
     a committed linear array with Plane XZ, Axis 1 Number 4, Spacing 30 mm and Mirror on, and Axis 2 Number 2, Offset 5 mm and Scale 1\\.5|\
     a committed linear array with Scale Position on|\
     a committed multi-edge blend whose Edge Split Type is User Defined|\
@@ -160,9 +153,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
     a committed surface array with Primary Specify Spacing and Spacing 25 mm|\
     a committed surface array with Range Fit on for Primary and off for Secondary|\
     a committed surface array with Secondary Direction Perpendicular, Side Both and Number Per Side 4|\
-    a committed tube flange whose Tube Flange Range is on with start 0\\.2 and end 0\\.9|\
-    a committed tube flange with Radius 2 mm, tube Flip on, Type Sweep angle, Sweep Angle 60 degrees, flange Flip on and Length 8 mm|\
-    a committed tube flange with Variable Radius and the stations 2 mm at the start, 4 mm at the middle and 2 mm at the end of the curve|\
     a committed tubular offset along a closed curve with Trim Type Automatic and Periodic on|\
     a committed tubular offset along a free curve with one intersecting surface picked after the curve\
     )$")]
@@ -224,7 +214,6 @@ fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
     a draft flange preview on two curves|\
     a feature modifier result made with Keep Continuity on at G2, Min\\. Degree 5 and Vector Options X|\
     a feature modifier result made with Scale in U 2, Slide in V 0\\.25, Mirror on, Flip Side on and one Rotation step of \\+90 degrees|\
-    a fillet flange preview with Create Flange on|\
     a fit to a scan mesh with Projection direction Surface Normal, Proximity limit 0, Match Surface off, U degree 3, V degree 1, U spans 1 and V spans 1|\
     a flat badge and a mesh of a curved panel|\
     a folder set to Reference that contains a Pickable layer A\
