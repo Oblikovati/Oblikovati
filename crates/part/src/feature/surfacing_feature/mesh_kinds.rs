@@ -54,6 +54,9 @@ pub enum SurfacingMeshKind {
     MeshSubset,
 }
 
+/// The [`MeshToolInputs::piece`] of a feature that keeps the two regions.
+pub(crate) const BOTH_PIECES: usize = 2;
+
 /// The inputs that only some mesh tools have.
 ///
 /// # Example
@@ -81,13 +84,20 @@ pub struct MeshToolInputs {
     /// The curve of degree 1 on the mesh along which a cut goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curve: Option<NurbsCurve3D>,
-    /// The region that a cut keeps: 0 on the left side of the curve, and 1 for the rest. A subset
-    /// keeps the selected triangles for 0.
+    /// The direction in which a curve that is not on the mesh goes to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<[f64; 3]>,
+    /// The region that a cut keeps: 0 on the left side of the curve, 1 for the rest, and
+    /// [`BOTH_PIECES`] for two parts without a common side. A subset keeps the selected triangles
+    /// for 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub piece: usize,
     /// The selected triangles of a subset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<MeshRegion>,
+    /// The numbers of the borders that a patch fills; empty is all of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub borders: Vec<usize>,
     /// What stays in a smoothing.
     #[serde(default, skip_serializing_if = "SmoothLimits::is_empty")]
     pub smooth: SmoothLimits,

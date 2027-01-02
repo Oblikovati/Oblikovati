@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Untrim Surface and Edit Mesh.
 use super::{
-    super::source_args::{SourceArgs, finalize_from_sources},
+    super::source_args::{SourceArgs, finalize_from_sources, selected_body},
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
+    panel::BORDERS,
     reduce::{self, ReduceLimit},
     smooth, subset,
     wire_inputs::tool_inputs,
@@ -27,7 +28,7 @@ use crate::{
         },
     },
 };
-use oblikovati_api::wire::featureargs::{self, SurfacingEntityRef};
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -43,8 +44,6 @@ pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
         ("quality", &["faired", "flat"]),
     ],
     limited: &[
-        ("borders", &[]),
-        ("direction", &[]),
         ("target", &[]),
         ("pointPairs", &[]),
         ("maxIterations", &["0"]),
@@ -205,10 +204,7 @@ fn resolve_mesh_target(
     source: SourceArgs<'_>,
     key: &str,
 ) -> Result<(SurfacingGeometryRef, TriangleMesh), DomainError> {
-    let selector = SurfacingEntityRef {
-        reference_key: key.to_owned(),
-        ..Default::default()
-    };
+    let selector = selected_body(key);
     let label = source.label("surface");
     let surface = surface_reference(doc, eval, &selector, &label)?;
     let sources = live_sources(doc, eval)?;
@@ -298,7 +294,7 @@ pub(super) fn above_zero(
 }
 
 fn patch_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
-    only_mesh_keys(source, &["maxEdgeLength", "tolerance"])?;
+    only_mesh_keys(source, &["maxEdgeLength", "tolerance", BORDERS])?;
     let longest = above_zero(doc, source, ("maxEdgeLength", 1.0))?;
     Ok((SurfacingMeshKind::MeshPatch, 0, longest))
 }
@@ -336,6 +332,7 @@ fn settings_without_numbers(
         "repair" => (K::MeshRepair, REPAIR_KEYS),
         cut::CUT => (K::MeshCut, cut::KEYS),
         subset::SUBSET => (K::MeshSubset, subset::KEYS),
+        subset::DELETE_REGION => (K::MeshSubset, &["region"]),
         _ => (K::NurbsToMesh, &[]),
     };
     only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))

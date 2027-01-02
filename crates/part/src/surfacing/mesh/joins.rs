@@ -39,7 +39,7 @@ pub(crate) fn border_loops(mesh: &TriangleMesh) -> Result<Vec<Vec<usize>>, MeshE
         .iter()
         .flat_map(|(at, all)| all.iter().map(move |to| (*at, *to)));
     for (start, next) in starts {
-        let border = next_unvisited_loop(start, next, &next_map, &mut visited, usize::MAX);
+        let border = next_unvisited_loop(start, next, &next_map, &mut visited);
         loops.extend(border);
     }
     let (found, all): (usize, _) = (loops.iter().map(Vec::len).sum(), visited.len());
@@ -75,7 +75,18 @@ pub(crate) fn stitch_borders(
     mesh: &TriangleMesh,
     tolerance: f64,
 ) -> Result<TriangleMesh, MeshError> {
-    let places = border_places(mesh)?;
+    stitch_loops(mesh, &border_loops(mesh)?, tolerance)
+}
+
+/// As [`stitch_borders`], but only the gaps in and between the borders `loops` close.
+///
+/// Example: `let closed = stitch_loops(&mesh, &border_loops(&mesh)?[..1], 0.05)?;`
+pub(super) fn stitch_loops(
+    mesh: &TriangleMesh,
+    loops: &[Vec<usize>],
+    tolerance: f64,
+) -> Result<TriangleMesh, MeshError> {
+    let places = border_places(mesh, loops);
     let partners = nearest_partners(mesh, &places, tolerance);
     let mut vertices = mesh.vertices.clone();
     let mut remap: Vec<usize> = (0..vertices.len()).collect();
@@ -138,15 +149,14 @@ fn places_along(mesh: &TriangleMesh, border: usize, vertices: &[usize]) -> Vec<B
     vertices.iter().zip(steps).map(place).collect()
 }
 
-/// The vertices of all borders, sorted by X.
-fn border_places(mesh: &TriangleMesh) -> Result<Vec<BorderVertex>, MeshError> {
-    let loops = border_loops(mesh)?;
+/// The vertices of the borders, sorted by X.
+fn border_places(mesh: &TriangleMesh, loops: &[Vec<usize>]) -> Vec<BorderVertex> {
     let places = loops.iter().enumerate();
     let places = places.flat_map(|(border, vertices)| places_along(mesh, border, vertices));
     let mut places: Vec<BorderVertex> = places.collect();
     let x = |it: &BorderVertex| mesh.vertices[it.vertex][0];
     places.sort_by(|a, b| x(a).total_cmp(&x(b)).then(a.vertex.cmp(&b.vertex)));
-    Ok(places)
+    places
 }
 
 /// For each place, the nearest place on the other side of a gap. Only the places with an X in the

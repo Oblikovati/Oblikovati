@@ -5,6 +5,8 @@
 mod curves;
 mod cut;
 #[cfg(test)]
+mod edit_args_tests;
+#[cfg(test)]
 mod entity_places_tests;
 mod mesh_tools;
 mod panel;

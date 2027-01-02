@@ -25,23 +25,57 @@ fn longest_in_hole(mesh: &TriangleMesh) -> f64 {
 
 #[test]
 fn a_patch_has_no_edge_that_is_much_longer_than_the_limit() {
-    let wide = patched_holes(&ring(), 10.0, 0.05).unwrap();
+    let wide = patched_holes(&ring(), (10.0, 0.05), &[]).unwrap();
     assert_eq!(border_loops(&wide).unwrap().len(), 1);
     assert_eq!(
         wide.triangles.len(),
         18,
         "the edges at the hole are shorter"
     );
-    let fine = patched_holes(&ring(), 0.5, 0.05).unwrap();
+    let fine = patched_holes(&ring(), (0.5, 0.05), &[]).unwrap();
     assert!(longest_in_hole(&fine) < 1.0, "{}", longest_in_hole(&fine));
     assert!(fine.triangles.len() > 40, "{}", fine.triangles.len());
 }
 
 #[test]
 fn a_mesh_without_a_hole_and_a_size_of_zero_are_refused() {
-    let cause =
-        |mesh: &TriangleMesh, longest| patched_holes(mesh, longest, 0.05).unwrap_err().to_string();
-    let closed = patched_holes(&ring(), 10.0, 0.05).unwrap();
+    let cause = |mesh: &TriangleMesh, longest| {
+        patched_holes(mesh, (longest, 0.05), &[])
+            .unwrap_err()
+            .to_string()
+    };
+    let closed = patched_holes(&ring(), (10.0, 0.05), &[]).unwrap();
     assert!(cause(&closed, 10.0).contains("no holes"));
     assert!(cause(&ring(), 0.0).contains("max edge length 0"));
+}
+
+/// Two rings beside each other, thus two holes and two outer borders.
+#[test]
+fn only_the_selected_hole_closes() {
+    let mut second = ring();
+    second.vertices.iter_mut().for_each(|at| at[0] += 20.0);
+    let both = crate::surfacing::mesh::joined_meshes(&[ring(), second]);
+    let loops = border_loops(&both).unwrap();
+    let holes: Vec<usize> = (0..4).filter(|at| loops[*at].len() == 4).collect();
+    let closed = patched_holes(&both, (10.0, 0.05), &holes[1..]).unwrap();
+    assert_eq!(closed.triangles.len(), 34);
+    let middle = |x: f64| {
+        closed.triangles[32..]
+            .iter()
+            .flatten()
+            .all(|at| closed.vertices[*at][0] > x)
+    };
+    assert!(middle(20.0), "the hole of the second ring");
+    let cause = |at: usize| {
+        patched_holes(&both, (10.0, 0.05), &[at])
+            .unwrap_err()
+            .to_string()
+    };
+    assert!(
+        cause(4).contains("borders 4, expected a number less than 4"),
+        "{}",
+        cause(4)
+    );
+    let outer = (0..4).find(|at| loops[*at].len() == 12).unwrap();
+    assert!(cause(outer).contains("outer border"), "{}", cause(outer));
 }

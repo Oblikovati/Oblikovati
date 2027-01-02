@@ -118,6 +118,7 @@ pub use kinds::{
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub(crate) use mesh_kinds::BOTH_PIECES;
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};

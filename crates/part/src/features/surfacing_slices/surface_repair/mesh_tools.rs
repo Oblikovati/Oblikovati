@@ -51,7 +51,7 @@ pub(super) const INTERSECT: &str = "intersect";
 const CURVE_TOOLS: usize = 2;
 
 /// The last two make curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 15] = [
+const TOOLS: [MeshTool; 16] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -152,6 +152,13 @@ const TOOLS: [MeshTool; 15] = [
         "Subset",
     ),
     tool(
+        ["Delete", subset::DELETE_REGION],
+        ["Mesh Delete", "Select the triangles to delete."],
+        ("Mesh", 1, Some(1)),
+        subset::DELETE_FIELDS,
+        "Delete",
+    ),
+    tool(
         ["Intersect", INTERSECT],
         ["Mesh Intersect", "Select meshes or surfaces to intersect"],
         ("Meshes", 2, Some(2)),
@@ -222,7 +229,7 @@ fn has_effect(tool: &MeshTool, field: &str, values: &InitialPanelValues) -> bool
     match tool.name {
         "reduce" => reduce::is_shown(field, values),
         "smooth" => smooth::is_shown(field, values),
-        subset::SUBSET => region_fields::is_shown(field, values),
+        subset::SUBSET | subset::DELETE_REGION => region_fields::is_shown(field, values),
         _ => true,
     }
 }
@@ -294,7 +301,7 @@ fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
         (*label, *min_count, *max_count) = (name.into(), least, most);
     } else if id == region_fields::REGION {
         // A smoothing without a region changes the whole mesh.
-        *min_count = usize::from(tool.name == subset::SUBSET);
+        *min_count = usize::from(matches!(tool.name, subset::SUBSET | subset::DELETE_REGION));
     }
 }
 

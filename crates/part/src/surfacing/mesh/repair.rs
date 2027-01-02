@@ -127,17 +127,18 @@ pub(crate) fn fill_boundary_holes(
     max_hole_edges: usize,
     shape: PatchShape,
 ) -> Result<HoleFillReport, MeshError> {
-    fill_holes_with_edges(mesh, max_hole_edges, shape, f64::INFINITY)
+    let is_chosen = |border: &[usize]| border.len() <= max_hole_edges;
+    fill_chosen_holes(mesh, (shape, f64::INFINITY), is_chosen)
 }
 
-/// As `fill_boundary_holes`, and the edges in a patch are not much longer than `longest` cm.
+/// Close the holes whose border vertices `is_chosen` accepts. The edges in a patch are not much
+/// longer than the second part of `patch` in cm.
 ///
-/// Example: `let report = fill_holes_with_edges(&mesh, 150, PatchShape::Faired, 0.5)?;`
-pub(super) fn fill_holes_with_edges(
+/// Example: `let report = fill_chosen_holes(&mesh, (PatchShape::Faired, 0.5), |_| true)?;`
+pub(super) fn fill_chosen_holes(
     mesh: &TriangleMesh,
-    max_hole_edges: usize,
-    shape: PatchShape,
-    longest: f64,
+    patch: (PatchShape, f64),
+    is_chosen: impl Fn(&[usize]) -> bool,
 ) -> Result<HoleFillReport, MeshError> {
     mesh.validate()?;
     let next_map = build_boundary_next_map(&mesh.triangles);
@@ -145,9 +146,9 @@ pub(super) fn fill_holes_with_edges(
     let (mut visited, mut state) = (BTreeSet::new(), HoleFillState::new(mesh));
     let starts = next_map.iter();
     for (start, next) in starts.flat_map(|(start, ends)| ends.iter().map(|end| (*start, *end))) {
-        let border = next_unvisited_loop(start, next, &next_map, &mut visited, max_hole_edges);
-        if let Some(border) = border {
-            state.apply(around.patch(&border, state.vertices.len(), (shape, longest)));
+        let border = next_unvisited_loop(start, next, &next_map, &mut visited);
+        if let Some(border) = border.filter(|border| is_chosen(border)) {
+            state.apply(around.patch(&border, state.vertices.len(), patch));
         }
     }
     Ok(state.into_report())
@@ -215,12 +216,11 @@ pub(super) fn next_unvisited_loop(
     first_next: usize,
     next_map: &BTreeMap<usize, Vec<usize>>,
     visited: &mut BTreeSet<(usize, usize)>,
-    max_hole_edges: usize,
 ) -> Option<Vec<usize>> {
     if visited.contains(&(start, first_next)) {
         return None;
     }
-    trace_boundary_loop(start, first_next, next_map, visited).filter(|l| l.len() <= max_hole_edges)
+    trace_boundary_loop(start, first_next, next_map, visited)
 }
 
 /// Apply shrinkage-free Taubin `(lambda, mu)` Laplacian smoothing to a triangle mesh.

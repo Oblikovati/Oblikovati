@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The mesh that a smooth, reduce, hole-fill, or offset operation makes (#4258, #4395).
 use super::{
-    MeshToolInputs, SurfacingMeshKind,
+    BOTH_PIECES, MeshToolInputs, SurfacingMeshKind,
     last_mesh_edit::{LastMeshEdit, MeasuredMesh, MeshEditKey},
 };
 use crate::{
     surfacing::{
         mesh::{
-            HoleFillReport, PatchShape, SmoothLimits, TriangleMesh, cut_mesh,
-            decimate_mesh_shortest_edge, divided_mesh, fill_boundary_holes, mended_mesh,
-            mesh_deviation, mesh_offset, mesh_offset_shell, patched_holes, reduced_within,
-            reversed_shells, smoothed_mesh, stitch_borders, taubin_smooth_mesh,
-            weld_duplicate_vertices,
+            HoleFillReport, PatchShape, Rays, SmoothLimits, TriangleMesh, curve_path, cut_mesh,
+            decimate_mesh_shortest_edge, divided_mesh, fill_boundary_holes, joined_meshes,
+            mended_mesh, mesh_deviation, mesh_offset, mesh_offset_shell, patched_holes,
+            projected_along, reduced_within, reversed_shells, smoothed_mesh, stitch_borders,
+            taubin_smooth_mesh, weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
     },
@@ -110,28 +110,31 @@ fn edited_by_inputs(
     match kind {
         K::MeshReverse => reversed_shells(welded, inputs.shell).map_err(refused),
         K::MeshRepair => Ok(mended_mesh(welded, inputs.unfolds)),
-        K::MeshPatch => patched_holes(welded, factor, inputs.tolerance).map_err(refused),
+        K::MeshPatch => patch(welded, factor, inputs),
         K::MeshCut => cut_piece(welded, inputs),
         K::MeshSubset => subset_piece(welded, inputs),
         _ => Err(refused(format!("{kind:?}: expected a mesh edit"))),
     }
 }
 
+fn patch(mesh: &TriangleMesh, longest: f64, inputs: &MeshToolInputs) -> EditedMesh {
+    patched_holes(mesh, (longest, inputs.tolerance), &inputs.borders).map_err(refused)
+}
+
 /// The region of the mesh that a cut keeps.
 fn cut_piece(mesh: &TriangleMesh, inputs: &MeshToolInputs) -> EditedMesh {
     let curve = inputs.curve.as_ref();
     let curve = curve.ok_or_else(|| refused("mesh cut: expected a curve, got none"))?;
-    if curve.degree != 1 {
-        let expected = "expected a curve of degree 1";
-        return Err(refused(format!(
-            "mesh cut: {expected}, got degree {}",
-            curve.degree
-        )));
-    }
-    chosen_piece(
-        cut_mesh(mesh, &curve.control_points).map_err(refused)?,
-        inputs.piece,
-    )
+    let on_mesh = match inputs.direction {
+        Some(way) => projected_along(mesh, &curve_path(curve), Rays::Along(way)),
+        None if curve.degree == 1 => vec![curve.control_points.clone()],
+        None => {
+            let expected = "expected a curve of degree 1, or a direction";
+            let cause = format!("mesh cut: {expected}, got degree {}", curve.degree);
+            return Err(refused(cause));
+        }
+    };
+    chosen_piece(cut_mesh(mesh, &on_mesh).map_err(refused)?, inputs.piece)
 }
 
 /// The selected triangles, or the other ones.
@@ -145,8 +148,9 @@ fn chosen_piece([first, rest]: [TriangleMesh; 2], piece: usize) -> EditedMesh {
     match piece {
         0 => Ok(first),
         1 => Ok(rest),
+        BOTH_PIECES => Ok(joined_meshes(&[first, rest])),
         other => Err(refused(format!(
-            "mesh part: expected piece 0 or 1, got {other}"
+            "mesh part: expected piece 0 or 1, or no piece, got {other}"
         ))),
     }
 }

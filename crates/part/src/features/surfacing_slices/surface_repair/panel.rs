@@ -15,13 +15,16 @@ use crate::{
         FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation,
     },
     features::{
-        field::one_pick,
+        field::{note, one_pick},
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
 };
 use oblikovati_command_core::PanelControlSpec;
 use serde_json::{Value, json};
+
+/// The holes that a patch fills.
+pub(super) const BORDERS: &str = "borders";
 
 pub(super) const UNTRIM: &[SectionBlueprint] = &[open_section(
     "untrim_surface",
@@ -80,6 +83,9 @@ const COMMON: &[FieldBlueprint] = &[
     quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
     one_pick(cut::CURVE, "Curves", SelectorKind::Curve),
     toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
+    // The holes that an edited patch fills, and the direction of an edited cut, have no control.
+    note(BORDERS, "Borders"),
+    note(cut::DIRECTION, "Direction"),
     // A feature that is one region of a cut keeps the number of it here, which has no control.
     FieldBlueprint::Text {
         id: cut::PIECE,
@@ -162,6 +168,10 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
             let surface = target(input)?;
             subset::request(input, surface)
         }
+        subset::DELETE_REGION => {
+            let surface = target(input)?;
+            subset::delete_request(input, surface)
+        }
         _ => edit_request(input, name, tool.fields),
     }
 }
@@ -180,9 +190,25 @@ fn edit_request(
         "repair" => repair::add_settings(input, &mut args)?,
         "reduce" => reduce::add_limit(input, &mut args)?,
         "smooth" => smooth::add_settings(input, &mut args)?,
+        "patch" => {
+            args[BORDERS] = json!(chosen_borders(input)?);
+            add_settings(fields, input, &mut args)?;
+        }
         _ => add_settings(fields, input, &mut args)?,
     }
     Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
+/// The numbers of the borders that an edited patch fills; `None` is all of them.
+fn chosen_borders(input: &mut PanelInput<'_>) -> Result<Option<Vec<usize>>, DomainError> {
+    let Some(text) = input.note(BORDERS)? else {
+        return Ok(None);
+    };
+    let numbers = text.split(',').map(|number| number.trim().parse());
+    let numbers = numbers.collect::<Result<_, _>>();
+    numbers
+        .map(Some)
+        .map_err(|cause| input.refuse(BORDERS, cause))
 }
 
 fn add_settings(
@@ -288,7 +314,7 @@ fn mesh_tool(
         K::MeshStitch => ("stitch", tolerance("stitchTolerance", factor)),
         K::MeshReverse => ("reverse", shown_component(inputs)),
         K::MeshRepair => ("repair", repair::shown(inputs)),
-        K::MeshPatch => ("patch", shown_patch(factor, inputs.tolerance)),
+        K::MeshPatch => ("patch", shown_patch(factor, inputs)),
         K::MeshCut | K::MeshSubset | K::FitNurbsFromMesh => return None,
     })
 }
@@ -318,10 +344,13 @@ fn shown_component(inputs: &MeshToolInputs) -> InitialPanelValues {
     panel_map([("component", number(component as f64))])
 }
 
-fn shown_patch(longest: f64, gap: f64) -> InitialPanelValues {
+fn shown_patch(longest: f64, inputs: &MeshToolInputs) -> InitialPanelValues {
+    let numbers = inputs.borders.iter().map(ToString::to_string);
+    let numbers = numbers.collect::<Vec<_>>().join(",");
     panel_map([
         ("maxEdgeLength", expr_val(longest, "cm")),
-        ("patchTolerance", expr_val(gap, "cm")),
+        ("patchTolerance", expr_val(inputs.tolerance, "cm")),
+        (BORDERS, PanelValue::Text(numbers)),
     ])
 }
 

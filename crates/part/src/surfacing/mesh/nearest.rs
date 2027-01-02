@@ -2,7 +2,7 @@
 //! Distances from places to the triangles of a mesh (#4405).
 use super::TriangleMesh;
 use crate::vec3;
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 type Vec3 = [f64; 3];
 
@@ -19,25 +19,51 @@ const MOST_PLACES: usize = 30_000;
 pub(super) fn distance_to_triangle([a, b, c]: [Vec3; 3], at: Vec3) -> f64 {
     let normal = vec3::cross(vec3::sub(b, a), vec3::sub(c, a));
     let length = vec3::dot(normal, normal).sqrt();
-    let is_inside = |from: Vec3, to: Vec3| {
-        vec3::dot(
-            vec3::cross(vec3::sub(to, from), vec3::sub(at, from)),
-            normal,
-        ) >= 0.0
-    };
-    if length > 0.0 && is_inside(a, b) && is_inside(b, c) && is_inside(c, a) {
+    if is_over([a, b, c], at) {
         return (vec3::dot(vec3::sub(at, a), normal) / length).abs();
     }
     let sides = [[a, b], [b, c], [c, a]].map(|side| distance_to_side(side, at));
     sides.into_iter().fold(f64::INFINITY, f64::min)
 }
 
-fn distance_to_side([start, end]: [Vec3; 2], at: Vec3) -> f64 {
+/// Whether the line from `at` along the normal meets the triangle. A triangle without an area has no
+/// normal.
+pub(super) fn is_over([a, b, c]: [Vec3; 3], at: Vec3) -> bool {
+    let normal = vec3::cross(vec3::sub(b, a), vec3::sub(c, a));
+    let is_inside = |[from, to]: [Vec3; 2]| {
+        let side = vec3::cross(vec3::sub(to, from), vec3::sub(at, from));
+        vec3::dot(side, normal) >= 0.0
+    };
+    vec3::dot(normal, normal) > 0.0 && [[a, b], [b, c], [c, a]].into_iter().all(is_inside)
+}
+
+/// The place of a triangle that is nearest to `at`.
+///
+/// Example: `let foot = foot_on_triangle([a, b, c], [0.0, 0.0, 1.0]);`
+pub(super) fn foot_on_triangle([a, b, c]: [Vec3; 3], at: Vec3) -> Vec3 {
+    if is_over([a, b, c], at) {
+        let normal = vec3::cross(vec3::sub(b, a), vec3::sub(c, a));
+        let height = vec3::dot(vec3::sub(at, a), normal) / vec3::dot(normal, normal);
+        return vec3::sub(at, vec3::scale(normal, height));
+    }
+    let feet = [[a, b], [b, c], [c, a]].map(|side| foot_on_side(side, at));
+    let nearer = |one: Vec3, other: Vec3| match vec3::dist(at, other) < vec3::dist(at, one) {
+        true => other,
+        false => one,
+    };
+    feet.into_iter().fold(feet[0], nearer)
+}
+
+/// Example: `let gap = distance_to_side([start, end], at);`
+pub(super) fn distance_to_side(side: [Vec3; 2], at: Vec3) -> f64 {
+    vec3::dist(at, foot_on_side(side, at))
+}
+
+fn foot_on_side([start, end]: [Vec3; 2], at: Vec3) -> Vec3 {
     let along = vec3::sub(end, start);
     let share = vec3::dot(vec3::sub(at, start), along);
     let share = share / vec3::dot(along, along).max(f64::MIN_POSITIVE);
-    let foot = vec3::add(start, vec3::scale(along, share.clamp(0.0, 1.0)));
-    vec3::dist(at, foot)
+    vec3::add(start, vec3::scale(along, share.clamp(0.0, 1.0)))
 }
 
 /// The triangles of a mesh by the cell of a grid, for the search of the nearest one.
@@ -81,14 +107,24 @@ impl<'a> TriangleGrid<'a> {
         std::array::from_fn(|axis| part(axis).clamp(0, self.last[axis]))
     }
 
-    fn insert(&mut self, triangle: usize) {
-        let corners = self.corners(triangle);
-        let limit = |pick: fn(f64, f64) -> f64| -> Vec3 {
-            std::array::from_fn(|axis| {
-                pick(pick(corners[0][axis], corners[1][axis]), corners[2][axis])
-            })
+    /// The first and the last cell of the box around these places.
+    fn cells_of(&self, places: &[Vec3]) -> [[i64; 3]; 2] {
+        let limit = |start: f64, pick: fn(f64, f64) -> f64| -> Vec3 {
+            std::array::from_fn(|axis| places.iter().map(|at| at[axis]).fold(start, pick))
         };
-        let [first, last] = [self.cell_of(limit(f64::min)), self.cell_of(limit(f64::max))];
+        let (low, high) = (limit(f64::MAX, f64::min), limit(f64::MIN, f64::max));
+        [self.cell_of(low), self.cell_of(high)]
+    }
+
+    /// The triangles in the cells of the box around `places`, in the order of their numbers.
+    pub(super) fn around(&self, places: &[Vec3]) -> BTreeSet<usize> {
+        let [first, last] = self.cells_of(places);
+        let found = cells_between(first, last).filter_map(|cell| self.cells.get(&cell));
+        found.flatten().copied().collect()
+    }
+
+    fn insert(&mut self, triangle: usize) {
+        let [first, last] = self.cells_of(&self.corners(triangle));
         for cell in cells_between(first, last) {
             self.cells.entry(cell).or_default().push(triangle);
         }
