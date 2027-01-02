@@ -54,9 +54,12 @@ const fn detach(is_on: bool) -> [FieldBlueprint; 2] {
 
 const FIELDS: &[FieldBlueprint] = &[
     SURFACES,
-    document_tolerance(false),
     quantity("tolerance", "Tolerance", Dimension::Length, "0.01 cm"),
     toggle("maintainAsSurface", "Maintain as Surface", true),
+];
+/// These come after the free edges, because a long first section moves that list out of the window.
+const MORE_FIELDS: &[FieldBlueprint] = &[
+    document_tolerance(false),
     detach(false)[0],
     detach(false)[1],
     keep_originals(false),
@@ -93,6 +96,7 @@ pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     sections: &[
         open_section("stitch_settings", "Stitch", FIELDS),
         open_section("stitch_analyze", "Analyze", ANALYZE_FIELDS),
+        open_section("stitch_options", "Options", MORE_FIELDS),
     ],
     primary_quantity_id: Some("tolerance"),
     require_positive_primary: true,
