@@ -58,7 +58,7 @@ pub(crate) fn add_symmetry_align(
     let request: SymmetryPlaneAlign =
         serde_json::from_value(args.clone()).map_err(|cause| wire_err(kind, cause))?;
     let source = SourceArgs { args, kind };
-    let plane = plane_of(doc, source)?;
+    let plane = symmetry_plane(doc, source, PLANE)?;
     let align = read_align(doc, source, &request, &plane)?;
     add_aligned((doc, eval), source, &request.target, (align, plane))
 }
@@ -98,15 +98,18 @@ const fn aligned(base_surface: NurbsSurfacePatch, align: SymmetryAlign) -> Surfa
 }
 
 /// The plane of the request, or the symmetry plane of the part.
-fn plane_of(
+///
+/// Example: `let plane = symmetry_plane(doc, source, "plane")?;`
+pub(in crate::features::surfacing_slices) fn symmetry_plane(
     doc: &PartDocument,
     source: SourceArgs<'_>,
+    key: &str,
 ) -> Result<SurfacingGeometryRef, DomainError> {
-    if let Some(plane) = source.plane(doc, PLANE)? {
+    if let Some(plane) = source.plane(doc, key)? {
         return Ok(plane);
     }
     let active = doc.symmetry_state().work_plane_ref;
-    let plane = resolve_origin_or_work_plane(doc, &active, &source.label(PLANE))?;
+    let plane = resolve_origin_or_work_plane(doc, &active, &source.label(key))?;
     plane_reference(doc, plane)
 }
 

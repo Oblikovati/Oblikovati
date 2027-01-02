@@ -8,6 +8,8 @@ use crate::features::{
 use oblikovati_api::wire::{FreeformGetCageResult, METHOD_FREEFORM_GET_CAGE};
 use serde_json::json;
 
+mod target_tests;
+
 /// A part with a sheet of 4 x 4 faces with a side of 10 cm, and the number of its feature.
 fn with_sheet() -> (Fixture, u64) {
     let mut part = fixture();
@@ -326,6 +328,11 @@ fn each_tool_shows_its_own_fields_and_disables_those_without_effect() {
     assert!(!is_shown("edges", &values) && is_shown("otherFaces", &values));
     values.insert("operation".into(), chosen("Weld"));
     assert_eq!(disabled(&values), ["weldTolerance"]);
+    values.insert("operation".into(), chosen("Symmetry Align"));
+    assert_eq!(disabled(&values), ["symmetryPlane"], "no body is picked");
+    values.insert("bodies".into(), selected(["freeform/1"]));
+    assert!(disabled(&values).is_empty());
+    values.insert("operation".into(), chosen("Weld"));
     values.insert("weldType".into(), chosen("To Tolerance"));
     assert!(disabled(&values).is_empty());
 }

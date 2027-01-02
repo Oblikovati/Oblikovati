@@ -300,6 +300,18 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Boundaries",
     ),
     (
+        "Surface.SubdivAlignToCurve",
+        "Surface.EditSubdiv",
+        "operation",
+        "Align to Curve",
+    ),
+    (
+        "Surface.SubdivAlignToSurface",
+        "Surface.EditSubdiv",
+        "operation",
+        "Align to Surface",
+    ),
+    (
         "Surface.SubdivBevel",
         "Surface.EditSubdiv",
         "operation",
@@ -316,6 +328,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Surface.EditSubdiv",
         "operation",
         "Crease",
+    ),
+    (
+        "Surface.SubdivCut",
+        "Surface.EditSubdiv",
+        "operation",
+        "Cut",
     ),
     (
         "Surface.SubdivDelete",
@@ -358,6 +376,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Surface.EditSubdiv",
         "operation",
         "Smooth",
+    ),
+    (
+        "Surface.SubdivSymmetryAlign",
+        "Surface.EditSubdiv",
+        "operation",
+        "Symmetry Align",
     ),
     (
         "Surface.SubdivThicken",

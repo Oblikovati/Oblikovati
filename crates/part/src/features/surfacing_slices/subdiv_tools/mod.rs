@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The subdivision tools: one panel and one kind of feature for all tools that change the cages of
 //! subdivision bodies (#4405).
+mod align_args;
 mod panel;
 mod request;
 mod show;
+mod show_targets;
 mod table;
+mod target_fields;
+mod tool_args;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, surfacing_slice_spec};

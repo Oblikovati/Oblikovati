@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cages that a change of the edges, faces, or vertices of another cage makes (#4405).
 use super::{
-    CageToolUse, CurveEditRecipe, SurfacingGeometryRef, SurfacingOperation,
+    CageTargets, CageToolUse, CurveEditRecipe, SurfacingInputRefs, SurfacingOperation,
     cage_thicken::{source_cage, to_operation},
     resolve::ResolveCtx,
 };
@@ -44,20 +44,19 @@ pub enum CageEdit {
 }
 
 impl CageEdit {
-    /// The changed cage of the bodies that `sources` name, as they are before `before`.
+    /// The changed cage of the bodies in `refs`, as they are before `before`.
     pub(crate) fn operation(
         &self,
         snapshot: &PartEvalSnapshot,
-        sources: &[SurfacingGeometryRef],
+        refs: &SurfacingInputRefs,
         before: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
-        let read = |source| source_cage(snapshot, source, before);
-        let read = sources.iter().map(read).collect::<Result<Vec<_>, _>>()?;
-        let level = read.iter().map(|(_, level)| *level).max();
-        let level = level.ok_or("change of a cage: expected the body that it changes")?;
-        let cages: Vec<SubdCage> = read.into_iter().map(|(cage, _)| cage).collect();
+        let (cages, level) = source_cages(snapshot, refs, before)?;
         let made = match self {
-            Self::Tool { applied } => applied.changed(&cages),
+            Self::Tool { applied } => {
+                let targets = CageTargets::read(&applied.tool, snapshot, refs, before)?;
+                applied.changed(&cages, &targets)
+            }
             _ => self.changed(&cages[0]),
         };
         let made = made.map_err(|cause| cause.to_string())?;
@@ -73,9 +72,26 @@ impl CageEdit {
             Self::DivideFaces { faces, division } => cage.with_divided_faces(faces, *division),
             Self::WeldVertices { vertices, weld } => cage.welded_at(vertices, *weld),
             Self::MakeUniform => cage.with_equal_intervals(),
-            Self::Tool { applied } => applied.changed(std::slice::from_ref(cage)),
+            Self::Tool { applied } => {
+                applied.changed(std::slice::from_ref(cage), &CageTargets::default())
+            }
         }
     }
+}
+
+/// The cages of the bodies, and the finest of their levels.
+fn source_cages(
+    snapshot: &PartEvalSnapshot,
+    refs: &SurfacingInputRefs,
+    before: Option<FeatureId>,
+) -> Result<(Vec<SubdCage>, usize), String> {
+    let sources = refs.body_refs.iter();
+    let read = sources.map(|source| source_cage(snapshot, source, before));
+    let (cages, levels): (Vec<_>, Vec<_>) =
+        read.collect::<Result<Vec<_>, _>>()?.into_iter().unzip();
+    let level = levels.into_iter().max();
+    let level = level.ok_or("change of a cage: expected the body that it changes")?;
+    Ok((cages, level))
 }
 
 /// Make the cage again when a change of another cage makes it. False for all other cages.
@@ -86,6 +102,6 @@ pub(super) fn refresh_edited_cage(
     let Some(CurveEditRecipe::CageEdit { edit }) = ctx.curve_edit_recipe else {
         return Ok(false);
     };
-    *op = edit.operation(ctx.snapshot, &ctx.refs.body_refs, ctx.self_id)?;
+    *op = edit.operation(ctx.snapshot, ctx.refs, ctx.self_id)?;
     Ok(true)
 }

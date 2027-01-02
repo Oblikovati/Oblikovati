@@ -3,7 +3,7 @@
 //! (`cvCurve`, `editPointCurve`, `blendCurve`, `rebuildCurve`, `fairCurve`,
 //! `planarizeCurve`, `reverseCurve`, `sectionCurve`) (#4250, #4254).
 
-use super::curve_reshape::refresh_reshaped_curve;
+use super::curve_edit_recipe::refresh_reshaped_curve;
 use super::inputs::{
     resolve_curve_ref_before, resolve_surface_body_ref_before, resolve_work_plane_ref,
 };

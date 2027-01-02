@@ -169,7 +169,8 @@ jobs:
       - id: matrix
         env:
           PLATFORM: ${{ inputs.platform || 'all' }}
-        run: echo "platforms=$(cargo xtask ci-matrix --platform "$PLATFORM")" >> "$GITHUB_OUTPUT"
+          EVENT: ${{ github.event_name }}
+        run: echo "platforms=$(cargo xtask ci-matrix --platform "$PLATFORM" --event "$EVENT")" >> "$GITHUB_OUTPUT"
   native:
     needs: matrix
     strategy:

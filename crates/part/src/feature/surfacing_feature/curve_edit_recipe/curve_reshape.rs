@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The edits of a curve that give it another length, place, or end, and the copy of a curve (#4405).
-use super::{CurveEditRecipe, inputs::resolve_surface_body_ref_before, resolve::ResolveCtx};
+use super::{
+    super::{inputs::resolve_surface_body_ref_before, resolve::ResolveCtx},
+    CurveEditRecipe,
+};
 use crate::surfacing::{
     NurbsCurve3D,
     curve_tools::reshape::{
@@ -142,7 +145,7 @@ fn two_others(sources: &[NurbsCurve3D]) -> Result<[&NurbsCurve3D; 2], String> {
 }
 
 /// Make the curve of a [`CurveReshape`] again from its current sources.
-pub(super) fn refresh_reshaped_curve(
+pub(crate) fn refresh_reshaped_curve(
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {

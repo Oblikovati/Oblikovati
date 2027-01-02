@@ -35,8 +35,12 @@ fn a_bridge_reads_the_edges_of_two_bodies() {
         let edges = [-0.5, 0.5].map(|y| [body, edge_at(&cages[body], [x, y, 0.0])]);
         edges.to_vec()
     });
-    let made = using(CageTool::BridgeEdges { sides, rows: 1 });
-    let made = made.changed(&cages).unwrap();
+    let made = using(CageTool::BridgeEdges {
+        sides,
+        rows: 1,
+        form: BridgeForm::default(),
+    });
+    let made = made.changed(&cages, &CageTargets::default()).unwrap();
     assert_eq!((made.faces.len(), made.pieces().len()), (10, 1));
 }
 
@@ -48,15 +52,31 @@ fn one_piece_of_the_result_is_a_body() {
         edges: vec![line[0]],
     });
     // One edge from the border to the middle opens a slit.
-    assert_eq!(whole.changed(&cages[..1]).unwrap().pieces().len(), 1);
+    assert_eq!(
+        whole
+            .changed(&cages[..1], &CageTargets::default())
+            .unwrap()
+            .pieces()
+            .len(),
+        1
+    );
     let mut part = CageToolUse {
         picks_loops: true,
         piece: Some(1),
         ..whole
     };
-    assert_eq!(part.changed(&cages[..1]).unwrap().faces.len(), 2);
+    assert_eq!(
+        part.changed(&cages[..1], &CageTargets::default())
+            .unwrap()
+            .faces
+            .len(),
+        2
+    );
     part.piece = Some(2);
-    let reason = part.changed(&cages[..1]).unwrap_err().to_string();
+    let reason = part
+        .changed(&cages[..1], &CageTargets::default())
+        .unwrap_err()
+        .to_string();
     assert!(reason.contains("piece 2, expected less than 2"), "{reason}");
 }
 
@@ -66,16 +86,16 @@ fn faces_of_the_second_body_come_after_those_of_the_first() {
     let made = using(CageTool::Extract {
         faces: faces.clone(),
     });
-    let made = made.changed(&sheets()).unwrap();
+    let made = made.changed(&sheets(), &CageTargets::default()).unwrap();
     assert!(made.vertices.iter().all(|at| at[0] >= 2.0));
     let wrong = using(CageTool::Delete {
         faces: vec![[1, 4]],
     });
-    assert!(wrong.changed(&sheets()).is_err());
+    assert!(wrong.changed(&sheets(), &CageTargets::default()).is_err());
     let wrong = using(CageTool::Delete {
         faces: vec![[2, 0]],
     });
-    assert!(wrong.changed(&sheets()).is_err());
+    assert!(wrong.changed(&sheets(), &CageTargets::default()).is_err());
 }
 
 #[test]
@@ -87,6 +107,6 @@ fn a_crease_keeps_the_other_creases() {
         edges,
         sharpness: 1.0,
     });
-    let made = made.changed(&[sheet]).unwrap();
+    let made = made.changed(&[sheet], &CageTargets::default()).unwrap();
     assert_eq!(made.edge_creases.len(), 2);
 }

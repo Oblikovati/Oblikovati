@@ -46,6 +46,28 @@ fn the_plane_of_the_subdivision_tools_starts_with_the_view() {
     assert_eq!(values.get("operation"), Some(&chosen));
 }
 
+/// A second choice of the same panel can read the view too.
+#[test]
+fn align_to_curve_gets_the_direction_when_the_user_selects_the_view() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("Surface.SubdivAlignToCurve").unwrap();
+    rt.workspace.camera_mut().eye = [0.0, 7.0, 0.0];
+    rt.workspace.camera_mut().target = [0.0; 3];
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "curveProjection".into(),
+        value: PanelValue::Choice("View".into()),
+    });
+    let values = rt
+        .workspace
+        .repl()
+        .active_tool()
+        .expect("tool")
+        .commit_values();
+    let along_view = PanelValue::Text("0,7,0".into());
+    assert_eq!(values.get("viewDirection"), Some(&along_view));
+}
+
 /// Project starts with the view, thus it needs the direction before the user makes a choice.
 #[test]
 fn project_has_the_direction_from_its_start_and_reads_it_again_on_refresh() {

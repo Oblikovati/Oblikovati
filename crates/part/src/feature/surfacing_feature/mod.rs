@@ -9,6 +9,7 @@ mod attach;
 mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
+mod cage_targets;
 mod cage_thicken;
 mod cage_tool;
 mod checked_body;
@@ -18,7 +19,6 @@ mod curve_kind;
 mod curve_parents;
 mod curve_pieces;
 mod curve_projection;
-mod curve_reshape;
 mod curve_shapes;
 pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
@@ -53,6 +53,7 @@ mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
+mod picked_cages;
 mod primitive_cages;
 mod replaced_source;
 mod replacement_chain;
@@ -82,17 +83,17 @@ pub(crate) use cage_combine::MirrorSource;
 pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
+pub(crate) use cage_targets::CageTargets;
 pub use cage_thicken::CageThicken;
 pub(crate) use cage_thicken::to_operation as cage_operation;
 pub(crate) use cage_thicken::{cage_of_feature, source_cage};
-pub use cage_tool::{CagePick, CageTool, CageToolUse};
+pub use cage_tool::{BridgeForm, BridgeProfile, CageCutPoint, CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
-pub use curve_edit_recipe::CurveEditRecipe;
+pub use curve_edit_recipe::{CurveEditRecipe, CurveReshape, IsoLine};
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
-pub use curve_reshape::{CurveReshape, IsoLine};
 pub use curve_shapes::KeypointShape;
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
@@ -115,11 +116,11 @@ pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_r
 pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
-    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
+    SquareBoundaryOptions, SubdEdgeCrease, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
-pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SubdEdgeCrease, SurfacingMeshKind};
+pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
 pub(crate) use primitive_cages::{edited_cage, form_cage, layer_sizes};
