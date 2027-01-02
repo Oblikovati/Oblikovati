@@ -16,6 +16,7 @@ use crate::{
     },
     features::{
         linked_args::SizeLinks,
+        new_datum::DatumLabel,
         sized_datum::{size_text, with_sizes},
         wire_ext::{decode_json, encode_json},
         wire_helpers::{scalar, wire_err},
@@ -71,7 +72,12 @@ fn create_sized(
     let def = with_sizes(doc, &sizes, links, |doc, sizes| {
         sized_plane(doc, req, sizes)
     })?;
-    place(doc, eval, def, req.visible.as_deref().copied())
+    let label = DatumLabel {
+        name: &req.name,
+        shows_name: req.show_name,
+        visible: req.visible.as_deref().copied(),
+    };
+    place(doc, eval, def, label)
 }
 
 /// The plane of `req` with the texts in `sizes` for its numbers.
@@ -90,13 +96,9 @@ fn place(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     def: PartFeatureDefinition,
-    visible: Option<bool>,
+    label: DatumLabel<'_>,
 ) -> Result<CreateWorkPlaneResult, DomainError> {
-    let name = WorkList::Planes.next_name(doc);
-    let id = doc.append_feature(&name, def)?;
-    if let Some(visible) = visible {
-        doc.set_datum_visible(id, visible)?;
-    }
+    let (id, name) = label.append(doc, WorkList::Planes, def)?;
     let evaluated = eval.evaluate(doc)?;
     Ok(CreateWorkPlaneResult {
         index: WorkList::Planes.index_of(doc, id)?,
@@ -239,6 +241,7 @@ fn plane_info(
     let info = WorkPlaneInfo {
         index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
+        show_name: feat.shows_name(),
         scalars: editable_scalars(feat.definition(), doc.parameters()),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
     };

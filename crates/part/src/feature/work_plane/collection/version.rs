@@ -3,7 +3,9 @@ use crate::feature::work_geometry::WorkPlaneDisplaySettings;
 
 use super::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError, WorkPlaneFeatureRecipe};
 
-pub(super) const MAX_PROGRAM_VERSION: u32 = 102;
+pub(super) const MAX_PROGRAM_VERSION: u32 = 103;
+/// The first version with the name of a datum in the view (#4430).
+const SHOWN_NAME_VERSION: u32 = 103;
 
 pub(super) fn program_recipe_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
     let definitions = features
@@ -11,8 +13,18 @@ pub(super) fn program_recipe_version(features: &[WorkPlaneFeatureRecipe]) -> u32
         .map(|feature| feature.definition.definition.minimum_program_version())
         .max()
         .unwrap_or(1);
-    definitions.max(metadata_program_version(features))
+    definitions
+        .max(metadata_program_version(features))
+        .max(shown_name_version(features))
 }
+
+fn shown_name_version(features: &[WorkPlaneFeatureRecipe]) -> u32 {
+    match features.iter().any(|feature| feature.shows_name) {
+        true => SHOWN_NAME_VERSION,
+        false => 1,
+    }
+}
+
 pub(super) fn validate_program_version(
     recipe: &PartFeatureProgramRecipe,
 ) -> Result<(), PartFeatureProgramRecipeError> {
@@ -21,18 +33,25 @@ pub(super) fn validate_program_version(
     }
     validate_definition_versions(recipe)?;
     validate_visibility_version(recipe)?;
+    validate_shown_name_version(recipe)?;
     validate_ownership_version(recipe)?;
     validate_orientation_version(recipe)?;
     validate_display_version(recipe)?;
-    if recipe.version == 1
-        && let Some(feature) = recipe.features.iter().find(|feature| feature.construction)
-    {
-        return Err(PartFeatureProgramRecipeError::LegacyConstruction(
-            feature.id,
-        ));
-    }
-    Ok(())
+    validate_construction_version(recipe)
 }
+
+fn validate_construction_version(
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
+    let marked = recipe.features.iter().find(|feature| feature.construction);
+    match marked.filter(|_| recipe.version == 1) {
+        Some(feature) => Err(PartFeatureProgramRecipeError::LegacyConstruction(
+            feature.id,
+        )),
+        None => Ok(()),
+    }
+}
+
 fn validate_definition_versions(
     recipe: &PartFeatureProgramRecipe,
 ) -> Result<(), PartFeatureProgramRecipeError> {
@@ -92,6 +111,20 @@ fn validate_visibility_version(
         return Err(PartFeatureProgramRecipeError::LegacyVisibility(feature.id));
     }
     Ok(())
+}
+
+fn validate_shown_name_version(
+    recipe: &PartFeatureProgramRecipe,
+) -> Result<(), PartFeatureProgramRecipeError> {
+    let mut features = recipe.features.iter();
+    let named = features.find(|feature| feature.shows_name);
+    let too_old = named.filter(|_| recipe.version < SHOWN_NAME_VERSION);
+    too_old.map_or(Ok(()), |feature| {
+        Err(PartFeatureProgramRecipeError::LegacyDefinition {
+            feature: feature.id,
+            minimum: SHOWN_NAME_VERSION,
+        })
+    })
 }
 
 fn validate_ownership_version(

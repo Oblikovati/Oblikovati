@@ -51,6 +51,7 @@ impl AuthoredFeature<WorkGeometryDefinition> {
                 actual: "body feature",
             }));
         }
+        self.validate_shown_name()?;
         self.validate_plane_orientation()?;
         self.validate_plane_display()
     }

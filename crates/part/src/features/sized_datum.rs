@@ -7,6 +7,7 @@ use super::{
     PartFeatureSlice,
     feature_args::datum_length,
     linked_args::{SizeLinks, define_with_sizes},
+    new_datum::DatumLabel,
     own_sizes::OwnSizes,
     wire_ext::encode_json,
     wire_helpers::wire_err,
@@ -36,16 +37,16 @@ pub(super) fn create_from_panel(
     (method, body): (&str, &Value),
     links: SizeLinks,
 ) -> Result<String, DomainError> {
-    let is_text = |key: &str| body[key][0].is_string();
+    let (label, is_text) = (DatumLabel::default(), |key: &str| body[key][0].is_string());
     match method {
         METHOD_WORK_PLANES_CREATE => work_plane::wire::create_from_json(doc, eval, body, links),
         METHOD_WORK_POINTS_CREATE if is_text("at") => {
             let point = point_definition(doc, body, links)?;
-            encode_json(&work_point::wire::place(doc, eval, point)?)
+            encode_json(&work_point::wire::place(doc, eval, point, label)?)
         }
         METHOD_WORK_AXES_CREATE if is_text("origin") => {
             let axis = axis_definition(doc, body, links)?;
-            encode_json(&work_axis::wire::place(doc, eval, axis)?)
+            encode_json(&work_axis::wire::place(doc, eval, axis, label)?)
         }
         _ => PartFeatureSlice::dispatch_wire(doc, eval, method, &body.to_string()),
     }

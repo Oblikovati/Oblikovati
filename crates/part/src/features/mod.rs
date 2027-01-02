@@ -44,6 +44,7 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod new_datum;
 mod own_sizes;
 #[cfg(test)]
 mod own_sizes_tests;

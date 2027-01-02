@@ -6,7 +6,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        FeatureId,
+        AuthoredFeature, FeatureId,
         part::PartFeatureDefinition,
         work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{DatumLength, WorkAxisPoints},
@@ -14,7 +14,10 @@ use crate::{
     features::wire_helpers::{
         json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
-    features::{datum_refs::ref_texts, feature_args::refuse_unused, wire_index::WorkList},
+    features::{
+        datum_refs::ref_texts, feature_args::refuse_unused, new_datum::DatumLabel,
+        wire_index::WorkList,
+    },
 };
 use oblikovati_api::{
     types::{WORK_AXIS_LINE, WORK_AXIS_TWO_POINTS},
@@ -33,7 +36,12 @@ pub(crate) fn create(
     req: &CreateWorkAxisArgs,
 ) -> Result<CreateWorkAxisResult, DomainError> {
     let def = parse_axis_def(req)?;
-    place(doc, eval, def)
+    let label = DatumLabel {
+        name: &req.name,
+        shows_name: req.show_name,
+        visible: None,
+    };
+    place(doc, eval, def, label)
 }
 
 /// Add the axis to the part.
@@ -41,9 +49,9 @@ pub(crate) fn place(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     def: PartFeatureDefinition,
+    label: DatumLabel<'_>,
 ) -> Result<CreateWorkAxisResult, DomainError> {
-    let name = WorkList::Axes.next_name(doc);
-    let id = doc.append_feature(&name, def)?;
+    let (id, name) = label.append(doc, WorkList::Axes, def)?;
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = axis_health(&evaluated, id);
     Ok(CreateWorkAxisResult {
@@ -65,7 +73,7 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResu
         .zip(WorkList::Axes.origin_items()..)
         .map(|(f, index)| WorkAxisInfo {
             index: index as i64,
-            ..axis_info(f.id(), f.name(), f.definition(), eval)
+            ..axis_info(f, eval)
         });
     let mut axes = super::super::work_plane::origin_frame::axes();
     axes.extend(user_axes);
@@ -277,17 +285,14 @@ fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainErr
     }))
 }
 
-fn axis_info(
-    id: FeatureId,
-    name: &str,
-    def: &PartFeatureDefinition,
-    eval: &EvaluatedPart,
-) -> WorkAxisInfo {
+fn axis_info(axis: &AuthoredFeature<PartFeatureDefinition>, eval: &EvaluatedPart) -> WorkAxisInfo {
+    let id = axis.id();
     let (origin, direction, healthy, reason) = axis_eval_fields(eval, id);
     WorkAxisInfo {
-        name: name.into(),
+        name: axis.name().into(),
         ref_: format!("axis/{}", id.0),
-        kind: axis_wire_kind(def),
+        kind: axis_wire_kind(axis.definition()),
+        show_name: axis.shows_name(),
         origin,
         direction,
         is_origin: false,

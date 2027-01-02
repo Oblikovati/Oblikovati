@@ -6,7 +6,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        FeatureId,
+        AuthoredFeature, FeatureId,
         part::PartFeatureDefinition,
         work_geometry::DatumLength,
         work_point::{WorkPointConstruction, cloud_anchor::cloud_of_item},
@@ -15,7 +15,7 @@ use crate::{
         dto::{json_selector_str, reject_unsupported_choice},
         point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
     },
-    features::{feature_args::refuse_unused, wire_index::WorkList},
+    features::{feature_args::refuse_unused, new_datum::DatumLabel, wire_index::WorkList},
 };
 use oblikovati_api::{
     types::{
@@ -36,7 +36,12 @@ pub(crate) fn create(
     req: &CreateWorkPointArgs,
 ) -> Result<CreateWorkPointResult, DomainError> {
     let def = parse_point_def(doc, req)?;
-    place(doc, eval, def)
+    let label = DatumLabel {
+        name: &req.name,
+        shows_name: req.show_name,
+        visible: None,
+    };
+    place(doc, eval, def, label)
 }
 
 /// Add the point to the part.
@@ -44,9 +49,9 @@ pub(crate) fn place(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     def: PartFeatureDefinition,
+    label: DatumLabel<'_>,
 ) -> Result<CreateWorkPointResult, DomainError> {
-    let name = WorkList::Points.next_name(doc);
-    let id = doc.append_feature(&name, def)?;
+    let (id, name) = label.append(doc, WorkList::Points, def)?;
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = point_health(&evaluated, id);
     Ok(CreateWorkPointResult {
@@ -68,8 +73,7 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkPointsRe
         .zip(WorkList::Points.origin_items()..)
         .map(|(f, index)| WorkPointInfo {
             index: index as i64,
-            visible: f.is_visible(),
-            ..point_info(f.id(), f.name(), f.definition(), eval)
+            ..point_info(f, eval)
         });
     let mut points = vec![super::super::work_plane::origin_frame::center_point(
         doc.origin_visibility(),
@@ -236,19 +240,20 @@ fn parse_on_point(
 }
 
 fn point_info(
-    id: FeatureId,
-    name: &str,
-    def: &PartFeatureDefinition,
+    point: &AuthoredFeature<PartFeatureDefinition>,
     eval: &EvaluatedPart,
 ) -> WorkPointInfo {
+    let id = point.id();
     let (position, healthy, reason) = point_eval_fields(eval, id);
     WorkPointInfo {
-        name: name.into(),
+        name: point.name().into(),
         ref_: format!("point/{}", id.0),
+        visible: point.is_visible(),
+        show_name: point.shows_name(),
         position,
         healthy,
         reason,
-        kind: point_wire_kind(def),
+        kind: point_wire_kind(point.definition()),
         ..WorkPointInfo::default()
     }
 }

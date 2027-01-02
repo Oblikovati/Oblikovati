@@ -3,6 +3,7 @@
 
 mod accessors;
 mod curvature_combs;
+mod datum_names;
 mod derived_sources;
 mod feature_delete;
 mod feature_mutations;

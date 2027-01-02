@@ -3,6 +3,7 @@
 
 mod metadata;
 pub(crate) mod sections;
+mod shown_names;
 
 use crate::{
     document::{PartDocument, PartExtras, RestoredPartFields},
@@ -101,10 +102,11 @@ fn decode_core(
 ) -> Result<(DecodedCore, metadata::RestoredBaseMetadata), PackageCodecError> {
     let params = ParameterCodec::restore_document_parameters(package)?;
     let decoded = decode_sketches_compat(package)?;
-    let (features, feature_hw) = decode_features_compat(part_pkg)?;
+    let (mut features, feature_hw) = decode_features_compat(part_pkg)?;
     let hw = feature_hw.max(decoded.high_water);
     let mut base = build_restored_base(package, &params.ids, &decoded.sketches, &features, hw)?;
     let meta = metadata::restore_into_base(package, &mut base)?;
+    shown_names::move_to_features(&mut base, &mut features);
     params
         .parameters
         .remove_exposed_properties(&mut base.metadata_mut().properties);
