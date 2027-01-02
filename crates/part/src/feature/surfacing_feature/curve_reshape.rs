@@ -81,30 +81,54 @@ impl CurveReshape {
         if let Self::Duplicate { iso: Some(iso) } = self {
             return iso.on(surface.ok_or("duplicate: expected the surface of the curve")?);
         }
-        let first = sources.first();
-        let source = first.ok_or("curve edit has 0 curves: expected one curve or more")?;
+        let source = sources.first();
+        self.made_of(
+            source.ok_or("curve edit has 0 curves: expected one curve or more")?,
+            sources,
+            surface,
+        )
+    }
+
+    fn stretched(&self, source: &NurbsCurve3D) -> Result<NurbsCurve3D, String> {
         match self {
-            Self::AddPoints { points, at_start } => extend_curve(source, points, *at_start),
             Self::Stretch {
                 moves_start,
                 position,
                 is_floating,
             } => stretch_curve(source, *moves_start, *position, *is_floating),
+            _ => Ok(source.clone()),
+        }
+    }
+
+    fn made_of(
+        &self,
+        source: &NurbsCurve3D,
+        sources: &[NurbsCurve3D],
+        surface: Option<&NurbsSurfacePatch>,
+    ) -> Result<NurbsCurve3D, String> {
+        match self {
             Self::Duplicate { .. } => Ok(source.clone()),
+            Self::AddPoints { points, at_start } => extend_curve(source, points, *at_start),
+            Self::Stretch { .. } => self.stretched(source),
             Self::Fit { fit } => fit_chain(sources, *fit),
             Self::ToRails { transform, params } => {
-                let rails = two_others(sources)?;
-                transform_to_rails(source, rails, *params, *transform)
+                transform_to_rails(source, two_others(sources)?, *params, *transform)
             }
             Self::ProjectTangent { options } => {
-                let target = match surface {
-                    Some(patch) => ContactTarget::Surface(patch),
-                    None => ContactTarget::Crossing(two_others(sources)?),
-                };
-                project_tangent(source, &target, options)
+                project_tangent(source, &contact_target(sources, surface)?, options)
             }
         }
     }
+}
+
+fn contact_target<'a>(
+    sources: &'a [NurbsCurve3D],
+    surface: Option<&'a NurbsSurfacePatch>,
+) -> Result<ContactTarget<'a>, String> {
+    Ok(match surface {
+        Some(patch) => ContactTarget::Surface(patch),
+        None => ContactTarget::Crossing(two_others(sources)?),
+    })
 }
 
 fn two_others(sources: &[NurbsCurve3D]) -> Result<[&NurbsCurve3D; 2], String> {

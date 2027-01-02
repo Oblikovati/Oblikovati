@@ -52,37 +52,36 @@ impl CutPlaces {
         curve: &NurbsCurve3D,
         cutters: &Cutters<'_>,
     ) -> Result<Vec<f64>, String> {
-        let (found, reason) = match self {
-            Self::Crossings { with_itself } => {
-                let places = places_between(curve, cutters.curves, *with_itself);
-                (
-                    places,
-                    "no intersections: expected a place where the curves cross",
-                )
-            }
-            Self::Plane {} => {
-                let plane = cutters
-                    .plane
-                    .ok_or("section: expected a plane or cutting curves")?;
-                (
-                    plane_places(curve, plane),
-                    "no intersections: expected a curve through the plane",
-                )
-            }
-            Self::Inflections {} => (
-                inflections(curve),
-                "no inflections found: expected one or more",
-            ),
-            _ => (
-                self.given(curve)?,
-                "no cuts: expected one parameter or more",
-            ),
-        };
+        let found = self.found(curve, cutters)?;
         let places = settled_places(curve, found);
         if places.is_empty() {
-            return Err(reason.into());
+            return Err(self.no_places().into());
         }
         Ok(places)
+    }
+
+    fn found(&self, curve: &NurbsCurve3D, cutters: &Cutters<'_>) -> Result<Vec<f64>, String> {
+        Ok(match self {
+            Self::Crossings { with_itself } => places_between(curve, cutters.curves, *with_itself),
+            Self::Plane {} => {
+                let plane = cutters.plane;
+                plane_places(
+                    curve,
+                    plane.ok_or("section: expected a plane or cutting curves")?,
+                )
+            }
+            Self::Inflections {} => inflections(curve),
+            _ => self.given(curve)?,
+        })
+    }
+
+    fn no_places(&self) -> &'static str {
+        match self {
+            Self::Crossings { .. } => "no intersections: expected a place where the curves cross",
+            Self::Plane {} => "no intersections: expected a curve through the plane",
+            Self::Inflections {} => "no inflections found: expected one or more",
+            _ => "no cuts: expected one parameter or more",
+        }
     }
 
     fn given(&self, curve: &NurbsCurve3D) -> Result<Vec<f64>, String> {

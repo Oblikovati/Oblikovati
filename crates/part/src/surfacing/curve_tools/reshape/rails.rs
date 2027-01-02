@@ -51,22 +51,31 @@ pub(crate) fn transform_to_rails(
     let [start, end] = open_ends(curve)?;
     let first = rail_place(rails[0], params[0], start)?;
     let second = rail_place(rails[1], params[1], end)?;
-    let (chord, wanted) = (vec3::sub(end, start), vec3::sub(second.at, first.at));
+    let change = rail_change([start, end], [first.at, second.at], transform)?;
+    let moved = with_moved_points(curve, |point| change.place(point));
+    twisted(&moved, vec3::add(first.along, second.along))
+}
+
+/// The change that moves the two `ends` of a profile to `places`.
+fn rail_change(
+    ends: [[f64; 3]; 2],
+    places: [[f64; 3]; 2],
+    transform: RailTransform,
+) -> Result<Similarity, String> {
+    let [chord, wanted] = [ends, places].map(|[from, to]| vec3::sub(to, from));
     if vec3::norm(chord) <= CONFUSION_TOL || vec3::norm(wanted) <= CONFUSION_TOL {
         return Err(format!(
-            "rail places {:?} and {:?}: expected two different places",
-            first.at, second.at
+            "rail places {places:?}: expected two different places"
         ));
     }
-    let mut change = Similarity::shift(start, first.at);
+    let mut change = Similarity::shift(ends[0], places[0]);
     if transform != RailTransform::Translate {
         change.turn = turn_between(chord, wanted);
     }
     if transform == RailTransform::RotateScale {
         change.scale = vec3::norm(wanted) / vec3::norm(chord);
     }
-    let moved = with_moved_points(curve, |point| change.place(point));
-    twisted(&moved, vec3::add(first.along, second.along))
+    Ok(change)
 }
 
 fn rail_place(

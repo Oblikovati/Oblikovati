@@ -105,15 +105,20 @@ fn fitted_start(
         return Ok(curve);
     }
     let arm = first_arm(&curve) * speed * contact.length_factor;
+    bend_start(&mut curve, contact, arm, options);
+    Ok(curve)
+}
+
+/// Put the second point at the distance `arm` along the tangent, and the third one for the curvature.
+fn bend_start(curve: &mut NurbsCurve3D, contact: &Contact, arm: f64, options: &TangentProjection) {
     let second = vec3::add(curve.control_points[0], vec3::scale(contact.along, arm));
     let step = vec3::sub(second, curve.control_points[1]);
-    move_points(&mut curve, 1, step, options.is_global);
+    move_points(curve, 1, step, options.is_global);
     if options.match_curvature {
-        let third = bent_point(&curve, contact, arm);
+        let third = bent_point(curve, contact, arm);
         let step = vec3::sub(third, curve.control_points[2]);
-        move_points(&mut curve, 2, step, options.is_global);
+        move_points(curve, 2, step, options.is_global);
     }
-    Ok(curve)
 }
 
 /// Move the point `index`. A global move also takes the points after it, up to the far end, which

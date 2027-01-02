@@ -366,6 +366,7 @@ fn freeform_kind_from_def(
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
     match op {
         SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
+        SurfacingOperation::MeshSurface { kind, .. } => return mesh_kind(*kind),
         SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
         SurfacingOperation::PlacedCopy { .. } => return PartFeatureKind::ObjectCopy,
         SurfacingOperation::ScaledObject { .. } => return PartFeatureKind::AxisScale,
@@ -418,7 +419,6 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::Curve3D { kind, .. } => curve_kind(*kind),
         O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
         O::CurvePieces { .. } => PartFeatureKind::EditCurve,
-        O::MeshSurface { kind, .. } => mesh_kind(*kind),
         _ => PartFeatureKind::NetworkSurface,
     }
 }

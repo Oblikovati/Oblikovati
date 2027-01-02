@@ -197,13 +197,12 @@ impl SurfacingOperation {
             | Self::SymmetryAlignCurve { .. }
             | Self::SubdSurface { .. }
             | Self::DeformSurface { .. }
-            | Self::CurvePieces { .. }
             | Self::CvSculpt { .. } => true,
             // Without a merge the extension is a surface of its own, and its source stays.
             Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
             Self::MeshSurface { kind, .. } => kind.is_in_place(),
-            _ => matches!(self, Self::ScaledObject { .. }),
+            _ => matches!(self, Self::ScaledObject { .. } | Self::CurvePieces { .. }),
         }
     }
 

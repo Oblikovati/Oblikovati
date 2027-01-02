@@ -92,20 +92,21 @@ pub(super) fn reshape(
     Ok(match name {
         "addPoints" => (Kind::ExtendedCurve, added_points(source)?),
         "stretch" => (Kind::StretchedCurve, stretch(source)?),
-        "duplicate" => {
-            let iso = iso_source(source)?.map(|iso| line_of(&iso));
-            (Kind::DuplicateCurve, CurveReshape::Duplicate { iso })
-        }
+        "duplicate" => (Kind::DuplicateCurve, duplicate(source)?),
         "fit" => (Kind::FittedCurve, fit(doc, source)?),
         "transformToRails" => (Kind::RailedCurve, to_rails(source)?),
-        _ => {
-            let options = tangent_projection(doc, source)?;
-            (
-                Kind::ProjectedTangent,
-                CurveReshape::ProjectTangent { options },
-            )
-        }
+        _ => (Kind::ProjectedTangent, tangent(doc, source)?),
     })
+}
+
+fn duplicate(source: SourceArgs<'_>) -> Result<CurveReshape, DomainError> {
+    let iso = iso_source(source)?.map(|iso| line_of(&iso));
+    Ok(CurveReshape::Duplicate { iso })
+}
+
+fn tangent(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CurveReshape, DomainError> {
+    let options = tangent_projection(doc, source)?;
+    Ok(CurveReshape::ProjectTangent { options })
 }
 
 fn added_points(source: SourceArgs<'_>) -> Result<CurveReshape, DomainError> {

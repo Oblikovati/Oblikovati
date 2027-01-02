@@ -24,6 +24,20 @@ pub(crate) fn stretch_curve(
     } else {
         (end, start)
     };
+    let change = stretch_about(fixed, moved, position)?;
+    let mut stretched = with_moved_points(curve, |point| change.place(point));
+    if is_floating {
+        scale_knots(&mut stretched.knots, change.scale);
+    }
+    Ok(stretched)
+}
+
+/// The change that keeps `fixed` and moves `moved` to `position`.
+fn stretch_about(
+    fixed: [f64; 3],
+    moved: [f64; 3],
+    position: [f64; 3],
+) -> Result<Similarity, String> {
     let (before, after) = (vec3::sub(moved, fixed), vec3::sub(position, fixed));
     let length = vec3::norm(after);
     if !length.is_finite() || length <= CONFUSION_TOL {
@@ -31,17 +45,12 @@ pub(crate) fn stretch_curve(
             "stretch to {position:?}: expected a place away from the other end {fixed:?}"
         ));
     }
-    let change = Similarity {
+    Ok(Similarity {
         from: fixed,
         to: fixed,
         turn: turn_between(before, after),
         scale: length / vec3::norm(before),
-    };
-    let mut stretched = with_moved_points(curve, |point| change.place(point));
-    if is_floating {
-        scale_knots(&mut stretched.knots, change.scale);
-    }
-    Ok(stretched)
+    })
 }
 
 /// One factor on all steps of the knots does not change the form of the curve.

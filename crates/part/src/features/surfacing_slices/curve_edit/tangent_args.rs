@@ -23,24 +23,36 @@ pub(super) fn tangent_projection(
     doc: &PartDocument,
     source: SourceArgs<'_>,
 ) -> Result<TangentProjection, DomainError> {
-    let align = source.choice_or_first("tangentAlign", &ALIGNS)?;
-    let place = ALIGNS.iter().position(|(_, it)| *it == align);
-    let angle = |text: &str, label: &str| eval_angle_expr_rad(doc, text, label, 0.0);
     Ok(TangentProjection {
         at_start: source.is_start("end")?,
         match_position: source.switch("matchPosition", true)?,
         match_tangent: source.switch("matchTangent", true)?,
         match_curvature: source.switch("matchCurvature", false)?,
-        align: TANGENT_ALIGNS[place.unwrap_or_default()],
+        align: align(source)?,
         target_uv: target_uv(source)?,
         parameter: source.share_of_range("parameter")?.unwrap_or(0.0),
         tangent_scale: tangent_scale(doc, source)?,
         keep_tangent_length: source.switch("keepTangentLength", false)?,
-        rotation: three(source, "rotation", 0.0, angle)?,
+        rotation: turns(doc, source)?,
         reverse: source.switch("reverse", false)?,
-        is_global: source.choice_or_first("region", &REGIONS)? == REGIONS[1].1,
+        is_global: is_global(source)?,
         contact_tolerance: source.length_or(doc, "contactTolerance", CONTACT_CM)?,
     })
+}
+
+fn turns(doc: &PartDocument, source: SourceArgs<'_>) -> Result<[f64; 3], DomainError> {
+    let angle = |text: &str, label: &str| eval_angle_expr_rad(doc, text, label, 0.0);
+    three(source, "rotation", 0.0, angle)
+}
+
+fn is_global(source: SourceArgs<'_>) -> Result<bool, DomainError> {
+    Ok(source.choice_or_first("region", &REGIONS)? == REGIONS[1].1)
+}
+
+fn align(source: SourceArgs<'_>) -> Result<TangentAlign, DomainError> {
+    let name = source.choice_or_first("tangentAlign", &ALIGNS)?;
+    let place = ALIGNS.iter().position(|(_, it)| *it == name);
+    Ok(TANGENT_ALIGNS[place.unwrap_or_default()])
 }
 
 fn target_uv(source: SourceArgs<'_>) -> Result<Option<[f64; 2]>, DomainError> {
@@ -69,33 +81,32 @@ fn tangent_scale(doc: &PartDocument, source: SourceArgs<'_>) -> Result<f64, Doma
 /// The values of the options in the panel.
 pub(super) fn shown_tangent(options: &TangentProjection) -> InitialPanelValues {
     let align = TANGENT_ALIGNS.iter().position(|it| *it == options.align);
-    let on = PanelValue::Toggle;
+    let align = ALIGNS[align.unwrap_or_default()].0;
+    let region = REGIONS[usize::from(options.is_global)].0;
+    let tolerance = expr_val(options.contact_tolerance, "cm");
     let mut shown = panel_map([
         ("end", choice_value(ENDS[usize::from(options.at_start)].0)),
-        ("matchPosition", on(options.match_position)),
-        ("matchTangent", on(options.match_tangent)),
-        ("matchCurvature", on(options.match_curvature)),
-        (
-            "tangentAlign",
-            choice_value(ALIGNS[align.unwrap_or_default()].0),
-        ),
+        ("tangentAlign", choice_value(align)),
         ("parameter", number(options.parameter)),
         ("tangentScale", number(options.tangent_scale)),
-        ("keepTangentLength", on(options.keep_tangent_length)),
-        ("reverse", on(options.reverse)),
-        (
-            "region",
-            choice_value(REGIONS[usize::from(options.is_global)].0),
-        ),
-        (
-            "contactTolerance",
-            expr_val(options.contact_tolerance, "cm"),
-        ),
+        ("region", choice_value(region)),
+        ("contactTolerance", tolerance),
     ]);
-    for (field, turn) in TURNS.into_iter().zip(options.rotation) {
-        shown.insert(field.into(), expr_val(turn.to_degrees(), "deg"));
-    }
+    shown.extend(shown_switches(options));
+    let turns = TURNS.into_iter().zip(options.rotation);
+    shown.extend(turns.map(|(field, turn)| (field.into(), expr_val(turn.to_degrees(), "deg"))));
     shown
+}
+
+fn shown_switches(options: &TangentProjection) -> InitialPanelValues {
+    let switches = [
+        ("matchPosition", options.match_position),
+        ("matchTangent", options.match_tangent),
+        ("matchCurvature", options.match_curvature),
+        ("keepTangentLength", options.keep_tangent_length),
+        ("reverse", options.reverse),
+    ];
+    panel_map(switches.map(|(field, is_on)| (field, PanelValue::Toggle(is_on))))
 }
 
 #[cfg(test)]

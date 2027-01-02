@@ -117,17 +117,26 @@ pub(crate) fn add_edited_curve(
     source.only(tool.args)?;
     let (curve, refs) = resolve_curve_refs(doc, eval, source, tool)?;
     let (kind, recipe) = recipe(doc, source, tool)?;
-    let op = match &recipe {
+    let op = operation(kind, curve, recipe.as_ref());
+    let opts = (recipe, SurfacingEvalOptions::default());
+    let made = finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)?;
+    keep_or_replace(doc, source, tool, made)
+}
+
+/// Only a division can have more than one curve.
+fn operation(
+    kind: SurfacingCurveKind,
+    curve: NurbsCurve3D,
+    recipe: Option<&CurveEditRecipe>,
+) -> SurfacingOperation {
+    match recipe {
         Some(CurveEditRecipe::Divide { .. }) => SurfacingOperation::CurvePieces {
             kind,
             curves: vec![curve],
             parents: Vec::new(),
         },
         _ => SurfacingOperation::Curve3D { kind, curve },
-    };
-    let opts = (recipe, SurfacingEvalOptions::default());
-    let made = finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)?;
-    keep_or_replace(doc, source, tool, made)
+    }
 }
 
 fn keep_or_replace(
@@ -208,7 +217,6 @@ fn recipe(
     tool: &CurveTool,
 ) -> Result<Recipe, DomainError> {
     use SurfacingCurveKind as Kind;
-    let project = CurveEditRecipe::Project { direction: None };
     Ok(match tool.name {
         "reverse" => (Kind::ReverseCurve, None),
         REBUILD => (Kind::RebuildCurve, Some(rebuild(doc, source)?)),
@@ -219,19 +227,39 @@ fn recipe(
         }
         "offsetOnSurface" => return offset_recipe(doc, source),
         "trim" | "combine" | "tangentLine" => return from_two_curves(source, tool),
-        "project" => (Kind::ProjectedCurve, Some(project)),
-        "section" | "breakAtInflections" | "breakAtCrossings" => {
-            let division = division(doc, source, tool.name)?;
-            (
-                Kind::BrokenCurve,
-                Some(CurveEditRecipe::Divide { division }),
-            )
-        }
+        _ => return changed_curve(doc, source, tool),
+    })
+}
+
+fn cut(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+) -> Result<(SurfacingCurveKind, CurveEditRecipe), DomainError> {
+    let division = division(doc, source, tool.name)?;
+    Ok((
+        SurfacingCurveKind::BrokenCurve,
+        CurveEditRecipe::Divide { division },
+    ))
+}
+
+fn changed_curve(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+) -> Result<Recipe, DomainError> {
+    let (kind, recipe) = match tool.name {
+        "project" => (
+            SurfacingCurveKind::ProjectedCurve,
+            CurveEditRecipe::Project { direction: None },
+        ),
+        "section" | "breakAtInflections" | "breakAtCrossings" => cut(doc, source, tool)?,
         name => {
             let (kind, reshape) = reshape(doc, source, name)?;
-            (kind, Some(CurveEditRecipe::Reshape { reshape }))
+            (kind, CurveEditRecipe::Reshape { reshape })
         }
-    })
+    };
+    Ok((kind, Some(recipe)))
 }
 
 /// Each curve is seen along its direction. The usual direction is square to the plane of the curve.

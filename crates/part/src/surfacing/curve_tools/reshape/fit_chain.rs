@@ -35,9 +35,18 @@ pub(crate) fn fit_chain(pieces: &[NurbsCurve3D], fit: ChainFit) -> Result<NurbsC
     let Some(tolerance) = fit.tolerance else {
         return Ok(fitted_curve(&source, fit.degree, fit.spans)?.curve);
     };
+    fit_within(&source, fit, tolerance)
+}
+
+/// Add spans until the curve is in the tolerance.
+fn fit_within(
+    source: &NurbsCurve3D,
+    fit: ChainFit,
+    tolerance: f64,
+) -> Result<NurbsCurve3D, String> {
     let mut nearest = f64::INFINITY;
     for spans in fit.spans..=MOST_SPANS {
-        let made = fitted_curve(&source, fit.degree, spans)?;
+        let made = fitted_curve(source, fit.degree, spans)?;
         if made.max_deviation <= tolerance {
             return Ok(made.curve);
         }
@@ -56,15 +65,7 @@ fn head_to_tail(pieces: &[NurbsCurve3D]) -> Result<Vec<NurbsCurve3D>, String> {
     let [first, rest @ ..] = pieces else {
         return Err("got 0 curves: expected one curve or more to fit".into());
     };
-    let is_turned = rest.first().is_some_and(|next| {
-        let [start, end] = ends(first).map(|at| gap_to_ends(next, at));
-        start < end
-    });
-    let mut chain = vec![if is_turned {
-        reverse_curve(first)
-    } else {
-        first.clone()
-    }];
+    let mut chain = vec![before_next(first, rest.first())];
     for (index, piece) in rest.iter().enumerate() {
         let [_, reached] = ends(&chain[index]);
         let gap = gap_to_ends(piece, reached);
@@ -74,14 +75,31 @@ fn head_to_tail(pieces: &[NurbsCurve3D]) -> Result<Vec<NurbsCurve3D>, String> {
                 index + 2
             ));
         }
-        let [start, end] = ends(piece).map(|at| vec3::dist(at, reached));
-        chain.push(if end < start {
-            reverse_curve(piece)
-        } else {
-            piece.clone()
-        });
+        chain.push(from_place(piece, reached));
     }
     Ok(chain)
+}
+
+/// The first piece in the direction that ends at the next one.
+fn before_next(first: &NurbsCurve3D, next: Option<&NurbsCurve3D>) -> NurbsCurve3D {
+    let is_turned = next.is_some_and(|next| {
+        let [start, end] = ends(first).map(|at| gap_to_ends(next, at));
+        start < end
+    });
+    turned_if(is_turned, first)
+}
+
+fn turned_if(is_turned: bool, curve: &NurbsCurve3D) -> NurbsCurve3D {
+    match is_turned {
+        true => reverse_curve(curve),
+        false => curve.clone(),
+    }
+}
+
+/// The piece in the direction that starts at `reached`.
+fn from_place(piece: &NurbsCurve3D, reached: [f64; 3]) -> NurbsCurve3D {
+    let [start, end] = ends(piece).map(|at| vec3::dist(at, reached));
+    turned_if(end < start, piece)
 }
 
 fn ends(curve: &NurbsCurve3D) -> [[f64; 3]; 2] {

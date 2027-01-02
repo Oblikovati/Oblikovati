@@ -32,60 +32,56 @@ pub enum SurfacingCurveKind {
     BrokenCurve,
 }
 
+/// Each kind, the start of the name of its feature, and its name in the Model Browser.
+const NAMES: [(SurfacingCurveKind, &str, &str); 22] = {
+    use SurfacingCurveKind as Kind;
+    [
+        (Kind::CvCurve, "CvCurve", "CV Curve"),
+        (Kind::EditPointCurve, "EditPointCurve", "Edit-Point Curve"),
+        (Kind::BlendCurve, "BlendCurve", "Blend Curve"),
+        (Kind::KeypointCurve, "KeypointCurve", "Keypoint Curve"),
+        (Kind::CurveFillet, "CurveFillet", "Curve Fillet"),
+        (Kind::ReverseCurve, "ReverseCurve", "Reverse Curve"),
+        (Kind::RebuildCurve, "RebuildCurve", "Rebuild Curve"),
+        (Kind::FairCurve, "FairCurve", "Fair Curve"),
+        (Kind::PlanarizeCurve, "PlanarizeCurve", "Planarize Curve"),
+        (Kind::OffsetCurve, "OffsetCurve", "Offset Curve"),
+        (Kind::TrimmedCurve, "TrimmedCurve", "Trimmed Curve"),
+        (Kind::SectionCurve, "SectionCurve", "Section Curve"),
+        (Kind::ProjectedCurve, "ProjectedCurve", "Projected Curve"),
+        (Kind::CombinedCurve, "CombinedCurve", "Combined Curve"),
+        (Kind::TangentLine, "TangentLine", "Tangent Line"),
+        (Kind::ExtendedCurve, "ExtendedCurve", "Extended Curve"),
+        (Kind::StretchedCurve, "StretchedCurve", "Stretched Curve"),
+        (Kind::DuplicateCurve, "DuplicateCurve", "Duplicate Curve"),
+        (Kind::FittedCurve, "FittedCurve", "Fitted Curve"),
+        (Kind::RailedCurve, "TransformedCurve", "Transformed Curve"),
+        (
+            Kind::ProjectedTangent,
+            "ProjectedTangent",
+            "Projected Tangent",
+        ),
+        (Kind::BrokenCurve, "BrokenCurve", "Broken Curve"),
+    ]
+};
+
 impl SurfacingCurveKind {
     /// Default Model Browser feature name prefix for this curve kind.
     pub fn default_feature_prefix(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CvCurve",
-            Self::EditPointCurve => "EditPointCurve",
-            Self::BlendCurve => "BlendCurve",
-            Self::KeypointCurve => "KeypointCurve",
-            Self::CurveFillet => "CurveFillet",
-            Self::ReverseCurve => "ReverseCurve",
-            Self::RebuildCurve => "RebuildCurve",
-            Self::FairCurve => "FairCurve",
-            Self::PlanarizeCurve => "PlanarizeCurve",
-            Self::OffsetCurve => "OffsetCurve",
-            Self::TrimmedCurve => "TrimmedCurve",
-            Self::SectionCurve => "SectionCurve",
-            Self::ProjectedCurve => "ProjectedCurve",
-            Self::CombinedCurve => "CombinedCurve",
-            Self::TangentLine => "TangentLine",
-            Self::ExtendedCurve => "ExtendedCurve",
-            Self::StretchedCurve => "StretchedCurve",
-            Self::DuplicateCurve => "DuplicateCurve",
-            Self::FittedCurve => "FittedCurve",
-            Self::RailedCurve => "TransformedCurve",
-            Self::ProjectedTangent => "ProjectedTangent",
-            Self::BrokenCurve => "BrokenCurve",
-        }
+        self.names()[0]
     }
 
     /// Model Browser display kind label for this curve kind.
     pub fn browser_kind_name(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CV Curve",
-            Self::EditPointCurve => "Edit-Point Curve",
-            Self::BlendCurve => "Blend Curve",
-            Self::KeypointCurve => "Keypoint Curve",
-            Self::CurveFillet => "Curve Fillet",
-            Self::ReverseCurve => "Reverse Curve",
-            Self::RebuildCurve => "Rebuild Curve",
-            Self::FairCurve => "Fair Curve",
-            Self::PlanarizeCurve => "Planarize Curve",
-            Self::OffsetCurve => "Offset Curve",
-            Self::TrimmedCurve => "Trimmed Curve",
-            Self::SectionCurve => "Section Curve",
-            Self::ProjectedCurve => "Projected Curve",
-            Self::CombinedCurve => "Combined Curve",
-            Self::TangentLine => "Tangent Line",
-            Self::ExtendedCurve => "Extended Curve",
-            Self::StretchedCurve => "Stretched Curve",
-            Self::DuplicateCurve => "Duplicate Curve",
-            Self::FittedCurve => "Fitted Curve",
-            Self::RailedCurve => "Transformed Curve",
-            Self::ProjectedTangent => "Projected Tangent",
-            Self::BrokenCurve => "Broken Curve",
-        }
+        self.names()[1]
+    }
+
+    fn names(self) -> [&'static str; 2] {
+        let own = NAMES.iter().find(|(kind, ..)| *kind == self);
+        own.map_or(["Curve"; 2], |(_, prefix, name)| [*prefix, *name])
     }
 }
+
+#[cfg(test)]
+#[path = "curve_kind_tests.rs"]
+mod tests;

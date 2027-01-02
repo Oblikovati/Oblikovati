@@ -54,13 +54,7 @@ fn on_surface(
     let jet = SurfaceJet::of_patch(patch, uv);
     let normal = jet.normal();
     let normal = normal.ok_or_else(|| format!("surface at {uv:?}: it has no tangent plane"))?;
-    let along = match options.align {
-        TangentAlign::Normal => own,
-        TangentAlign::U => facing(jet.first[0], own),
-        TangentAlign::V => facing(jet.first[1], own),
-    };
-    let flat = vec3::sub(along, vec3::scale(normal, vec3::dot(along, normal)));
-    let along = turned(flat, own, options)?;
+    let along = turned(aligned(&jet, normal, own, options.align), own, options)?;
     let bend = section_curvature(&jet, normal, along).unwrap_or_default();
     Ok(Contact {
         at: patch.eval(uv[0], uv[1]),
@@ -68,6 +62,16 @@ fn on_surface(
         curvature: vec3::scale(normal, bend),
         length_factor: length_factor(options),
     })
+}
+
+/// The direction in the tangent plane that the alignment selects.
+fn aligned(jet: &SurfaceJet, normal: [f64; 3], own: [f64; 3], align: TangentAlign) -> [f64; 3] {
+    let along = match align {
+        TangentAlign::Normal => own,
+        TangentAlign::U => facing(jet.first[0], own),
+        TangentAlign::V => facing(jet.first[1], own),
+    };
+    vec3::sub(along, vec3::scale(normal, vec3::dot(along, normal)))
 }
 
 /// The tangents of two curves that cross give the direction between them.
@@ -81,34 +85,32 @@ fn at_crossing(
             "matchCurvature true: expected a surface, because two curves give no curvature".into(),
         );
     }
-    let mut tangents = [[0.0; 3]; 2];
-    let mut at = end;
-    for (index, curve) in curves.iter().enumerate() {
-        let (from, to) = curve.domain();
-        let nearest = closest_param_on_curve_norm(curve, end);
-        refuse_gap(
-            vec3::dist(curve.eval(from + nearest * (to - from)), end),
-            options,
-        )?;
-        let fraction = if index == 0 {
-            inside(nearest + options.parameter)?
-        } else {
-            nearest
-        };
-        let place = from + fraction * (to - from);
-        let tangent = curve.unit_tangent(place);
-        tangents[index] = tangent.ok_or("target curve: expected a tangent at the contact")?;
-        if index == 0 {
-            at = curve.eval(place);
-        }
-    }
-    let [first, second] = tangents.map(|tangent| facing(tangent, own));
+    let (at, first) = place_on(curves[0], end, options.parameter, options)?;
+    let (_, second) = place_on(curves[1], end, 0.0, options)?;
+    let [first, second] = [first, second].map(|tangent| facing(tangent, own));
     Ok(Contact {
         at,
         along: turned(vec3::add(first, second), own, options)?,
         curvature: [0.0; 3],
         length_factor: length_factor(options),
     })
+}
+
+/// The place on `curve` that is `step` of its range after the one nearest to `end`, and its tangent.
+fn place_on(
+    curve: &NurbsCurve3D,
+    end: [f64; 3],
+    step: f64,
+    options: &TangentProjection,
+) -> Result<PointAndTangent, String> {
+    let (from, to) = curve.domain();
+    let place = |fraction: f64| from + fraction * (to - from);
+    let nearest = closest_param_on_curve_norm(curve, end);
+    refuse_gap(vec3::dist(curve.eval(place(nearest)), end), options)?;
+    let moved = place(inside(nearest + step)?);
+    let tangent = curve.unit_tangent(moved);
+    let tangent = tangent.ok_or("target curve: expected a tangent at the contact")?;
+    Ok((curve.eval(moved), tangent))
 }
 
 fn refuse_gap(gap: f64, options: &TangentProjection) -> Result<(), String> {

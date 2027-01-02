@@ -62,6 +62,14 @@ impl<'a> CurveInputs<'a> {
         given.map(|curve| self.read_curve(key, curve)).collect()
     }
 
+    /// Read the curve, or all curves of the list, in argument `key`.
+    fn one_or_listed(&mut self, key: &str) -> Result<(), DomainError> {
+        match self.args.get(key) {
+            Some(Value::Array(_)) => self.listed_curves(key).map(drop),
+            _ => self.curve(key).map(drop),
+        }
+    }
+
     fn read_curve(&mut self, key: &str, given: Value) -> Result<NurbsCurve3D, DomainError> {
         let label = format!("{} {key} {given}", self.kind);
         self.count += 1;
@@ -112,14 +120,10 @@ pub(super) fn followed_curves(
     source: SourceArgs<'_>,
     (first, others): (&str, &[&str]),
 ) -> Result<(NurbsCurve3D, SurfacingInputRefs), DomainError> {
-    let args = source.args;
-    let mut curves = CurveInputs::new(doc, eval, args, source.kind);
+    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
     let curve = curves.curve(first)?;
     for key in others {
-        match args.get(key) {
-            Some(Value::Array(_)) => curves.listed_curves(key).map(|_| ())?,
-            _ => curves.curve(key).map(|_| ())?,
-        }
+        curves.one_or_listed(key)?;
     }
     let refs = curves.references()?;
     match refs.sketch_curve_refs.is_empty() {

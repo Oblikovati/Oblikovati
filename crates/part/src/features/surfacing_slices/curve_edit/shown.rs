@@ -45,33 +45,36 @@ fn shown_plane(edited: &SurfacingFeatureDefinition) -> PanelValue {
     sel_val(references.filter_map(shown_reference).collect())
 }
 
+/// The operation that makes each kind of curve.
+const MADE_BY: [(SurfacingCurveKind, &str); 14] = [
+    (SurfacingCurveKind::ReverseCurve, "Reverse"),
+    (SurfacingCurveKind::RebuildCurve, "Rebuild"),
+    (SurfacingCurveKind::FairCurve, "Fair"),
+    (SurfacingCurveKind::OffsetCurve, "Offset"),
+    (SurfacingCurveKind::TrimmedCurve, "Trim"),
+    (SurfacingCurveKind::ProjectedCurve, "Project"),
+    (SurfacingCurveKind::CombinedCurve, "Combine"),
+    (SurfacingCurveKind::TangentLine, "Line Tangent"),
+    (SurfacingCurveKind::ExtendedCurve, "Add Points"),
+    (SurfacingCurveKind::StretchedCurve, "Stretch"),
+    (SurfacingCurveKind::DuplicateCurve, "Duplicate"),
+    (SurfacingCurveKind::FittedCurve, "Fit"),
+    (SurfacingCurveKind::RailedCurve, "Transform to Rails"),
+    (SurfacingCurveKind::ProjectedTangent, "Project Tangent"),
+];
+
 /// A curve of a different tool shows no operation, and the edit then refuses the feature.
 fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
     let kind = match edited.operation() {
         SurfacingOperation::CurvePieces { .. } => return shown_cuts(edited),
-        SurfacingOperation::Curve3D { kind, .. } => kind,
+        SurfacingOperation::Curve3D { kind, .. } => *kind,
         _ => return "",
     };
-    match kind {
-        SurfacingCurveKind::ReverseCurve => "Reverse",
-        SurfacingCurveKind::RebuildCurve => "Rebuild",
-        SurfacingCurveKind::FairCurve => "Fair",
-        SurfacingCurveKind::OffsetCurve if !edited.input_refs().body_refs.is_empty() => {
-            "Offset on Surface"
-        }
-        SurfacingCurveKind::OffsetCurve => "Offset",
-        SurfacingCurveKind::TrimmedCurve => "Trim",
-        SurfacingCurveKind::ProjectedCurve => "Project",
-        SurfacingCurveKind::CombinedCurve => "Combine",
-        SurfacingCurveKind::TangentLine => "Line Tangent",
-        SurfacingCurveKind::ExtendedCurve => "Add Points",
-        SurfacingCurveKind::StretchedCurve => "Stretch",
-        SurfacingCurveKind::DuplicateCurve => "Duplicate",
-        SurfacingCurveKind::FittedCurve => "Fit",
-        SurfacingCurveKind::RailedCurve => "Transform to Rails",
-        SurfacingCurveKind::ProjectedTangent => "Project Tangent",
-        _ => "",
+    if kind == SurfacingCurveKind::OffsetCurve && !edited.input_refs().body_refs.is_empty() {
+        return "Offset on Surface";
     }
+    let found = MADE_BY.iter().find(|(made, _)| *made == kind);
+    found.map_or("", |(_, label)| *label)
 }
 
 fn shown_cuts(edited: &SurfacingFeatureDefinition) -> &'static str {
