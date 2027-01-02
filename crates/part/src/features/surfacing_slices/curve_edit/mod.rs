@@ -6,6 +6,7 @@
 mod division_args;
 pub(crate) mod fit;
 mod panel;
+pub(crate) mod rail_gap;
 mod rebuild;
 mod refit;
 mod reshape_args;
