@@ -231,7 +231,9 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
         let body = part
             .body(id)
             .unwrap_or_else(|| panic!("{name}: expected evaluated NamedSolid body"));
-        assert!(body.is_surface(), "{name}: expected surface body");
+        // The cage of SubdSurface1 is closed, thus its surface contains a volume.
+        let is_closed = name == "SubdSurface1";
+        assert_eq!(body.is_surface(), !is_closed, "{name}: type of the body");
         let area = total_surface_area_cm2(body, &history, doc);
         assert!(
             (min_area..=max_area).contains(&area),

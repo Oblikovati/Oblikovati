@@ -297,7 +297,7 @@ fn promote_non_parametric_base_and_all_freeform_primitives() {
     ];
     for (i, prim) in ff_cases.into_iter().enumerate() {
         let def = FreeformDefinition::from_recipe(FreeformRecipe {
-            version: 1,
+            version: crate::feature::freeform::FORM_VERSION,
             finished: true,
             primitives: vec![prim],
             thickens: vec![],

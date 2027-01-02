@@ -289,7 +289,9 @@ fn a_filled_hole_has_one_face_or_several() {
 #[test]
 fn a_new_loop_with_edge_flow_stays_on_the_sides_of_a_cylinder() {
     let mut part = fixture();
-    let args = json!({ "radius": "5 cm", "height": "10 cm", "facesAround": 8, "facesAlong": 1 });
+    let args = json!({
+        "radius": "5 cm", "height": "10 cm", "facesAround": 8, "facesAlong": 1, "capped": false
+    });
     part.add("freeformCylinder", args);
     let id = part.doc.shown_forms()[0];
     let values = [
@@ -302,7 +304,9 @@ fn a_new_loop_with_edge_flow_stays_on_the_sides_of_a_cylinder() {
     part.panel(Kind::EditSubdiv, &values);
     let made = part.doc.shown_forms()[0];
     let places = cage_of(&mut part, made).vertices.unwrap();
-    let is_on_side = |at: &[f64; 3]| (at[0].hypot(at[1]) - 5.0).abs() < 1e-6;
+    // The cage of a smooth cylinder with 8 faces is larger than its surface.
+    let radius = 15.0 / (2.0 + std::f64::consts::FRAC_PI_4.cos());
+    let is_on_side = |at: &[f64; 3]| (at[0].hypot(at[1]) - radius).abs() < 1e-6;
     assert!(places.iter().all(is_on_side), "{places:?}");
     let ring = places.iter().filter(|at| (at[2] - 5.0).abs() < 1e-6);
     assert_eq!((places.len(), ring.count()), (24, 8), "{places:?}");
