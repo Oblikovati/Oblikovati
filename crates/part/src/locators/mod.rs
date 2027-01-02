@@ -30,6 +30,7 @@ mod contact_analysis_tests;
 mod continuity;
 #[cfg(test)]
 mod continuity_tests;
+mod continuity_verdict;
 mod curvature_comb;
 mod curve_chain;
 mod curve_continuity;

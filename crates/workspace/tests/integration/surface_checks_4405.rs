@@ -81,3 +81,28 @@ fn active_means_the_selection_of_the_workspace() {
     assert_eq!(count(json!([key])), 1);
     assert_eq!(count(json!([format!("body:{key}")])), 1);
 }
+
+/// A request adds, changes, and deletes a locator, each in one step.
+#[test]
+fn each_change_of_a_locator_is_one_undo_step() {
+    let (mut part, key) = narrow_part();
+    let id = part.document();
+    let request = json!({
+        "kind": "patchPrecision", "anchors": [format!("body:{key}")], "name": "lines"
+    });
+    call(&part.host(), METHOD_LOCATORS_ADD, request);
+    let hide = json!({"id": 1, "visible": false});
+    call(&part.host(), METHOD_LOCATORS_EDIT, hide);
+    call(&part.host(), METHOD_LOCATORS_DELETE, json!({"all": true}));
+    let mut states = Vec::new();
+    for _ in 0..3 {
+        part.workspace.undo(id).expect("undo");
+        let all = call(&part.host(), METHOD_LOCATORS_LIST, json!({}));
+        let shown = all["locators"].as_array().expect("locators").first();
+        states.push(shown.map(|it| it["visible"].clone()));
+    }
+    assert_eq!(states, [Some(json!(false)), Some(json!(true)), None]);
+    let wrong = json!({"kind": "distance", "anchors": []});
+    let cause = call_err(&part.host(), METHOD_LOCATORS_ADD, wrong);
+    assert!(cause.contains("0 selected items"), "{cause}");
+}

@@ -5,7 +5,7 @@ use super::*;
 
 #[test]
 fn a_method_without_a_host_names_what_it_needs() {
-    assert_eq!(missing_part(METHOD_LOCATORS_LIST), Some(NO_ROUTE));
+    assert_eq!(missing_part(METHOD_SELECTION_SETS_LIST), Some(NO_ROUTE));
     assert_eq!(missing_part(METHOD_BODY_KEYS), Some(NO_FUNCTION));
     assert_eq!(missing_part(METHOD_BODY_LIST), None);
 }

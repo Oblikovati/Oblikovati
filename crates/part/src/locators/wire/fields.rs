@@ -7,7 +7,12 @@
 use crate::{
     PartDocument,
     features::wire_helpers::wire_err,
-    locators::{LocatorOptions, list_field::ListField, number_field::NumberField},
+    locators::{
+        LocatorOptions,
+        list_field::ListField,
+        number_field::NumberField,
+        panel::{END, MODE, PROJECTED, START},
+    },
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
@@ -97,6 +102,35 @@ impl<'a> RequestFields<'a> {
             }
             other => Err(wire_err(subject, format!("{wanted:?}, got {other:?}"))),
         }
+    }
+
+    /// A press of a button changes the switch that it has.
+    pub(super) fn press(&mut self, id: &str) {
+        self.fields.push((id.to_owned(), PanelValue::Toggle(true)));
+    }
+
+    /// The direction on which a value is projected is the view that the options get.
+    pub(super) fn project(&mut self) {
+        let mode = PanelValue::Choice(PROJECTED.to_owned());
+        self.fields.push((MODE.to_owned(), mode));
+    }
+
+    /// The part from `start` to `end`. A range must be correct after each field, thus it opens first.
+    pub(super) fn range(&mut self, [start, end]: [f64; 2]) {
+        for (id, part) in [(START, 0.0), (END, end), (START, start)] {
+            let part = Quantity::new(part, Dimension::Unitless);
+            self.fields
+                .push((id.to_owned(), PanelValue::Quantity(part)));
+        }
+    }
+
+    pub(super) fn words(&mut self, id: &str, words: &str) {
+        self.fields
+            .push((id.to_owned(), PanelValue::Text(words.to_owned())));
+    }
+
+    pub(super) fn into_fields(self) -> Vec<(String, PanelValue)> {
+        self.fields
     }
 
     pub(super) fn options(&self) -> Result<LocatorOptions, DomainError> {

@@ -91,7 +91,7 @@ impl PartDocument {
         Ok(())
     }
 
-    fn locator(&self, id: u64) -> Result<&Locator, DomainError> {
+    pub(super) fn locator(&self, id: u64) -> Result<&Locator, DomainError> {
         let found = self.extras.locators.iter().find(|locator| locator.id == id);
         found.ok_or_else(|| refused(format!("locator {id}"), "a locator of this part"))
     }
@@ -109,7 +109,7 @@ impl PartDocument {
 }
 
 /// The changed options can want fewer items than the locator has, but not more.
-fn keep_wanted_items(locator: &mut Locator) -> Result<(), DomainError> {
+pub(super) fn keep_wanted_items(locator: &mut Locator) -> Result<(), DomainError> {
     let tool = locator.kind.tool();
     let (wanted, count) = (
         tool.wanted_slots(&locator.options).len(),
