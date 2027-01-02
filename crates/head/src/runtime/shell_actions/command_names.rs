@@ -276,6 +276,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Bridge",
     ),
     (
+        "Surface.MeshPosition",
+        "Surface.EditMesh",
+        "operation",
+        "Position",
+    ),
+    (
         "Surface.MeshMerge",
         "Surface.EditMesh",
         "operation",

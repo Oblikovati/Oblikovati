@@ -7,11 +7,12 @@ use super::{
 use crate::{
     surfacing::{
         mesh::{
-            HoleFillReport, MeshBridge, PatchShape, Rays, SmoothLimits, TriangleMesh, bridged_mesh,
-            curve_path, cut_mesh, decimate_mesh_shortest_edge, divided_mesh, fill_boundary_holes,
-            joined_meshes, mended_mesh, mesh_deviation, mesh_offset, mesh_offset_shell,
-            patched_holes, projected_along, reduced_within, reversed_shells, smoothed_mesh,
-            stitch_borders, taubin_smooth_mesh, vertices_at_places, weld_duplicate_vertices,
+            HoleFillReport, MeshBridge, PatchShape, Rays, SmoothLimits, TriangleMesh, aligned_mesh,
+            bridged_mesh, curve_path, cut_mesh, decimate_mesh_shortest_edge, divided_mesh,
+            fill_boundary_holes, joined_meshes, mended_mesh, mesh_deviation, mesh_offset,
+            mesh_offset_shell, patched_holes, projected_along, reduced_within, reversed_shells,
+            smoothed_mesh, stitch_borders, taubin_smooth_mesh, vertices_at_places,
+            weld_duplicate_vertices,
         },
         primary_surfaces::PrimarySurfaceError,
     },
@@ -96,7 +97,7 @@ fn new_edit(
         K::MeshStitch => stitch_borders(&welded, factor).map_err(refused),
         K::MeshMerge => Ok(welded),
         K::MeshRepair if inputs.only_check => Ok(mesh.clone()),
-        K::MeshBridge => bridge(mesh, &welded, inputs),
+        K::MeshBridge | K::MeshPosition => from_source(mesh, &welded, inputs),
         _ => edited_by_inputs(kind, &welded, factor, inputs),
     }
 }
@@ -122,10 +123,23 @@ fn patch(mesh: &TriangleMesh, longest: f64, inputs: &MeshToolInputs) -> EditedMe
     patched_holes(mesh, (longest, inputs.tolerance), &inputs.borders).map_err(refused)
 }
 
+/// The tools that use the vertices of the source. A position changes only their places.
+fn from_source(
+    source: &TriangleMesh,
+    welded: &TriangleMesh,
+    inputs: &MeshToolInputs,
+) -> EditedMesh {
+    match &inputs.position {
+        Some(position) => aligned_mesh(source, position).map_err(refused),
+        None => bridge(source, welded, inputs),
+    }
+}
+
 /// The runs have the numbers of the source, and its welded copy can have fewer vertices.
 fn bridge(source: &TriangleMesh, welded: &TriangleMesh, inputs: &MeshToolInputs) -> EditedMesh {
     let bridge = inputs.bridge.as_ref();
-    let bridge = bridge.ok_or_else(|| refused("mesh bridge: expected two runs, got none"))?;
+    let bridge =
+        bridge.ok_or_else(|| refused("mesh bridge: expected two runs or a target, got none"))?;
     let own = |run: &[usize]| vertices_at_places(source, run, welded).map_err(refused);
     let bridge = MeshBridge {
         first: own(&bridge.first)?,

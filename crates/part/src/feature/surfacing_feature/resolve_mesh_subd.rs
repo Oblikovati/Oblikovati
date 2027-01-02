@@ -84,7 +84,8 @@ pub(super) fn build_grid_quads(nu: usize, nv: usize) -> Vec<Vec<usize>> {
     faces
 }
 
-/// Read the sources of a mesh tool again. Only a cut with a history has a reference to a curve.
+/// Read the sources of a mesh tool again. Only a cut with a history has a reference to a curve, and
+/// only a position has a target.
 pub(super) fn refresh_mesh(
     (mesh, inputs): (&mut TriangleMesh, &mut MeshToolInputs),
     ctx: &ResolveCtx<'_>,
@@ -92,7 +93,15 @@ pub(super) fn refresh_mesh(
     if let Some(curve) = ctx.curve_at(0)? {
         inputs.curve = Some(curve);
     }
-    refresh_mesh_surface(mesh, ctx)
+    let Some(position) = &mut inputs.position else {
+        return refresh_mesh_surface(mesh, ctx);
+    };
+    // The second body is the target, which does not become a part of the mesh.
+    let sources = [&mut *mesh, &mut position.target];
+    for (made, source) in sources.into_iter().zip(&ctx.refs.body_refs) {
+        *made = mesh_of_body(ctx.snapshot, source, ctx.self_id)?;
+    }
+    Ok(())
 }
 
 /// Refresh `SurfacingOperation::MeshSurface` from its referenced upstream body, if any.
@@ -101,7 +110,7 @@ fn refresh_mesh_surface(mesh: &mut TriangleMesh, ctx: &ResolveCtx<'_>) -> Result
         return Ok(());
     };
     *mesh = mesh_of_body(ctx.snapshot, r, ctx.self_id)?;
-    // Only a merge has more than one source.
+    // A merge and a bridge can have more than one source.
     let others = ctx.refs.body_refs.iter().skip(1);
     let others = others.map(|it| mesh_of_body(ctx.snapshot, it, ctx.self_id));
     let others = others.collect::<Result<Vec<_>, _>>()?;

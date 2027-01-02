@@ -5,6 +5,7 @@
 use super::super::{
     curves::NurbsCurve3D,
     primary_surfaces::{NurbsSurfacePatch, orthogonal_unit, primitive_plane},
+    symmetric_eigen::symmetric_eigen,
     trim_extend::trim_surface_to_regions,
 };
 use super::{
@@ -315,46 +316,11 @@ fn covariance_3x3(points: &[[f64; 3]], centroid: [f64; 3]) -> [[f64; 3]; 3] {
     cov
 }
 
-/// Jacobi eigensolver for a 3x3 symmetric matrix, returning the unit eigenvector
-/// corresponding to the smallest eigenvalue.
-pub(super) fn smallest_eigenvector_3x3(mut a: [[f64; 3]; 3]) -> [f64; 3] {
-    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    for _ in 0..24 {
-        let (p, q, max_off) = max_off_diagonal_3x3(&a);
-        if max_off < crate::tolerances::MACHINE_GUARD_TOL {
-            break;
-        }
-        jacobi_rotate_3x3(&mut a, &mut v, p, q);
-    }
-    let min_idx = (1..3).fold(0, |m, i| if a[i][i] < a[m][m] { i } else { m });
-    vec3::normalize([v[0][min_idx], v[1][min_idx], v[2][min_idx]], GEOM_EPS)
-        .unwrap_or([0.0, 0.0, 1.0])
-}
-
-fn max_off_diagonal_3x3(a: &[[f64; 3]; 3]) -> (usize, usize, f64) {
-    let (mut p, mut q, mut max_off) = (0, 1, a[0][1].abs());
-    for (i, j) in [(0, 2), (1, 2)] {
-        if a[i][j].abs() > max_off {
-            (p, q, max_off) = (i, j, a[i][j].abs());
-        }
-    }
-    (p, q, max_off)
-}
-
-fn jacobi_rotate_3x3(a: &mut [[f64; 3]; 3], v: &mut [[f64; 3]; 3], p: usize, q: usize) {
-    let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
-    let tau = (aqq - app) / (2.0 * apq);
-    let t = tau.signum() / (tau.abs() + (1.0 + tau * tau).sqrt());
-    let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
-    (a[p][p], a[q][q], a[p][q], a[q][p]) = (app - t * apq, aqq + t * apq, 0.0, 0.0);
-    let r = 3 - p - q;
-    let (arp, arq) = (a[r][p], a[r][q]);
-    (a[r][p], a[p][r]) = (c * arp - s * arq, c * arp - s * arq);
-    (a[r][q], a[q][r]) = (s * arp + c * arq, s * arp + c * arq);
-    for row in v {
-        let (vp, vq) = (row[p], row[q]);
-        (row[p], row[q]) = (c * vp - s * vq, s * vp + c * vq);
-    }
+/// The unit eigenvector of a symmetric matrix for its smallest eigenvalue.
+pub(super) fn smallest_eigenvector_3x3(matrix: [[f64; 3]; 3]) -> [f64; 3] {
+    let (sizes, v) = symmetric_eigen(matrix, 24);
+    let least = (1..3).fold(0, |m, i| if sizes[i] < sizes[m] { i } else { m });
+    vec3::normalize([v[0][least], v[1][least], v[2][least]], GEOM_EPS).unwrap_or([0.0, 0.0, 1.0])
 }
 
 fn safe_surface_normal(patch: &NurbsSurfacePatch, u: f64, v: f64) -> Result<[f64; 3], String> {

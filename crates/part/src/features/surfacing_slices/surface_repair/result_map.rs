@@ -62,12 +62,13 @@ pub(crate) fn result_display(
     let SurfacingOperation::MeshSurface { mesh, inputs, .. } = operation else {
         return None;
     };
-    if !shows_display(values) {
-        return None;
-    }
     match repair::shows_problems(values) {
         true => problems(mesh, inputs),
-        false => deviation_map(doc, [mesh, &result_of(operation)?], values),
+        false if !is_on(values) => None,
+        false => {
+            let base = inputs.position.as_ref().map_or(mesh, |it| &it.target);
+            deviation_map(doc, [base, &result_of(operation)?], values)
+        }
     }
 }
 
@@ -105,7 +106,7 @@ fn problems(mesh: &TriangleMesh, inputs: &MeshToolInputs) -> Option<ShownLocator
     })
 }
 
-/// The result with the color of its distance from the source at each vertex.
+/// The result with the color of its distance from the source, or from the target, at each vertex.
 fn deviation_map(
     doc: &PartDocument,
     [source, result]: [&TriangleMesh; 2],

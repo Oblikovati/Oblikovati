@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the panel of a mesh tool tells of its result (#4405).
-use super::{bridge, reduce, repair, smooth, subset};
+use super::{bridge, position, reduce, repair, smooth, subset};
 use crate::{
     feature::surfacing_feature::{
         MeasuredMesh, SurfacingMeshKind, SurfacingOperation, measured_edit,
@@ -13,13 +13,15 @@ use crate::{
 ///
 /// Example: `is_measured_mesh(definition.operation())` is true for a mesh repair.
 pub(crate) fn is_measured_mesh(operation: &SurfacingOperation) -> bool {
-    use SurfacingMeshKind::{MeshBridge, MeshReduce, MeshRepair, MeshSmooth, MeshSubset};
+    use SurfacingMeshKind::{
+        MeshBridge, MeshPosition, MeshReduce, MeshRepair, MeshSmooth, MeshSubset,
+    };
     let SurfacingOperation::MeshSurface { kind, .. } = operation else {
         return false;
     };
     matches!(
         kind,
-        MeshBridge | MeshRepair | MeshReduce | MeshSmooth | MeshSubset
+        MeshBridge | MeshPosition | MeshRepair | MeshReduce | MeshSmooth | MeshSubset
     )
 }
 
@@ -48,13 +50,15 @@ fn measured_lines(operation: &SurfacingOperation) -> Option<Vec<String>> {
         return None;
     };
     let source = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).ok()?;
-    let settings = mesh_numbers(operation)?;
     match kind {
         SurfacingMeshKind::MeshRepair => Some(repair::result_lines(&source, inputs)),
         SurfacingMeshKind::MeshSubset => subset::result_lines(&source, inputs),
         _ => {
-            let made = measured_edit(*kind, mesh, settings, inputs).ok()?;
-            Some(changed_lines(*kind, &source, &made))
+            let made = measured_edit(*kind, mesh, mesh_numbers(operation)?, inputs).ok()?;
+            Some(match inputs.position {
+                Some(_) => position::result_lines(&made.mesh, inputs),
+                None => changed_lines(*kind, &source, &made),
+            })
         }
     }
 }

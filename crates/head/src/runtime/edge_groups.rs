@@ -86,7 +86,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         at: [i32; 2],
         item: Result<Option<String>, String>,
     ) -> Result<Option<String>, String> {
-        if field.id == SelectorKind::SURFACE_POINTS {
+        if SelectorKind::takes_surface_points(&field.id) {
             return self.surface_point_at(at);
         }
         if self.takes_iso_curve(field) && matches!(item, Ok(None)) {

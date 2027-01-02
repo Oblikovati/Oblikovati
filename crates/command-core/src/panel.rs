@@ -42,6 +42,20 @@ impl SelectorKind {
     /// ```
     pub const SURFACE_POINTS: &str = "surface_points";
 
+    /// True for a field with points at each place of a surface. A panel with two of these fields has
+    /// a word before [`Self::SURFACE_POINTS`] in each identifier.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// assert!(SelectorKind::takes_surface_points("source_surface_points"));
+    /// assert!(!SelectorKind::takes_surface_points("points"));
+    /// ```
+    #[must_use]
+    pub fn takes_surface_points(field: &str) -> bool {
+        field.ends_with(Self::SURFACE_POINTS)
+    }
+
     /// True when `item` of a [`Self::Section`] field is an open curve or an edge, and not a closed
     /// profile. A sketch without a part stands for its only profile.
     ///

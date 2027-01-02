@@ -13,6 +13,7 @@ mod edit_args_tests;
 mod entity_places_tests;
 mod mesh_tools;
 mod panel;
+mod position;
 mod reduce;
 mod region_fields;
 mod repair;
@@ -95,7 +96,7 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Subset|Intersect|Boundaries]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Subset|Delete|Bridge|Position|Intersect|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,

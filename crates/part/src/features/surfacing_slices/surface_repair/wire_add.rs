@@ -5,6 +5,7 @@ use super::{
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
     panel::BORDERS,
+    position,
     reduce::{self, ReduceLimit},
     smooth, subset,
     wire_inputs::tool_inputs,
@@ -14,7 +15,7 @@ use crate::{
     feature::{
         non_parametric_base::BrepBodyModel,
         surfacing_feature::{
-            FLAT_PATCH, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
+            FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
             SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, mesh_of_body,
         },
     },
@@ -44,9 +45,6 @@ pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
         ("quality", &["faired", "flat"]),
     ],
     limited: &[
-        ("target", &[]),
-        ("pointPairs", &[]),
-        ("maxIterations", &["0"]),
         ("edgeDistance", &[]),
         ("samplingFactor", &["0"]),
         ("createFillet", &["false"]),
@@ -125,19 +123,33 @@ fn mesh_operation(
     source: SourceArgs<'_>,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
     let (kind, iterations, factor) = mesh_settings(doc, source)?;
-    let (body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
+    let (mut body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
     let (inputs, curves) = match kind {
         SurfacingMeshKind::MeshCut => cut::cut_inputs(doc, eval, source)?,
+        SurfacingMeshKind::MeshPosition => {
+            let inputs = position::inputs(doc, eval, (source, &mesh), &mut body_refs)?;
+            (inputs, Vec::new())
+        }
         _ => (tool_inputs(doc, source, (kind, &mesh))?, Vec::new()),
     };
-    let op = SurfacingOperation::MeshSurface {
+    Ok((
+        mesh_tool_operation((kind, iterations, factor), mesh, inputs),
+        mesh_refs(body_refs, curves),
+    ))
+}
+
+fn mesh_tool_operation(
+    (kind, iterations, factor): MeshSettings,
+    mesh: TriangleMesh,
+    inputs: MeshToolInputs,
+) -> SurfacingOperation {
+    SurfacingOperation::MeshSurface {
         kind,
         mesh,
         iterations,
         factor,
         inputs,
-    };
-    Ok((op, mesh_refs(body_refs, curves)))
+    }
 }
 
 fn mesh_refs(
@@ -166,7 +178,7 @@ fn mesh_targets(
     let keys = mesh_keys(kind, source)?;
     let found = keys
         .iter()
-        .map(|key| resolve_mesh_target(doc, eval, source, key));
+        .map(|key| resolve_mesh_target(doc, eval, (source, "surface"), key));
     let found = found.collect::<Result<Vec<_>, _>>()?;
     let (surfaces, meshes): (Vec<_>, Vec<_>) = found.into_iter().unzip();
     // Each triangle of a mesh is a face, thus two keys can be on one mesh (#4405).
@@ -198,14 +210,17 @@ fn mesh_keys(kind: SurfacingMeshKind, source: SourceArgs<'_>) -> Result<Vec<Stri
     }
 }
 
-fn resolve_mesh_target(
+/// The reference and the mesh of the body `key`, which is the argument `name`.
+///
+/// Example: `let (reference, mesh) = resolve_mesh_target(doc, eval, (source, "target"), key)?;`
+pub(super) fn resolve_mesh_target(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    source: SourceArgs<'_>,
+    (source, name): (SourceArgs<'_>, &str),
     key: &str,
 ) -> Result<(SurfacingGeometryRef, TriangleMesh), DomainError> {
     let selector = selected_body(key);
-    let label = source.label("surface");
+    let label = source.label(name);
     let surface = surface_reference(doc, eval, &selector, &label)?;
     let sources = live_sources(doc, eval)?;
     let mesh = mesh_of_body(&sources, &surface, doc.first_rolled_back())
@@ -338,6 +353,7 @@ fn operation_keys(operation: &str) -> (SurfacingMeshKind, &'static [&'static str
     match operation {
         "merge" => (K::MeshMerge, &["surfaces", "operation"]),
         bridge::BRIDGE => (K::MeshBridge, bridge::KEYS),
+        position::POSITION => (K::MeshPosition, position::KEYS),
         "reverse" => (K::MeshReverse, &["component", "near"]),
         "repair" => (K::MeshRepair, REPAIR_KEYS),
         cut::CUT => (K::MeshCut, cut::KEYS),

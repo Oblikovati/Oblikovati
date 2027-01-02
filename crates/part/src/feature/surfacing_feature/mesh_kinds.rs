@@ -3,7 +3,7 @@
 use super::kinds::is_zero_f64;
 use crate::surfacing::{
     NurbsCurve3D,
-    mesh::{MeshBridge, MeshRegion, SmoothLimits},
+    mesh::{MeshBridge, MeshPosition, MeshRegion, SmoothLimits},
 };
 use serde::{Deserialize, Serialize};
 
@@ -54,6 +54,8 @@ pub enum SurfacingMeshKind {
     MeshSubset,
     /// A band of triangles between two border runs.
     MeshBridge,
+    /// The mesh at its best place on another mesh.
+    MeshPosition,
 }
 
 /// The [`MeshToolInputs::piece`] of a feature that keeps the two regions.
@@ -109,6 +111,9 @@ pub struct MeshToolInputs {
     /// The border runs that a bridge connects, with the numbers of the vertices of the source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bridge: Option<MeshBridge>,
+    /// The other mesh to which the mesh goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<MeshPosition>,
 }
 
 impl MeshToolInputs {
@@ -136,6 +141,7 @@ impl SurfacingMeshKind {
             Self::MeshCut => "MeshCut",
             Self::MeshSubset => "MeshSubset",
             Self::MeshBridge => "MeshBridge",
+            Self::MeshPosition => "MeshPosition",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -157,6 +163,7 @@ impl SurfacingMeshKind {
             Self::MeshCut => "Mesh Cut",
             Self::MeshSubset => "Mesh Subset",
             Self::MeshBridge => "Mesh Bridge",
+            Self::MeshPosition => "Mesh Positioning",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

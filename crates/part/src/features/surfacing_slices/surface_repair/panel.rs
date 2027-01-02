@@ -8,7 +8,7 @@ use super::{
     curves::{boundary_curves, crossing_curves},
     cut,
     mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
-    reduce, region_fields, repair, result_map, smooth, subset,
+    position, reduce, region_fields, repair, result_map, smooth, subset,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -97,6 +97,7 @@ const COMMON: &[FieldBlueprint] = &[
 /// The button of an operation does the same as OK, and the operation gives its text.
 const BUTTONS: &[FieldBlueprint] = &[
     RESET,
+    position::UNDO_BUTTON,
     window_button(PanelControlSpec::PREVIEW, "Patch View"),
     window_button(PanelControlSpec::ACCEPT, ""),
     window_button(PanelControlSpec::DONE, "Done"),
@@ -112,6 +113,7 @@ const GROUPS: &[&[FieldBlueprint]] = &[
     region_fields::STEP_BUTTONS,
     subset::ROWS,
     bridge::ROWS,
+    position::ROWS,
     BUTTONS,
 ];
 
@@ -138,8 +140,10 @@ const ALL_FIELDS: [FieldBlueprint; FIELD_COUNT] = {
     all
 };
 
-pub(super) const EDIT_MESH: &[SectionBlueprint] =
-    &[open_section("edit_mesh", "Edit Mesh", &ALL_FIELDS)];
+pub(super) const EDIT_MESH: &[SectionBlueprint] = &[
+    open_section("edit_mesh", "Edit Mesh", &ALL_FIELDS),
+    position::ADVANCED,
+];
 
 fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     input.single_pick("surfaces")?;
@@ -156,23 +160,27 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     let name = input.choice_as("operation", MESH_TOOLS)?;
     let tool = chosen_tool(input.values());
     // Each operation reads only its own fields, and the view uses the settings of the map.
-    let others = ALL_FIELDS.iter().map(|field| field.id()).skip(2);
+    let others = ALL_FIELDS.iter().chain(position::ADVANCED.fields);
+    let others = others.map(|field| field.id()).skip(2);
     input.not_applicable(&others.collect::<Vec<_>>());
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
         bridge::BRIDGE => bridge::request(input),
-        cut::CUT | subset::SUBSET | subset::DELETE_REGION => part_request(input, name),
+        cut::CUT | subset::SUBSET | subset::DELETE_REGION | position::POSITION => {
+            one_mesh_request(input, name)
+        }
         _ => edit_request(input, name, tool.fields),
     }
 }
 
-/// The tools that work on a part of one mesh.
-fn part_request(input: &mut PanelInput<'_>, name: &str) -> Result<PanelRequest, DomainError> {
+/// The tools that read the other inputs for one mesh themselves.
+fn one_mesh_request(input: &mut PanelInput<'_>, name: &str) -> Result<PanelRequest, DomainError> {
     let surface = target(input)?;
     match name {
         cut::CUT => cut::cut_request(input, surface),
         subset::SUBSET => subset::request(input, surface),
+        position::POSITION => position::request(input, surface),
         _ => subset::delete_request(input, surface),
     }
 }
@@ -275,10 +283,10 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
     let Some((tool, mut shown)) = shown_tool(def) else {
         return InitialPanelValues::new();
     };
-    shown.extend(panel_map([
-        ("surfaces", shown_surfaces(def)),
-        ("operation", shown_choice(MESH_TOOLS, tool)),
-    ]));
+    shown.extend(panel_map([("operation", shown_choice(MESH_TOOLS, tool))]));
+    // A position shows its second source in a field of its own.
+    let meshes = || shown_surfaces(def);
+    shown.entry("surfaces".into()).or_insert_with(meshes);
     shown
 }
 
@@ -297,6 +305,7 @@ fn shown_tool(def: &PartFeatureDefinition) -> Option<(&'static str, InitialPanel
         SurfacingMeshKind::MeshCut => Some((cut::CUT, cut::shown(def, inputs))),
         SurfacingMeshKind::MeshSubset => Some((subset::SUBSET, subset::shown(def, inputs))),
         SurfacingMeshKind::MeshBridge => Some((bridge::BRIDGE, bridge::shown(inputs))),
+        SurfacingMeshKind::MeshPosition => Some((position::POSITION, position::shown(def, inputs))),
         _ => mesh_tool(*kind, (*iterations, *factor), inputs),
     }
 }

@@ -2,6 +2,7 @@
 //! Hybrid triangle mesh processing, OBJ I/O, scan repair, smoothing, decimation,
 //! and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
+mod align;
 mod border_run;
 mod bridge;
 mod crossings;
@@ -39,6 +40,8 @@ mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
+pub use align::MeshPosition;
+pub(crate) use align::{aligned_mesh, target_deviation};
 pub(crate) use border_run::border_run;
 pub use bridge::MeshBridge;
 pub(crate) use bridge::{bridged_mesh, vertices_at_places};

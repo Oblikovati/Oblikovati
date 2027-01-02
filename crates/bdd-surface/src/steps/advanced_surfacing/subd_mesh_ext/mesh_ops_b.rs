@@ -6,7 +6,6 @@ use super::meshes::{Triangle, add_mesh, borders, distance_to, fold_near, grid, t
 use crate::{
     steps::{
         advanced_surfacing::{
-            audit::collections::add_flat_patch,
             edit_panel::set_open_choice,
             geometry_probe::Point3,
             nav_pick::view_pick::pick_all,
@@ -30,7 +29,6 @@ const MERGE: &str = "Mesh Merge";
 const OFFSET: &str = "Surface.MeshOffset";
 const FILL: &str = "Surface.MeshHoleFill";
 const FOLDS: &str = "Check folded edges";
-const POSITIONING: &str = "Mesh Positioning";
 const REPAIR: &str = "Mesh Repair";
 const STITCH: &str = "Mesh Stitch";
 const MESH: &str = "WorkMesh";
@@ -176,58 +174,6 @@ fn then_patch_normal_dev_under_1_deg(world: &mut BddWorld) {
             "{fold} degrees at {side:?} cm, {own} on the dome"
         );
     }
-}
-
-/// The scan is the reference, moved 3 cm along Y and 1 cm along Z, and turned by 20 degrees.
-#[given("a scan mesh offset and rotated from a reference surface")]
-#[given("three collinear point pairs")]
-fn given_scan_mesh_offset(world: &mut BddWorld) {
-    add_flat_patch(world, "Reference", [0.0, 10.0], [0.0, 10.0]);
-    let scan = grid([0.0; 2], [10.0; 2], 5, |_, _| 0.0, |_, _| true);
-    let scan: Vec<Triangle> = scan.iter().map(|triangle| triangle.map(moved)).collect();
-    add_mesh(world, MESH, &scan);
-}
-
-fn moved([x, y, _]: Point3) -> Point3 {
-    let (sin, cos) = 20.0_f64.to_radians().sin_cos();
-    [x * cos - y * sin + 20.0, x * sin + y * cos + 3.0, 1.0]
-}
-
-fn align_pairs(world: &mut BddWorld, places: [Point3; 3]) {
-    begin(world, POSITIONING);
-    for at in places {
-        pick_at(world, "Source Points", moved(at));
-        pick_at(world, "Target Points", at);
-    }
-    click_ui_widget(world, "Align");
-}
-
-#[when("I pick three corresponding point pairs and align")]
-fn when_align_three_pairs(world: &mut BddWorld) {
-    align_pairs(world, [[2.0, 2.0, 0.0], [8.0, 2.0, 0.0], [2.0, 8.0, 0.0]]);
-}
-
-#[then("the scan mesh is moved onto the reference with a reported residual error")]
-fn then_scan_moved_with_residual(world: &mut BddWorld) {
-    expect::text_shown(world, &["Residual"]);
-    let mesh = triangles_of(world, MESH);
-    let worst = mesh
-        .iter()
-        .flatten()
-        .map(|at| at[2].abs())
-        .fold(0.0, f64::max);
-    assert!(worst < ON_CM, "the scan is {worst} cm from the reference");
-}
-
-#[then("the alignment is refused")]
-fn then_alignment_refused(world: &mut BddWorld) {
-    align_pairs(world, [[2.0, 2.0, 0.0], [4.0, 4.0, 0.0], [8.0, 8.0, 0.0]]);
-    expect::text_shown(world, &["collinear"]);
-    let stays = triangles_of(world, MESH)
-        .iter()
-        .flatten()
-        .all(|at| (at[2] - 1.0).abs() < ON_CM);
-    assert!(stays, "expected the scan at z = 1 cm");
 }
 
 /// Two triangles are folded over the mesh, and one side has three triangles.

@@ -214,6 +214,7 @@ fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Reverse Mesh Orientation", "Surface.MeshReverse"),
         entry("Mesh Repair", "Surface.MeshRepair"),
         entry("Mesh Patch", "Surface.MeshPatch"),
+        entry("Mesh Positioning", "Surface.MeshPosition"),
         entry("Fit NURBS from Mesh", "Surface.FitSurface"),
     ]
 }
