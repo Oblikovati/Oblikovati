@@ -6,9 +6,11 @@ use crate::{
     features::test_args_fixture::Fixture,
     sketch::{Sketch2D, SketchPlane},
 };
-use oblikovati_api::wire::{METHOD_FEATURES_DELETE, METHOD_SKETCH_PROJECT_CUT_EDGES};
+use oblikovati_api::wire::{
+    METHOD_FEATURES_DELETE, METHOD_FREEFORM_CONVERT_TO_NURBS, METHOD_SKETCH_PROJECT_CUT_EDGES,
+};
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::PlacedSketch;
+use oblikovati_sketch::{PlacedSketch, SketchPlaneOptions};
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -21,7 +23,10 @@ fn empty_part() -> Fixture {
 
 /// Project the section on the XY plane into a new sketch, which is the only one.
 fn project(part: &mut Fixture) {
-    let plane = SketchPlane::xy();
+    project_on(part, SketchPlane::xy());
+}
+
+fn project_on(part: &mut Fixture, plane: SketchPlane) {
     let added = part.doc.add_sketch("Section", plane, Sketch2D::default());
     added.unwrap();
     let args = json!({ "sketchIndex": 0 });
@@ -159,4 +164,25 @@ fn a_section_that_a_pattern_holds_is_a_failed_sketch_until_the_model_agrees() {
         .unwrap();
     assert!(super::sync_cut_edge_projections(&mut part.doc, &mut part.eval).unwrap());
     assert_eq!(part.doc.failed_sketch_solve(placed.id()), None);
+}
+
+/// The kernel gives some thousand points for this section. As many lines made the projection longer
+/// than the time limit of an add-in call (#4405).
+#[test]
+fn the_section_of_a_rounded_body_has_few_lines() {
+    let mut part = empty_part();
+    let size = json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" });
+    part.add("freeformBox", size);
+    let id = part.doc.features().features().last().unwrap().id().0;
+    let convert = json!({ "id": id, "replace": true, "name": "Nurbs1" });
+    part.request(METHOD_FREEFORM_CONVERT_TO_NURBS, &convert)
+        .unwrap();
+    let mut recipe = SketchPlane::xy().recipe();
+    recipe.origin[2] = 2.5;
+    project_on(
+        &mut part,
+        SketchPlane::from_recipe(recipe, SketchPlaneOptions::default()).unwrap(),
+    );
+    let lines = section(&part).cut_edge_projection_count();
+    assert!((40..1000).contains(&lines), "{lines} lines");
 }

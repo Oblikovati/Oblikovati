@@ -164,10 +164,7 @@ impl EvaluatedPart {
             SelectorKind::Curve => self.edge_or_curve_item(sight),
             SelectorKind::Profile => self.profile_item(sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(sight, false)),
-            SelectorKind::Axis => {
-                let axis = self.axis_item(sight);
-                Ok(axis.or_else(|| self.curve_item(sight, true)))
-            }
+            SelectorKind::Axis => Ok(self.axis_or_line_item(sight)),
             _ => Ok(None),
         }
     }

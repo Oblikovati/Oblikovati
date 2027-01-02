@@ -350,6 +350,8 @@ pub fn named_part_properties<'a>(
 
 #[path = "named/assembly_projection.rs"]
 pub(crate) mod assembly_projection;
+#[path = "named/chord_corners.rs"]
+mod chord_corners;
 #[path = "named/cut_edges.rs"]
 mod cut_edges;
 #[path = "named/discretize.rs"]

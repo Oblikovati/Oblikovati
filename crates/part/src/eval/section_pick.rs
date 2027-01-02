@@ -59,6 +59,12 @@ impl EvaluatedPart {
         }
     }
 
+    /// A work axis at the cursor, or else a line of a sketch.
+    pub(super) fn axis_or_line_item(&self, sight: &Sight<'_>) -> Option<String> {
+        let axis = self.axis_item(sight);
+        axis.or_else(|| self.curve_item(sight, true))
+    }
+
     pub(super) fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
         self.seen_sketches(sight).into_iter().find_map(|sketch| {
             let radius = sight.radius(sketch.reach);
