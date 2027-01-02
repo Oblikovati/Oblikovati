@@ -6,11 +6,11 @@ use oblikovati_api::{
     client::Caller,
     types::{
         WORK_AXIS_TWO_POINTS, WORK_PLANE_LINE_AND_POINT, WORK_PLANE_NORMAL_TO_CURVE,
-        WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS, WORK_PLANE_TWO_LINES,
-        WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_REF_CENTER, WORK_REF_X_AXIS,
-        WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS,
+        WORK_PLANE_OFFSET, WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS,
+        WORK_PLANE_TWO_LINES, WORK_POINT_ON_POINT, WORK_POINT_POSITION, WORK_REF_CENTER,
+        WORK_REF_X_AXIS, WORK_REF_XY_PLANE, WORK_REF_XZ_PLANE, WORK_REF_Y_AXIS, WORK_REF_Z_AXIS,
     },
-    wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, featureargs},
+    wire::{METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_ADD, METHOD_WORK_PLANES_CREATE, featureargs},
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentGuid, FeatureId, GuidSource, IdentityTransitionError};
@@ -69,13 +69,25 @@ pub(crate) fn add_feature(
     FeatureId::new(res["id"].as_u64().unwrap()).unwrap()
 }
 
+/// A form of 12 cm on a plane through the middle of a box of 6 cm. The box is the smooth surface
+/// of its cage, thus a sheet on XY, the lower side of the cage, does not touch it.
+fn add_cutting_sheet(ws: &mut Workspace<MemoryDocumentFiles>, guids: &mut EditGuids) -> FeatureId {
+    let plane = json!({
+        "kind": WORK_PLANE_OFFSET.0,
+        "refs": [WORK_REF_XY_PLANE],
+        "offset": "3 cm",
+    });
+    let plane = call_part(ws, guids, METHOD_WORK_PLANES_CREATE, plane)["ref"].take();
+    let sheet = json!({ "sizeX": "12 cm", "sizeY": "12 cm", "plane": plane });
+    add_feature(ws, guids, featureargs::KIND_FREEFORM_PLANE, sheet)
+}
+
 #[test]
 fn sculpt_edit_commit_succeeds_without_placeholder_failure() {
     let (mut ws, mut guids) = new_part_ws("SculptEdit");
     let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
     let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
-    let pl = json!({ "sizeX": "12 cm", "sizeY": "12 cm" });
-    let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_PLANE, pl);
+    let _ = add_cutting_sheet(&mut ws, &mut guids);
     let sc = json!({ "operation": "Fill" });
     let feat_id = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, sc);
     let spec = commit_field_edit(
@@ -175,8 +187,7 @@ fn sculpt_selector_and_unchanged_edits_succeed() {
     let (mut ws, mut guids) = new_part_ws("SculptSel");
     let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
     let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
-    let pl = json!({ "sizeX": "12 cm", "sizeY": "12 cm" });
-    let p1 = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_PLANE, pl);
+    let p1 = add_cutting_sheet(&mut ws, &mut guids);
     let op = json!({ "operation": "Fill" });
     let sc = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, op);
     select_bodies(&mut ws, sc, "surfaces", &[p1]);
@@ -337,10 +348,8 @@ fn setup_sculpt_two_planes() -> (Workspace<MemoryDocumentFiles>, [FeatureId; 3])
     let (mut ws, mut guids) = new_part_ws("SculptNewSolid");
     let bx = json!({ "sizeX": "6 cm", "sizeY": "6 cm", "sizeZ": "6 cm" });
     let _ = add_feature(&mut ws, &mut guids, featureargs::KIND_FREEFORM_BOX, bx);
-    let pl = json!({ "sizeX": "12 cm", "sizeY": "12 cm" });
-    let kp = featureargs::KIND_FREEFORM_PLANE;
-    let p1 = add_feature(&mut ws, &mut guids, kp, pl.clone());
-    let p2 = add_feature(&mut ws, &mut guids, kp, pl);
+    let p1 = add_cutting_sheet(&mut ws, &mut guids);
+    let p2 = add_cutting_sheet(&mut ws, &mut guids);
     let args =
         json!({ "operation": "Fill", "surfaces": [{ "bodyIndex": 1, "direction": "positive" }] });
     let sc = add_feature(&mut ws, &mut guids, featureargs::KIND_SCULPT, args);
@@ -355,7 +364,7 @@ fn a_sculpt_edit_that_the_kernel_cannot_make_keeps_the_feature() {
     // One plane does not enclose a volume.
     ws.edit_active_tool_field("operation", PanelValue::Choice("New Solid".into()));
     let error = ws.commit_active_tool(false).unwrap_err().to_string();
-    assert!(error.contains("closed solid volume"), "{error}");
+    assert!(error.contains("surfaces do not enclose a"), "{error}");
     let kept = ws.edit_feature_in_repl(doc_id, sc).unwrap();
     assert_eq!(find_choice(&kept, "operation").as_deref(), Some("Fill"));
     let remove = PanelValue::Choice("Remove".into());

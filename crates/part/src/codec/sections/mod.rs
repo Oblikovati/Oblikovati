@@ -19,6 +19,7 @@ pub mod legacy_part;
 mod locators;
 pub mod model_states;
 mod object_pivots;
+pub(crate) mod old_forms;
 pub mod origin_sizes;
 pub mod origin_visibility;
 pub mod part_design_views;

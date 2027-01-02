@@ -22,7 +22,7 @@ const COMMANDS: [[[&str; 2]; 2]; 4] = [
     [["Surface", "Trim"], ["Modify", "Trim"]],
     [["Surface", "Extend"], ["Modify", "Extend"]],
     [["Surface", "Stitch"], ["Solidify", "Stitch"]],
-    [["Create", "Loft"], ["Create", "Skin"]],
+    [["Create", "Loft"], ["Create", "Skin / Loft"]],
 ];
 
 #[given("an open part document with two surface bodies")]

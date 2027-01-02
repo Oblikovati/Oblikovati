@@ -33,8 +33,10 @@ mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
 mod keypoint_form;
+mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
+mod form_names;
 mod freeform_grid;
 mod freeform_promote;
 mod implied_symmetry;
@@ -48,6 +50,7 @@ mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
+mod primitive_cages;
 mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
@@ -76,6 +79,7 @@ pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub use cage_thicken::CageThicken;
+pub(crate) use cage_thicken::to_operation as cage_operation;
 pub(crate) use cage_thicken::{cage_of_feature, source_cage};
 pub use cage_tool::{CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
@@ -91,7 +95,8 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, reduced_mesh};
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
+pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
@@ -107,10 +112,12 @@ pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
+pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
+pub(crate) use primitive_cages::{edited_cage, form_cage, layer_sizes};
 pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;

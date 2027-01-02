@@ -33,7 +33,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "project",
     "Project Control",
     &[
-        one_pick(CURVE, "Curve", SelectorKind::Edge),
+        one_pick(CURVE, "Curve", SelectorKind::Curve),
         one_pick(SURFACE, "Surface", SelectorKind::Face),
         choice(
             CREATE,

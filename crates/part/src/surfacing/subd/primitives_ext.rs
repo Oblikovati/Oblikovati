@@ -10,24 +10,6 @@ use crate::tolerances::DIRECTION_TOL;
 use std::collections::BTreeMap;
 use std::f64::consts::TAU;
 
-/// Revolve a 3D polyline profile around `(axis_origin, axis_dir)` in `radial_segs` steps.
-///
-/// Points lying on the revolution axis are welded into single pole vertices with triangle caps.
-///
-/// Example: `let rev = subd_revolve(&[[2.0, 0.0, 0.0], [2.0, 0.0, 3.0]], [0.0; 3], [0.0, 0.0, 1.0], 8)?;`
-pub fn subd_revolve(
-    profile_points: &[[f64; 3]],
-    axis_origin: [f64; 3],
-    axis_dir: [f64; 3],
-    radial_segs: usize,
-) -> Result<SubdCage, SubdError> {
-    let sweep = CageSweep {
-        angles: [0.0, TAU],
-        segments: radial_segs,
-    };
-    subd_revolve_sweep(profile_points, axis_origin, axis_dir, sweep)
-}
-
 /// The turn of a profile: its first and last angle in radians, and its number of segments.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CageSweep {
@@ -68,7 +50,10 @@ impl CageSweep {
     }
 }
 
-/// As [`subd_revolve`], but only from the first to the last angle of `sweep`.
+/// Revolve a 3D polyline profile around `(axis_origin, axis_dir)`, from the first to the last angle
+/// of `sweep`.
+///
+/// Points on the axis of a full turn become single pole vertices with triangle caps.
 ///
 /// Example: `let half = subd_revolve_sweep(&profile, [0.0; 3], [0.0, 0.0, 1.0], sweep)?;`
 pub fn subd_revolve_sweep(

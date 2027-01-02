@@ -416,7 +416,6 @@ impl PartKernelEvaluator<'_> {
     delegate_named_body_eval! {
         @create
         evaluate_boundary_patch(crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
-        evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;
         evaluate_surfacing_feature(crate::feature::surfacing_feature::ResolvedSurfacingFeature) => evaluate_named_surfacing_feature;
     }

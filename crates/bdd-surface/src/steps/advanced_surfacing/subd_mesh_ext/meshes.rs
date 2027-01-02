@@ -124,6 +124,53 @@ pub(crate) fn distance_to(triangles: &[Triangle], at: Point3) -> f64 {
     gaps.fold(f64::MAX, f64::min)
 }
 
+/// The largest distance in cm from one of `points` to the mesh. A step compares thousands of points
+/// with a fine mesh: with `distance_to` for each point, one step needed seven minutes (#4405).
+///
+/// # Example
+/// `let worst = largest_distance(&triangles_of(world, "BaseSubD"), corners);`
+pub(crate) fn largest_distance(
+    triangles: &[Triangle],
+    points: impl IntoIterator<Item = Point3>,
+) -> f64 {
+    let mut sorted: Vec<(f64, &Triangle)> = triangles.iter().map(|it| (low_x(it), it)).collect();
+    sorted.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let width = triangles.iter().map(|it| high_x(it) - low_x(it));
+    let width = width.fold(0.0, f64::max);
+    let gaps = points
+        .into_iter()
+        .map(|at| distance_to_sorted(&sorted, width, at));
+    gaps.fold(0.0, f64::max)
+}
+
+/// The same value as `distance_to`, for triangles in the order of their lowest X. It goes from the
+/// X of the point to both sides, and stops where all other triangles are farther.
+fn distance_to_sorted(sorted: &[(f64, &Triangle)], width: f64, at: Point3) -> f64 {
+    let (before, after) = sorted.split_at(sorted.partition_point(|it| it.0 < at[0]));
+    let mut nearest = f64::MAX;
+    for (low, triangle) in before.iter().rev() {
+        if at[0] - (low + width) > nearest {
+            break;
+        }
+        nearest = nearest.min(distance_to_one(triangle, at));
+    }
+    for (low, triangle) in after {
+        if low - at[0] > nearest {
+            break;
+        }
+        nearest = nearest.min(distance_to_one(triangle, at));
+    }
+    nearest
+}
+
+fn low_x(triangle: &Triangle) -> f64 {
+    triangle.iter().map(|it| it[0]).fold(f64::MAX, f64::min)
+}
+
+fn high_x(triangle: &Triangle) -> f64 {
+    triangle.iter().map(|it| it[0]).fold(f64::MIN, f64::max)
+}
+
 /// Distance to the plane of the triangle when `at` is over its inner part, or to its sides.
 fn distance_to_one(triangle: &Triangle, at: Point3) -> f64 {
     let [a, b, c] = *triangle;
@@ -214,6 +261,18 @@ mod tests {
         let triangles = flat(|_, _| true);
         assert!((distance_to(&triangles, [3.3, 4.1, 2.0]) - 2.0).abs() < 1e-12);
         assert!((distance_to(&triangles, [13.0, 5.0, 4.0]) - 5.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn the_largest_distance_is_the_same_as_that_of_all_triangles() {
+        let hills = |x: f64, y: f64| (x * 1.3).sin() + (y * 0.7).cos();
+        let triangles = grid([0.0; 2], [10.0; 2], 10, hills, |_, _| true);
+        for index in 0..60 {
+            let part = f64::from(index);
+            let at = [part * 0.21 - 1.0, 11.0 - part * 0.19, part * 0.07 - 2.0];
+            let gap = largest_distance(&triangles, [at]);
+            assert_eq!(gap, distance_to(&triangles, at), "at {at:?}");
+        }
     }
 
     #[test]

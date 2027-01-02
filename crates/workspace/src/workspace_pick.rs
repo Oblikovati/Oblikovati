@@ -216,6 +216,21 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.row_item(part, kind, row)?)
     }
 
+    /// The only closed profile in the visible sketches of the active Part, as in
+    /// [`EvaluatedPart::only_profile`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.only_profile().is_err(), "no part is open");
+    /// ```
+    pub fn only_profile(&mut self) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.part_with_result(id)?;
+        Ok(evaluated.only_profile(part)?)
+    }
+
     pub(crate) fn part_with_result(
         &mut self,
         id: DocumentId,

@@ -45,7 +45,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return true;
         }
         if let Some(kind) = oblikovati_gui::PartPanelKind::from_command_id(command_id) {
-            self.open_part_panel(kind, ToolLaunchMode::Create);
+            self.start_part_tool(kind);
             return true;
         }
         if let Some(kind) = oblikovati_gui::ShellPanelKind::from_command_id(command_id) {

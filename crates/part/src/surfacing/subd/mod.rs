@@ -28,6 +28,7 @@ mod patch_points;
 mod pieces;
 mod planarize_edges;
 pub mod primitives_ext;
+mod round_primitives;
 mod smooth;
 mod split;
 mod thicken;
@@ -52,8 +53,9 @@ pub(crate) use grid_spacing::spaced_cage;
 pub use insert_edge::EdgeInsertion;
 pub(crate) use mirror::MirrorPlane;
 pub use planarize_edges::EdgePlane;
-pub use primitives_ext::{
-    CageSweep, subd_revolve, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage,
+pub use primitives_ext::{CageSweep, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage};
+pub(crate) use round_primitives::{
+    subd_cylinder_cage, subd_round_sphere_cage, subd_round_torus_cage,
 };
 pub use smooth::CageSmoothing;
 pub use thicken::ThickenBorder;

@@ -90,7 +90,8 @@ fn shell_pieces(solid: bool, sewn: &[Shape]) -> Result<Vec<Shape>, String> {
     }
 }
 
-fn compound(pieces: &[Shape]) -> Result<Shape, String> {
+/// One shape that has all pieces. Example: `compound(&[first, second])?`.
+pub(super) fn compound(pieces: &[Shape]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);

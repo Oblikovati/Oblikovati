@@ -5,7 +5,6 @@ use super::{CommandCategory, CommandContext, CommandSpec};
 #[rustfmt::skip]
 pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     // Surface — Create
-    CommandSpec::new("Surface.Skin", "SURFSKIN", &["SKIN"], CommandCategory::Surface, CommandContext::Part, "Loft a Class-A skin surface across section curves.", "SURFSKIN (curves)"),
     CommandSpec::new("Surface.Rail", "SURFRAIL", &["RAIL"], CommandCategory::Surface, CommandContext::Part, "Sweep a generation curve along one or two rail curves.", "SURFRAIL (gen) (rail)"),
     CommandSpec::new("Surface.Square", "SURFSQUARE", &["SQUARE"], CommandCategory::Surface, CommandContext::Part, "Build a four-sided Coons/Gordon square surface.", "SURFSQUARE (c1) (c2) (c3) (c4)"),
     CommandSpec::new("Surface.Revolve", "SURFREVOLVE", &[], CommandCategory::Surface, CommandContext::Part, "Revolve a profile curve into a NURBS surface.", "SURFREVOLVE (curve) (axis)"),

@@ -40,7 +40,11 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             let made = (feature, definition);
             return self.evaluate_projected_curves(snapshot, backend, made, projection);
         }
-        self.evaluate_resolved(backend, (snapshot, feature, definition))
+        let edit = (snapshot, feature, definition);
+        if let Err(cause) = definition.require_present_forms(snapshot, feature) {
+            return self.fail_without_source(backend, edit, cause);
+        }
+        self.evaluate_resolved(backend, edit)
     }
 
     fn evaluate_resolved(
@@ -68,8 +72,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         (_, feature, definition): SurfacingEdit<'_>,
         cause: String,
     ) -> Result<(), SurfacingFailure> {
-        // The joined sources stay in the part, thus the accepted shape would be one more body.
-        if definition.side_roles().is_empty() && !definition.joins_sources() {
+        // The replaced sources stay in the part, thus the accepted shape would be one more body.
+        if definition.side_roles().is_empty() && definition.replacements().next().is_none() {
             self.keep_accepted_shape(backend, feature, definition)?;
         }
         Err(PartFeatureFailure::BodyReference(cause))

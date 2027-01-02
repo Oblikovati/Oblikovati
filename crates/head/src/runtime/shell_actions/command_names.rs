@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ribbon, search, and Command Window names of commands whose panel has another name.
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandCatalog, CommandVocabulary};
 
 /// (name in the ribbon or the search, name of the panel)
 const PANEL_NAMES: &[(&str, &str)] = &[
@@ -84,7 +84,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Part.FreeformSphere", "Freeform.Sphere"),
     ("Part.FreeformTorus", "Freeform.Torus"),
     ("Freeform.AlignForm", "Part.AlignForm"),
-    ("Surface.Skin", "Surface.NetworkSurface"),
 ];
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
@@ -361,7 +360,7 @@ pub(in crate::runtime) fn panel_choice(
 /// The panel name of `command`, or `command` itself.
 pub(in crate::runtime) fn panel_name(command: &str) -> &str {
     let entry = PANEL_NAMES.iter().find(|(name, _)| *name == command);
-    entry.map_or(command, |(_, panel)| panel)
+    entry.map_or_else(|| CommandCatalog::current_id(command), |(_, panel)| panel)
 }
 
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.

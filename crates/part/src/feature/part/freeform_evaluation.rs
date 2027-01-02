@@ -9,9 +9,10 @@ use crate::{
     document::FreeformCageEdits,
     feature::{
         FeatureId,
-        freeform::FreeformDefinition,
+        freeform::{FreeformDefinition, ResolvedFreeform},
         surfacing_feature::{
-            SubdEdgeCrease, SurfacingFeatureDefinition, SurfacingOperation, freeform_to_subd_cage,
+            FORM_TAG, ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingOperation,
+            cage_operation, edited_cage, form_cage,
         },
         work_axis::WorkAxisReferenceExt,
         work_plane::{WorkPlaneReference, WorkPlaneResolver},
@@ -31,22 +32,18 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         if !definition.is_finished() {
             return Ok(());
         }
-        if let Some(edits) = active_freeform_edits(snapshot, feature) {
-            return self.evaluate_edited_freeform(snapshot, backend, feature, definition, edits);
-        }
-        let resolved = self.resolve_freeform_input(backend, definition)?;
-        let result = backend.evaluate_freeform(feature, resolved)?;
-        self.register_single_body(feature, result)
+        let form = self.resolve_freeform_input(backend, definition)?;
+        let edits = snapshot.freeform_cages.get(&feature.0);
+        let surface = form_surface(&form, edits).map_err(PartFeatureFailure::BodyReference)?;
+        let body = backend.evaluate_surfacing_feature(feature, surface)?;
+        self.register_single_body(feature, body)
     }
 
     fn resolve_freeform_input(
         &self,
         backend: &crate::kernel::PartKernelEvaluator<'_>,
         definition: &FreeformDefinition,
-    ) -> Result<
-        crate::feature::freeform::ResolvedFreeform,
-        PartFeatureFailure<crate::kernel::EvaluationFailure>,
-    > {
+    ) -> Result<ResolvedFreeform, PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let (bodies, lineage, datums) = (&self.bodies, &self.body_lineage, &self.datums);
         definition
             .resolve(
@@ -59,59 +56,27 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
             )
             .map_err(PartFeatureFailure::BodyReference)
     }
-
-    fn evaluate_edited_freeform(
-        &mut self,
-        snapshot: &DocumentSnapshot,
-        backend: &mut crate::kernel::PartKernelEvaluator<'_>,
-        feature: FeatureId,
-        definition: &FreeformDefinition,
-        edits: &FreeformCageEdits,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let op = build_edited_subd_op(snapshot, definition, edits)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let def = SurfacingFeatureDefinition::new(op).map_err(PartFeatureFailure::BodyReference)?;
-        self.evaluate_surfacing_feature(snapshot, backend, feature, &def)
-    }
 }
 
-fn active_freeform_edits(
-    snapshot: &DocumentSnapshot,
-    feature: FeatureId,
-) -> Option<&FreeformCageEdits> {
-    snapshot
-        .freeform_cages
-        .get(&feature.0)
-        .filter(|e| e.has_edits())
+/// The surface of the form, with the name that the keys of its body have.
+fn form_surface(
+    form: &ResolvedFreeform,
+    edits: Option<&FreeformCageEdits>,
+) -> Result<ResolvedSurfacingFeature, String> {
+    let op = subdivided_form(form, edits)?;
+    let mut surface = SurfacingFeatureDefinition::new(op)?.resolve();
+    surface.body_name = Some(FORM_TAG);
+    Ok(surface)
 }
 
-fn build_edited_subd_op(
-    snapshot: &DocumentSnapshot,
-    definition: &FreeformDefinition,
-    edits: &FreeformCageEdits,
+/// The smooth surface of the form. The surface without a change of the cage follows the same rule as
+/// the surface with one, thus the first change does not move the other parts of the body (#4405).
+fn subdivided_form(
+    form: &ResolvedFreeform,
+    edits: Option<&FreeformCageEdits>,
 ) -> Result<SurfacingOperation, String> {
-    let mut cage = freeform_to_subd_cage(snapshot, definition)?;
-    apply_cage_offsets(&mut cage.vertices, edits);
-    let edge_creases = edits
-        .edge_creases
-        .iter()
-        .map(|(&[v0, v1], &sharpness)| SubdEdgeCrease { v0, v1, sharpness })
-        .collect();
-    Ok(SurfacingOperation::SubdSurface {
-        vertices: cage.vertices,
-        faces: cage.faces,
-        subdiv_levels: edits.level.clamp(1, 3) as usize,
-        edge_creases,
-        vertex_creases: std::collections::BTreeMap::new(),
-    })
-}
-
-fn apply_cage_offsets(vertices: &mut [[f64; 3]], edits: &FreeformCageEdits) {
-    for (&idx, &delta) in &edits.vertex_offsets {
-        if let Some(v) = vertices.get_mut(idx) {
-            *v = [v[0] + delta[0], v[1] + delta[1], v[2] + delta[2]];
-        }
-    }
+    let (cage, level) = edited_cage(form_cage(form)?, edits);
+    Ok(cage_operation(cage, level))
 }
 
 fn resolve_freeform_plane(
@@ -129,3 +94,7 @@ fn resolve_freeform_plane(
         }
     }
 }
+
+#[cfg(test)]
+#[path = "freeform_evaluation_tests.rs"]
+mod tests;

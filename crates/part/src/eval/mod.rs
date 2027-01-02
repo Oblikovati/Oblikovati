@@ -43,7 +43,9 @@ mod machining;
 mod machining_tests;
 mod mass;
 mod mesh_export;
+mod mixed_pick;
 mod named_edge_curves;
+mod only_profile;
 mod origin_shapes;
 mod overlap;
 #[cfg(test)]
@@ -56,6 +58,7 @@ mod reference_shape;
 #[cfg(test)]
 mod reference_shape_tests;
 mod row_item;
+mod section_pick;
 mod silhouette;
 mod sketch_overlay;
 mod spatial_item;

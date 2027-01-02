@@ -65,16 +65,7 @@ impl OutputRole {
 
     /// The role that a reference key names; the key of a first body names none.
     pub(crate) fn of_key(key: &str) -> Option<Self> {
-        let bytes = decode_hex_key(key).ok()?;
-        let names = ReferenceEnvelope::decode(&bytes)
-            .ok()?
-            .payload
-            .get(DOCUMENT_BYTES..)?;
-        let is_named = |role: &Self| {
-            let tag = role.tag().as_bytes();
-            let length = u16::try_from(tag.len()).unwrap_or(u16::MAX).to_le_bytes();
-            names.starts_with(&length) && names[length.len()..].starts_with(tag)
-        };
+        let is_named = |role: &Self| has_tag(key, role.tag());
         let all = Self::TRIMMED.into_iter().chain(Self::DETACHED);
         all.chain(Self::ALIGNED).find(is_named)
     }
@@ -89,6 +80,18 @@ impl OutputRole {
             _ => None,
         }
     }
+}
+
+/// Whether `key` has the name `tag` for the operation that made the entity.
+pub(super) fn has_tag(key: &str, tag: &str) -> bool {
+    let Ok(bytes) = decode_hex_key(key) else {
+        return false;
+    };
+    let envelope = ReferenceEnvelope::decode(&bytes).ok();
+    let names = envelope.and_then(|envelope| envelope.payload.get(DOCUMENT_BYTES..));
+    let length = u16::try_from(tag.len()).unwrap_or(u16::MAX).to_le_bytes();
+    let name = names.and_then(|names| names.strip_prefix(&length));
+    name.is_some_and(|name| name.starts_with(tag.as_bytes()))
 }
 
 /// A body that a feature makes besides its first body.

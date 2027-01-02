@@ -2,7 +2,7 @@
 //! Persistent face `reference_key` resolution for `SurfacingGeometryRef::SurfaceBody`,
 //! matching `NamedSolid` semantic provenance before any legacy `face_index` fallback (#4251).
 
-use super::SurfacingGeometryRef;
+use super::{SurfacingGeometryRef, form_names::FORM_TAG};
 use crate::feature::{
     FeatureId, non_parametric_base::BrepBodyModel, sketch_prism::SketchPrismDefinition,
 };
@@ -93,8 +93,8 @@ pub(super) fn base_face_keys(
 
 /// The kind of a face in a reference envelope.
 pub(super) const FACE_KIND: u32 = 1;
-const BASE_TAGS_SOLID: &[&str] = &["base-solid", "base-surface"];
-const BASE_TAGS_SURFACE: &[&str] = &["base-surface", "base-solid"];
+const BASE_TAGS_SOLID: &[&str] = &["base-solid", "base-surface", FORM_TAG];
+const BASE_TAGS_SURFACE: &[&str] = &["base-surface", "base-solid", FORM_TAG];
 
 /// Resolve a face index in `body` by persistent `reference_key` first, falling back to
 /// `face_index` only when `reference_key` is `None` (legacy recipes) or is a body key (`kind == 4`).

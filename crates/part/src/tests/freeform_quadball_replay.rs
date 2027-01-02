@@ -32,7 +32,7 @@ fn resolution() -> PrismResolutionPolicy {
 }
 
 #[test]
-fn quadball_replays_as_certified_sphere_with_exact_volume() {
+fn quadball_replays_as_a_solid_near_its_sphere() {
     let doc: DocumentGuid = DOC.parse().unwrap();
     let mut history = DocumentEditHistory::new(
         document_snapshot::empty_snapshot(),
@@ -71,8 +71,10 @@ fn quadball_replays_as_certified_sphere_with_exact_volume() {
     let key = body.body_reference_key(&history, doc).unwrap();
     let props = body.physical_properties(&history, doc, key).unwrap();
     let expected = (4.0 / 3.0) * PI * 27.0;
+    assert!(!body.is_surface(), "expected a solid");
+    // The smooth surface meets the sphere at the vertices of the cage only.
     assert!(
-        (props.geometry.volume - expected).abs() < 0.5,
+        (props.geometry.volume - expected).abs() < 0.01 * expected,
         "expected sphere volume ~{expected:.3} cm^3, got {}",
         props.geometry.volume
     );

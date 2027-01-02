@@ -111,6 +111,16 @@ pub(super) fn shown(def: &PartFeatureDefinition, inputs: &MeshToolInputs) -> Ini
     shown
 }
 
+/// Whether `request` makes the two meshes of a new subset. An edit, or a region that goes away, makes
+/// one mesh only.
+///
+/// Example: `is_new_subset(&request)`.
+pub(crate) fn is_new_subset(request: &PanelRequest) -> bool {
+    let body = &request.body;
+    let is_subset = body["kind"] == KIND_EDIT_MESH && body["args"]["operation"] == SUBSET;
+    is_subset && !request.more.is_empty()
+}
+
 /// Whether the new mesh of the subset stays hidden.
 ///
 /// Example: `let hides = hides_subset(values);`

@@ -15,7 +15,7 @@ use crate::tests::harness::oblikovati_model::feature::{
 
 fn finished_freeform(primitive: FreeformPrimitive) -> FreeformDefinition {
     FreeformDefinition::from_recipe(FreeformRecipe {
-        version: 1,
+        version: crate::feature::freeform::FORM_VERSION,
         primitives: vec![primitive],
         thickens: Vec::new(),
         finished: true,

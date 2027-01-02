@@ -2,47 +2,68 @@
 //! Fast O(F) manifold shell assembly for conformal multi-patch untrimmed BSpline bodies
 //! (e.g. SubD-to-NURBS bicubic patch meshes) using `BRepBuilderAPIFastSewing` (#4257).
 
-use super::nurbs::build_bspline_surface;
-use crate::feature::non_parametric_base::BrepBodyModel;
+use super::{
+    definition_lumps::{compound, promote_solid_or_keep},
+    nurbs::build_bspline_surface,
+};
+use crate::feature::non_parametric_base::{BrepBodyModel, BrepLumpModel};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIFastSewing;
 
 const FAST_SEW_TOL: f64 = 1e-5;
 
-/// Attempt O(F) `BRepBuilderAPIFastSewing` for conformal multi-patch untrimmed BSpline shells.
+/// Attempt O(F) `BRepBuilderAPIFastSewing` for conformal multi-patch untrimmed BSpline shells, one
+/// for each lump. A closed shell of a solid definition becomes a solid.
 /// Returns `Ok(None)` when the body is ineligible or fast sewing reports non-zero status, so the
 /// caller falls back to general `BRepBuilderAPISewing`.
+///
+/// Example: `if let Some((shape, keys)) = try_build_bspline_patch_shell(&definition)? { .. }`
 pub(crate) fn try_build_bspline_patch_shell(
     def: &BrepBodyModel,
 ) -> Result<Option<(Shape, Vec<String>)>, String> {
     if !is_eligible(def) {
         return Ok(None);
     }
-    let Some((mut fast, keys)) = add_bspline_patches(def)? else {
-        return Ok(None);
-    };
+    let (mut pieces, mut keys) = (Vec::new(), Vec::with_capacity(def.faces.len()));
+    for lump in &def.lumps {
+        let Some(shell) = sew_patches(def, &lump.shells[0].faces, &mut keys)? else {
+            return Ok(None);
+        };
+        pieces.push(shell);
+    }
+    if def.solid {
+        pieces = pieces.into_iter().map(promote_solid_or_keep).collect();
+    }
+    Ok(Some((one_shape(pieces)?, keys)))
+}
+
+fn one_shape(mut pieces: Vec<Shape>) -> Result<Shape, String> {
+    match pieces.len() {
+        1 => Ok(pieces.remove(0)),
+        _ => compound(&pieces),
+    }
+}
+
+fn sew_patches(
+    def: &BrepBodyModel,
+    faces: &[i32],
+    keys: &mut Vec<String>,
+) -> Result<Option<Shape>, String> {
+    let mut fast = BRepBuilderAPIFastSewing::new(FAST_SEW_TOL);
+    for &number in faces {
+        let face = number as usize;
+        let Some(key) = add_one_patch(&mut fast, &def.faces[face], face)? else {
+            return Ok(None);
+        };
+        keys.push(key);
+    }
     fast.perform();
     let result = fast.get_result();
     if fast.get_statuses(None).unwrap_or(1) != 0 || result.is_null() {
         return Ok(None);
     }
-    Ok(unwrap_single_shell(result)?.map(|shell| (shell, keys)))
-}
-
-fn add_bspline_patches(
-    def: &BrepBodyModel,
-) -> Result<Option<(BRepBuilderAPIFastSewing, Vec<String>)>, String> {
-    let mut fast = BRepBuilderAPIFastSewing::new(FAST_SEW_TOL);
-    let mut keys = Vec::with_capacity(def.faces.len());
-    for &fi_i32 in &def.lumps[0].shells[0].faces {
-        let Some(key) = add_one_patch(&mut fast, &def.faces[fi_i32 as usize], fi_i32 as usize)?
-        else {
-            return Ok(None);
-        };
-        keys.push(key);
-    }
-    Ok(Some((fast, keys)))
+    unwrap_single_shell(result)
 }
 
 fn add_one_patch(
@@ -96,14 +117,14 @@ fn find_only_shell(shape: &Shape) -> Result<Option<Shape>, String> {
 }
 
 fn is_eligible(def: &BrepBodyModel) -> bool {
-    let single_shell = def.lumps.len() == 1
-        && def.lumps[0].shells.len() == 1
-        && def.lumps[0].wires.is_empty()
-        && def.lumps[0].shells[0].faces.len() == def.faces.len();
-    !def.solid
+    let has_one_shell = |lump: &BrepLumpModel| lump.shells.len() == 1 && lump.wires.is_empty();
+    let in_shells = def.lumps.iter().flat_map(|lump| &lump.shells);
+    let in_shells: usize = in_shells.map(|shell| shell.faces.len()).sum();
+    !def.lumps.is_empty()
+        && def.lumps.iter().all(has_one_shell)
+        && in_shells == def.faces.len()
         && def.faces.len() > 1
         && def.edges.is_empty()
-        && single_shell
         && def.faces.iter().all(face_is_eligible)
 }
 

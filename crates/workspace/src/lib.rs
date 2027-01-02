@@ -40,6 +40,7 @@ mod model_state_editing;
 mod new_window_options;
 mod numbered_saves;
 mod open_document;
+mod opened_file_warnings;
 mod outdated_pictures;
 mod panel_body_name;
 mod panel_values;
@@ -172,6 +173,8 @@ use tempfile as _;
 mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
+#[cfg(test)]
+mod evaluated_edit_tests;
 #[cfg(test)]
 mod express_unit_tests;
 #[cfg(test)]

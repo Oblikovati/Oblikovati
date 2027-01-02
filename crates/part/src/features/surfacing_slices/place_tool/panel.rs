@@ -40,13 +40,14 @@ pub(crate) const SHOWN_POINTS: &[&str] = &[
 const NO_POINT: [f64; 3] = [0.0, 0.0, 10.0];
 
 pub(super) const SELECT_OBJECT: &str = "Select a single object to place.";
-const SELECT_FROM: &str = "Select the From origin, vector and plane points, then press Next.";
-const SELECT_TO: &str = "Select the same number of To points.";
+const SELECT_FROM: &str =
+    "Select the From origin, vector and plane points, or a work plane, then press Next.";
+const SELECT_TO: &str = "Select the same number of To points, or a work plane.";
 
 const FIELDS: [FieldBlueprint; 15] = [
     one_pick(OBJECT, "Object", SelectorKind::Body),
-    picks(FROM, "From Points", SelectorKind::Vertex, 1, Some(3)),
-    picks(TO, "To Points", SelectorKind::Vertex, 1, Some(3)),
+    picks(FROM, "From Points", SelectorKind::Place, 1, Some(3)),
+    picks(TO, "To Points", SelectorKind::Place, 1, Some(3)),
     toggle(TARGETS, "Pick Targets", false),
     note(SHOWN_POINTS[0], "From Origin"),
     note(SHOWN_POINTS[1], "From Vector"),

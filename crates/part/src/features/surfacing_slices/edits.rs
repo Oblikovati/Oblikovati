@@ -268,7 +268,7 @@ pub(super) fn network_scalar_value(op: &SurfacingOperation) -> f64 {
     }
 }
 
-pub(super) fn network_scalars(
+pub(crate) fn network_scalars(
     def: &PartFeatureDefinition,
     _: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
@@ -284,7 +284,7 @@ pub(super) fn network_scalars(
 }
 
 /// Other curves, or the first number.
-pub(super) fn network_edit(
+pub(crate) fn network_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,

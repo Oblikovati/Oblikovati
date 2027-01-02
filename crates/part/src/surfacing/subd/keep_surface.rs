@@ -26,10 +26,14 @@ impl SubdCage {
         before: &SubdCage,
         new: &NewVertices,
     ) -> Result<(), SubdError> {
-        let targets = surface_points(before, new, self.vertices.len())?;
+        self.move_surface_to(&surface_points(before, new, self.vertices.len())?)
+    }
+
+    /// Move the vertices such that the surface goes through one target for each vertex.
+    pub(super) fn move_surface_to(&mut self, targets: &[Point]) -> Result<(), SubdError> {
         let mut largest = f64::INFINITY;
         for _ in 0..MOST_STEPS {
-            let errors = self.surface_errors(&targets)?;
+            let errors = self.surface_errors(targets)?;
             largest = largest_of(&errors);
             if largest <= GEOMETRIC_COINCIDENCE_TOL {
                 return Ok(());

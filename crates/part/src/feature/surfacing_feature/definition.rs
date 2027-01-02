@@ -61,6 +61,8 @@ pub struct ResolvedSurfacingFeature {
     pub sides: Vec<SideOutput>,
     /// What this body is, when it is an additional body of its feature.
     pub role: Option<OutputRole>,
+    /// The name of the body in its keys, when its role and its operation do not give it.
+    pub body_name: Option<&'static str>,
     /// The parts of the trimmed surface that the operation changes in place.
     pub trims: Option<crate::feature::non_parametric_base::BrepBodyModel>,
     /// The body that the check of the feature made, when no evaluation took it.
@@ -76,6 +78,7 @@ impl ResolvedSurfacingFeature {
             boundary_options: None,
             sides: Vec::new(),
             role: None,
+            body_name: None,
             trims: None,
             checked: CheckedBody::default(),
         }
@@ -90,6 +93,7 @@ impl ResolvedSurfacingFeature {
                 boundary_options: None,
                 sides: Vec::new(),
                 role: Some(side.role),
+                body_name: None,
                 trims: side.trims,
                 checked: CheckedBody::default(),
             };
@@ -399,6 +403,7 @@ impl SurfacingFeatureDefinition {
             boundary_options: self.recipe.boundary_options.clone(),
             sides: Vec::new(),
             role: None,
+            body_name: None,
             trims: None,
             checked: self.checked.clone(),
         }

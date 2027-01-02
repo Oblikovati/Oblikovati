@@ -97,13 +97,13 @@ impl<'a> Sight<'a> {
 }
 
 /// A visible sketch with its solved geometry and its plane.
-struct SeenSketch<'a> {
-    id: DocumentSketchId,
-    geometry: &'a Sketch2D,
+pub(super) struct SeenSketch<'a> {
+    pub(super) id: DocumentSketchId,
+    pub(super) geometry: &'a Sketch2D,
     plane: SketchPlane,
     /// Where the view line meets the plane, and how far that is along the line.
-    at: [f64; 2],
-    reach: f64,
+    pub(super) at: [f64; 2],
+    pub(super) reach: f64,
 }
 
 impl EvaluatedPart {
@@ -146,6 +146,7 @@ impl EvaluatedPart {
             SelectorKind::AnyEntity => self.any_item(sight),
             SelectorKind::Boundary => self.boundary_item(sight),
             SelectorKind::Edge => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
+            SelectorKind::Curve => self.edge_or_curve_item(sight),
             _ => self.pick_secondary_item(sight, kind),
         }
     }
@@ -159,12 +160,12 @@ impl EvaluatedPart {
             // Only the panel knows the occurrences of a pattern that is not accepted.
             SelectorKind::Occurrence => Err(eval_err("pick_item occurrence", "a pattern panel")),
             SelectorKind::Vertex => self.point_item(sight),
+            SelectorKind::Place => self.place_item(sight),
+            SelectorKind::Section => self.section_item(sight),
+            SelectorKind::Curve => self.edge_or_curve_item(sight),
             SelectorKind::Profile => self.profile_item(sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(sight, false)),
-            SelectorKind::Axis => {
-                let axis = self.axis_item(sight);
-                Ok(axis.or_else(|| self.curve_item(sight, true)))
-            }
+            SelectorKind::Axis => Ok(self.axis_or_line_item(sight)),
             _ => Ok(None),
         }
     }
@@ -190,25 +191,6 @@ impl EvaluatedPart {
         Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
     }
 
-    /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
-    fn any_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(curve) = self.curve_item(sight, false) {
-            return Ok(Some(curve));
-        }
-        match self.edge_hit(sight)? {
-            Some((edge, _)) => Ok(Some(edge)),
-            None => self.surface_item(sight),
-        }
-    }
-
-    /// The smallest boundary under the cursor: a point, then a work plane or a face.
-    fn boundary_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(point) = self.point_item(sight)? {
-            return Ok(Some(point));
-        }
-        self.surface_item(sight)
-    }
-
     /// The visible edge under a view line as `edge:<key>`, and the exact position on it that is
     /// nearest to the line. The arguments are as in [`Self::pick_item`].
     ///
@@ -232,7 +214,7 @@ impl EvaluatedPart {
         self.edge_hit(&Sight::new(part, line, spans, aperture))
     }
 
-    fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
+    pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
         let widest = self.widest_pick_radius(sight)?;
         let mut nearest: Option<(f64, EdgeHit)> = None;
         let bodies = self.evaluation().ordered_bodies();
@@ -285,7 +267,7 @@ impl EvaluatedPart {
     }
 
     /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
-    fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+    pub(super) fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         self.point_item_or(sight, Vec::new())
     }
 
@@ -404,18 +386,8 @@ impl EvaluatedPart {
         Ok(None)
     }
 
-    fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
-        self.seen_sketches(sight).into_iter().find_map(|sketch| {
-            let radius = sight.radius(sketch.reach);
-            let (geometry, at) = (sketch.geometry, sketch.at);
-            let found = SketchKernelService::pick_nearest_of(geometry, at, radius, true)?;
-            let usable = !lines_only || geometry.line(found.entity).is_ok();
-            usable.then(|| format!("sketch:{}/entity/{}", sketch.id.0, found.entity.0))
-        })
-    }
-
     /// The visible planar sketches that the view line meets, the nearest first.
-    fn seen_sketches<'a>(&self, sight: &'a Sight<'_>) -> Vec<SeenSketch<'a>> {
+    pub(super) fn seen_sketches<'a>(&self, sight: &'a Sight<'_>) -> Vec<SeenSketch<'a>> {
         let (snapshot, datums) = (sight.snapshot(), self.evaluation().datum_evaluation());
         let mut seen: Vec<_> = snapshot
             .sketches
@@ -442,18 +414,27 @@ fn profile_or_text_hit(
     sight: &Sight<'_>,
     sketch: &SeenSketch<'_>,
 ) -> Result<Option<String>, DomainError> {
+    if let Some(region) = region_hit(datums, sight, sketch)? {
+        return Ok(Some(region));
+    }
+    Ok(SketchKernelService::text_at(sketch.geometry, sketch.at)
+        .map(|text| text_item(sketch.id, text)))
+}
+
+/// The closed profile of `sketch` under the cursor.
+pub(super) fn region_hit(
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    sight: &Sight<'_>,
+    sketch: &SeenSketch<'_>,
+) -> Result<Option<String>, DomainError> {
     let snapshot = sight.snapshot();
     let Ok(solved) = snapshot.require_converged_resolved_sketch_with_datums(sketch.id, datums)
     else {
         return Ok(None);
     };
-    if let Some(index) = pick_sketch_region_index(solved, default_part_policy(), sight.line)
-        .map_err(|cause| eval_err("pick_profile", cause))?
-    {
-        return Ok(Some(format!("sketch:{}/profile/{index}", sketch.id.0)));
-    }
-    Ok(SketchKernelService::text_at(sketch.geometry, sketch.at)
-        .map(|text| text_item(sketch.id, text)))
+    let index = pick_sketch_region_index(solved, default_part_policy(), sight.line)
+        .map_err(|cause| eval_err("pick_profile", cause))?;
+    Ok(index.map(|index| format!("sketch:{}/profile/{index}", sketch.id.0)))
 }
 
 fn project_seen_sketch<'a>(
