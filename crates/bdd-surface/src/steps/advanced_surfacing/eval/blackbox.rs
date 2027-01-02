@@ -332,6 +332,7 @@ pub(crate) fn add_studio_light(world: &mut BddWorld, kind: LightDefinitionTypeEn
         .lighting()
         .add_light(&AddLightArgs {
             definition_type: kind,
+            ..Default::default()
         })
         .expect("lighting.addLight");
     assert!(info.index >= 0);

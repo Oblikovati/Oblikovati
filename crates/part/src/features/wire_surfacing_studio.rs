@@ -72,6 +72,7 @@ fn build_collection_info(
         color: args.color.clone(),
         reference_lock: args.reference_lock,
         body_keys: (!keys.is_empty()).then(|| keys.to_vec()),
+        ..Default::default()
     }
 }
 

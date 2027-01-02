@@ -184,6 +184,7 @@ fn rebuild_and_fit_surface_record_reads_and_freeform_converts_to_base_feature() 
     let net = NetworkSurface {
         u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
         v_curves: None,
+        ..Default::default()
     };
     let (pname, pdef) =
         wire_add_network_surface(&mut doc, &mut eval, &serde_json::to_value(&net).unwrap())
@@ -232,6 +233,7 @@ fn rebuild_and_fit_surface_record_reads_and_freeform_converts_to_base_feature() 
         degree: 3,
         nu: 4,
         nv: 4,
+        ..Default::default()
     };
     let (fname, fdef) =
         wire_add_fit_surface(&mut doc, &mut eval, &serde_json::to_value(&fit).unwrap()).unwrap();
@@ -250,6 +252,7 @@ fn rebuild_and_fit_surface_record_reads_and_freeform_converts_to_base_feature() 
         size_y: "4 cm".into(),
         size_z: "4 cm".into(),
         level: 2,
+        ..Default::default()
     };
     let (bname, bdef) =
         wire_add_freeform_box(&mut doc, &mut eval, &serde_json::to_value(&ff_box).unwrap())

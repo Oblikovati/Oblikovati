@@ -363,6 +363,7 @@ fn layer_request(choice: &GuiBrowserChoice) -> Option<Request> {
         visible: visible.map(Box::new),
         color: None,
         reference_lock: locked.map(Box::new),
+        ..Default::default()
     };
     Some(WireRequest::new(METHOD_COLLECTIONS_SET_PROPERTIES, &args))
 }

@@ -137,6 +137,7 @@ pub(super) fn set_collection_props(
             visible: visible.map(Box::new),
             color: color.map(Box::new),
             reference_lock: reference_lock.map(Box::new),
+            ..Default::default()
         })
         .expect("collections.set_properties");
 }

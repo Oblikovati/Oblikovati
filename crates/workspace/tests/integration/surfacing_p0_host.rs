@@ -73,6 +73,7 @@ fn half_hood_network() -> NetworkSurface {
             row(4.0, 0.5),
         ]),
         v_curves: None,
+        ..Default::default()
     }
 }
 
@@ -206,6 +207,7 @@ fn surfacing_p0_f01_f02_datums_network_symmetry_cv_sculpt_undo_and_reopen() {
             size_x: "5 cm".into(),
             size_y: "4 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ff["health"].as_str().unwrap_or_default().is_empty());
@@ -291,8 +293,7 @@ fn surfacing_p0_rejects_invalid_inputs_with_named_declines() {
             "kind": featureargs::KIND_NETWORK_SURFACE,
             "args": NetworkSurface {
                 u_curves: Some(vec![Some(vec![Some(vec![0.0, 0.0, 0.0]), Some(vec![1.0, 0.0, 0.0])])]),
-                v_curves: None,
-            }
+                v_curves: None, ..Default::default() }
         }),
     );
     assert!(err_net.contains("at least 2"), "unexpected: {err_net}");

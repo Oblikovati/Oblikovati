@@ -90,6 +90,7 @@ fn transform_info(
         scale: NO_SCALE,
         rotate_pivot: pivots.rotate,
         scale_pivot: pivots.scale,
+        ..Default::default()
     }
 }
 
